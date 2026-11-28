@@ -10,6 +10,10 @@ const activeAccountMigration = await readFile(
   new URL("../../supabase/migrations/20261128201500_site_test_payment_active_account_guard.sql", import.meta.url),
   "utf8",
 );
+const paidTrialRecoveryMigration = await readFile(
+  new URL("../../supabase/migrations/20261129130000_repair_paid_trial_publication_finalization.sql", import.meta.url),
+  "utf8",
+);
 const testOrderFunction = await readFile(
   new URL("../../supabase/functions/create-site-test-payment-order/index.ts", import.meta.url),
   "utf8",
@@ -47,6 +51,22 @@ test("verified Test Mode capture atomically creates paid entitlement and publish
   assert.match(migration, /set status = 'published'/i);
   assert.match(migration, /set status = 'paid'[\s\S]*verification_status = 'verified'/i);
   assert.match(migration, /drop trigger if exists site_test_payment_fixture_publication_guard/i);
+});
+
+test("paid reconciliation upgrades an existing trial without republishing or resetting its publication timestamp", () => {
+  assert.match(paidTrialRecoveryMigration, /billing_status = 'trialing'/i);
+  assert.match(paidTrialRecoveryMigration, /razorpay_order_id is null/i);
+  assert.match(paidTrialRecoveryMigration, /razorpay_payment_id is null/i);
+  assert.match(paidTrialRecoveryMigration, /billing_period_start is null/i);
+  assert.match(paidTrialRecoveryMigration, /billing_period_end is null/i);
+  assert.match(paidTrialRecoveryMigration, /v_already_published := true/i);
+  assert.match(paidTrialRecoveryMigration, /if not v_already_published then[\\s\\S]*?insert into public\\.site_versions/i);
+  assert.match(paidTrialRecoveryMigration, /if not v_already_published then[\\s\\S]*?insert into public\\.site_publications/i);
+  assert.match(paidTrialRecoveryMigration, /coalesce\\(v_published_at, v_now\\)/i);
+  assert.match(paidTrialRecoveryMigration, /v_now \\+ make_interval\\(days => v_order\\.duration_days\\)/i);
+  assert.match(paidTrialRecoveryMigration, /test_payment_paid_order_entitlement_expired/i);
+  assert.match(paidTrialRecoveryMigration, /test_payment_payment_id_collision/i);
+  assert.match(paidTrialRecoveryMigration, /execute v_definition/i);
 });
 
 test("checkout callback returns only after the database confirms the published site", () => {
