@@ -225,6 +225,15 @@ The trial trigger was adapted before application: normal authenticated publicati
 - No Storage bucket visibility, upload limit, or object was changed. All 19 existing published sites remain intact. No Production changes were made.
 - Latest code commit at this update: `b61ac5b27fe6efd8082a1e398dc06742a7794f69`. The Preview build triggered by the latest changes still needs a final status/log check.
 
+
+## 14. Preview build dependency-age blocker (2026-11-29)
+
+- The failed Preview build was traced to Deno 2.9's default 24-hour dependency-age rule rejecting the transitive `npm:@babel/traverse@^7.29.16` resolution used by the Deno runtime test graph.
+- Added root `deno.json` with the 24-hour age gate retained for all dependencies and a single exact-package exception for `npm:@babel/traverse`. The whole age gate was not disabled.
+- Added a Node contract test to ensure the 24-hour policy and exact exception remain intentional.
+- This is a narrow supply-chain tradeoff to avoid waiting for the package age window; re-evaluate the exception once the Deno dependency graph is locked/reproducible. Do not broaden the exclusion.
+- Latest commit for this fix: `ca3d1b4ac0a6b76445b5f82d759de7688fa7e36a`. Preview build result must be checked from Vercel logs before declaring green.
+
 ## 9. Useful URLs
 
 - Repository: https://github.com/black-jee/bringmyweb-backup
