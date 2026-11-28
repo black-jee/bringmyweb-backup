@@ -177,3 +177,11 @@ test("captured checkout automatically retries provider-backed reconciliation bef
   assert.match(fn, /payment: "captured_publication_pending"/);
   assert.match(fn, /status: 202/);
 });
+
+
+test("publishing plans explain that checkout attempts do not activate a plan", () => {
+  assert.match(workspace, /A plan becomes active only after the server verifies a successful payment/);
+  assert.match(workspace, /Closing checkout leaves your current access unchanged/);
+  assert.match(workspace, /<strong>Razorpay Test Mode<\/strong>/);
+  assert.match(workspace, /Closing or cancelling checkout does not activate a plan/);
+});

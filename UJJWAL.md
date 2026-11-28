@@ -711,3 +711,27 @@ The two DIMW records are separate project/site IDs with the same display name. T
 - No new provider order/payment was created; no existing order was deleted, cancelled, or rewritten; no database migration was needed for this UI repair.
 - PR #2 remains open/draft/unmerged.
 - Still requires the signed-in owner to exercise **Continue existing ₹X order** in the live UI; browser-level checkout and provider reconciliation are not claimed complete.
+
+
+## 30. Checkout cancellation and captured-payment recovery (2026-11-29)
+
+**Code changes on `fix/razorpay-testing001-preview-cors`:**
+- Razorpay modal dismissal now always releases the checkout-busy state, clears transient checkout errors, returns the customer to the plan screen, and states that no new plan was activated. Existing access remains unchanged.
+- The plan screen now explicitly says a plan becomes active only after server-side captured-payment verification. Razorpay remains Test Mode; Live payments are disabled.
+- After the Razorpay callback, the frontend first calls `verify-site-test-payment`. If verification/finalization is unavailable or does not return a published result, it automatically calls the owner-authenticated `reconcile-site-test-payment-order` endpoint for the same internal order record.
+- The reconciliation Edge Function independently fetches the exact Razorpay order and captured payment, validates receipt/order/amount/currency, and invokes the idempotent database finalizer. If capture is confirmed but finalization/publication still fails, it now returns HTTP 202 with `payment=captured_publication_pending`; the UI shows **Payment received — publication pending**, preserves the paid order, routes to transaction status, and says **do not pay again**.
+- A successful retry sets the public URL and returns the customer to My Sites. A failed/cancelled payment does not activate a plan. No client-supplied amount, plan entitlement, or provider payment reference is trusted for reconciliation.
+
+**Testing001 deployment:**
+- `reconcile-site-test-payment-order` deployed successfully as **ACTIVE version 9**, with `verify_jwt=true`.
+- The first two deployment packaging attempts failed because the Supabase uploader did not resolve the function's parent-relative shared imports. The function was made self-contained and deployed successfully with its entrypoint only. No credentials or secrets were exposed.
+- No database migration or data write was made during this change. No new Razorpay order/payment was created.
+
+**Validation and release status:**
+- Added contract coverage for checkout dismissal, plan activation only after server verification, automatic provider-backed reconciliation, and the captured-but-publication-pending response.
+- The latest GitHub commit status is **failure** because Vercel reported the free daily deployment quota exceeded (`api-deployments-free-per-day`, over 100 deployments in the 24-hour window). No paid upgrade was made. The latest frontend source is therefore **not yet deployed**; the previously deployed Production build remains in place.
+- No successful CI/build result is claimed for this source update. The current commit's PR-triggered workflow lookup returned no GitHub Actions runs; the Vercel status is the quota failure.
+- Read-only Testing001 recheck of the preserved ₹700 / 90-day order `order_U5Y6Q6Zf5RLXDw`: ledger remains `paid/verified`; billing remains `trialing` with no paid plan/period; project/publication row says published, but `get_public_site_availability('my-dimw-universal-business-8d195ed2')` still returns `unavailable`. The owner reconciliation action has **not** yet been run for this order. Do not claim the customer site is repaired and do not request another payment.
+- The ₹700 order, other created orders, billing records, and existing customer sites were not modified. PR #2 remains open, draft, and unmerged.
+
+**Next action:** after Vercel's daily free deployment quota resets, trigger one deployment for the latest branch tip and inspect the actual build logs. Then the signed-in owner can open Test Mode transactions and run **Reconcile existing order** for the already-paid ₹700 order; this uses the existing payment and must not create a new charge. Confirm the billing row and public availability query before declaring the site live.
