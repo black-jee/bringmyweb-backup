@@ -12,9 +12,9 @@
 -- for that, or this design must be replaced with a tested sliding-window algorithm.
 --
 -- Important ordering constraint: do not reserve a request against the global budget
--- before public entitlement has been confirmed. Otherwise arbitrary, non-existent
+-- before Preview entitlement has been confirmed. Otherwise arbitrary, non-existent
 -- project UUIDs could consume the global budget and create counter rows. The Edge
--- handler must call site_project_has_public_entitlement first; only an entitled
+-- handler must call site_project_has_preview_entitlement first; only an entitled
 -- project may reserve its request budget. Reserve before subsequent project,
 -- publication, version, and Storage work.
 
@@ -244,7 +244,7 @@ comment on function public.prune_site_public_asset_budget_windows(integer) is
 
 -- Edge integration contract (implemented in site-public-asset/index.ts):
 -- 1. Validate method, IDs and required configuration.
--- 2. Call site_project_has_public_entitlement; invalid/ineligible projects return
+-- 2. Call site_project_has_preview_entitlement; invalid/ineligible projects return
 --    the generic unavailable response without consuming shared budget rows.
 -- 3. Only after entitlement succeeds, call request-budget RPC before project,
 --    publication, version and Storage metadata/download work.

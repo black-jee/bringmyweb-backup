@@ -58,7 +58,7 @@ Deno.serve(async (req: Request) => {
     return reply(503, "asset_delivery_not_released");
   }
 
-  // The canonical public predicate is checked before the budget and all Storage work.
+  // The Preview entitlement predicate is checked before the budget and all Storage work.
   const { data: entitled, error: entitlementError } = await admin.rpc(
     "site_project_has_preview_entitlement",
     { p_project_id: projectId },
