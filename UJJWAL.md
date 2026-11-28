@@ -588,3 +588,47 @@ Therefore the precise defect is: the verified ₹700 order has not replaced/reco
 - [ ] Keep PR #2 open/draft/unmerged; record every migration, commit, test, and deployment here.
 
 **Do not declare BringMyWeb publishing fully fixed until the full checklist above is evidenced.**
+
+
+## 25. Whole publishing lifecycle repair — owner reconciliation + entitlement activation (2026-11-29)
+
+**User direction:** Fix all publishing paths, not only the ₹700 order. Do not create another payment. Keep Razorpay Test Mode, existing customer sites/data, and PR #2 draft/open/unmerged.
+
+### Shared paid-finalizer repair (applied to Testing001)
+- Source migration: `20261129130000_repair_paid_trial_publication_finalization.sql`.
+- Supabase migration ledger entry: `20261128204136 repair_paid_trial_publication_finalization`.
+- The finalizer no longer returns early merely because a verified paid order's site already has a live publication.
+- It preserves the existing publication/version and `published_at`, converts only a strict trial-only billing row (no plan/payment/subscription refs and no paid period) to the paid plan, and calculates the term from the immutable original `paid_at`.
+- A fully matching paid entitlement is idempotent; mismatched payment IDs, conflicting billing references/periods, malformed rows and already-expired paid terms fail closed.
+- SQL was first executed in a transaction and rolled back to validate all replacement anchors, then applied with the Supabase migration tool.
+
+### Paid recovery after a trial has expired
+- Source migration: `20261129150000_repair_expired_trial_paid_order_recovery.sql`.
+- Supabase migration tool applied it to Testing001.
+- A previously verified paid order can now repair the exact trial-only row even if the 24-hour expiry worker has changed its state from `trialing` to `paused` and unpublished the site. This path still requires the original valid payment timestamp, exact provider references, and no conflicting paid/subscription fields.
+- Billing `updated_at` now records the actual reconciliation time rather than being moved backwards to the original payment timestamp.
+
+### Owner self-service reconciliation (no new payment)
+- Source migration: `20261129140000_owner_scoped_test_payment_reconciliation.sql`; applied to Testing001 as migration ledger entry `20261128204338 owner_scoped_test_payment_reconciliation`.
+- Added `get_my_site_test_payment_reconciliation_context(uuid)`: authenticated users can retrieve reconciliation fields only for their own Test Mode order. Anonymous access is denied; finalization remains service-role only.
+- Updated `reconcile-site-test-payment-order` Edge Function to v8 ACTIVE with `verify_jwt=true`. It now supports either the existing internal service-role + private-token path or a signed-in owner JWT + owner-scoped RPC. Razorpay credentials and service-role writes remain server-side. CORS is constrained to BringMyWeb origins.
+- Added a **Reconcile existing order** action to each eligible transaction card. It calls the reconciliation function, independently re-fetches the exact Razorpay Test Mode order and exactly one captured payment, then invokes the shared finalizer. It refreshes transaction history and My Sites only after the response.
+- The new UI is in source but awaits a successful Vercel build/deployment and an authenticated browser click. The existing paid order has not yet been provider-reconciled.
+
+### Public entitlement and expiry activation
+- Simulated enabling `public_enforcement_enabled=true` inside a transaction and rolled it back: all 20 currently published sites remained public (20/20), none would be hidden. The 19 `legacy_review` sites remain explicitly grandfathered by the entitlement predicate; the DIMW site remains public under its still-active 24-hour trial.
+- Confirmed `site_preview_publishing_release_ready()=true`, `site_public_asset_delivery_is_enabled()=true`, private bucket is configured, and the public asset proxy Edge Function is ACTIVE.
+- After the dry-run, enabled `public_enforcement_enabled=true` in Testing001. Recheck after activation: all 20 published sites remain entitled/public. New trial/paid sites are now subject to immediate entitlement checks, including the asset proxy; expired trial/paid sites no longer rely only on the minute-level expiry worker.
+- Scheduled jobs are active: `site-entitlement-expiry` every minute, `site-entitlement-notifications` every minute, and `dimw-expire-site-billing-grace-periods` every 5 minutes. The expiry worker pauses and unpublishes expired sites but retains drafts/content/assets.
+
+### Current preserved orders
+- Existing paid order: `order_U5Y6Q6Zf5RLXDw` / `pay_U5Y6XVd6zOJ2iV`, ₹700, `publish_3_months`, 90 days, still `paid/verified` in the ledger. Billing is still `trialing` until the authenticated owner clicks **Reconcile existing order** in Test Mode transactions after the new Vercel build is READY.
+- Existing Solstice Roastery created/unpaid order `order_U5jGB5B9ULKRKk` is preserved; no second order/charge was created.
+- All other pending/created orders are preserved for their respective owners; do not reset or recreate them.
+- No Razorpay secrets were read, changed, or exposed.
+
+### Build status at this checkpoint
+- Several intermediate Vercel commits failed while the first owner-reconciliation source patch was incomplete (`respond`/auth variable declarations). The source was rewritten and the final Edge Function v8 deployment succeeded. Superseded queued/building deployments were canceled to avoid redundant builds.
+- Latest source commit at this checkpoint: `062b0da26282823fd69022e29f873546da953f79`.
+- Vercel build for that commit is running the full `prebuild` chain: release contracts, Deno runtime tests, Edge Function type checks, PGlite SQL suites and all Site Studio Node tests. Do not claim green until the actual build result is READY and its logs show all suites passed.
+- Do not declare publishing fully complete until the new UI is deployed, the owner reconciliation action repairs the existing paid order, the 24-hour expiry path is browser-verified, and public-site/assets behavior is checked end-to-end.
