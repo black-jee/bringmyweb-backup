@@ -208,6 +208,23 @@ The trial trigger was adapted before application: normal authenticated publicati
 - The Vercel Preview build for latest code commit `15e6b524e236104226f102805ae2769f056571d0` was still BUILDING at the last check; recheck the deployment and actual build logs before claiming it is ready.
 - PR #2 remains open, draft, and unmerged. Production remains untouched.
 
+
+## 13. Asset proxy limiter integration (2026-11-29)
+
+**Testing001 migration applied:** `20261128193326_site_studio_public_asset_abuse_budget`. The design reference is now updated at `supabase/validation/site_studio_public_asset_abuse_budget_proposal.sql`; the applied migration is tracked in `supabase/migrations/20261129150000_site_studio_public_asset_abuse_budget.sql`.
+
+- Added private 60-second fixed-window request and byte counters with atomic global-then-project row locks.
+- Both reservation RPCs are service-role-only; direct table grants are revoked for anon, authenticated, and service_role. Counter cleanup is bounded and older than 48 hours; no scheduled cleanup job was created.
+- Updated the Edge proxy to verify public entitlement before consuming budget, reserve request capacity before project/version/Storage reads, inspect object metadata, reserve the full **5 MiB bucket upload ceiling** before download, and serve only supported image types up to 3 MiB.
+- The real bucket currently allows 5 MiB uploads. The proxy reserves 5 MiB conservatively but rejects assets over 3 MiB. This avoids under-accounting if metadata changes between inspection and download. Future private release still requires the reviewed bucket migration to lower the actual cap to 3 MiB.
+- Concurrent Testing001 RPC check: two simultaneous request reservations against a per-project limit of 1 returned exactly one `true` and one `false`; two simultaneous 5 MiB byte reservations against a 5 MiB ceiling returned exactly one `true` and one `false`. Synthetic counter rows were deleted immediately after the test.
+- Edge Function `site-public-asset` deployed to Testing001, version 1, ACTIVE. It checks the database-side delivery gate before Storage access. The gate is false, so the endpoint remains closed.
+- A further guard migration `20261128193441_site_studio_asset_delivery_bucket_guard` was applied. Both the publication release gate and Edge delivery gate now require: entitlement enforcement enabled, private asset delivery enabled, bucket `public=false`, bucket file cap exactly 3 MiB, and the expected image MIME types. The current bucket is still public with a 5 MiB cap, so both gates remain false.
+- The asset budget SQL is present in two historical Testing001 migration entries (`site_public_asset_proxy_budget` and `site_studio_public_asset_abuse_budget`). The latter is the reviewed version with 5 MiB reservation; do not remove or rewrite migration history.
+- Vercel build failures were traced to stale contract tests that still expected the proxy not to call its budget RPCs and expected a 3 MiB reservation. Those tests were updated to match the deployed integration and the 5 MiB conservative reservation.
+- No Storage bucket visibility, upload limit, or object was changed. All 19 existing published sites remain intact. No Production changes were made.
+- Latest code commit at this update: `b61ac5b27fe6efd8082a1e398dc06742a7794f69`. The Preview build triggered by the latest changes still needs a final status/log check.
+
 ## 9. Useful URLs
 
 - Repository: https://github.com/black-jee/bringmyweb-backup
