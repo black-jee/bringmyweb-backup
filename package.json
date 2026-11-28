@@ -1,0 +1,32 @@
+{
+  "name": "company-001",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "prebuild": "node scripts/check-vercel-env.mjs && npm run test:release && npm run test:problem-reports-runtime && npm run test:billing-edge-runtime && npm run test:billing-sql-runtime && npm run test:site-studio",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test:release": "node scripts/check-vercel-routing.mjs && node scripts/check-render-routing.mjs && node scripts/check-site-studio-theme-isolation.mjs && node scripts/check-supabase-edge-contract.mjs && node scripts/check-bhavishya-auth-contract.mjs",
+    "test:site-studio": "node --test tests/site-studio/*.test.js",
+    "build:preview": "npm run test:release && npm run test:problem-reports-runtime && npm run test:site-studio && npm run build",
+    "postbuild": "node scripts/prepare-render-static-routes.mjs",
+    "test:problem-reports-runtime": "npx --yes deno@2.9.6 test --node-modules-dir=auto --allow-env --allow-net supabase/functions/submit-website-problem-report/index_test.ts supabase/functions/site-public-asset/index_test.ts",
+    "test:billing-edge-runtime": "npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/create-site-publishing-order/index.ts supabase/functions/create-site-test-payment-order/index.ts supabase/functions/razorpay-order-webhook/index.ts supabase/functions/razorpay-test-order-webhook/index.ts supabase/functions/verify-site-publishing-payment/index.ts supabase/functions/verify-site-test-payment/index.ts supabase/functions/reconcile-site-publishing-order/index.ts supabase/functions/reconcile-site-test-payment-order/index.ts supabase/functions/site-public-asset/index.ts",
+    "test:asset-budget-runtime": "npx --yes deno@2.9.6 test --node-modules-dir=auto --allow-read --allow-env --allow-net tests/site-studio/public-asset-budget-pglite.test.ts",
+    "test:billing-sql-runtime": "npx --yes deno@2.9.6 test --node-modules-dir=auto --allow-read --allow-env --allow-net tests/site-studio/one-time-orders-pglite.test.ts tests/site-studio/test-mode-payment-ledger-pglite.test.ts tests/site-studio/entitlement-pglite.test.ts tests/site-studio/trial-reminders-pglite.test.ts tests/site-studio/customer-support-pglite.test.ts tests/site-studio/public-reviews-pglite.test.ts tests/site-studio/public-asset-budget-pglite.test.ts",
+    "test:payment-validation": "npm run test:billing-edge-runtime && npm run test:billing-sql-runtime && node --test tests/site-studio/razorpay-test-mode-core.test.js tests/site-studio/test-mode-publish-flow-contract.test.js"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.57.0",
+    "lucide-react": "0.468.0",
+    "react": "19.1.1",
+    "react-dom": "19.1.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "4.7.0",
+    "vite": "6.4.5",
+    "typescript": "5.8.3"
+  }
+}

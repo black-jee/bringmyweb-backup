@@ -1,0 +1,455 @@
+/* Site Studio Lavender Refresh — isolated application chrome layer.
+ * This file is additive: legacy screen styles remain in place as a fallback.
+ * Customer website renderers/canvas artwork are deliberately not targeted.
+ */
+.studio-app.studio-reference-shell {
+  --refresh-primary: #6D28D9;
+  --refresh-primary-strong: #4C1D95;
+  --refresh-soft: #F2EBFF;
+  --refresh-canvas: #FAF8FF;
+  --refresh-border: #DED0FA;
+  --refresh-ink: #211936;
+  --refresh-muted: #6F6682;
+  background: var(--refresh-canvas);
+  color: var(--refresh-ink);
+}
+.studio-app.studio-reference-shell .studio-reference-sidebar {
+  background: #FFFFFF;
+  border: 1px solid var(--refresh-border);
+  box-shadow: 0 10px 30px rgba(76, 29, 149, .09);
+}
+.studio-app.studio-reference-shell .studio-reference-brand {
+  background: linear-gradient(135deg, #8B5CF6, var(--refresh-primary));
+  color: #FFFFFF;
+  box-shadow: 0 5px 15px rgba(109, 40, 217, .2);
+}
+.studio-app.studio-reference-shell .studio-reference-sidebar .studio-workspace-nav button,
+.studio-app.studio-reference-shell .studio-reference-sidebar .studio-workspace-sidebar-bottom button {
+  color: #827694;
+}
+.studio-app.studio-reference-shell .studio-reference-sidebar .studio-workspace-nav button.is-active {
+  background: var(--refresh-soft);
+  color: var(--refresh-primary-strong);
+  box-shadow: inset 0 0 0 1px var(--refresh-border);
+}
+.studio-app.studio-reference-shell .studio-reference-sidebar .studio-workspace-nav button:not(.is-active):hover,
+.studio-app.studio-reference-shell .studio-reference-sidebar .studio-workspace-sidebar-bottom button:hover {
+  background: #F7F2FF;
+  color: var(--refresh-primary);
+}
+.studio-app.studio-reference-shell .studio-reference-main {
+  background: radial-gradient(ellipse at 78% 0%, rgba(139, 92, 246, .08), transparent 36%), var(--refresh-canvas);
+}
+.studio-app.studio-reference-shell .studio-reference-topbar {
+  border-bottom-color: var(--refresh-border);
+  background: rgba(255, 255, 255, .92);
+}
+.studio-app.studio-reference-shell .studio-reference-breadcrumb strong {
+  border-color: var(--refresh-border);
+  color: var(--refresh-primary-strong);
+  background: #FFFFFF;
+}
+.studio-app.studio-reference-shell .studio-reference-search {
+  border-color: var(--refresh-border);
+  background: #FFFFFF;
+  color: var(--refresh-muted);
+}
+.studio-app.studio-reference-shell .studio-reference-search:focus-within {
+  border-color: var(--refresh-primary);
+  box-shadow: 0 0 0 3px rgba(109, 40, 217, .12);
+}
+.studio-app.studio-reference-shell .studio-reference-icon-button,
+.studio-app.studio-reference-shell .studio-reference-avatar {
+  border-color: var(--refresh-border);
+  background: #FFFFFF;
+  color: var(--refresh-primary-strong);
+}
+.studio-app.studio-reference-shell .studio-reference-avatar {
+  background: var(--refresh-soft);
+}
+.studio-app.studio-reference-shell .studio-reference-popover {
+  border-color: var(--refresh-border);
+  box-shadow: 0 18px 48px rgba(55, 35, 85, .15);
+}
+.studio-app.studio-reference-shell .studio-reference-heading h1,
+.studio-app.studio-reference-shell .studio-reference-list-heading h2 {
+  color: var(--refresh-ink);
+}
+.studio-app.studio-reference-shell .studio-reference-heading p,
+.studio-app.studio-reference-shell .studio-reference-list-heading p {
+  color: var(--refresh-muted);
+}
+.studio-app.studio-reference-shell .studio-reference-heading .studio-primary,
+.studio-app.studio-reference-shell .studio-primary {
+  border-color: var(--refresh-primary);
+  background: linear-gradient(135deg, #8B5CF6, var(--refresh-primary));
+  color: #FFFFFF;
+  box-shadow: 0 5px 15px rgba(109, 40, 217, .16);
+}
+.studio-app.studio-reference-shell .studio-reference-heading .studio-primary:hover:not(:disabled),
+.studio-app.studio-reference-shell .studio-primary:hover:not(:disabled) {
+  border-color: var(--refresh-primary-strong);
+  background: var(--refresh-primary-strong);
+}
+.studio-app.studio-reference-shell .studio-secondary,
+.studio-app.studio-reference-shell .studio-reference-refresh,
+.studio-app.studio-reference-shell .studio-reference-sort {
+  border-color: var(--refresh-border);
+  background: #FFFFFF;
+  color: var(--refresh-primary-strong);
+}
+.studio-app.studio-reference-shell .studio-secondary:hover:not(:disabled),
+.studio-app.studio-reference-shell .studio-reference-refresh:hover:not(:disabled) {
+  border-color: #C4A5FF;
+  background: var(--refresh-soft);
+}
+.studio-app.studio-reference-shell .studio-reference-feature-card {
+  border-color: #DED0FA;
+  background: linear-gradient(135deg, #F4EDFF, #EDE4FF);
+  color: var(--refresh-primary-strong);
+  box-shadow: 0 7px 24px rgba(109, 40, 217, .07);
+}
+.studio-app.studio-reference-shell .studio-reference-feature-card .studio-reference-eyebrow,
+.studio-app.studio-reference-shell .studio-reference-feature-card h2,
+.studio-app.studio-reference-shell .studio-reference-feature-card p,
+.studio-app.studio-reference-shell .studio-reference-feature-bottom {
+  color: var(--refresh-primary-strong);
+}
+.studio-app.studio-reference-shell .studio-reference-feature-chip {
+  border-color: #FFFFFF;
+  background: rgba(255, 255, 255, .75);
+  color: var(--refresh-primary);
+}
+.studio-app.studio-reference-shell .studio-reference-total-card {
+  border-color: var(--refresh-border);
+  background: #FFFFFF;
+  color: var(--refresh-ink);
+  box-shadow: 0 7px 24px rgba(55, 35, 85, .055);
+}
+.studio-app.studio-reference-shell .studio-reference-total-card strong,
+.studio-app.studio-reference-shell .studio-reference-total-card .studio-reference-total-label,
+.studio-app.studio-reference-shell .studio-reference-total-card .studio-reference-total-caption,
+.studio-app.studio-reference-shell .studio-reference-total-card .studio-reference-total-foot,
+.studio-app.studio-reference-shell .studio-reference-total-card .studio-reference-total-top {
+  color: var(--refresh-ink);
+}
+.studio-app.studio-reference-shell .studio-reference-total-icon {
+  background: var(--refresh-soft);
+  color: var(--refresh-primary);
+}
+.studio-app.studio-reference-shell .studio-reference-metric-card {
+  border-color: var(--refresh-border);
+  background: #FFFFFF;
+  box-shadow: 0 4px 15px rgba(55, 35, 85, .035);
+}
+.studio-app.studio-reference-shell .studio-reference-metric-card.is-selected,
+.studio-app.studio-reference-shell .studio-reference-metric-card:hover {
+  border-color: #C4A5FF;
+  box-shadow: 0 10px 26px rgba(109, 40, 217, .09);
+}
+.studio-app.studio-reference-shell .studio-reference-metric-icon {
+  background: var(--refresh-soft);
+  color: var(--refresh-primary);
+}
+.studio-app.studio-reference-shell .studio-reference-site-card {
+  border-color: var(--refresh-border);
+  box-shadow: 0 5px 18px rgba(55, 35, 85, .05);
+}
+.studio-app.studio-reference-shell .studio-reference-site-card:hover {
+  border-color: #C4A5FF;
+  box-shadow: 0 14px 30px rgba(76, 29, 149, .10);
+}
+.studio-app.studio-reference-shell .studio-reference-site-art {
+  background: linear-gradient(145deg, #F2EBFF, #EAE0FF 58%, #F8F5FF);
+}
+.studio-app.studio-reference-shell .studio-reference-site-card:nth-child(3n+2) .studio-reference-site-art,
+.studio-app.studio-reference-shell .studio-reference-site-card:nth-child(3n) .studio-reference-site-art {
+  background: linear-gradient(145deg, #F7F3FF, #EEE7FF 62%, #FAF8FF);
+}
+.studio-app.studio-reference-shell .studio-reference-site-status,
+.studio-app.studio-reference-shell .studio-site-status {
+  border-color: var(--refresh-border);
+}
+.studio-app.studio-reference-shell .studio-reference-sort select,
+.studio-app.studio-reference-shell .studio-reference-search input {
+  color: var(--refresh-ink);
+}
+.studio-app.studio-reference-shell .studio-reference-alert {
+  border-color: var(--refresh-border);
+  border-radius: 14px;
+}
+.studio-app.studio-reference-shell .studio-template-gallery-toolbar,
+.studio-app.studio-reference-shell .studio-template-gallery-filters button {
+  border-color: var(--refresh-border);
+}
+.studio-app.studio-reference-shell .studio-template-gallery-filters button.is-active,
+.studio-app.studio-reference-shell .studio-template-gallery-tier-filters button.is-active {
+  border-color: var(--refresh-primary);
+  background: var(--refresh-soft);
+  color: var(--refresh-primary-strong);
+}
+.studio-app.studio-reference-shell .studio-template-gallery-count {
+  border-color: var(--refresh-border);
+  background: #FFFFFF;
+  color: var(--refresh-muted);
+}
+.studio-app.studio-reference-shell .studio-template-gallery-count strong {
+  color: var(--refresh-primary);
+}
+.studio-app.studio-reference-shell .studio-template-card {
+  border-color: var(--refresh-border);
+  box-shadow: 0 7px 24px rgba(55, 35, 85, .055);
+}
+.studio-app.studio-reference-shell .studio-template-gallery-preview,
+.studio-app.studio-reference-shell .studio-template-gallery-use {
+  border-color: var(--refresh-border);
+  color: var(--refresh-primary-strong);
+}
+.studio-app.studio-reference-shell .studio-template-gallery-use {
+  border-color: var(--refresh-primary);
+  background: var(--refresh-primary);
+  color: #FFFFFF;
+}
+.studio-app.studio-reference-shell .studio-template-gallery-use:hover:not(:disabled) {
+  background: var(--refresh-primary-strong);
+}
+.studio-app.studio-reference-shell .studio-template-gallery-footer {
+  border-color: var(--refresh-border);
+  color: var(--refresh-muted);
+}
+
+/* Standalone app chrome; public customer-site rendering remains untouched. */
+.studio-app:not(.studio-public-site) .studio-nav {
+  border-bottom-color: var(--c001-border);
+  background: rgba(255, 255, 255, .96);
+}
+.studio-app:not(.studio-public-site) .studio-back,
+.studio-app:not(.studio-public-site) .studio-brand {
+  color: var(--c001-primary-strong);
+}
+.studio-app:not(.studio-public-site) .studio-profile-form,
+.studio-app:not(.studio-public-site) .studio-enquiry-card {
+  border-color: var(--c001-border);
+  box-shadow: var(--c001-shadow-card);
+}
+.studio-app:not(.studio-public-site) .studio-profile-form input:focus {
+  border-color: var(--c001-primary);
+  box-shadow: var(--c001-focus-ring);
+  outline: 0;
+}
+.studio-app:not(.studio-public-site) .studio-preview-banner {
+  border-color: var(--c001-border);
+  background: var(--c001-primary-soft);
+  color: var(--c001-primary-strong);
+}
+.studio-app:not(.studio-public-site) .studio-toast {
+  background: var(--c001-primary-strong);
+  box-shadow: var(--c001-shadow-popover);
+}
+.studio-app:not(.studio-public-site) .studio-toast--error {
+  background: #A83C49;
+}
+
+/* Simple Editing: panel chrome only; template preview stays as authored. */
+.ss-editor-shell {
+  background: var(--c001-canvas);
+  color: var(--c001-ink);
+}
+.ss-editor-topbar {
+  border-bottom-color: var(--c001-border);
+  background: #FFFFFF;
+}
+.ss-editor-topbar strong,
+.ss-editor-topbar button {
+  color: var(--c001-primary-strong);
+}
+.ss-editor-panel,
+.ss-simple-nav {
+  border-color: var(--c001-border);
+  border-radius: var(--c001-radius-lg);
+  box-shadow: var(--c001-shadow-card);
+}
+.ss-editor-panel fieldset {
+  border-color: var(--c001-border);
+}
+.ss-editor-panel input:not([type="checkbox"]),
+.ss-editor-panel textarea {
+  border-color: var(--c001-border);
+  color: var(--c001-ink);
+}
+.ss-editor-panel input:focus,
+.ss-editor-panel textarea:focus {
+  border-color: var(--c001-primary);
+  box-shadow: var(--c001-focus-ring);
+  outline: 0;
+}
+.ss-simple-nav__items button {
+  border-color: var(--c001-border);
+  color: var(--c001-primary-strong);
+}
+.ss-simple-nav__items button:hover {
+  border-color: var(--c001-border-strong);
+  background: var(--c001-primary-soft);
+}
+
+/* Advanced Editor: panels, controls and workbench only; never the website canvas. */
+.av-editor {
+  --av-ink: var(--c001-ink);
+  --av-muted: var(--c001-muted);
+  --av-line: var(--c001-border);
+  --av-panel: #FFFFFF;
+  --av-soft: var(--c001-canvas);
+  background: var(--c001-canvas);
+  color: var(--c001-ink);
+}
+.av-topbar {
+  border-bottom-color: var(--c001-border);
+  background: #FFFFFF;
+}
+.av-topbar button,
+.av-zoom button {
+  border-color: var(--c001-border);
+  color: var(--c001-primary-strong);
+}
+.av-topbar .av-primary,
+.av-inspector-footer button {
+  border-color: var(--c001-primary);
+  background: var(--c001-primary);
+  color: #FFFFFF;
+}
+.av-topbar .av-publish {
+  border-color: var(--c001-primary-strong);
+  background: var(--c001-primary-strong);
+}
+.av-canvas-toolbar {
+  border-bottom-color: var(--c001-border);
+  background: #F7F3FC;
+}
+.av-viewport-switch button.is-active {
+  border-color: var(--c001-border);
+  background: var(--c001-primary-soft);
+  color: var(--c001-primary-strong);
+}
+.av-inspector {
+  border-left-color: var(--c001-border);
+  background: #FFFFFF;
+}
+.av-inspector-heading,
+.av-layers-panel {
+  border-color: var(--c001-border);
+}
+.av-field input:focus,
+.av-field textarea:focus {
+  border-color: var(--c001-primary);
+  box-shadow: var(--c001-focus-ring);
+}
+
+/* Schema-driven editor panel chrome. */
+.ss-schema-editor {
+  background: var(--c001-canvas);
+  color: var(--c001-ink);
+}
+.ss-schema-editor__topbar {
+  border-bottom-color: var(--c001-border);
+  background: #FFFFFF;
+}
+.ss-schema-editor button {
+  border-color: var(--c001-border);
+  color: var(--c001-primary-strong);
+}
+.ss-schema-editor__fields fieldset {
+  border-color: var(--c001-border);
+  box-shadow: var(--c001-shadow-card);
+}
+.ss-schema-editor input:not([type="checkbox"]),
+.ss-schema-editor textarea {
+  border-color: var(--c001-border);
+}
+.ss-schema-editor input:focus,
+.ss-schema-editor textarea:focus {
+  border-color: var(--c001-primary);
+  box-shadow: var(--c001-focus-ring);
+  outline: 0;
+}
+
+/* Professional Editor: toolbars and side panels only; preserve renderer canvas. */
+.professional-workspace {
+  background: var(--c001-canvas);
+  color: var(--c001-ink);
+}
+.professional-topbar,
+.professional-toolbar,
+.professional-panel {
+  border-color: var(--c001-border);
+  background: #FFFFFF;
+}
+.professional-brand>span {
+  background: var(--c001-primary-soft);
+  color: var(--c001-primary);
+}
+.professional-toolbar button.is-active,
+.professional-layer-list button.is-selected {
+  border-color: var(--c001-border);
+  background: var(--c001-primary-soft);
+  color: var(--c001-primary-strong);
+}
+.professional-canvas-area {
+  background: #F5F0FC;
+}
+.professional-inspector-content input:focus,
+.professional-inspector-content textarea:focus,
+.professional-inspector-content select:focus {
+  border-color: var(--c001-primary);
+  box-shadow: var(--c001-focus-ring);
+  outline: 0;
+}
+
+@media (max-width: 760px) {
+  .studio-app.studio-reference-shell .studio-reference-sidebar {
+    background: #FFFFFF;
+    border-color: var(--refresh-border);
+  }
+  .studio-app.studio-reference-shell .studio-reference-dashboard {
+    padding-top: 24px;
+  }
+  .studio-app.studio-reference-shell .studio-reference-feature-card,
+  .studio-app.studio-reference-shell .studio-reference-total-card {
+    border-radius: 20px;
+  }
+  .ss-editor-layout {
+    background: var(--c001-canvas);
+  }
+  .ss-schema-editor__layout {
+    padding: 12px;
+  }
+  .professional-topbar {
+    background: #FFFFFF;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .studio-app.studio-reference-shell *,
+  .ss-editor-shell *,
+  .av-editor *,
+  .ss-schema-editor *,
+  .professional-workspace * {
+    scroll-behavior: auto !important;
+    transition-duration: .01ms !important;
+    animation-duration: .01ms !important;
+  }
+}
+
+.studio-inbox-page .studio-inbox-error .studio-secondary{min-height:44px}
+
+/* Profile password guidance and confirmation feedback. */
+.studio-app.studio-profile-page .studio-profile-form input{min-height:48px}
+.studio-app.studio-profile-page .studio-profile-password-hint,
+.studio-app.studio-profile-page .studio-profile-password-feedback{margin:-8px 0 2px;color:#746889;font-size:12px;line-height:1.5}
+.studio-app.studio-profile-page .studio-profile-password-feedback:empty{display:none}
+.studio-app.studio-profile-page .studio-profile-password-feedback:not(:empty){color:var(--c001-primary-strong)}
+.studio-app.studio-profile-page .studio-profile-signout{min-height:44px}
+.studio-app.studio-profile-page .studio-profile-form input[aria-invalid="true"]{border-color:#C85B70;box-shadow:0 0 0 3px rgba(200,91,112,.12)}
+@media(max-width:700px){
+  .studio-app.studio-profile-page .studio-nav{gap:10px;flex-wrap:wrap}
+  .studio-app.studio-profile-page .studio-user{max-width:100%;overflow-wrap:anywhere}
+  .studio-app.studio-profile-page .studio-profile{width:calc(100% - 32px);max-width:680px;padding:24px 18px}
+}

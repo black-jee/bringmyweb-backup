@@ -1,0 +1,32 @@
+services:
+  - type: web
+    runtime: static
+    name: dimw-stack-preview-20261123
+    branch: work/dimw-universal-business-template-20261123
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    routes:
+      - type: rewrite
+        source: /studio
+        destination: /index.html
+      - type: rewrite
+        source: /studio/
+        destination: /index.html
+      - type: rewrite
+        source: /studio/*
+        destination: /index.html
+      - type: rewrite
+        source: /login
+        destination: /index.html
+      - type: rewrite
+        source: /signup
+        destination: /index.html
+      - type: rewrite
+        source: /forgot-password
+        destination: /index.html
+      - type: rewrite
+        source: /reset-password
+        destination: /index.html
+      - type: rewrite
+        source: /site/*
+        destination: /index.html

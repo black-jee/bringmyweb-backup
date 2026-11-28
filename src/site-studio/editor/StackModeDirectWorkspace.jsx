@@ -1,0 +1,587 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { HERO_DESIGNS, applyHeroDesign } from "../parts-library/hero-designs.js";
+import { ABOUT_DESIGNS, applyAboutDesign } from "../parts-library/about-designs.js";
+import { SERVICES_DESIGNS, applyServicesDesign } from "../parts-library/services-designs.js";
+import { applyCarouselDesignPreset } from "../parts-library/carousel-parts.js";
+import "./stack-mode-direct.css";
+import StackModeCarouselManager from "./StackModeCarouselManager.jsx";
+import { createNativeSection, listAddableNativeSections } from "../parts-library/native-section-library.js";
+import { UNIVERSAL_FORM_REGISTRY, listUniversalFormLibraryDefinitions, getUniversalFormLibraryDefinition } from "../forms/form-catalogue.js";
+import { createUniversalFormLibrarySection } from "../forms/form-insertion.js";
+import UniversalFormSection from "../forms/UniversalFormSection.jsx";
+import UniversalFormAdvancedSettings from "../forms/UniversalFormAdvancedSettings.jsx";
+import { evaluateUniversalFormCompatibility } from "../forms/form-compatibility.js";
+import { getUniversalFormRuntimeCapabilities } from "../forms/form-template-capabilities.js";
+import "../forms/universal-form-library.css";
+import "../forms/universal-form.css";
+
+const GENERIC_DESIGNS = Object.freeze({
+  header: [
+    { id: "classic", name: "Classic navigation", description: "Brand and links in a balanced header.", category: "Classic" },
+    { id: "centered", name: "Centered brand", description: "Place your business name at the centre.", category: "Focused" },
+    { id: "compact", name: "Compact header", description: "A smaller, space-saving navigation.", category: "Compact" }
+  ],
+  footer: [
+    { id: "classic", name: "Classic footer", description: "Brand, links and copyright in a simple layout.", category: "Classic" },
+    { id: "centered", name: "Centered footer", description: "A centred closing section for your website.", category: "Focused" },
+    { id: "columns", name: "Column footer", description: "Separate brand and social links into columns.", category: "Editorial" }
+  ],
+  products: [
+    { id: "cards", name: "Product cards", description: "Balanced image and product details.", category: "Classic" },
+    { id: "compact", name: "Compact grid", description: "Show more products in a tighter grid.", category: "Compact" },
+    { id: "featured", name: "Featured products", description: "Give product cards more visual emphasis.", category: "Featured" },
+    { id: "list", name: "Product list", description: "A clear, easy-to-scan list.", category: "Editorial" }
+  ],
+  pricing: [
+    { id: "cards", name: "Pricing cards", description: "Compare plans in balanced cards.", category: "Classic" },
+    { id: "featured", name: "Featured plan", description: "Emphasise the recommended plan.", category: "Featured" },
+    { id: "compact", name: "Compact comparison", description: "A denser plan comparison.", category: "Compact" }
+  ],
+  gallery: [
+    { id: "grid", name: "Gallery grid", description: "A balanced image grid.", category: "Classic" },
+    { id: "masonry", name: "Masonry gallery", description: "An editorial staggered image layout.", category: "Editorial" },
+    { id: "strip", name: "Wide image strip", description: "A horizontal gallery you can browse.", category: "Immersive" }
+  ],
+  portfolio: [
+    { id: "cards", name: "Project cards", description: "Balanced cards for completed work.", category: "Classic" },
+    { id: "featured", name: "Featured project", description: "Give the first project more space.", category: "Featured" },
+    { id: "compact", name: "Compact projects", description: "Show more work at a glance.", category: "Compact" }
+  ],
+  testimonials: [
+    { id: "cards", name: "Quote cards", description: "Individual cards for customer feedback.", category: "Classic" },
+    { id: "minimal", name: "Minimal quotes", description: "A quieter, text-led presentation.", category: "Minimal" },
+    { id: "featured", name: "Featured review", description: "Highlight the first customer quote.", category: "Featured" }
+  ],
+  faq: [
+    { id: "accordion", name: "Simple accordion", description: "Expandable questions in a clean list.", category: "Classic" },
+    { id: "cards", name: "Question cards", description: "Separate each answer into a card.", category: "Cards" },
+    { id: "compact", name: "Compact FAQ", description: "A tighter, quick-scan layout.", category: "Compact" }
+  ],
+  contact_info: [
+    { id: "split", name: "Split contact", description: "Business details beside your introduction.", category: "Classic" },
+    { id: "centered", name: "Centered contact", description: "A centered contact card.", category: "Focused" },
+    { id: "compact", name: "Compact details", description: "A concise contact information layout.", category: "Compact" }
+  ],
+  enquiry_form: [
+    { id: "modern", name: "Modern form", description: "A balanced form with introduction.", category: "Classic" },
+    { id: "minimal", name: "Minimal form", description: "A clean, compact enquiry form.", category: "Minimal" },
+    { id: "wide", name: "Wide form", description: "A spacious form for longer enquiries.", category: "Spacious" }
+  ]
+});
+
+
+const SECTION_DESIGNS = Object.freeze({
+  hero: HERO_DESIGNS,
+  about: ABOUT_DESIGNS,
+  services: SERVICES_DESIGNS,
+  carousel: [
+    { id: "minimal", name: "Minimal", description: "Quiet spacing and restrained cards.", category: "Clean" },
+    { id: "modern", name: "Modern", description: "Balanced cards with clear visual hierarchy.", category: "Modern" },
+    { id: "elegant", name: "Elegant", description: "A refined, spacious presentation.", category: "Refined" },
+    { id: "editorial", name: "Editorial", description: "A magazine-inspired content rhythm.", category: "Editorial" },
+    { id: "creative", name: "Creative", description: "A more expressive card treatment.", category: "Expressive" },
+    { id: "full-width", name: "Full width", description: "Give each item more room to stand out.", category: "Immersive" },
+    { id: "compact-cards", name: "Compact cards", description: "Show more items in less space.", category: "Compact" }
+  ],
+  ...GENERIC_DESIGNS
+});
+
+function readUniversalFormConfig(value) {
+  if (value && typeof value === "object") return value;
+  if (typeof value !== "string") return null;
+  try { return JSON.parse(value); } catch { return null; }
+}
+const humanizeLayout = (value) => String(value || "")
+  .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+  .replace(/[_-]+/g, " ")
+  .replace(/\s+/g, " ")
+  .trim()
+  .replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+const designsForSection = (section, manifest) => {
+  if (!section) return [];
+  const definition = manifest?.sections?.find((item) => item.type === section.type);
+  const variants = definition?.propsSchema?.properties?.layoutVariant?.enum;
+  if (Array.isArray(variants) && variants.length) {
+    return variants.map((id) => ({
+      id,
+      name: humanizeLayout(id),
+      description: "Preview this section layout while keeping your existing content.",
+      category: "Layout"
+    }));
+  }
+  return SECTION_DESIGNS[section.type] || [];
+};
+
+const applyManifestDesign = (section, designId, manifest) => {
+  const definition = manifest?.sections?.find((item) => item.type === section?.type);
+  const variants = definition?.propsSchema?.properties?.layoutVariant?.enum;
+  if (Array.isArray(variants) && variants.includes(designId)) {
+    return { ...section, props: { ...(section.props || {}), layoutVariant: designId } };
+  }
+  return applyDesign(section, designId);
+};
+
+const applyDesign = (section, designId) => {
+  if (section.type === "hero") return applyHeroDesign(section, designId);
+  if (section.type === "about") return applyAboutDesign(section, designId);
+  if (section.type === "services") return applyServicesDesign(section, designId);
+  if (section.type === "carousel") return applyCarouselDesignPreset(section, designId);
+  const registered = GENERIC_DESIGNS[section.type] || [];
+  if (registered.some((design) => design.id === designId)) {
+    return { ...section, props: { ...(section.props || {}), layoutVariant: designId } };
+  }
+  return section;
+};
+
+const labelFor = (section) => ({
+  hero: "Hero",
+  about: "About",
+  services: "Services",
+  carousel: "Carousel",
+  header: "Header",
+  footer: "Footer",
+  products: "Products",
+  gallery: "Gallery",
+  testimonials: "Testimonials",
+  contact: "Contact",
+  pricing: "Pricing",
+  portfolio: "Portfolio",
+  faq: "FAQ",
+  enquiry_form: "Enquiry form",
+  universal_form: "Form"
+}[section?.type] || String(section?.type || "Section").replace(/_/g, " "));
+
+const canInsertUniversalForm = (manifest, form, layout) => {
+  const result = evaluateUniversalFormCompatibility({
+    form,
+    layoutId: layout?.layoutId,
+    layoutVersion: layout?.layoutVersion,
+    manifest,
+    runtime: getUniversalFormRuntimeCapabilities(manifest?.packageId)
+  });
+  return result.compatible;
+};
+
+export default function StackModeDirectWorkspace({
+  manifest,
+  document,
+  setDocument,
+  assetUrls = {},
+  Renderer,
+  onUploadImage,
+  onAssetUploaded,
+  onClose
+}) {
+  const [selectedId, setSelectedId] = useState("");
+  // committedDesign is the applied page choice; previewDesign is transient browsing state.
+  const [committedDesign, setCommittedDesign] = useState(null);
+  const [previewDesign, setPreviewDesign] = useState(null);
+  const [carouselManagerOpen, setCarouselManagerOpen] = useState(false);
+  const [addSectionOpen, setAddSectionOpen] = useState(false);
+  const [formLibraryOpen, setFormLibraryOpen] = useState(false);
+  const [selectedFormPreview, setSelectedFormPreview] = useState(null);
+  const [formCustomizerOpen, setFormCustomizerOpen] = useState(false);
+  const browseBackStateRef = useRef({});
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    if (!formLibraryOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key !== "Escape") return;
+      if (selectedFormPreview) setSelectedFormPreview(null);
+      else setFormLibraryOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [formLibraryOpen, selectedFormPreview]);
+
+  useEffect(() => {
+    if (!formCustomizerOpen) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") setFormCustomizerOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [formCustomizerOpen]);
+
+  const canvasRef = useRef(null);
+  const railRef = useRef(null);
+  const sections = Array.isArray(document?.sections) ? document.sections : [];
+  const addableSections = useMemo(() => listAddableNativeSections(manifest, document), [manifest, document]);
+  const universalForms = useMemo(() => listUniversalFormLibraryDefinitions(), []);
+  const selectedSection = sections.find((section) => section.id === selectedId) || null;
+  const selectedUniversalForm = selectedSection?.type === "universal_form"
+    ? (readUniversalFormConfig(selectedSection.props?.formConfig) || getUniversalFormLibraryDefinition(selectedSection.props?.formId, selectedSection.props?.formVersion) || UNIVERSAL_FORM_REGISTRY.get(selectedSection.props?.formId, selectedSection.props?.formVersion))
+    : null;
+  const designs = selectedSection ? designsForSection(selectedSection, manifest) : [];
+  const currentDesignId = selectedSection
+    ? (selectedSection.props?.layoutVariant || selectedSection.props?.preset || designs[0]?.id || "")
+    : "";
+  const committedDesignId = selectedSection && committedDesign?.sectionId === selectedSection.id
+    ? committedDesign.designId
+    : currentDesignId;
+  const activeDesignId = selectedSection && previewDesign?.sectionId === selectedSection.id
+    && designs.some((item) => item.id === previewDesign.designId)
+    ? previewDesign.designId
+    : committedDesignId;
+  const previewDocument = useMemo(() => {
+    if (!selectedSection || !activeDesignId) return document;
+    return {
+      ...document,
+      sections: sections.map((section) =>
+        section.id === selectedSection.id ? applyManifestDesign(section, activeDesignId, manifest) : section
+      )
+    };
+  }, [document, sections, selectedSection, activeDesignId, manifest]);
+
+  // Keep the committed baseline in sync with undo/redo or external draft updates.
+  // An external applied-design change invalidates any transient preview for that section.
+  useEffect(() => {
+    if (!selectedSection) return;
+    setCommittedDesign((current) =>
+      current?.sectionId === selectedSection.id && current.designId === currentDesignId
+        ? current
+        : { sectionId: selectedSection.id, designId: currentDesignId }
+    );
+    setPreviewDesign(null);
+  }, [selectedSection?.id, currentDesignId]);
+
+  useEffect(() => {
+    if (selectedId || !canvasRef.current) return undefined;
+    const nodes = Array.from(canvasRef.current.querySelectorAll("[data-section-id]"));
+    const previous = nodes.map((node) => ({
+      node,
+      tabIndex: node.getAttribute("tabindex"),
+      role: node.getAttribute("role"),
+      label: node.getAttribute("aria-label"),
+      draggable: node.getAttribute("draggable")
+    }));
+    nodes.forEach((node) => {
+      node.setAttribute("tabindex", "0");
+      node.setAttribute("role", "group");
+      node.setAttribute("aria-label", "Select " + (node.getAttribute("data-section-type") || "website section") + " section to choose its design");
+      const type = node.getAttribute("data-section-type");
+      if (type !== "header" && type !== "footer") node.setAttribute("draggable", "true");
+    });
+    return () => previous.forEach(({ node, tabIndex, role, label, draggable }) => {
+      if (!node.isConnected) return;
+      if (tabIndex === null) node.removeAttribute("tabindex"); else node.setAttribute("tabindex", tabIndex);
+      if (role === null) node.removeAttribute("role"); else node.setAttribute("role", role);
+      if (label === null) node.removeAttribute("aria-label"); else node.setAttribute("aria-label", label);
+      if (draggable === null) node.removeAttribute("draggable"); else node.setAttribute("draggable", draggable);
+    });
+  }, [selectedId, document]);
+
+  const chooseSection = (sectionId) => {
+    const section = sections.find((item) => item.id === sectionId);
+    if (!section || section.enabled === false) return;
+    const options = SECTION_DESIGNS[section.type] || [];
+    const appliedDesignId = section.props?.layoutVariant || section.props?.preset || options[0]?.id || "";
+    setSelectedId(section.id);
+    setCommittedDesign({ sectionId: section.id, designId: appliedDesignId });
+    setPreviewDesign(null);
+  };
+
+  const previewDesignOption = (designId) => {
+    if (!selectedSection || !designs.some((item) => item.id === designId)) return;
+    setPreviewDesign((current) => current?.sectionId === selectedSection.id && current.designId === designId
+      ? current
+      : { sectionId: selectedSection.id, designId });
+  };
+
+  const previewDesignOnScroll = (event) => {
+    const rail = event.currentTarget;
+    const cards = Array.from(rail.querySelectorAll("[data-design-id]"));
+    if (!cards.length) return;
+    const railBounds = rail.getBoundingClientRect();
+    const center = railBounds.left + railBounds.width / 2;
+    let closest = null;
+    let closestDistance = Number.POSITIVE_INFINITY;
+    cards.forEach((card) => {
+      const bounds = card.getBoundingClientRect();
+      const distance = Math.abs((bounds.left + bounds.width / 2) - center);
+      if (distance < closestDistance) {
+        closest = card;
+        closestDistance = distance;
+      }
+    });
+    if (closest) previewDesignOption(closest.getAttribute("data-design-id"));
+  };
+
+  const handleSectionDragStart = (event) => {
+    const node = event.target.closest?.("[data-section-id]");
+    const section = sections.find((item) => item.id === node?.getAttribute("data-section-id"));
+    if (!section || ["header", "footer"].includes(section.type) || !event.dataTransfer) { event.preventDefault(); return; }
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", section.id);
+    node.classList.add("ss-direct-dragging");
+  };
+
+  const handleSectionDragOver = (event) => {
+    const node = event.target.closest?.("[data-section-id]");
+    if (!node || !event.dataTransfer) return;
+    const target = sections.find((item) => item.id === node.getAttribute("data-section-id"));
+    if (!target || ["header", "footer"].includes(target.type)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    node.classList.add("ss-direct-drop-target");
+  };
+
+  const handleSectionDrop = (event) => {
+    const node = event.target.closest?.("[data-section-id]");
+    const targetId = node?.getAttribute("data-section-id");
+    const sourceId = event.dataTransfer?.getData("text/plain");
+    if (!sourceId || !targetId || sourceId === targetId) return;
+    const source = sections.find((item) => item.id === sourceId);
+    const target = sections.find((item) => item.id === targetId);
+    if (!source || !target || ["header", "footer"].includes(source.type) || ["header", "footer"].includes(target.type)) return;
+    event.preventDefault();
+    setDocument((current) => {
+      const next = [...current.sections];
+      const movable = next.filter((item) => !["header", "footer"].includes(item.type));
+      const from = movable.findIndex((item) => item.id === sourceId);
+      const to = movable.findIndex((item) => item.id === targetId);
+      if (from < 0 || to < 0) return current;
+      const [moved] = movable.splice(from, 1);
+      movable.splice(to, 0, moved);
+      let cursor = 0;
+      return { ...current, sections: next.map((item) => ["header", "footer"].includes(item.type) ? item : movable[cursor++]) };
+    });
+    returnToPage();
+  };
+
+  const handleSectionDragEnd = () => {
+    canvasRef.current?.querySelectorAll(".ss-direct-dragging,.ss-direct-drop-target").forEach((node) => node.classList.remove("ss-direct-dragging", "ss-direct-drop-target"));
+  };
+
+  const handleCanvasClick = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const sectionNode = event.target.closest?.("[data-section-id]");
+    if (sectionNode) chooseSection(sectionNode.getAttribute("data-section-id"));
+  };
+
+  const handleCanvasKeyDown = (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const sectionNode = event.target.closest?.("[data-section-id]");
+    if (!sectionNode) return;
+    event.preventDefault();
+    event.stopPropagation();
+    chooseSection(sectionNode.getAttribute("data-section-id"));
+  };
+
+  const applySelectedDesign = (fallbackDesignId) => {
+    if (!selectedSection) return;
+    // Commit the transient preview, not the last persisted choice or an unrelated rail item.
+    const designId = previewDesign?.sectionId === selectedSection.id
+      && (!fallbackDesignId || previewDesign.designId === fallbackDesignId)
+      ? previewDesign.designId
+      : fallbackDesignId || activeDesignId;
+    if (!designs.some((item) => item.id === designId)) return;
+    setDocument((current) => ({
+      ...current,
+      sections: current.sections.map((section) =>
+        section.id === selectedSection.id ? applyManifestDesign(section, designId, manifest) : section
+      )
+    }));
+    setCommittedDesign({ sectionId: selectedSection.id, designId });
+    setPreviewDesign(null);
+  };
+
+  const selectUniversalForm = (form) => {
+    if (!selectedSection || !["enquiry_form", "universal_form"].includes(selectedSection.type)) return;
+    const compatibility = evaluateUniversalFormCompatibility({
+      form,
+      manifest,
+      runtime: getUniversalFormRuntimeCapabilities(manifest?.packageId)
+    });
+    if (!compatibility.compatible) return;
+    const replacement = createUniversalFormLibrarySection({ manifest, form });
+    setDocument((current) => ({
+      ...current,
+      sections: current.sections.map((item) => item.id === selectedSection.id
+        ? { ...replacement, id: item.id, enabled: item.enabled !== false }
+        : item)
+    }));
+    setFormLibraryOpen(false);
+    setSelectedFormPreview(null);
+    setFormCustomizerOpen(false);
+    setSelectedId("");
+    setCommittedDesign(null);
+    setPreviewDesign(null);
+  };
+
+  const addNativeSection = (type) => {
+    const definition = manifest?.sections?.find((item) => item.type === type);
+    if (!definition) return;
+    const section = createNativeSection(definition);
+    setDocument((current) => {
+      if (current.sections.some((item) => item.type === type)) return current;
+      const next = [...current.sections];
+      const footerIndex = next.findIndex((item) => item.type === "footer");
+      next.splice(footerIndex < 0 ? next.length : footerIndex, 0, section);
+      return { ...current, sections: next };
+    });
+    setAddSectionOpen(false);
+    const initialDesignId = section.props?.layoutVariant || designsForSection(section, manifest)[0]?.id || "";
+    setSelectedId(section.id);
+    setCommittedDesign({ sectionId: section.id, designId: initialDesignId });
+    setPreviewDesign(null);
+  };
+
+  const moveSelectedSection = (direction) => {
+    if (!selectedSection || ["header", "footer"].includes(selectedSection.type)) return;
+    setDocument((current) => {
+      const next = [...current.sections];
+      const indices = next.map((item, index) => ({ item, index })).filter(({ item }) => !["header", "footer"].includes(item.type)).map(({ index }) => index);
+      const position = indices.findIndex((index) => next[index].id === selectedSection.id);
+      const target = position + direction;
+      if (position < 0 || target < 0 || target >= indices.length) return current;
+      [next[indices[position]], next[indices[target]]] = [next[indices[target]], next[indices[position]]];
+      return { ...current, sections: next };
+    });
+    returnToPage();
+  };
+
+  const returnToPage = () => {
+    setSelectedId("");
+    setCommittedDesign(null);
+    setPreviewDesign(null);
+    setFormCustomizerOpen(false);
+  };
+
+  // Keep Android/browser Back inside Stack Mode; close nested UI before leaving the editor.
+  browseBackStateRef.current = { selectedFormPreview, formLibraryOpen, formCustomizerOpen, carouselManagerOpen, addSectionOpen, selectedId };
+  useEffect(() => {
+    window.history.pushState({ ...(window.history.state || {}), __dimwStackMode: true }, "", window.location.href);
+    const handlePopState = () => {
+      const current = browseBackStateRef.current;
+      if (current.selectedFormPreview) setSelectedFormPreview(null);
+      else if (current.formLibraryOpen) setFormLibraryOpen(false);
+      else if (current.formCustomizerOpen) setFormCustomizerOpen(false);
+      else if (current.carouselManagerOpen) setCarouselManagerOpen(false);
+      else if (current.addSectionOpen) setAddSectionOpen(false);
+      else if (current.selectedId) {
+        setSelectedId("");
+        setCommittedDesign(null);
+        setPreviewDesign(null);
+      } else {
+        onCloseRef.current?.();
+        return;
+      }
+      window.history.pushState({ ...(window.history.state || {}), __dimwStackMode: true }, "", window.location.href);
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+
+  return <main className={"ss-direct-workspace" + (sections.some((item) => item.enabled === false) ? " ss-direct-workspace--has-hidden-sections" : "")} data-editing-section={selectedSection?.type || "none"} aria-label="Stack Mode contextual website editor">
+    <header className="ss-direct-topbar">
+      <span className="ss-direct-brand">STACK MODE</span>
+      <span className="ss-direct-step">{selectedSection ? "CUSTOMIZE " + labelFor(selectedSection).toUpperCase() : "SELECT ANY WEBSITE SECTION"}</span>
+      <div className="ss-direct-top-actions">
+        {!selectedSection ? <button type="button" className="ss-direct-add-section" onClick={() => setAddSectionOpen((open) => !open)}>{addSectionOpen ? "Close section library" : "＋ Add section"}</button> : null}
+        <button type="button" className="ss-direct-exit" onClick={onClose}>Exit</button>
+      </div>
+    </header>
+    <section className="ss-direct-page" aria-label="Live website canvas">
+      {formLibraryOpen ? <div className="ss-form-library-backdrop" role="presentation">
+        <section className={"ss-form-library-modal" + (selectedFormPreview ? " ss-form-library-modal--detail" : "")} role="dialog" aria-modal="true" aria-labelledby="ss-form-library-title">
+          {selectedFormPreview ? <div className="ss-form-library-detail">
+            <header className="ss-form-library-detail__header">
+              <button type="button" className="ss-form-library-back" onClick={() => setSelectedFormPreview(null)}>← Back</button>
+              <span className="ss-form-library-eyebrow">FORM PREVIEW</span>
+              <button type="button" className="ss-form-library-close" onClick={() => setSelectedFormPreview(null)} aria-label="Back to choose form">×</button>
+            </header>
+            <div className="ss-form-library-detail__content">
+              <div className="ss-form-library-detail__copy">
+                <span>{selectedFormPreview.category.replace(/[-_]/g, " ")}</span>
+                <h2 id="ss-form-library-title">{selectedFormPreview.title}</h2>
+                <p>{selectedFormPreview.description}</p>
+                <small>VERSION {selectedFormPreview.formVersion} · {selectedFormPreview.fields.length} FIELDS</small>
+              </div>
+              <div className="ss-form-library-live-preview">
+                <UniversalFormSection section={{
+                  id: "form-library-live-preview",
+                  type: "universal_form",
+                  enabled: true,
+                  props: {
+                    formId: selectedFormPreview.formId,
+                    formVersion: 1,
+                    formConfig: JSON.stringify(selectedFormPreview)
+                  }
+                }} preview />
+              </div>
+            </div>
+            <footer className="ss-form-library-detail__footer">
+              <span>Interactive preview · your current form stays unchanged until you select</span>
+              <button type="button" className="ss-form-library-select" disabled={!canInsertUniversalForm(manifest, selectedFormPreview, null)} onClick={() => selectUniversalForm(selectedFormPreview)}>Select form</button>
+            </footer>
+          </div> : <>
+            <header className="ss-form-library-modal__header">
+              <div><span className="ss-form-library-eyebrow">DIMW FORM LIBRARY</span><h2 id="ss-form-library-title">Choose a form</h2><p>Tap a design to see its full preview.</p></div>
+              <button type="button" className="ss-form-library-close" autoFocus onClick={() => setFormLibraryOpen(false)} aria-label="Close form library">×</button>
+            </header>
+            <div className="ss-form-library-toolbar"><span>FORM GALLERY</span><small>{universalForms.length} distinct starter forms</small></div>
+            <div className="ss-form-library-grid">{universalForms.map((form) => {
+              const compatible = canInsertUniversalForm(manifest, form, null);
+              return <button type="button" className="ss-form-library-card" key={form.formId + "@" + form.formVersion} disabled={!compatible} onClick={() => setSelectedFormPreview(form)}>
+                <span className={"ss-form-library-preview ss-form-library-preview--" + form.formId} aria-hidden="true">
+                  {form.formId === "customer-feedback" ? <span className="ss-form-library-preview__stars">★★★★★</span> : null}
+                  {form.fields.slice().sort((a,b) => a.display.order - b.display.order).map(field => <i key={field.fieldId} className={"ss-form-library-preview__field ss-form-library-preview__field--" + field.type + " ss-form-library-preview__field--" + field.display.width} />)}
+                  <b className="ss-form-library-preview__submit"/>
+                </span>
+                <span className="ss-form-library-card__body">
+                  <span className="ss-form-library-card__meta"><span>{form.category.replace(/[-_]/g, " ")}</span><strong>{form.fields.length} FIELDS</strong></span>
+                  <strong className="ss-form-library-card__title">{form.title}</strong>
+                  <span className="ss-form-library-card__description">{form.description}</span>
+                  <span className="ss-form-library-card__hint">{compatible ? "Tap to preview →" : "Unavailable in this template"}</span>
+                </span>
+              </button>;
+            })}</div>
+          </>}
+        </section>
+      </div> : null}
+      {addSectionOpen ? <section className="ss-direct-add-library" aria-label="Add a website section"><div><strong>Ready-made sections</strong><span>Choose a part to add to your page.</span></div>{addableSections.length ? <div className="ss-direct-add-grid">{addableSections.map((item) => <button type="button" key={item.type} onClick={() => addNativeSection(item.type)}><strong>{item.name}</strong><small>{item.description}</small><span>Add section →</span></button>)}</div> : <p>All available sections are already on this page.</p>}</section> : null}
+      {sections.some((item) => item.enabled === false) ? <section className="ss-direct-hidden-sections" aria-label="Hidden website sections"><strong>Hidden sections</strong>{sections.filter((item) => item.enabled === false).map((item) => <button type="button" key={item.id} onClick={() => setDocument((current) => ({ ...current, sections: current.sections.map((section) => section.id === item.id ? { ...section, enabled: true } : section) }))}>Show {labelFor(item)}</button>)}</section> : null}
+      <div className="ss-direct-canvas" ref={canvasRef} onClickCapture={handleCanvasClick} onKeyDownCapture={handleCanvasKeyDown} onDragStartCapture={handleSectionDragStart} onDragOverCapture={handleSectionDragOver} onDropCapture={handleSectionDrop} onDragEndCapture={handleSectionDragEnd}>
+        {selectedSection ? <style>{" .ss-direct-canvas [data-section-id=\"" + selectedSection.id.replace(/[^a-z0-9_-]/gi, "") + "\"]{outline:2px solid rgba(125,119,255,.9)!important;outline-offset:-2px;filter:drop-shadow(0 0 12px rgba(125,119,255,.24))}"}</style> : null}
+        {Renderer ? <Renderer document={previewDocument} preview assetUrls={assetUrls} /> : <p className="ss-direct-unavailable">The website preview is unavailable.</p>}
+      </div>
+    </section>
+    {selectedSection ? <section className="ss-direct-context-menu" aria-label={labelFor(selectedSection) + " contextual options"}>
+      <div className="ss-direct-context-head">
+        <div className="ss-direct-context-title"><span className="ss-direct-context-kicker">NOW EDITING</span><strong>{labelFor(selectedSection)}</strong><small>{selectedSection.type === "enquiry_form" || selectedSection.type === "universal_form" ? "Choose a form style or open the shared form library." : "Browse designs. The page behind this menu previews your choice live."}</small></div>
+        <button type="button" className="ss-direct-context-close" onClick={returnToPage} aria-label="Close section menu">×</button>
+      </div>
+      {selectedSection.type === "universal_form" && selectedUniversalForm ? <div className="ss-direct-form-layouts">
+        <div className="ss-direct-rail-heading ss-direct-form-layouts__heading"><div><span>FORM SELECTED</span><small>{selectedUniversalForm.title} · the website preview stays visible until you choose to edit.</small></div><div className="ss-direct-form-actions"><button type="button" className="ss-direct-form-edit" onClick={() => setFormCustomizerOpen(true)}>Edit form</button><button type="button" className="ss-direct-form-add" aria-label="Open form library" title="Open form gallery" onClick={() => { setSelectedFormPreview(null); setFormLibraryOpen(true); }}>＋</button></div></div>
+      </div> : null}
+      {designs.length ? <div className="ss-direct-rail-wrap">
+        <div className="ss-direct-rail-heading"><span>DESIGN COLLECTION</span><div className="ss-direct-rail-heading__actions"><small>{designs.length} options · swipe or use arrows</small>{selectedSection.type === "enquiry_form" ? <button type="button" className="ss-direct-form-add" aria-label="Open form library" title="Open form library" onClick={() => { setSelectedFormPreview(null); setFormLibraryOpen(true); }}>＋</button> : null}</div></div>
+        <div className="ss-direct-rail" ref={railRef} onScroll={previewDesignOnScroll} role="group" aria-label={labelFor(selectedSection) + " design variations"}>
+          {designs.map((design, index) => <button type="button" key={design.id} data-design-id={design.id} className={"ss-direct-design" + (activeDesignId === design.id ? " is-active" : "") + (committedDesignId === design.id ? " is-current" : "")} aria-pressed={committedDesignId === design.id} onMouseEnter={() => previewDesignOption(design.id)} onFocus={() => previewDesignOption(design.id)} onClick={() => applySelectedDesign(design.id)}>
+            <span className={"ss-direct-design-art ss-direct-design-art--" + selectedSection.type.replace(/[^a-z0-9-]/gi, "") + "-" + design.id.replace(/[^a-z0-9-]/gi, "")} aria-hidden="true"><i/><i/><i/><b/></span>
+            <span className="ss-direct-design-meta"><small>{String(index + 1).padStart(2, "0")} · {design.category}</small><strong>{design.name}</strong><em>{design.description}</em></span>
+            <span className="ss-direct-design-action">{committedDesignId === design.id ? "✓ Applied" : previewDesign?.sectionId === selectedSection.id && previewDesign.designId === design.id ? "Previewing · tap to apply" : "Preview design"}</span>
+          </button>)}
+        </div>
+      </div> : <div className="ss-direct-coming-soon"><strong>More designs are coming for this section.</strong></div>}
+      {selectedSection.type === "carousel" ? <button type="button" className="ss-direct-carousel-manage" onClick={() => setCarouselManagerOpen((open) => !open)}>{carouselManagerOpen ? "Close carousel controls" : "Manage carousel content and slides"}</button> : null}
+      {selectedSection.type === "carousel" && carouselManagerOpen ? <StackModeCarouselManager section={selectedSection} setDocument={setDocument} assetUrls={assetUrls} onUploadImage={onUploadImage} onAssetUploaded={onAssetUploaded} onDone={() => setCarouselManagerOpen(false)} /> : null}
+      <div className="ss-direct-context-tools" aria-label="Section tools">
+        <button type="button" onClick={() => moveSelectedSection(-1)} disabled={["header", "footer"].includes(selectedSection.type) || sections.filter((item) => !["header", "footer"].includes(item.type)).findIndex((item) => item.id === selectedSection.id) <= 0}>↑ Move</button>
+        <button type="button" onClick={() => moveSelectedSection(1)} disabled={["header", "footer"].includes(selectedSection.type) || sections.filter((item) => !["header", "footer"].includes(item.type)).findIndex((item) => item.id === selectedSection.id) === sections.filter((item) => !["header", "footer"].includes(item.type)).length - 1}>↓ Move</button>
+        <button type="button" onClick={() => { setDocument((current) => ({ ...current, sections: current.sections.map((item) => item.id === selectedSection.id ? { ...item, enabled: item.enabled === false } : item) })); returnToPage(); }}>{selectedSection.enabled === false ? "Show" : "Hide"}</button>
+        <button type="button" onClick={() => { const definition = manifest?.sections?.find((item) => item.type === selectedSection.type); if (definition?.required) return; setDocument((current) => ({ ...current, sections: current.sections.filter((item) => item.id !== selectedSection.id) })); returnToPage(); }} disabled={manifest?.sections?.find((item) => item.type === selectedSection.type)?.required === true}>Delete</button>
+      </div>
+    </section> : <div className="ss-direct-idle-hint" aria-live="polite"><span className="ss-direct-idle-dot"/> Tap any part of your website to customize it</div>}
+    {formCustomizerOpen && selectedSection?.type === "universal_form" ? <div className="ss-form-customizer-backdrop" role="presentation" onClick={() => setFormCustomizerOpen(false)}>
+      <section className="ss-form-customizer" role="dialog" aria-modal="true" aria-labelledby="ss-form-customizer-title" onClick={(event) => event.stopPropagation()}>
+        <header className="ss-form-customizer__header"><div><span>FORM CUSTOMIZER</span><h2 id="ss-form-customizer-title">{selectedUniversalForm?.title || "Edit form"}</h2><small>Changes update the form preview as you edit.</small></div><button type="button" onClick={() => setFormCustomizerOpen(false)} aria-label="Close form customizer">Done</button></header>
+        <div className="ss-form-customizer__body"><UniversalFormAdvancedSettings section={selectedSection} onChange={(formConfig) => setDocument((current) => ({ ...current, sections: current.sections.map((item) => item.id === selectedSection.id ? { ...item, props: { ...item.props, formConfig: JSON.stringify(formConfig) } } : item) }))} /></div>
+      </section>
+    </div> : null}
+  </main>;
+}

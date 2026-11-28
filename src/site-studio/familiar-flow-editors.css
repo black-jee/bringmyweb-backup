@@ -1,0 +1,584 @@
+/* Familiar Flow — editor chrome only.
+   All customer website renderer trees and template-owned design tokens remain untouched. */
+:where(.ss-editor-shell,.ss-schema-editor,.ss-imported-editor,.av-editor,.professional-workspace){
+  color:#20283A;font-family:Inter,ui-sans-serif,system-ui,sans-serif;
+}
+
+/* Simple Editing: consistent workspace surfaces and controls. */
+.ss-editor-shell,.ss-schema-editor,.ss-imported-editor{
+  background:#F4F6FA!important;color:#20283A!important;
+}
+.ss-editor-topbar,.ss-schema-editor__topbar{
+  background:#fff!important;border-bottom:1px solid #E3E8F1!important;color:#27334A!important;
+}
+.ss-editor-topbar button,.ss-schema-editor__topbar button,
+.ss-editor-panel button,.ss-schema-editor__fields button,
+.ss-editor-add,.ss-editor-remove,.ss-schema-editor__fields .ss-editor-add,
+.ss-simple-nav__items button,.ss-simple-focus-banner button,
+.mv-editor-order button,.mv-editor-add,.mv-parts-library__tabs button,
+.mv-parts-library__apply,.lf-editor-add,.lf-section-actions button,
+.bhr-ready-made-parts button{
+  min-height:44px;border:1px solid #D9E0EF;border-radius:11px;
+  background:#fff;color:#435FC6;font:inherit;font-weight:680;
+}
+.ss-editor-topbar button:hover,.ss-schema-editor__topbar button:hover,
+.ss-editor-panel button:hover,.ss-schema-editor__fields button:hover,
+.ss-editor-add:hover,.ss-editor-remove:hover,.ss-simple-nav__items button:hover,
+.mv-editor-add:hover,.mv-parts-library__apply:hover,.lf-editor-add:hover{
+  border-color:#AEBDF2;background:#EDF1FF;color:#304DB7;
+}
+.ss-editor-topbar .studio-primary,.ss-schema-editor__topbar .studio-primary,
+.mv-parts-library__apply,.ss-editor-add,.lf-editor-add{
+  border-color:#4566D8;background:linear-gradient(110deg,#5877E8,#3E5BC6);color:#fff;
+}
+.ss-editor-topbar .studio-primary:hover,.ss-schema-editor__topbar .studio-primary:hover,
+.mv-parts-library__apply:hover,.ss-editor-add:hover,.lf-editor-add:hover{
+  border-color:#304DB7;background:#304DB7;color:#fff;
+}
+.ss-editor-panel,.ss-schema-editor__fields{
+  color:#27334A;
+}
+.ss-editor-panel fieldset,.ss-schema-editor__fields fieldset{
+  border-color:#E3E8F1;background:#fff;border-radius:14px;
+}
+.ss-editor-panel label,.ss-schema-editor__fields fieldset label,
+.mv-editor-field,.lf-editor-field{
+  color:#43516A;
+}
+.ss-editor-panel input:not([type=checkbox]),.ss-editor-panel textarea,.ss-editor-panel select,
+.ss-schema-editor__fields input:not([type=checkbox]):not([type=file]),
+.ss-schema-editor__fields textarea,.ss-schema-editor__fields select,
+.mv-editor-field input,.mv-editor-field textarea,.mv-editor-field select,
+.lf-editor-field input,.lf-editor-field textarea,.lf-editor-field select{
+  min-height:44px;border:1px solid #DCE3EF;border-radius:10px;
+  background:#fff;color:#27334A;
+}
+.ss-editor-panel input:focus,.ss-editor-panel textarea:focus,
+.ss-schema-editor__fields input:focus,.ss-schema-editor__fields textarea:focus,
+.ss-schema-editor__fields select:focus,.mv-editor-field input:focus,
+.mv-editor-field textarea:focus,.lf-editor-field input:focus,.lf-editor-field textarea:focus{
+  border-color:#8EA2EC;outline:3px solid #4566D81A;
+}
+.ss-editor-panel input[type=checkbox],.ss-schema-editor__fields input[type=checkbox],
+.mv-editor-toggle input,.lf-editor-field input[type=checkbox]{accent-color:#4566D8}
+.ss-editor-help,.ss-editor-panel .ss-editor-help,.ss-schema-editor__fields>p,
+.mv-editor-help,.lf-editor-help{color:#69758A}
+.ss-editor-repeater,.ss-simple-nav,.ss-editor-validation,
+.ss-schema-editor__validation,.ss-simple-focus-banner{
+  border-color:#E3E8F1;background:#EDF1FF;color:#34415A;
+}
+.ss-simple-nav__hint,.ss-editor-preview-label,.ss-schema-editor__preview-label{
+  color:#526BCB;background:#fff;border-color:#E3E8F1;
+}
+.ss-simple-nav__items button[aria-current=step],
+.ss-simple-nav__items button[aria-pressed=true],
+.ss-simple-nav__items button.is-active{
+  border-color:#AEBDF2;background:#EDF1FF;color:#304DB7;
+}
+.ss-editor-preview,.ss-schema-editor__preview{
+  border-color:#E3E8F1;background:#F4F6FA;
+}
+/* Do not style descendants of the preview wrappers: they are customer-owned renderers. */
+.ss-editor-shell :where(button,input,textarea,select):focus-visible,
+.ss-schema-editor :where(button,input,textarea,select):focus-visible,
+.ss-imported-editor :where(button,input,textarea,select):focus-visible{
+  outline:3px solid #9EB0F0;outline-offset:3px;
+}
+.ss-editor-panel .ss-editor-remove,.ss-schema-editor__fields .ss-editor-remove{
+  border-color:#F0D0CB;background:#FFF4F0;color:#9C4D3C;
+}
+.ss-editor-panel .ss-editor-remove:hover,.ss-schema-editor__fields .ss-editor-remove:hover{
+  border-color:#E7B4AB;background:#FCE8E3;color:#8F3E32;
+}
+.mv-editor-order button,.mv-editor-toggle,.mv-editor-clear-selection,
+.lf-section-row,.lf-section-actions button{
+  border-color:#E3E8F1;background:#fff;color:#43516A;
+}
+.mv-editor-order button:hover,.mv-editor-clear-selection:hover,
+.lf-section-actions button:hover{border-color:#AEBDF2;background:#EDF1FF;color:#304DB7}
+.mv-editor-theme-panel,.mv-parts-library,.lf-site-settings,.lf-theme-controls{
+  border-color:#E3E8F1;
+}
+.mv-parts-library__tabs button.is-active,.lf-editor-preview-toolbar button.is-active{
+  border-color:#AEBDF2;background:#EDF1FF;color:#304DB7;
+}
+
+/* Advanced Editor: Familiar Flow applies to the inspector and tools, never the site canvas. */
+[data-advanced-editor].av-editor{
+  --av-ink:#20283A;--av-muted:#69758A;--av-line:#E3E8F1;--av-panel:#fff;--av-soft:#F4F6FA;
+  background:#F4F6FA;color:#20283A;
+}
+.av-topbar,.av-inspector,.av-inspector-footer{background:#fff;border-color:#E3E8F1;color:#27334A}
+.av-topbar button,.av-inspector-footer button,.av-canvas-toolbar button,
+.av-viewport-switch button,.av-zoom button,.av-section-order button,
+.av-layer-list button,.av-history-controls button{
+  min-height:44px;border-color:#D9E0EF;border-radius:10px;background:#fff;color:#43516A;
+}
+.av-topbar button:hover:not(:disabled),.av-canvas-toolbar button:hover:not(:disabled),
+.av-zoom button:hover:not(:disabled),.av-section-order button:hover:not(:disabled){
+  border-color:#AEBDF2;background:#EDF1FF;color:#304DB7;
+}
+.av-topbar .av-primary,.av-inspector-footer button{
+  border-color:#4566D8;background:linear-gradient(110deg,#5877E8,#3E5BC6);color:#fff;
+}
+.av-topbar .av-publish{border-color:#23866D;background:#23866D;color:#fff}
+.av-title strong,.av-inspector-heading strong{color:#27334A}
+.av-title span,.av-inspector-heading>span,.av-save-state,.av-inspector-heading small{color:#69758A}
+.av-canvas-toolbar{background:#fff;border-color:#E3E8F1}
+.av-viewport-switch button.is-active{border-color:#AEBDF2;background:#EDF1FF;color:#304DB7}
+.av-canvas-scroll{background-color:#EEF2F8;background-image:radial-gradient(#D8E0EE .8px,transparent .8px)}
+.av-inspector-fields .av-field{color:#43516A}
+.av-field input,.av-field textarea{min-height:44px;border-color:#DCE3EF;border-radius:10px;color:#27334A}
+.av-field input:focus,.av-field textarea:focus{border-color:#8EA2EC;box-shadow:0 0 0 3px #4566D81A}
+.av-toggle input{accent-color:#4566D8}
+.av-upload-control{border-color:#BCC9F4;background:#F4F6FA;color:#4566D8}
+.av-field-note{background:#F4F6FA;color:#69758A}
+.av-alert{background:#FFF4F0;color:#9C4D3C}
+.av-rendered-site [data-av-selected=true]{outline-color:#4566D8!important}
+.av-rendered-site [data-av-selected=true]::after{background:#4566D8}
+/* The rendered site itself is intentionally not themed by this stylesheet. */
+
+/* Professional Editor: consistent tools, layers and inspector; canvas renderer stays package-owned. */
+.professional-workspace{background:#F4F6FA;color:#20283A}
+.professional-topbar,.professional-toolbar,.professional-panel,.professional-statusbar{
+  background:#fff;border-color:#E3E8F1;color:#27334A;
+}
+.professional-back,.professional-panel-toggle{min-height:44px;color:#526078}
+.professional-brand>span{background:#EDF1FF;color:#4566D8}
+.professional-brand strong{color:#27334A}
+.professional-brand small,.professional-topbar-status,.professional-statusbar{color:#69758A}
+.professional-toolbar button,.professional-history-controls button,
+.professional-panel-heading button,.professional-reopen-controls button{
+  min-height:44px;border:1px solid #D9E0EF;border-radius:10px;background:#fff;color:#43516A;
+}
+.professional-toolbar button:hover,.professional-history-controls button:hover,
+.professional-panel-heading button:hover,.professional-reopen-controls button:hover{
+  border-color:#AEBDF2;background:#EDF1FF;color:#304DB7;
+}
+.professional-toolbar button.is-active,.professional-layer-list button.is-selected{
+  border-color:#DCE4FF;background:#EDF1FF;color:#304DB7;
+}
+.professional-panel-heading,.professional-statusbar{border-color:#E3E8F1}
+.professional-layer-list button{min-height:44px;color:#43516A}
+.professional-layer-index,.professional-panel-note,.professional-inspector-kicker,
+.professional-inspector-content dt{color:#8792A5}
+.professional-coming-soon,.professional-inspector-empty{border-color:#E3E8F1;background:#F4F6FA;color:#69758A}
+.professional-coming-soon span{background:#EDF1FF;color:#304DB7}
+.professional-inspector-content h2,.professional-inspector-content dd{color:#27334A}
+.professional-inspector-content p,.professional-inspector-empty p{color:#69758A}
+.professional-canvas-area{background:#EEF2F8}
+.professional-canvas-caption{color:#69758A}
+.professional-canvas-scroll{background:#EEF2F8}
+.professional-canvas-frame{border-color:#E3E8F1;box-shadow:0 8px 28px #34466F12}
+.professional-save-button,.professional-publish-button{
+  min-height:44px;border-radius:10px;background:#4566D8;border-color:#4566D8;color:#fff;
+}
+.professional-publish-button{background:#23866D;border-color:#23866D}
+.professional-workspace button:focus-visible{outline:3px solid #9EB0F0;outline-offset:3px}
+.professional-field>span{color:#43516A}
+.professional-field input:not([type=checkbox]),.professional-field textarea,.professional-field select{
+  min-height:44px;border-color:#DCE3EF;border-radius:10px;background:#fff;color:#27334A;
+}
+.professional-field input:focus,.professional-field textarea:focus,.professional-field select:focus{
+  border-color:#8EA2EC;box-shadow:0 0 0 3px #4566D81A;
+}
+@media(max-width:680px){
+  .av-topbar button,.av-canvas-toolbar button,.av-viewport-switch button,.av-zoom button,
+  .av-inspector-footer button,.professional-toolbar button,.professional-back,
+  .professional-panel-toggle,.professional-save-button,.professional-publish-button{min-height:44px}
+}
+@media(prefers-reduced-motion:reduce){
+  .ss-editor-shell *,.ss-schema-editor *,.ss-imported-editor *,
+  .av-editor *,.professional-workspace *{transition-duration:.01ms!important}
+}
+
+
+/* Shared Simple Editing workspace geometry.
+   These rules cover the active package editors without styling customer renderer descendants. */
+:is(.ss-editor-layout,.ss-schema-editor__layout) {
+  display:grid!important;
+  grid-template-columns:minmax(320px,clamp(340px,32vw,440px)) minmax(0,1fr);
+  gap:clamp(14px,1.6vw,24px);
+  align-items:start;
+}
+:is(.ss-editor-panel,.ss-schema-editor__fields) {
+  min-width:0;
+  position:sticky;
+  top:12px;
+  max-height:calc(100dvh - 96px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+  padding:2px 6px 16px 2px;
+}
+:is(.ss-editor-preview,.ss-schema-editor__preview) {
+  min-width:0;
+  min-height:56vh;
+  position:sticky;
+  top:12px;
+  max-height:calc(100dvh - 96px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+}
+:is(.ss-editor-preview,.ss-schema-editor__preview) > :is(.ss-editor-preview-label,.ss-schema-editor__preview-label) {
+  position:sticky;
+  top:0;
+  z-index:3;
+}
+@media (min-width:901px) and (max-width:1180px) {
+  :is(.ss-editor-layout,.ss-schema-editor__layout) {
+    grid-template-columns:minmax(300px,36vw) minmax(0,1fr);
+    gap:12px;
+  }
+}
+@media (max-width:900px) {
+  :is(.ss-editor-layout,.ss-schema-editor__layout) {
+    display:flex!important;
+    flex-direction:column;
+    align-items:stretch;
+    gap:14px;
+    padding:12px;
+  }
+  :is(.ss-editor-preview,.ss-schema-editor__preview) {
+    order:-1;
+    position:relative;
+    top:auto;
+    width:100%;
+    min-height:190px;
+    max-height:min(44dvh,380px);
+    overflow:auto;
+  }
+  :is(.ss-editor-panel,.ss-schema-editor__fields) {
+    order:1;
+    position:static;
+    width:100%;
+    max-height:none;
+    overflow:visible;
+    padding:0 0 24px;
+  }
+}
+@media (max-width:560px) {
+  :is(.ss-editor-layout,.ss-schema-editor__layout) {gap:12px;padding:10px}
+  :is(.ss-editor-preview,.ss-schema-editor__preview) {
+    min-height:180px;
+    max-height:min(38dvh,320px);
+  }
+}
+
+
+/* Beginner-first instruction card shared by every Simple Editing package. */
+.ss-simple-getting-started{
+  display:grid;
+  gap:4px;
+  margin:0 0 14px;
+  padding:12px 14px;
+  border:1px solid #DCE5FA;
+  border-radius:12px;
+  background:#F5F8FF;
+  color:#30415F;
+  font-size:13px;
+  line-height:1.45;
+}
+.ss-simple-getting-started strong{font-size:14px;color:#24385F}
+.ss-simple-getting-started p,.ss-simple-getting-started span{margin:0}
+.ss-simple-getting-started span{color:#65738D}
+@media(max-width:900px){
+  .ss-simple-getting-started{margin-bottom:12px;padding:11px 12px}
+}
+
+
+/* Beginner clarity pass: turn the shared getting-started note into a scannable 3-step guide. */
+.ss-simple-getting-started{
+  gap:12px!important;padding:15px 16px!important;border:1px solid #DCE5FA!important;
+  border-radius:16px!important;background:linear-gradient(145deg,#F8FAFF,#F0F4FF)!important;
+  box-shadow:0 5px 18px #304B8D0A;
+}
+.ss-simple-getting-started__heading{display:flex;align-items:flex-start;gap:10px}
+.ss-simple-getting-started__spark{
+  display:grid;place-items:center;flex:0 0 30px;width:30px;height:30px;
+  border-radius:10px;background:#E5EBFF;color:#4967D4;font-size:17px;
+}
+.ss-simple-getting-started__heading strong{display:block;color:#263653;font-size:14px;font-weight:800}
+.ss-simple-getting-started__heading p{margin:3px 0 0;color:#6B7890;font-size:12px;line-height:1.45}
+.ss-simple-getting-started__steps{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;
+  margin:0;padding:0;list-style:none;
+}
+.ss-simple-getting-started__steps li{
+  display:flex;align-items:flex-start;gap:8px;min-width:0;padding:10px 9px;
+  border:1px solid #E2E8F7;border-radius:12px;background:#FFFFFFC9;
+}
+.ss-simple-getting-started__number{
+  display:grid;place-items:center;flex:0 0 23px;width:23px;height:23px;
+  border-radius:8px;background:#EAF0FF;color:#4563CD;font-size:11px;font-weight:850;
+}
+.ss-simple-getting-started__step-copy{display:grid;gap:3px;min-width:0}
+.ss-simple-getting-started__step-copy strong{color:#33415E;font-size:11px;font-weight:800}
+.ss-simple-getting-started__step-copy>span{color:#71809A;font-size:10px;line-height:1.4}
+.ss-simple-getting-started__tip{
+  margin:0!important;padding-top:9px;border-top:1px solid #E2E8F4;
+  color:#687894!important;font-size:11px!important;line-height:1.4;
+}
+.ss-simple-editor-toolbar__status{
+  display:inline-flex;align-items:center;gap:7px;width:max-content;max-width:100%;
+  padding:7px 10px;border:1px solid #E2E8EF;border-radius:999px;
+  background:#F8FAFC;color:#63718A!important;font-size:11px!important;font-weight:700;
+}
+.ss-simple-editor-toolbar__status-dot{
+  width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#23966D;
+}
+.ss-simple-editor-toolbar__status[data-state="saving"]{
+  border-color:#E6DDBA;background:#FFFCF1;color:#846A2C!important;
+}
+.ss-simple-editor-toolbar__status[data-state="saving"] .ss-simple-editor-toolbar__status-dot{background:#D5A63C}
+.ss-simple-editor-toolbar__status[data-state="unsaved"]{
+  border-color:#F0D8B6;background:#FFF9F0;color:#946326!important;
+}
+.ss-simple-editor-toolbar__status[data-state="unsaved"] .ss-simple-editor-toolbar__status-dot{background:#D58A2D}
+@media(max-width:900px){
+  .ss-simple-getting-started__steps{grid-template-columns:1fr;gap:6px}
+  .ss-simple-getting-started__steps li{align-items:center;padding:8px 9px}
+  .ss-simple-getting-started__step-copy>span{font-size:11px}
+}
+@media(max-width:560px){
+  .ss-simple-getting-started{padding:13px!important}
+  .ss-simple-editor-toolbar__status{font-size:10px!important;padding:6px 8px}
+}
+
+
+/* Mobile-first ergonomics shared by Simple, Advanced and Professional editing modes.
+   Scope is editor chrome only; template/customer preview content is not restyled. */
+@media (max-width: 760px) {
+  :where(.ss-editor-shell,.ss-schema-editor,.ss-imported-editor,.av-editor,.professional-workspace) {
+    min-width:0;
+    width:100%;
+    overflow-x:clip;
+  }
+  :where(.ss-editor-shell,.ss-schema-editor,.ss-imported-editor,.av-editor,.professional-workspace)
+  :where(button,input,textarea,select) {
+    touch-action:manipulation;
+  }
+
+  /* Advanced editor: keep actions reachable without squeezing the canvas. */
+  .av-topbar {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:7px;
+    padding:9px 10px;
+  }
+  .av-title {flex:1 1 130px;min-width:0}
+  .av-save-state {order:5;flex:1 0 100%;font-size:11px}
+  .av-topbar .av-back {flex:0 0 auto}
+  .av-topbar .av-primary,.av-topbar .av-publish {flex:1 1 78px}
+  .av-workspace {min-width:0}
+  .av-canvas-toolbar {
+    position:sticky;
+    top:0;
+    z-index:8;
+    display:flex;
+    flex-wrap:wrap;
+    gap:7px;
+    padding:8px;
+  }
+  .av-viewport-switch {
+    max-width:100%;
+    overflow-x:auto;
+    scrollbar-width:none;
+  }
+  .av-viewport-switch::-webkit-scrollbar {display:none}
+  .av-canvas-scroll {
+    width:100%;
+    min-width:0;
+    overflow:auto;
+    -webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;
+  }
+  .av-canvas-frame {transform-origin:top left}
+  .av-inspector {
+    max-height:min(48dvh,460px);
+    overflow:auto;
+    -webkit-overflow-scrolling:touch;
+  }
+  .av-inspector-fields {grid-template-columns:minmax(0,1fr)}
+  .av-inspector-footer {
+    position:sticky;
+    bottom:0;
+    z-index:3;
+    padding-bottom:calc(10px + env(safe-area-inset-bottom));
+  }
+
+  /* Professional editor: drawers become full-height, thumb-friendly sheets. */
+  .professional-workspace {
+    min-height:100dvh;
+    min-height:100svh;
+  }
+  .professional-topbar {
+    min-height:58px;
+    height:auto;
+    flex:0 0 auto;
+    grid-template-columns:minmax(0,1fr) auto;
+    gap:8px;
+    padding:7px 10px;
+  }
+  .professional-brand {min-width:0}
+  .professional-brand small {
+    max-width:42vw;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  .professional-topbar-actions {
+    display:flex;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    gap:5px;
+  }
+  .professional-topbar-actions button {
+    min-height:42px;
+    padding:0 10px;
+    font-size:11px;
+  }
+  .professional-toolbar {
+    position:sticky;
+    top:0;
+    z-index:6;
+    height:auto;
+    min-height:48px;
+    flex:0 0 auto;
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    justify-content:flex-start;
+    gap:7px;
+    padding:5px 8px;
+    scrollbar-width:none;
+    -webkit-overflow-scrolling:touch;
+  }
+  .professional-toolbar::-webkit-scrollbar {display:none}
+  .professional-toolbar-group,
+  .professional-viewport-switch {flex:0 0 auto}
+  .professional-toolbar button,
+  .professional-viewport-switch button {
+    min-height:42px;
+    white-space:nowrap;
+    padding:0 10px;
+  }
+  .professional-workspace-grid,
+  .professional-workspace-grid.is-left-collapsed,
+  .professional-workspace-grid.is-right-collapsed,
+  .professional-workspace-grid.is-left-collapsed.is-right-collapsed {
+    min-height:0;
+    height:auto;
+    overflow:visible;
+  }
+  .professional-canvas-area {min-height:58dvh}
+  .professional-canvas-caption {
+    min-height:42px;
+    height:auto;
+    flex:0 0 auto;
+    flex-wrap:wrap;
+    gap:6px;
+    padding:6px 10px;
+  }
+  .professional-canvas-scroll {
+    min-height:52dvh;
+    max-height:68dvh;
+    overflow:auto;
+    -webkit-overflow-scrolling:touch;
+    touch-action:pan-x pan-y;
+  }
+  .professional-canvas-frame {min-height:480px}
+  .professional-left-panel,
+  .professional-right-panel {
+    position:fixed;
+    top:calc(env(safe-area-inset-top) + 112px);
+    bottom:calc(env(safe-area-inset-bottom) + 12px);
+    width:min(88vw,360px);
+    max-width:calc(100vw - 24px);
+    z-index:30;
+    border:1px solid #E3E8F1;
+    border-radius:16px;
+    overflow:auto;
+    overscroll-behavior:contain;
+    box-shadow:0 16px 44px #1f293733;
+  }
+  .professional-left-panel {left:10px;right:auto}
+  .professional-right-panel {right:10px;left:auto}
+  .professional-panel-heading {
+    position:sticky;
+    top:0;
+    z-index:2;
+    min-height:50px;
+    background:#fff;
+  }
+  .professional-panel-heading button {min-width:42px;min-height:42px}
+  .professional-reopen-controls {
+    position:sticky;
+    left:8px;
+    bottom:calc(env(safe-area-inset-bottom) + 8px);
+    z-index:8;
+    display:flex;
+    flex-wrap:wrap;
+    padding:8px;
+    pointer-events:none;
+  }
+  .professional-reopen-controls button {
+    min-height:44px;
+    pointer-events:auto;
+  }
+  .professional-statusbar {
+    position:sticky;
+    bottom:0;
+    z-index:5;
+    min-height:34px;
+    padding:6px 10px calc(6px + env(safe-area-inset-bottom));
+    display:flex;
+    justify-content:space-between;
+    gap:8px;
+    font-size:10px;
+  }
+
+  /* Simple Editing: keep the preview usable and avoid narrow, side-by-side fields. */
+  :is(.ss-editor-layout,.ss-schema-editor__layout) {
+    width:100%;
+    min-width:0;
+    overflow:visible;
+  }
+  :is(.ss-editor-panel,.ss-schema-editor__fields) {
+    min-width:0;
+    width:100%;
+    box-sizing:border-box;
+  }
+  :is(.ss-editor-panel,.ss-schema-editor__fields)
+  :where(input:not([type=checkbox]):not([type=file]),textarea,select) {
+    width:100%;
+    max-width:100%;
+    box-sizing:border-box;
+    min-height:46px;
+    font-size:16px;
+  }
+}
+@media (max-width: 420px) {
+  .av-topbar {gap:6px;padding:8px}
+  .av-topbar button {min-height:44px;padding:7px 9px}
+  .av-canvas-toolbar {gap:5px;padding:7px}
+  .av-inspector-fields {padding:12px}
+  .professional-brand strong {font-size:9px}
+  .professional-topbar-actions button {padding:0 8px;font-size:10px}
+  .professional-toolbar button {padding:0 8px;font-size:10px}
+  .professional-canvas-scroll {padding:7px}
+  .professional-left-panel,.professional-right-panel {
+    left:7px;
+    right:7px;
+    width:auto;
+    max-width:none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .av-editor *,
+  .professional-workspace *,
+  .ss-editor-shell *,
+  .ss-schema-editor *,
+  .ss-imported-editor * {scroll-behavior:auto!important;transition:none!important}
+}

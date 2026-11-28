@@ -1,0 +1,109 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap");
+
+.vc-page{--vc-canvas:#f7f5fa;--vc-ink:#1e1b2e;--vc-accent:#6c5ce7;--vc-soft:#efebfd;--vc-surface:#fff;--vc-muted:#716d80;--vc-border:#e8e5ef;min-height:100%;padding:34px 16px 28px;color:var(--vc-ink);font-family:Inter,system-ui,sans-serif;background-color:var(--vc-canvas);background-image:radial-gradient(at 15% 10%,color-mix(in srgb,var(--vc-accent) 10%,transparent),transparent 48%),radial-gradient(at 85% 85%,color-mix(in srgb,var(--vc-accent) 14%,transparent),transparent 52%)}
+.vc-page *{box-sizing:border-box}
+.vc-shell{width:min(100%,540px);margin:0 auto;display:grid;gap:15px}
+.vc-card{position:relative;overflow:hidden;border:1px solid var(--vc-border);border-radius:20px;background:var(--vc-surface);box-shadow:0 8px 28px -6px rgba(30,27,46,.06),0 1px 3px rgba(30,27,46,.04)}
+.vc-profile{text-align:center;padding:28px 24px 24px}
+.vc-profile-glow{position:absolute;inset:0 0 auto;height:92px;background:linear-gradient(100deg,var(--vc-soft),color-mix(in srgb,var(--vc-soft) 65%,white),color-mix(in srgb,var(--vc-accent) 12%,white));opacity:.9}
+.vc-avatar{position:relative;width:96px;height:96px;margin:4px auto 15px;padding:4px;border:2px solid color-mix(in srgb,var(--vc-accent) 22%,transparent);border-radius:50%;background:var(--vc-surface);box-shadow:0 4px 14px rgba(30,27,46,.12);overflow:hidden}
+.vc-avatar img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.vc-avatar span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg,var(--vc-accent),color-mix(in srgb,var(--vc-accent) 45%,white));color:white;font:800 38px "Plus Jakarta Sans",sans-serif}
+.vc-profile h1,.vc-spotlight h2,.vc-links h2,.vc-gallery h2,.vc-inquiry h2{margin:0;color:var(--vc-ink);font-family:"Plus Jakarta Sans",Inter,sans-serif;font-weight:800;letter-spacing:-.035em}
+.vc-profile h1{position:relative;font-size:27px;line-height:1.2}
+.vc-niche{position:relative;display:inline-flex;margin-top:9px;padding:6px 12px;border-radius:999px;background:var(--vc-soft);color:var(--vc-accent);font-size:11px;font-weight:700}
+.vc-bio{max-width:420px;margin:15px auto 0;color:var(--vc-muted);font-size:13px;line-height:1.75}
+.vc-socials{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:19px}
+.vc-socials a{display:inline-flex;align-items:center;justify-content:center;min-width:42px;height:38px;padding:0 12px;border:1px solid var(--vc-border);border-radius:999px;background:var(--vc-canvas);color:var(--vc-ink);font-size:11px;font-weight:700;text-decoration:none;transition:background .18s,color .18s,border-color .18s}
+.vc-socials a:hover{border-color:var(--vc-accent);background:var(--vc-accent);color:#fff}
+.vc-spotlight{padding:15px}
+.vc-spotlight-art{position:relative;display:grid;place-items:center;min-height:190px;aspect-ratio:16/9;overflow:hidden;border-radius:15px;background:linear-gradient(135deg,var(--vc-ink),color-mix(in srgb,var(--vc-ink) 65%,var(--vc-accent)) 60%,var(--vc-accent));color:#fff}
+.vc-spotlight-art img{position:absolute;width:100%;height:100%;object-fit:cover}
+.vc-art-fallback{display:grid;gap:8px;justify-items:start;width:100%;padding:28px}
+.vc-art-fallback span{font-size:28px;color:#c4b5fd}
+.vc-art-fallback strong{font:800 clamp(18px,4vw,27px) "Plus Jakarta Sans",sans-serif;letter-spacing:.04em}
+.vc-art-fallback i{font-size:12px;font-style:normal;color:#ddd6fe}
+.vc-badge{position:absolute;top:12px;left:12px;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.96);color:var(--vc-accent);font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.vc-spotlight h2{margin:17px 3px 0;font-size:19px;line-height:1.35}
+.vc-spotlight>p{margin:8px 3px 0;color:var(--vc-muted);font-size:13px;line-height:1.7}
+.vc-primary-link,.vc-secondary-link{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:12px 16px;border-radius:14px;text-decoration:none;font-size:12px;font-weight:700}
+.vc-primary-link{margin-top:15px;background:var(--vc-accent);color:#fff}
+.vc-primary-link:hover{background:color-mix(in srgb,var(--vc-accent) 82%,#000)}
+.vc-secondary-link{border:1px solid var(--vc-border);background:var(--vc-canvas);color:var(--vc-ink)}
+.vc-links{display:grid;gap:10px}
+.vc-links h2{margin:3px 2px 2px;font-size:15px}
+.vc-link-card{display:flex;align-items:center;gap:12px;padding:14px;text-decoration:none;transition:transform .18s,border-color .18s}
+.vc-link-card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--vc-accent) 40%,transparent)}
+.vc-link-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border-radius:14px;background:var(--vc-soft);color:var(--vc-accent);font-size:11px;font-weight:800}
+.vc-link-copy{display:grid;gap:4px;min-width:0;flex:1}
+.vc-link-copy strong{overflow:hidden;color:var(--vc-ink);font:700 13px "Plus Jakarta Sans",sans-serif;text-overflow:ellipsis;white-space:nowrap}
+.vc-link-copy small{overflow:hidden;color:var(--vc-muted);font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.vc-link-arrow{color:var(--vc-muted)}
+.vc-gallery{padding:17px}
+.vc-gallery-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.vc-gallery h2{font-size:14px}
+.vc-gallery-head>span{color:var(--vc-accent);font-size:11px;font-weight:700}
+.vc-gallery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.vc-gallery-tile{position:relative;display:flex;align-items:flex-end;min-width:0;aspect-ratio:1;border-radius:13px;overflow:hidden;padding:9px;background:linear-gradient(145deg,var(--vc-soft),color-mix(in srgb,var(--vc-accent) 38%,white));text-decoration:none}
+.vc-gallery-tile-1{background:linear-gradient(145deg,var(--vc-soft),color-mix(in srgb,var(--vc-accent) 22%,white))}
+.vc-gallery-tile-2{background:linear-gradient(145deg,color-mix(in srgb,var(--vc-accent) 12%,white),var(--vc-accent))}
+.vc-gallery-tile:before{content:"";position:absolute;inset:12% 12% 28%;border:1px solid rgba(255,255,255,.8);border-radius:10px;background:rgba(255,255,255,.32)}
+.vc-gallery-tile span{position:relative;display:block;max-width:100%;overflow:hidden;padding:6px 7px;border-radius:7px;background:rgba(255,255,255,.9);color:var(--vc-ink);font-size:10px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+.vc-inquiry{padding:22px}
+.vc-inquiry h2{font-size:18px}
+.vc-inquiry>p{margin:7px 0 0;color:var(--vc-muted);font-size:12px;line-height:1.7}
+.vc-contact-actions{display:grid;gap:8px;margin-top:15px}
+.vc-contact-actions .vc-primary-link{margin:0}
+.vc-contact-empty{padding:12px;border-radius:12px;background:var(--vc-soft);color:var(--vc-muted);font-size:11px;line-height:1.6}
+.vc-footer{padding:4px 0 12px;text-align:center;color:var(--vc-muted);font-size:11px}
+.vc-footer strong{color:var(--vc-muted)}
+@media(max-width:420px){.vc-page{padding:18px 10px}.vc-profile{padding:23px 17px 20px}.vc-spotlight{padding:11px}.vc-gallery{padding:13px}.vc-link-card{padding:12px}.vc-link-icon{flex-basis:38px;height:38px}}
+@media(prefers-reduced-motion:reduce){.vc-page *{scroll-behavior:auto!important;transition:none!important}}
+
+
+/* Vibe Card editor-only contextual selection and theme controls. */
+.vc-editor .vc-editor-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.vc-editor .vc-editor-sections button,.vc-editor .vc-editor-field-list button,.vc-editor .vc-theme-panel>button{
+  min-height:42px;padding:9px 11px;border:1px solid #DCE3EF;border-radius:10px;background:#fff;color:#43516A;text-align:left;font:inherit;font-size:12px;font-weight:650
+}
+.vc-editor .vc-editor-sections button.is-active,.vc-editor .vc-editor-field-list button:hover{
+  border-color:#AEBDF2;background:#EDF1FF;color:#304DB7
+}
+.vc-editor .vc-editor-field-list{display:grid;gap:6px;margin-top:15px}
+.vc-editor .vc-editor-field-list strong{font-size:12px;color:#27334A}
+.vc-editor .vc-editor-field-list button{display:flex;justify-content:space-between;width:100%}
+.vc-editor .vc-theme-panel>p{font-size:12px;color:#69758A;line-height:1.6}
+.vc-editor .vc-palette-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.vc-editor .vc-palette-grid button{display:grid;grid-template-columns:18px 18px 18px 1fr;align-items:center;gap:5px;min-height:48px;padding:7px;border:1px solid #DCE3EF;border-radius:10px;background:#fff;text-align:left}
+.vc-editor .vc-palette-grid button.is-active{border:2px solid #4566D8;background:#F4F6FF}
+.vc-editor .vc-palette-grid button>span{width:16px;height:16px;border:1px solid #00000012;border-radius:50%}
+.vc-editor .vc-palette-grid button small{font-size:10px;color:#43516A}
+.vc-editor .vc-theme-colors{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.vc-editor .vc-theme-colors label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px}
+.vc-editor .vc-theme-colors input[type=color]{width:42px;height:34px;min-height:34px;padding:2px;border:1px solid #DCE3EF;border-radius:8px;background:#fff}
+.vc-editor .ss-schema-editor__preview [data-av-path]{cursor:pointer}
+.vc-editor .ss-schema-editor__preview [data-av-path]:hover{outline:2px dashed #6C5CE7;outline-offset:3px}
+@media(max-width:680px){
+  .vc-editor .vc-editor-sections{grid-template-columns:1fr 1fr}
+  .vc-editor .vc-palette-grid{grid-template-columns:1fr}
+}
+
+/* Beginner-friendly Vibe Card collection item controls. */
+.vc-editor .vc-collection-editor{display:grid;gap:12px;margin-top:10px}
+.vc-editor .vc-collection-list{display:grid;gap:8px}
+.vc-editor .vc-collection-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:stretch}
+.vc-editor .vc-collection-row>button:first-child{display:grid;gap:4px;min-width:0;padding:10px 12px;border:1px solid #DCE3EF;border-radius:10px;background:#fff;color:#43516A;text-align:left}
+.vc-editor .vc-collection-row>button.is-active{border-color:#8297E8;background:#F1F4FF}
+.vc-editor .vc-collection-row strong,.vc-editor .vc-collection-row small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vc-editor .vc-collection-row strong{font-size:12px}
+.vc-editor .vc-collection-row small{font-size:10px;color:#718096}
+.vc-editor .vc-collection-order{display:grid;gap:4px}
+.vc-editor .vc-collection-order button{width:36px;min-height:30px;border:1px solid #DCE3EF;border-radius:8px;background:#fff;color:#43516A}
+.vc-editor .vc-collection-order button:disabled{opacity:.4;cursor:not-allowed}
+.vc-editor .vc-collection-add{min-height:42px;padding:10px 12px;border:1px dashed #8297E8;border-radius:10px;background:#F5F7FF;color:#304DB7;font:inherit;font-size:12px;font-weight:700}
+.vc-editor .vc-collection-add:disabled{opacity:.45;cursor:not-allowed}
+.vc-editor .vc-collection-item-fields{display:grid;gap:10px;padding:12px;border:1px solid #E1E6F0;border-radius:12px;background:#F8FAFF}
+.vc-editor .vc-collection-item-fields>strong{font-size:12px;color:#27334A}
+.vc-editor .vc-collection-item-fields label{display:grid;gap:5px;font-size:11px;font-weight:650}
+.vc-editor .vc-collection-item-fields input,.vc-editor .vc-collection-item-fields textarea{width:100%;min-height:40px;padding:9px 10px;border:1px solid #DCE3EF;border-radius:8px;background:#fff;color:#27334A;font:inherit;font-size:12px}
+.vc-editor .vc-collection-item-fields .vc-collection-remove{min-height:38px;border:1px solid #E7C8CE;border-radius:9px;background:#FFF7F8;color:#9A4353;font:inherit;font-size:11px;font-weight:700}

@@ -1,0 +1,257 @@
+import React, { useEffect, useMemo, useState } from "react";
+import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, Sparkles } from "lucide-react";
+import { supabase } from "../../services/supabase/client.js";
+import { AUTH_RETURN_TO_KEY, getSiteStudioReturnToFromSearch } from "./auth-routing.js";
+import "./site-studio-auth.css";
+
+function AuthField({ id, label, type = "text", value, onChange, placeholder, autoComplete, minLength, maxLength, required = true, disabled = false, trailing = null, inputMode }) {
+  return (
+    <label className="studio-auth-field" htmlFor={id}>
+      <span>{label}</span>
+      <span className={trailing ? "studio-auth-input-wrap has-trailing" : "studio-auth-input-wrap"}>
+        <input
+          id={id}
+          name={id}
+          type={type}
+          value={value}
+          onChange={onChange}
+          placeholder={placeholder}
+          autoComplete={autoComplete}
+          minLength={minLength}
+          maxLength={maxLength}
+          required={required}
+          disabled={disabled}
+          inputMode={inputMode}
+        />
+        {trailing}
+      </span>
+    </label>
+  );
+}
+
+function PasswordToggle({ visible, onClick, label }) {
+  const Icon = visible ? EyeOff : Eye;
+  return (
+    <button className="studio-auth-password-toggle" type="button" onClick={onClick} aria-label={visible ? "Hide " + label : "Show " + label} aria-pressed={visible}>
+      <Icon size={17} aria-hidden="true" />
+    </button>
+  );
+}
+
+export default function SiteStudioAuthExperience({ mode = "signin", notice = "", recoverySession = false }) {
+  const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const returnTo = useMemo(
+    () => getSiteStudioReturnToFromSearch(window.location.search, window.location.origin),
+    []
+  );
+
+  useEffect(() => {
+    setError(notice || "");
+  }, [notice]);
+
+  useEffect(() => {
+    try { window.sessionStorage.setItem(AUTH_RETURN_TO_KEY, returnTo); } catch { /* Redirect restoration is optional. */ }
+  }, [returnTo]);
+
+  const authHref = (path) => path + "?next=" + encodeURIComponent(returnTo);
+  const isSignup = mode === "signup";
+  const isForgot = mode === "forgot";
+  const isReset = mode === "reset";
+
+  const signInWithGoogle = async () => {
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      try { window.sessionStorage.setItem(AUTH_RETURN_TO_KEY, returnTo); } catch { /* Optional return target. */ }
+      const { error: oauthError } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: {
+          // /studio is the existing callback URL; do not require a Supabase allowlist change.
+          redirectTo: window.location.origin + "/studio"
+        }
+      });
+      if (oauthError) throw oauthError;
+    } catch (reason) {
+      setError(reason?.message || "Google sign-in could not be started. Please try again.");
+      setBusy(false);
+    }
+  };
+
+  const submit = async (event) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setSuccess("");
+    try {
+      const normalizedEmail = email.trim();
+      if (!normalizedEmail) throw new Error("Enter your email address.");
+
+      if (isForgot) {
+        const { error: resetError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+          // Reuse the already configured Site Studio callback origin and path.
+          redirectTo: window.location.origin + "/studio"
+        });
+        if (resetError) throw resetError;
+        setSuccess("If an account exists for this email, a password reset link will arrive shortly. Check your inbox.");
+        return;
+      }
+
+      if (isReset) {
+        if (!recoverySession) throw new Error("This password reset link is invalid or has expired. Request a new link to continue.");
+        if (password.length < 8) throw new Error("Choose a password with at least 8 characters.");
+        if (password !== confirmPassword) throw new Error("Your new password and confirmation do not match.");
+        const { error: updateError } = await supabase.auth.updateUser({ password });
+        if (updateError) throw updateError;
+        setPassword("");
+        setConfirmPassword("");
+        setSuccess("Your password has been updated. Continue to Site Studio when you're ready.");
+        return;
+      }
+
+      if (isSignup) {
+        if (displayName.trim().length < 2) throw new Error("Enter your name using at least 2 characters.");
+        if (password.length < 8) throw new Error("Choose a password with at least 8 characters.");
+        if (password !== confirmPassword) throw new Error("Your password and confirmation do not match.");
+        const { data, error: signupError } = await supabase.auth.signUp({
+          email: normalizedEmail,
+          password,
+          options: { data: { display_name: displayName.trim() } }
+        });
+        if (signupError) throw signupError;
+        if (!data.session) {
+          setSuccess("Your account has been created. Check your email to confirm it, then sign in here.");
+        } else {
+          setSuccess("Your account is ready. Opening Site Studio…");
+        }
+        return;
+      }
+
+      const { error: signinError } = await supabase.auth.signInWithPassword({
+        email: normalizedEmail,
+        password
+      });
+      if (signinError) throw signinError;
+    } catch (reason) {
+      setError(reason?.message || "We couldn't complete that request. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const heading = isReset ? "Choose a new password." : isForgot ? "Let's get you back in." : isSignup ? "Create your workspace." : "Welcome back.";
+  const description = isReset
+    ? "Choose a new password for your Company-001 account."
+    : isForgot
+      ? "Enter the email address connected to your account and we'll send a reset link if it exists."
+      : isSignup
+        ? "One account for your ideas, websites and Site Studio workspace."
+        : "Sign in to continue building something great.";
+
+  return (
+    <main className="studio-auth-page">
+      <div className="studio-auth-layout">
+        <aside className="studio-auth-story">
+          <a className="studio-auth-brand" href="/" aria-label="Company-001 home">
+            <span className="studio-auth-brand-mark">001</span>
+            <span><strong>COMPANY—001</strong><small>INDEPENDENT DIGITAL STUDIO</small></span>
+          </a>
+          <div className="studio-auth-story-copy">
+            <span className="studio-auth-eyebrow"><i /> YOUR SPACE TO CREATE</span>
+            <h2>Good ideas deserve <em>a beautiful place.</em></h2>
+            <p>Bring your website, content and next big idea together in one calm, considered workspace.</p>
+            <div className="studio-auth-trust">
+              <span><ShieldCheck size={16} /> Private by design</span>
+              <span><Sparkles size={16} /> Made to feel simple</span>
+            </div>
+          </div>
+          <div className="studio-auth-story-foot"><span>DESIGN WITH INTENTION</span><span>BUILT FOR WHAT'S NEXT ↗</span></div>
+          <div className="studio-auth-orb studio-auth-orb-one" aria-hidden="true" />
+          <div className="studio-auth-orb studio-auth-orb-two" aria-hidden="true" />
+        </aside>
+
+        <section className="studio-auth-panel" aria-labelledby="studio-auth-title">
+          <div className="studio-auth-mobile-brand">
+            <span className="studio-auth-brand-mark">001</span><strong>COMPANY—001</strong>
+          </div>
+          <div className="studio-auth-panel-top">
+            <span className="studio-auth-kicker">SITE STUDIO <span>·</span> SECURE ACCESS</span>
+            <a href="/">Back to website</a>
+          </div>
+          <div className="studio-auth-heading">
+            <span className="studio-auth-heading-icon"><LockKeyhole size={18} /></span>
+            <h1 id="studio-auth-title">{heading}</h1>
+            <p>{description}</p>
+          </div>
+
+          {!isForgot && !isReset ? (
+            <>
+              <div className="studio-auth-mode-tabs" role="tablist" aria-label="Account access">
+                <a role="tab" aria-selected={!isSignup} className={!isSignup ? "active" : ""} href={authHref("/login")}>Sign in</a>
+                <a role="tab" aria-selected={isSignup} className={isSignup ? "active" : ""} href={authHref("/signup")}>Create account</a>
+              </div>
+              <button className="studio-auth-google" type="button" onClick={signInWithGoogle} disabled={busy}>
+                <span className="studio-auth-google-mark" aria-hidden="true">G</span>
+                <span>{busy ? "Connecting securely…" : "Continue with Google"}</span>
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
+              <div className="studio-auth-separator"><span>OR CONTINUE WITH EMAIL</span></div>
+            </>
+          ) : null}
+
+          {isReset && !recoverySession ? (
+            <div className="studio-auth-message error" role="alert">
+              This password reset link is invalid or has expired. Request a new link to continue.
+              <a href={authHref("/forgot-password")}>Request another reset link <ArrowRight size={15}/></a>
+            </div>
+          ) : (
+            <form className="studio-auth-form" onSubmit={submit} aria-busy={busy}>
+              {isSignup ? (
+                <AuthField id="display-name" label="YOUR NAME" value={displayName} onChange={event => setDisplayName(event.target.value)} placeholder="How should we address you?" autoComplete="name" minLength={2} maxLength={80} disabled={busy}/>
+              ) : null}
+              {!isReset ? (
+                <AuthField id="email" label="EMAIL ADDRESS" type="email" value={email} onChange={event => setEmail(event.target.value)} placeholder="you@example.com" autoComplete="email" maxLength={254} disabled={busy} trailing={<Mail size={17} aria-hidden="true"/>}/>
+              ) : null}
+              {!isForgot ? (
+                <AuthField id="password" label={isReset ? "NEW PASSWORD" : "PASSWORD"} type={showPassword ? "text" : "password"} value={password} onChange={event => setPassword(event.target.value)} placeholder="At least 8 characters" autoComplete={isReset || isSignup ? "new-password" : "current-password"} minLength={8} disabled={busy} trailing={<PasswordToggle visible={showPassword} onClick={() => setShowPassword(value => !value)} label="password"/>}/>
+              ) : null}
+              {(isSignup || isReset) ? (
+                <AuthField id="confirm-password" label="CONFIRM PASSWORD" type={showConfirmPassword ? "text" : "password"} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} placeholder="Enter your password again" autoComplete="new-password" minLength={8} maxLength={128} disabled={busy} trailing={<PasswordToggle visible={showConfirmPassword} onClick={() => setShowConfirmPassword(value => !value)} label="confirmation"/>}/>
+              ) : null}
+              {isForgot ? <p className="studio-auth-helper">We'll show the same confirmation either way to protect account privacy.</p> : null}
+              {error ? <div className="studio-auth-message error" role="alert">{error}</div> : null}
+              {success ? <div className="studio-auth-message success" role="status">{success}</div> : null}
+              <button className="studio-auth-submit" type="submit" disabled={busy || (isReset && !recoverySession)}>
+                {busy ? "Please wait…" : isForgot ? "Send reset link" : isReset ? "Update password" : isSignup ? "Create account" : "Sign in"}
+                <ArrowRight size={17} aria-hidden="true"/>
+              </button>
+            </form>
+          )}
+
+          {isForgot ? (
+            <p className="studio-auth-bottom-link"><a href={authHref("/login")}>Back to sign in</a></p>
+          ) : isReset ? (
+            success ? <p className="studio-auth-bottom-link"><a href="/studio">Continue to Site Studio</a></p> : null
+          ) : !isSignup ? (
+            <p className="studio-auth-forgot"><a href={authHref("/forgot-password")}>Forgot password?</a></p>
+          ) : null}
+
+          {!isForgot && !isReset ? (
+            <p className="studio-auth-bottom-link">
+              {isSignup ? <>Already have an account? <a href={authHref("/login")}>Sign in</a></> : <>New to Company-001? <a href={authHref("/signup")}>Create an account</a></>}
+            </p>
+          ) : null}
+          <div className="studio-auth-legal"><ShieldCheck size={14}/> Your sign-in is protected by Company-001's secure authentication service.</div>
+        </section>
+      </div>
+    </main>
+  );
+}

@@ -1,0 +1,379 @@
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { validateSiteDocument } from "../schema/validate-site-document.js";
+import { useSimpleEditorDocument } from "./useSimpleEditorDocument.js";
+import { createUniversalSimpleEditingManifest } from "./simple-editor-manifest-adapter.js";
+import { resolveSimpleEditorPreviewSelection } from "./simple-editor-preview-selection.js";
+import {
+  addSimpleEditorCollectionItem,
+  moveSimpleEditorCollectionItem,
+  removeSimpleEditorCollectionItem,
+  updateSimpleEditorCollectionItem
+} from "./simple-editor-collections.js";
+import "./easy-editing.css";
+import StackModeDirectWorkspace from "./StackModeDirectWorkspace.jsx";
+import { readEasyEditingPath } from "./easy-editing-paths.js";
+
+class StackModeErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+
+  render() {
+    if (this.state.error) {
+      return <main className="ss-direct-workspace ss-direct-error" role="alert">
+        <section className="ss-direct-error-card">
+          <span>STACK MODE</span>
+          <h1>Stack Mode couldn't open</h1>
+          <p>The editor caught a loading error instead of leaving you on a blank page. Your website draft has not been changed.</p>
+          <details>
+            <summary>Technical details</summary>
+            <pre>{String(this.state.error?.message || this.state.error)}</pre>
+          </details>
+          <div>
+            <button type="button" onClick={() => this.setState({ error: null })}>Try again</button>
+            <button type="button" onClick={this.props.onClose}>Return to Easy Editing</button>
+          </div>
+        </section>
+      </main>;
+    }
+    return this.props.children;
+  }
+}
+
+const FORBIDDEN = new Set(["__proto__", "prototype", "constructor"]);
+
+function writePath(value, path, nextValue) {
+  const parts = String(path || "").replace(/^props\./, "").split(".");
+  if (!parts.length || parts.some((part) => !part || FORBIDDEN.has(part))) throw new Error("This field path is not safe to edit.");
+  const update = (current, index) => {
+    const key = parts[index];
+    if (index === parts.length - 1) return { ...current, [key]: nextValue };
+    return { ...current, [key]: update(current?.[key] && typeof current[key] === "object" ? current[key] : {}, index + 1) };
+  };
+  return update(value || {}, 0);
+}
+const humanize = (value = "") => String(value).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").replace(/\s+/g, " ").trim().replace(/\b\w/g, (letter) => letter.toUpperCase());
+
+function EasyField({ field, value, id, assetUrls, uploading, uploadDisabled = false, editingDisabled = false, onChange, onUpload, onUploadCollection }) {
+  const control = field.control || "text";
+  if (control === "toggle") return <label className="easy-editing__toggle"><input id={id} type="checkbox" checked={Boolean(value)} onChange={(event) => onChange(event.target.checked)} disabled={editingDisabled}/><span>Enabled</span></label>;
+  if (control === "color") return <input id={id} type="color" value={/^#[0-9a-f]{6}$/i.test(value || "") ? value : "#ffffff"} onChange={(event) => onChange(event.target.value)} disabled={editingDisabled}/>;
+  if (control === "image-asset") return <div className="easy-editing__image-control"><input id={id} type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={onUpload} disabled={uploading || uploadDisabled || editingDisabled}/><small className="easy-editing__note">Uploaded images are publicly accessible by URL, even before your website is published. Only upload images you intend to share publicly.</small>{uploading && <small role="status">Uploading…</small>}{value && assetUrls[value] && <img src={assetUrls[value]} alt={(field.label || "Selected image") + " preview"}/>}</div>;
+  if (control === "select") return <select id={id} value={value ?? ""} onChange={(event) => onChange(event.target.value)} disabled={editingDisabled}><option value="">Choose an option</option>{(field.options || field.enum || []).map((option) => <option key={typeof option === "string" ? option : option.value} value={typeof option === "string" ? option : option.value}>{typeof option === "string" ? option : option.label}</option>)}</select>;
+  if (control === "collection") {
+    const definition = field.collection;
+    if (!definition?.itemFields?.length || !Array.isArray(value)) return <p className="easy-editing__note">This list is preserved. Its editing structure needs a valid template definition.</p>;
+    return <div className="easy-editing__collection">
+      {value.map((item, index) => <fieldset key={item?.[definition.idKey || "id"] || index}>
+        <legend>{item?.[definition.titleField] || (definition.itemLabel || "Item") + " " + (index + 1)}</legend>
+        {definition.itemFields.map((itemField) => <div className="easy-editing__field" key={itemField.id}><span>{itemField.label || humanize(itemField.id)}</span><EasyField field={itemField} value={readEasyEditingPath(item, itemField.path || itemField.id) ?? itemField.defaultValue ?? ""} id={id + "-" + item[definition.idKey || "id"] + "-" + itemField.id} assetUrls={assetUrls} uploading={uploading} uploadDisabled={uploadDisabled} editingDisabled={editingDisabled} onChange={(nextValue) => onChange(updateSimpleEditorCollectionItem(value, definition, item[definition.idKey || "id"], itemField.id, nextValue))} onUpload={(event) => onUploadCollection?.(event, item[definition.idKey || "id"], itemField.id)}/></div>)}
+        <div className="easy-editing__collection-item-actions">
+          <button type="button" className="easy-editing__text-button" aria-label={"Move " + (definition.itemLabel || "item") + " " + (index + 1) + " up"} onClick={() => onChange(moveSimpleEditorCollectionItem(value, definition, item[definition.idKey || "id"], -1))} disabled={editingDisabled || index === 0}>Move up</button>
+          <button type="button" className="easy-editing__text-button" aria-label={"Move " + (definition.itemLabel || "item") + " " + (index + 1) + " down"} onClick={() => onChange(moveSimpleEditorCollectionItem(value, definition, item[definition.idKey || "id"], 1))} disabled={editingDisabled || index === value.length - 1}>Move down</button>
+          <button type="button" className="easy-editing__text-button" onClick={() => onChange(removeSimpleEditorCollectionItem(value, definition, item[definition.idKey || "id"]))} disabled={editingDisabled || value.length <= (definition.minItems || 0)}>Remove item</button>
+        </div>
+      </fieldset>)}
+      <button type="button" className="easy-editing__secondary" onClick={() => onChange(addSimpleEditorCollectionItem(value, definition))} disabled={editingDisabled || value.length >= (definition.maxItems || 20)}>＋ Add {definition.itemLabel || "item"}</button>
+    </div>;
+  }
+  if (typeof value !== "string" && typeof value !== "number" && value != null) return <p className="easy-editing__note">This content is preserved. A matching safe control is not configured yet.</p>;
+  const common = { id, value: value ?? "", maxLength: field.maxLength || 500, disabled: editingDisabled, onChange: (event) => onChange(control === "number" ? (event.target.value === "" ? "" : Number(event.target.value)) : event.target.value) };
+  if (control === "textarea") return <textarea {...common} rows={3}/>;
+  if (control === "number") return <input {...common} type="number" min={field.min} max={field.max}/>;
+  if (control === "link") return <input {...common} type="url" placeholder="https://example.com"/>;
+  if (["email", "tel"].includes(control)) return <input {...common} type={control}/>;
+  if (control === "text" || !control) return <input {...common} type="text"/>;
+  return <p className="easy-editing__note">This control is not available yet. Your content is unchanged.</p>;
+}
+
+export default function EasyEditingTemplateEditor({
+  manifest, Renderer, templateName = "Website", initialDocument, initialAssetUrls = {},
+  onUploadImage, onSave, onPublish, onExit, onDirtyChange
+}) {
+  const { document, setDocument, isDirty, markSaved, canUndo, canRedo, undo, redo } = useSimpleEditorDocument(initialDocument);
+  const editingContract = useMemo(() => createUniversalSimpleEditingManifest(manifest, initialDocument), [manifest, initialDocument]);
+  const [assetUrls, setAssetUrls] = useState(() => ({ ...initialAssetUrls }));
+  const [selection, setSelection] = useState(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [stackModeOpen, setStackModeOpen] = useState(false);
+  const [panelMode, setPanelMode] = useState("element");
+  const [stackSectionType, setStackSectionType] = useState("");
+  const [panelOffset, setPanelOffset] = useState({ x: 0, y: 0 });
+  const dragRef = useRef(null);
+  const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState("");
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const issues = useMemo(() => validateSiteDocument(document, manifest), [document, manifest]);
+  const sectionDefinitions = editingContract.sections || [];
+  const sectionLabels = useMemo(() => new Map((manifest.showcase?.slides || []).map((item) => [item.sectionType, item.label])), [manifest]);
+  const labelForSection = (definition) => sectionLabels.get(definition.type) || humanize(definition.type);
+  const selectedSection = document.sections.find((section) => section.type === selection?.sectionType);
+  const selectedDefinition = sectionDefinitions.find((section) => section.type === selection?.sectionType);
+  const selectedField = selectedDefinition?.editor?.find((field) => field.id === selection?.fieldId);
+  const selectedCollection = selectedField?.control === "collection" && selectedSection
+    ? (readEasyEditingPath(selectedSection, selectedField.path) ?? selectedField.defaultValue ?? [])
+    : null;
+  const collectionIdKey = selectedField?.collection?.idKey || "id";
+  const selectedItem = Array.isArray(selectedCollection)
+    ? selectedCollection.find((item) => item?.[collectionIdKey] === selection?.itemId)
+    : null;
+  const selectedItemField = selectedField?.collection?.itemFields?.find((field) => field.id === selection?.itemFieldId);
+  const activeElementField = selectedItemField || selectedField;
+  const selectedValue = selectedItem && selectedItemField
+    ? (readEasyEditingPath(selectedItem, selectedItemField.path || selectedItemField.id) ?? selectedItemField.defaultValue ?? "")
+    : selectedField && selectedSection
+      ? (readEasyEditingPath(selectedSection, selectedField.path) ?? selectedField.defaultValue ?? (selectedField.control === "collection" ? [] : ""))
+      : undefined;
+  const activeStackDefinition = sectionDefinitions.find((section) =>
+    section.type === stackSectionType && document.sections.some((item) => item.type === section.type)
+  ) || sectionDefinitions.find((section) => document.sections.some((item) => item.type === section.type));
+  const activeStackSection = activeStackDefinition && document.sections.find((section) => section.type === activeStackDefinition.type);
+
+  useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
+
+  const updateField = (sectionType, path, value) => { if (saving) return; setDocument((current) => ({
+    ...current,
+    sections: current.sections.map((section) => section.type === sectionType
+      ? { ...section, props: writePath(section.props, path, value) }
+      : section)
+  })); };
+
+  // Always derive collection edits from the latest document snapshot. Image
+  // uploads can finish after the user has made other collection edits.
+  const updateCollectionField = (sectionType, path, definition, itemId, fieldId, value) => { if (saving) return; setDocument((current) => {
+    const section = current.sections.find((item) => item.type === sectionType);
+    if (!section || !definition?.collection) return current;
+    const collection = readEasyEditingPath(section, path);
+    const nextCollection = updateSimpleEditorCollectionItem(collection, definition.collection, itemId, fieldId, value);
+    return {
+      ...current,
+      sections: current.sections.map((item) => item.type === sectionType
+        ? { ...item, props: writePath(item.props, path, nextCollection) }
+        : item)
+    };
+  }); };
+
+  const openStackEditing = (preferredType) => {
+    const exists = (type) => document.sections.some((section) => section.type === type);
+    const nextType = exists(preferredType) ? preferredType
+      : exists(stackSectionType) ? stackSectionType
+      : sectionDefinitions.find((section) => exists(section.type))?.type || "";
+    setPanelMode("stack");
+    setStackSectionType(nextType);
+    setSelection(null);
+    setPanelOpen(true);
+  };
+
+  const selectStackSection = (sectionType) => {
+    setStackSectionType(sectionType);
+    // Keep the preview viewport stable. Stack selection changes the editor context only;
+    // it must not pan or zoom the customer website while they edit its content.
+  };
+
+  const selectFromCanvas = (event) => {
+    // The canvas is always an inert editing surface. Stop the event at the
+    // capture boundary BEFORE it reaches template-owned React handlers, links,
+    // buttons, form controls or browser navigation. This applies even when a
+    // clicked control has no editable field marker.
+    event.preventDefault();
+    event.stopPropagation();
+    const target = event.target.closest?.("[data-av-path]");
+    if (!target) return;
+    const sectionNode = target.closest?.("[data-av-section-root]") || target.closest?.('[id^="sec_"]');
+    const sectionId = sectionNode?.getAttribute?.("data-av-section-id")
+      || sectionNode?.id
+      || sectionNode?.getAttribute?.("data-av-section-type")
+      || "";
+    const next = resolveSimpleEditorPreviewSelection(
+      editingContract, document, sectionId, target.getAttribute("data-av-path") || ""
+    );
+    if (!next) return;
+    setSelection(next);
+    setPanelMode("element");
+    setPanelOpen(true);
+  };
+
+  const upload = async (sectionType, path, event) => { if (saving) return;
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (typeof onUploadImage !== "function") { setError("Image upload is unavailable."); input.value = ""; return; }
+    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setError("Choose a JPG, PNG, WebP or AVIF image up to 5 MB."); input.value = ""; return;
+    }
+    const key = sectionType + ":" + path;
+    setUploading(key); setError("");
+    try {
+      const result = await onUploadImage(file);
+      if (!result?.assetId || !result?.publicUrl) throw new Error("The image service returned an invalid asset.");
+      updateField(sectionType, path, result.assetId);
+      setAssetUrls((current) => ({ ...current, [result.assetId]: result.publicUrl }));
+    } catch (reason) { setError(reason.message || "Could not upload this image."); }
+    finally { setUploading(""); input.value = ""; }
+  };
+
+  const uploadCollection = async (sectionType, path, event, itemId, itemFieldId) => { if (saving) return;
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    if (typeof onUploadImage !== "function") { setError("Image upload is unavailable."); input.value = ""; return; }
+    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > 5 * 1024 * 1024) { setError("Choose a JPG, PNG, WebP or AVIF image up to 5 MB."); input.value = ""; return; }
+    const key = sectionType + ":" + path + ":" + itemId;
+    setUploading(key); setError("");
+    try {
+      const result = await onUploadImage(file);
+      if (!result?.assetId || !result?.publicUrl) throw new Error("The image service returned an invalid asset.");
+      const field = editingContract.sections.find((item) => item.type === sectionType)?.editor?.find((item) => item.path === path);
+      if (!field?.collection) throw new Error("This collection image field is not configured.");
+      updateCollectionField(sectionType, path, field, itemId, itemFieldId, result.assetId);
+      setAssetUrls((current) => ({ ...current, [result.assetId]: result.publicUrl }));
+    } catch (reason) { setError(reason.message || "Could not upload this image."); }
+    finally { setUploading(""); input.value = ""; }
+  };
+
+  const save = async () => {
+    setSaving(true); setError(""); setNotice("");
+    try { await onSave(document); markSaved(document); setNotice("Saved"); }
+    catch (reason) { setError(reason.message || "Could not save your changes."); }
+    finally { setSaving(false); }
+  };
+  const publish = async () => {
+    setSaving(true); setError(""); setNotice("");
+    try { const saved = await onSave(document); markSaved(document); await onPublish(saved); }
+    catch (reason) { setError(reason.message || "Could not publish this website."); }
+    finally { setSaving(false); }
+  };
+
+  const closePanel = () => { setPanelOpen(false); setSelection(null); };
+  const startPanelDrag = (event) => {
+    if (event.button !== 0 || event.target.closest("button,input,textarea,select,label")) return;
+    const panel = event.currentTarget.closest(".easy-editing__panel");
+    if (!panel) return;
+    const rect = panel.getBoundingClientRect();
+    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, startOffset: panelOffset, rect };
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    event.preventDefault();
+  };
+  const movePanelDrag = (event) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+    const width = drag.rect.width;
+    const height = drag.rect.height;
+    const nextX = drag.startOffset.x + event.clientX - drag.startX;
+    const nextY = drag.startOffset.y + event.clientY - drag.startY;
+    const minX = 8 - drag.rect.left;
+    const maxX = window.innerWidth - width - 8 - drag.rect.left;
+    const minY = 8 - drag.rect.top;
+    const maxY = window.innerHeight - height - 8 - drag.rect.top;
+    setPanelOffset({ x: Math.min(maxX, Math.max(minX, nextX)), y: Math.min(maxY, Math.max(minY, nextY)) });
+  };
+  const stopPanelDrag = (event) => {
+    if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
+  };
+
+  const renderField = (definition, field, prefix = "stack") => (
+    <div className="easy-editing__field" key={prefix + "-" + definition.type + "-" + field.id}>
+      <span>{field.label || humanize(field.id)}</span>
+      <EasyField
+        field={field}
+        value={readEasyEditingPath(document.sections.find((item) => item.type === definition.type), field.path) ?? field.defaultValue ?? (field.control === "collection" ? [] : "")}
+        id={"easy-" + prefix + "-" + definition.type + "-" + field.id}
+        assetUrls={assetUrls}
+        uploading={uploading.startsWith(definition.type + ":" + field.path)}
+         uploadDisabled={Boolean(uploading)}
+        editingDisabled={saving}
+        onChange={(value) => updateField(definition.type, field.path, value)}
+        onUpload={(event) => upload(definition.type, field.path, event)}
+        onUploadCollection={(event, itemId, itemFieldId) => uploadCollection(definition.type, field.path, event, itemId, itemFieldId)}
+      />
+    </div>
+  );
+
+  return <main className="easy-editing" data-easy-editing-root data-theme="light">
+    <header className="easy-editing__bar">
+      <button type="button" className="easy-editing__back" onClick={onExit} disabled={saving || Boolean(uploading)}>← Back</button>
+      <div className="easy-editing__identity"><span>COMPANY—001</span><strong>Easy Editing</strong><small>{templateName}</small></div>
+      <div className="easy-editing__status" role="status" aria-live="polite">{saving ? "Saving…" : isDirty ? "Unsaved changes" : notice || "All changes saved"}</div>
+      <div className="easy-editing__actions">
+        <button type="button" onClick={undo} disabled={!canUndo || saving}>Undo</button>
+        <button type="button" onClick={redo} disabled={!canRedo || saving}>Redo</button>
+        <button type="button" onClick={() => openStackEditing()}>Edit website</button>
+        <button type="button" onClick={() => setStackModeOpen(true)} disabled={saving || Boolean(uploading)}>Stack Mode</button>
+        <button type="button" className="is-primary" onClick={save} disabled={saving || Boolean(uploading) || issues.length > 0}>Save</button>
+        <button type="button" className="is-primary" onClick={publish} disabled={saving || Boolean(uploading) || issues.length > 0}>Publish</button>
+      </div>
+    </header>
+    {error && <p className="easy-editing__error" role="alert">{error}</p>}
+    <section className="easy-editing__canvas" aria-label="Website preview">
+      <div className="easy-editing__canvas-hint">YOUR WEBSITE PREVIEW <span>Tap text, images or buttons to edit</span></div>
+      {Renderer ? <div className="easy-editing__render" onClickCapture={selectFromCanvas} onSubmitCapture={(event) => { event.preventDefault(); event.stopPropagation(); }} onDoubleClickCapture={(event) => { event.preventDefault(); event.stopPropagation(); }}><Renderer document={document} preview assetUrls={assetUrls}/></div> : <p className="easy-editing__note">This template renderer is unavailable.</p>}
+    </section>
+    {panelOpen && <aside
+      className={"easy-editing__panel" + (panelMode === "stack" ? " is-stack-mode" : "")}
+      role="dialog"
+      aria-label={panelMode === "stack" ? "Stack editing panel" : "Edit selected website content"}
+      style={{ "--easy-panel-x": panelOffset.x + "px", "--easy-panel-y": panelOffset.y + "px" }}
+    >
+      <div className="easy-editing__panel-head" onPointerDown={startPanelDrag} onPointerMove={movePanelDrag} onPointerUp={stopPanelDrag} onPointerCancel={stopPanelDrag}>
+        <div className="easy-editing__panel-title"><span>{panelMode === "stack" ? "STACK EDITING" : "ELEMENT EDITING"}</span><h2>{panelMode === "stack" ? (activeStackDefinition ? labelForSection(activeStackDefinition) : "Website sections") : (selectedField?.label || "Select an element")}</h2><p>{panelMode === "stack" ? "Choose a section, then edit its content here." : (selectedDefinition ? labelForSection(selectedDefinition) : "Tap an editable item on the website")}</p></div>
+        <button type="button" aria-label="Close editing panel" onClick={closePanel}>×</button>
+      </div>
+      <div className="easy-editing__mode-switch" role="tablist" aria-label="Easy Editing method">
+        <button type="button" role="tab" aria-selected={panelMode === "element"} className={panelMode === "element" ? "is-active" : ""} onClick={() => setPanelMode("element")}>Element</button>
+        <button type="button" role="tab" aria-selected={panelMode === "stack"} className={panelMode === "stack" ? "is-active" : ""} onClick={() => openStackEditing()}>Stack</button>
+      </div>
+      {panelMode === "element" && selectedField && selectedSection && <div className="easy-editing__panel-body">
+        <div className="easy-editing__field"><span>{activeElementField?.label || humanize(activeElementField?.id || selectedField.id)}</span>
+          <EasyField
+            field={activeElementField}
+            value={selectedValue}
+            id={"easy-element-" + activeElementField?.id}
+            assetUrls={assetUrls}
+            uploading={uploading.startsWith(selection.sectionType + ":" + selectedField.path)}
+            uploadDisabled={Boolean(uploading)}
+            editingDisabled={saving}
+            onChange={(value) => {
+              if (selectedItemField && selectedItem) {
+                updateCollectionField(selection.sectionType, selectedField.path, selectedField, selection.itemId, selectedItemField.id, value);
+              } else updateField(selection.sectionType, selectedField.path, value);
+            }}
+            onUpload={(event) => selectedItemField
+              ? uploadCollection(selection.sectionType, selectedField.path, event, selection.itemId, selectedItemField.id)
+              : upload(selection.sectionType, selectedField.path, event)}
+            onUploadCollection={(event, itemId, itemFieldId) => uploadCollection(selection.sectionType, selectedField.path, event, itemId, itemFieldId)}
+          />
+        </div>
+        <button type="button" className="easy-editing__text-button" onClick={() => openStackEditing(selection.sectionType)}>Edit full {labelForSection(selectedDefinition).toLowerCase()} section</button>
+      </div>}
+      {panelMode === "element" && (!selectedField || !selectedSection) && <p className="easy-editing__note">Tap a text, image or other supported element in the website preview. Its matching control will appear here.</p>}
+      {panelMode === "stack" && <>
+        <nav className="easy-editing__section-tabs" aria-label="Website sections">
+          {sectionDefinitions.map((definition) => {
+            const section = document.sections.find((item) => item.type === definition.type);
+            if (!section) return null;
+            const active = activeStackDefinition?.type === definition.type;
+            return <button type="button" key={definition.type} className={active ? "is-active" : ""} aria-current={active ? "true" : undefined} onClick={() => selectStackSection(definition.type)}>
+              <span>{labelForSection(definition)}</span>
+              {section.enabled === false && <small>Hidden</small>}
+            </button>;
+          })}
+        </nav>
+        {activeStackDefinition && activeStackSection ? <div className="easy-editing__panel-body">
+          <div className="easy-editing__stack-heading"><div><h3>{labelForSection(activeStackDefinition)}</h3><p>{activeStackDefinition.editor.length} editable settings</p></div>
+            {activeStackDefinition.required === false && <label className="easy-editing__visibility"><input type="checkbox" checked={activeStackSection.enabled !== false} disabled={saving} onChange={(event) => { if (saving) return; setDocument((current) => ({ ...current, sections: current.sections.map((item) => item.type === activeStackDefinition.type ? { ...item, enabled: event.target.checked }  : item) })); }}/><span>{activeStackSection.enabled === false ? "Show section" : "Visible"}</span></label>}
+          </div>
+          {activeStackDefinition.editor.map((field) => renderField(activeStackDefinition, field))}
+          {activeStackDefinition.editor.length === 0 && <p className="easy-editing__note">This section has no editable settings declared yet. Its design is preserved.</p>}
+        </div> : <p className="easy-editing__note">This section is not present in the current website document.</p>}
+      </>}
+    </aside>}
+    {stackModeOpen && <StackModeErrorBoundary onClose={() => setStackModeOpen(false)}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onUploadImage={onUploadImage} onAssetUploaded={(result) => setAssetUrls((current) => ({ ...current, [result.assetId]: result.publicUrl }))} onClose={() => setStackModeOpen(false)} /></StackModeErrorBoundary>}
+    {issues.length > 0 && <div className="easy-editing__validation" role="status"><strong>Some content needs attention</strong>{issues.slice(0, 4).map((issue, index) => <p key={issue.path + index}>{issue.path}: {issue.message}</p>)}</div>}
+  </main>;
+}

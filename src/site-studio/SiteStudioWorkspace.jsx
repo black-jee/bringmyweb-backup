@@ -1,0 +1,1730 @@
+import { resolveOwnerSiteAssetUrls, resolvePublicSiteAssetUrls } from "./site-asset-urls.js";
+import { StudioLoadingSkeleton, StudioLoadingState } from "./StudioLoadingSkeleton.jsx";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { StudioRefreshShell } from "./refresh/StudioRefreshShell.jsx";
+import { StudioSiteCard } from "./refresh/StudioSiteCard.jsx";
+import { StudioTemplateCard } from "./refresh/StudioTemplateCard.jsx";
+import { StudioSitesOverview } from "./refresh/StudioSitesOverview.jsx";
+import { StudioTemplateGalleryControls } from "./refresh/StudioTemplateGalleryControls.jsx";
+import { StudioWorkspaceAccountMenu } from "./refresh/StudioWorkspaceAccountMenu.jsx";
+import EasyEditingTemplateEditor from "./editor/EasyEditingTemplateEditor.jsx";
+import SitePrivacySettings from "./forms/SitePrivacySettings.jsx";
+import "./forms/unified-responses-inbox.css";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Bell, CheckCircle2, ChevronRight, CreditCard, ExternalLink, Globe2, LayoutDashboard, LogOut, Plus, RefreshCw, Search, Settings, ShieldCheck, Sparkles, X } from "lucide-react";
+import { supabase } from "../services/supabase/client.js";
+import { SUPABASE_URL } from "../services/supabase/config.js";
+import { FREE_PUBLISHING_TRIAL, PUBLISHING_PLANS } from "../../supabase/functions/_shared/site-publishing-plans.js";
+import { createSupabaseDraftAdapter } from "./drafts/supabase-draft-adapter.js";
+import { SITE_STUDIO_TEMPLATE_REGISTRY, getSiteStudioTemplate, loadRegisteredTemplateDraft, createRegisteredTemplateDraftService } from "./packages/registry.js";
+import { getTemplatePreviewPalettes, applyTemplatePreviewPalette } from "./packages/template-preview-themes.js";
+import { TemplateShowcaseCarousel } from "./packages/TemplateShowcaseCarousel.jsx";
+import "./site-studio-app.css";
+import "./refresh/studio-refresh-theme.css";
+import "./familiar-flow-system.css";
+import "./refresh/everyday-flow-theme.css";
+
+const AdvancedVisualEditor = lazy(() => import("./advanced-editor/AdvancedVisualEditor.jsx"));
+// Easy Editing is eagerly included in the workspace bundle so opening this mode
+// does not depend on a second, on-demand chunk request that can leave Suspense spinning.
+const ProfessionalEditorWorkspace = lazy(() => import("./professional-editor/ProfessionalEditorWorkspace.jsx"));
+
+const clone = (value) => JSON.parse(JSON.stringify(value));
+const ASSET_BUCKET = "site-studio-assets";
+const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
+const MAX_ASSET_UPLOAD_BYTES = PRIVATE_ASSET_DELIVERY_ENABLED ? 3 * 1024 * 1024 : 5 * 1024 * 1024;
+
+// A stalled draft lookup must never leave the workspace's busy state active forever.
+// Supabase requests are read-only here; the timeout only bounds the UI wait.
+function withWorkspaceRequestTimeout(request, label, timeoutMs = 15000) {
+  let timeoutId;
+  return Promise.race([
+    Promise.resolve(request),
+    new Promise((_, reject) => {
+      timeoutId = window.setTimeout(() => {
+        const error = new Error(label + " is taking too long. Check your connection and try opening the website again.");
+        error.code = "SITE_STUDIO_REQUEST_TIMEOUT";
+        reject(error);
+      }, timeoutMs);
+    })
+  ]).finally(() => window.clearTimeout(timeoutId));
+}
+const EMPTY_PREVIEW_ASSET_URLS = Object.freeze({});
+const resolveSiteAssetUrls = (document, projectId) => resolveOwnerSiteAssetUrls(supabase, document, projectId, { privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED });
+const adapter = createSupabaseDraftAdapter(supabase);
+const activeTemplatePackages = SITE_STUDIO_TEMPLATE_REGISTRY.list();
+// Imported Website remains registered for existing drafts, but is not offered as a new starter.
+const availableTemplatePackages = activeTemplatePackages.filter((item) => item.manifest.packageId !== "tpl_imported_website_v1");
+const formatBillingDate = (value) => { if (!value) return "Date unavailable"; const date = new Date(value); if (Number.isNaN(date.getTime())) return "Date unavailable"; return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date); };
+const formatTestPaymentDate = (value) => { if (!value) return "Not recorded"; const date = new Date(value); if (Number.isNaN(date.getTime())) return "Date unavailable"; return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date); };
+const SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED = import.meta.env.VITE_SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED === "true";
+const SITE_TEST_PAYMENT_LANE_ENABLED = import.meta.env.VITE_SITE_TEST_PAYMENT_LANE_ENABLED === "true";
+const RAZORPAY_CHECKOUT_SCRIPT_URL = "https://checkout.razorpay.com/v1/checkout.js";
+let razorpayCheckoutScriptPromise = null;
+function loadRazorpayCheckout() {
+  if (typeof window === "undefined") return Promise.reject(new Error("Razorpay Checkout is available only in a browser."));
+  if (window.Razorpay) return Promise.resolve(window.Razorpay);
+  if (!razorpayCheckoutScriptPromise) {
+    razorpayCheckoutScriptPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = RAZORPAY_CHECKOUT_SCRIPT_URL;
+      script.async = true;
+      script.onload = () => window.Razorpay ? resolve(window.Razorpay) : reject(new Error("Razorpay Checkout did not initialize."));
+      script.onerror = () => reject(new Error("Razorpay Checkout could not be loaded. Check your connection and try again."));
+      document.head.appendChild(script);
+    }).catch((reason) => { razorpayCheckoutScriptPromise = null; throw reason; });
+  }
+  return razorpayCheckoutScriptPromise;
+}
+
+const formatTrialRemaining = (value) => {
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds) || seconds <= 0) return "less than a minute";
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.ceil((seconds % 3600) / 60);
+  return hours > 0 ? hours + "h " + minutes + "m" : Math.max(1, minutes) + "m";
+};
+
+function SiteTrialReminderPanel({ onUpgrade }) {
+  const [reminders, setReminders] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [dismissBusy, setDismissBusy] = useState(null);
+
+  useEffect(() => {
+    if (!SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED) return undefined;
+    let active = true;
+    const refreshNotifications = async () => {
+      try {
+        const { data, error: requestError } = await supabase.rpc("get_my_site_entitlement_notifications", { p_limit: 30 });
+        if (!active) return;
+        if (requestError) throw requestError;
+        setReminders(Array.isArray(data) ? data : []);
+        setError("");
+      } catch {
+        if (active) setError("Website notifications are temporarily unavailable.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    setLoading(true);
+    void refreshNotifications();
+    const interval = window.setInterval(() => { void refreshNotifications(); }, 30000);
+    return () => { active = false; window.clearInterval(interval); };
+  }, []);
+
+  const dismissReminder = async (reminderId) => {
+    setDismissBusy(reminderId);
+    setError("");
+    try {
+      const { data, error: requestError } = await supabase.rpc("mark_my_site_entitlement_notification_read", {
+        p_notification_id: reminderId
+      });
+      if (requestError || data !== true) throw requestError || new Error("Reminder could not be dismissed.");
+      setReminders((current) => current.filter((item) => item.notification_id !== reminderId));
+    } catch {
+      setError("This reminder could not be dismissed. Please try again.");
+    } finally {
+      setDismissBusy(null);
+    }
+  };
+
+  if (!SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED) return null;
+  if (loading && !reminders.length) return <div className="studio-trial-reminders__loading" role="status">Checking publishing reminders…</div>;
+  if (!reminders.length && !error) return null;
+
+  return <section className="studio-trial-reminders" aria-label="Publishing trial reminders">
+    {error && <p className="studio-trial-reminders__error" role="alert">{error}</p>}
+    {reminders.map((reminder) => {
+      const label = reminder.event_key === "trial_6h" || reminder.event_key === "paid_6h" ? "6-hour reminder"
+        : reminder.event_key === "trial_3h" || reminder.event_key === "paid_3h" ? "3-hour reminder"
+          : reminder.event_key === "trial_expired" || reminder.event_key === "paid_expired" ? "Expiry notice"
+            : "Message from Bring My Web";
+      return <article className="studio-trial-reminder" key={reminder.notification_id}>
+        <div className="studio-trial-reminder__icon" aria-hidden="true"><Bell size={18}/></div>
+        <div className="studio-trial-reminder__copy">
+          <span className="studio-kicker">{label}</span>
+          <strong>{reminder.title || "Website access update"}</strong>
+          <p>{reminder.message} {reminder.entitlement_expires_at ? "Expiry: " + formatBillingDate(reminder.entitlement_expires_at) + "." : ""}</p>
+        </div>
+        <div className="studio-trial-reminder__actions">
+          <button className="studio-primary" type="button" onClick={onUpgrade}>View plans</button>
+          <button className="studio-secondary" type="button" onClick={() => void dismissReminder(reminder.notification_id)} disabled={dismissBusy === reminder.notification_id}>
+            {dismissBusy === reminder.notification_id ? "Marking…" : "Mark as read"}
+          </button>
+        </div>
+      </article>;
+    })}
+  </section>;
+}
+
+const formatSiteUpdatedAt = (value) => {
+  if (!value) return "Date unavailable";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Date unavailable";
+  return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
+};
+
+function SiteStudioPublicPage({ slug }) {
+  const [record, setRecord] = useState(null);
+  const [assetUrls, setAssetUrls] = useState({});
+  const [error, setError] = useState("");
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    let active = true;
+    setRecord(null);
+    setAssetUrls({});
+    setError("");
+    setExpired(false);
+    const loadPublicSite = async () => {
+      // This narrow status RPC is part of the unapplied entitlement proposal.
+      // If it is not installed yet, retain the existing generic unavailable flow.
+      const availability = await supabase.rpc("get_public_site_availability", { p_slug: slug }).catch(() => ({ data: null, error: true }));
+      if (!active) return;
+      if (!availability.error && availability.data === "expired") {
+        setExpired(true);
+        return;
+      }
+      const { data, error: requestError } = await supabase.rpc("get_published_site", { p_slug: slug });
+      if (!active) return;
+      if (requestError) setError("We couldn't load this website right now. Please try again later.");
+      else if (!data?.length) setError("This website is currently unavailable. It may have been unpublished or its publishing access may have ended.");
+      else setRecord(data[0]);
+    };
+    loadPublicSite().catch(() => {
+      if (active) setError("We couldn't load this website right now. Please try again later.");
+    });
+    return () => { active = false; };
+  }, [slug]);
+  useEffect(() => {
+    if (!record) { setAssetUrls({}); return undefined; }
+    let active = true;
+    resolvePublicSiteAssetUrls(supabase, record.document, record.project_id, {
+      privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED,
+      supabaseUrl: SUPABASE_URL
+    }).then((urls) => { if (active) setAssetUrls(urls); })
+      .catch(() => { if (active) setAssetUrls({}); });
+    return () => { active = false; };
+  }, [record]);
+  if (expired) return <main className="studio-state studio-public-unavailable studio-public-expired" role="main">
+    <div className="studio-public-unavailable__mark" aria-hidden="true">↗</div>
+    <span className="studio-kicker">BRING MY WEB</span>
+    <h1>Publishing period ended</h1>
+    <p>This website's publishing access has expired. Its saved content remains private to the website owner.</p>
+    <div className="studio-public-unavailable__actions">
+      <a className="studio-primary" href="/studio">Are you the website owner? Open your workspace</a>
+      <a className="studio-secondary" href="/">Back to Bring My Web</a>
+    </div>
+  </main>;
+  if (error) return <main className="studio-state studio-public-unavailable" role="main">
+    <div className="studio-public-unavailable__mark" aria-hidden="true">↗</div>
+    <span className="studio-kicker">BRING MY WEB</span>
+    <h1>Website unavailable</h1>
+    <p>{error}</p>
+    <div className="studio-public-unavailable__actions">
+      <a className="studio-primary" href="/studio">Are you the website owner? Open your workspace</a>
+      <a className="studio-secondary" href="/">Back to Bring My Web</a>
+    </div>
+  </main>;
+  if (!record) return <StudioLoadingState title="Loading your website" description="Preparing the published website and its content…" variant="public" count={3}/>;
+  const submitEnquiry = async (payload) => {
+    const { error: submitError } = await supabase.rpc("submit_site_enquiry", {
+      p_slug: slug,
+      p_sender_name: payload.sender_name,
+      p_sender_email: payload.sender_email || null,
+      p_sender_phone: payload.sender_phone || null,
+      p_message: payload.message
+    });
+    if (submitError) throw submitError;
+  };
+  const publishedPackageId = record.document?.metadata?.templatePackageId || "tpl_serene_studio_v1";
+  const templatePackage = getSiteStudioTemplate(publishedPackageId);
+  if (!templatePackage) return <main className="studio-state"><h1>Website template unavailable</h1><p>This published website uses a template release that is not installed in this Site Studio build.</p></main>;
+  const PublicRenderer = templatePackage.Renderer;
+  return <div className="studio-public-site"><PublicRenderer document={record.document} preview={false} onSubmitEnquiry={submitEnquiry} assetUrls={assetUrls} /></div>;
+}
+
+class AdvancedEditorErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { error: null };
+  }
+  static getDerivedStateFromError(error) {
+    return { error };
+  }
+  componentDidCatch(error) {
+    console.error("Advanced Editor failed to render:", error);
+  }
+  render() {
+    if (this.state.error) {
+      return <main className="studio-app">
+        <section className="studio-empty" role="alert">
+          <h2>Advanced Editing could not open</h2>
+          <p>{this.state.error.message || "The editor encountered an unexpected error."}</p>
+          <p>Your saved draft has not been changed. You can return to the editing-mode chooser and use Simple Editing.</p>
+          <button className="studio-primary" type="button" onClick={this.props.onRecover}>Return to editing options</button>
+        </section>
+      </main>;
+    }
+    return this.props.children;
+  }
+}
+
+function TemplateGalleryLivePreview({ templatePackage, document = templatePackage.defaultDocument }) {
+  // Keep the starter fallback explicit: document={templatePackage.defaultDocument}; palette selections pass an override.
+  const isHtmlImport = templatePackage.manifest.packageId === "tpl_imported_website_v1";
+  if (isHtmlImport) return <div className="studio-template-gallery-live-preview" role="group" aria-label="Import your existing HTML website">
+    <div className="studio-template-gallery-preview-placeholder" style={{ display: "grid", placeContent: "center", gap: 12, textAlign: "center", width: "100%", height: "100%", padding: 24, boxSizing: "border-box", whiteSpace: "normal" }}>
+      <span aria-hidden="true" style={{ fontSize: 42 }}>{"</>"}</span>
+      <strong style={{ fontSize: 22, color: "#4C1D95" }}>Bring your HTML website</strong>
+      <span>Paste your HTML and CSS to convert it into an editable Site Studio website.</span>
+      <span style={{ fontWeight: 700, color: "#6D28D9" }}>No blank starter · Source-driven import</span>
+    </div>
+  </div>;
+  return <div className="studio-template-gallery-live-preview" role="group" aria-label={templatePackage.metadata.name + " section showcase"}>
+    <TemplateShowcaseCarousel
+      templatePackage={templatePackage}
+      document={document}
+      assetUrls={EMPTY_PREVIEW_ASSET_URLS}
+      ariaLabel={templatePackage.metadata.name + " template sections"}
+      loadOnView
+    />
+  </div>;
+}
+
+function SiteCardLivePreview({ site, loadPreview, previewRevision }) {
+  const viewportRef = React.useRef(null);
+  const [shouldMount, setShouldMount] = useState(false);
+  const [preview, setPreview] = useState(null);
+  const [status, setStatus] = useState("loading");
+
+  useEffect(() => {
+    const node = viewportRef.current;
+    if (!node) return undefined;
+    if (typeof IntersectionObserver === "undefined") { setShouldMount(true); return undefined; }
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setShouldMount(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "220px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!shouldMount) return undefined;
+    let active = true;
+    setStatus("loading");
+    setPreview(null);
+    loadPreview(site).then((result) => {
+      if (!active) return;
+      setPreview(result);
+      setStatus("ready");
+    }).catch(() => {
+      if (active) setStatus("unavailable");
+    });
+    return () => { active = false; };
+  }, [shouldMount, site.id, site.updated_at, loadPreview, previewRevision]);
+
+  return <div ref={viewportRef} className="studio-site-thumbnail-preview" role="group" aria-label={"Saved website section showcase for " + site.name}>
+    {(!shouldMount || status === "loading") && <div className="studio-site-thumbnail-skeleton" aria-hidden="true"><i/><i/><i/></div>}
+    {shouldMount && status === "unavailable" && <span className="studio-site-thumbnail-placeholder" role="status">Website preview unavailable</span>}
+    {shouldMount && status === "ready" && preview && <TemplateShowcaseCarousel
+      templatePackage={preview.templatePackage}
+      document={preview.document}
+      assetUrls={preview.assetUrls}
+      ariaLabel={site.name + " saved website sections"}
+      loadOnView={false}
+    />}
+  </div>;
+}
+
+
+function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut }) {
+  const [submissionKind, setSubmissionKind] = useState("review");
+  const [rating, setRating] = useState(5);
+  const [category, setCategory] = useState("general_feedback");
+  const [projectId, setProjectId] = useState("");
+  const [subject, setSubject] = useState("");
+  const [message, setMessage] = useState("");
+  const [tickets, setTickets] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    supabase.rpc("list_my_support_tickets", { p_limit: 20 }).then(({ data, error: requestError }) => {
+      if (!active) return;
+      if (requestError) {
+        setError("Your support history is temporarily unavailable.");
+        return;
+      }
+      setTickets(Array.isArray(data) ? data : []);
+    }).catch(() => {
+      if (active) setError("Your support history is temporarily unavailable.");
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, []);
+
+  const submitTicket = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const isReview = submissionKind === "review";
+    const minimumLength = isReview ? 8 : 5;
+    if (message.trim().length < minimumLength) {
+      setError(isReview
+        ? "Please write at least 8 characters so your review can be submitted."
+        : "Please write at least 5 characters in your message.");
+      document.getElementById("studio-support-message")?.focus();
+      return;
+    }
+    if (!isReview && subject.trim().length < 3) {
+      setError("Please add a subject of at least 3 characters.");
+      document.getElementById("studio-support-subject")?.focus();
+      return;
+    }
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const ticketSubject = isReview ? `Bring My Web review — ${rating}/5 stars` : subject.trim();
+      const ticketMessage = isReview ? `Rating: ${rating}/5 stars
+
+${message.trim()}` : message.trim();
+      const { data, error: requestError } = await supabase.rpc("create_my_support_ticket", {
+        p_project_id: isReview ? null : (projectId || null),
+        p_category: isReview ? "general_feedback" : category,
+        p_subject: ticketSubject,
+        p_message: ticketMessage
+      });
+      if (requestError) {
+        const backendMessage = String(requestError.message || "");
+        if (requestError.code === "P0001" || backendMessage.includes("support_ticket_rate_limited")) {
+          throw new Error("You've reached the short-term support request limit. Please try again later.");
+        }
+        if (requestError.code === "28000" || backendMessage.includes("site_authentication_required")) {
+          throw new Error("Your sign-in session has expired. Sign in again, then submit your review.");
+        }
+        if (backendMessage.includes("site_account_inactive")) {
+          throw new Error("Your account is not currently active for submissions. Please contact the Bring My Web team.");
+        }
+        if (backendMessage.includes("site_customer_support_disabled")) {
+          throw new Error("Review submissions are temporarily paused. Please try again later.");
+        }
+        if (requestError.code === "42501") {
+          throw new Error("Your account does not currently have permission to submit this request. Please contact the Bring My Web team.");
+        }
+        if (requestError.code === "PGRST202" || requestError.code === "42883") {
+          throw new Error("The review service is still updating. Refresh the page and try again in a minute.");
+        }
+        throw new Error("We couldn't send your message right now (" + (requestError.code || "network error") + "). Please try again.");
+      }
+      setSubject("");
+      setMessage("");
+      setCategory("general_feedback");
+      setProjectId("");
+      setRating(5);
+      setNotice((isReview ? "Thank you — your review was sent directly to the Bring My Web team. Reference: " : "Your message has been sent. Reference: ") + String(data || "").slice(0, 8).toUpperCase());
+      const refreshed = await supabase.rpc("list_my_support_tickets", { p_limit: 20 });
+      if (!refreshed.error) setTickets(Array.isArray(refreshed.data) ? refreshed.data : []);
+    } catch (reason) {
+      setError(reason?.message || "We couldn't send your message right now. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <StudioRefreshShell className="studio-support-page" activeScreen="help" breadcrumb="Help & Feedback" onNavigate={onNavigate} onSignOut={onSignOut}>
+    <section className="studio-dashboard studio-support-dashboard">
+      <span className="studio-kicker">WE'RE HERE TO HELP</span>
+      <h1>Help &amp; Feedback</h1>
+      <p className="studio-support-intro">Tell us what you need help with or share an idea to improve Bring My Web.</p>
+      <>
+        <div className="studio-support-grid">
+          <form className="studio-support-form" onSubmit={submitTicket}>
+            <h2>Share your experience</h2>
+            <p>Your review goes privately to the Bring My Web team. It is not published publicly.</p>
+            <label htmlFor="studio-support-kind">What would you like to send?
+              <select id="studio-support-kind" value={submissionKind} onChange={(event) => setSubmissionKind(event.target.value)} disabled={busy}>
+                <option value="review">Rate Bring My Web</option>
+                <option value="message">Ask a question or send feedback</option>
+              </select>
+            </label>
+            {submissionKind === "review" ? <fieldset className="studio-platform-rating">
+              <legend>Your rating</legend>
+              <div role="radiogroup" aria-label="Rate Bring My Web from 1 to 5 stars" onKeyDown={(event) => {
+                let nextRating = rating;
+                if (event.key === "ArrowRight" || event.key === "ArrowUp") nextRating = Math.min(5, rating + 1);
+                else if (event.key === "ArrowLeft" || event.key === "ArrowDown") nextRating = Math.max(1, rating - 1);
+                else if (event.key === "Home") nextRating = 1;
+                else if (event.key === "End") nextRating = 5;
+                else return;
+                event.preventDefault();
+                setRating(nextRating);
+                event.currentTarget.querySelectorAll('[role="radio"]')[nextRating - 1]?.focus();
+              }}>
+                {[1, 2, 3, 4, 5].map((value) => <button key={value} type="button" role="radio" aria-checked={rating === value} tabIndex={rating === value ? 0 : -1} aria-label={value + " out of 5 stars"} className={value <= rating ? "is-selected" : ""} onClick={() => setRating(value)} disabled={busy}>★</button>)}
+              </div>
+              <small>{rating} out of 5 stars</small>
+            </fieldset> : <>
+              <label htmlFor="studio-support-category">What is this about?
+                <select id="studio-support-category" value={category} onChange={(event) => setCategory(event.target.value)} disabled={busy}>
+                  <option value="technical_issue">A technical issue</option>
+                  <option value="billing_question">Billing question</option>
+                  <option value="feature_request">Feature request</option>
+                  <option value="general_feedback">General feedback</option>
+                  <option value="other">Something else</option>
+                </select>
+              </label>
+              <label htmlFor="studio-support-site">Website (optional)
+                <select id="studio-support-site" value={projectId} onChange={(event) => setProjectId(event.target.value)} disabled={busy}>
+                  <option value="">General question — no website selected</option>
+                  {sites.map((site) => <option key={site.id} value={site.id}>{site.name}</option>)}
+                </select>
+              </label>
+              <label htmlFor="studio-support-subject">Subject
+                <input id="studio-support-subject" value={subject} onChange={(event) => { setSubject(event.target.value); if (error) setError(""); }} maxLength={120} disabled={busy} placeholder="A short summary"/>
+              </label>
+            </>}
+            <label htmlFor="studio-support-message">{submissionKind === "review" ? "Your review" : "Message"}
+              <textarea id="studio-support-message" value={message} onChange={(event) => { setMessage(event.target.value); if (error) setError(""); }} maxLength={4000} rows={6} disabled={busy} aria-describedby="studio-support-message-hint" placeholder={submissionKind === "review" ? "Tell us what you like or what we could improve…" : "Tell us what happened or what you'd like to share."}/>
+              <small id="studio-support-message-hint" className="studio-support-message-hint">{message.trim().length} / 4,000 characters · {submissionKind === "review" ? "At least 8 characters" : "At least 5 characters"}</small>
+            </label>
+            {error ? <p className="studio-alert" role="alert">{error}</p> : null}
+            {notice ? <p className="studio-success" role="status">{notice}</p> : null}
+            <button className="studio-primary studio-support-submit" type="submit" disabled={busy} aria-live="polite">{busy ? "Sending your review…" : submissionKind === "review" ? "Submit private review" : "Send message"}</button>
+            <small>Signed in as {user.email}. Please don't include passwords, verification codes or payment card details.</small>
+          </form>
+          <section className="studio-support-history" aria-labelledby="studio-support-history-title">
+            <h2 id="studio-support-history-title">Your support history</h2>
+            {loading ? <p role="status">Loading your messages…</p> : tickets.length ? <ul>
+              {tickets.map((ticket) => <li key={ticket.ticket_id}>
+                <div><strong>{ticket.subject}</strong><small>{ticket.project_name || "General question"} · {ticket.category.replaceAll("_", " ")}</small></div>
+                <span className={"studio-support-status is-" + ticket.status}>{ticket.status.replaceAll("_", " ")}</span>
+              </li>)}
+            </ul> : <p>No support messages yet. Your submitted requests will appear here.</p>}
+          </section>
+        </div>
+      </>
+    </section>
+  </StudioRefreshShell>;
+}
+
+function SiteStudioWorkspace({ user, onSignOut }) {
+  const [sites, setSites] = useState([]);
+  const [billingAccounts, setBillingAccounts] = useState([]);
+  const [billingLoading, setBillingLoading] = useState(false);
+  const [billingError, setBillingError] = useState("");
+  const [trialEntitlement, setTrialEntitlement] = useState({ status: "checking", type: null, expiresAt: null, error: false });
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [testPaymentTransactions, setTestPaymentTransactions] = useState([]);
+  const [testPaymentLoading, setTestPaymentLoading] = useState(false);
+  const [testPaymentError, setTestPaymentError] = useState("");
+  const [siteDraftIndex, setSiteDraftIndex] = useState({});
+  const thumbnailPreviewCacheRef = React.useRef(new Map());
+  const [enquiryCounts, setEnquiryCounts] = useState({});
+  const [previewRevision, setPreviewRevision] = useState(0);
+  const [siteSearch, setSiteSearch] = useState("");
+  const [siteFilter, setSiteFilter] = useState("all");
+  const [siteSort, setSiteSort] = useState("recent");
+  const [templateSearch, setTemplateSearch] = useState("");
+  const [templateCategory, setTemplateCategory] = useState("all");
+  const [templateTier, setTemplateTier] = useState("all");
+  const [previewViewport, setPreviewViewport] = useState("desktop");
+  const [previewThemePreset, setPreviewThemePreset] = useState("rose");
+  const [templatePaletteSelections, setTemplatePaletteSelections] = useState({});
+  const [screen, setScreen] = useState(() => { const requested = new URLSearchParams(window.location.search).get("page"); const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return allowed.includes(requested) ? requested : "sites"; });
+  const [activeDraft, setActiveDraft] = useState(null);
+  const [selectedTemplateId, setSelectedTemplateId] = useState(() => { const requested = new URLSearchParams(window.location.search).get("template"); return activeTemplatePackages.some((item) => item.manifest.packageId === requested) ? requested : activeTemplatePackages[0]?.manifest.packageId || ""; });
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [routeRestoring, setRouteRestoring] = useState(() => ["site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "easy-editor", "advanced-editor", "professional-editor", "inbox"].includes(new URLSearchParams(window.location.search).get("page")) && Boolean(new URLSearchParams(window.location.search).get("project")));
+  const [notice, setNotice] = useState("");
+  const [publishedUrl, setPublishedUrl] = useState("");
+  const [error, setError] = useState("");
+  const [inboxSite, setInboxSite] = useState(null);
+  const [inboxPackageId, setInboxPackageId] = useState("");
+  const [enquiries, setEnquiries] = useState([]);
+  const [structuredSubmissions, setStructuredSubmissions] = useState([]);
+  const [submissionStatusFilter, setSubmissionStatusFilter] = useState("all");
+  const [enquirySearch, setEnquirySearch] = useState("");
+  const [enquiryTypeFilter, setEnquiryTypeFilter] = useState("all");
+  const [enquiryContactFilter, setEnquiryContactFilter] = useState("all");
+  const [enquirySort, setEnquirySort] = useState("newest");
+  const [inboxLoading, setInboxLoading] = useState(false);
+  const [assetUrls, setAssetUrls] = useState({});
+  const [editorDirty, setEditorDirty] = useState(false);
+  const screenRef = React.useRef(screen);
+  const editorDirtyRef = React.useRef(editorDirty);
+  const inboxRequestRef = React.useRef(0);
+  screenRef.current = screen;
+  editorDirtyRef.current = editorDirty;
+  const [profilePassword, setProfilePassword] = useState("");
+  const [profilePasswordConfirm, setProfilePasswordConfirm] = useState("");
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileNotice, setProfileNotice] = useState("");
+  const [profileError, setProfileError] = useState("");
+  const [workspaceUpdatesOpen, setWorkspaceUpdatesOpen] = useState(false);
+  const [workspaceProfileOpen, setWorkspaceProfileOpen] = useState(false);
+
+  const publishedSiteCount = sites.filter((site) => site.status === "published").length;
+  const draftSiteCount = sites.length - publishedSiteCount;
+  const totalEnquiryCount = sites.length === 0 ? 0 : sites.every((site) => Number.isInteger(enquiryCounts[site.id])) ? sites.reduce((sum, site) => sum + enquiryCounts[site.id], 0) : null;
+  const filteredSites = useMemo(() => {
+    const query = siteSearch.trim().toLowerCase();
+    return sites.filter((site) => {
+      const matchesQuery = !query || [site.name, site.slug].some((value) => String(value || "").toLowerCase().includes(query));
+      const matchesStatus = siteFilter === "all" || (siteFilter === "published" && site.status === "published") || (siteFilter === "draft" && site.status !== "published");
+      return matchesQuery && matchesStatus;
+    });
+  }, [sites, siteSearch, siteFilter]);
+  const sortedSites = useMemo(() => [...filteredSites].sort((a, b) => {
+    if (siteSort === "name") return String(a.name || "").localeCompare(String(b.name || ""));
+    const aTime = new Date(a.updated_at || 0).getTime();
+    const bTime = new Date(b.updated_at || 0).getTime();
+    return siteSort === "oldest" ? aTime - bTime : bTime - aTime;
+  }), [filteredSites, siteSort]);
+
+  const loadSites = useCallback(async () => {
+    setLoading(true); setError("");
+    const controller = new AbortController();
+    const requestTimeout = window.setTimeout(() => controller.abort(), 12000);
+    try {
+      // Load projects independently from drafts. This avoids depending on a
+      // nested PostgREST relationship when the owner opens an existing site.
+      const { data, error: queryError } = await supabase
+        .from("site_projects")
+        .select("id,name,slug,status,updated_at")
+        .eq("owner_user_id", user.id)
+        .order("updated_at", { ascending: false })
+        .abortSignal(controller.signal);
+      if (queryError) throw queryError;
+      const ownedSites = data || [];
+      setSites(ownedSites);
+      const siteIds = ownedSites.map((site) => site.id);
+      const [{ data: draftRows, error: draftIndexError }, countResults] = await Promise.all([
+        siteIds.length
+          ? supabase.from("site_drafts").select("id,project_id,updated_at").in("project_id", siteIds).eq("owner_user_id", user.id).order("updated_at", { ascending: false }).abortSignal(controller.signal)
+          : Promise.resolve({ data: [], error: null }),
+        Promise.all(ownedSites.map(async (site) => {
+        const [{ count: legacyCount, error: legacyError }, { count: structuredCount, error: structuredError }] = await Promise.all([
+          supabase.from("site_enquiries")
+            .select("id", { count: "exact", head: true })
+            .eq("project_id", site.id)
+            .eq("owner_user_id", user.id)
+            .abortSignal(controller.signal),
+          supabase.from("site_form_submissions")
+            .select("id", { count: "exact", head: true })
+            .eq("project_id", site.id)
+            .abortSignal(controller.signal)
+        ]);
+        const failed = legacyError || structuredError;
+        return [site.id, failed ? null : (Number.isInteger(legacyCount) ? legacyCount : 0) + (Number.isInteger(structuredCount) ? structuredCount : 0)];
+        }))
+      ]);
+      if (draftIndexError) throw draftIndexError;
+      const latestDraftBySite = {};
+      for (const draft of draftRows || []) {
+        if (draft?.project_id && !latestDraftBySite[draft.project_id]) latestDraftBySite[draft.project_id] = draft;
+      }
+      const currentCacheKeys = new Set(Object.values(latestDraftBySite).map((draft) => draft.id + ":" + String(draft.updated_at || "")));
+      for (const cacheKey of thumbnailPreviewCacheRef.current.keys()) {
+        if (!currentCacheKeys.has(cacheKey)) thumbnailPreviewCacheRef.current.delete(cacheKey);
+      }
+      setSiteDraftIndex(latestDraftBySite);
+      setEnquiryCounts(Object.fromEntries(countResults));
+      // Refresh saved-site covers after any My Sites reload so the latest draft revision is shown.
+      setPreviewRevision((revision) => revision + 1);
+    } catch (reason) {
+      setError(reason?.name === "AbortError"
+        ? "Loading your websites took too long. Check your connection and try again."
+        : reason.message || "Could not load your websites.");
+    } finally {
+      window.clearTimeout(requestTimeout);
+      setLoading(false);
+    }
+  }, [user.id]);
+
+  const loadBillingStatuses = useCallback(async () => {
+    setBillingLoading(true);
+    setBillingError("");
+    try {
+      const { data, error: requestError } = await supabase.rpc("get_my_site_billing_statuses");
+      if (requestError) throw requestError;
+      setBillingAccounts(Array.isArray(data) ? data : []);
+    } catch (reason) {
+      setBillingError(reason?.message || "Billing information is temporarily unavailable.");
+    } finally {
+      setBillingLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (screen === "billing") void loadBillingStatuses();
+  }, [screen, loadBillingStatuses]);
+
+  const billingByProject = useMemo(() => new Map(billingAccounts.map((account) => [account.project_id, account])), [billingAccounts]);
+
+  const loadTestPaymentTransactions = useCallback(async () => {
+    if (!activeDraft?.projectId) return;
+    setTestPaymentLoading(true);
+    setTestPaymentError("");
+    try {
+      const { data, error: requestError } = await supabase.rpc("get_my_site_test_payment_transactions", {
+        p_project_id: activeDraft.projectId,
+      });
+      if (requestError) throw requestError;
+      setTestPaymentTransactions(Array.isArray(data) ? data : []);
+    } catch (reason) {
+      setTestPaymentError(reason?.message || "Test Mode transaction details are unavailable. The payment service may not yet be enabled in Preview.");
+    } finally {
+      setTestPaymentLoading(false);
+    }
+  }, [activeDraft?.projectId]);
+
+  useEffect(() => {
+    if (screen === "test-payments") void loadTestPaymentTransactions();
+  }, [screen, loadTestPaymentTransactions]);
+
+  const loadSiteThumbnail = useCallback(async (site) => {
+    const draft = siteDraftIndex[site.id];
+    if (!draft?.id) throw new Error("No saved website draft is available.");
+    const cacheKey = draft.id + ":" + String(draft.updated_at || site.updated_at || "");
+    const cached = thumbnailPreviewCacheRef.current.get(cacheKey);
+    if (cached) return cached;
+    const pending = (async () => {
+      const loaded = await loadRegisteredTemplateDraft(adapter, draft.id);
+      if (!loaded) throw new Error("The saved website draft could not be loaded.");
+      const templatePackage = getSiteStudioTemplate(loaded.packageId);
+      if (!templatePackage) throw new Error("The saved website template is not installed.");
+      return { templatePackage, document: loaded.document, assetUrls: await resolveSiteAssetUrls(loaded.document, site.id) };
+    })();
+    thumbnailPreviewCacheRef.current.set(cacheKey, pending);
+    try {
+      return await pending;
+    } catch (reason) {
+      thumbnailPreviewCacheRef.current.delete(cacheKey);
+      throw reason;
+    }
+  }, [siteDraftIndex]);
+
+  useEffect(() => { void loadSites(); }, [loadSites]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedPage = params.get("page");
+    const projectId = params.get("project");
+    const restorablePages = ["site-preview", "privacy-settings", "test-payments", "editor-mode", "easy-editor", "advanced-editor", "professional-editor", "inbox"];
+    if (!restorablePages.includes(requestedPage) || !projectId) return undefined;
+    let active = true;
+    const restoreRoute = async () => {
+      setBusy(true); setError("");
+      try {
+        const { data: site, error: siteError } = await withWorkspaceRequestTimeout(
+          supabase.from("site_projects").select("id,name,slug,status,updated_at").eq("id", projectId).eq("owner_user_id", user.id).maybeSingle(),
+          "Restoring your website"
+        );
+        if (siteError) throw siteError;
+        if (!site) throw new Error("This website is unavailable in your workspace.");
+        if (requestedPage === "inbox") {
+          const [{ data: rows, error: inboxError }, { data: structuredRows, error: structuredError }] = await Promise.all([
+            withWorkspaceRequestTimeout(
+              supabase.from("site_enquiries").select("id,sender_name,sender_email,sender_phone,message,created_at").eq("project_id", site.id).eq("owner_user_id", user.id).order("created_at", { ascending: false }),
+              "Restoring your enquiries"
+            ),
+            withWorkspaceRequestTimeout(
+              supabase.from("site_form_submissions").select("id,form_id,form_version,form_title_snapshot,answers_snapshot,summary_snapshot,status,submitted_at,expires_at,retention_anchor_pending").eq("project_id", site.id).order("submitted_at", { ascending: false }),
+              "Restoring your form responses"
+            )
+          ]);
+          if (inboxError) throw inboxError;
+          if (structuredError) throw structuredError;
+          if (!active) return;
+          setInboxSite(site);
+          setEnquiries(rows || []);
+          setStructuredSubmissions(structuredRows || []);
+          setEnquiryCounts((current) => ({ ...current, [site.id]: (rows || []).length + (structuredRows || []).length }));
+          setInboxLoading(false);
+          return;
+        }
+        const { data: draft, error: draftError } = await withWorkspaceRequestTimeout(
+          supabase.from("site_drafts").select("id").eq("project_id", site.id).eq("owner_user_id", user.id).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
+          "Finding your website draft"
+        );
+        if (draftError) throw draftError;
+        if (!draft?.id) throw new Error("No editable draft was found for this website.");
+        const loaded = await withWorkspaceRequestTimeout(loadRegisteredTemplateDraft(adapter, draft.id), "Loading your saved website");
+        if (!loaded) throw new Error("The saved website draft could not be restored.");
+        if (!active) return;
+        setSelectedTemplateId(loaded.packageId); setActiveDraft({ ...loaded, projectId: site.id, siteStatus: site.status }); setAssetUrls(await resolveSiteAssetUrls(loaded.document, site.id)); setEditorDirty(false);
+      } catch (reason) { if (active) { setError(reason.message || "Could not restore this Site Studio page."); setScreen("sites"); } }
+      finally { if (active) { setBusy(false); setRouteRestoring(false); } }
+    };
+    void restoreRoute();
+    return () => { active = false; };
+  // Initial URL restoration only; subsequent in-app navigation is handled by the screen state.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+
+  // Read the trial state from an owner-scoped server RPC. A missing RPC or
+  // failed request is displayed as unavailable; it never unlocks publishing.
+  useEffect(() => {
+    if (screen !== "publish-plans" || !activeDraft?.projectId) {
+      setTrialEntitlement({ status: "checking", type: null, expiresAt: null, error: false });
+      return undefined;
+    }
+    let current = true;
+    setTrialEntitlement({ status: "checking", type: null, expiresAt: null, error: false });
+    Promise.resolve(supabase.rpc("get_my_site_publishing_entitlement", {
+      p_project_id: activeDraft.projectId,
+    })).then(({ data, error: statusError }) => {
+      if (!current) return;
+      const row = Array.isArray(data) ? data[0] : data;
+      const allowed = ["eligible", "active", "expired", "unavailable"];
+      if (statusError || !row || !allowed.includes(row.entitlement_status)) {
+        setTrialEntitlement({ status: "unavailable", type: null, expiresAt: null, error: true });
+        return;
+      }
+      setTrialEntitlement({
+        status: row.entitlement_status,
+        type: row.entitlement_type || null,
+        expiresAt: row.expires_at || null,
+        error: false,
+      });
+    }).catch(() => {
+      if (current) setTrialEntitlement({ status: "unavailable", type: null, expiresAt: null, error: true });
+    });
+    return () => { current = false; };
+  }, [screen, activeDraft?.projectId]);
+
+  // Keep in-app screens in browser history so Android/browser Back returns to
+  // the previous Site Studio screen instead of leaving the workspace.
+  const screenHistoryRef = React.useRef(false);
+  const screenUrlRef = React.useRef(window.location.href);
+  const initialScreenHistoryRef = React.useRef(true);
+  useEffect(() => {
+    const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments"];
+    const url = new URL(window.location.href);
+    const requested = url.searchParams.get("page");
+    window.history.replaceState({ siteStudioScreen: allowed.includes(requested) ? requested : "sites" }, "", url.href);
+    screenUrlRef.current = url.href;
+    const handlePopState = () => {
+      screenHistoryRef.current = true;
+      const currentUrl = new URL(window.location.href);
+      const candidate = currentUrl.searchParams.get("page");
+      const next = allowed.includes(candidate) ? candidate : "sites";
+      const editingScreens = ["editor", "easy-editor", "advanced-editor", "professional-editor"];
+      if (editingScreens.includes(screenRef.current) && editorDirtyRef.current && next !== screenRef.current) {
+        const leave = window.confirm("You have unsaved website changes. Leave this editor without saving?");
+        if (!leave) {
+          screenHistoryRef.current = false;
+          window.history.pushState({ siteStudioScreen: screenRef.current }, "", screenUrlRef.current);
+          return;
+        }
+      }
+      screenUrlRef.current = currentUrl.href;
+      const templateId = currentUrl.searchParams.get("template");
+      if (templateId && activeTemplatePackages.some((item) => item.manifest.packageId === templateId)) setSelectedTemplateId(templateId);
+      setScreen(next);
+      if (next === "sites") setInboxSite(null);
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, []);
+  useEffect(() => {
+    if (initialScreenHistoryRef.current) { initialScreenHistoryRef.current = false; return; }
+    if (screenHistoryRef.current) { screenHistoryRef.current = false; return; }
+    const url = new URL(window.location.href);
+    if (screen === "sites") { url.searchParams.delete("page"); url.searchParams.delete("project"); url.searchParams.delete("template"); }
+    else {
+      url.searchParams.set("page", screen);
+      const projectId = activeDraft?.projectId || inboxSite?.id;
+      if (["site-preview", "privacy-settings", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox"].includes(screen) && projectId) url.searchParams.set("project", projectId);
+      else url.searchParams.delete("project");
+      if (screen === "template-preview") url.searchParams.set("template", selectedTemplateId);
+      else url.searchParams.delete("template");
+    }
+    const nextUrl = url.pathname + url.search + url.hash;
+    window.history.pushState({ siteStudioScreen: screen }, "", nextUrl);
+    screenUrlRef.current = new URL(nextUrl, window.location.origin).href;
+  }, [screen, activeDraft?.projectId, inboxSite?.id, selectedTemplateId]);
+
+  const createSite = async (packageId = selectedTemplateId, documentOverride = null, throwOnError = false) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      if (packageId === "tpl_imported_website_v1") {
+        throw new Error("HTML importing is temporarily paused. Existing imported websites remain available.");
+      }
+      const templatePackage = getSiteStudioTemplate(packageId);
+      if (!templatePackage || templatePackage.metadata.status !== "active") throw new Error("This template is not currently available.");
+      const { manifest, defaultDocument, metadata } = templatePackage;
+      const { data, error: createError } = await supabase.rpc("create_site_draft", {
+        p_name: "My " + metadata.name,
+        p_package_id: manifest.packageId,
+        p_package_version: manifest.packageVersion,
+        p_schema_version: manifest.documentSchemaVersion,
+        p_document: { ...clone(documentOverride || defaultDocument), metadata: { ...((documentOverride || defaultDocument).metadata || {}), templatePackageId: manifest.packageId, templatePackageVersion: manifest.packageVersion } }
+      });
+      if (createError) throw createError;
+      const created = Array.isArray(data) ? data[0] : data;
+      if (!created?.site_draft_id || !created?.project_id) throw new Error("The server did not return the new website IDs.");
+      const loaded = await loadRegisteredTemplateDraft(adapter, created.site_draft_id);
+      setActiveDraft({ ...loaded, projectId: created.project_id });
+      setAssetUrls(await resolveSiteAssetUrls(loaded.document, created.project_id));
+      setSelectedTemplateId(packageId);
+      setScreen("editor-mode");
+      setNotice("Your private " + metadata.name + " website draft is ready.");
+      await loadSites();
+    } catch (reason) { setError(reason.message || "Could not create your website."); if (throwOnError) throw reason; }
+    finally { setBusy(false); }
+  };
+
+  const openSite = async (site) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      // Resolve the owner's draft directly instead of relying on nested
+      // relation data from the My Sites list response.
+      const { data: draft, error: draftError } = await withWorkspaceRequestTimeout(
+        supabase
+          .from("site_drafts")
+          .select("id")
+          .eq("project_id", site.id)
+          .eq("owner_user_id", user.id)
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        "Finding your website draft"
+      );
+      if (draftError) throw draftError;
+      if (!draft?.id) throw new Error("No editable draft was found for this website.");
+      const loaded = await withWorkspaceRequestTimeout(
+        loadRegisteredTemplateDraft(adapter, draft.id),
+        "Loading your saved website"
+      );
+      if (!loaded) throw new Error("The draft could not be found.");
+      setSelectedTemplateId(loaded.packageId);
+      setActiveDraft({ ...loaded, projectId: site.id, siteStatus: site.status });
+      setAssetUrls(await resolveSiteAssetUrls(loaded.document, site.id));
+      setEditorDirty(false);
+      setScreen("editor-mode");
+    } catch (reason) { setError(reason.message || "Could not open this website."); }
+    finally { setBusy(false); }
+  };
+
+  const openEnquiries = async (site) => {
+    const requestId = ++inboxRequestRef.current;
+    setInboxSite(site); setInboxPackageId(""); setScreen("inbox"); setInboxLoading(true); setError(""); setEnquiries([]); setStructuredSubmissions([]);
+    setEnquirySearch(""); setEnquiryTypeFilter("all"); setEnquiryContactFilter("all"); setEnquirySort("newest"); setSubmissionStatusFilter("all");
+    try {
+      try {
+        const { data: draftMeta, error: draftMetaError } = await supabase
+          .from("site_drafts")
+          .select("id")
+          .eq("project_id", site.id)
+          .eq("owner_user_id", user.id)
+          .order("updated_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        if (draftMetaError) throw draftMetaError;
+        if (draftMeta?.id) {
+          const draftRecord = await loadRegisteredTemplateDraft(adapter, draftMeta.id);
+          if (requestId === inboxRequestRef.current) setInboxPackageId(draftRecord?.packageId || "");
+        }
+      } catch {
+        // The private enquiry inbox remains available even if package metadata cannot be resolved.
+      }
+      const [{ data, error: queryError }, { data: structuredRows, error: structuredError }] = await Promise.all([
+        supabase.from("site_enquiries")
+          .select("id,sender_name,sender_email,sender_phone,message,created_at")
+          .eq("project_id", site.id)
+          .eq("owner_user_id", user.id)
+          .order("created_at", { ascending: false }),
+        supabase.from("site_form_submissions")
+          .select("id,form_id,form_version,form_title_snapshot,answers_snapshot,summary_snapshot,status,submitted_at,expires_at,retention_anchor_pending")
+          .eq("project_id", site.id)
+          .order("submitted_at", { ascending: false })
+      ]);
+      if (queryError) throw queryError;
+      if (structuredError) throw structuredError;
+      if (requestId === inboxRequestRef.current) setEnquiries(data || []);
+      if (requestId === inboxRequestRef.current) setStructuredSubmissions(structuredRows || []);
+      if (requestId === inboxRequestRef.current) setEnquiryCounts((current) => ({ ...current, [site.id]: (data || []).length + (structuredRows || []).length }));
+    } catch (reason) {
+      if (requestId === inboxRequestRef.current) setError(reason.message || "Could not load enquiries.");
+    } finally {
+      if (requestId === inboxRequestRef.current) setInboxLoading(false);
+    }
+  };
+
+  const updateStructuredSubmissionStatus = async (submission, status) => {
+    if (!inboxSite?.id || !submission?.id) return;
+    setError("");
+    try {
+      const { data, error: updateError } = await supabase
+        .from("site_form_submissions")
+        .update({ status })
+        .eq("id", submission.id)
+        .eq("project_id", inboxSite.id)
+        .select("id,status")
+        .maybeSingle();
+      if (updateError) throw updateError;
+      if (!data?.id) throw new Error("This response could not be updated. Refresh the inbox and try again.");
+      setStructuredSubmissions(current => current.map(item => item.id === data.id ? { ...item, status: data.status } : item));
+    } catch (reason) {
+      setError(reason.message || "Could not update this form response.");
+    }
+  };
+
+  const exitEditor = () => {
+    if (editorDirty && !window.confirm("You have unsaved website changes. Leave this editor without saving?")) return;
+    setEditorDirty(false);
+    setScreen("sites");
+    void loadSites();
+  };
+
+  const saveDocument = async (document) => {
+    if (!activeDraft) throw new Error("No active draft is open.");
+    const service = createRegisteredTemplateDraftService(adapter, activeDraft.packageId);
+    const result = await service.saveDraft({
+      draftId: activeDraft.draftId,
+      revision: activeDraft.revision,
+      document
+    });
+    if (!result.ok) throw new Error(result.issues.map(issue=>issue.message).join(" "));
+    setActiveDraft({ ...activeDraft, revision: result.revision, document: result.document });
+    setNotice("All changes saved.");
+    return result;
+  };
+
+  const uploadImage = async (file) => {
+    if (!activeDraft?.projectId) throw new Error("Open a website before uploading images.");
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+    if (!file || !allowedTypes.includes(file.type)) throw new Error("Choose a JPG, PNG, WebP or AVIF image.");
+    if (file.size > MAX_ASSET_UPLOAD_BYTES) throw new Error(PRIVATE_ASSET_DELIVERY_ENABLED ? "Images must be 3 MiB or smaller while private delivery is enabled." : "Images must be 5 MiB or smaller.");
+    const randomId = window.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2));
+    const assetId = "ast_" + randomId.replace(/-/g, "");
+    const path = activeDraft.projectId + "/" + assetId;
+    const { error: uploadError } = await supabase.storage.from(ASSET_BUCKET).upload(path, file, {
+      cacheControl: "31536000",
+      contentType: file.type,
+      upsert: false
+    });
+    if (uploadError) throw uploadError;
+    if (PRIVATE_ASSET_DELIVERY_ENABLED) {
+      const { data, error: signedUrlError } = await supabase.storage.from(ASSET_BUCKET).createSignedUrl(path, 3600);
+      if (signedUrlError || !data?.signedUrl) throw signedUrlError || new Error("The uploaded image preview could not be prepared.");
+      return { assetId, publicUrl: data.signedUrl };
+    }
+    const { data } = supabase.storage.from(ASSET_BUCKET).getPublicUrl(path);
+    return { assetId, publicUrl: data.publicUrl };
+  };
+
+  const openPreview = async (site) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const { data: draft, error: draftError } = await supabase
+        .from("site_drafts")
+        .select("id")
+        .eq("project_id", site.id)
+        .eq("owner_user_id", user.id)
+        .order("updated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (draftError) throw draftError;
+      if (!draft?.id) throw new Error("No website draft is available to preview.");
+      const loaded = await loadRegisteredTemplateDraft(adapter, draft.id);
+      if (!loaded) throw new Error("The website draft could not be found.");
+      setSelectedTemplateId(loaded.packageId);
+      setActiveDraft({ ...loaded, projectId: site.id, siteStatus: site.status });
+      setAssetUrls(await resolveSiteAssetUrls(loaded.document, site.id));
+      setEditorDirty(false);
+      setScreen("site-preview");
+    } catch (reason) {
+      setError(reason.message || "Could not open the website preview.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Every editor routes Publish through this plan-selection gate. The actual
+  // server publication RPC is intentionally not called until entitlement
+  // activation and paid-payment verification are released for this Preview.
+  const publish = async (savedDraft) => {
+    if (!activeDraft) return;
+    const draftToPublish = savedDraft?.draftId ? { ...activeDraft, ...savedDraft } : activeDraft;
+    setActiveDraft(draftToPublish);
+    setError("");
+    setNotice("");
+    setScreen("publish-plans");
+  };
+
+  const startPaidCheckout = async (plan) => {
+    if (!activeDraft?.projectId || checkoutBusy) return;
+    setCheckoutBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const clientRequestId = crypto.randomUUID();
+      const { data: order, error: orderError } = await supabase.functions.invoke("create-site-test-payment-order", {
+        body: { projectId: activeDraft.projectId, planId: plan.id, clientRequestId },
+      });
+      if (orderError) {
+        let code = "";
+        try { code = (await orderError.context?.json())?.error || ""; } catch { /* use the safe fallback below */ }
+        if (code === "test_payment_lane_not_enabled") throw new Error("Test Mode checkout is not enabled in this Preview. No order or payment was created.");
+        if (code === "account_unavailable") throw new Error("This account is temporarily unavailable for new checkout. Resolve the account restriction before trying again.");
+        if (code === "site_not_available") throw new Error("This website is not eligible for Test Mode checkout. It must be your own unpublished draft and use a registered template.");
+        if (code === "razorpay_test_mode_required" || code === "razorpay_test_credentials_required") throw new Error("Razorpay Test Mode is not configured in Testing001. No payment was attempted.");
+        if (code === "test_payment_checkout_not_configured" || code === "test_payment_verification_not_configured") throw new Error("Razorpay Test Mode credentials or the Testing001 server configuration are missing. Ask the authorized adult account holder to configure them privately.");
+        if (code === "test_payment_order_reconciliation_pending") throw new Error("The previous Test Mode order has an uncertain provider result. It must be reconciled before another checkout can be created.");
+        if (code === "test_payment_paid_order_reconciliation_required") throw new Error("This website already has a paid Test Mode order awaiting provider reconciliation and publication repair. Do not make another payment; the existing order must be safely reconciled first.");
+        if (code === "test_payment_order_plan_change_blocked") throw new Error("An unpaid Test Mode order already exists for this website under a different plan. Reconcile or finish that order before selecting another plan.");
+        if (code === "test_payment_site_has_billing_or_publication_history") throw new Error("This website already has billing or publication history and cannot start a new first-publishing checkout.");
+        throw new Error("The Preview could not prepare a verified Razorpay Test Mode order. " + (code || orderError.message || "Please try again later."));
+      }
+      if (!order || order.mode !== "test" || typeof order.keyId !== "string" || !order.keyId.startsWith("rzp_test_") || !order.orderId || !order.orderRecordId || !Number.isSafeInteger(order.amount) || order.amount !== plan.amountPaise || order.currency !== "INR") {
+        throw new Error("The server returned an invalid or non-Test-Mode checkout order. Checkout was stopped for safety.");
+      }
+      const Razorpay = await loadRazorpayCheckout();
+      const checkout = new Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        name: "Bring My Web",
+        description: plan.label + " website publishing (Test Mode)",
+        order_id: order.orderId,
+        prefill: { email: user.email || "" },
+        notes: { publishing_plan_id: plan.id },
+        theme: { color: "#6D5CE8" },
+        modal: { ondismiss: () => setCheckoutBusy(false) },
+        handler: async (payment) => {
+          try {
+            const { data: verification, error: verificationError } = await supabase.functions.invoke("verify-site-test-payment", {
+              body: {
+                orderRecordId: order.orderRecordId,
+                paymentId: payment?.razorpay_payment_id,
+                signature: payment?.razorpay_signature,
+              },
+            });
+            if (verificationError || verification?.ok !== true) {
+              let code = "";
+              try { code = (await verificationError?.context?.json())?.error || ""; } catch { /* use the safe fallback below */ }
+              throw new Error(code || verificationError?.message || "The server has not confirmed a captured payment.");
+            }
+            if (verification?.published !== true || typeof verification?.slug !== "string") {
+              throw new Error("Payment was verified, but the website publication is still being reconciled. Your paid order is safe; refresh My Sites before retrying checkout.");
+            }
+            await loadSites();
+            setNotice("Payment verified successfully. Your website is now published. Open it from My Sites.");
+            setScreen("sites");
+          } catch (reason) {
+            setError("Payment was not marked successful by Bring My Web. " + (reason.message || "Server verification is pending. Do not retry until the order is reconciled."));
+          } finally {
+            setCheckoutBusy(false);
+          }
+        },
+      });
+      checkout.on("payment.failed", (event) => {
+        setCheckoutBusy(false);
+        setError(event?.error?.description || "Razorpay reported that this Test Mode payment did not complete. Your website remains private.");
+      });
+      checkout.open();
+    } catch (reason) {
+      setCheckoutBusy(false);
+      setError(reason.message || "Razorpay Test Mode checkout could not be started.");
+    }
+  };
+
+  const renameSite = async (site) => {
+    const proposedName = window.prompt("Rename this website. Its public link will stay the same.", site.name || "");
+    if (proposedName === null) return;
+    const name = proposedName.trim();
+    if (!name) { setError("Website name cannot be empty."); return; }
+    if (name.length > 80) { setError("Website name must be 80 characters or fewer."); return; }
+    if (name === site.name) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const { data, error: renameError } = await supabase
+        .from("site_projects")
+        .update({ name })
+        .eq("id", site.id)
+        .eq("owner_user_id", user.id)
+        .select("id,name")
+        .maybeSingle();
+      if (renameError) throw renameError;
+      if (!data?.id) throw new Error("The website could not be renamed. Check that you still own this website.");
+      setSites((current) => current.map((item) => item.id === site.id ? { ...item, name: data.name } : item));
+      setNotice("Website renamed. Its public link and saved content are unchanged.");
+    } catch (reason) { setError(reason.message || "Could not rename this website."); }
+    finally { setBusy(false); }
+  };
+
+  const unpublish = async (site) => {
+    const confirmed = window.confirm("Make “" + site.name + "” private? Visitors will no longer be able to open its public website link.");
+    if (!confirmed) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const { data, error: unpublishError } = await supabase.rpc("unpublish_site", { p_project_id: site.id });
+      if (unpublishError) throw unpublishError;
+      if (data !== true) throw new Error("The server did not confirm that the website was unpublished.");
+      await loadSites();
+      setNotice("Your website is now private. Its public link is no longer active.");
+    } catch (reason) { setError(reason.message || "Could not unpublish this website."); }
+    finally { setBusy(false); }
+  };
+
+  const updatePassword = async (event) => {
+    event.preventDefault();
+    setProfileError(""); setProfileNotice("");
+    if (profilePassword.length < 8) { setProfileError("Use at least 8 characters for your new password."); return; }
+    if (profilePassword !== profilePasswordConfirm) { setProfileError("The passwords do not match."); return; }
+    setProfileSaving(true);
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({ password: profilePassword });
+      if (updateError) throw updateError;
+      setProfilePassword(""); setProfilePasswordConfirm("");
+      setProfileNotice("Your password has been updated.");
+    } catch (reason) {
+      setProfileError(reason.message || "Could not update your password.");
+    } finally { setProfileSaving(false); }
+  };
+
+  const copyPublicLink = async (slug) => {
+    const url = window.location.origin + "/site/" + slug;
+    const fallbackCopy = () => {
+      const field = document.createElement("textarea");
+      field.value = url;
+      field.setAttribute("readonly", "");
+      field.style.position = "fixed";
+      field.style.opacity = "0";
+      document.body.appendChild(field);
+      field.select();
+      field.setSelectionRange(0, field.value.length);
+      let copied = false;
+      try { copied = document.execCommand("copy"); } catch { copied = false; }
+      field.remove();
+      return copied;
+    };
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        setNotice("Public link copied.");
+        return;
+      }
+      if (fallbackCopy()) setNotice("Public link copied.");
+      else setNotice("Copy is unavailable here. Copy this link: " + url);
+    } catch {
+      if (fallbackCopy()) setNotice("Public link copied.");
+      else setNotice("Copy is unavailable here. Copy this link: " + url);
+    }
+  };
+
+  if (routeRestoring && !activeDraft && !inboxSite) return <StudioLoadingState title="Restoring your page" description="Reopening your website and saved work…" variant="rows" count={3}/>;
+
+  if (screen === "publish-plans" && activeDraft) return <StudioRefreshShell className="studio-billing-page studio-publish-choice-page" activeScreen="billing" breadcrumb="Choose a publishing plan" onNavigate={(next) => { if (next === "sites") { setScreen("sites"); return; } setScreen(next); }} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+    <section className="studio-dashboard studio-billing-dashboard">
+      <button className="studio-back" type="button" onClick={() => setScreen("site-preview")}><ArrowLeft size={16}/> Back to website</button>
+      <div className="studio-billing-heading"><span className="studio-kicker">PUBLISH YOUR WEBSITE</span><h1>Choose how to publish</h1><p>One account can publish only one website on its free trial. That first website gets 24 hours; every additional website requires a paid plan.</p></div>
+      <div className="studio-billing-notice" role="status"><strong>{trialEntitlement.status === "checking" ? "Checking trial eligibility" : trialEntitlement.status === "eligible" ? "Trial eligible" : trialEntitlement.status === "active" ? (trialEntitlement.type === "trial" ? "Trial active" : "Publishing access active") : trialEntitlement.status === "expired" ? "Publishing period expired" : trialEntitlement.error ? "Eligibility check unavailable" : "Trial unavailable"}</strong><span>{trialEntitlement.status === "checking" ? "Checking this website's eligibility with the server…" : trialEntitlement.status === "eligible" ? "This account can claim its one 24-hour trial for this website. Activation is still disabled in this Preview, so your draft remains private." : trialEntitlement.status === "active" ? (trialEntitlement.expiresAt ? (trialEntitlement.type === "trial" ? "This website's trial is active until " : "This website's publishing access is active until ") + formatBillingDate(trialEntitlement.expiresAt) + "." : "This website has an active publishing entitlement.") : trialEntitlement.status === "expired" ? "This website's publishing period has ended. A verified paid plan is required to resume it; saved content remains private." : trialEntitlement.error ? "The Preview entitlement-status service is not installed or could not be reached. This is a system-check failure, not a decision that your account has already used its trial. Your draft remains private." : "This account or website is not eligible for the free trial. Your draft remains private."}</span></div>
+      <div className="studio-billing-notice" role="status"><strong>Razorpay Test Mode</strong><span>Razorpay Test Mode is used for Preview checkout. A captured payment is verified by the server, activates the selected publishing plan and publishes this website. Live Mode payments are not accepted in Preview.</span></div>
+      <article className="studio-billing-trial" aria-label="24-hour free trial">
+        <div className="studio-billing-trial__copy"><span className="studio-billing-plan__eyebrow">NO PAYMENT DETAILS REQUIRED</span><h2>1-day free trial</h2><p>Only your first website can use this account's one free trial. It stays public for 24 hours, then pauses automatically. A second website or resuming after expiry requires a paid plan.</p><span className="studio-billing-plan__detail">One website per account · 24 hours · ₹0</span></div>
+        <div className="studio-billing-trial__price"><strong>₹0</strong><span>for 24 hours</span></div>
+        <button className="studio-primary" type="button" disabled>{trialEntitlement.status === "active" && trialEntitlement.type === "trial" ? "Trial already active" : trialEntitlement.status === "expired" ? "Trial expired" : "Trial activation not enabled in Preview"}</button>
+      </article>
+      <div className="studio-billing-paid-heading"><h2>One-time publishing plans</h2><p>Publishing starts only after payment is verified. No automatic renewal.</p></div>
+      <div className="studio-billing-plans" aria-label="Paid publishing plans">
+        {PUBLISHING_PLANS.map((plan) => <article className={"studio-billing-plan" + (plan.id === "publish_6_months" ? " studio-billing-plan--best-value" : "")} key={plan.id}>
+          <span className="studio-billing-plan__eyebrow">ONE-TIME PAYMENT</span><h3>{plan.label}</h3>
+          <strong className="studio-billing-plan__price">₹{plan.amountRupees.toLocaleString("en-IN")}</strong>
+          <p>{plan.durationDays} days of publishing access.</p>
+          {plan.savingsRupees > 0 ? <span className="studio-billing-plan__saving">Save ₹{plan.savingsRupees} vs monthly</span> : <span className="studio-billing-plan__detail">Flexible short-term option</span>}
+          <span className="studio-billing-plan__detail">No automatic renewal</span>
+          <button className="studio-secondary" type="button" onClick={() => void startPaidCheckout(plan)} disabled={checkoutBusy || !SITE_TEST_PAYMENT_LANE_ENABLED}>{checkoutBusy ? "Preparing secure Test Mode checkout…" : SITE_TEST_PAYMENT_LANE_ENABLED ? "Pay securely in Test Mode" : "Test Mode setup not enabled yet"}</button>
+        </article>)}
+      </div>
+      {error && <div className="studio-alert" role="alert">{error}</div>}
+      <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>View Test Mode transaction details</button>
+      <p className="studio-billing-footnote">Test Mode payments activate publishing only after the server confirms a captured payment. Live Mode is not available in Preview.</p>
+    </section>
+  </StudioRefreshShell>;
+
+
+  if (screen === "test-payments" && activeDraft) return <StudioRefreshShell className="studio-billing-page studio-test-payments-page" activeScreen="billing" breadcrumb="Test Mode transactions" onNavigate={(next) => { if (next === "sites") { setScreen("sites"); return; } setScreen(next); }} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error || testPaymentError} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+    <section className="studio-dashboard studio-billing-dashboard studio-test-payments">
+      <button className="studio-back" type="button" onClick={() => setScreen("publish-plans")}><ArrowLeft size={16}/> Back to plans</button>
+      <div className="studio-billing-heading"><span className="studio-kicker">RAZORPAY TEST MODE</span><h1>Test transactions</h1><p>Order and payment records for this website, including server verification and webhook delivery.</p></div>
+      <div className="studio-billing-notice" role="status"><strong>Test Mode payment records · Owner only</strong><span>Only the signed-in owner can view these records. A verified captured payment activates the selected plan and publishes the website.</span></div>
+      {testPaymentError && <div className="studio-alert" role="alert">{testPaymentError}<button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()}>Try again</button></div>}
+      {testPaymentLoading ? <StudioLoadingSkeleton variant="rows" count={2}/> : testPaymentTransactions.length ? <div className="studio-test-payment-list">
+        {testPaymentTransactions.map((item) => {
+          const plan = PUBLISHING_PLANS.find((entry) => entry.id === item.plan_id);
+          const status = String(item.order_status || "unknown").replaceAll("_", " ");
+          return <article className="studio-test-payment-card" key={item.transaction_id}>
+            <div className="studio-test-payment-card__top"><div><span className="studio-kicker">{plan?.label || item.plan_id || "Publishing plan"}</span><h2>₹{(Number(item.amount_minor || 0) / 100).toLocaleString("en-IN")} {item.currency || "INR"}</h2></div><span className={"studio-support-status " + (item.order_status === "paid" ? "is-resolved" : "")}>{status}</span></div>
+            <dl className="studio-test-payment-details">
+              <div><dt>Order ID</dt><dd>{item.order_id || "Not created"}</dd></div>
+              <div><dt>Payment ID</dt><dd>{item.payment_id || "Not received"}</dd></div>
+              <div><dt>Verification</dt><dd>{String(item.verification_status || "not started").replaceAll("_", " ")}</dd></div>
+              <div><dt>Webhook</dt><dd>{String(item.webhook_status || "not received").replaceAll("_", " ")}</dd></div>
+              <div><dt>Duplicate events</dt><dd>{Number(item.duplicate_event_count || 0)}</dd></div>
+              <div><dt>Order created</dt><dd>{formatTestPaymentDate(item.created_at)}</dd></div>
+              <div><dt>Provider order</dt><dd>{formatTestPaymentDate(item.provider_order_created_at)}</dd></div>
+              <div><dt>Checkout verified</dt><dd>{formatTestPaymentDate(item.checkout_verified_at)}</dd></div>
+              <div><dt>Webhook received</dt><dd>{formatTestPaymentDate(item.webhook_received_at)}</dd></div>
+              <div><dt>Webhook processed</dt><dd>{formatTestPaymentDate(item.webhook_processed_at)}</dd></div>
+              <div><dt>Test payment recorded</dt><dd>{formatTestPaymentDate(item.paid_at)}</dd></div>
+            </dl>
+          </article>;
+        })}
+      </div> : <div className="studio-billing-notice"><strong>No Test Mode transactions yet</strong><span>Once the isolated Test Mode lane is configured and enabled for this unpublished fixture, orders and provider events will appear here.</span></div>}
+      <button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()} disabled={testPaymentLoading}>Refresh transaction details</button>
+    </section>
+  </StudioRefreshShell>;
+
+  if (screen === "billing") return <StudioRefreshShell className="studio-billing-page" activeScreen="billing" breadcrumb="Publishing plans" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+    <section className="studio-dashboard studio-billing-dashboard">
+      <div id="studio-billing-plan-options" className="studio-billing-heading"><span className="studio-kicker">PLANNED PUBLISHING OFFER</span><h1>Publishing plans</h1><p>Each account may publish one website on a single 24-hour free trial. Additional websites and resuming an expired trial website require a paid plan. Trial activation and paid checkout are not available in this Preview yet.</p></div>
+      <SiteTrialReminderPanel onUpgrade={() => document.getElementById("studio-billing-plan-options")?.scrollIntoView({ behavior: "smooth", block: "start" })}/>
+      <div className="studio-billing-notice" role="status"><strong>Preview setup only</strong><span>The planned free trial costs ₹0 and does not ask for payment details. Paid plans are one-time payments with no automatic renewal. The account-wide trial claim and automatic expiry are not active in this Preview. Tax treatment is still being confirmed. Checkout is disabled, so no charges can be taken.</span></div>
+      <div className="studio-billing-trial" aria-label="Free publishing trial">
+        <div className="studio-billing-trial__copy">
+          <span className="studio-billing-plan__eyebrow">START WITHOUT PAYING</span>
+          <h2>Planned: publish free for one day</h2>
+          <p>The first eligible website gets one 24-hour trial per account. At expiry it must pause; a paid plan is required to resume it. A second website always requires a paid plan. Trial activation is not available in this Preview yet.</p>
+          <span className="studio-billing-plan__detail">One account · one website · one 24-hour trial</span>
+        </div>
+        <div className="studio-billing-trial__price">
+          <strong>₹0</strong>
+          <span>for 24 hours</span>
+        </div>
+      </div>
+      <div className="studio-billing-paid-heading">
+        <h2>Need more time?</h2>
+        <p>Choose a one-time publishing duration. No subscription and no automatic renewal.</p>
+      </div>
+      <div className="studio-billing-plans" aria-label="One-time publishing plans">
+        {PUBLISHING_PLANS.map((plan) => <article className={"studio-billing-plan" + (plan.id === "publish_6_months" ? " studio-billing-plan--best-value" : "")} key={plan.id}>
+          <span className="studio-billing-plan__eyebrow">PLANNED ONE-TIME PRICE</span>
+          <h3>{plan.label}</h3>
+          <strong className="studio-billing-plan__price">₹{plan.amountRupees.toLocaleString("en-IN")}</strong>
+          <p>{plan.durationDays} days of publishing access.</p>
+          {plan.savingsRupees > 0 ? <span className="studio-billing-plan__saving">Save ₹{plan.savingsRupees} vs monthly</span> : <span className="studio-billing-plan__detail">Flexible short-term option</span>}
+          <span className="studio-billing-plan__detail">No automatic renewal</span>
+        </article>)}
+      </div>
+      {billingError && <div className="studio-alert" role="alert">{billingError} <button className="studio-secondary" type="button" onClick={() => void loadBillingStatuses()}>Try again</button></div>}
+      <div className="studio-billing-sites-heading"><h2>Your website access</h2><p>Trial and paid access status for your websites.</p></div>
+      {billingLoading ? <StudioLoadingSkeleton variant="rows" count={3}/> : sites.length ? <div className="studio-billing-list">
+        {sites.map((site) => {
+          const account = billingByProject.get(site.id);
+          const status = account?.billing_status || "not_started";
+          const details = status === "trialing"
+            ? { title: "Free 24-hour trial", note: "Trial ends " + formatBillingDate(account.trial_ends_at) }
+            : status === "legacy_review"
+              ? { title: "Existing website · review pending", note: "This website existed before billing was introduced. No trial date has been assumed." }
+              : status === "active"
+                ? { title: "Paid publishing active", note: account.billing_period_end ? "Publishing access ends " + formatBillingDate(account.billing_period_end) : "Your paid publishing access is active." }
+                : status === "grace"
+                  ? { title: "Payment status needs attention", note: account.grace_ends_at ? "Current review window ends " + formatBillingDate(account.grace_ends_at) : "Payment status needs attention." }
+                  : status === "paused"
+                    ? { title: "Publishing access paused", note: "Billing access controls are not enabled in this Preview." }
+                    : status === "authorization_required"
+                      ? { title: "Billing setup pending", note: "No payment can be taken in this Preview." }
+                      : status === "authorized"
+                        ? { title: "Authorization complete · legacy record", note: "This old subscription authorization is not used by the one-time publishing plans." }
+                        : status === "cancelled"
+                          ? { title: "Legacy subscription record", note: account.cancelled_at ? "Cancelled " + formatBillingDate(account.cancelled_at) : "No active paid access is recorded." }
+                          : status === "completed"
+                            ? { title: "Subscription completed · legacy record", note: "This is a previous billing record, not a one-time publishing plan." }
+                            : { title: "Trial has not started", note: site.status === "published" ? "Billing record pending. No payment action is available." : "Your 24-hour trial begins when this website is first published." };
+          return <article className="studio-billing-card" key={site.id}>
+            <div className="studio-billing-card__main"><span className="studio-billing-card__site">{site.name}</span><strong>{details.title}</strong><p>{details.note}</p></div>
+            <span className={"studio-billing-status is-" + status}>{status === "not_started" ? "Not started" : status.replaceAll("_", " ")}</span>
+          </article>;
+        })}
+      </div> : <div className="studio-empty"><h2>No websites yet</h2><p>Create a website first. The planned 24-hour trial will begin on first publication after trial activation is enabled.</p><button className="studio-primary" type="button" onClick={() => setScreen("templates")}>Browse templates</button></div>}
+      <p className="studio-billing-footnote">The planned trial will not convert into a paid plan automatically. Customers will choose a duration themselves. Once expiry enforcement is enabled, expired websites will be unpublished while saved content remains safe. Trial activation, checkout and automatic expiry enforcement are not available in this Preview yet.</p>
+    </section>
+  </StudioRefreshShell>;
+
+  if (screen === "templates") {
+    // The HTML importer is archived. Keep its package registered only so existing
+    // imported drafts can still render and reopen; do not offer new imports.
+    const galleryTemplatePackages = availableTemplatePackages;
+    const visibleTemplates = galleryTemplatePackages.filter((templatePackage) => {
+      const query = templateSearch.trim().toLowerCase();
+      const searchable = [templatePackage.metadata.name, templatePackage.metadata.description, templatePackage.metadata.category, ...(templatePackage.metadata.tags || []), ...(templatePackage.metadata.useCases || [])];
+      const matchesQuery = !query || searchable.some((value) => String(value || "").toLowerCase().includes(query));
+      const matchesCategory = templateCategory === "all" || templatePackage.metadata.category.toLowerCase() === templateCategory;
+      const matchesTier = templateTier === "all" || (templatePackage.metadata.tier || "free") === templateTier;
+      return matchesQuery && matchesCategory && matchesTier;
+    });
+    const templateCategories = ["all", ...new Set(galleryTemplatePackages.map((item) => item.metadata.category.toLowerCase()))];
+    const templateTiers = ["all", ...new Set(galleryTemplatePackages.map((item) => item.metadata.tier || "free"))];
+    return <StudioRefreshShell className="studio-template-gallery-shell" activeScreen="templates" breadcrumb="Templates" onNavigate={setScreen} onSignOut={onSignOut} error={error} search={<label className="studio-workspace-search studio-reference-search">
+              <Search size={17}/><input aria-label="Search templates" type="search" placeholder="Search templates…" value={templateSearch} onChange={(event) => setTemplateSearch(event.target.value)}/>
+              {templateSearch && <button type="button" aria-label="Clear template search" onClick={() => setTemplateSearch("")}><X size={15}/></button>}
+            </label>} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>} >
+        
+          <section className="studio-dashboard studio-dashboard-v2 studio-reference-dashboard studio-template-gallery-dashboard">
+            <div className="studio-heading studio-heading-v2 studio-reference-heading">
+              <div><span className="studio-kicker">YOUR WORKSPACE</span><h1>Templates</h1><p>Find a design that fits your idea, then make it yours.</p></div>
+              <div className="studio-template-heading-actions"><button className="studio-secondary studio-template-back-button" type="button" onClick={() => setScreen("sites")}><ArrowLeft size={16}/> Back to My Sites</button></div>
+            </div>
+            <StudioTemplateGalleryControls visibleCount={visibleTemplates.length} totalCount={galleryTemplatePackages.length} templateCategories={templateCategories} templateTiers={templateTiers} packages={galleryTemplatePackages} templateCategory={templateCategory} templateTier={templateTier} onCategoryChange={setTemplateCategory} onTierChange={setTemplateTier}/>
+            {visibleTemplates.length ? <div className="studio-template-gallery-grid">
+              {visibleTemplates.map((templatePackage) => {
+                const packageId = templatePackage.manifest.packageId;
+                const paletteOptions = getTemplatePreviewPalettes(packageId);
+                const selectedPaletteId = templatePaletteSelections[packageId] || paletteOptions[0]?.id || "";
+                return <StudioTemplateCard key={packageId} templatePackage={templatePackage} Preview={TemplateGalleryLivePreview}
+                  selectedPaletteId={selectedPaletteId}
+                  onPaletteChange={(paletteId) => setTemplatePaletteSelections((current) => ({ ...current, [packageId]: paletteId }))}
+                  onPreview={(id, paletteId) => { setSelectedTemplateId(id); setPreviewThemePreset(paletteId || ""); setScreen("template-preview"); }}
+                  onUse={createSite} busy={busy}/>;
+              })}
+            </div> : <div className="studio-empty studio-reference-empty studio-template-gallery-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching templates</h2><p>Try another search or choose a different category.</p><button className="studio-secondary" type="button" onClick={() => {setTemplateSearch("");setTemplateCategory("all");setTemplateTier("all");}}>Clear filters</button></div>}
+            <footer className="studio-template-gallery-footer"><span>COMPANY—001 / SITE STUDIO</span><span>{visibleTemplates.length} templates shown</span></footer>
+          </section>
+    </StudioRefreshShell>;
+  }
+  if (screen === "template-preview") return <main className="studio-app studio-template-preview">
+    <header className="studio-nav"><button className="studio-back" type="button" onClick={()=>setScreen("templates")}><ArrowLeft size={16}/> Templates</button><span className="studio-brand"><Sparkles size={17}/> {getSiteStudioTemplate(selectedTemplateId)?.metadata.name || "TEMPLATE PREVIEW"}</span><button className="studio-primary" type="button" onClick={() => {
+        const templatePackage = getSiteStudioTemplate(selectedTemplateId);
+        const sourceDocument = templatePackage?.defaultDocument;
+        const selectedDocument = sourceDocument
+          ? applyTemplatePreviewPalette(selectedTemplateId, sourceDocument, previewThemePreset)
+          : null;
+        void createSite(selectedTemplateId, selectedDocument);
+      }} disabled={busy}>{busy ? "Creating draft…" : "Use this template"} <ArrowRight size={16}/></button></header>
+    {error && <div className="studio-alert" role="alert">{error}</div>}
+    <div className="studio-template-preview-toolbar" role="group" aria-label="Preview device size"><span>Preview size</span><button type="button" className={previewViewport === "desktop" ? "is-active" : ""} aria-pressed={previewViewport === "desktop"} onClick={() => setPreviewViewport("desktop")}>Desktop</button><button type="button" className={previewViewport === "tablet" ? "is-active" : ""} aria-pressed={previewViewport === "tablet"} onClick={() => setPreviewViewport("tablet")}>Tablet</button><button type="button" className={previewViewport === "mobile" ? "is-active" : ""} aria-pressed={previewViewport === "mobile"} onClick={() => setPreviewViewport("mobile")}>Mobile</button></div>
+    {getTemplatePreviewPalettes(selectedTemplateId).length > 0 && <div className="studio-template-preview-palette" role="group" aria-label="Try colour palettes">
+      <span className="studio-template-preview-palette-label">Try a colour palette</span>
+      <div className="studio-template-preview-palette-options">{getTemplatePreviewPalettes(selectedTemplateId).map((preset) => <button type="button" key={preset.id} className={previewThemePreset === preset.id ? "is-active" : ""} aria-label={"Preview " + preset.label + " palette"} aria-pressed={previewThemePreset === preset.id} onClick={() => setPreviewThemePreset(preset.id)}>
+        <span className="studio-template-preview-palette-swatches" aria-hidden="true">{preset.swatches.map((color) => <i key={color} style={{ background: color }}/>)}</span>
+        <span>{preset.label}</span>
+      </button>)}</div>
+    </div>}
+    <div className={"studio-template-preview-frame is-" + previewViewport}>
+      {(() => {
+        const templatePackage = getSiteStudioTemplate(selectedTemplateId);
+        const TemplateRenderer = templatePackage?.Renderer;
+        const sourceDocument = templatePackage?.defaultDocument;
+        const previewDocument = applyTemplatePreviewPalette(selectedTemplateId, sourceDocument, previewThemePreset);
+        return TemplateRenderer ? <TemplateRenderer document={previewDocument} preview /> : <div className="studio-empty">Select an available template to preview.</div>;
+      })()}
+    </div>
+  </main>;
+
+  if (screen === "help") return <SiteCustomerSupportPage user={user} sites={sites} onNavigate={setScreen} onSignOut={onSignOut}/>;
+
+  if (screen === "profile") return <StudioRefreshShell className="studio-profile-page" activeScreen="profile" breadcrumb="Profile & security" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+    <section className="studio-dashboard studio-profile">
+      <span className="studio-kicker">YOUR ACCOUNT</span><h1>Profile & security</h1>
+      <p className="studio-profile-email">Signed in as <strong>{user.email}</strong></p>
+      <form className="studio-profile-form" onSubmit={updatePassword}>
+        <h2>Change password</h2>
+        <label htmlFor="studio-profile-new-password">New password<input id="studio-profile-new-password" type="password" autoComplete="new-password" aria-describedby="studio-profile-password-hint" minLength="8" required value={profilePassword} onChange={e=>setProfilePassword(e.target.value)} /></label>
+        <p className="studio-profile-password-hint" id="studio-profile-password-hint">Use at least 8 characters for your new password.</p>
+        <label htmlFor="studio-profile-confirm-password">Confirm new password<input id="studio-profile-confirm-password" type="password" autoComplete="new-password" aria-invalid={Boolean(profilePasswordConfirm && profilePassword !== profilePasswordConfirm)} aria-describedby="studio-profile-confirm-feedback" minLength="8" required value={profilePasswordConfirm} onChange={e=>setProfilePasswordConfirm(e.target.value)} /></label>
+        <p className="studio-profile-password-feedback" id="studio-profile-confirm-feedback" role="status" aria-live="polite">{profilePasswordConfirm && profilePassword !== profilePasswordConfirm ? "These passwords don't match yet." : profilePasswordConfirm ? "Passwords match." : ""}</p>
+        {profileError && <div className="studio-alert" role="alert">{profileError}</div>}
+        {profileNotice && <div className="studio-success" role="status">{profileNotice}</div>}
+        <button className="studio-primary" type="submit" disabled={profileSaving}>{profileSaving ? "Updating…" : "Update password"}</button>
+      </form>
+      <button className="studio-back studio-profile-signout" type="button" onClick={onSignOut}><LogOut size={16}/> Sign out</button>
+    </section>
+  </StudioRefreshShell>;
+
+  if (screen === "privacy-settings" && activeDraft) return <SitePrivacySettings
+    activeDraft={activeDraft}
+    onBack={() => setScreen("site-preview")}
+    onPublish={() => publish(activeDraft)}
+    externalError={error}
+    onSaved={() => setNotice("Privacy settings saved. Republish this website to create the immutable privacy snapshot for visitors.")}
+  />;
+
+  if (screen === "site-preview" && activeDraft) return <main className="studio-app studio-site-preview-page">
+    <header className="studio-nav">
+      <button className="studio-back" type="button" onClick={()=>{setScreen("sites");void loadSites();}}><ArrowLeft size={16}/> My Sites</button>
+      <span className="studio-brand"><Sparkles size={17}/> WEBSITE PREVIEW</span>
+      <div className="studio-preview-actions">
+        <button className="studio-secondary" type="button" onClick={()=>setScreen("privacy-settings")}><ShieldCheck size={16}/> Privacy & Forms</button>
+        <button className="studio-primary" type="button" onClick={()=>setScreen("editor-mode")}>Edit website <ArrowRight size={16}/></button>
+      </div>
+    </header>
+    <div className="studio-preview-banner" role="status" aria-live="polite">Private preview · Only you can see this version until you publish it.</div>
+    {(() => { const TemplateRenderer = getSiteStudioTemplate(activeDraft.packageId)?.Renderer; return TemplateRenderer ? <div className="studio-customer-site-renderer"><TemplateRenderer document={activeDraft.document} preview assetUrls={assetUrls} /></div> : <div className="studio-alert">This template release is not installed.</div>; })()}
+  </main>;
+
+  if (screen === "inbox" && inboxSite) {
+    const inboxPackage = getSiteStudioTemplate(inboxPackageId);
+    const ownerDashboard = inboxPackage?.manifest?.ownerDashboard;
+    const hasCustomDashboard = ownerDashboard?.contractVersion === 1 && ownerDashboard.type === "custom-enquiry";
+    const dashboardFields = Array.isArray(ownerDashboard?.messageFields) ? ownerDashboard.messageFields : [];
+    const filterField = dashboardFields.find((field) => field.id === ownerDashboard?.filterFieldId);
+    const enquiryValue = (message, label) => {
+      const line = String(message || "").split(/\r?\n/).find((entry) => entry.startsWith(label + ":"));
+      return line ? line.slice(label.length + 1).trim() : "Not provided";
+    };
+    const enquiryTypes = filterField
+      ? [...new Set(enquiries.map((item) => enquiryValue(item.message, filterField.messageLabel)).filter((value) => value !== "Not provided"))].sort((a, b) => a.localeCompare(b))
+      : [];
+    const normalizedSearch = enquirySearch.trim().toLowerCase();
+    const visibleStructuredSubmissions = structuredSubmissions.filter(item => {
+      const summary = item.summary_snapshot || {};
+      const answerText = (item.answers_snapshot || []).map(answer => [answer.labelSnapshot, answer.displayValue, answer.value].join(" ")).join(" ");
+      const matchesSearch = !normalizedSearch || [item.form_title_snapshot, summary.senderName, summary.senderEmail, summary.senderPhone, summary.subjectLine, answerText].some(value => String(value || "").toLowerCase().includes(normalizedSearch));
+      const matchesStatus = submissionStatusFilter === "all" || item.status === submissionStatusFilter;
+      return matchesSearch && matchesStatus;
+    }).sort((a,b) => new Date(b.submitted_at || 0).getTime() - new Date(a.submitted_at || 0).getTime());
+    const visibleEnquiries = enquiries.filter((item) => {
+      const hasContact = Boolean(item.sender_email || item.sender_phone);
+      const matchesSearch = !normalizedSearch || [item.sender_name, item.sender_email, item.sender_phone, item.message].some((value) => String(value || "").toLowerCase().includes(normalizedSearch));
+      const matchesType = !filterField || enquiryTypeFilter === "all" || enquiryValue(item.message, filterField.messageLabel) === enquiryTypeFilter;
+      const matchesContact = enquiryContactFilter === "all" || (enquiryContactFilter === "with-contact" ? hasContact : !hasContact);
+      return matchesSearch && matchesType && matchesContact;
+    }).sort((a, b) => {
+      const difference = new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
+      return enquirySort === "oldest" ? difference : -difference;
+    });
+    return <StudioRefreshShell className="studio-inbox-page" activeScreen="sites" breadcrumb="Unified Responses" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+      <section className="studio-dashboard">
+        <div className="studio-heading"><div><span className="studio-kicker">{hasCustomDashboard ? "PRIVATE DASHBOARD · " + (inboxPackage?.metadata?.name || "WEBSITE MANAGEMENT").toUpperCase() : "PRIVATE INBOX"}</span><h1>{hasCustomDashboard ? ownerDashboard.title : "Unified Responses Inbox"}</h1><p>{hasCustomDashboard ? ownerDashboard.description : "Manage structured form submissions and legacy enquiries for " + inboxSite.name + "."}</p></div></div>
+        {!inboxLoading && !error && <div className="mv-owner-dashboard-stats" aria-label="Dashboard summary"><article><span>Total responses</span><strong>{enquiries.length + structuredSubmissions.length}</strong></article><article><span>Universal Forms</span><strong>{structuredSubmissions.length}</strong></article><article><span>Website status</span><strong>{inboxSite.status === "published" ? "Published" : "Draft"}</strong></article></div>}
+        <section className="dimw-unified-inbox" aria-labelledby="dimw-unified-inbox-title">
+          <div className="dimw-unified-inbox__heading"><div><span className="studio-kicker">STRUCTURED FORM DATA</span><h2 id="dimw-unified-inbox-title">Universal Form Responses</h2><p>Answers are stored separately by field and are visible only to this website owner.</p></div></div>
+          <div className="dimw-unified-inbox__tools">
+            <label>Search all responses<input type="search" value={enquirySearch} onChange={event => setEnquirySearch(event.target.value)} placeholder="Search names, contact details or answers"/></label>
+            <label>Response status<select value={submissionStatusFilter} onChange={event => setSubmissionStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="unread">Unread</option><option value="read">Read</option><option value="archived">Archived</option></select></label>
+          </div>
+          {inboxLoading ? <StudioLoadingSkeleton variant="rows" count={2}/> : error ? null : visibleStructuredSubmissions.length ? <div className="dimw-unified-inbox__list">
+            {visibleStructuredSubmissions.map(item => {
+              const summary = item.summary_snapshot || {};
+              return <article className="dimw-unified-response-card" key={item.id}>
+                <div className="dimw-unified-response-card__top">
+                  <div><strong>{summary.senderName || "Website visitor"}</strong><span>{item.form_title_snapshot || item.form_id}</span></div>
+                  <div className="dimw-unified-response-card__meta"><time dateTime={item.submitted_at}>{new Date(item.submitted_at).toLocaleString()}</time><span className={"dimw-response-status is-" + item.status}>{item.status}</span></div>
+                </div>
+                {summary.subjectLine && <p className="dimw-unified-response-card__subject">{summary.subjectLine}</p>}
+                <dl className="dimw-unified-response-card__answers">
+                  {(item.answers_snapshot || []).map(answer => <div key={answer.fieldId}><dt>{answer.labelSnapshot || answer.fieldId}</dt><dd>{answer.displayValue || answer.value || "—"}</dd></div>)}
+                </dl>
+                <div className="dimw-unified-response-card__footer">
+                  <div>{summary.senderEmail && <a href={"mailto:" + summary.senderEmail}>{summary.senderEmail}</a>}{summary.senderPhone && <a href={"tel:" + summary.senderPhone}>{summary.senderPhone}</a>}</div>
+                  <div className="dimw-unified-response-card__actions">
+                    {item.status === "unread" && <button className="studio-secondary" type="button" onClick={() => void updateStructuredSubmissionStatus(item,"read")}>Mark read</button>}
+                    {item.status !== "archived" ? <button className="studio-secondary" type="button" onClick={() => void updateStructuredSubmissionStatus(item,"archived")}>Archive</button> : <button className="studio-secondary" type="button" onClick={() => void updateStructuredSubmissionStatus(item,"unread")}>Restore</button>}
+                  </div>
+                </div>
+                {item.retention_anchor_pending && <p className="dimw-unified-response-card__retention">Retention anchor needs follow-up before an automatic expiry can be calculated.</p>}
+              </article>;
+            })}
+          </div> : structuredSubmissions.length ? <div className="studio-empty"><h3>No matching form responses</h3><p>Change the search or response-status filter.</p></div> : <div className="studio-empty"><h3>No Universal Form responses yet</h3><p>New structured form submissions will appear here after a visitor sends a published form.</p></div>}
+        </section>
+        {hasCustomDashboard && !inboxLoading && !error && enquiries.length > 0 && <div className="mv-enquiry-tools" aria-label="Filter customer enquiries">
+          <label className="mv-enquiry-search">Search enquiries<input type="search" value={enquirySearch} onChange={(event) => setEnquirySearch(event.target.value)} placeholder="Name, email, phone or details"/></label>
+          {filterField && <label>{filterField.label}<select value={enquiryTypeFilter} onChange={(event) => setEnquiryTypeFilter(event.target.value)}><option value="all">{ownerDashboard.filterAllLabel || "All"}</option>{enquiryTypes.map((type) => <option key={type} value={type}>{type}</option>)}</select></label>}
+          <label>Contact details<select value={enquiryContactFilter} onChange={(event) => setEnquiryContactFilter(event.target.value)}><option value="all">All customers</option><option value="with-contact">Has contact details</option><option value="without-contact">Missing contact details</option></select></label>
+          <label>Sort by<select value={enquirySort} onChange={(event) => setEnquirySort(event.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label>
+          {(enquirySearch || enquiryTypeFilter !== "all" || enquiryContactFilter !== "all" || enquirySort !== "newest") && <button className="studio-secondary mv-enquiry-reset" type="button" onClick={() => {setEnquirySearch("");setEnquiryTypeFilter("all");setEnquiryContactFilter("all");setEnquirySort("newest");}}>Reset filters</button>}
+        </div>}
+        {inboxLoading ? <div className="studio-inbox-loading" role="status" aria-live="polite" aria-label="Loading website enquiries"><StudioLoadingSkeleton variant="rows" count={3}/></div> : error ? <div className="studio-empty studio-inbox-error" role="alert"><h2>Couldn't load enquiries</h2><p>{error}</p><button className="studio-secondary" type="button" onClick={() => void openEnquiries(inboxSite)}>Try again</button></div> : visibleEnquiries.length ? <div className="studio-enquiry-list">
+          {visibleEnquiries.map(item=><article className="studio-enquiry-card" key={item.id}>
+            <div className="studio-enquiry-meta"><strong>{item.sender_name || "Website visitor"}</strong><time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString()}</time></div>
+            {hasCustomDashboard ? <div className="mv-owner-enquiry-details">
+              {dashboardFields.map((field) => <div key={field.id} className={field.multiline ? "mv-owner-enquiry-notes" : undefined}><span>{field.label}</span>{field.multiline ? <p>{enquiryValue(item.message, field.messageLabel)}</p> : <strong>{enquiryValue(item.message, field.messageLabel)}</strong>}</div>)}
+            </div> : <p>{item.message}</p>}
+            <div className="studio-enquiry-contact">{item.sender_email && <a href={"mailto:"+item.sender_email}>{item.sender_email}</a>}{item.sender_phone && <a href={"tel:"+item.sender_phone}>{item.sender_phone}</a>}</div>
+          </article>)}
+        </div> : enquiries.length > 0 ? <div className="studio-empty mv-enquiry-no-results"><h2>No matching enquiries</h2><p>Try a different search or reset your filters to see every customer request.</p><button className="studio-secondary" type="button" onClick={() => {setEnquirySearch("");setEnquiryTypeFilter("all");setEnquiryContactFilter("all");setEnquirySort("newest");}}>Reset filters</button></div> : <div className="studio-empty"><h2>No enquiries yet</h2><p>{hasCustomDashboard ? "New requests from your published website will appear here." : "Messages submitted through your published website will appear here."}</p></div>}
+      </section>
+    </StudioRefreshShell>;
+  }
+
+  if (screen === "editor-mode" && activeDraft) return <main className="studio-app av-mode-choice studio-editor-mode-page">
+    <header className="studio-nav"><button className="studio-back" type="button" onClick={exitEditor}><ArrowLeft size={16}/> My Sites</button><span className="studio-brand"><Sparkles size={17}/> COMPANY—001 SITE STUDIO</span><span className="studio-user">{user.email}</span></header>
+    <section className="av-mode-choice__content">
+      <span className="studio-kicker">YOUR WEBSITE · {getSiteStudioTemplate(activeDraft.packageId)?.metadata.name || "SITE STUDIO"}</span>
+      <h1>Easy Editing is the active editor</h1>
+      <p>We are concentrating on making one editing experience reliable across every template. Your website draft and its content remain unchanged.</p>
+      <div className="av-mode-choice__grid">
+        <article className="av-mode-choice__card is-easy">
+          <span className="av-mode-choice__eyebrow">ACTIVE · BEGINNER FRIENDLY</span><h2>Easy Editing</h2>
+          <p>Tap an element in your website preview to edit it, or use Stack to navigate and edit its sections in one movable panel.</p>
+          <button className="studio-primary" type="button" onClick={()=>setScreen("easy-editor")}>Open Easy Editing <ArrowRight size={16}/></button>
+        </article>
+      </div>
+      <p className="studio-mode-pause-note" role="status">Simple, Advanced and Professional Editing are temporarily paused while Easy Editing is completed. Their source code and existing website drafts are being preserved.</p>
+    </section>
+  </main>;
+
+  // Legacy editing routes remain in the source tree for compatibility, but are
+  // deliberately inaccessible while Easy Editing is the only active editor.
+  if (["editor", "advanced-editor", "professional-editor"].includes(screen)) return <main className="studio-app studio-state">
+    <section className="studio-empty" role="status">
+      <h1>This editing mode is temporarily paused</h1>
+      <p>Your website and saved content are safe. Easy Editing is the only active editing experience during the current completion phase.</p>
+      {activeDraft
+        ? <button className="studio-primary" type="button" onClick={() => setScreen("easy-editor")}>Continue with Easy Editing <ArrowRight size={16}/></button>
+        : <button className="studio-primary" type="button" onClick={() => setScreen("sites")}>Return to My Sites <ArrowRight size={16}/></button>}
+    </section>
+  </main>;
+
+  if (screen === "advanced-editor" && activeDraft) {
+    const templatePackage = getSiteStudioTemplate(activeDraft.packageId);
+    if (!templatePackage?.manifest || typeof templatePackage.Renderer !== "function") {
+      return <main className="studio-app"><section className="studio-empty" role="alert">
+        <h2>This template is not ready for Advanced Editing</h2>
+        <p>The selected draft references a template package that is not registered in this release. Your draft is safe and unchanged.</p>
+        <button className="studio-primary" type="button" onClick={() => setScreen("editor-mode")}>Return to editing options</button>
+        <button className="studio-secondary" type="button" onClick={() => setScreen("editor")}>Open Simple Editing</button>
+      </section></main>;
+    }
+    return <div className="studio-app">
+      <AdvancedEditorErrorBoundary onRecover={() => setScreen("editor-mode")}>
+        <Suspense fallback={<StudioLoadingState title="Opening Advanced Editing" description="Preparing your editing workspace…"/>}>
+        <AdvancedVisualEditor
+          initialDocument={activeDraft.document}
+          manifest={templatePackage.manifest}
+          Renderer={templatePackage.Renderer}
+          templateName={templatePackage.metadata.name}
+          initialAssetUrls={assetUrls}
+          onUploadImage={uploadImage}
+          onSave={saveDocument}
+          onPublish={publish}
+          onExit={exitEditor}
+          onDirtyChange={setEditorDirty}
+        />
+        </Suspense>
+      </AdvancedEditorErrorBoundary>
+      {busy && <div className="studio-toast">Working…</div>}
+      {notice && <div className="studio-toast" role="status">{notice}</div>}
+      {error && <div className="studio-toast studio-toast--error" role="alert">{error}</div>}
+    </div>;
+  }
+
+  if (screen === "professional-editor" && activeDraft) {
+    const templatePackage = getSiteStudioTemplate(activeDraft.packageId);
+    if (!templatePackage?.manifest || typeof templatePackage.Renderer !== "function") {
+      return <main className="studio-app"><section className="studio-empty" role="alert">
+        <h2>This template is not ready for Professional Editing</h2>
+        <p>The selected draft references a template package that is not registered in this release. Your draft is safe and unchanged.</p>
+        <button className="studio-primary" type="button" onClick={() => setScreen("editor-mode")}>Return to editing options</button>
+      </section></main>;
+    }
+    return <div className="studio-app">
+      <Suspense fallback={<StudioLoadingState title="Opening Professional Editor" description="Preparing your editing workspace…"/>}>
+      <ProfessionalEditorWorkspace
+        initialDocument={activeDraft.document}
+        initialRevision={activeDraft.revision}
+        draftId={activeDraft.draftId}
+        manifest={templatePackage.manifest}
+        Renderer={templatePackage.Renderer}
+        templateName={templatePackage.metadata.name}
+        initialAssetUrls={assetUrls}
+        onSave={saveDocument}
+        onPublish={publish}
+        onDirtyChange={setEditorDirty}
+        onExit={() => {
+          if (editorDirty && !window.confirm("You have unsaved Professional Editing changes. Return to editing options without saving?")) return;
+          setEditorDirty(false);
+          setScreen("editor-mode");
+        }}
+      />
+      </Suspense>
+      {busy && <div className="studio-toast">Working…</div>}
+      {notice && <div className="studio-toast" role="status">{notice}</div>}
+      {error && <div className="studio-toast studio-toast--error" role="alert">{error}</div>}
+    </div>;
+  }
+
+  if (screen === "easy-editor" && activeDraft) {
+    const templatePackage = getSiteStudioTemplate(activeDraft.packageId);
+    if (!templatePackage?.manifest || typeof templatePackage.Renderer !== "function") {
+      return <main className="studio-app"><section className="studio-empty" role="alert">
+        <h2>This template is not ready for Easy Editing</h2>
+        <p>Your website draft is safe. This template needs a compatible editable blueprint before it can use the universal Easy Editing experience.</p>
+        <button className="studio-secondary" type="button" onClick={() => setScreen("editor-mode")}>Return to editing options</button>
+      </section></main>;
+    }
+    return <div className="studio-app">
+        <EasyEditingTemplateEditor
+          initialDocument={activeDraft.document}
+          manifest={templatePackage.manifest}
+          Renderer={templatePackage.Renderer}
+          templateName={templatePackage.metadata.name}
+          initialAssetUrls={assetUrls}
+          onUploadImage={uploadImage}
+          onSave={saveDocument}
+          onPublish={publish}
+          onExit={() => {
+            if (editorDirty && !window.confirm("You have unsaved Easy Editing changes. Return to editing options without saving?")) return;
+            setEditorDirty(false);
+            setScreen("editor-mode");
+          }}
+          onDirtyChange={setEditorDirty}
+        />
+      {busy && <div className="studio-toast">Working…</div>}
+      {notice && <div className="studio-toast" role="status">{notice}</div>}
+      {error && <div className="studio-toast studio-toast--error" role="alert">{error}</div>}
+    </div>;
+  }
+
+  if (screen === "editor" && activeDraft) return <div className="studio-app">
+    <header className="studio-nav"><button className="studio-back" type="button" onClick={exitEditor}><ArrowLeft size={16}/> My Sites</button><span className="studio-brand"><Sparkles size={17}/> COMPANY—001</span><span className="studio-user">{user.email}</span></header>
+    {(() => { const TemplateEditor = getSiteStudioTemplate(activeDraft.packageId)?.Editor; return TemplateEditor ? <TemplateEditor
+      initialDocument={activeDraft.document}
+      initialRevision={activeDraft.revision}
+      manifest={getSiteStudioTemplate(activeDraft.packageId)?.manifest}
+      Renderer={getSiteStudioTemplate(activeDraft.packageId)?.Renderer}
+      templateName={getSiteStudioTemplate(activeDraft.packageId)?.metadata.name}
+      initialAssetUrls={assetUrls}
+      onUploadImage={uploadImage}
+      onSave={saveDocument}
+      onPublish={publish}
+      onExit={exitEditor}
+      onDirtyChange={setEditorDirty}
+    /> : <div className="studio-alert">This template editor is not installed.</div>; })()}
+    {busy && <div className="studio-toast">Working…</div>}
+    {notice && <div className="studio-toast" role="status">{notice}</div>}
+    {error && <div className="studio-toast studio-toast--error" role="alert">{error}</div>}
+  </div>;
+
+  return <StudioRefreshShell className="studio-my-sites-shell studio-everyday-flow-shell" activeScreen="sites" breadcrumb="My workspace" onNavigate={setScreen} onSignOut={onSignOut}  search={<div className="studio-workspace-search studio-reference-search"><Search size={17}/><input aria-label="Search your sites by name or link" type="search" placeholder="Search websites…" value={siteSearch} onChange={(event)=>setSiteSearch(event.target.value)}/>{siteSearch && <button type="button" aria-label="Clear site search" onClick={()=>setSiteSearch("")}><X size={15}/></button>}</div>} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>} >
+    
+    
+      
+      
+        <section className="studio-dashboard studio-dashboard-v2 studio-reference-dashboard studio-my-sites-page">
+          {loading && sites.length === 0 ? <div className="studio-dashboard-loading" role="status" aria-live="polite" aria-label="Loading your websites"><StudioLoadingSkeleton variant="dashboard" count={3}/></div> : <>
+          <StudioSitesOverview totalSites={sites.length} publishedSites={publishedSiteCount} draftSites={draftSiteCount} totalEnquiries={totalEnquiryCount} templateCount={availableTemplatePackages.length} featuredTemplate={availableTemplatePackages[0] || null} TemplatePreview={TemplateGalleryLivePreview} siteFilter={siteFilter} onFilterChange={setSiteFilter} onBrowseTemplates={()=>setScreen("templates")} busy={busy}/>
+          <SiteTrialReminderPanel onUpgrade={() => setScreen("billing")}/>
+
+          {publishedUrl && <section className="studio-published-link studio-reference-published-link" aria-label="Your published website link"><div><span className="studio-kicker">YOUR PUBLIC WEBSITE LINK</span><a href={publishedUrl} target="_blank" rel="noreferrer">{publishedUrl}</a></div><div className="studio-published-actions"><button className="studio-secondary" type="button" onClick={()=>copyPublicLink(publishedUrl.split("/site/").pop())}>Copy link</button><a className="studio-primary" href={publishedUrl} target="_blank" rel="noreferrer">Open website <ExternalLink size={16}/></a></div></section>}
+
+          <div className="studio-reference-list-heading studio-my-sites-library-heading">
+            <div><span className="studio-reference-eyebrow">YOUR PROJECTS</span><h2>Your websites</h2><p>{sortedSites.length} of {sites.length} websites shown{siteFilter !== "all" ? " · " + (siteFilter === "published" ? "Published" : "Private drafts") : ""}</p></div>
+            <div className="studio-workspace-list-tools studio-reference-list-tools">
+              <label className="studio-workspace-sort studio-reference-sort"><span>Sort</span><select aria-label="Sort websites" value={siteSort} onChange={(event)=>setSiteSort(event.target.value)}><option value="recent">Recently updated</option><option value="oldest">Oldest updated</option><option value="name">Name A–Z</option></select></label>
+              <button className="studio-workspace-refresh studio-reference-refresh" type="button" onClick={()=>void loadSites()} disabled={loading} aria-label="Refresh websites" title="Refresh websites"><RefreshCw size={15}/><span>Refresh</span></button>
+            </div>
+          </div>
+          {error && <div className="studio-alert studio-reference-alert" role="alert">{error} <button className="studio-secondary" type="button" onClick={()=>void loadSites()} disabled={loading}>Try again</button></div>}
+          {sites.length ? sortedSites.length ? <div className="studio-site-grid studio-site-grid-v2 studio-reference-site-grid">
+            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} onUnpublish={unpublish} onRename={renameSite} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
+          </div> : <div className="studio-empty studio-workspace-no-results studio-reference-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching websites</h2><p>Try another name or change the selected status.</p><button className="studio-secondary" type="button" onClick={()=>{setSiteSearch("");setSiteFilter("all");}}>Clear search and filters</button></div> : <div className="studio-empty studio-reference-empty"><div className="studio-empty-icon"><LayoutDashboard size={24}/></div><h2>Your first website is waiting.</h2><p>Choose any available template, then customize your content in its editor.</p><button className="studio-secondary" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={18}/> Browse templates</button></div>}
+          </>}
+        </section>
+    </StudioRefreshShell>;
+}
+
+export { SiteStudioPublicPage, SiteStudioWorkspace };

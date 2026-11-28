@@ -1,0 +1,68 @@
+project_id = "company-001"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[studio]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://127.0.0.1:3000"
+additional_redirect_urls = ["http://localhost:3000"]
+jwt_expiry = 3600
+enable_signup = true
+
+[storage]
+enabled = true
+file_size_limit = "3MiB"
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
+
+[functions.razorpay-webhook]
+verify_jwt = false
+[functions.billing-subscription-preflight]
+verify_jwt = true
+[functions.create-site-publishing-order]
+verify_jwt = true
+[functions.razorpay-order-webhook]
+verify_jwt = false
+
+[functions.submit-website-problem-report]
+verify_jwt = false
+[functions.reconcile-site-publishing-order]
+verify_jwt = true
+
+[functions.site-public-asset]
+verify_jwt = false
+
+[functions.verify-site-publishing-payment]
+verify_jwt = true
+
+[functions.request-consultation]
+verify_jwt = false
+
+[functions.create-site-test-payment-order]
+verify_jwt = true
+[functions.verify-site-test-payment]
+verify_jwt = true
+[functions.razorpay-test-order-webhook]
+verify_jwt = false
+
+[functions.reconcile-site-test-payment-order]
+verify_jwt = true

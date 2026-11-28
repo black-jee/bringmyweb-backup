@@ -1,0 +1,26 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const publicApp = await readFile(new URL("../../src/site-studio/SiteStudioPublicApp.jsx", import.meta.url), "utf8");
+const workspace = await readFile(new URL("../../src/site-studio/SiteStudioWorkspace.jsx", import.meta.url), "utf8");
+
+test("private asset delivery is opt-in and the current public bucket path remains the default", () => {
+  assert.match(publicApp, /VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true"/);
+  assert.match(workspace, /VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true"/);
+  assert.match(publicApp, /resolvePublicSiteAssetUrls\(publicSupabase/);
+  assert.match(workspace, /resolveOwnerSiteAssetUrls\(supabase/);
+  assert.match(publicApp, /resolveSiteAssetUrls\(nextRecord\.document, nextRecord\.project_id\)/);
+});
+
+test("editor upload size follows the active storage delivery mode", () => {
+  assert.match(workspace, /MAX_ASSET_UPLOAD_BYTES = PRIVATE_ASSET_DELIVERY_ENABLED \? 3 \* 1024 \* 1024 : 5 \* 1024 \* 1024/);
+  assert.match(workspace, /file\.size > MAX_ASSET_UPLOAD_BYTES/);
+});
+
+test("private editor uploads use signed URLs and public rendering uses the gated issuer", () => {
+  assert.match(workspace, /if \(PRIVATE_ASSET_DELIVERY_ENABLED\)[\s\S]*createSignedUrl\(path, 3600\)/);
+  assert.match(publicApp, /preloadPublicHeroImage\(nextRecord, packageId, resolvedAssetUrls\)/);
+  assert.match(publicApp, /assetUrls=\{assetUrls\}/);
+  assert.doesNotMatch(publicApp, /getPublicUrl\(/);
+});
