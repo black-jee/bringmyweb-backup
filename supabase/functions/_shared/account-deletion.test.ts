@@ -59,7 +59,9 @@ function makeAdmin(options: {
           calls.push(`storage:${bucket}:${paths.length}`);
           const failed = bucket === "payment-evidence"
             ? options.storageError
-            : options.siteAssetStorageError;
+            : bucket === "site-studio-assets-private"
+              ? options.sitePrivateAssetStorageError
+              : options.siteAssetStorageError;
           return { error: failed ? { message: "storage unavailable" } : null };
         },
       }),
@@ -210,5 +212,32 @@ Deno.test("large Site Studio asset manifests are removed in batches of at most 1
     "storage:site-studio-assets:100",
     "storage:site-studio-assets:100",
     "storage:site-studio-assets:5",
+  ]);
+});
+
+Deno.test("private Preview Site Studio assets are removed from the separate private bucket", async () => {
+  const { admin, calls } = makeAdmin({ siteAssetPaths: ["private:project-a/hero.webp"] });
+  await completeAccountDeletion(admin, "user-a");
+  assertEquals(calls, [
+    "rpc:prepare_account_deletion:user-a",
+    "rpc:prepare_site_asset_deletion:user-a",
+    "storage:payment-evidence:1",
+    "storage:site-studio-assets-private:1",
+    "auth:delete:user-a",
+    "rpc:complete_account_deletion_storage:user-a",
+  ]);
+});
+
+Deno.test("private bucket cleanup failure preserves the deletion job and does not delete Auth", async () => {
+  const { admin, calls } = makeAdmin({
+    siteAssetPaths: ["private:project-a/hero.webp"],
+    sitePrivateAssetStorageError: true,
+  });
+  await assertRejects(() => completeAccountDeletion(admin, "user-a"), "Private Site Studio asset cleanup");
+  assertEquals(calls, [
+    "rpc:prepare_account_deletion:user-a",
+    "rpc:prepare_site_asset_deletion:user-a",
+    "storage:payment-evidence:1",
+    "storage:site-studio-assets-private:1",
   ]);
 });

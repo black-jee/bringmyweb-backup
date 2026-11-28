@@ -52,12 +52,12 @@ test("public image proxy accepts only bounded GET references and sends no-store 
 });
 
 test("asset proxy rechecks entitlement, publication and current version on every request", () => {
-  assert.match(handler, /site_project_has_public_entitlement/);
+  assert.match(handler, /site_project_has_preview_entitlement/);
   assert.match(handler, /from\("site_projects"\)[\s\S]*status/);
   assert.match(handler, /from\("site_publications"\)[\s\S]*is_published/);
   assert.match(handler, /from\("site_versions"\)[\s\S]*document/);
   assert.match(handler, /collectReferencedAssetIds\(version\.document\)\.has\(assetId\)/);
-  assert.ok(handler.indexOf("site_project_has_public_entitlement") < handler.indexOf('.from("site_projects")'));
+  assert.ok(handler.indexOf("site_project_has_preview_entitlement") < handler.indexOf('.from("site_projects")'));
   assert.ok(handler.indexOf("collectReferencedAssetIds(version.document).has(assetId)") < handler.indexOf(".info(assetPath)"));
 });
 
@@ -72,6 +72,10 @@ test("asset proxy rejects oversized objects from metadata before downloading byt
 });
 
 test("asset proxy streams only referenced image objects with a strict MIME allowlist", () => {
+  assert.match(handler, /PRIVATE_ASSET_BUCKET = "site-studio-assets-private"/);
+  assert.match(handler, /LEGACY_PUBLIC_ASSET_BUCKET = "site-studio-assets"/);
+  assert.match(handler, /\.from\(PRIVATE_ASSET_BUCKET\)[\s\S]*\.info\(assetPath\)/);
+  assert.match(handler, /\.from\(LEGACY_PUBLIC_ASSET_BUCKET\)[\s\S]*\.info\(assetPath\)/);
   assert.match(handler, /\.storage[\s\S]*\.download\(assetPath\)/);
   assert.match(handler, /ALLOWED_TYPES = new Set\(\["image\/jpeg", "image\/png", "image\/webp", "image\/avif"\]\)/);
   assert.match(handler, /new Response\(object/);
@@ -105,6 +109,8 @@ test("asset write paths use unique insert-only uploads and the private proposal 
   assert.match(workspace, /const assetId = "ast_" \+ randomId/);
   assert.match(workspace, /storage\.from\(ASSET_BUCKET\)\.upload\(path, file,[\s\S]*upsert: false/);
   assert.doesNotMatch(accountDeletion, /\.upload\(|createSignedUploadUrl|uploadToSignedUrl/);
+  assert.match(accountDeletion, /site-studio-assets-private/);
+  assert.match(accountDeletion, /startsWith\("private:"\)/);
   assert.match(config, /\[storage\][\s\S]*file_size_limit = "3MiB"/);
   assert.match(initialBucketMigration, /\x27site-studio-assets\x27,[\s\S]*5242880/);
   assert.match(privateStorage, /file_size_limit = 3145728/);
@@ -144,10 +150,10 @@ test("asset budget design reference matches the deployed Edge limiter integratio
   assert.match(abuseBudget, /applied to Testing001 as migration 20261128193326/i);
   assert.match(abuseBudget, /Edge handler now calls both reservation RPCs/i);
   assert.match(abuseBudget, /Production remains untouched/i);
-  assert.match(handler, /site_project_has_public_entitlement/);
+  assert.match(handler, /site_project_has_preview_entitlement/);
   assert.match(handler, /reserve_site_public_asset_request_budget/);
   assert.match(handler, /reserve_site_public_asset_bytes/);
-  assert.ok(handler.indexOf("site_project_has_public_entitlement") < handler.indexOf("reserve_site_public_asset_request_budget"), "entitlement must be checked before budget consumption");
+  assert.ok(handler.indexOf("site_project_has_preview_entitlement") < handler.indexOf("reserve_site_public_asset_request_budget"), "entitlement must be checked before budget consumption");
   assert.ok(handler.indexOf("reserve_site_public_asset_bytes") < handler.indexOf(".download(assetPath)"), "bytes must be reserved before download");
 });
 
@@ -173,7 +179,7 @@ test("public asset abuse budget proposal uses shared atomic per-project and glob
     "both reservation RPCs must reject stale windows after lock waits",
   );
   assert.match(abuseBudget, /before public entitlement has been confirmed/i);
-  assert.match(abuseBudget, /site_project_has_public_entitlement first/i);
+  assert.match(abuseBudget, /site_project_has_preview_entitlement first/i);
   assert.match(abuseBudget, /never download/i);
   assert.doesNotMatch(abuseBudget, /x-forwarded-for|cf-connecting-ip|client_ip/i);
 });

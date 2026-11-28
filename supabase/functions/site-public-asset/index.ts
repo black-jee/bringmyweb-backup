@@ -6,6 +6,8 @@ import { budgetReservationStatus } from "../_shared/site-public-asset-budget.ts"
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ASSET_ID = /^ast_[A-Za-z0-9_-]{8,80}$/;
 const MAX_ASSET_BYTES = 3 * 1024 * 1024;
+const PRIVATE_ASSET_BUCKET = "site-studio-assets-private";
+const LEGACY_PUBLIC_ASSET_BUCKET = "site-studio-assets";
 const MAX_ASSET_RESERVATION_BYTES = 5 * 1024 * 1024;
 const PROJECT_REQUEST_LIMIT_PER_MINUTE = 120;
 const GLOBAL_REQUEST_LIMIT_PER_MINUTE = 1200;
@@ -58,7 +60,7 @@ Deno.serve(async (req: Request) => {
 
   // The canonical public predicate is checked before the budget and all Storage work.
   const { data: entitled, error: entitlementError } = await admin.rpc(
-    "site_project_has_public_entitlement",
+    "site_project_has_preview_entitlement",
     { p_project_id: projectId },
   );
   if (entitlementError || entitled !== true) return reply(404, "site_not_available");
@@ -111,11 +113,18 @@ Deno.serve(async (req: Request) => {
   // Check server-side object metadata before downloading bytes. The bucket's
   // 5 MiB upload cap is a second guard; this preflight also rejects legacy
   // oversized objects before they consume proxy memory/egress.
-  const { data: assetInfo, error: assetInfoError } = await admin.storage
-    .from("site-studio-assets")
+  // New Preview uploads live in the private bucket. Fall back to the legacy
+  // public bucket only for older assets that predate the Preview-only boundary.
+  let assetBucket = PRIVATE_ASSET_BUCKET;
+  let { data: assetInfo, error: assetInfoError } = await admin.storage
+    .from(PRIVATE_ASSET_BUCKET)
     .info(assetPath);
-  if (assetInfoError) return reply(404, "site_asset_not_available");
-  if (assetInfo === null) return reply(404, "site_asset_not_available");
+  if (assetInfoError || assetInfo === null) {
+    const legacyAsset = await admin.storage.from(LEGACY_PUBLIC_ASSET_BUCKET).info(assetPath);
+    if (legacyAsset.error || legacyAsset.data === null) return reply(404, "site_asset_not_available");
+    assetBucket = LEGACY_PUBLIC_ASSET_BUCKET;
+    assetInfo = legacyAsset.data;
+  }
   const assetSize = assetInfo.size;
   if (
     typeof assetSize !== "number" ||
@@ -142,7 +151,7 @@ Deno.serve(async (req: Request) => {
   if (byteBudgetStatus === "limited") return reply(429, "asset_byte_budget_exceeded", undefined, { "Retry-After": "60" });
 
   const { data: object, error: downloadError } = await admin.storage
-    .from("site-studio-assets")
+    .from(assetBucket)
     .download(assetPath);
   if (downloadError) return reply(404, "site_asset_not_available");
   if (object === null) return reply(404, "site_asset_not_available");

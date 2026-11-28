@@ -51,12 +51,16 @@ export async function completeAccountDeletion(admin: any, userId: string): Promi
     }
   }
 
-  for (let index = 0; index < siteAssetPaths.length; index += 100) {
-    const { error } = await admin.storage.from("site-studio-assets").remove(siteAssetPaths.slice(index, index + 100));
-    if (error) {
-      // Keep the deletion job until both private evidence and public assets are gone.
-      throw new Error("Public Site Studio asset cleanup is pending and can be retried.");
-    }
+  const legacySiteAssetPaths = siteAssetPaths.filter((path) => !path.startsWith("private:"));
+  const privateSiteAssetPaths = siteAssetPaths.filter((path) => path.startsWith("private:")).map((path) => path.slice("private:".length));
+
+  for (let index = 0; index < legacySiteAssetPaths.length; index += 100) {
+    const { error } = await admin.storage.from("site-studio-assets").remove(legacySiteAssetPaths.slice(index, index + 100));
+    if (error) throw new Error("Legacy Site Studio asset cleanup is pending and can be retried.");
+  }
+  for (let index = 0; index < privateSiteAssetPaths.length; index += 100) {
+    const { error } = await admin.storage.from("site-studio-assets-private").remove(privateSiteAssetPaths.slice(index, index + 100));
+    if (error) throw new Error("Private Site Studio asset cleanup is pending and can be retried.");
   }
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(userId);

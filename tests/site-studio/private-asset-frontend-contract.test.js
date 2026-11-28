@@ -8,8 +8,11 @@ const workspace = await readFile(new URL("../../src/site-studio/SiteStudioWorksp
 test("private asset delivery is opt-in and the current public bucket path remains the default", () => {
   assert.match(publicApp, /VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true"/);
   assert.match(workspace, /VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true"/);
+  assert.match(workspace, /PRIVATE_ASSET_BUCKET = "site-studio-assets-private"/);
+  assert.match(workspace, /ASSET_BUCKET = PRIVATE_ASSET_DELIVERY_ENABLED \? PRIVATE_ASSET_BUCKET : LEGACY_ASSET_BUCKET/);
+  assert.match(publicApp, /get_preview_published_site/);
   assert.match(publicApp, /resolvePublicSiteAssetUrls\(publicSupabase/);
-  assert.match(workspace, /resolveOwnerSiteAssetUrls\(supabase/);
+  assert.match(workspace, /resolveOwnerSiteAssetUrls\(supabase[\s\S]*bucketName: ASSET_BUCKET/);
   assert.match(publicApp, /resolveSiteAssetUrls\(nextRecord\.document, nextRecord\.project_id\)/);
 });
 
