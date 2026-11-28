@@ -9,11 +9,15 @@ const workspace = await readFile(
 
 test("every editor Publish callback is routed through the shared plan-selection gate", () => {
   const publishStart = workspace.indexOf("const publish = async (savedDraft) =>");
-  const publishEnd = workspace.indexOf("const renameSite =", publishStart);
+  const publishEnd = workspace.indexOf("const startTrialActivation =", publishStart);
   assert.ok(publishStart >= 0 && publishEnd > publishStart, "shared publish handler exists");
   const handler = workspace.slice(publishStart, publishEnd);
   assert.match(handler, /setScreen\("publish-plans"\)/);
   assert.doesNotMatch(handler, /supabase\.rpc\("publish_site_version"/);
+  const trialStart = workspace.indexOf("const startTrialActivation =");
+  const trialEnd = workspace.indexOf("const startPaidCheckout =", trialStart);
+  const trialHandler = workspace.slice(trialStart, trialEnd);
+  assert.match(trialHandler, /supabase\.rpc\("publish_site_version"/);
   assert.match(workspace, /if \(screen === "publish-plans" && activeDraft\)/);
   assert.match(workspace, /onClick=\{\(\) => void startTrialActivation\(\)\}/);
   assert.match(workspace, /trialEntitlement\.status !== "eligible"/);
