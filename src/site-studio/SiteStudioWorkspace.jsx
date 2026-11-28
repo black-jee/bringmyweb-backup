@@ -31,6 +31,9 @@ const ProfessionalEditorWorkspace = lazy(() => import("./professional-editor/Pro
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const ASSET_BUCKET = "site-studio-assets";
 const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
+const PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED = import.meta.env.VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED === "true";
+const PUBLISHING_ENTITLEMENTS_RELEASED = PRIVATE_ASSET_DELIVERY_ENABLED && PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED;
+const SITE_TRIAL_ACTIVATION_ENABLED = import.meta.env.VITE_SITE_TRIAL_ACTIVATION_ENABLED === "true" && PUBLISHING_ENTITLEMENTS_RELEASED;
 const MAX_ASSET_UPLOAD_BYTES = PRIVATE_ASSET_DELIVERY_ENABLED ? 3 * 1024 * 1024 : 5 * 1024 * 1024;
 
 // A stalled draft lookup must never leave the workspace's busy state active forever.
@@ -57,7 +60,7 @@ const availableTemplatePackages = activeTemplatePackages.filter((item) => item.m
 const formatBillingDate = (value) => { if (!value) return "Date unavailable"; const date = new Date(value); if (Number.isNaN(date.getTime())) return "Date unavailable"; return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date); };
 const formatTestPaymentDate = (value) => { if (!value) return "Not recorded"; const date = new Date(value); if (Number.isNaN(date.getTime())) return "Date unavailable"; return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date); };
 const SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED = import.meta.env.VITE_SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED === "true";
-const SITE_TEST_PAYMENT_LANE_ENABLED = import.meta.env.VITE_SITE_TEST_PAYMENT_LANE_ENABLED === "true";
+const SITE_TEST_PAYMENT_LANE_ENABLED = import.meta.env.VITE_SITE_TEST_PAYMENT_LANE_ENABLED === "true" && PUBLISHING_ENTITLEMENTS_RELEASED;
 const RAZORPAY_CHECKOUT_SCRIPT_URL = "https://checkout.razorpay.com/v1/checkout.js";
 let razorpayCheckoutScriptPromise = null;
 function loadRazorpayCheckout() {
@@ -522,6 +525,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [billingError, setBillingError] = useState("");
   const [trialEntitlement, setTrialEntitlement] = useState({ status: "checking", type: null, expiresAt: null, error: false });
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [trialActivationBusy, setTrialActivationBusy] = useState(false);
   const [testPaymentTransactions, setTestPaymentTransactions] = useState([]);
   const [testPaymentLoading, setTestPaymentLoading] = useState(false);
   const [testPaymentError, setTestPaymentError] = useState("");
@@ -1064,8 +1068,63 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     setScreen("publish-plans");
   };
 
+  const startTrialActivation = async () => {
+    if (!activeDraft?.projectId || !activeDraft?.draftId || trialActivationBusy) return;
+    if (!SITE_TRIAL_ACTIVATION_ENABLED) {
+      setError("Free-trial publishing is held until public expiry protection and private asset delivery are released. Your saved draft remains private.");
+      return;
+    }
+    if (trialEntitlement.status !== "eligible") {
+      setError("The server has not confirmed that this website is eligible for the account's one free trial.");
+      return;
+    }
+    setTrialActivationBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { data, error: publishError } = await supabase.rpc("publish_site_version", {
+        p_site_draft_id: activeDraft.draftId,
+        p_expected_revision: activeDraft.revision,
+      });
+      if (publishError) {
+        const message = String(publishError.message || publishError.details || "");
+        if (message.includes("site_publishing_entitlements_not_released")) {
+          throw new Error("Publishing protection is not released yet. Your website remains private and your draft is safe.");
+        }
+        if (message.includes("account_trial_already_claimed_for_another_site")) {
+          throw new Error("This account has already used its free trial on another website. Choose a paid plan for this website.");
+        }
+        if (message.includes("account_trial_reconciliation_required")) {
+          throw new Error("This account has previous billing or publication history that needs reconciliation before a trial can be claimed.");
+        }
+        if (message.includes("site_draft_revision_conflict")) {
+          throw new Error("Your saved draft changed. Return to the editor, save the latest changes, and try publishing again.");
+        }
+        throw publishError;
+      }
+      const row = Array.isArray(data) ? data[0] : data;
+      if (!row?.project_id || row.project_id !== activeDraft.projectId || typeof row.slug !== "string") {
+        throw new Error("The server did not confirm publication of the selected website. Your draft remains saved.");
+      }
+      const url = window.location.origin + "/site/" + row.slug;
+      const fallbackExpiry = row.published_at
+        ? new Date(new Date(row.published_at).getTime() + 24 * 60 * 60 * 1000).toISOString()
+        : null;
+      setPublishedUrl(url);
+      setActiveDraft({ ...activeDraft, siteStatus: "published" });
+      setTrialEntitlement({ status: "active", type: "trial", expiresAt: fallbackExpiry, error: false });
+      await loadSites();
+      setScreen("sites");
+      setNotice("Your website is now public. Its 24-hour free trial ends at " + formatBillingDate(fallbackExpiry) + ".");
+    } catch (reason) {
+      setError(reason.message || "The free trial could not be activated. Your saved draft remains private.");
+    } finally {
+      setTrialActivationBusy(false);
+    }
+  };
+
   const startPaidCheckout = async (plan) => {
-    if (!activeDraft?.projectId || checkoutBusy) return;
+    if (!activeDraft?.projectId || checkoutBusy || !SITE_TEST_PAYMENT_LANE_ENABLED) return;
     setCheckoutBusy(true);
     setError("");
     setNotice("");
@@ -1231,12 +1290,12 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     <section className="studio-dashboard studio-billing-dashboard">
       <button className="studio-back" type="button" onClick={() => setScreen("site-preview")}><ArrowLeft size={16}/> Back to website</button>
       <div className="studio-billing-heading"><span className="studio-kicker">PUBLISH YOUR WEBSITE</span><h1>Choose how to publish</h1><p>One account can publish only one website on its free trial. That first website gets 24 hours; every additional website requires a paid plan.</p></div>
-      <div className="studio-billing-notice" role="status"><strong>{trialEntitlement.status === "checking" ? "Checking trial eligibility" : trialEntitlement.status === "eligible" ? "Trial eligible" : trialEntitlement.status === "active" ? (trialEntitlement.type === "trial" ? "Trial active" : "Publishing access active") : trialEntitlement.status === "expired" ? "Publishing period expired" : trialEntitlement.error ? "Eligibility check unavailable" : "Trial unavailable"}</strong><span>{trialEntitlement.status === "checking" ? "Checking this website's eligibility with the server…" : trialEntitlement.status === "eligible" ? "This account can claim its one 24-hour trial for this website. Activation is still disabled in this Preview, so your draft remains private." : trialEntitlement.status === "active" ? (trialEntitlement.expiresAt ? (trialEntitlement.type === "trial" ? "This website's trial is active until " : "This website's publishing access is active until ") + formatBillingDate(trialEntitlement.expiresAt) + "." : "This website has an active publishing entitlement.") : trialEntitlement.status === "expired" ? "This website's publishing period has ended. A verified paid plan is required to resume it; saved content remains private." : trialEntitlement.error ? "The Preview entitlement-status service is not installed or could not be reached. This is a system-check failure, not a decision that your account has already used its trial. Your draft remains private." : "This account or website is not eligible for the free trial. Your draft remains private."}</span></div>
+      <div className="studio-billing-notice" role="status"><strong>{trialEntitlement.status === "checking" ? "Checking trial eligibility" : trialEntitlement.status === "eligible" ? "Trial eligible" : trialEntitlement.status === "active" ? (trialEntitlement.type === "trial" ? "Trial active" : "Publishing access active") : trialEntitlement.status === "expired" ? "Publishing period expired" : trialEntitlement.error ? "Eligibility check unavailable" : "Trial unavailable"}</strong><span>{trialEntitlement.status === "checking" ? "Checking this website's eligibility with the server…" : trialEntitlement.status === "eligible" ? (SITE_TRIAL_ACTIVATION_ENABLED ? "This account can claim its one 24-hour trial for this website. Activation publishes the saved draft immediately." : "This account is eligible, but activation is held until public expiry protection and private asset delivery are released. Your draft remains private.") : trialEntitlement.status === "active" ? (trialEntitlement.expiresAt ? (trialEntitlement.type === "trial" ? "This website's trial is active until " : "This website's publishing access is active until ") + formatBillingDate(trialEntitlement.expiresAt) + "." : "This website has an active publishing entitlement.") : trialEntitlement.status === "expired" ? "This website's publishing period has ended. A verified paid plan is required to resume it; saved content remains private." : trialEntitlement.error ? "The Preview entitlement-status service is not installed or could not be reached. This is a system-check failure, not a decision that your account has already used its trial. Your draft remains private." : "This account or website is not eligible for the free trial. Your draft remains private."}</span></div>
       <div className="studio-billing-notice" role="status"><strong>Razorpay Test Mode</strong><span>Razorpay Test Mode is used for Preview checkout. A captured payment is verified by the server, activates the selected publishing plan and publishes this website. Live Mode payments are not accepted in Preview.</span></div>
       <article className="studio-billing-trial" aria-label="24-hour free trial">
         <div className="studio-billing-trial__copy"><span className="studio-billing-plan__eyebrow">NO PAYMENT DETAILS REQUIRED</span><h2>1-day free trial</h2><p>Only your first website can use this account's one free trial. It stays public for 24 hours, then pauses automatically. A second website or resuming after expiry requires a paid plan.</p><span className="studio-billing-plan__detail">One website per account · 24 hours · ₹0</span></div>
         <div className="studio-billing-trial__price"><strong>₹0</strong><span>for 24 hours</span></div>
-        <button className="studio-primary" type="button" disabled>{trialEntitlement.status === "active" && trialEntitlement.type === "trial" ? "Trial already active" : trialEntitlement.status === "expired" ? "Trial expired" : "Trial activation not enabled in Preview"}</button>
+        <button className="studio-primary" type="button" onClick={() => void startTrialActivation()} disabled={trialActivationBusy || trialEntitlement.status !== "eligible" || !SITE_TRIAL_ACTIVATION_ENABLED}>{trialActivationBusy ? "Publishing your website…" : trialEntitlement.status === "active" && trialEntitlement.type === "trial" ? "Trial already active" : trialEntitlement.status === "expired" ? "Trial expired" : trialEntitlement.status === "checking" ? "Checking eligibility…" : trialEntitlement.status === "eligible" ? SITE_TRIAL_ACTIVATION_ENABLED ? "Start free 24-hour trial" : "Trial activation not released yet" : "Trial unavailable"}</button>
       </article>
       <div className="studio-billing-paid-heading"><h2>One-time publishing plans</h2><p>Publishing starts only after payment is verified. No automatic renewal.</p></div>
       <div className="studio-billing-plans" aria-label="Paid publishing plans">
