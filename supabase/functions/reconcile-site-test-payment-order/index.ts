@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { readBodyLimited } from "../_shared/request-body.ts";
+import { getSitePublishingCorsHeaders, isAllowedSitePublishingOrigin } from "../_shared/site-publishing-cors.js";
 import {
   parseRazorpayCapturedPaymentCollection,
   parseRazorpayReceiptOrderCollection,
@@ -8,13 +9,14 @@ import {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-function json(status: number, body: Record<string, unknown>) {
+function json(status: number, body: Record<string, unknown>, origin = "") {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
+      ...(origin && isAllowedSitePublishingOrigin(origin) ? getSitePublishingCorsHeaders(origin) : {}),
     },
   });
 }
@@ -52,7 +54,7 @@ async function providerGet(url: string, keyId: string, keySecret: string) {
 }
 
 Deno.serve(async (req: Request) => {
-  if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
+  if (req.method !== "POST") return respond(405, { error: "method_not_allowed" });
 
   // This is an internal recovery endpoint, never a browser/customer endpoint.
   // The token is configured only in the server environment and must not be
@@ -67,31 +69,31 @@ Deno.serve(async (req: Request) => {
     expectedToken.length < 32 ||
     !constantTimeEqual(suppliedToken, expectedToken)
   ) {
-    return json(401, { error: "reconciliation_not_authorized" });
+    return respond(401, { error: "reconciliation_not_authorized" });
   }
 
   if (Deno.env.get("DIMW_TEST_PAYMENT_LANE_ENABLED") !== "true" || Deno.env.get("RAZORPAY_MODE") !== "test") {
-    return json(503, { error: "razorpay_test_mode_required" });
+    return respond(503, { error: "razorpay_test_mode_required" });
   }
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const keyId = Deno.env.get("RAZORPAY_KEY_ID");
   const keySecret = Deno.env.get("RAZORPAY_KEY_SECRET");
-  if (!supabaseUrl || !serviceRoleKey || !keyId || !keySecret) {
-    return json(503, { error: "reconciliation_not_configured" });
+  if (!supabaseUrl || !serviceRoleKey || !keyId || !keySecret || (!internalAuthorized && !anonKey)) {
+    return respond(503, { error: "reconciliation_not_configured" });
   }
 
   if (!/^rzp_test_[A-Za-z0-9]+$/.test(keyId)) {
-    return json(503, { error: "razorpay_test_credentials_required" });
+    return respond(503, { error: "razorpay_test_credentials_required" });
   }
 
   let rawBody: Uint8Array | null;
   try {
     rawBody = await readBodyLimited(req, 2_048);
   } catch {
-    return json(400, { error: "invalid_request_body" });
+    return respond(400, { error: "invalid_request_body" });
   }
-  if (!rawBody) return json(413, { error: "request_body_too_large" });
+  if (!rawBody) return respond(413, { error: "request_body_too_large" });
 
   let orderId = "";
   try {
@@ -99,20 +101,39 @@ Deno.serve(async (req: Request) => {
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("invalid_body");
     orderId = typeof body.orderId === "string" ? body.orderId.trim() : "";
   } catch {
-    return json(400, { error: "invalid_request" });
+    return respond(400, { error: "invalid_request" });
   }
-  if (!UUID.test(orderId)) return json(400, { error: "valid_order_id_required" });
+  if (!UUID.test(orderId)) return respond(400, { error: "valid_order_id_required" });
 
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data: contextRows, error: contextError } = await admin.rpc(
-    "get_site_test_payment_order_reconciliation_context",
-    { p_order_id: orderId },
-  );
+  let contextRows: unknown;
+  let contextError: { message?: string } | null = null;
+  if (internalAuthorized) {
+    const result = await admin.rpc(
+      "get_site_test_payment_order_reconciliation_context",
+      { p_order_id: orderId },
+    );
+    contextRows = result.data;
+    contextError = result.error;
+  } else {
+    const userClient = createClient(supabaseUrl, anonKey, {
+      global: { headers: { Authorization: `Bearer ${bearer}` } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const { data: userData, error: authError } = await userClient.auth.getUser(bearer);
+    if (authError || !userData?.user) return respond(401, { error: "invalid_or_expired_session" });
+    const result = await userClient.rpc(
+      "get_my_site_test_payment_reconciliation_context",
+      { p_order_id: orderId },
+    );
+    contextRows = result.data;
+    contextError = result.error;
+  }
   const context = Array.isArray(contextRows) ? contextRows[0] : contextRows;
   if (contextError || !context?.receipt || !context?.amount_minor || !context?.currency) {
-    return json(404, { error: "reconciliation_order_unavailable" });
+    return respond(404, { error: "reconciliation_order_unavailable" });
   }
 
   let providerOrder: ReturnType<typeof parseRazorpayReceiptOrderCollection>;
@@ -144,14 +165,14 @@ Deno.serve(async (req: Request) => {
     const conflict = code === "reconciliation_multiple_receipt_matches" ||
       code === "reconciliation_order_mismatch" ||
       code === "reconciliation_order_state_unsupported";
-    return json(notFound || conflict ? 409 : 503, {
+    return respond(notFound || conflict ? 409 : 503, {
       error: notFound ? "provider_order_not_found_yet" :
         conflict ? "provider_order_requires_manual_review" : "provider_lookup_unavailable",
     });
   }
 
   if (context.provider_order_id && context.provider_order_id !== providerOrder.orderId) {
-    return json(409, { error: "provider_order_reference_conflict" });
+    return respond(409, { error: "provider_order_reference_conflict" });
   }
 
   const { data: attached, error: attachError } = await admin.rpc(
@@ -165,11 +186,11 @@ Deno.serve(async (req: Request) => {
     console.error("test_payment_order_reconciliation_attach_failed", {
       code: typeof attachError?.code === "string" ? attachError.code.slice(0, 16) : "unknown",
     });
-    return json(503, { error: "provider_order_attach_unavailable" });
+    return respond(503, { error: "provider_order_attach_unavailable" });
   }
 
   if (providerOrder.status !== "paid") {
-    return json(200, { ok: true, reconciled: true, payment: "not_paid" });
+    return respond(200, { ok: true, reconciled: true, payment: "not_paid" });
   }
 
   // A paid provider order must have exactly one matching captured payment.
@@ -190,7 +211,7 @@ Deno.serve(async (req: Request) => {
     const code = error instanceof Error ? error.message : "payment_lookup_unavailable";
     const conflict = code === "reconciliation_multiple_captured_payments" ||
       code === "reconciliation_payment_amount_or_currency_mismatch";
-    return json(conflict ? 409 : 202, {
+    return respond(conflict ? 409 : 202, {
       ok: true,
       reconciled: true,
       payment: conflict ? "manual_review" : "awaiting_verified_webhook",
@@ -218,9 +239,9 @@ Deno.serve(async (req: Request) => {
     console.error("test_payment_order_reconciliation_finalize_failed", {
       code: typeof finalError?.code === "string" ? finalError.code.slice(0, 16) : "unknown",
     });
-    return json(503, { error: "reconciliation_publish_finalize_unavailable" });
+    return respond(503, { error: "reconciliation_publish_finalize_unavailable" });
   }
-  return json(200, {
+  return respond(200, {
     ok: true,
     reconciled: true,
     payment: "verified",
