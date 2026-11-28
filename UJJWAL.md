@@ -404,3 +404,44 @@ The shared plan source currently defines:
 7. Keep PR #2 open, draft, and unmerged.
 
 **Current truth:** Production deployment is READY and the database/frontend publishing gates are enabled. The Publish system is activated for Production, but full browser-level trial, fresh-payment, and asset-delivery acceptance is still outstanding. The existing verified paid order is preserved but not yet repaired.
+
+
+## 20. Preview checkout CORS and trial activation repair (2026-11-29)
+
+**User-reported failures**
+- Preview checkout displayed: `The Preview could not prepare a verified Razorpay Test Mode order. Failed to send a request to the Edge Function`.
+- The 24-hour trial button did not activate.
+
+**Confirmed Razorpay failure cause**
+- Testing001 unified logs showed two consecutive `OPTIONS | 403` requests to `/functions/v1/create-site-test-payment-order` immediately after the browser loaded the studio.
+- The deployed shared CORS helper allowed deployment-specific `bringmyweb-backup-...-black-jee.vercel.app` hosts but did not allow the stable project aliases `https://bringmyweb-backup.vercel.app` and `https://bringmyweb-backup-black-jee.vercel.app`.
+- Therefore the browser's CORS preflight was rejected before the checkout Edge Function could process the authenticated POST. This was not a Razorpay provider rejection.
+- Updated the shared CORS helper to allow those two exact stable aliases, the existing two retained legacy origins, and the existing constrained BringMyWeb Vercel deployment-host patterns. Unrelated origins remain rejected.
+- Redeployed both affected functions to Testing001:
+  - `create-site-test-payment-order` **ACTIVE v11**, `verify_jwt=true`.
+  - `verify-site-test-payment` **ACTIVE v11**, `verify_jwt=true`.
+- No Razorpay secrets were read, changed, or exposed. Test Mode remains mandatory in the order-creation function.
+- The CORS code change is deployed, but a fresh browser OPTIONS/POST checkout retest is still required; do not claim the browser flow passed yet.
+
+**Preview frontend flags**
+- The branch-scoped Preview environment previously had private-asset and public-entitlement flags only. It did not have the trial activation or Test Mode checkout flags.
+- Added the following Vercel Preview variables, scoped only to branch `fix/razorpay-testing001-preview-cors`:
+  - `VITE_SITE_TRIAL_ACTIVATION_ENABLED=true`
+  - `VITE_SITE_TEST_PAYMENT_LANE_ENABLED=true`
+- Production-scoped variables were not changed by this step.
+- Created Preview deployment `dpl_Ek6G5zEHxGgv3thM9hxX1u3iesR1` from commit `8f2b09478ad38b739982f4d232b2711acf482524`, URL `https://bringmyweb-backup-kadohi1h6-black-jee.vercel.app`, with the existing branch alias `https://bringmyweb-backup-git-fix-razorpay-testing001-f8a5f3-black-jee.vercel.app`. At last status check it was still **BUILDING**; check READY before asking the user to retest.
+
+**Trial diagnosis — account eligibility**
+- The signed-in account has zero account-trial claims, one billing row, five projects, and one historical publication row currently marked unpublished.
+- Its only billing row is `legacy_review` for a draft project, with no first-published timestamp, trial end, paid period, Razorpay order reference, or Razorpay payment reference.
+- Current `private.claim_site_account_trial` treats any billing row as prior history, and the first-publication trigger does not convert an inert `legacy_review` placeholder into a trial row. The account therefore cannot activate a trial through the current rules even though no payment/trial evidence exists.
+- Do not delete or rewrite the legacy billing/publication records as a shortcut. The next trial-code change must explicitly reconcile the meaning of `legacy_review` and historical inactive publication rows, preserve the one-trial-per-account guarantee, and test the exact account's eligibility before enabling activation for it.
+- The Preview trial flag now enables the intended UI path for eligible accounts; the signed-in account's successful trial activation is **not yet verified**. Ensure the UI displays a clear eligibility/reconciliation reason rather than appearing to do nothing.
+
+**Next acceptance steps**
+1. Verify the new Preview deployment reaches READY and uses the two branch-scoped flags.
+2. In a browser, verify the Preview and stable Production aliases both receive successful CORS preflight responses for order creation and payment verification.
+3. Confirm a Test Mode order can be created and the checkout modal opens; do not make a Live payment.
+4. Correct the account-trial reconciliation path with tests for a fresh account, an inert `legacy_review` placeholder, a real prior trial, a real paid account, and a second project on the same account.
+5. Verify successful trial activation publishes immediately for exactly 24 hours and a second site is denied.
+6. Keep PR #2 open, draft, and unmerged.
