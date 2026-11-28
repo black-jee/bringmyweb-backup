@@ -46,10 +46,6 @@ const reconciliation = await readFile(
   new URL("../../supabase/functions/reconcile-site-test-payment-order/index.ts", import.meta.url),
   "utf8",
 );
-const fn = await readFile(
-  new URL("../../supabase/functions/reconcile-site-test-payment-order/index.ts", import.meta.url),
-  "utf8",
-);
 const workspace = await readFile(
   new URL("../../src/site-studio/SiteStudioWorkspace.jsx", import.meta.url),
   "utf8",
@@ -174,8 +170,8 @@ test("captured checkout automatically retries provider-backed reconciliation bef
   assert.match(workspace, /reconciled\?\.payment === "verified"[\s\S]*?reconciled\?\.published === true/);
   assert.match(workspace, /Payment received — publication pending/);
   assert.match(workspace, /Do not pay again/);
-  assert.match(fn, /payment: "captured_publication_pending"/);
-  assert.match(fn, /status: 202/);
+  assert.match(reconciliation, /payment: "captured_publication_pending"/);
+  assert.match(reconciliation, /status: 202/);
 });
 
 
