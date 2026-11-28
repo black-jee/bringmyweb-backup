@@ -1221,7 +1221,16 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         prefill: { email: user.email || "" },
         notes: { publishing_plan_id: plan.id },
         theme: { color: "#6D5CE8" },
-        modal: { ondismiss: () => setCheckoutBusy(false) },
+        modal: {
+          ondismiss: () => {
+            // A checkout attempt is not a purchased plan. Keep the current
+            // entitlement untouched and return control to the plan screen.
+            setCheckoutBusy(false);
+            setError("");
+            setNotice("Checkout closed. No new plan was activated. Your existing website access is unchanged.");
+            setScreen("publish-plans");
+          },
+        },
         handler: async (payment) => {
           try {
             const { data: verification, error: verificationError } = await supabase.functions.invoke("verify-site-test-payment", {
@@ -1231,19 +1240,52 @@ function SiteStudioWorkspace({ user, onSignOut }) {
                 signature: payment?.razorpay_signature,
               },
             });
-            if (verificationError || verification?.ok !== true) {
-              let code = "";
-              try { code = (await verificationError?.context?.json())?.error || ""; } catch { /* use the safe fallback below */ }
-              throw new Error(code || verificationError?.message || "The server has not confirmed a captured payment.");
+
+            let confirmed = verification;
+            let verificationFailure = verificationError;
+            if (verificationError || verification?.ok !== true || verification?.published !== true) {
+              // The callback can arrive after capture while the first finalizer
+              // request is temporarily unavailable. Re-fetch the exact order
+              // and captured payment from Razorpay before retrying finalization.
+              const { data: reconciled, error: reconciliationError } = await supabase.functions.invoke(
+                "reconcile-site-test-payment-order",
+                { body: { orderId: order.orderRecordId } },
+              );
+              if (!reconciliationError && reconciled?.payment === "verified" && reconciled?.published === true) {
+                confirmed = reconciled;
+                verificationFailure = null;
+              } else if (!reconciliationError && reconciled?.payment === "captured_publication_pending") {
+                setNotice("Payment received — publication pending. Your paid order is safe. We are retrying publication; do not pay again.");
+                setTestPaymentError("");
+                setScreen("test-payments");
+                void loadTestPaymentTransactions();
+                return;
+              } else {
+                const pendingMessage = !reconciliationError && reconciled?.payment === "not_paid"
+                  ? "Razorpay confirms this order is not paid. No plan was activated; your existing access is unchanged."
+                  : "We are still confirming the payment with Razorpay. No plan has been activated yet. Do not pay again; check transaction status.";
+                setNotice(pendingMessage);
+                setScreen("test-payments");
+                void loadTestPaymentTransactions();
+                return;
+              }
             }
-            if (verification?.published !== true || typeof verification?.slug !== "string") {
-              throw new Error("Payment was verified, but the website publication is still being reconciled. Your paid order is safe; refresh My Sites before retrying checkout.");
+
+            if (confirmed?.published !== true || typeof confirmed?.slug !== "string") {
+              setNotice("Payment received — publication pending. Your paid order is safe. Do not pay again; use transaction status to retry publication.");
+              setScreen("test-payments");
+              void loadTestPaymentTransactions();
+              return;
             }
             await loadSites();
+            setPublishedUrl(window.location.origin + "/site/" + confirmed.slug);
             setNotice("Payment verified successfully. Your website is now published. Open it from My Sites.");
             setScreen("sites");
           } catch (reason) {
-            setError("Payment was not marked successful by Bring My Web. " + (reason.message || "Server verification is pending. Do not retry until the order is reconciled."));
+            setNotice("Payment status needs confirmation. Your website remains usable and no new plan is activated until server verification completes. Do not pay again; open Test Mode transactions to reconcile this order.");
+            setTestPaymentError(reason?.message || "Payment verification is temporarily unavailable.");
+            setScreen("test-payments");
+            void loadTestPaymentTransactions();
           } finally {
             setCheckoutBusy(false);
           }
@@ -1251,7 +1293,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       });
       checkout.on("payment.failed", (event) => {
         setCheckoutBusy(false);
-        setError(event?.error?.description || "Razorpay reported that this Test Mode payment did not complete. Your website remains private.");
+        setError(event?.error?.description || "Razorpay reported that this Test Mode payment did not complete. Your existing website access is unchanged.");
+        setNotice("");
+        setScreen("publish-plans");
       });
       checkout.open();
     } catch (reason) {
