@@ -27,7 +27,7 @@ The Publish action must feel immediate and must complete the real customer outco
 |---|---|
 | GitHub repository | https://github.com/black-jee/bringmyweb-backup |
 | Working branch | `fix/razorpay-testing001-preview-cors` |
-| Branch head at handover | `239bd7be48408c74f24baf90c14c2c717dec54b5` |
+| Branch head at handover | `313aa576ea406ace3beb14f7e2422486839a1e28` |
 | Existing PR | https://github.com/black-jee/bringmyweb-backup/pull/2 |
 | Supabase environment | **Testing001 only** |
 | Supabase project ref | `vctyqqzedytovfsayqae` |
@@ -153,9 +153,30 @@ This is a real blocker, not a reason to bypass authorization.
 
 **User approval:** On 2026-11-29, user explicitly approved continuing the reviewed migration work on **Testing001 only**. This does not authorize Production changes, real payments, PR merge, or unreviewed destructive changes.
 
-**No new schema migration was applied in the current handover session.** The trial-trigger proposal was found incompatible with the service-role payment finalizer unless its authorization path is corrected. The bucket remains public; the proxy remains disabled; the frontend feature flag remains off.
+**Schema migrations applied to Testing001 only (server-recorded versions):**
+- `20261128190550` — `site_studio_account_trial_claim`
+- `20261128190727` — `site_studio_selected_site_trial_publication_integration`
+- `20261128190836` — `site_studio_public_entitlement_enforcement`
+- `20261128191744` — `site_test_payment_expired_entitlement_renewal`
 
-**Next action:** fix and test the service-role/trial-trigger integration design, establish the backup/recovery evidence, then apply the smallest reviewed Testing001-only migrations in dependency order. Update this file after every material change with commit SHA, migration version, actual test results, and deployment URL.
+The trial trigger was adapted before application: normal authenticated publication is still owner-bound, while the trusted service-role paid finalizer is recognized through the signed JWT role claim. The public entitlement enforcement singleton remains **OFF**. The bucket remains public and the asset proxy remains hard-disabled. Frontend trial and paid buttons remain gated; do not turn them on yet.
+
+**Verified transactional tests (all rolled back; no synthetic records persisted):**
+- Owner entitlement RPC returns `eligible` for a genuinely new draft.
+- Trial claim succeeds once, same-site retry is idempotent, and a second project on the same account is rejected.
+- Trial publication trigger creates the immutable 24-hour claim and billing window; the second-site publication is blocked.
+- Service-role Test Mode finalizer can atomically create a paid entitlement and publish the exact saved draft; a retry returns `applied=false`.
+- New second-site Test Mode order creation returns the correct server-derived amount/duration.
+- Test Mode order creation for an expired-trial billing row returns the correct paid-plan order (the test row/order were rolled back).
+- Anonymous visitor access was tested in a transaction with public enforcement temporarily enabled: all 19 current sites remained visible because all 19 have `legacy_review` billing rows.
+- Full expired-trial paid-finalizer renewal (including the publication UPSERT) still needs a complete transactional end-to-end test. Do not mark this acceptance item passed yet.
+- Final post-test inventory: 19 published sites; 22 `legacy_review` and 9 `paused` billing rows; 0 trial claims; 0 synthetic orders; 0 synthetic billing rows. Enforcement flag remains OFF.
+
+**Advisor baseline after these migrations:** private-schema RLS-without-policy findings remain intentional for service-only tables; the new public SECURITY DEFINER helpers are intentionally callable by anon/authenticated because they return only public-safe availability/boolean information, while the owner status RPC checks `auth.uid()`. Existing advisor warnings remain documented; do not mass-revoke intended RPC access. Performance advisor currently reports 12 unindexed foreign keys, 32 unused-index notices, and 4 multiple-permissive-policy notices.
+
+**Backup limitation:** no direct database export/backup operation is exposed by the connected Supabase tools. The migrations are additive or replace policy/function definitions, and the data invariants above were rechecked, but this is not a full external backup. Do not perform destructive data/storage changes without a verified provider backup/export route.
+
+**Next action:** finish and test expired-trial paid finalization end to end; then implement the trial button using the owner-scoped entitlement read and `public.publish_site_version(p_site_draft_id,p_expected_revision)`. Next build and test public asset abuse-budget controls and the proxy before making Storage private. Keep all feature flags OFF until those end-to-end checks pass. Update this file after every material change with commit SHA, migration version, actual test results, and deployment URL.
 
 
 ## 10. Latest pre-change verification (2026-11-29)
@@ -166,7 +187,7 @@ This is a real blocker, not a reason to bypass authorization.
 - Storage inventory reconfirmed: 4 objects, 1,274,308 bytes total, 0 objects with unknown size metadata.
 - Security advisor baseline includes private-schema RLS-without-policy informational findings (expected for service-only private tables), intentional authenticated SECURITY DEFINER RPC warnings, and leaked-password protection disabled. These findings must be triaged individually; do not mass-revoke legitimate owner RPC access.
 - Performance advisor baseline includes 11 unindexed foreign keys and unused-index notices. Do not add unrelated schema work to the Publish release.
-- No migration was applied in this verification pass. The only repository change so far is this handover file.
+- This was the pre-migration inventory baseline; subsequent migration and test outcomes are recorded in Section 11.
 - Supabase connector does not expose a direct database export/backup operation. Do not describe the in-database state as a full backup. Before a schema migration that can affect customer visibility, confirm a provider backup/export route or maintain an explicitly documented, tested rollback plan. No Supabase branch was created (no paid branch/compute introduced).
 
 ## 9. Useful URLs
