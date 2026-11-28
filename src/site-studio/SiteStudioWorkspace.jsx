@@ -531,6 +531,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [testPaymentTransactions, setTestPaymentTransactions] = useState([]);
   const [testPaymentLoading, setTestPaymentLoading] = useState(false);
   const [testPaymentError, setTestPaymentError] = useState("");
+  const [blockedPlanOrder, setBlockedPlanOrder] = useState(null);
   const [reconcilingTransactionId, setReconcilingTransactionId] = useState("");
   const [siteDraftIndex, setSiteDraftIndex] = useState({});
   const thumbnailPreviewCacheRef = React.useRef(new Map());
@@ -1160,6 +1161,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     setCheckoutBusy(true);
     setError("");
     setNotice("");
+    setBlockedPlanOrder(null);
     try {
       const clientRequestId = crypto.randomUUID();
       const { data: order, error: orderError } = await supabase.functions.invoke("create-site-test-payment-order", {
@@ -1175,7 +1177,33 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         if (code === "test_payment_checkout_not_configured" || code === "test_payment_verification_not_configured") throw new Error("Razorpay Test Mode credentials or the Testing001 server configuration are missing. Ask the authorized adult account holder to configure them privately.");
         if (code === "test_payment_order_reconciliation_pending") throw new Error("The previous Test Mode order has an uncertain provider result. It must be reconciled before another checkout can be created.");
         if (code === "test_payment_paid_order_reconciliation_required") throw new Error("This website already has a paid Test Mode order awaiting provider reconciliation and publication repair. Do not make another payment; the existing order must be safely reconciled first.");
-        if (code === "test_payment_order_plan_change_blocked") throw new Error("An unpaid Test Mode order already exists for this website under a different plan. Reconcile or finish that order before selecting another plan.");
+        if (code === "test_payment_order_plan_change_blocked") {
+          let existingOrder = null;
+          try {
+            const { data: history } = await supabase.rpc("get_my_site_test_payment_transactions", {
+              p_project_id: activeDraft.projectId,
+            });
+            const pending = (Array.isArray(history) ? history : []).find((item) =>
+              ["pending", "requesting", "provider_unknown", "created"].includes(item.order_status) &&
+              item.plan_id !== plan.id
+            );
+            if (pending) {
+              const existingPlan = PUBLISHING_PLANS.find((entry) => entry.id === pending.plan_id);
+              existingOrder = {
+                ...pending,
+                plan: existingPlan || null,
+              };
+              setBlockedPlanOrder(existingOrder);
+              setTestPaymentTransactions(Array.isArray(history) ? history : []);
+            }
+          } catch { /* retain the safe generic explanation if history cannot be loaded */ }
+          const detail = existingOrder
+            ? " This website already has an unpaid ₹" + (Number(existingOrder.amount_minor || 0) / 100).toLocaleString("en-IN") +
+              " order for " + (existingOrder.plan?.label || existingOrder.plan_id) + "."
+            : "";
+          throw new Error("A different Test Mode order is already open for this website." + detail +
+            " Continue that existing order first. This lock prevents two payable Razorpay orders for one website. No new order or payment was created.");
+        }
         if (code === "test_payment_site_has_billing_or_publication_history") throw new Error("This website already has billing or publication history and cannot start a new first-publishing checkout.");
         throw new Error("The Preview could not prepare a verified Razorpay Test Mode order. " + (code || orderError.message || "Please try again later."));
       }
@@ -1323,7 +1351,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       <button className="studio-back" type="button" onClick={() => setScreen("site-preview")}><ArrowLeft size={16}/> Back to website</button>
       <div className="studio-billing-heading"><span className="studio-kicker">PUBLISH YOUR WEBSITE</span><h1>Choose how to publish</h1><p>One account can publish only one website on its free trial. That first website gets 24 hours; every additional website requires a paid plan.</p></div>
       <div className="studio-billing-notice" role="status"><strong>{trialEntitlement.status === "checking" ? "Checking trial eligibility" : trialEntitlement.status === "eligible" ? "Trial eligible" : trialEntitlement.status === "active" ? (trialEntitlement.type === "trial" ? "Trial active" : "Publishing access active") : trialEntitlement.status === "expired" ? "Publishing period expired" : trialEntitlement.error ? "Eligibility check unavailable" : "Trial unavailable"}</strong><span>{trialEntitlement.status === "checking" ? "Checking this website's eligibility with the server…" : trialEntitlement.status === "eligible" ? (SITE_TRIAL_ACTIVATION_ENABLED ? "This account can claim its one 24-hour trial for this website. Activation publishes the saved draft immediately." : "This account is eligible, but activation is held until public expiry protection and private asset delivery are released. Your draft remains private.") : trialEntitlement.status === "active" ? (trialEntitlement.expiresAt ? (trialEntitlement.type === "trial" ? "This website's trial is active until " : "This website's publishing access is active until ") + formatBillingDate(trialEntitlement.expiresAt) + "." : "This website has an active publishing entitlement.") : trialEntitlement.status === "expired" ? "This website's publishing period has ended. A verified paid plan is required to resume it; saved content remains private." : trialEntitlement.error ? "The Preview entitlement-status service is not installed or could not be reached. This is a system-check failure, not a decision that your account has already used its trial. Your draft remains private." : "This account or website is not eligible for the free trial. Your draft remains private."}</span></div>
-      <div className="studio-billing-notice" role="status"><strong>Razorpay Test Mode</strong><span>Razorpay Test Mode is used for Preview checkout. A captured payment is verified by the server, activates the selected publishing plan and publishes this website. Live Mode payments are not accepted in Preview.</span></div>
+      <div className="studio-billing-notice" role="status"><strong>Razorpay Test Mode</strong><span>Razorpay Test Mode is used for checkout. A captured payment is verified by the server, activates the selected publishing plan and publishes this website. Live Mode payments are disabled.</span></div>
       <article className="studio-billing-trial" aria-label="24-hour free trial">
         <div className="studio-billing-trial__copy"><span className="studio-billing-plan__eyebrow">NO PAYMENT DETAILS REQUIRED</span><h2>1-day free trial</h2><p>Only your first website can use this account's one free trial. It stays public for 24 hours, then pauses automatically. A second website or resuming after expiry requires a paid plan.</p><span className="studio-billing-plan__detail">One website per account · 24 hours · ₹0</span></div>
         <div className="studio-billing-trial__price"><strong>₹0</strong><span>for 24 hours</span></div>
@@ -1341,6 +1369,15 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         </article>)}
       </div>
       {error && <div className="studio-alert" role="alert">{error}</div>}
+      {blockedPlanOrder && <div className="studio-billing-notice" role="status">
+        <strong>Existing order: {blockedPlanOrder.plan?.label || blockedPlanOrder.plan_id || "Test Mode plan"}</strong>
+        <span>₹{(Number(blockedPlanOrder.amount_minor || 0) / 100).toLocaleString("en-IN")} · {blockedPlanOrder.duration_days} days · {String(blockedPlanOrder.order_status).replaceAll("_", " ")}</span>
+        {["pending", "created"].includes(blockedPlanOrder.order_status) && <button className="studio-primary" type="button" onClick={() => {
+          const existingPlan = PUBLISHING_PLANS.find((entry) => entry.id === blockedPlanOrder.plan_id);
+          if (existingPlan) void startPaidCheckout(existingPlan);
+        }} disabled={checkoutBusy}>{checkoutBusy ? "Preparing existing order…" : "Continue existing ₹" + (Number(blockedPlanOrder.amount_minor || 0) / 100).toLocaleString("en-IN") + " order"}</button>}
+        {["requesting", "provider_unknown"].includes(blockedPlanOrder.order_status) && <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>Check existing order status</button>}
+      </div>}
       <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>View Test Mode transaction details</button>
       <p className="studio-billing-footnote">This workspace is configured for Razorpay Test Mode. Live payments are disabled; publishing activates only after the server confirms a captured payment.</p>
     </section>
