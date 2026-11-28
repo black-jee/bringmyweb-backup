@@ -715,7 +715,8 @@ The two DIMW records are separate project/site IDs with the same display name. T
 
 ## 30. Checkout cancellation and captured-payment recovery (2026-11-29)
 
-**Latest frontend/test implementation commit:** `274ac5e0588c1755f2037f4e9f817cc6621d0200`.
+**Frontend behavior and plan-copy commit:** `274ac5e0588c1755f2037f4e9f817cc6621d0200`.  
+**Latest contract-test cleanup commit:** `4c0a4a140a8c2ca650c9965aa03c1121f5ac4689`.
 
 **Code changes on `fix/razorpay-testing001-preview-cors`:**
 - Razorpay modal dismissal now always releases the checkout-busy state, clears transient checkout errors, returns the customer to the plan screen, and states that no new plan was activated. Existing access remains unchanged.
