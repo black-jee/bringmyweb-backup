@@ -262,8 +262,8 @@ The trial trigger was adapted before application: normal authenticated publicati
 
 **Migrations applied to Testing001:**
 - `20261128193640_site_studio_asset_delivery_bucket_guard`
-- `20261128194012_site_studio_preview_private_asset_bucket`
-- `20261128194203_site_studio_preview_publish_activation_switch`
+- `20261128194539_site_studio_preview_private_asset_bucket`
+- `20261128194915_site_studio_preview_publish_activation_switch`
 
 **Isolation design (important):**
 - Vercel Production uses the same Testing001 Supabase project URL, so the existing shared `site-studio-assets` bucket must not be made private.
