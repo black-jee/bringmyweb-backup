@@ -10,9 +10,9 @@ const isBringMyWebVercelPreview = (origin) => {
   try {
     const url = new URL(origin);
     return url.protocol === "https:" && !url.port && (
-      /^bringmyweb-[a-z0-9]{9}-bhavishyacodzs-projects\\.vercel\\.app$/.test(url.hostname) ||
-      /^bringmyweb-git-feature-payment-m-[a-z0-9]{6}-bhavishyacodzs-projects\\.vercel\\.app$/.test(url.hostname) ||
-      /^bringmyweb-backup(?:-[a-z0-9-]+)?-black-jee\\.vercel\\.app$/.test(url.hostname)
+      /^bringmyweb-[a-z0-9]{9}-bhavishyacodzs-projects\.vercel\.app$/.test(url.hostname) ||
+      /^bringmyweb-git-feature-payment-m-[a-z0-9]{6}-bhavishyacodzs-projects\.vercel\.app$/.test(url.hostname) ||
+      /^bringmyweb-backup(?:-[a-z0-9-]+)?-black-jee\.vercel\.app$/.test(url.hostname)
     );
   } catch {
     return false;
