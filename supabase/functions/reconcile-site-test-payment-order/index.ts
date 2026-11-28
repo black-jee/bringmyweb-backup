@@ -54,24 +54,35 @@ async function providerGet(url: string, keyId: string, keySecret: string) {
 }
 
 Deno.serve(async (req: Request) => {
+  const origin = req.headers.get("origin") ?? "";
+  const respond = (status: number, body: Record<string, unknown>) => json(status, body, origin);
+  if (origin && !isAllowedSitePublishingOrigin(origin)) {
+    return json(403, { error: "origin_not_allowed" });
+  }
+  if (req.method === "OPTIONS") {
+    return new Response("ok", {
+      status: 200,
+      headers: origin ? getSitePublishingCorsHeaders(origin) : {},
+    });
+  }
   if (req.method !== "POST") return respond(405, { error: "method_not_allowed" });
 
-  // This is an internal recovery endpoint, never a browser/customer endpoint.
-  // The token is configured only in the server environment and must not be
-  // placed in a client bundle, repository, chat, or public dashboard.
+  // Internal operators may use the service-role + private reconciliation token.
+  // Signed-in owners may reconcile only an order returned by their owner-scoped RPC.
+  // Razorpay credentials and service-role access remain exclusively server-side.
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
   const bearer = req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1] ?? "";
   const expectedToken = Deno.env.get("DIMW_TEST_PAYMENT_RECONCILIATION_TOKEN") ?? "";
   const suppliedToken = req.headers.get("x-dimw-reconciliation-token") ?? "";
-  if (
-    serviceRoleKey.length < 32 ||
-    !constantTimeEqual(bearer, serviceRoleKey) ||
-    expectedToken.length < 32 ||
-    !constantTimeEqual(suppliedToken, expectedToken)
-  ) {
+  const internalAuthorized = serviceRoleKey.length >= 32 &&
+    constantTimeEqual(bearer, serviceRoleKey) &&
+    expectedToken.length >= 32 &&
+    constantTimeEqual(suppliedToken, expectedToken);
+
+  if (serviceRoleKey.length < 32 || (!internalAuthorized && !bearer)) {
     return respond(401, { error: "reconciliation_not_authorized" });
   }
-
   if (Deno.env.get("DIMW_TEST_PAYMENT_LANE_ENABLED") !== "true" || Deno.env.get("RAZORPAY_MODE") !== "test") {
     return respond(503, { error: "razorpay_test_mode_required" });
   }
@@ -82,7 +93,6 @@ Deno.serve(async (req: Request) => {
   if (!supabaseUrl || !serviceRoleKey || !keyId || !keySecret || (!internalAuthorized && !anonKey)) {
     return respond(503, { error: "reconciliation_not_configured" });
   }
-
   if (!/^rzp_test_[A-Za-z0-9]+$/.test(keyId)) {
     return respond(503, { error: "razorpay_test_credentials_required" });
   }
@@ -248,4 +258,5 @@ Deno.serve(async (req: Request) => {
     published: true,
     slug: final.slug,
     duplicate: !final.applied,
-  });});
+  });
+});
