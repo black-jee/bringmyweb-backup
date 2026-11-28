@@ -46,7 +46,11 @@ const reconciliation = await readFile(
   new URL("../../supabase/functions/reconcile-site-test-payment-order/index.ts", import.meta.url),
   "utf8",
 );
-const fn = await readFile(\n  new URL("../../supabase/functions/reconcile-site-test-payment-order/index.ts", import.meta.url),\n  "utf8",\n);\nconst workspace = await readFile(
+const fn = await readFile(
+  new URL("../../supabase/functions/reconcile-site-test-payment-order/index.ts", import.meta.url),
+  "utf8",
+);
+const workspace = await readFile(
   new URL("../../src/site-studio/SiteStudioWorkspace.jsx", import.meta.url),
   "utf8",
 );
