@@ -500,3 +500,37 @@ The shared plan source currently defines:
 - The account's trial status is still `eligible`; the publish RPC dry run was rolled back. Do not describe the account trial as active until the user intentionally clicks the button.
 - Edge Functions remain ACTIVE v11. The old CORS 403 log entries are version 10; no new browser preflight request has yet been observed against v11. The CORS contract tests are included in the passing full Site Studio Node test suite.
 - Browser-level Test Mode order creation, Razorpay modal launch, captured-payment verification, public website fetch, and the user's actual trial click remain final interactive acceptance tests. Never use Live Razorpay credentials or make a Live charge.
+
+
+## 23. Existing paid Test Mode order — fresh reconciliation investigation (2026-11-29)
+
+**User constraint**
+- The already-paid Test Mode order must be reconciled before any further payment testing. Do not create another Razorpay order or charge. Preserve the existing provider order/payment IDs.
+
+**Live Testing001 database facts (rechecked)**
+- Internal order UUID: `2cefd0f6-e7b5-42cb-a9f3-5b3943580503`.
+- Provider order: `order_U5Y6Q6Zf5RLXDw`.
+- Provider payment: `pay_U5Y6XVd6zOJ2iV`.
+- Amount/currency: INR 70,000 paise (₹700).
+- Plan: `publish_3_months`, 90 days.
+- Internal order status: `paid`; verification status: `verified`.
+- Original paid/checkout-verified timestamp: `2026-11-28 09:40:24.373654+00` UTC.
+- Webhook status: `not_received`; no webhook received/processed timestamps.
+- **Correction to earlier notes:** this order is for project `833d754b-f428-4d18-b12f-4679c948bbc3`, named **My DIMW Universal Business**, slug `my-dimw-universal-business-8d195ed2`. It is not the separate Solstice Roastery draft project.
+- Project status is already `published`, and an `is_published=true` publication row exists (published at `2026-11-28 20:33:28.977544+00` UTC).
+- No `private.site_billing_agreements` row exists for this project. The corresponding `public.site_billing_accounts` entitlement must be checked/repaired; do not assume publication alone means paid access is correct.
+
+**Newly identified finalizer defect**
+- The deployed `public.complete_site_test_payment_order` checks whether a paid order's project already has a published publication row. If it does, it immediately returns `applied=false` before creating/repairing `public.site_billing_accounts`.
+- That early return matches the current database state, so simply invoking the existing reconciliation Edge Function would return a duplicate/success-shaped result without restoring the missing billing entitlement. This must be fixed before invoking reconciliation.
+- The existing finalizer also requires the caller to be the trusted service-role context. A direct SQL invocation from the connector previously failed the trusted-context trigger; do not bypass the trigger or write the entitlement manually.
+- `reconcile-site-test-payment-order` is ACTIVE v7 and performs independent Razorpay Test Mode API lookups for the exact stored receipt/order, requires exactly one fully paid order and exactly one matching captured payment, then calls the finalizer. It requires both the server-side Supabase service-role bearer and `DIMW_TEST_PAYMENT_RECONCILIATION_TOKEN`. No reconciliation function invocation is recorded in the latest logs. The available Supabase connector has no Edge Function invoke action, and those credentials must not be extracted, displayed, or placed in chat/repository.
+- Therefore, at this checkpoint the order remains provider-verified in the database but **the missing paid entitlement has not been reconciled**. No new payment/order was created.
+
+**Required repair sequence**
+1. Patch `complete_site_test_payment_order` so an already-published project with a previously paid/verified order can idempotently restore the exact missing billing row, while preserving the existing publication/version/timestamp. Validate Test Mode release gate, order/payment ID, amount/currency, plan duration, and original paid timestamp; reject conflicting or expired entitlement states.
+2. Add regression coverage for: published + paid/verified + missing billing row; already-correct billing row (idempotent no-op); mismatched payment ID; conflicting active billing row; expired original entitlement; unpublished paid order.
+3. Apply the reviewed migration to Testing001 and verify the function definition and database state.
+4. Invoke the deployed reconciliation Edge Function through its authorized server-side path, supplying only the internal order UUID. It must independently re-fetch Razorpay Test Mode order and captured payment before finalizing.
+5. Verify one active ₹700 / 90-day billing row with `razorpay_order_id=order_U5Y6Q6Zf5RLXDw`, `razorpay_payment_id=pay_U5Y6XVd6zOJ2iV`, period start anchored to the original paid timestamp, period end exactly 90 days later, original publication preserved, and order still paid/verified. Confirm duplicate invocation is a no-op.
+6. Do not create another payment. Keep PR #2 draft/open/unmerged.
