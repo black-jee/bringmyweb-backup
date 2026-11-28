@@ -73,8 +73,10 @@ test("editor uses the revision-checked draft service and routes Publish through 
   assert.ok(app.includes("service.saveDraft"));
 });
 
-test("dedicated public site application reads only the published Site Studio RPC", () => {
-  assert.ok(publicApp.includes('rpc("get_published_site"'));
+test("dedicated public site application selects the correct entitlement-aware published Site Studio RPC", () => {
+  assert.ok(publicApp.includes('get_preview_published_site'));
+  assert.ok(publicApp.includes('get_published_site'));
+  assert.ok(publicApp.includes('PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED ? "get_preview_published_site" : "get_published_site"'));
   assert.ok(publicApp.includes('window.location.pathname'));
   assert.ok(publicApp.includes("publicSupabase"));
 });
@@ -92,9 +94,11 @@ test("published site owners can open a private enquiries inbox", () => {
 });
 
 test("gallery uploads use the owner-scoped Site Studio storage bucket and opaque IDs", () => {
-  assert.ok(app.includes('const ASSET_BUCKET = "site-studio-assets"'));
-  assert.ok(app.includes('storage.from(ASSET_BUCKET).upload(path, file'));
-  assert.ok(app.includes('const assetId = "ast_"'));
+  assert.ok(workspace.includes('const LEGACY_ASSET_BUCKET = "site-studio-assets"'));
+  assert.ok(workspace.includes('const PRIVATE_ASSET_BUCKET = "site-studio-assets-private"'));
+  assert.ok(workspace.includes('const ASSET_BUCKET = PRIVATE_ASSET_DELIVERY_ENABLED ? PRIVATE_ASSET_BUCKET : LEGACY_ASSET_BUCKET'));
+  assert.ok(workspace.includes('storage.from(ASSET_BUCKET).upload(path, file'));
+  assert.ok(workspace.includes('const assetId = "ast_"'));
   assert.ok(workspace.includes("MAX_ASSET_UPLOAD_BYTES = PRIVATE_ASSET_DELIVERY_ENABLED ? 3 * 1024 * 1024 : 5 * 1024 * 1024"));
   assert.ok(workspace.includes("file.size > MAX_ASSET_UPLOAD_BYTES"));
 });
