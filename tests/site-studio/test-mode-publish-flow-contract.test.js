@@ -26,6 +26,10 @@ const expiredTrialRecoveryMigration = await readFile(
   new URL("../../supabase/migrations/20261129150000_repair_expired_trial_paid_order_recovery.sql", import.meta.url),
   "utf8",
 );
+const publicEntitlementEnforcementMigration = await readFile(
+  new URL("../../supabase/migrations/20261129160000_enable_site_public_entitlement_enforcement.sql", import.meta.url),
+  "utf8",
+);
 const testOrderFunction = await readFile(
   new URL("../../supabase/functions/create-site-test-payment-order/index.ts", import.meta.url),
   "utf8",
@@ -79,6 +83,14 @@ test("paid reconciliation upgrades an existing trial without republishing or res
   assert.match(migration, /test_payment_payment_id_collision/i);
   assert.match(verifiedPaidRepairMigration, /test_payment_paid_order_entitlement_expired/i);
   assert.match(paidTrialRecoveryMigration, /execute v_definition/i);
+});
+
+test("public entitlement enforcement is enabled only after a no-hidden-sites preflight", () => {
+  assert.match(publicEntitlementEnforcementMigration, /site_preview_publishing_release_ready/);
+  assert.match(publicEntitlementEnforcementMigration, /site_public_asset_delivery_is_enabled/);
+  assert.match(publicEntitlementEnforcementMigration, /public_enforcement_enabled=true/);
+  assert.match(publicEntitlementEnforcementMigration, /site_public_entitlement_rollout_would_hide_sites/);
+  assert.match(publicEntitlementEnforcementMigration, /site_project_has_public_entitlement/);
 });
 
 test("paid recovery remains possible after the trial expiry worker pauses the website", () => {
