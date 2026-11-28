@@ -109,7 +109,7 @@ Deno.serve(async (req: Request) => {
 
   const assetPath = projectId + "/" + assetId;
   // Check server-side object metadata before downloading bytes. The bucket's
-  // 3 MiB upload cap is a second guard; this preflight also rejects legacy
+  // 5 MiB upload cap is a second guard; this preflight also rejects legacy
   // oversized objects before they consume proxy memory/egress.
   const { data: assetInfo, error: assetInfoError } = await admin.storage
     .from("site-studio-assets")
