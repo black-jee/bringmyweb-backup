@@ -1,0 +1,165 @@
+# UJJWAL — BringMyWeb Development Handover
+
+**Last updated:** 2026-11-29  
+**Purpose:** Single handover document for the next development session. Read this file before changing code, database objects, payment flows, or deployments.
+
+## 1. Product outcome — do not reinterpret
+
+The Publish action must feel immediate and must complete the real customer outcome:
+
+1. User clicks **Publish**.
+2. Show exactly four choices:
+   - **24-hour free trial** — ₹0, exactly 24 hours from successful activation; once per account and tied to the first eligible website.
+   - **1 month** — ₹300, 30 days.
+   - **3 months** — ₹700, 90 days.
+   - **6 months** — ₹1,200, 180 days.
+3. Trial needs no payment details. Paid plans are one-time payments, manual renewal, no auto-renew.
+4. Trial activation publishes the selected saved draft immediately after the database confirms the claim.
+5. Paid activation publishes only after server-side Razorpay Test Mode signature verification and provider-confirmed captured payment.
+6. A failed/cancelled/unverified payment never publishes the site.
+7. At the exact entitlement deadline, public access stops automatically. Keep the website, editor, content, and assets saved; only publication becomes private/draft.
+8. A second website on the same account cannot claim another free trial; it requires a paid plan.
+9. Avoid needless loading/spinners and duplicate clicks, but never show success before the server confirms it.
+
+## 2. Project boundaries
+
+| Item | Value |
+|---|---|
+| GitHub repository | https://github.com/black-jee/bringmyweb-backup |
+| Working branch | `fix/razorpay-testing001-preview-cors` |
+| Branch head at handover | `239bd7be48408c74f24baf90c14c2c717dec54b5` |
+| Existing PR | https://github.com/black-jee/bringmyweb-backup/pull/2 |
+| Supabase environment | **Testing001 only** |
+| Supabase project ref | `vctyqqzedytovfsayqae` |
+| Supabase link | `link_6b0b1289671c8191a8e5f83c325cbd58` (Testing 001) |
+| Vercel project | `bringmyweb-backup` |
+| Vercel project ID | `prj_8ssIkUpidHowa24kTzdVVfRX0UwL` |
+| Vercel Preview | https://bringmyweb-backup-git-fix-razorpay-testing001-f8a5f3-black-jee.vercel.app |
+
+**Hard rules**
+- Never touch the Primary/Production Supabase project.
+- Never run real/live payments. Razorpay must remain in Test Mode.
+- Keep PR #2 open, draft, and unmerged.
+- Do not delete, overwrite, or reclassify existing customer sites or billing records.
+- Do not weaken RLS, CI, payment verification, rate/byte limits, or account-deletion guards to make a test pass.
+- Do not claim a deployment, test, or CI run passed unless its actual result was inspected.
+- Do not ask the user to re-enter credentials/secrets. Never put secrets in this file, commits, logs, or client code.
+- No paid infrastructure upgrades or Supabase branches without checking cost first.
+
+## 3. Current verified state
+
+### Git / PR / Preview
+- PR #2 is open and its stated scope is the Preview Razorpay checkout CORS helper and its regression test.
+- Last verified branch commit: `239bd7be48408c74f24baf90c14c2c717dec54b5`.
+- Previously reported Preview deployment was READY at the URL above. Recheck the exact deployment before claiming current readiness.
+- Do not merge PR #2.
+
+### Payment integration
+- Test Mode Edge Functions are deployed:
+  - `create-site-test-payment-order` v10
+  - `verify-site-test-payment` v10
+  - `razorpay-test-order-webhook` v7
+- Standard publishing functions also exist; do not confuse their subscription-era flow with the Preview one-time Test Mode lane.
+- Test Mode database switch was verified as enabled in `private.site_test_payment_lane_settings`.
+- The Test Mode payment finalizer validates exact order/payment references and amount/currency, and publishes the selected saved draft atomically. Confirm the deployed function version and current database function definition before changing it.
+- Existing Razorpay webhook endpoints are already configured in Test Mode. Do not recreate them.
+- Vercel frontend feature flag `VITE_SITE_TEST_PAYMENT_LANE_ENABLED` was not configured at the last check. Do not enable it until the entitlement, public-access, and asset-delivery paths are safe and tested.
+
+### Testing001 database
+- Project status was verified `ACTIVE_HEALTHY`, PostgreSQL 17.
+- There are **19 currently published sites**.
+- `site_billing_accounts` had **31 rows**: **22 `legacy_review`**, 9 `paused`.
+- Existing `site_billing_accounts` constraints currently accept amounts 30000/70000/120000 INR and plans `publish_1_month`, `publish_3_months`, `publish_6_months`.
+- Test payment lane setting: enabled.
+- Existing scheduled function `public.expire_site_publication_entitlements(timestamptz, integer)` exists. It locks a bounded batch, pauses expired billing rows, sets publication false, and returns projects to draft while retaining saved versions/content.
+- Current first-publication trigger is still the old per-site trigger: `AFTER INSERT ON site_publications`; it inserts a trial row for each first-published project. This does **not** enforce one trial per account.
+- Missing at last check:
+  - `private.site_account_trial_claims`
+  - `private.claim_site_account_trial(uuid)`
+  - `public.get_my_site_publishing_entitlement(uuid)`
+  - `public.get_public_site_availability(text)`
+  - `public.site_project_has_public_entitlement(uuid)`
+- `public.get_published_site(text)` currently returns a published site without checking the billing entitlement.
+- Storage bucket `site-studio-assets` is currently public. It contains 4 objects (~1.27 MB total; largest ~0.74 MB). Only an owner DELETE policy was seen in the inspected policies, but the bucket's public setting itself exposes public object URLs.
+- Public asset Edge Function `site-public-asset` is deliberately hard-disabled (503) pending request/byte abuse controls and end-to-end validation.
+- Do not make the bucket private until the public proxy and both asset URL/render paths are deployed and verified. Otherwise existing published websites can lose images.
+
+## 4. Existing source proposals and migration references
+
+Read and review these before modifying SQL; several are explicitly **proposal-only**, not applied migrations:
+
+- `supabase/validation/site_studio_account_trial_claim_proposal.sql`
+- `supabase/validation/site_studio_selected_site_trial_publication_integration_proposal.sql`
+- `supabase/validation/site_studio_public_entitlement_enforcement_proposal.sql`
+- `supabase/validation/site_studio_publish_rpc_entitlement_guard_proposal.sql`
+- `supabase/validation/site_studio_one_time_orders_proposal.sql`
+- `supabase/validation/site_studio_private_asset_delivery_proposal.sql`
+- `supabase/validation/site_studio_public_asset_abuse_budget_proposal.sql`
+
+Already present in Testing001 migration history include:
+- `site_studio_billing_trial_foundation`
+- `site_studio_entitlement_lifecycle`
+- `site_studio_entitlement_expiry_idempotency`
+- `site_studio_one_time_publishing_orders`
+- Test payment ledger, retry/reuse, verified-publication and paid-order-reconciliation migrations.
+
+Do not reapply already-recorded migrations. The local migration filenames and remote migration versions have had naming/timestamp drift; use `list_migrations` and inspect live function/table definitions before each change.
+
+## 5. Critical code-review finding — do not blindly apply the trial trigger proposal
+
+The current proposal `site_studio_selected_site_trial_publication_integration_proposal.sql` has an owner check that compares `new.owner_user_id` with `auth.uid()` for publication inserts/updates. The paid Test Mode finalizer calls the database using the service-role Edge Function context, where `auth.uid()` is null. Applying that proposal unchanged can reject a legitimate paid publication.
+
+Before applying the trigger integration:
+1. Design a narrowly scoped and testable service-role path for the trusted payment finalizer.
+2. Preserve owner checks for normal authenticated client publication.
+3. Keep the paid path limited to the already verified order/project/owner context; never trust a client-supplied role or owner ID.
+4. Test both authenticated trial publication and service-role paid publication.
+5. Test retries, concurrent claims, and true-to-true publication updates.
+6. Ensure the existing immutable trial timestamp trigger is respected.
+
+This is a real blocker, not a reason to bypass authorization.
+
+## 6. Safe implementation order
+
+1. Re-read this handover and current branch/PR state.
+2. Capture a pre-change inventory of migrations, constraints, RLS policies, triggers, scheduled jobs, 19 published sites, 31 billing rows, and Storage objects. Keep customer PII and secrets out of Git.
+3. Establish a recoverable snapshot/rollback path before schema changes. The available Supabase connector exposes migration listing and SQL, but no direct database export/backup operation. Do not claim a full backup exists unless independently verified. Prefer an approved provider backup or a verified data export; migrations must be transactional and have a tested reverse/restore plan.
+4. Add the account-wide immutable trial claim and owner-scoped entitlement-status RPC.
+5. Correct and test the first-publication trigger for trial and trusted paid-finalizer paths.
+6. Add the canonical public entitlement predicate and public availability hint with enforcement disabled by default. Preserve `legacy_review` sites while grandfathering is unresolved.
+7. Wire the publication RPC/one-time paid finalization consistently. Keep exact prices and durations server-derived.
+8. Implement request and byte ceilings for the public asset proxy. Test all asset URL resolution paths.
+9. Only after proxy validation, migrate Storage safely and verify all current public sites still render.
+10. Enable public entitlement enforcement only after read, write, asset, review, enquiry, form, and expiry paths all use the same entitlement predicate.
+11. Connect the Publish UI and frontend feature flag; verify trial/paid activation and expiry with Test Mode and synthetic test accounts.
+12. Run targeted tests, full CI once, inspect actual logs, deploy Preview, and recheck all acceptance criteria. Keep PR #2 draft/open/unmerged.
+
+## 7. Acceptance tests — all required
+
+- New eligible account sees trial and three paid plans.
+- Trial claim is atomic, idempotent for the same site, and impossible for a second site on the same account.
+- Trial ends at claim timestamp + exactly 24 hours (not midnight/calendar-day rounding).
+- Trial site becomes private at expiry while draft/content/assets remain saved.
+- Each paid plan maps server-side to exact amount and duration: ₹300/30d, ₹700/90d, ₹1,200/180d.
+- Invalid signature, failed/cancelled payment, wrong amount/currency, wrong owner/project, or non-captured payment never publishes.
+- Duplicate webhook/finalizer calls do not create duplicate entitlements or publications.
+- A successful Test Mode payment publishes the exact selected draft and returns the public URL.
+- Existing 19 sites and all 22 `legacy_review` billing records remain unchanged and accessible under the grandfathered policy.
+- A public Storage URL cannot bypass expiry after private asset delivery is activated.
+- Expiry worker is bounded, idempotent, and does not delete content.
+- No live Razorpay mode, Production database, Production domain, or existing billing record is changed.
+
+## 8. Session status / next developer action
+
+**User approval:** On 2026-11-29, user explicitly approved continuing the reviewed migration work on **Testing001 only**. This does not authorize Production changes, real payments, PR merge, or unreviewed destructive changes.
+
+**No new schema migration was applied in the current handover session.** The trial-trigger proposal was found incompatible with the service-role payment finalizer unless its authorization path is corrected. The bucket remains public; the proxy remains disabled; the frontend feature flag remains off.
+
+**Next action:** fix and test the service-role/trial-trigger integration design, establish the backup/recovery evidence, then apply the smallest reviewed Testing001-only migrations in dependency order. Update this file after every material change with commit SHA, migration version, actual test results, and deployment URL.
+
+## 9. Useful URLs
+
+- Repository: https://github.com/black-jee/bringmyweb-backup
+- PR #2 (keep draft): https://github.com/black-jee/bringmyweb-backup/pull/2
+- Preview: https://bringmyweb-backup-git-fix-razorpay-testing001-f8a5f3-black-jee.vercel.app
+- Supabase project: https://supabase.com/dashboard/project/vctyqqzedytovfsayqae
