@@ -27,7 +27,7 @@ The Publish action must feel immediate and must complete the real customer outco
 |---|---|
 | GitHub repository | https://github.com/black-jee/bringmyweb-backup |
 | Working branch | `fix/razorpay-testing001-preview-cors` |
-| Branch head at handover | `313aa576ea406ace3beb14f7e2422486839a1e28` |
+| Branch head at handover | `15e6b524e236104226f102805ae2769f056571d0` |
 | Existing PR | https://github.com/black-jee/bringmyweb-backup/pull/2 |
 | Supabase environment | **Testing001 only** |
 | Supabase project ref | `vctyqqzedytovfsayqae` |
@@ -176,7 +176,7 @@ The trial trigger was adapted before application: normal authenticated publicati
 
 **Backup limitation:** no direct database export/backup operation is exposed by the connected Supabase tools. The migrations are additive or replace policy/function definitions, and the data invariants above were rechecked, but this is not a full external backup. Do not perform destructive data/storage changes without a verified provider backup/export route.
 
-**Next action:** finish and test expired-trial paid finalization end to end; then implement the trial button using the owner-scoped entitlement read and `public.publish_site_version(p_site_draft_id,p_expected_revision)`. Next build and test public asset abuse-budget controls and the proxy before making Storage private. Keep all feature flags OFF until those end-to-end checks pass. Update this file after every material change with commit SHA, migration version, actual test results, and deployment URL.
+**Next action:** finish and test expired-trial paid finalization end to end; then implement the trial button using the owner-scoped entitlement read and `public.publish_site_version(p_site_draft_id,p_expected_revision)`. Next finish the full expired-trial paid-finalizer renewal test, then build and test public asset abuse-budget controls and the proxy before making Storage private. Keep all feature flags OFF until those end-to-end checks pass. Update this file after every material change with commit SHA, migration version, actual test results, and deployment URL.
 
 
 ## 10. Latest pre-change verification (2026-11-29)
@@ -189,6 +189,24 @@ The trial trigger was adapted before application: normal authenticated publicati
 - Performance advisor baseline includes 11 unindexed foreign keys and unused-index notices. Do not add unrelated schema work to the Publish release.
 - This was the pre-migration inventory baseline; subsequent migration and test outcomes are recorded in Section 11.
 - Supabase connector does not expose a direct database export/backup operation. Do not describe the in-database state as a full backup. Before a schema migration that can affect customer visibility, confirm a provider backup/export route or maintain an explicitly documented, tested rollback plan. No Supabase branch was created (no paid branch/compute introduced).
+
+
+## 12. Latest continuation (2026-11-29)
+
+**Additional migration applied to Testing001:** `20261128192208` — `site_studio_publish_activation_release_gate`.
+
+- The private trial-claim primitive, public Test Mode order creation RPC, and paid finalizer now require `private.site_billing_enforcement_settings.public_enforcement_enabled=true` before creating/activating a new entitlement. This is a database-side gate, not merely a frontend flag.
+- The singleton remains **false**. A rolled-back test confirmed both a trial claim and a paid Test Mode order are rejected with `site_publishing_entitlements_not_released` while the gate is false.
+- The frontend now has a real trial activation handler calling `public.publish_site_version(p_site_draft_id,p_expected_revision)`. It validates the server response, sets the public link, refreshes My Sites, and shows the 24-hour expiry.
+- Frontend release gates require all of:
+  - `VITE_SITE_TRIAL_ACTIVATION_ENABLED=true` for trial activation,
+  - `VITE_SITE_TEST_PAYMENT_LANE_ENABLED=true` for paid Test Mode checkout,
+  - `VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED=true`,
+  - `VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY=true`.
+  None of these flags were enabled by this session. Do not set them until the private asset proxy is fully released and the database enforcement singleton is deliberately enabled.
+- The paid checkout feature flag is now additionally constrained by the public-entitlement and private-asset flags. This prevents accidental checkout activation while a direct public Storage URL could bypass expiry.
+- The Vercel Preview build for latest code commit `15e6b524e236104226f102805ae2769f056571d0` was still BUILDING at the last check; recheck the deployment and actual build logs before claiming it is ready.
+- PR #2 remains open, draft, and unmerged. Production remains untouched.
 
 ## 9. Useful URLs
 
