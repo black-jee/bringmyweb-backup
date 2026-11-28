@@ -661,3 +661,21 @@ Therefore the precise defect is: the verified ₹700 order has not replaced/reco
 - Public entitlement enforcement remains on; live database check still shows 20/20 published sites entitled, 0 blocked.
 - PR #2 remains open/draft/unmerged.
 - **Still not complete:** the already-paid ₹700 Test Mode order is not yet reconciled into the paid 90-day billing entitlement because that final call must be made with the signed-in owner's session. The new Production UI now exposes **View Test Mode transaction details → Reconcile existing order** for that exact paid order. The owner should click it once; the Edge Function then independently fetches the exact Razorpay Test Mode order and captured payment before finalizing. Do not create another order/payment.
+
+
+## 28. Existing unpaid order / plan-change UX (2026-11-29)
+
+- User reported that selecting the ₹300 or ₹1,200 plan showed: "An unpaid Test Mode order already exists for this website under a different plan. Reconcile or finish that order before selecting another plan."
+- Root cause confirmed in `public.create_site_test_payment_order(uuid,text,uuid)`: it deliberately permits reuse of an unpaid order only when the requested plan matches. A different plan is rejected to prevent two simultaneously payable provider orders for one website.
+- This is an intentional payment-safety guard, not a pricing mismatch. Razorpay Orders are amount-immutable after creation; its API documentation says PATCH only updates notes and rejects amount changes. Do not mutate a provider order's amount or silently create a second payable order.
+- Updated `SiteStudioWorkspace.jsx`:
+  - On the plan-change guard, it now loads the signed-in owner's transaction history and identifies the existing unpaid order.
+  - It shows the exact existing amount, plan, duration and state, rather than a generic error.
+  - When the order is in a resumable `pending`/`created` state, it offers **Continue existing ₹X order**, which reuses the same ledger row/provider order (same plan only; no duplicate order).
+  - For `requesting`/`provider_unknown`, it directs the owner to transaction status/reconciliation instead of opening another checkout.
+  - Clarified the checkout banner: Test Mode applies in this workspace; Live Mode is disabled (removed inaccurate Preview-only wording).
+- Source commit: `47a65dfa2336999f9b7a71195c8acb41c1081937`.
+- Vercel preview build `dpl_89SA4iHHQPgNNHNkBnGiGbMzsoha` was automatically triggered and is still BUILDING at the time of this note. Do not promote to Production until READY and build checks are green.
+- No order/payment rows were deleted, cancelled, or recreated. No Razorpay API writes were made. No new charge occurred.
+- A true plan switch while a Razorpay order is still open is intentionally not enabled: Razorpay's documented Orders API does not support cancelling an order or changing its amount. The safe paths are to resume the existing same-plan order or verify/reconcile its state. Revisit only with a provider-supported cancellation/expiry mechanism or an explicit late-payment/refund policy.
+- PR #2 remains draft/open/unmerged.
