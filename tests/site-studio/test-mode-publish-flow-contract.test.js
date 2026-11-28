@@ -14,6 +14,10 @@ const paidTrialRecoveryMigration = await readFile(
   new URL("../../supabase/migrations/20261129130000_repair_paid_trial_publication_finalization.sql", import.meta.url),
   "utf8",
 );
+const ownerReconciliationMigration = await readFile(
+  new URL("../../supabase/migrations/20261129140000_owner_scoped_test_payment_reconciliation.sql", import.meta.url),
+  "utf8",
+);
 const testOrderFunction = await readFile(
   new URL("../../supabase/functions/create-site-test-payment-order/index.ts", import.meta.url),
   "utf8",
@@ -67,6 +71,19 @@ test("paid reconciliation upgrades an existing trial without republishing or res
   assert.match(paidTrialRecoveryMigration, /test_payment_paid_order_entitlement_expired/i);
   assert.match(paidTrialRecoveryMigration, /test_payment_payment_id_collision/i);
   assert.match(paidTrialRecoveryMigration, /execute v_definition/i);
+});
+
+test("owners can reconcile only their own existing Test Mode orders from transaction history", () => {
+  assert.match(ownerReconciliationMigration, /o\.owner_user_id=auth\.uid\(\)/i);
+  assert.match(ownerReconciliationMigration, /get_my_site_test_payment_reconciliation_context/i);
+  assert.match(reconciliation, /get_my_site_test_payment_reconciliation_context/);
+  assert.match(reconciliation, /userClient\.auth\.getUser\(bearer\)/);
+  assert.match(reconciliation, /isAllowedSitePublishingOrigin/);
+  assert.match(reconciliation, /OPTIONS/);
+  assert.match(reconciliation, /complete_site_test_payment_order/);
+  assert.match(workspace, /reconcileTestPaymentTransaction/);
+  assert.match(workspace, /Reconcile existing order/);
+  assert.match(workspace, /No new payment was created/);
 });
 
 test("checkout callback returns only after the database confirms the published site", () => {
