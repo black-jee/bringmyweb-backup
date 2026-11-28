@@ -715,7 +715,7 @@ The two DIMW records are separate project/site IDs with the same display name. T
 
 ## 30. Checkout cancellation and captured-payment recovery (2026-11-29)
 
-**Code changes on `fix/razorpay-testing001-preview-cors`:**
+**Latest frontend/test implementation commit:** `274ac5e0588c1755f2037f4e9f817cc6621d0200`.\n\n**Code changes on `fix/razorpay-testing001-preview-cors`:**
 - Razorpay modal dismissal now always releases the checkout-busy state, clears transient checkout errors, returns the customer to the plan screen, and states that no new plan was activated. Existing access remains unchanged.
 - The plan screen now explicitly says a plan becomes active only after server-side captured-payment verification. Razorpay remains Test Mode; Live payments are disabled.
 - After the Razorpay callback, the frontend first calls `verify-site-test-payment`. If verification/finalization is unavailable or does not return a published result, it automatically calls the owner-authenticated `reconcile-site-test-payment-order` endpoint for the same internal order record.
