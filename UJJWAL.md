@@ -247,6 +247,16 @@ The trial trigger was adapted before application: normal authenticated publicati
 - The new public asset Edge Function is active but returns unavailable until its database delivery gate is satisfied. Both database release gates remain false. The Storage bucket is still public with a 5 MiB limit. Do not enable any frontend flag or publish trial/paid entitlements yet.
 - PR #2 remains open/draft/unmerged; Production remains untouched.
 
+
+## 16. Verified Preview build (2026-11-29)
+
+- Vercel deployment `dpl_87VfTrG2Cq9cX1JutG21uPHMUnr4` for code commit `e74eaa436e94b4e265b78bd8cfd522a21e4f646f` reached **READY**.
+- The Vercel commit status is **success**.
+- The build ran the Deno edge tests/type checks, all seven PGlite billing/entitlement/asset-budget SQL suites, and the Node Site Studio suite. The Node suite reported **1,087 passed, 0 failed**. The PGlite SQL stage completed and the build proceeded to the Node suite, so it passed.
+- Preview alias: `https://bringmyweb-backup-git-fix-razorpaytesting001-f8a5f3-black-jee.vercel.app`.
+- PR #2 is still open, draft, and unmerged. Latest code commit with a verified READY build is `e74eaa436e94b4e265b78bd8cfd522a21e4f646f`. The latest branch commit after the code build is documentation-only; no application code changed after the READY build.
+- This is a Preview deployment only. It is not a Production deployment and does not mean trial/paid publishing is released.
+
 ## 9. Useful URLs
 
 - Repository: https://github.com/black-jee/bringmyweb-backup
