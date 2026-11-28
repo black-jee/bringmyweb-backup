@@ -67,7 +67,9 @@ test("publish chooser displays server-verified trial eligibility states and rema
   assert.match(workspace, /Trial active/);
   assert.match(workspace, /Trial expired/);
   assert.match(workspace, /Trial unavailable/);
-  assert.match(workspace, /disabled\s*>\{trialEntitlement\.status === "active"/);
+  assert.match(workspace, /onClick=\{\(\) => void startTrialActivation\(\)\}/);
+  assert.match(workspace, /trialEntitlement\.status !== "eligible"/);
+  assert.match(workspace, /!SITE_TRIAL_ACTIVATION_ENABLED/);
   assert.match(workspace, /Trial activation not released yet/);
   assert.match(workspace, /site_publishing_entitlements_not_released/);
   assert.match(workspace, /VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED/);
