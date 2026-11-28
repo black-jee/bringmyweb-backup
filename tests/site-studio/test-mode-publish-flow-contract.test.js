@@ -46,7 +46,7 @@ const reconciliation = await readFile(
   new URL("../../supabase/functions/reconcile-site-test-payment-order/index.ts", import.meta.url),
   "utf8",
 );
-const workspace = await readFile(
+const fn = await readFile(\n  new URL("../../supabase/functions/reconcile-site-test-payment-order/index.ts", import.meta.url),\n  "utf8",\n);\nconst workspace = await readFile(
   new URL("../../src/site-studio/SiteStudioWorkspace.jsx", import.meta.url),
   "utf8",
 );
@@ -156,4 +156,20 @@ test("Test Mode order creation rejects inactive accounts using the canonical ser
   assert.match(testOrderFunction, /"account_unavailable"/);
   assert.match(testOrderFunction, /code === "account_unavailable"[\s\S]*?\? 403/);
   assert.match(workspace, /code === "account_unavailable"[\s\S]*?temporarily unavailable for new checkout/);
+});
+
+
+test("checkout dismissal releases the UI without activating a plan", () => {
+  assert.match(workspace, /ondismiss:\s*\(\)\s*=>\s*\{[\s\S]*?setCheckoutBusy\(false\)[\s\S]*?No new plan was activated[\s\S]*?setScreen\("publish-plans"\)/);
+  assert.match(workspace, /payment\.failed[\s\S]*?setCheckoutBusy\(false\)[\s\S]*?Your existing website access is unchanged/);
+});
+
+test("captured checkout automatically retries provider-backed reconciliation before showing success", () => {
+  assert.match(workspace, /verify-site-test-payment/);
+  assert.match(workspace, /reconcile-site-test-payment-order/);
+  assert.match(workspace, /reconciled\?\.payment === "verified"[\s\S]*?reconciled\?\.published === true/);
+  assert.match(workspace, /Payment received — publication pending/);
+  assert.match(workspace, /Do not pay again/);
+  assert.match(fn, /payment: "captured_publication_pending"/);
+  assert.match(fn, /status: 202/);
 });
