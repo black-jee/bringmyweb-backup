@@ -15,7 +15,9 @@ test("every editor Publish callback is routed through the shared plan-selection 
   assert.match(handler, /setScreen\("publish-plans"\)/);
   assert.doesNotMatch(handler, /supabase\.rpc\("publish_site_version"/);
   assert.match(workspace, /if \(screen === "publish-plans" && activeDraft\)/);
-  assert.match(workspace, /disabled\s*>\{trialEntitlement\.status === "active"/);
+  assert.match(workspace, /onClick=\{\(\) => void startTrialActivation\(\)\}/);
+  assert.match(workspace, /trialEntitlement\.status !== "eligible"/);
+  assert.match(workspace, /!SITE_TRIAL_ACTIVATION_ENABLED/);
   assert.match(workspace, /create-site-test-payment-order/);
   assert.match(workspace, /verify-site-test-payment/);
   assert.match(workspace, /Pay securely in Test Mode/);
@@ -66,7 +68,10 @@ test("publish chooser displays server-verified trial eligibility states and rema
   assert.match(workspace, /Trial expired/);
   assert.match(workspace, /Trial unavailable/);
   assert.match(workspace, /disabled\s*>\{trialEntitlement\.status === "active"/);
-  assert.match(workspace, /Trial activation not enabled in Preview/);
+  assert.match(workspace, /Trial activation not released yet/);
+  assert.match(workspace, /site_publishing_entitlements_not_released/);
+  assert.match(workspace, /VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED/);
+  assert.match(workspace, /VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY/);
   assert.match(workspace, /Trial activation and paid checkout are not available in this Preview yet/);
 });
 
