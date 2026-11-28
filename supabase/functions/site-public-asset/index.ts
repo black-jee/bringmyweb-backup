@@ -2,13 +2,18 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { collectReferencedAssetIds } from "../_shared/site-public-assets.ts";
+import { budgetReservationStatus } from "../_shared/site-public-asset-budget.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ASSET_ID = /^ast_[A-Za-z0-9_-]{8,80}$/;
 const MAX_ASSET_BYTES = 3 * 1024 * 1024;
+const PROJECT_REQUEST_LIMIT_PER_MINUTE = 120;
+const GLOBAL_REQUEST_LIMIT_PER_MINUTE = 1200;
+const PROJECT_BYTE_LIMIT_PER_MINUTE = 60 * 1024 * 1024;
+const GLOBAL_BYTE_LIMIT_PER_MINUTE = 300 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
 
-function reply(status: number, body: string, contentType = "text/plain; charset=utf-8") {
+function reply(status: number, body: string, contentType = "text/plain; charset=utf-8", extraHeaders: Record<string, string> = {}) {
   return new Response(body, {
     status,
     headers: {
@@ -17,6 +22,7 @@ function reply(status: number, body: string, contentType = "text/plain; charset=
       "Pragma": "no-cache",
       "X-Content-Type-Options": "nosniff",
       "Cross-Origin-Resource-Policy": "cross-origin",
+      ...extraHeaders,
     },
   });
 }
@@ -35,11 +41,6 @@ Deno.serve(async (req: Request) => {
   }
   if (!UUID.test(projectId) || !ASSET_ID.test(assetId)) return reply(400, "invalid_asset_reference");
 
-  // HARD RELEASE GATE: public delivery stays disabled until request and byte
-  // reservations are integrated, runtime-tested, and the hosted Storage cap is
-  // verified for every writer. Do not remove this guard as a standalone change.
-  return reply(503, "asset_delivery_not_released");
-
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceRoleKey) return reply(503, "asset_delivery_not_configured");
@@ -48,13 +49,33 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // This RPC is part of the inert entitlement proposal. Until that SQL is
-  // validated and deployed, the endpoint fails closed.
+  const { data: deliveryEnabled, error: deliveryFlagError } = await admin.rpc(
+    "site_public_asset_delivery_is_enabled",
+  );
+  if (deliveryFlagError || deliveryEnabled !== true) {
+    return reply(503, "asset_delivery_not_released");
+  }
+
+  // The canonical public predicate is checked before the budget and all Storage work.
   const { data: entitled, error: entitlementError } = await admin.rpc(
     "site_project_has_public_entitlement",
     { p_project_id: projectId },
   );
   if (entitlementError || entitled !== true) return reply(404, "site_not_available");
+
+  // Reserve only after entitlement is confirmed, so arbitrary project IDs cannot
+  // consume the global budget. RPC errors fail closed; exhausted budgets return 429.
+  const { data: requestReserved, error: requestBudgetError } = await admin.rpc(
+    "reserve_site_public_asset_request_budget",
+    {
+      p_project_id: projectId,
+      p_project_request_limit: PROJECT_REQUEST_LIMIT_PER_MINUTE,
+      p_global_request_limit: GLOBAL_REQUEST_LIMIT_PER_MINUTE,
+    },
+  );
+  const requestBudgetStatus = budgetReservationStatus(requestReserved, requestBudgetError);
+  if (requestBudgetStatus === "unavailable") return reply(503, "asset_request_budget_unavailable");
+  if (requestBudgetStatus === "limited") return reply(429, "asset_request_budget_exceeded", undefined, { "Retry-After": "60" });
 
   const { data: project, error: projectError } = await admin
     .from("site_projects")
@@ -104,6 +125,21 @@ Deno.serve(async (req: Request) => {
   ) {
     return reply(404, "site_asset_not_available");
   }
+
+  // Reserve the full per-object maximum before download. This remains safe if
+  // a privileged writer changes metadata between .info() and .download().
+  const { data: bytesReserved, error: byteBudgetError } = await admin.rpc(
+    "reserve_site_public_asset_bytes",
+    {
+      p_project_id: projectId,
+      p_bytes: MAX_ASSET_BYTES,
+      p_project_byte_limit: PROJECT_BYTE_LIMIT_PER_MINUTE,
+      p_global_byte_limit: GLOBAL_BYTE_LIMIT_PER_MINUTE,
+    },
+  );
+  const byteBudgetStatus = budgetReservationStatus(bytesReserved, byteBudgetError);
+  if (byteBudgetStatus === "unavailable") return reply(503, "asset_byte_budget_unavailable");
+  if (byteBudgetStatus === "limited") return reply(429, "asset_byte_budget_exceeded", undefined, { "Retry-After": "60" });
 
   const { data: object, error: downloadError } = await admin.storage
     .from("site-studio-assets")
