@@ -78,10 +78,10 @@ test("paid reconciliation upgrades an existing trial without republishing or res
 });
 
 test("paid recovery remains possible after the trial expiry worker pauses the website", () => {
-  assert.match(expiredTrialRecoveryMigration, /billing_status in \\('trialing','paused'\\)/i);
+  assert.match(expiredTrialRecoveryMigration, /billing_status in \('trialing','paused'\)/i);
   assert.match(expiredTrialRecoveryMigration, /billing_status <> 'paused'/i);
-  assert.match(expiredTrialRecoveryMigration, /trial_ends_at <= statement_timestamp\\(\\)/i);
-  assert.match(expiredTrialRecoveryMigration, /updated_at=statement_timestamp\\(\\)/i);
+  assert.match(expiredTrialRecoveryMigration, /trial_ends_at <= statement_timestamp\(\)/i);
+  assert.match(expiredTrialRecoveryMigration, /updated_at=statement_timestamp\(\)/i);
 });
 
 test("owners can reconcile only their own existing Test Mode orders from transaction history", () => {
