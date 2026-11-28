@@ -148,7 +148,6 @@ This is a real blocker, not a reason to bypass authorization.
 - A public Storage URL cannot bypass expiry after private asset delivery is activated.
 - Expiry worker is bounded, idempotent, and does not delete content.
 - No live Razorpay mode, Production database, Production domain, or existing billing record is changed.
-
 ## 8. Session status / next developer action
 
 **User approval:** On 2026-11-29, user explicitly approved continuing the reviewed migration work on **Testing001 only**. This does not authorize Production changes, real payments, PR merge, or unreviewed destructive changes.
@@ -297,8 +296,7 @@ The trial trigger was adapted before application: normal authenticated publicati
 ## 9. Useful URLs
 
 - Repository: https://github.com/black-jee/bringmyweb-backup
-- PR #2 (keep draft): https://github.com/black-jee/bringmyweb-backup/pull/2
-- Preview: https://bringmyweb-backup-git-fix-razorpay-testing001-f8a5f3-black-jee.vercel.app
+- PR #2 (keep draft): https://github.com/black-jee/bringmyweb-backup/pull/2- Preview: https://bringmyweb-backup-git-fix-razorpay-testing001-f8a5f3-black-jee.vercel.app
 - Supabase project: https://supabase.com/dashboard/project/vctyqqzedytovfsayqae
 
 
@@ -342,3 +340,67 @@ The trial trigger was adapted before application: normal authenticated publicati
 **Safety**
 - No Production Vercel deployment, Production environment-variable change, Primary Supabase project, live payment, customer billing row, or existing publication row was changed during this audit.
 - PR #2 remains draft/open/unmerged.
+
+## 19. Production publishing activation — user-approved direction (2026-11-29)
+
+**This section supersedes the earlier Preview-only / Production-not-authorized instructions in Sections 2, 8, 17, and 18.** The user explicitly clarified that this is a test system and directed us to stop spending time on Preview-versus-Production isolation, use the Vercel Production deployment, and make the publishing flow work. The active app continues to use the already-configured Testing001 Supabase project `vctyqqzedytovfsayqae`; the Primary Supabase project was not changed. Razorpay remains Test Mode only.
+
+### Production deployment
+- Vercel Production deployment: `dpl_GaxTBbkC1mV5h3b3KbcWiD4HHVxw`.
+- Status: **READY**.
+- Commit: `9c2badc10a7b59da3b1786a57223621a47adb14f`.
+- Production aliases include:
+  - https://bringmyweb-backup.vercel.app
+  - https://bringmyweb-backup-black-jee.vercel.app
+- Production root returned HTTP 200. A known published-site path also returned the Vite HTML shell with HTTP 200. These fetches do not execute client JavaScript and are not proof of a full browser-rendered website.
+- Vercel project SSO protection was disabled because the project had `all_except_custom_domains` protection and no custom domains; public customer websites on the Vercel aliases must be reachable without a Vercel team login.
+- Runtime error scan for the deployment's initial window: no runtime errors found; no error/fatal runtime log entries returned.
+
+### Production-only frontend environment flags enabled
+All five were created for the Vercel **Production** target before the deployment:
+- `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY=true`
+- `VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY=true`
+- `VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED=true`
+- `VITE_SITE_TRIAL_ACTIVATION_ENABLED=true`
+- `VITE_SITE_TEST_PAYMENT_LANE_ENABLED=true`
+
+The Preview branch-scoped variables remain separate and unchanged. The Production bundle now uses the entitlement-aware public resolver and the private-first asset delivery path. The existing Preview-named resolver/release gate is being reused as the single shared publishing lane; this is not a separate database or a separate Preview-only product.
+
+### Testing001 database activation
+- `private.site_billing_enforcement_settings` now has:
+  - `private_asset_delivery_enabled=true`
+  - `preview_publishing_enabled=true` (reused as the shared publishing activation switch)
+  - `public_enforcement_enabled=false` (the legacy resolver's global switch remains off; the deployed Production frontend calls the entitlement-aware resolver instead).
+- Live checks returned `site_preview_publishing_release_ready()=true` and `site_public_asset_delivery_is_enabled()=true`.
+- Existing `site-studio-assets` bucket remains public and unchanged; new uploads use `site-studio-assets-private` (private, 3 MiB, JPEG/PNG/WebP/AVIF). The Edge proxy reads private assets first and falls back to legacy public assets for existing objects.
+- The `site-public-asset` Edge Function is ACTIVE v2 with `verify_jwt=false`; its code checks current entitlement, request/byte budgets, referenced asset IDs, and object metadata before serving.
+- A live SQL check confirmed the entitlement-aware resolver returns an existing `legacy_review` published site. The public HTTP fetch returned the SPA shell only; an actual image response through the Edge proxy and a browser-rendered owner preview remain unverified.
+- Expiry cron job `select public.expire_site_publication_entitlements();` is scheduled every minute. The public resolver independently checks entitlement timestamps, so expiry does not depend solely on the worker.
+
+### Verified plan policy
+The shared plan source currently defines:
+- Trial: ₹0, 24 hours, no payment method, once per account, one website.
+- 1 month: ₹300, 30 days.
+- 3 months: ₹700, 90 days.
+- 6 months: ₹1,200, 180 days.
+- Paid plans are one-time, manual renewal, no auto-renewal.
+- Trial and paid frontend flags are now enabled in Production. A complete real-browser user activation has not yet been demonstrated in this session.
+
+### Existing Test Mode order reconciliation — still outstanding
+- Current Test Mode ledger: **2 `created` orders and 1 `paid` order**.
+- The paid order is a previously verified ₹700 / 90-day Test Mode order with stored provider order/payment references and a successful verification timestamp. Its project is still draft and has no publication or billing entitlement row.
+- The paid-order repair guard in `public.complete_site_test_payment_order` was updated by the Testing001 migration `site_test_payment_verified_paid_order_repair` so a verified paid order can be repaired without requiring a pre-existing billing row; the entitlement period is anchored to the original paid timestamp and an already-expired order is rejected.
+- A direct SQL attempt to run the finalizer was rejected by the publication trigger because the trigger requires the trusted service-role JWT claim. Do not bypass that trigger or claim the order is repaired.
+- The deployed `reconcile-site-test-payment-order` Edge Function is ACTIVE v7 and independently re-fetches the Razorpay Test Mode order and captured payment. It requires server-side service-role and reconciliation-token credentials; those credentials are not available through this connector, so the recovery endpoint has not yet been invoked.
+- Preserve the paid order. Do not charge again or create a substitute payment to hide this unresolved reconciliation.
+
+### Remaining acceptance work
+1. Perform a real browser sign-in and verify the Publish modal displays the four options and the trial/paid buttons work.
+2. Complete one eligible account's 24-hour trial activation and confirm its public URL renders; confirm a second website on that account cannot claim another trial.
+3. Complete one fresh Razorpay **Test Mode** payment for each paid plan as needed; confirm captured payment publishes the selected site and exact server-derived duration. Never use Live mode.
+4. Invoke the authorized server-side reconciliation path for the already-paid ₹700 Test Mode order; do not create a second charge.
+5. Test an actual image response through `site-public-asset`, both a legacy public-bucket asset and a new private-bucket asset, and confirm expiry blocks public access while content remains saved.
+6. Recheck Production runtime logs and all 19 legacy published sites after browser tests.
+7. Keep PR #2 open, draft, and unmerged.
+
+**Current truth:** Production deployment is READY and the database/frontend publishing gates are enabled. The Publish system is activated for Production, but full browser-level trial, fresh-payment, and asset-delivery acceptance is still outstanding. The existing verified paid order is preserved but not yet repaired.
