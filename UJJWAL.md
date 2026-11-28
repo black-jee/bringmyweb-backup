@@ -445,3 +445,39 @@ The shared plan source currently defines:
 4. Correct the account-trial reconciliation path with tests for a fresh account, an inert `legacy_review` placeholder, a real prior trial, a real paid account, and a second project on the same account.
 5. Verify successful trial activation publishes immediately for exactly 24 hours and a second site is denied.
 6. Keep PR #2 open, draft, and unmerged.
+
+
+## 21. Trial eligibility repair and publishing CORS source-of-truth (2026-11-29)
+
+**User authorization**
+- User explicitly authorized deletion, builds, and improvements needed to make the system work.
+- Continue using the BringMyWeb Backup Vercel project and Testing001 Supabase project. Razorpay stays Test Mode. PR #2 stays draft/open/unmerged.
+
+**Trial account reconciliation completed**
+- Account's selected draft project: `5cf123e9-19c4-4991-b624-679f3b433f44` (My Solstice Roastery & Bakehouse).
+- Confirmed the only billing row was `legacy_review`, with null first-published/trial timestamps, null last-payment timestamp, no Razorpay order/payment/subscription IDs, and no billing period.
+- Confirmed there were no `private.site_test_payment_orders` or `private.site_billing_agreements` for that project.
+- Confirmed the project remained `draft` and its publication pointer was explicitly `is_published=false`.
+- Deleted only that inert `legacy_review` billing placeholder and the stale unpublished publication pointer. Kept the project, draft, document, versions, assets, and slug. No payment or paid entitlement was deleted.
+- Owner-scoped `get_my_site_publishing_entitlement(project)` now returns `eligible / trial`.
+- Ran the real `publish_site_version(draft_id, expected_revision)` operation in a transaction with the owner's authenticated JWT claims; it returned the expected project, slug, and publication timestamp. The transaction was deliberately rolled back, so no trial was consumed and no website was made public during the test.
+- Final browser click is still required to consume the trial intentionally; expected behavior is immediate publish and exactly 24 hours from claim.
+
+**CORS source-of-truth fixed**
+- Deployed Edge Functions `create-site-test-payment-order` and `verify-site-test-payment` are ACTIVE v11, `verify_jwt=true`, with exact stable Production aliases added to the CORS allowlist.
+- Brought the repository shared helper into sync in commits:
+  - `0741343795ce60a96c10fb5ee33a6846d1a5211d` (initial helper update)
+  - `20e790452dd809b9eabee47c350e5bf1fe56c86e` (corrected regex escaping; final helper source)
+- Updated `tests/site-studio/publishing-cors.test.js` to cover both stable Production aliases, retained origins, deployment preview hosts, and rejection of unrelated origins. Commit `3d880304be9a080746d5777f06aed8062422e605`.
+- Earlier 403 logs are from Edge Function v10 and earlier. The currently deployed version is v11. A new browser OPTIONS request has not yet been observed after v11; do not claim live CORS acceptance until it is.
+- Preview deployment `dpl_Ek6G5zEHxGgv3thM9hxX1u3iesR1` reached **READY** on commit `8f2b09478ad38b739982f4d232b2711acf482524`, alias `https://bringmyweb-backup-git-fix-razorpay-testing001-f8a5f3-black-jee.vercel.app`.
+- Branch-scoped Preview variables are set: private asset delivery, public entitlement enforcement, trial activation, and Test Mode payment lane all `true`.
+- Preview deployment predates the repository CORS source-of-truth commits above; create a fresh deployment after this documentation update to include the corrected source.
+
+**Next acceptance steps**
+1. Create fresh Preview and Production deployments from the latest branch commit, using the branch's scoped Preview flags and existing Production flags.
+2. Confirm the current browser session sees `eligible`, and that the trial button is enabled. User should intentionally click once to consume the 24-hour trial; do not silently claim it.
+3. Confirm the resulting publication is publicly accessible and expires exactly 24 hours after claim; expiry should make it private without deleting content/assets.
+4. Re-test checkout from the fresh deployment. Confirm OPTIONS succeeds and the authenticated POST creates a Razorpay Test Mode order; no live-mode keys or charges.
+5. Verify paid Test Mode checkout, provider verification, and publication end-to-end. Do not create a second charge to conceal the existing paid order needing reconciliation.
+6. Run the CORS contract tests and review the resulting CI run once; avoid unnecessary reruns.
