@@ -534,3 +534,13 @@ The shared plan source currently defines:
 4. Invoke the deployed reconciliation Edge Function through its authorized server-side path, supplying only the internal order UUID. It must independently re-fetch Razorpay Test Mode order and captured payment before finalizing.
 5. Verify one active ₹700 / 90-day billing row with `razorpay_order_id=order_U5Y6Q6Zf5RLXDw`, `razorpay_payment_id=pay_U5Y6XVd6zOJ2iV`, period start anchored to the original paid timestamp, period end exactly 90 days later, original publication preserved, and order still paid/verified. Confirm duplicate invocation is a no-op.
 6. Do not create another payment. Keep PR #2 draft/open/unmerged.
+
+
+### Correction to section 23 — billing row is a live trial, not absent
+A follow-up direct query of `public.site_billing_accounts` found one row for the paid order's project:
+- `billing_status=trialing`
+- `amount_minor=30000` (₹300 trial metadata), `billing_plan_id=null`
+- No Razorpay order/payment IDs; no paid billing-period start/end; no last-payment timestamp.
+- `first_published_at=2026-11-28 20:33:28.977544+00` UTC and `trial_ends_at=2026-11-29 20:33:28.977544+00` UTC.
+
+Therefore the precise defect is: the verified ₹700 order has not replaced/reconciled the project's trial-only billing row with its paid 90-day entitlement. The finalizer's current early return on an already-published project bypasses both this trial-row reconciliation and paid entitlement creation. Its existing paid-repair guard would also reject a mismatched trial row unless the migration explicitly and narrowly allows replacement of a trial-only row with no provider payment references, while preserving the historical trial timestamps and anchoring the paid period to the original `paid_at`. Never overwrite any row that already contains a different provider payment/order reference or a different paid entitlement.
