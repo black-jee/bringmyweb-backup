@@ -46,3 +46,22 @@ test("private asset resolvers fail closed on signing errors", async () => {
   const publicClient = {};
   await assert.rejects(resolvePublicSiteAssetUrls(publicClient, document, projectId, { privateAssetDelivery: true }), /Public asset delivery URL is not configured/);
 });
+
+test("owner private previews fall back to the legacy public bucket only for pre-existing draft assets", async () => {
+  const requestedBuckets = [];
+  const client = { storage: { from: (bucket) => {
+    requestedBuckets.push(bucket);
+    if (bucket === "site-studio-assets-private") {
+      return { createSignedUrls: async (paths) => ({
+        data: [{ path: paths[0], signedUrl: null, error: { message: "Object not found" } }],
+        error: null
+      }) };
+    }
+    return { getPublicUrl: (path) => ({ data: { publicUrl: "https://legacy.test/" + path } }) };
+  } } };
+  assert.deepEqual(await resolveOwnerSiteAssetUrls(client, document, projectId, {
+    privateAssetDelivery: true,
+    bucketName: "site-studio-assets-private"
+  }), { [assetId]: "https://legacy.test/" + projectId + "/" + assetId });
+  assert.deepEqual(requestedBuckets, ["site-studio-assets-private", "site-studio-assets"]);
+});

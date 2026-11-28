@@ -25,6 +25,13 @@ export async function resolveOwnerSiteAssetUrls(client, document, projectId, opt
     if (typeof item.path !== "string" || typeof item.signedUrl !== "string" || item.error) continue;
     result[item.path.split("/").at(-1)] = item.signedUrl;
   }
+  // Existing drafts may still reference assets uploaded before the Preview-only
+  // private bucket existed. Sign new private objects first, then use the legacy
+  // public URL only for IDs absent from that private bucket.
+  const legacyIds = assetIds.filter((assetId) => !result[assetId]);
+  if (legacyIds.length > 0 && bucketName === "site-studio-assets-private") {
+    Object.assign(result, publicUrls(client, projectId, legacyIds, "site-studio-assets"));
+  }
   if (Object.keys(result).length !== assetIds.length) {
     throw new Error("One or more private website images could not be prepared.");
   }
