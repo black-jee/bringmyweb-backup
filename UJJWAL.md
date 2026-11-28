@@ -679,3 +679,35 @@ Therefore the precise defect is: the verified ₹700 order has not replaced/reco
 - No order/payment rows were deleted, cancelled, or recreated. No Razorpay API writes were made. No new charge occurred.
 - A true plan switch while a Razorpay order is still open is intentionally not enabled: Razorpay's documented Orders API does not support cancelling an order or changing its amount. The safe paths are to resume the existing same-plan order or verify/reconcile its state. Revisit only with a provider-supported cancellation/expiry mechanism or an explicit late-payment/refund policy.
 - PR #2 remains draft/open/unmerged.
+
+
+## 29. Plan-switch UX shipped to Production (2026-11-29)
+
+### Exact live order inventory behind the ₹300 / ₹1,200 warning
+A read-only Testing001 query confirmed three still-open Test Mode orders; no rows were changed:
+- **My DIMW Universal Business** — slug `my-dimw-universal-business-6ba7fccd`: existing ₹300 / 30-day `publish_1_month` order, provider order `order_U5Xw4JjRWGcgzv`, ledger state `created`.
+- **My DIMW Universal Business** — slug `my-dimw-universal-business-8ef8f68b`: existing ₹1,200 / 180-day `publish_6_months` order, provider order `order_U5XHcaJKjSik79`, ledger state `created`.
+- **My Solstice Roastery & Bakehouse** — slug `my-solstice-roastery-bakehouse-a8644489`: existing ₹700 / 90-day `publish_3_months` order, provider order `order_U5jGB5B9ULKRKk`, ledger state `created`.
+The two DIMW records are separate project/site IDs with the same display name. Therefore each one has an order for a different plan; selecting the other plan on that same copy triggers the guard.
+
+### Why the plan lock stays
+- `create_site_test_payment_order` deliberately reuses the active order only when the selected plan matches; otherwise it raises `test_payment_order_plan_change_blocked`.
+- Do not silently create a second provider order for the same site. Razorpay order amounts are immutable; its documented Orders API PATCH operation permits notes only, not amount/status changes. There is no supported order-cancel operation in the current integration. Until a provider-supported cancellation/expiry or a defined late-payment/refund policy exists, keep this financial-safety lock.
+- The supported action is to continue the existing same-plan order. For uncertain/requesting orders, use provider reconciliation; never create a replacement order or delete the original ledger record.
+
+### UI repair
+- Source changes:
+  - `47a65dfa2336999f9b7a71195c8acb41c1081937`: load owner-scoped Test Mode transaction history when a plan switch is blocked; show the exact existing amount/plan/state; offer **Continue existing ₹X order** for pending/created orders; route uncertain states to transaction reconciliation.
+  - `ff5ce857a8fda993382915c022a28cb48ad9833f`: show duration from the trusted plan catalog, not an absent transaction-history field.
+  - `7888861539ab884d28a0256d8ffcd1878a4984be`: add regression contract test for safe existing-order resume.
+- Corrected the plan page Test Mode banner so it no longer says checkout is Preview-only; Live Mode remains disabled.
+- New regression test passed: `an unpaid order under another plan is explained and safely resumed instead of duplicated`.
+
+### Deployment and checks
+- Preview deployment `dpl_FTg2F58L9GEZf9p5QecmKMKnwa3f`: READY on commit `7888861539ab884d28a0256d8ffcd1878a4984be`; Vercel combined status success; preview homepage HTTP 200.
+- Production deployment `dpl_GVLh4QZTQE5AbpfycfDBnZcK3hkc`: READY on the same commit; aliases include `https://bringmyweb-backup.vercel.app`; production homepage HTTP 200.
+- Production build completed in 46s; prebuild chain ran release checks, Edge Function runtime/type checks, SQL/PGlite suites and Site Studio tests. The new plan-lock regression test passed. One stdout test-success line was tagged as error-level by the log wrapper despite its leading checkmark; no build failure occurred.
+- Production runtime error scan for the selected one-hour window: no runtime errors found.
+- No new provider order/payment was created; no existing order was deleted, cancelled, or rewritten; no database migration was needed for this UI repair.
+- PR #2 remains open/draft/unmerged.
+- Still requires the signed-in owner to exercise **Continue existing ₹X order** in the live UI; browser-level checkout and provider reconciliation are not claimed complete.
