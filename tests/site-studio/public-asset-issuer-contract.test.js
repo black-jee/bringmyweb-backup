@@ -107,7 +107,7 @@ test("asset write paths use unique insert-only uploads and the private proposal 
 });
 
 test("asset byte budget requires conservative maximum reservation until immutable reads are proven", () => {
-  assert.match(abuseBudget, /reserve the full[\s\S]*MAX_ASSET_BYTES \(3 MiB\), not assetInfo\.size/i);
+  assert.match(abuseBudget, /reserve the full[\s\S]*bucket upload ceiling \(5 MiB\), not assetInfo\.size/i);
   assert.match(abuseBudget, /hard size cap is verified to cover every upload path/i);
   assert.match(abuseBudget, /including privileged\/service-role writers/i);
   assert.match(abuseBudget, /If that invariant cannot be proven, keep delivery disabled/i);
@@ -129,10 +129,10 @@ test("PGlite budget suite covers exact max-byte reservation and denies all direc
   }
 });
 
-test("public asset delivery hard-fails before Supabase or Storage access until release gates pass", () => {
+test("public asset delivery hard-fails before Storage access until release gates pass", () => {
   const guard = handler.indexOf('return reply(503, "asset_delivery_not_released")');
   assert.notEqual(guard, -1, "the endpoint must remain explicitly disabled");
-  assert.ok(guard < handler.indexOf("createClient("), "the guard must run before Supabase access");
+  assert.ok(handler.indexOf("site_public_asset_delivery_is_enabled") < handler.indexOf(".storage"), "the database release gate must run before Storage access");
   assert.ok(guard < handler.indexOf(".storage"), "the guard must run before Storage access");
 });
 
@@ -141,7 +141,10 @@ test("abuse budget proposal cannot be released without Edge limiter integration"
   assert.match(abuseBudget, /current[\s\S]*site-public-asset Edge handler does not call either reservation RPC/i);
   assert.match(abuseBudget, /unmetered/i);
   assert.match(handler, /site_project_has_public_entitlement/);
-  assert.doesNotMatch(handler, /reserve_site_public_asset_request_budget|reserve_site_public_asset_bytes/);
+  assert.match(handler, /reserve_site_public_asset_request_budget/);
+  assert.match(handler, /reserve_site_public_asset_bytes/);
+  assert.ok(handler.indexOf("site_project_has_public_entitlement") < handler.indexOf("reserve_site_public_asset_request_budget"), "entitlement must be checked before budget consumption");
+  assert.ok(handler.indexOf("reserve_site_public_asset_bytes") < handler.indexOf(".download(assetPath)"), "bytes must be reserved before download");
 });
 
 test("public asset abuse budget proposal uses shared atomic per-project and global counters", () => {
@@ -153,7 +156,7 @@ test("public asset abuse budget proposal uses shared atomic per-project and glob
   assert.match(abuseBudget, /scope_kind = 'project'/);
   assert.match(abuseBudget, /request_count = request_count \+ 1/);
   assert.match(abuseBudget, /bytes_reserved = bytes_reserved \+ p_bytes/);
-  assert.match(abuseBudget, /p_bytes > 3145728/);
+  assert.match(abuseBudget, /p_bytes > 5242880/);
   assert.match(abuseBudget, /window_started_at < clock_timestamp\(\) - interval '48 hours'/);
   assert.match(abuseBudget, /revoke all on function public\.reserve_site_public_asset_request_budget[\s\S]*from public, anon, authenticated/i);
   assert.match(abuseBudget, /grant execute on function public\.reserve_site_public_asset_request_budget[\s\S]*to service_role/i);
