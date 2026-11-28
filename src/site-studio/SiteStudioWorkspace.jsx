@@ -179,8 +179,8 @@ function SiteStudioPublicPage({ slug }) {
     setError("");
     setExpired(false);
     const loadPublicSite = async () => {
-      // This narrow status RPC is part of the unapplied entitlement proposal.
-      // If it is not installed yet, retain the existing generic unavailable flow.
+      // The public-safe hint returns "expired" only when entitlement enforcement
+      // is enabled. Otherwise the normal published-site lookup remains authoritative.
       const availability = await supabase.rpc("get_public_site_availability", { p_slug: slug }).catch(() => ({ data: null, error: true }));
       if (!active) return;
       if (!availability.error && availability.data === "expired") {
@@ -1056,9 +1056,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     }
   };
 
-  // Every editor routes Publish through this plan-selection gate. The actual
-  // server publication RPC is intentionally not called until entitlement
-  // activation and paid-payment verification are released for this Preview.
+  // Every editor routes Publish through this plan-selection gate. A free-trial
+  // claim publishes through the owner-bound RPC; paid plans publish only after
+  // the server verifies a captured Razorpay Test Mode payment.
   const publish = async (savedDraft) => {
     if (!activeDraft) return;
     const draftToPublish = savedDraft?.draftId ? { ...activeDraft, ...savedDraft } : activeDraft;
