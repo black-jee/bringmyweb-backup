@@ -632,3 +632,16 @@ Therefore the precise defect is: the verified ₹700 order has not replaced/reco
 - Latest source commit at this checkpoint: `062b0da26282823fd69022e29f873546da953f79`.
 - Vercel build for that commit is running the full `prebuild` chain: release contracts, Deno runtime tests, Edge Function type checks, PGlite SQL suites and all Site Studio Node tests. Do not claim green until the actual build result is READY and its logs show all suites passed.
 - Do not declare publishing fully complete until the new UI is deployed, the owner reconciliation action repairs the existing paid order, the 24-hour expiry path is browser-verified, and public-site/assets behavior is checked end-to-end.
+
+
+## 26. Public enforcement migration + latest build checkpoint (2026-11-29)
+
+- Added source migration `20261129160000_enable_site_public_entitlement_enforcement.sql` and applied it to Testing001. Migration ledger version: `20261128205310`.
+- This migration refuses to enable the switch unless both the publishing release gate and private asset-delivery gate are ready, then enables public entitlement checks and verifies that **zero currently published sites would be hidden**.
+- Live post-migration verification: `public_enforcement_enabled=true`, 20 published sites, 20 entitled/public, 0 blocked.
+- The 19 `legacy_review` websites remain explicitly grandfathered by the existing entitlement predicate; the current trial site remains available only until its exact 24-hour expiry. The public asset proxy also uses the preview entitlement predicate and remains compatible with legacy asset objects.
+- Updated the customer-facing Test Mode text: removed outdated "isolated Preview fixture" wording and clarified that this workspace uses Razorpay Test Mode in all environments, with Live payments disabled.
+- Latest preview deployment: `dpl_DFqJsrgJh9TwibVP6DafijedwJHH`, READY, commit `ba090ebc0d5814f74a1b36bb13e840e75e3d8b8d`; GitHub combined Vercel status is success.
+- The current branch PR #2 is still open, draft, and unmerged.
+- The new owner **Reconcile existing order** action is included in the ready Preview build. The canonical Production URL has not yet been updated to this code at this checkpoint; deploy/promote the final branch tip to Production only after the docs commit and then verify the canonical domain.
+- Existing paid ₹700 order remains `paid/verified` in the ledger but not yet provider-reconciled into a paid billing entitlement. The authenticated owner reconciliation button is now available in the new build; no further payment is required. The exact provider fetch and finalizer invocation remain the last payment-specific browser acceptance step.
