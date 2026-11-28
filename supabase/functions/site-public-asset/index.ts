@@ -1,4 +1,3 @@
-// @ts-nocheck -- the handler is intentionally hard-disabled below until the public asset release gate is approved.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { collectReferencedAssetIds } from "../_shared/site-public-assets.ts";
