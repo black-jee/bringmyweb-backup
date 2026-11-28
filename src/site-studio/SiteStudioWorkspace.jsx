@@ -1342,7 +1342,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       </div>
       {error && <div className="studio-alert" role="alert">{error}</div>}
       <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>View Test Mode transaction details</button>
-      <p className="studio-billing-footnote">Test Mode payments activate publishing only after the server confirms a captured payment. Live Mode is not available in Preview.</p>
+      <p className="studio-billing-footnote">This workspace is configured for Razorpay Test Mode. Live payments are disabled; publishing activates only after the server confirms a captured payment.</p>
     </section>
   </StudioRefreshShell>;
 
@@ -1375,7 +1375,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             </dl>
           </article>;
         })}
-      </div> : <div className="studio-billing-notice"><strong>No Test Mode transactions yet</strong><span>Once the isolated Test Mode lane is configured and enabled for this unpublished fixture, orders and provider events will appear here.</span></div>}
+      </div> : <div className="studio-billing-notice"><strong>No Test Mode transactions yet</strong><span>When you place a Test Mode order, its provider status and reconciliation history will appear here.</span></div>}
       <button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()} disabled={testPaymentLoading}>Refresh transaction details</button>
     </section>
   </StudioRefreshShell>;
