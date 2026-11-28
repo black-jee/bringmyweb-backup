@@ -300,3 +300,45 @@ The trial trigger was adapted before application: normal authenticated publicati
 - PR #2 (keep draft): https://github.com/black-jee/bringmyweb-backup/pull/2
 - Preview: https://bringmyweb-backup-git-fix-razorpay-testing001-f8a5f3-black-jee.vercel.app
 - Supabase project: https://supabase.com/dashboard/project/vctyqqzedytovfsayqae
+
+
+## 18. Live activation isolation and payment reconciliation audit (2026-11-29)
+
+**Latest branch/deployment recheck**
+- Branch: `fix/razorpay-testing001-preview-cors`.
+- Latest branch commit observed: `88afe379955ce18ebe25c0a49a639fdb51424e30` (documentation-only).
+- Latest Preview deployment: `dpl_HLT9uTec8UM11X9M3DmwxHDDjEAR`, **READY**, alias `https://bringmyweb-backup-git-fix-razorpaytesting001-f8a5f3-black-jee.vercel.app`.
+- Preview root returned HTTP 200 and the Vite HTML shell. This is not a browser-JavaScript or asset-proxy smoke test.
+- Edge Function `site-public-asset` is ACTIVE v2 with `verify_jwt=false`. Direct HTTP asset delivery was not verifiable through the available fetch path; do not claim image proxy success yet.
+
+**Current Testing001 database recheck**
+- `public_enforcement_enabled=false`
+- `private_asset_delivery_enabled=true`
+- `preview_publishing_enabled=false`
+- Test payment lane setting `enabled=true` (database setting only; frontend checkout remains gated).
+- 19 published projects; 22 `legacy_review` billing rows; 9 `paused` billing rows; 0 account trial claims.
+- Current Test Mode ledger contains **2 `created` orders and 1 `paid` order**. The paid row is a verified ₹700 / 90-day order, but its project remains `draft`, has no publication row, and has no matching billing entitlement row. This is a real reconciliation blocker. Preserve it; do not delete it, create another payment, or report the paid publishing flow as passed.
+- Existing legacy Storage bucket still has four objects; the private Preview bucket has not yet been proven through an actual browser upload/render test.
+- These counts supersede older handover statements that said zero test orders. Do not assume the test ledger is empty.
+
+**Confirmed Production/Preview publication collision**
+- The Production public app still calls `public.get_published_site`.
+- Its current helper `public.site_project_has_public_entitlement` returns `true` early while `public_enforcement_enabled=false`, after checking the ordinary `site_publications` row and project/version ownership.
+- The Preview trial UI currently calls `public.publish_site_version`, which writes to the shared `public.site_publications` table. The Test Mode paid finalizer `public.complete_site_test_payment_order` also writes to that same table.
+- Therefore enabling the Preview gate and UI flags now would allow newly Preview-published rows to be resolved by the Production app's legacy resolver. The Preview-specific `get_preview_published_site` does not prevent this cross-environment visibility.
+- Do **not** turn on `preview_publishing_enabled`, `VITE_SITE_TRIAL_ACTIVATION_ENABLED`, or `VITE_SITE_TEST_PAYMENT_LANE_ENABLED` until this is fixed.
+
+**Required next implementation — keep Production resolver unchanged**
+1. Add a Preview-only publication record/table in the private schema, keyed by project and owner and bound to a specific immutable site version. Do not insert Preview trial/paid publication rows into shared `public.site_publications`.
+2. Add an owner-authenticated Preview trial publication RPC that validates draft revision, claims the single account trial, creates the immutable 24-hour billing entitlement, and writes only the Preview publication record atomically.
+3. Change the Test Mode paid finalizer to write only the Preview publication record after the existing Edge Function independently re-fetches and verifies the captured Test Mode payment. Keep webhook/finalizer idempotency.
+4. Change the Preview public resolver and Preview entitlement predicate to read the Preview publication record. Keep the Production `get_published_site` path and its shared publication table unchanged.
+5. Update expiry processing so a Preview expiry disables only the Preview publication record while preserving the project, draft, versions, editor access, and assets. Public access must fail closed even if the expiry worker is delayed.
+6. Ensure Preview asset proxy checks the Preview publication record plus current entitlement; direct Storage URLs must not bypass expiry.
+7. Add SQL/PGlite tests proving: Preview publication never creates a shared `site_publications` row; Production resolver cannot see a Preview-only publication; Preview resolver can; exact 24-hour expiry blocks Preview resolver; content/assets remain; paid Test Mode finalization is idempotent.
+8. Reconcile the existing verified ₹700 / 90-day paid Test Mode order only after the new Preview-only finalizer is deployed and the reconciliation Edge Function revalidates provider payment. Never charge again for that order.
+9. Only after browser asset delivery and all acceptance tests pass, enable the Preview database switch and Preview-only Vercel flags.
+
+**Safety**
+- No Production Vercel deployment, Production environment-variable change, Primary Supabase project, live payment, customer billing row, or existing publication row was changed during this audit.
+- PR #2 remains draft/open/unmerged.
