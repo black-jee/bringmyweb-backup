@@ -10,6 +10,10 @@ const activeAccountMigration = await readFile(
   new URL("../../supabase/migrations/20261128201500_site_test_payment_active_account_guard.sql", import.meta.url),
   "utf8",
 );
+const verifiedPaidRepairMigration = await readFile(
+  new URL("../../supabase/migrations/20261128201505_site_test_payment_verified_paid_order_repair.sql", import.meta.url),
+  "utf8",
+);
 const paidTrialRecoveryMigration = await readFile(
   new URL("../../supabase/migrations/20261129130000_repair_paid_trial_publication_finalization.sql", import.meta.url),
   "utf8",
@@ -72,7 +76,7 @@ test("paid reconciliation upgrades an existing trial without republishing or res
   assert.match(paidTrialRecoveryMigration, /if not v_already_published then[\s\S]*?insert into public\.site_publications/i);
   assert.match(paidTrialRecoveryMigration, /coalesce\(v_published_at, v_now\)/i);
   assert.match(paidTrialRecoveryMigration, /v_now \+ make_interval\(days => v_order\.duration_days\)/i);
-  assert.match(paidTrialRecoveryMigration, /test_payment_payment_id_collision/i);
+  assert.match(verifiedPaidRepairMigration, /test_payment_payment_id_collision/i);
   assert.match(paidTrialRecoveryMigration, /execute v_definition/i);
 });
 
