@@ -531,6 +531,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [testPaymentTransactions, setTestPaymentTransactions] = useState([]);
   const [testPaymentLoading, setTestPaymentLoading] = useState(false);
   const [testPaymentError, setTestPaymentError] = useState("");
+  const [reconcilingTransactionId, setReconcilingTransactionId] = useState("");
   const [siteDraftIndex, setSiteDraftIndex] = useState({});
   const thumbnailPreviewCacheRef = React.useRef(new Map());
   const [enquiryCounts, setEnquiryCounts] = useState({});
@@ -692,6 +693,35 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       setTestPaymentLoading(false);
     }
   }, [activeDraft?.projectId]);
+
+  const reconcileTestPaymentTransaction = useCallback(async (transactionId) => {
+    if (!transactionId || reconcilingTransactionId) return;
+    setReconcilingTransactionId(transactionId);
+    setTestPaymentError("");
+    try {
+      const { data, error: requestError } = await supabase.functions.invoke("reconcile-site-test-payment-order", {
+        body: { orderId: transactionId },
+      });
+      if (requestError) throw requestError;
+      if (data?.payment === "verified" && data?.published === true) {
+        setNotice(data.duplicate
+          ? "This payment was already reconciled. Your existing publication and paid access are confirmed."
+          : "Payment verified with Razorpay Test Mode. Your saved website's paid publishing access is now repaired.");
+      } else if (data?.payment === "not_paid") {
+        setNotice("Razorpay confirms this order is not paid. No publishing access was granted and no new payment was created.");
+      } else if (data?.payment === "manual_review") {
+        throw new Error("The provider returned conflicting payment records. This order is preserved for manual review; do not pay again.");
+      } else {
+        setNotice("The provider order was checked, but captured payment confirmation is still pending. No new payment was created.");
+      }
+      await loadTestPaymentTransactions();
+      await loadSites();
+    } catch (reason) {
+      setTestPaymentError(reason?.message || "Payment reconciliation could not be completed. The existing order is preserved; do not create another payment.");
+    } finally {
+      setReconcilingTransactionId("");
+    }
+  }, [loadTestPaymentTransactions, loadSites, reconcilingTransactionId]);
 
   useEffect(() => {
     if (screen === "test-payments") void loadTestPaymentTransactions();
@@ -1329,6 +1359,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           const status = String(item.order_status || "unknown").replaceAll("_", " ");
           return <article className="studio-test-payment-card" key={item.transaction_id}>
             <div className="studio-test-payment-card__top"><div><span className="studio-kicker">{plan?.label || item.plan_id || "Publishing plan"}</span><h2>₹{(Number(item.amount_minor || 0) / 100).toLocaleString("en-IN")} {item.currency || "INR"}</h2></div><span className={"studio-support-status " + (item.order_status === "paid" ? "is-resolved" : "")}>{status}</span></div>
+            {["paid", "created", "provider_unknown", "requesting"].includes(item.order_status) && <button className="studio-secondary" type="button" onClick={() => void reconcileTestPaymentTransaction(item.transaction_id)} disabled={Boolean(reconcilingTransactionId)}>{reconcilingTransactionId === item.transaction_id ? "Checking Razorpay and repairing access…" : "Reconcile existing order"}</button>}
             <dl className="studio-test-payment-details">
               <div><dt>Order ID</dt><dd>{item.order_id || "Not created"}</dd></div>
               <div><dt>Payment ID</dt><dd>{item.payment_id || "Not received"}</dd></div>
