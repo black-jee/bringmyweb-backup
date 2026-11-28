@@ -1,5 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1.0.14";
 import { collectReferencedAssetIds } from "../_shared/site-public-assets.ts";
+import { budgetReservationStatus } from "../_shared/site-public-asset-budget.ts";
 
 Deno.test("collects only valid asset IDs referenced by the current document", () => {
   const ids = collectReferencedAssetIds({
@@ -33,4 +34,11 @@ Deno.test("does not interpret ordinary URLs, non-asset strings or unrelated keys
     nested: [{ href: "ast_0123456789abcdef0123456789abcdef" }],
   });
   assertEquals([...ids], []);
+});
+
+Deno.test("asset budget reservations distinguish success, exhaustion, and RPC failure", () => {
+  assertEquals(budgetReservationStatus(true, null), "reserved");
+  assertEquals(budgetReservationStatus(false, null), "limited");
+  assertEquals(budgetReservationStatus(null, new Error("rpc unavailable")), "unavailable");
+  assertEquals(budgetReservationStatus(null, null), "unavailable");
 });
