@@ -118,7 +118,7 @@ test("PGlite budget suite covers exact max-byte reservation and denies all direc
     new URL("./public-asset-budget-pglite.test.ts", import.meta.url),
     "utf8"
   );
-  assert.match(runtimeTest, /exact configured 3 MiB maximum must be reservable/);
+  assert.match(runtimeTest, /exact configured 5 MiB bucket maximum must be reservable/);
   for (const role of ["anon", "authenticated", "service_role"]) {
     for (const privilege of ["SELECT", "INSERT", "UPDATE", "DELETE"]) {
       assert.ok(
@@ -136,10 +136,10 @@ test("public asset delivery hard-fails before Storage access until release gates
   assert.ok(guard < handler.indexOf(".storage"), "the guard must run before Storage access");
 });
 
-test("abuse budget proposal cannot be released without Edge limiter integration", () => {
-  assert.match(abuseBudget, /RELEASE GATE: this SQL must not be applied or enabled on its own/i);
-  assert.match(abuseBudget, /current[\s\S]*site-public-asset Edge handler does not call either reservation RPC/i);
-  assert.match(abuseBudget, /unmetered/i);
+test("asset budget design reference matches the deployed Edge limiter integration", () => {
+  assert.match(abuseBudget, /applied to Testing001 as migration 20261128193326/i);
+  assert.match(abuseBudget, /Edge handler now calls both reservation RPCs/i);
+  assert.match(abuseBudget, /Production remains untouched/i);
   assert.match(handler, /site_project_has_public_entitlement/);
   assert.match(handler, /reserve_site_public_asset_request_budget/);
   assert.match(handler, /reserve_site_public_asset_bytes/);
