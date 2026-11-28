@@ -77,12 +77,12 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
       create schema private;
       create table auth.users(id uuid primary key);
       create function auth.uid() returns uuid language sql stable
-        as $ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $;
+        as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
       -- PGlite test double for the canonical production account-write helper.
       -- The production helper also takes the account-deletion advisory lock.
       create function private.is_active_account_for_write() returns boolean
         language sql volatile
-        as $ select coalesce(nullif(current_setting('request.jwt.claim.active', true), '')::boolean, true) $;
+        as $$ select coalesce(nullif(current_setting('request.jwt.claim.active', true), '')::boolean, true) $$;
       create table public.site_projects(
         id uuid primary key, owner_user_id uuid not null references auth.users(id),
         name text not null, slug text not null unique, status text not null,
