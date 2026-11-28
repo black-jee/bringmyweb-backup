@@ -1,13 +1,8 @@
--- PROPOSAL ONLY — do not apply to Testing001 or Production.
--- Shared fixed-window request and byte budgets for the Site Studio public asset proxy.
+-- DESIGN REFERENCE — applied to Testing001 as migration 20261128193326.
+-- The site-public-asset Edge handler now calls both reservation RPCs.
+-- Production remains untouched. Public asset delivery remains disabled until the
+-- bucket is private, all object-size paths are verified, and the release gate is enabled.
 -- IP identity is intentionally absent until the hosted ingress trust contract is verified.
---
--- RELEASE GATE: this SQL must not be applied or enabled on its own. The current
--- site-public-asset Edge handler does not call either reservation RPC. Applying this
--- proposal or enabling public entitlement before the handler is integrated and its
--- fail-closed paths are tested would leave proxy downloads unmetered. Keep this file
--- inert until the Edge integration, runtime validation, thresholds, and operations
--- review are complete.
 
 -- Design note: the single global row is a deliberate serialization point. It provides
 -- a strict global ceiling with simple transactional semantics, but may become a
@@ -143,7 +138,7 @@ declare
 begin
   if p_project_id is null
      or p_bytes is null or p_project_byte_limit is null or p_global_byte_limit is null
-     or p_bytes < 1 or p_bytes > 3145728
+     or p_bytes < 1 or p_bytes > 5242880
      or p_project_byte_limit < 1 or p_project_byte_limit > 1099511627776
      or p_global_byte_limit < 1 or p_global_byte_limit > 1099511627776 then
     raise exception 'invalid_site_public_asset_byte_parameters';
@@ -243,11 +238,11 @@ comment on table private.site_public_asset_budget_windows is
 comment on function public.reserve_site_public_asset_request_budget(uuid, integer, integer) is
   'Service-role-only atomic reservation against per-project and global 60-second request ceilings; call only after entitlement is confirmed.';
 comment on function public.reserve_site_public_asset_bytes(uuid, bigint, bigint, bigint) is
-  'Service-role-only atomic reservation of the configured full per-object maximum (3 MiB) against per-project and global 60-second byte ceilings.';
+  'Service-role-only atomic reservation of the configured full per-object maximum (5 MiB) against per-project and global 60-second byte ceilings.';
 comment on function public.prune_site_public_asset_budget_windows(integer) is
   'Service-role-only bounded cleanup of budget windows older than 48 hours; schedule only after separate approval.';
 
--- Edge integration contract (not implemented in this proposal):
+-- Edge integration contract (implemented in site-public-asset/index.ts):
 -- 1. Validate method, IDs and required configuration.
 -- 2. Call site_project_has_public_entitlement; invalid/ineligible projects return
 --    the generic unavailable response without consuming shared budget rows.
@@ -255,7 +250,7 @@ comment on function public.prune_site_public_asset_budget_windows(integer) is
 --    publication, version and Storage metadata/download work.
 -- 4. Request RPC false => 429; RPC error/timeout => 503; never continue to Storage.
 -- 5. After .info(assetPath) rejects missing/oversized objects, reserve the full
---    MAX_ASSET_BYTES (3 MiB), not assetInfo.size, before .download(). This avoids
+--    bucket upload ceiling (5 MiB), not assetInfo.size, before .download(). This avoids
 --    under-reserving if an object changes between metadata and download. This is safe
 --    only after the bucket hard size cap is verified to cover every upload path,
 --    including privileged/service-role writers, and legacy oversized objects are
