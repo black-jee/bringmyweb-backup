@@ -14,6 +14,10 @@ const config = await readFile(
   new URL("../../supabase/config.toml", import.meta.url),
   "utf8"
 );
+const denoConfig = JSON.parse(await readFile(
+  new URL("../../deno.json", import.meta.url),
+  "utf8"
+));
 const abuseBudget = await readFile(
   new URL("../../supabase/validation/site_studio_public_asset_abuse_budget_proposal.sql", import.meta.url),
   "utf8"
@@ -172,4 +176,9 @@ test("public asset abuse budget proposal uses shared atomic per-project and glob
   assert.match(abuseBudget, /site_project_has_public_entitlement first/i);
   assert.match(abuseBudget, /never download/i);
   assert.doesNotMatch(abuseBudget, /x-forwarded-for|cf-connecting-ip|client_ip/i);
+});
+
+test("Deno keeps the 24-hour dependency-age guard with only the required Babel package exempted", () => {
+  assert.equal(denoConfig.minimumDependencyAge.age, "PT24H");
+  assert.deepEqual(denoConfig.minimumDependencyAge.exclude, ["npm:@babel/traverse"]);
 });
