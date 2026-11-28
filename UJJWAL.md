@@ -234,6 +234,19 @@ The trial trigger was adapted before application: normal authenticated publicati
 - This is a narrow supply-chain tradeoff to avoid waiting for the package age window; re-evaluate the exception once the Deno dependency graph is locked/reproducible. Do not broaden the exclusion.
 - Latest commit for this fix: `ca3d1b4ac0a6b76445b5f82d759de7688fa7e36a`. Preview build result must be checked from Vercel logs before declaring green.
 
+
+## 15. Preview test follow-up (2026-11-29)
+
+- The Deno 24-hour dependency-age blocker is resolved narrowly: the Vercel build passed the Deno test setup and continued into the SQL/runtime and Node test suites. The 24-hour default remains active except for exact package `npm:@babel/traverse`.
+- The first completed Node test run reported **1,084 passed / 2 failed**. Both failures were stale assertions after the legitimate trial activation path was added:
+  1. `app-contract.test.js` previously forbade every client `publish_site_version` call. It now asserts that only the dedicated owner-scoped trial handler calls it; the editor's generic Publish callback still only opens plan selection.
+  2. `advanced-editor-integration.test.js` previously included the trial handler in the generic editor callback slice. It now scopes the assertion to the editor callback alone.
+- Fix commits: `d0a6d3ac3db13c4fa8aa44c555534eb2acc230b7` and `e74eaa436e94b4e265b78bd8cfd522a21e4f646f`.
+- The next Vercel Preview deployment for commit `e74eaa436e94b4e265b78bd8cfd522a21e4f646f` was queued at the last check; no successful build or READY deployment is claimed yet.
+- Testing001 data invariant recheck: 19 published sites, 22 `legacy_review` billing rows, 9 `paused` rows, 0 trial claims, 0 synthetic orders, 0 synthetic budget rows.
+- The new public asset Edge Function is active but returns unavailable until its database delivery gate is satisfied. Both database release gates remain false. The Storage bucket is still public with a 5 MiB limit. Do not enable any frontend flag or publish trial/paid entitlements yet.
+- PR #2 remains open/draft/unmerged; Production remains untouched.
+
 ## 9. Useful URLs
 
 - Repository: https://github.com/black-jee/bringmyweb-backup
