@@ -481,3 +481,22 @@ The shared plan source currently defines:
 4. Re-test checkout from the fresh deployment. Confirm OPTIONS succeeds and the authenticated POST creates a Razorpay Test Mode order; no live-mode keys or charges.
 5. Verify paid Test Mode checkout, provider verification, and publication end-to-end. Do not create a second charge to conceal the existing paid order needing reconciliation.
 6. Run the CORS contract tests and review the resulting CI run once; avoid unnecessary reruns.
+
+
+## 22. Fresh Production deployment and release-check result (2026-11-29)
+
+- Fresh Production deployment created from branch `fix/razorpay-testing001-preview-cors`, commit `6c91f29f4ea3aca1703be65e37617dd41559724b`.
+- Deployment ID: `dpl_482PTn9F4rptgdWWXnx8gfyoCuhX`.
+- Final status: **READY**. Build completed in 51 seconds.
+- Assigned aliases:
+  - `https://bringmyweb-backup.vercel.app` (canonical Production domain)
+  - `https://bringmyweb-backup-black-jee.vercel.app`
+  - `https://bringmyweb-backup-git-fix-razorpay-testing001-f8a5f3-black-jee.vercel.app`
+- The branch-scoped Preview deployment `dpl_6uJEQsUodXQSbqN9zfiwtiN3yghD` was canceled while queued to avoid racing the branch alias against the Production deployment and to avoid an unnecessary duplicate build.
+- Production environment variables were confirmed present and true for schema readiness, private asset delivery, public entitlement enforcement, 24-hour trial activation, and Test Mode checkout. Preview variables for the same four release flags are also present and true.
+- Production build ran the complete `prebuild` chain: environment guard, release contracts, problem-report/asset runtime tests, billing Edge Function type checks, billing SQL tests, and the full `tests/site-studio/*.test.js` suite. Build reached READY; no test command failed.
+- Runtime error/fatal log scan for the fresh Production deployment returned no records.
+- Production alias list confirms the canonical `bringmyweb-backup.vercel.app` alias now points to the fresh READY deployment.
+- The account's trial status is still `eligible`; the publish RPC dry run was rolled back. Do not describe the account trial as active until the user intentionally clicks the button.
+- Edge Functions remain ACTIVE v11. The old CORS 403 log entries are version 10; no new browser preflight request has yet been observed against v11. The CORS contract tests are included in the passing full Site Studio Node test suite.
+- Browser-level Test Mode order creation, Razorpay modal launch, captured-payment verification, public website fetch, and the user's actual trial click remain final interactive acceptance tests. Never use Live Razorpay credentials or make a Live charge.
