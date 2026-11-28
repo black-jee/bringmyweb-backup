@@ -23,6 +23,7 @@ function makeAdmin(options: {
   siteAssetPaths?: unknown;
   storageError?: boolean;
   siteAssetStorageError?: boolean;
+  sitePrivateAssetStorageError?: boolean;
   completionError?: boolean;
   deleteError?: boolean;
   remainingUser?: boolean;
