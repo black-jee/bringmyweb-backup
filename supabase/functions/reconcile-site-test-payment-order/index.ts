@@ -246,10 +246,19 @@ Deno.serve(async (req: Request) => {
     !final.slug ||
     typeof final.published_at !== "string"
   ) {
+    // Razorpay capture is independently confirmed at this point. Preserve
+    // that fact for the owner and expose a retryable publication-pending
+    // state; never send the customer back through checkout or request payment.
     console.error("test_payment_order_reconciliation_finalize_failed", {
       code: typeof finalError?.code === "string" ? finalError.code.slice(0, 16) : "unknown",
     });
-    return respond(503, { error: "reconciliation_publish_finalize_unavailable" });
+    return respond(202, {
+      ok: true,
+      reconciled: true,
+      payment: "captured_publication_pending",
+      published: false,
+      retryable: true,
+    });
   }
   return respond(200, {
     ok: true,
