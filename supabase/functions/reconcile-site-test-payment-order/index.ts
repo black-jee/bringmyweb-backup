@@ -1,11 +1,78 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
-import { readBodyLimited } from "../_shared/request-body.ts";
-import { getSitePublishingCorsHeaders, isAllowedSitePublishingOrigin } from "../_shared/site-publishing-cors.js";
-import {
-  parseRazorpayCapturedPaymentCollection,
-  parseRazorpayReceiptOrderCollection,
-} from "../_shared/razorpay-reconciliation-core.js";
+const SITE_PUBLISHING_ALLOWED_ORIGINS = Object.freeze([
+  "https://bringmyweb-backup.vercel.app",
+  "https://bringmyweb-backup-black-jee.vercel.app",
+  "https://bringmyweb-razorpay-test.onrender.com",
+  "https://bringmyweb-unified-platform-preview.onrender.com",
+]);
+const allowedOrigins = new Set(SITE_PUBLISHING_ALLOWED_ORIGINS);
+function isAllowedSitePublishingOrigin(origin: string) {
+  if (!origin || allowedOrigins.has(origin)) return true;
+  try {
+    const url = new URL(origin);
+    return url.protocol === "https:" && !url.port && (
+      /^bringmyweb-[a-z0-9]{9}-bhavishyacodzs-projects\\.vercel\\.app$/.test(url.hostname) ||
+      /^bringmyweb-git-feature-payment-m-[a-z0-9]{6}-bhavishyacodzs-projects\\.vercel\\.app$/.test(url.hostname) ||
+      /^bringmyweb-backup(?:-[a-z0-9-]+)?-black-jee\\.vercel\\.app$/.test(url.hostname)
+    );
+  } catch { return false; }
+}
+function getSitePublishingCorsHeaders(origin: string) {
+  const allowedOrigin = origin && isAllowedSitePublishingOrigin(origin) ? origin : null;
+  return {
+    ...(allowedOrigin ? { "Access-Control-Allow-Origin": allowedOrigin } : {}),
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Vary": "Origin",
+  };
+}
+async function readBodyLimited(req: Request, maxBytes: number): Promise<Uint8Array | null> {
+  const reader = req.body?.getReader();
+  if (!reader) return new Uint8Array();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) { await reader.cancel(); return null; }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const body = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { body.set(chunk, offset); offset += chunk.byteLength; }
+  return body;
+}
+function isRecord(value: unknown): value is Record<string, any> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+function parseRazorpayReceiptOrderCollection(payload: unknown, expected: Record<string, any>) {
+  if (!isRecord(payload) || !Array.isArray(payload.items)) throw new TypeError("invalid_reconciliation_order_collection");
+  const matches = payload.items.filter((item: unknown) => isRecord(item) && item.receipt === expected.receipt);
+  if (matches.length === 0) throw new TypeError("reconciliation_order_not_found");
+  if (matches.length !== 1) throw new TypeError("reconciliation_multiple_receipt_matches");
+  const order = matches[0];
+  if (typeof order.id !== "string" || !/^order_[A-Za-z0-9_-]{1,120}$/.test(order.id)) throw new TypeError("invalid_reconciliation_order_id");
+  if (order.amount !== expected.amountPaise || order.currency !== expected.currency || order.receipt !== expected.receipt) throw new TypeError("reconciliation_order_mismatch");
+  if (!["created", "attempted", "paid"].includes(order.status)) throw new TypeError("reconciliation_order_state_unsupported");
+  const amountPaid = order.amount_paid === null ? 0 : order.amount_paid;
+  if (!Number.isSafeInteger(amountPaid) || amountPaid < 0 || amountPaid > order.amount) throw new TypeError("reconciliation_order_paid_amount_invalid");
+  if (order.status === "paid" && amountPaid !== order.amount) throw new TypeError("reconciliation_order_not_fully_paid");
+  return { orderId: order.id, receipt: order.receipt, amountPaise: order.amount, currency: order.currency, status: order.status, amountPaid };
+}
+function parseRazorpayCapturedPaymentCollection(payload: unknown, expected: Record<string, any>) {
+  if (!isRecord(payload) || !Array.isArray(payload.items)) throw new TypeError("invalid_reconciliation_payment_collection");
+  const captured = payload.items.filter((item: unknown) => isRecord(item) && item.order_id === expected.orderId && item.status === "captured" && item.captured === true);
+  if (captured.length === 0) throw new TypeError("reconciliation_captured_payment_not_found");
+  if (captured.length !== 1) throw new TypeError("reconciliation_multiple_captured_payments");
+  const payment = captured[0];
+  if (typeof payment.id !== "string" || !/^pay_[A-Za-z0-9_-]{1,120}$/.test(payment.id)) throw new TypeError("invalid_reconciliation_payment_id");
+  if (payment.amount !== expected.amountPaise || payment.currency !== expected.currency) throw new TypeError("reconciliation_payment_amount_or_currency_mismatch");
+  return { paymentId: payment.id, orderId: expected.orderId, amountPaise: payment.amount, currency: payment.currency };
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
