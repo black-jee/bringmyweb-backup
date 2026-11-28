@@ -1242,7 +1242,6 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             });
 
             let confirmed = verification;
-            let verificationFailure = verificationError;
             if (verificationError || verification?.ok !== true || verification?.published !== true) {
               // The callback can arrive after capture while the first finalizer
               // request is temporarily unavailable. Re-fetch the exact order
@@ -1253,7 +1252,6 @@ function SiteStudioWorkspace({ user, onSignOut }) {
               );
               if (!reconciliationError && reconciled?.payment === "verified" && reconciled?.published === true) {
                 confirmed = reconciled;
-                verificationFailure = null;
               } else if (!reconciliationError && reconciled?.payment === "captured_publication_pending") {
                 setNotice("Payment received — publication pending. Your paid order is safe. We are retrying publication; do not pay again.");
                 setTestPaymentError("");
