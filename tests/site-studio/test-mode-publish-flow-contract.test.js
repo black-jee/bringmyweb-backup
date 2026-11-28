@@ -66,8 +66,8 @@ test("paid reconciliation upgrades an existing trial without republishing or res
   assert.match(paidTrialRecoveryMigration, /v_already_published := true/i);
   assert.match(paidTrialRecoveryMigration, /if not v_already_published then[\s\S]*?insert into public\.site_versions/i);
   assert.match(paidTrialRecoveryMigration, /if not v_already_published then[\s\S]*?insert into public\.site_publications/i);
-  assert.match(paidTrialRecoveryMigration, /coalesce\\(v_published_at, v_now\\)/i);
-  assert.match(paidTrialRecoveryMigration, /v_now \\+ make_interval\\(days => v_order\\.duration_days\\)/i);
+  assert.match(paidTrialRecoveryMigration, /coalesce\(v_published_at, v_now\)/i);
+  assert.match(paidTrialRecoveryMigration, /v_now \+ make_interval\(days => v_order\.duration_days\)/i);
   assert.match(paidTrialRecoveryMigration, /test_payment_paid_order_entitlement_expired/i);
   assert.match(paidTrialRecoveryMigration, /test_payment_payment_id_collision/i);
   assert.match(paidTrialRecoveryMigration, /execute v_definition/i);
