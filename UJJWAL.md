@@ -645,3 +645,19 @@ Therefore the precise defect is: the verified ₹700 order has not replaced/reco
 - The current branch PR #2 is still open, draft, and unmerged.
 - The new owner **Reconcile existing order** action is included in the ready Preview build. The canonical Production URL has not yet been updated to this code at this checkpoint; deploy/promote the final branch tip to Production only after the docs commit and then verify the canonical domain.
 - Existing paid ₹700 order remains `paid/verified` in the ledger but not yet provider-reconciled into a paid billing entitlement. The authenticated owner reconciliation button is now available in the new build; no further payment is required. The exact provider fetch and finalizer invocation remain the last payment-specific browser acceptance step.
+
+
+## 27. Production deployment and live smoke check (2026-11-29)
+
+- Deployed the final branch tip `e85575bcb94b46ec1a9f6d5a96244cb273ebc8f5` to Vercel **Production** using deployment `dpl_E1kX1TZnmWLiZjidDxX6eZUupNPr`.
+- Deployment state: **READY**, target `production`; GitHub combined Vercel status: `success`.
+- Production aliases confirmed on the deployment:
+  - `https://bringmyweb-backup.vercel.app`
+  - `https://bringmyweb-backup-black-jee.vercel.app`
+  - the branch alias for the current repair branch.
+- Live smoke check of `https://bringmyweb-backup.vercel.app/`: HTTP **200 OK**, Vercel HTML entry and JS bundle returned.
+- Vercel production runtime error scan for the last hour: **no runtime errors found**.
+- Testing001 remains the single backend for this requested test system; Test Mode remains enabled and Live Mode disabled.
+- Public entitlement enforcement remains on; live database check still shows 20/20 published sites entitled, 0 blocked.
+- PR #2 remains open/draft/unmerged.
+- **Still not complete:** the already-paid ₹700 Test Mode order is not yet reconciled into the paid 90-day billing entitlement because that final call must be made with the signed-in owner's session. The new Production UI now exposes **View Test Mode transaction details → Reconcile existing order** for that exact paid order. The owner should click it once; the Edge Function then independently fetches the exact Razorpay Test Mode order and captured payment before finalizing. Do not create another order/payment.
