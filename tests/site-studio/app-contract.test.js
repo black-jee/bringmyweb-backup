@@ -62,7 +62,13 @@ test("editor uses the revision-checked draft service and routes Publish through 
   assert.ok(app.includes("loadRegisteredTemplateDraft"));
   assert.ok(app.includes("createRegisteredTemplateDraftService"));
   assert.ok(app.includes("service.saveDraft"));
-  assert.ok(app.includes('rpc("publish_site_version"') === false, "client must not bypass entitlement and payment finalization");
+  const publishStart = workspace.indexOf("const publish = async (savedDraft) =>");
+  const trialStart = workspace.indexOf("const startTrialActivation =");
+  const trialEnd = workspace.indexOf("const startPaidCheckout =", trialStart);
+  const publishHandler = workspace.slice(publishStart, trialStart);
+  const trialHandler = workspace.slice(trialStart, trialEnd);
+  assert.ok(!publishHandler.includes('rpc("publish_site_version"'), "editor callback must not bypass the plan gate");
+  assert.ok(trialHandler.includes('supabase.rpc("publish_site_version"'), "only the owner-scoped trial handler may publish directly");
   assert.ok(app.includes('setScreen("publish-plans")'));
   assert.ok(app.includes("service.saveDraft"));
 });
