@@ -544,3 +544,47 @@ A follow-up direct query of `public.site_billing_accounts` found one row for the
 - `first_published_at=2026-11-28 20:33:28.977544+00` UTC and `trial_ends_at=2026-11-29 20:33:28.977544+00` UTC.
 
 Therefore the precise defect is: the verified ₹700 order has not replaced/reconciled the project's trial-only billing row with its paid 90-day entitlement. The finalizer's current early return on an already-published project bypasses both this trial-row reconciliation and paid entitlement creation. Its existing paid-repair guard would also reject a mismatched trial row unless the migration explicitly and narrowly allows replacement of a trial-only row with no provider payment references, while preserving the historical trial timestamps and anchoring the paid period to the original `paid_at`. Never overwrite any row that already contains a different provider payment/order reference or a different paid entitlement.
+
+
+## 24. Full publishing-system audit — not just the ₹700 recovery (2026-11-29)
+
+**Scope confirmed by user:** Fix the entire website publishing flow, not only one payment. This includes the Publish UI, 24-hour account trial, all three one-time plans, order creation/reuse, Razorpay Test Mode checkout and provider verification, webhook/reconciliation, billing entitlement, public publication, asset delivery, expiry, renewal, and clear customer-facing states. Keep PR #2 draft/open/unmerged. No new payment is authorized or needed.
+
+### Current Testing001 state — fresh live read
+- Account trial claim count: **1**. The account's one-time trial is bound to **My DIMW Universal Business** (project `833d754b-f428-4d18-b12f-4679c948bbc3`), claimed at `2026-11-28 20:33:28.977544+00` UTC, expiring exactly 24 hours later at `2026-11-29 20:33:28.977544+00` UTC.
+- That project is currently published, with a `trialing` billing row. The account cannot receive a second free trial for another website; the other website must use a paid plan.
+- The already-paid order remains: `order_U5Y6Q6Zf5RLXDw` / `pay_U5Y6XVd6zOJ2iV`, ₹700, `publish_3_months`, 90 days, `paid/verified`, webhook `not_received`. It belongs to the DIMW project above. It has not yet been reconciled into the paid billing period; its current billing row is still trialing and contains no provider references or paid-period timestamps.
+- The same account also has an existing `created/pending` ₹700 / 90-day order for the separate Solstice Roastery draft project `5cf123e9-19c4-4991-b624-679f3b433f44`, provider order `order_U5jGB5B9ULKRKk`, with no payment ID. Preserve/reuse/reconcile this order according to its provider state; do not create another order for that site while it is unresolved.
+- Across all accounts, the current Test Mode ledger contains **4 orders total**: 3 `created/pending` orders across 3 owners/projects, and 1 `paid/verified` order. All four have `webhook_status=not_received`. No new order was created during this audit.
+- Published inventory now reads **20** (19 `legacy_review` plus the one trialing project). Billing inventory: 21 `legacy_review`, 9 `paused`, 1 `trialing`. There is 1 account-trial claim.
+- Test Mode lane setting is enabled. Publishing release settings read `preview_publishing_enabled=true`, `private_asset_delivery_enabled=true`, `public_enforcement_enabled=false`.
+- Storage: legacy bucket `site-studio-assets` remains public and has 4 objects; private bucket `site-studio-assets-private` is private and currently has 0 objects. The deployed `site-public-asset` Edge Function v2 is ACTIVE and has bounded request/byte budgets, checks the entitlement before reading, and deliberately falls back to the legacy bucket for existing assets. Do not disable that fallback or make further bucket changes until existing site rendering is proven.
+- Test Mode Edge Functions are ACTIVE: `create-site-test-payment-order` v11, `verify-site-test-payment` v11, `razorpay-test-order-webhook` v7 (JWT disabled as required for signed provider webhooks), `reconcile-site-test-payment-order` v7 (JWT enabled for its privileged service-role/token handoff), and `site-public-asset` v2. No secrets were read or changed.
+- Production Vercel deployment `dpl_482PTn9F4rptgdWWXnx8gfyoCuhX` remains READY on commit `6c91f29f4ea3aca1703be65e37617dd41559724b`. Production environment flags for schema readiness, private asset delivery, public entitlement enforcement, trial activation, and Test Mode checkout are present and true. Branch-scoped Preview flags are also present. The Production app is connected to Testing001 as requested.
+- The database public-entitlement switch is still false, so public reads deliberately preserve existing published-site behavior during rollout. Do not flip this switch simply because the frontend flag is true; all 20 current published sites and their asset rendering must be checked first.
+
+### Confirmed systemic blockers
+1. **Paid finalizer recovery bug:** the current live `complete_site_test_payment_order` returns early for a paid/verified order whenever the project is already published. It skips repairing the trial-only billing row. This prevents the original ₹700 payment from becoming the 90-day entitlement. A narrow migration must repair this path idempotently, preserve the already-published version and original publication timestamp, replace only the trial-only billing state with exact paid references/period, and reject any conflicting paid/provider references.
+2. **Account-wide trial semantics:** this account's trial is already claimed by the DIMW project. The Solstice draft is not eligible for another free trial. Its existing created ₹700 order must be resumed/reused only after the paid-order recovery state is resolved; no new payment/order should be generated.
+3. **Webhook delivery:** all four current ledger orders report `not_received`. The Test Mode webhook endpoint must be checked for actual Razorpay `order.paid` delivery and signature verification. The reconciliation path remains the independent fallback for already-paid orders.
+4. **Public release switch:** frontend Production flags are true while the database public-enforcement singleton remains false. This is an intentional two-layer rollout gate, not permission to bypass the database gate. Confirm all entitlement/read/expiry/asset paths before enabling enforcement.
+5. **Legacy asset migration:** private delivery is configured and the proxy supports both private and legacy public buckets, but all four existing objects remain in the public legacy bucket and private bucket is empty. Keep the compatibility fallback until object migration and site-by-site image checks are complete.
+6. **End-to-end evidence:** source tests/build and Edge Function deployment do not prove real browser checkout, webhook delivery, customer-facing success/error messages, expiry, or public URL behavior. These remain acceptance tests.
+
+### Whole-system completion checklist
+- [ ] Reconcile the exact already-paid ₹700 order via authorized provider fetch; no new payment.
+- [ ] Repair finalizer to handle already-published + trialing + paid/verified state without rewriting publication/version timestamps.
+- [ ] Validate all 3 plans against the server-derived catalog: ₹300/30d, ₹700/90d, ₹1,200/180d; one-time, no auto-renew.
+- [ ] Verify create-order idempotency, same-plan reuse, plan conflict, uncertain-provider state, and no duplicate orders for all accounts/sites.
+- [ ] Verify browser Test Mode checkout, signature verification, captured-payment fetch, webhook HMAC, webhook duplicate/retry, and failed/pending/cancelled cases.
+- [ ] Confirm the trial is shown only to genuinely eligible accounts; one claim per account, tied to one selected site, exactly 24 hours, no payment details.
+- [ ] Confirm trial-to-paid upgrade replaces only the trial entitlement while preserving the original trial claim history and exact paid start/end timestamps.
+- [ ] Confirm paid entitlement/publication is idempotent and the correct selected saved draft is published.
+- [ ] Confirm the public URL serves only entitled sites after the DB enforcement switch is intentionally enabled; preserve all legacy-review sites until their explicit grandfathering policy is resolved.
+- [ ] Migrate the 4 legacy assets to the private bucket safely, verify each public site image, then remove the proxy fallback only when no legacy references remain.
+- [ ] Verify expiry job pauses exactly expired trial/paid sites without deleting drafts, versions, documents, or assets; verify repurchase/renewal.
+- [ ] Verify Publish button loading/disabled/retry states and all success/failure/reconciliation messages in the real browser.
+- [ ] Run full CI once after code changes, inspect actual logs, deploy the requested Production Vercel app against Testing001, and confirm public URL, editor, auth, assets, and billing end-to-end.
+- [ ] Keep PR #2 open/draft/unmerged; record every migration, commit, test, and deployment here.
+
+**Do not declare BringMyWeb publishing fully fixed until the full checklist above is evidenced.**
