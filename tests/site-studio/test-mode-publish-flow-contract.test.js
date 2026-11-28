@@ -18,6 +18,10 @@ const ownerReconciliationMigration = await readFile(
   new URL("../../supabase/migrations/20261129140000_owner_scoped_test_payment_reconciliation.sql", import.meta.url),
   "utf8",
 );
+const expiredTrialRecoveryMigration = await readFile(
+  new URL("../../supabase/migrations/20261129150000_repair_expired_trial_paid_order_recovery.sql", import.meta.url),
+  "utf8",
+);
 const testOrderFunction = await readFile(
   new URL("../../supabase/functions/create-site-test-payment-order/index.ts", import.meta.url),
   "utf8",
@@ -71,6 +75,13 @@ test("paid reconciliation upgrades an existing trial without republishing or res
   assert.match(paidTrialRecoveryMigration, /test_payment_paid_order_entitlement_expired/i);
   assert.match(paidTrialRecoveryMigration, /test_payment_payment_id_collision/i);
   assert.match(paidTrialRecoveryMigration, /execute v_definition/i);
+});
+
+test("paid recovery remains possible after the trial expiry worker pauses the website", () => {
+  assert.match(expiredTrialRecoveryMigration, /billing_status in \\('trialing','paused'\\)/i);
+  assert.match(expiredTrialRecoveryMigration, /billing_status <> 'paused'/i);
+  assert.match(expiredTrialRecoveryMigration, /trial_ends_at <= statement_timestamp\\(\\)/i);
+  assert.match(expiredTrialRecoveryMigration, /updated_at=statement_timestamp\\(\\)/i);
 });
 
 test("owners can reconcile only their own existing Test Mode orders from transaction history", () => {
