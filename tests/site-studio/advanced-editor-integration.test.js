@@ -954,7 +954,7 @@ test("switching sections clears multi-selection before selecting a new section o
 
 test("Site Studio routes the exact saved draft snapshot into the plan-selection gate", () => {
   const publishStart = workspace.indexOf("const publish = async (savedDraft) =>");
-  const publishEnd = workspace.indexOf("const startPaidCheckout =", publishStart);
+  const publishEnd = workspace.indexOf("const startTrialActivation =", publishStart);
   assert.ok(publishStart >= 0 && publishEnd > publishStart);
   const handler = workspace.slice(publishStart, publishEnd);
   assert.ok(handler.includes("const draftToPublish = savedDraft?.draftId ? { ...activeDraft, ...savedDraft } : activeDraft;"));
