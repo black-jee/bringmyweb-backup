@@ -113,6 +113,15 @@ test("owners can reconcile only their own existing Test Mode orders from transac
   assert.match(workspace, /No new payment was created/);
 });
 
+test("an unpaid order under another plan is explained and safely resumed instead of duplicated", () => {
+  assert.match(testOrderFunction, /test_payment_order_plan_change_blocked/);
+  assert.match(workspace, /if \(code === "test_payment_order_plan_change_blocked"\)/);
+  assert.match(workspace, /get_my_site_test_payment_transactions/);
+  assert.match(workspace, /Continue existing/);
+  assert.match(workspace, /startPaidCheckout\(existingPlan\)/);
+  assert.match(workspace, /two payable Razorpay orders/);
+});
+
 test("checkout callback returns only after the database confirms the published site", () => {
   assert.match(verifier, /providerPayment\.status !== "captured"/);
   assert.match(verifier, /complete_site_test_payment_order/);
