@@ -157,6 +157,18 @@ This is a real blocker, not a reason to bypass authorization.
 
 **Next action:** fix and test the service-role/trial-trigger integration design, establish the backup/recovery evidence, then apply the smallest reviewed Testing001-only migrations in dependency order. Update this file after every material change with commit SHA, migration version, actual test results, and deployment URL.
 
+
+## 10. Latest pre-change verification (2026-11-29)
+
+- Publication integrity preflight: 19 published rows; **0** project-owner mismatches, **0** missing version references, **0** version-owner mismatches.
+- Site inventory: 107 projects total, 19 currently in published status.
+- Billing inventory reconfirmed: 22 `legacy_review`, 9 `paused`; no billing rows were edited.
+- Storage inventory reconfirmed: 4 objects, 1,274,308 bytes total, 0 objects with unknown size metadata.
+- Security advisor baseline includes private-schema RLS-without-policy informational findings (expected for service-only private tables), intentional authenticated SECURITY DEFINER RPC warnings, and leaked-password protection disabled. These findings must be triaged individually; do not mass-revoke legitimate owner RPC access.
+- Performance advisor baseline includes 11 unindexed foreign keys and unused-index notices. Do not add unrelated schema work to the Publish release.
+- No migration was applied in this verification pass. The only repository change so far is this handover file.
+- Supabase connector does not expose a direct database export/backup operation. Do not describe the in-database state as a full backup. Before a schema migration that can affect customer visibility, confirm a provider backup/export route or maintain an explicitly documented, tested rollback plan. No Supabase branch was created (no paid branch/compute introduced).
+
 ## 9. Useful URLs
 
 - Repository: https://github.com/black-jee/bringmyweb-backup
