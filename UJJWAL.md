@@ -257,6 +257,43 @@ The trial trigger was adapted before application: normal authenticated publicati
 - PR #2 is still open, draft, and unmerged. Latest code commit with a verified READY build is `e74eaa436e94b4e265b78bd8cfd522a21e4f646f`. The latest branch commit after the code build is documentation-only; no application code changed after the READY build.
 - This is a Preview deployment only. It is not a Production deployment and does not mean trial/paid publishing is released.
 
+
+## 17. Preview-only private asset delivery (2026-11-29)
+
+**Migrations applied to Testing001:**
+- `20261128193640_site_studio_asset_delivery_bucket_guard`
+- `20261128194012_site_studio_preview_private_asset_bucket`
+- `20261128194203_site_studio_preview_publish_activation_switch`
+
+**Isolation design (important):**
+- Vercel Production uses the same Testing001 Supabase project URL, so the existing shared `site-studio-assets` bucket must not be made private.
+- Created a separate `site-studio-assets-private` bucket: private, 3 MiB max object size, JPEG/PNG/WebP/AVIF only.
+- Existing `site-studio-assets` remains public with its original 5 MiB limit. No objects were moved or deleted. All four existing objects remain in the legacy bucket.
+- Preview uploads use the new private bucket. Owner previews sign URLs from the private bucket and fall back to legacy public URLs only for pre-existing draft assets.
+- Preview public pages call `get_preview_published_site`, which checks a Preview-specific entitlement predicate regardless of the global Production enforcement switch. All 19 existing legacy-review published sites remain visible.
+- The public asset Edge Function checks Preview entitlement, consumes request and byte budgets, reads private-bucket assets first, and falls back to the legacy public bucket only for older objects. It returns no-store responses. Function version 2 is ACTIVE.
+- Account deletion now removes objects from both buckets; private paths are tagged in the existing deletion manifest with the `private:` prefix so retries remain compatible with old jobs.
+- Added a separate `preview_publishing_enabled` switch. Current Testing001 settings are:
+  - `private_asset_delivery_enabled=true`
+  - `preview_publishing_enabled=false`
+  - `public_enforcement_enabled=false`
+- Therefore Preview image delivery is enabled, but trial claims and paid Test Mode orders remain blocked at the database layer. The frontend trial and paid-checkout flags are also still absent/off. No payment can be initiated through the UI yet.
+- Vercel `VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY=true` and `VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED=true` are scoped only to the Preview branch `fix/razorpay-testing001-preview-cors`. Production environment variables were not changed.
+- A transactional check confirmed asset delivery can be enabled while both Preview publishing and global enforcement remain disabled.
+- Storage inventory before private-bucket release: four legacy objects, all under 3 MiB; one belongs to a currently published site. The new private bucket is empty. No anonymous SELECT policy exists for the private bucket; owner upload/read/delete policies are scoped to project ownership.
+- Current invariants: 19 published sites, 22 legacy_review billing rows, 9 paused rows, 0 trial claims, 0 synthetic payment orders, 0 synthetic budget rows. No Production bucket or data changes.
+
+**Verified Preview build:**
+- Deployment `dpl_8FKQhgndywsFsFtEAvbBrcrQoTYN` reached **READY** for code commit `46d1f73005f6c57ba456949d355aca0d0d39d2ea`.
+- Vercel commit status: **success**.
+- Node Site Studio suite: **1,088 passed, 0 failed**.
+- Deno Edge tests: **7 passed, 0 failed**.
+- PGlite SQL/runtime suites, including one-time orders, entitlement, trial expiry, and asset budgets, completed successfully.
+- Preview URL: `https://bringmyweb-backup-git-fix-razorpaytesting001-f8a5f3-black-jee.vercel.app`.
+- PR #2 remains open/draft/unmerged. Production remains untouched.
+
+**Next:** perform a browser-level check of a public legacy image through the proxy and an owner preview using a private-bucket upload; then keep the publishing switch off until Production-vs-Preview public-site isolation is fully verified. Do not enable trial or paid UI flags yet.
+
 ## 9. Useful URLs
 
 - Repository: https://github.com/black-jee/bringmyweb-backup
