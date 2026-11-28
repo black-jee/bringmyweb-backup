@@ -1371,7 +1371,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       {error && <div className="studio-alert" role="alert">{error}</div>}
       {blockedPlanOrder && <div className="studio-billing-notice" role="status">
         <strong>Existing order: {blockedPlanOrder.plan?.label || blockedPlanOrder.plan_id || "Test Mode plan"}</strong>
-        <span>₹{(Number(blockedPlanOrder.amount_minor || 0) / 100).toLocaleString("en-IN")} · {blockedPlanOrder.duration_days} days · {String(blockedPlanOrder.order_status).replaceAll("_", " ")}</span>
+        <span>₹{(Number(blockedPlanOrder.amount_minor || 0) / 100).toLocaleString("en-IN")} · {blockedPlanOrder.plan?.durationDays || "Plan duration unavailable"} days · {String(blockedPlanOrder.order_status).replaceAll("_", " ")}</span>
         {["pending", "created"].includes(blockedPlanOrder.order_status) && <button className="studio-primary" type="button" onClick={() => {
           const existingPlan = PUBLISHING_PLANS.find((entry) => entry.id === blockedPlanOrder.plan_id);
           if (existingPlan) void startPaidCheckout(existingPlan);
