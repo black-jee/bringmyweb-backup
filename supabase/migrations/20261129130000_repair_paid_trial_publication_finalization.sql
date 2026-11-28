@@ -13,6 +13,12 @@ begin
     'public.complete_site_test_payment_order(text,text,integer,text)'::regprocedure
   );
 
+  -- The first rollout execution may have been applied directly while validating
+  -- the live function. Keep migration-ledger registration safely repeatable.
+  if strpos(v_definition, 'v_already_published boolean := false;') > 0 then
+    return;
+  end if;
+
   v_old := $old$
   v_has_billing boolean := false;
 $old$;
