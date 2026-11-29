@@ -1,3 +1,15 @@
+# Continuation checkpoint — database mutation-boundary review, 29 Nov 2026
+
+- Latest commit: `7608178a322eaf44e934306b23dc4235d4afd33f`.
+- New review: [SITE_STUDIO_DATABASE_MUTATION_BOUNDARY_REVIEW_NOV29.md](../SITE_STUDIO_DATABASE_MUTATION_BOUNDARY_REVIEW_NOV29.md).
+- Read canonical payment migration `20261129220000_site_test_payment_canonical_finalizer.sql` directly from branch.
+- Confirmed the canonical customer checkout, service-role payment finalizer, webhook finalizer wrapper, publish/unpublish routines and expiry worker have existing distinct controls (owner/auth, Preview release, Test Mode, deletion barrier, provider identity, advisory locks, and row-lock ordering) but no separate schema-installation readiness predicate.
+- Important: `site_preview_publishing_release_ready()` is not a schema readiness predicate. Test Mode must remain enabled. Do not block account deletion or security recovery paths indiscriminately.
+- The earlier RPC matrix contains the Edge caller mapping. Still need trace definitions/grants for provider-request claim/fail/unknown/attach helpers, reconciliation context RPCs, and legacy publishing equivalents before proposing implementation.
+- No source SQL/function changed, no DB mutation, no Edge deployment, no CI, no payment or Storage action, no Vercel/Render deployment. PR #2 remains draft/open/unmerged.
+
+---
+
 # Continuation checkpoint — write-entrypoint readiness audit, 29 Nov 2026
 
 - Latest source/documentation commit: `6aa5647fc2a9febf0c6c2902342c251e6365fa55`.
