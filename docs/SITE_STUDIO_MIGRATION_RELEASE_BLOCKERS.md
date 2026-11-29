@@ -27,16 +27,16 @@ Supabase migration versions must be unique. Do not run this pending batch until 
 
 The preview readiness function is introduced by later private-bucket / preview-publishing migrations (`29180000` and `29190000`). The enablement migration therefore cannot safely precede those definitions. Its rollout update also enables public enforcement inside the migration transaction, so it must remain a separately reviewed final release action after the entire predicate and inventory are validated.
 
-### 3. Conflicting public asset budget definitions
+### 3. Conflicting public asset budget definitions — concrete integration mismatch
 
-The two `29150000` budget migrations define the same table and reservation RPCs but disagree on the per-object hard maximum:
+The two `29150000` budget migrations define the same table and reservation RPCs but disagree on the maximum `p_bytes` reservation accepted:
 
 - `site_public_asset_proxy_budget`: 3 MiB (3,145,728 bytes)
 - `site_studio_public_asset_abuse_budget`: 5 MiB (5,242,880 bytes)
 
-The reviewed private bucket and public proxy support 3 MiB. Keep one canonical implementation, align the Edge Function's reservation constants and tests, and remove the competing definition rather than relying on migration order or `create or replace` side effects.
+The current `site-public-asset/index.ts` source sets `MAX_ASSET_BYTES` to 3 MiB but `MAX_ASSET_RESERVATION_BYTES` to 5 MiB, and calls `reserve_site_public_asset_bytes` with that 5 MiB reservation before downloading. Therefore, the 3 MiB SQL variant rejects the current handler's reservation and can fail every otherwise-valid asset request. The 5 MiB SQL bound matches the reservation constant; it is not the public upload/object-size limit. Preserve the separate 3 MiB object validation and private-bucket cap.
 
-The proxy-budget migration also documents that it is inert until the Edge handler calls the RPCs. Confirm the currently deployed handler integration before any budget migration or delivery enablement.
+The same handler calls both reservation RPCs, and the deployed Testing001 `site-public-asset` function was previously verified at ACTIVE version 3 with request/byte budget enforcement. The source-only claim in the 3 MiB migration that the handler does not yet call these RPCs is stale. Consolidate to one canonical budget migration that accepts the 5 MiB reservation while preserving the 3 MiB asset-size check, and add/retain an integration test that asserts these values stay aligned.
 
 ### 4. Legacy and private bucket readiness predicates are inconsistent
 
