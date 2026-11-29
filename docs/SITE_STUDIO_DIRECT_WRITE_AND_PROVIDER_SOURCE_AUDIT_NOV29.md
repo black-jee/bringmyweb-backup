@@ -307,3 +307,31 @@ The exact current live function definitions were inspected read-only in Testing0
 4. Design a separate schema-readiness predicate and exact placement in RPCs, direct-write RLS, Storage INSERT policy, and Edge entrypoints. Preserve account-deletion cleanup, webhook safety, and bounded expiry/maintenance exceptions.
 5. Add branch-only SQL contract tests for all direct-write and privileged RPC boundaries; then run disposable ordered PostgreSQL replay and two-session concurrency tests before requesting any Testing001 migration approval.
 6. No SQL/migration application, Auth/Storage/payment/provider operation, readiness-flag change, deployment, CI run, or merge without the separate explicit approvals already required.
+
+
+## Exhaustive provider-helper source scan — 29 Nov 2026
+
+The repository tree at branch commit `75782272b92cf3eef7f1bc491090d9081eb57857` contained exactly 106 files under `supabase/migrations/*.sql`. All 106 were fetched and searched by their actual file contents for these exact identifiers:
+
+- `claim_site_test_payment_provider_request(uuid)`
+- `fail_site_test_payment_order(uuid)`
+- `mark_site_test_payment_order_provider_unknown(uuid)`
+- `claim_site_publishing_provider_request(uuid)`
+- `attach_site_publishing_provider_order(uuid,text)`
+- `fail_site_publishing_order(uuid)`
+- `mark_site_publishing_order_provider_unknown(uuid)`
+- `get_site_publishing_order_reconciliation_context(uuid)`
+
+**Result: none of these eight definitions appears in any of the 106 tracked migration files.** This is now a complete result for the current branch's migration directory, not merely the earlier focused six-file check. The tracked migrations do contain `attach_site_test_payment_provider_order(uuid,text)` and `get_site_test_payment_order_reconciliation_context(uuid)` in `20261128115000_site_test_payment_paid_order_reconciliation.sql`; these two are not part of the missing-source set.
+
+The repository's validation proposals contain the missing helper bodies:
+- Test Mode claim/fail/unknown: `supabase/validation/site_studio_test_payment_ledger_proposal.sql`
+- Publishing claim/attach/fail/unknown/reconciliation-context: `supabase/validation/site_studio_one_time_orders_proposal.sql`
+
+The proposals are validation artifacts, not tracked migration history. Live Testing001 definitions were separately retrieved and fingerprinted; they match the proposal bodies inspected. That establishes a useful current body reference, but it does not prove the original applied migration bytes or provenance. The exact applied migration versions are recorded in the previous section. Do not copy the proposal files into `supabase/migrations` under a fabricated historical timestamp or pretend they are recovered original source.
+
+The only current pgTAP test references for the legacy publishing helper set are in `supabase/tests/site_studio_one_time_orders.test.sql`. For those helper names, the test currently asserts function presence and service-role-vs-authenticated EXECUTE ACL; it does not execute the helper transitions, verify their row-state predicates, or exercise lock ordering/concurrent deletion. Add behavioral and two-session concurrency tests after exact source recovery and a reviewed coordinated replacement design.
+
+### Search scope limitation
+
+This scan covers all 106 tracked migration SQL files and the relevant tracked validation proposals and pgTAP tests. It does not prove that no external archive, prior repository commit, developer machine, or backup contains the original applied migration bodies. Search those authoritative sources next. Until recovered, classify the applied migration source as missing/reconstructed, never as exact source.
