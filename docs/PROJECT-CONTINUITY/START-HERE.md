@@ -3863,3 +3863,9 @@ Additional Claude findings were cross-checked read-only against Testing001 and c
 - Latest READY Production deployment is `dpl_GVLh4QZTQE5AbpfycfDBnZcK3hkc`, commit `7888861539ab884d28a0256d8ffcd1878a4984be`, alias `bringmyweb-backup.vercel.app`. It was created after the Production schema-ready variable was set. Treat this as a high-priority release-control mismatch until deployment build inputs are conclusively reconciled.
 - Production `VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY=true` and `VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED=true`; Preview branch also has both true. This means current Production/Preview builds should route public asset URLs through the gated Edge proxy rather than direct public Storage URLs. Legacy public bucket remains fallback.
 - No env vars or deployments changed. Corrective action would require setting Production schema-ready false and a separately approved new deployment. Do not do either without explicit user approval; do not set the flag true again until database readiness is verified.
+
+### Latest checkpoint — 29 Nov 2026
+
+- Current branch HEAD: `0b9f4a555d46c1d6b4b271ccc5cc4b6974f36e40`.
+- PR #2 remains open, draft, and unmerged; GitHub currently reports mergeability as unknown. 93 changed files, 13,550 additions, 205 deletions.
+- Latest branch status is Vercel failure: `Deployment rate limited — retry in 24 hours`. No CI or deployment was triggered.
