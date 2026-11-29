@@ -1822,3 +1822,14 @@ Read-only Supabase migration listing for Testing001 ref `vctyqqzedytovfsayqae` c
 Therefore do NOT simply rename the duplicate branch files to new timestamps and replay them. Compare their exact SQL bodies with applied source/backup first. If identical, retire duplicate executable copies while retaining audit provenance; if changed, treat as separately reviewed follow-up migrations, not a replay of an already-applied name.
 
 Corrected the two missing applied historical migration identities from the actual Testing001 ledger: `20261127050231_site_studio_one_time_publishing_orders` and `20261128064423_site_studio_test_payment_ledger`. Prior note naming `20261128064423_require_pyq_source_page_before_publish` was wrong for Testing001. Repo has a validation proposal for test payment ledger but not the original applied SQL body. Testing001 read-only inventory reports 110 migrations, latest 20261128205310. No live migrations applied.
+
+
+## Section 82 — Testing001 live readiness and storage verification (30 Nov 2026)
+
+Read-only SQL inspection against Testing001 found settings all true (`preview_publishing_enabled`, `private_asset_delivery_enabled`, `public_enforcement_enabled`). Private Preview readiness=true; public asset delivery enabled=true; older `private.site_publication_release_ready()`=false because its body requires legacy `site-studio-assets` to be private, while the live legacy bucket is intentionally public. Do not make the legacy bucket private: that risks breaking existing sites.
+
+Live bucket state: legacy public bucket 5 MiB and 4 objects; dedicated private bucket private/3 MiB and 0 objects. Inventory: 20 published projects and 20 active publication rows. Private bucket configuration matches expected JPEG/PNG/WebP/AVIF. Existing storage policies include authenticated owner-scoped upload/delete on both buckets and owner-scoped SELECT for private assets.
+
+Inspected key SECURITY DEFINER functions have empty search_path and restrictive ACLs: payment-order creation authenticated/service_role/postgres; payment finalization, entitlement expiry and public asset readiness service_role/postgres; private readiness and trial claim postgres only. Source-level checks in live finalizer include provider references, amount/currency, Preview readiness, Test Mode lane, owner and immutable paid-period checks.
+
+These Testing001 facts do not activate Production. The Production build-time schema-ready flag remains separate and fail-closed; Edge Function parity and complete end-to-end tests remain outstanding. No live writes, bucket changes, policy changes, Edge deployments or website deployment occurred.
