@@ -288,11 +288,23 @@ Deno.serve(async (req: Request) => {
     const code = error instanceof Error ? error.message : "payment_lookup_unavailable";
     const conflict = code === "reconciliation_multiple_captured_payments" ||
       code === "reconciliation_payment_amount_or_currency_mismatch";
-    return respond(conflict ? 409 : 202, {
-      ok: true,
-      reconciled: true,
-      payment: conflict ? "manual_review" : "awaiting_verified_webhook",
-    });
+    if (conflict) {
+      return respond(409, {
+        ok: true,
+        reconciled: true,
+        payment: "manual_review",
+      });
+    }
+    if (code === "reconciliation_captured_payment_not_found") {
+      return respond(202, {
+        ok: true,
+        reconciled: true,
+        payment: "awaiting_verified_webhook",
+      });
+    }
+    // A timeout, malformed provider response, or invalid provider record is
+    // not evidence that no payment exists. Keep this retryable and fail closed.
+    return respond(503, { error: "provider_payment_lookup_unavailable" });
   }
 
   const { data: finalRows, error: finalError } = await admin.rpc(
