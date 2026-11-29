@@ -134,6 +134,7 @@ begin
        and v_billing.razorpay_subscription_id is null
        and v_billing.billing_period_start=v_now
        and v_billing.billing_period_end=v_period_end
+       and v_billing.billing_period_end>transaction_timestamp()
        and v_billing.last_payment_at=v_now
        and v_has_publication
        and v_publication.is_published=true
@@ -266,6 +267,7 @@ begin
       billing_period_start=v_now,
       billing_period_end=v_period_end,
       grace_ends_at=null,
+      cancel_at_period_end=false,
       cancellation_requested_at=null,
       cancelled_at=null,
       last_payment_at=v_now,
