@@ -312,7 +312,7 @@ test("late webhook processing cannot revive a definitively failed Test Mode orde
   assert.match(webhookCore, /payment\.status !== "captured" \|\| payment\.captured !== true/);
   // Finalization is limited to a still-created order (or an already-paid,
   // same-payment idempotent replay); failed rows cannot be promoted.
-  assert.match(migration, /if \(v_order\.status = 'paid'\)[\s\S]*?if \(v_order\.status <> 'created'\)/);
+  assert.match(migration, /if\\s+v_order\\.status\\s*=\\s*'paid'\\s+then[\\s\\S]*?if\\s+v_order\\.status\\s*<>\\s*'created'\\s+then/i);
   assert.match(testOrderFunction, /providerResponse\.status >= 400 && providerResponse\.status < 500[\s\S]*?failDefiniteOrder\(\)/);
   assert.match(testOrderFunction, /providerResponse\.status >= 400 && providerResponse\.status < 500[\s\S]*?markAmbiguousOrder\(\)/);
   assert.match(testOrderFunction, /order\.order_status === "provider_unknown" \|\| order\.order_status === "requesting"/);
