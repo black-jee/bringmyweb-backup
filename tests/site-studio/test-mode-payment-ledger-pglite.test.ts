@@ -882,6 +882,26 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     }
 
     
+    // A created/pending order cannot be finalized if payment evidence was
+    // pre-populated before this trusted finalizer runs.
+    await db.query(
+      `insert into private.site_test_payment_orders(
+        project_id,owner_user_id,client_request_id,plan_id,amount_minor,currency,
+        duration_days,receipt,provider_order_id,status,verification_status,
+        provider_payment_id
+      ) values ($1::uuid,$2::uuid,$3::uuid,'publish_1_month',30000,'INR',30,
+        'test_created_order_artifact','order_test_created_order_artifact','created','pending',
+        'pay_unverified_preexisting')`,
+      [projectId, ownerId, "e8e8e8e8-e8e8-48e8-88e8-e8e8e8e8e8e8"],
+    );
+    await assert.rejects(
+      () => db.query(
+        "select * from public.complete_site_test_payment_order('order_test_created_order_artifact','pay_unverified_preexisting',30000,'INR')",
+      ),
+      /test_payment_created_order_has_payment_artifacts/,
+      "created/pending order cannot carry a pre-existing provider payment ID",
+    );
+
     // Both release gates must remain fail-closed in the canonical finalizer.
     await db.query(
       "insert into private.site_test_payment_orders(project_id,owner_user_id,client_request_id,plan_id,amount_minor,currency,duration_days,receipt,provider_order_id,status,verification_status) values ($1::uuid,$2::uuid,$3::uuid,'publish_1_month',30000,'INR',30,'test_readiness_gate','order_test_readiness_gate','created','pending')",
