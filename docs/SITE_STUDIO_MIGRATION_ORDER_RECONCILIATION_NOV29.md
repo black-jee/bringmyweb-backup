@@ -37,9 +37,13 @@ The activation migration must not be made to run earlier merely to preserve its 
 - `public.reserve_site_public_asset_bytes(uuid,bigint,bigint,bigint)`
 - `public.prune_site_public_asset_budget_windows(integer)`
 
-The proxy-budget version caps a reservation argument at 3,145,728 bytes (3 MiB), matching the private asset bucket cap. The abuse-budget version permits up to 5,242,880 bytes (5 MiB). The latter can overwrite the former's function definition if both execute, making the result depend on order. The 3 MiB invariant is the one aligned with the private bucket. Neither migration is sufficient to release the proxy: the proxy migration explicitly says the Edge handler does not yet call these RPCs and describes the missing integration and runtime tests.
+The proxy-budget version caps the RPC reservation argument at 3,145,728 bytes (3 MiB). The abuse-budget version permits 5,242,880 bytes (5 MiB). Both define the same table and RPCs, so whichever runs last replaces the effective byte-argument cap.
 
-Do not apply both as-is. Resolve whether the 5 MiB file is superseded, whether its unique functionality must be retained, and then produce one canonical budget definition plus tests. Do not silently pick an order that changes the final function body.
+The Edge handler and the already-applied validation proposal resolve which cap is required: the handler serves at most 3 MiB (`MAX_ASSET_BYTES`) but reserves the full 5 MiB legacy bucket upload ceiling (`MAX_ASSET_RESERVATION_BYTES`) before download, because it can fall back to the legacy `site-studio-assets` bucket. The private preview bucket is capped at 3 MiB, but the legacy bucket is 5 MiB. The 5 MiB proposal is also what the existing PGlite test expects and what the Edge handler actually passes to `reserve_site_public_asset_bytes`.
+
+Therefore the 5 MiB definition is the compatible reservation contract for the current dual-bucket handler; the 3 MiB migration is stale/incompatible. If the 3 MiB definition runs last, the Edge's 5 MiB reservation call raises `invalid_site_public_asset_byte_parameters` and asset delivery fails closed (503). Retire or replace the stale 3 MiB migration before a fresh replay; do not choose ordering that makes it the final function body. This does not mean the proxy serves 5 MiB objects: the handler still rejects objects over 3 MiB. The reservation is intentionally conservative to cover a metadata race against a 5 MiB bucket ceiling.
+
+The proxy-budget file's comment says the Edge handler does not yet call the RPCs, but that comment is stale: current `supabase/functions/site-public-asset/index.ts` calls both budget RPCs. Update the stale comment as part of source reconciliation. Do not apply both definitions as-is.
 
 ### 3. The two 13:00 migrations have different roles but a function-definition dependency
 
@@ -93,3 +97,15 @@ Do not simply change duplicate prefixes to arbitrary sequential numbers. Before 
 - Expiry worker lock-order/deletion-barrier work remains unproven under concurrent sessions.
 - Edge asset-proxy budget integration and server-side schema-readiness enforcement remain incomplete.
 - Full disposable PostgreSQL replay and repository test suite remain outstanding.
+
+
+## Correction after tracing the actual Edge caller
+
+The initial short summary of the 3 MiB versus 5 MiB conflict was incomplete. Direct source inspection of `supabase/functions/site-public-asset/index.ts` shows:
+
+- `MAX_ASSET_BYTES = 3 * 1024 * 1024`: maximum object size served.
+- `MAX_ASSET_RESERVATION_BYTES = 5 * 1024 * 1024`: full reservation before download.
+- The handler first checks `site-studio-assets-private` (3 MiB cap), then falls back to `site-studio-assets` (legacy bucket with 5 MiB cap).
+- It passes the 5 MiB reservation constant to `reserve_site_public_asset_bytes`.
+
+The existing validation proposal and `public-asset-budget-pglite.test.ts` also assert that 5 MiB is the accepted reservation ceiling. Consequently the 5 MiB budget definition is compatible with the current handler; the 3 MiB migration is not. The correct resolution is to supersede/retire the stale 3 MiB migration, preserve the 5 MiB reservation cap, and retain the separate 3 MiB served-object maximum. No SQL has been applied.
