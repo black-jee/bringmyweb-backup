@@ -58,6 +58,15 @@ function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
+function storageObjectSize(info) {
+  const value = info?.size ?? info?.metadata?.size ?? info?.metadata?.contentLength;
+  return value === undefined || value === null ? undefined : Number(value);
+}
+
+function storageObjectType(info) {
+  return info?.contentType || info?.mimetype || info?.metadata?.mimetype || info?.metadata?.contentType || "";
+}
+
 function collectAssetIds(value, output = new Set()) {
   if (Array.isArray(value)) {
     for (const child of value) collectAssetIds(child, output);
@@ -93,7 +102,7 @@ function imageSignatureMatches(bytes, contentType) {
 async function readAllRows(table, column) {
   const rows = [];
   for (let offset = 0; ; offset += PAGE_SIZE) {
-    const { data, error } = await supabase.from(table).select("project_id," + column).range(offset, offset + PAGE_SIZE - 1);
+    const { data, error } = await supabase.from(table).select("id,project_id," + column).order("project_id").order("id").range(offset, offset + PAGE_SIZE - 1);
     if (error) throw new Error("Could not inventory " + table + "." + column + ": " + error.message);
     rows.push(...(data || []));
     if (!data || data.length < PAGE_SIZE) break;
@@ -165,14 +174,14 @@ async function downloadAndVerify(bucket, path, expectedSize, expectedType) {
 async function inspectSource(object) {
   const { data: info, error: infoError } = await supabase.storage.from(LEGACY_BUCKET).info(object.path);
   if (infoError || !info) throw new Error("Missing legacy source object: " + object.path);
-  const verified = await downloadAndVerify(LEGACY_BUCKET, object.path, info.size, info.contentType || info.mimetype);
+  const verified = await downloadAndVerify(LEGACY_BUCKET, object.path, storageObjectSize(info), storageObjectType(info));
   return { ...object, ...verified };
 }
 
 async function copyOne(source, onCreated) {
   const { data: existingInfo, error: existingError } = await supabase.storage.from(PRIVATE_BUCKET).info(source.path);
   if (!existingError && existingInfo) {
-    const existing = await downloadAndVerify(PRIVATE_BUCKET, source.path, existingInfo.size, existingInfo.contentType || existingInfo.mimetype);
+    const existing = await downloadAndVerify(PRIVATE_BUCKET, source.path, storageObjectSize(existingInfo), storageObjectType(existingInfo));
     if (existing.sha256 !== source.sha256) throw new Error("Private destination exists with different bytes: " + source.path);
     return { ...source, copiedByThisRun: false, destinationVerified: true };
   }
@@ -199,7 +208,7 @@ async function copyOne(source, onCreated) {
 
   const { data: copiedInfo, error: copiedInfoError } = await supabase.storage.from(PRIVATE_BUCKET).info(source.path);
   if (copiedInfoError || !copiedInfo) throw new Error("Could not verify copied destination metadata: " + source.path);
-  const copied = await downloadAndVerify(PRIVATE_BUCKET, source.path, copiedInfo.size, copiedInfo.contentType || copiedInfo.mimetype);
+  const copied = await downloadAndVerify(PRIVATE_BUCKET, source.path, storageObjectSize(copiedInfo), storageObjectType(copiedInfo));
   if (copied.sha256 !== source.sha256) throw new Error("SHA-256 mismatch after copy: " + source.path);
   return { ...source, bytes: undefined, copiedByThisRun: true, destinationVerified: true };
 }
@@ -218,7 +227,7 @@ async function rollback(manifest) {
       results.push({ path: item.path, status: "already-absent" });
       continue;
     }
-    const destination = await downloadAndVerify(PRIVATE_BUCKET, item.path, info.size, info.contentType || info.mimetype);
+    const destination = await downloadAndVerify(PRIVATE_BUCKET, item.path, storageObjectSize(info), storageObjectType(info));
     if (destination.sha256 !== item.sha256) throw new Error("Private destination changed; refusing rollback for " + item.path);
     const { error: removeError } = await supabase.storage.from(PRIVATE_BUCKET).remove([item.path]);
     if (removeError) throw new Error("Rollback remove failed for " + item.path + ": " + removeError.message);
