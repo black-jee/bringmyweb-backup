@@ -220,6 +220,8 @@ test("checkout exit refreshes only owner-scoped order history and exposes resuma
   assert.match(workspace, /Continue existing/);
   assert.match(workspace, /blockedPlanOrder\.order_status === "paid"[\s\S]*?reconcileTestPaymentTransaction\(blockedPlanOrder\.transaction_id\)/);
   assert.match(workspace, /Reconcile paid order/);
+  assert.match(workspace, /data\?\.payment === "captured_publication_pending"[\s\S]*?Payment capture is confirmed, but publication repair is still pending/);
+  assert.match(workspace, /data\?\.payment === "awaiting_verified_webhook"[\s\S]*?signed webhook confirmation is pending/);
 });
 
 test("success callback trusts only server verification for the exact created order and recovers without a second checkout", () => {
