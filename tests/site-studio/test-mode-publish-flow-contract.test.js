@@ -70,6 +70,21 @@ test("canonical checkout fails closed before provider-order creation when Previe
   assert.doesNotMatch(createOrder, /as \$\s*declare/i);
 });
 
+test("Test Mode webhook takes user and project locks before order and event rows", () => {
+  const webhook = canonicalFinalizerMigration.slice(
+    canonicalFinalizerMigration.indexOf("create or replace function public.complete_site_test_payment_from_webhook"),
+    canonicalFinalizerMigration.indexOf("revoke all on function public.complete_site_test_payment_from_webhook"),
+  );
+  const userLock = webhook.indexOf("pg_advisory_xact_lock(hashtextextended(v_lock_owner_id::text, 0))");
+  const projectLock = webhook.indexOf("site-test-payment:");
+  const orderLock = webhook.indexOf("select o.* into v_order");
+  const eventInsert = webhook.indexOf("insert into private.site_test_payment_webhook_events");
+  const finalizerCall = webhook.indexOf("from public.complete_site_test_payment_order(");
+  assert.ok(userLock >= 0 && projectLock > userLock && orderLock > projectLock);
+  assert.ok(eventInsert > orderLock && finalizerCall > eventInsert);
+  assert.match(webhook, /p_payload_sha256 is null[\s\S]*?p_payload_sha256 !~/i);
+});
+
 test("verified Test Mode capture atomically creates paid entitlement and publishes the selected owner draft", () => {
   assert.match(migration, /^\s*(?:--[^\n]*\n\s*)*begin;/i);
   assert.match(migration, /commit;\s*$/i);
