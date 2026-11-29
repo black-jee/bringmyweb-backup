@@ -143,7 +143,7 @@ set local request.jwt.claim.sub = '$user_id';
 set local request.jwt.claim.role = 'authenticated';
 set local request.jwt.claims = '{"sub":"$user_id","role":"authenticated"}';
 select private.is_active_account_for_write();
-\\! touch "$write_ready"
+\! touch "$write_ready"
 set local role service_role;
 set local request.jwt.claim.role = 'service_role';
 set local request.jwt.claims = '{"sub":"$user_id","role":"service_role"}';
