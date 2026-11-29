@@ -1516,3 +1516,27 @@ Remaining boundaries:
 - Signature checks are a lightweight format gate, not full image decoding/re-encoding or malware scanning. They reject obvious MIME spoofing and active SVG/HTML masquerading as supported raster formats but do not prove every image decoder will accept the file.
 
 No tests/CI were run. No live Storage configuration/object was inspected or changed, no account/customer rows were read, no provider/payment calls or secret reads occurred, and no deployment was made. PR #2 remains draft/open/unmerged.
+
+
+## 66. Render temporary-host deployment build repair (2026-11-29)
+
+The owner explicitly approved fixing the Render build failure and continuing deployment verification.
+
+Render service inspection:
+- Static Site service: `srv-dc5s4vu1egvs73d3ourg`, URL `https://bringmyweb-backup.onrender.com`.
+- Workspace: `tea-dc5s0bmi0phs73ett3k0`.
+- Service was connected to repository `black-jee/bringmyweb-backup`, branch `fix/razorpay-testing001-preview-cors`.
+- Initial deployment for commit `bd776597412fcbd618d38f28ba61d2834fd3b6d3` ended `build_failed`.
+- Build log identified a failing assertion in `tests/site-studio/test-mode-publish-flow-contract.test.js`, test "late webhook processing cannot revive a definitively failed Test Mode order".
+- Root cause: the contract assertion expected parenthesized SQL IF conditions, while the migration correctly uses standard unparenthesized PL/pgSQL IF syntax.
+- Source-only repair: changed the test regex to assert the actual SQL form `if v_order.status = 'paid' then` followed by `if v_order.status <> 'created' then`, case-insensitively.
+- Repair commit: `de0eaccd1590eee87d6f0839a8b02de735d08dcd`.
+- Render auto-deploy status after this commit must be checked; no successful build is claimed yet.
+
+Boundaries:
+- No Supabase settings/schema/data/migrations/functions/secrets were changed or read.
+- No Razorpay orders/payments/provider calls were made.
+- No Vercel deployment or settings were changed.
+- PR #2 remains draft/open/unmerged.
+- Render environment-variable values were not retrieved or exposed. Required public frontend variables still need presence/build verification; never add service-role or Razorpay secrets to the static frontend.
+- Continue by inspecting the Render deployment for the repair commit, then inspect build logs and public URL/SPA routes. Do not call the deployment healthy until build and route checks pass.
