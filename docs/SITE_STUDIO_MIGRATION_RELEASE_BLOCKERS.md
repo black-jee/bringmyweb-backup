@@ -77,6 +77,17 @@ These are not independent additive migrations: later files replace the same exec
 
 The `29140000` release-gate migration also duplicates the trial/payment RPC bodies from `29130000`; this duplication increases the chance that a security fix made to one definition is omitted from a later replacement. A canonical repair should avoid unnecessary full-function copies and isolate the final release predicate behind one stable, tested gate.
 
+
+### 8. The repeated trial/payment RPC definitions are materially different, not formatting duplicates
+
+A line-level source comparison of the three definitions of each publishing RPC confirms that these are behavior changes, not byte-identical copies:
+
+- `private.claim_site_account_trial` is defined in `29130000`, `29140000`, and `29180000`. Its initial enforcement predicate checks `public_enforcement_enabled`; the next version calls `private.site_publication_release_ready()`; the final version calls `private.site_preview_publishing_release_ready()`.
+- `public.create_site_test_payment_order` follows the same three-stage gate change.
+- `public.complete_site_test_payment_order` follows the same three-stage gate change.
+
+The function bodies also differ in line count and implementation, so it is unsafe to deduplicate them by simply deleting one file or keeping the latest body without reviewing the full semantic changes. The final private-bucket gate must be preserved, but it must not become callable before its dependencies and release flags are deliberately enabled. Treat these three final RPC definitions as a single reviewed release unit and test owner authorization, trial idempotency, payment-order idempotency, captured-payment repair, and publication finalization against the final body.
+
 ## Safe remediation sequence
 
 1. Freeze migration execution and release-flag changes.
