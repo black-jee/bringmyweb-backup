@@ -909,24 +909,40 @@ This fixes the known non-chronological ordering defect in the existing fixture. 
 No production SQL or live database was changed. No test execution result is available: Deno is not installed in the connected execution environment, and no CI run was triggered. The test change is source-only and remains unverified until a supported Deno/PGlite run is performed.
 
 
-## 39. Live migration ledger vs repository source — release blocker (2026-11-29)
+## 39. Corrected migration inventory — names and timestamps must be reconciled (2026-11-29)
 
-A fresh read-only `list_migrations` against Testing001 (`vctyqqzedytovfsayqae`) returned 102 applied versions. The latest applied versions include:
+The previous Section 39 incorrectly treated the live migration version as the repository filename timestamp. Supabase's ledger version and a repository migration filename are not guaranteed to be identical; the latest live entries are represented by repository files whose timestamps begin `20261129...`, not by paths beginning with the ledger's `20261128...` versions. The earlier claim that most latest migration SQL files were absent was therefore incorrect and is superseded by this section.
 
-- `20261128190550 site_studio_account_trial_claim`
-- `20261128190727 site_studio_selected_site_trial_publication_integration`
-- `20261128190836 site_studio_public_entitlement_enforcement`
-- `20261128191744 site_test_payment_expired_entitlement_renewal`
-- `20261128192208 site_studio_publish_activation_release_gate`
-- `20261128192904 site_studio_private_asset_release_gate`
-- `20261128201505 site_test_payment_verified_paid_order_repair`
-- `20261128204136 repair_paid_trial_publication_finalization`
-- `20261128204338 owner_scoped_test_payment_reconciliation`
-- `20261128204724 repair_expired_trial_paid_order_recovery`
-- `20261128205310 enable_site_public_entitlement_enforcement`
+Fresh read-only comparison on `fix/razorpay-testing001-preview-cors`:
 
-The current repository branch does not expose migration files at the exact applied version/name paths for most of these entries (only `20261128201505_site_test_payment_verified_paid_order_repair.sql` was fetched at the exact path). GitHub code search for the other exact migration names returned no matching paths. This is a source-provenance gap: the live database has applied migration versions whose exact SQL bodies are not currently recoverable from the checked branch by the expected canonical filenames.
+- Testing001 migration ledger: **110 applied entries**.
+- Repository `supabase/migrations` directory: **102 SQL files**.
+- Exact migration-name matches (ignoring timestamp prefix): **99**.
+- Ledger names without an exact same-name file: **11**.
+- Repository filenames whose names do not appear in the live ledger: **3**.
 
-**Consequences:** do not claim the branch can reproduce Testing001 from migrations; do not append these applied versions to a PGlite fixture using guessed SQL; do not reset/rebuild Testing001; do not create "reconstructed" replacement migrations with the same versions. Obtain the exact migration bodies from a trusted backup/commit/archive or a read-only database definition recovery process, verify hashes and dependencies, and label any reconstruction explicitly. Until then, the migration replay/integration test plan is blocked at the source-provenance gate.
+The 11 unmatched live ledger names are:
 
-The live ledger itself confirms the November 28 timestamps above; earlier references to November 29 migration filenames were incorrect and are superseded by this exact ledger. No live schema or data was changed.
+- `isolated_testing_profile_demo`
+- `business_starter_enquiries_and_provisioning`
+- `harden_business_starter_provisioning_validation`
+- `index_business_enquiries_event_owner_fk`
+- `correct_business_enquiry_email_validation`
+- `isolate_business_enquiry_rate_limits`
+- `allow_business_enquiry_email_or_phone`
+- `register_dimw_universal_business_template_release`
+- `site_studio_unified_forms_privacy_acl`
+- `site_studio_one_time_publishing_orders`
+- `site_studio_test_payment_ledger`
+
+The 3 repository-only names are:
+
+- `add_platform_finance_fk_indexes`
+- `site_studio_universal_forms_privacy_acl`
+- `site_test_payment_active_account_guard`
+
+These are **name-level inventory differences**, not proof that every unmatched migration body is absent: some may be renamed/re-timestamped equivalents. In particular, `site_studio_unified_forms_privacy_acl` vs `site_studio_universal_forms_privacy_acl` is a plausible rename, but must be content-reviewed before treating it as equivalent. The three repo-only files must likewise be mapped to the relevant live ledger entries or confirmed unapplied. Do not assume a same-purpose name means byte-identical SQL.
+
+A read-only Library listing found no BringMyWeb backup/archive; the available ZIPs were BLACK-JEE assets and are unrelated. The GitHub installation search exposed only `black-jee/bringmyweb-backup`, not another BringMyWeb source repository. Therefore, source recovery is now narrowed to: (1) inspect the 14 name mismatches and compare actual SQL/deployed definitions where available; (2) recover the truly missing bodies from a trusted external backup or commit; (3) verify migration order and hashes. Do not create replacement migrations with guessed SQL, reset/rebuild Testing001, or claim the branch fully reproduces the live schema until this reconciliation is complete.
+
+No live schema or data was changed.
