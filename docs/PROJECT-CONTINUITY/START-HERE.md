@@ -1,3 +1,14 @@
+## Provider RPC caller/source trace — 29 November 2026
+
+- Source-only report: [SITE_STUDIO_PROVIDER_RPC_CALLER_TRACE_NOV29.md](../SITE_STUDIO_PROVIDER_RPC_CALLER_TRACE_NOV29.md).
+- Exact migration source confirmed for Test Mode `attach_site_test_payment_provider_order` and service-role-only internal reconciliation context: `20261128115000_site_test_payment_paid_order_reconciliation.sql`. The attachment routine preserves paid status and accepts only an identical provider-order reference for already-paid rows.
+- Current Edge caller map now explicitly records Test Mode and legacy publishing claim/fail/unknown/attach/finalize RPC call sites.
+- Exact source definitions for provider claim/fail/unknown helpers and legacy publishing equivalents remain unlocated in the focused migration set; do not infer behavior or modify callers until their authoritative source and live ACLs are reconciled.
+- Next: scan the full migration/bootstrap history for those definitions, inventory direct authenticated table and Storage writes, then design disposable PostgreSQL replay and multi-session race tests.
+- No live DB, SQL, Storage, provider/payment, Edge deployment, CI, Vercel/Render deployment, or merge operation occurred. Test Mode preserved. PR #2 remains draft/open/unmerged.
+
+---
+
 # Continuation checkpoint — RPC source trace supplement, 29 Nov 2026
 
 - Latest commit: `b2f7e5605edf76d601d7fd35c8fab9fac65f179a`.
