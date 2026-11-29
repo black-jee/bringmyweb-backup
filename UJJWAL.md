@@ -1012,3 +1012,28 @@ Additional read-only catalog inspection narrows the remaining unmatched migratio
 These live objects are enough to define catalog-level assertions for a future isolated integration suite. They are not enough to reproduce the exact migration source text. The missing business-enquiry and one-time-order migration bodies must still be recovered or explicitly reconstructed from deployed definitions with a provenance label.
 
 No DDL/DML was executed. No customer/enquiry contents or payment rows were read. No live schema/data changes, secrets access, payment creation, deployment, or CI rerun.
+
+
+## 43. Corrected one-time publishing fixture path and Git history provenance (2026-11-29)
+
+A fresh branch-directory check corrects the earlier note that `supabase/validation/site_studio_one_time_orders_proposal.sql` was absent. It **is present** on `fix/razorpay-testing001-preview-cors`.
+
+The file is explicitly labeled **PROPOSAL ONLY** and contains the one-time publishing ledger design, including:
+- `private.site_publishing_orders` and its owner/project references, plan/amount/duration checks, provider references, status lifecycle, receipt uniqueness, and indexes;
+- server-side create/attach/finalize/fail RPCs;
+- retry-safety fields `client_request_id` and `provider_request_started_at`, with `requesting` and `provider_unknown` states;
+- webhook event handling and owner-scoped checkout context.
+
+`tests/site-studio/one-time-orders-pglite.test.ts` explicitly reads this proposal using `Deno.readTextFile` and executes it in PGlite after creating fixture prerequisite tables/functions. Therefore the one-time order fixture is not blocked by a missing proposal file. It is still a proposal-based isolated test, not proof that the live applied migration history is reproduced exactly.
+
+### Historical source recovery limit
+
+GitHub path-history checks for the privacy ACL migration, Test Mode follow-on migrations, and the one-time order proposal returned only the repository's root commit `150dc3aa55df739ad0f8062c38a4a92075686412` ("Initial independent backup checkpoint - 2026-11-28"), which has no parents. The backup repository therefore has no earlier commit history for those paths to recover from. Searches for the unmatched migration names in repository code and commit messages also returned no matches.
+
+This means Git history in this repository cannot supply the missing original migration bodies. Any further reconstruction must be labeled as a catalog-derived reconstruction or proposal, not an exact recovered migration. The live deployed catalog and the proposal can support behavioral parity checks, but not historical source provenance.
+
+### PR guard check
+
+PR #2 remains open, draft, and unmerged. No PR state was changed.
+
+No DDL/DML was executed. No customer/payment rows were read. No deployment, payment creation, CI rerun, or secrets access occurred.
