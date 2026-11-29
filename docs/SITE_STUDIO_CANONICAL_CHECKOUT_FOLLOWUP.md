@@ -62,6 +62,33 @@ That means the current checkout RPC cannot create/reuse the payment order needed
 - The canonical migration's opening expiry lock-order comment was corrected to publication -> billing -> project to match the executable worker.
 
 
+
+## Fresh Testing001 live baseline and migration-ledger reconciliation
+
+A read-only comparison of Testing001's current function definitions and migration ledger confirms that the 15 same-name migrations listed in `SITE_STUDIO_NOV29_MIGRATION_SEQUENCE_AUDIT.md` are not merely theoretical collisions: the corresponding objects are already installed.
+
+Current Testing001 function characteristics:
+- `public.create_site_test_payment_order` currently calls `private.site_test_payment_entitlement_renewable` and `private.site_preview_publishing_release_ready`, but does not yet take the new project advisory lock.
+- `public.complete_site_test_payment_order` currently calls the renewal helper and Preview readiness gate, but does not yet take the new advisory lock hierarchy.
+- `public.complete_site_test_payment_from_webhook` currently has no advisory-lock protocol.
+- `public.expire_site_publication_entitlements` still uses `FOR UPDATE SKIP LOCKED` and has no user/project advisory lock.
+- `private.claim_site_account_trial` checks Preview readiness but does not independently take the user advisory lock.
+- `public.prepare_site_asset_deletion` already takes the per-user advisory lock and checks the durable deletion job.
+
+Testing001 readiness/config snapshot:
+- `public_enforcement_enabled=true`
+- `private_asset_delivery_enabled=true`
+- `preview_publishing_enabled=true`
+- `private.site_preview_publishing_release_ready() = true`
+- `public.site_public_asset_delivery_is_enabled() = true`
+- `private.site_publication_release_ready() = false`
+- Legacy bucket `site-studio-assets`: public, 5 MiB cap.
+- Preview-private bucket `site-studio-assets-private`: private, 3 MiB cap, JPEG/PNG/WebP/AVIF allowlist.
+
+This explains why the current Preview-specific gate can be ready while the legacy publication gate remains false. It also makes the duplicate 29160000 bucket-guard migration particularly dangerous: it redefines `public.site_public_asset_delivery_is_enabled()` to inspect the legacy bucket, which would make the currently true private-asset delivery gate false. The later 29180000 migration redefines that function against the private bucket. These conflicting definitions must be reconciled into one forward migration; do not apply either 29160000 file blindly.
+
+The pending canonical migration's replacement checkout function also removes the live renewal-helper call and rejects any billing/publication history. Its replacement finalizer does not retain the earlier paid one-time renewal path. That is a behavior regression relative to the installed Testing001 implementation, in addition to the trial checkout mismatch already described. Keep paid renewal explicitly blocked until the canonical checkout and finalizer preserve a reviewed, strict renewal contract and tests prove it.
+
 ## Lexical source scan after corrections
 
 A read-only scan of all 18 Nov 29 SQL files now finds:
