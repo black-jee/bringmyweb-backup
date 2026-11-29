@@ -1,10 +1,10 @@
 const isVercelBuild = process.env.VERCEL === "1";
 const isRenderBuild = process.env.RENDER === "true";
 const isSupportedBuild = isVercelBuild || isRenderBuild;
-const platform = isRenderBuild ? "Render" : "Vercel";
+const platform = isVercelBuild ? "Vercel" : "Render";
 
 if (!isSupportedBuild) {
-  console.log("[deployment-env] Skipped outside Vercel.");
+  console.log("[deployment-env] Skipped outside Vercel and Render.");
   process.exit(0);
 }
 

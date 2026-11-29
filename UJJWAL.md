@@ -1587,3 +1587,16 @@ Source-only hardening:
 The Render service's non-secret `VERCEL_ENV=preview` setting was added via a merge-only environment update so the public Site Studio code compiles with Preview semantics rather than its default `development` label. That update triggered a new Render deployment; status must be checked before claiming it live.
 
 No Supabase Edge Functions were deployed. The exact Render origin CORS changes remain source-only until separately deployed to Testing001. No live database/settings/payment data was changed or accessed.
+
+
+## 70. Render-aware environment guard test isolation (2026-11-29)
+
+The first Render-aware guard build correctly recognized `RENDER=true` and validated the required Supabase variables, but a local-build contract test inherited Render's default environment variable from the host test runner and therefore no longer represented a local machine.
+
+Correction:
+- The local-build test now explicitly removes `RENDER` before running the guard.
+- Added dedicated tests that prove Render builds fail when either required browser variable is missing and pass when a complete Testing001 URL + publishable-key-shaped test value is present.
+- The guard now prefers Vercel when `VERCEL=1` is set (even inside a Render-hosted test process) and reports a neutral skip message only when neither platform is detected.
+- No secret values are read or logged. Tests use synthetic values only.
+
+Render deployment `bf32d622c55f34e9680f25d6cf9739c99d3b198b` reached the Site Studio suite and failed only this test-isolation assertion. The previous live deploy remains available while a corrected build is triggered. No Supabase functions were deployed and no live database/payment data was touched.
