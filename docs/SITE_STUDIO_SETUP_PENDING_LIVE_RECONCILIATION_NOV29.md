@@ -1,0 +1,126 @@
+# Site Studio setup-pending: live Testing001 reconciliation
+
+Date: 2026-11-29  
+Repository: `black-jee/bringmyweb-backup`  
+Branch: `fix/razorpay-testing001-preview-cors`  
+Supabase target inspected: Testing001 (`vctyqqzedytovfsayqae`)  
+Scope: read-only database inspection and source review; no schema or data writes.
+
+## Executive result
+
+The Production banner is accurate and must remain. Testing001 has the earlier Site Studio schema and security functions, but the Nov 29 canonical migration batch is not installed. The canonical source migration contains meaningful lock-order and privilege fixes, yet it also removes expired one-time paid renewal support. It is therefore **not ready to install as-is**.
+
+No readiness flag should be changed to hide the banner. The correct next milestone is a reconciled, fully replay-tested forward migration set, including paid-renewal behavior, followed by explicit approval before any Testing001 application.
+
+## 1. Live migration ledger
+
+The Testing001 migration ledger currently ends at:
+
+- `20261128205310 enable_site_public_entitlement_enforcement`
+
+The Nov 29 migration versions are not present in the live ledger. This confirms the Nov 29 source migrations have not been applied to Testing001. The earlier Nov 28 migration `20261128191744 site_test_payment_expired_entitlement_renewal` is present.
+
+This is a migration-history observation only; it does not prove every live object matches its migration body. Earlier audits found live-object drift, so schema reconciliation remains necessary.
+
+## 2. Live database facts observed read-only
+
+### Storage buckets
+
+| Bucket | Public | Size limit | Allowed MIME |
+|---|---:|---:|---|
+| `site-studio-assets` | yes | 5 MiB | JPEG, PNG, WebP, AVIF |
+| `site-studio-assets-private` | no | 3 MiB | JPEG, PNG, WebP, AVIF |
+
+The legacy bucket is still public. This is a release blocker because direct object URLs bypass the entitlement-aware asset proxy. The private bucket exists, but existence alone does not prove that all referenced objects have been copied and verified.
+
+### Publication table privileges
+
+The live `public.site_publications` grants include direct `INSERT`, `UPDATE`, and `DELETE` for `service_role`; authenticated has `SELECT` only. The pending canonical migration revokes all service-role table privileges and restores `SELECT` only, forcing publication writes through guarded SECURITY DEFINER RPCs.
+
+That revocation is security-sensitive and must be tested against every legitimate privileged writer before application. Do not apply it until the writer inventory and disposable replay pass.
+
+### Test payment functions and ACLs
+
+The live Testing001 database still has the earlier implementation:
+
+- `public.create_site_test_payment_order(uuid,text,uuid)` is executable by authenticated and service_role.
+- `public.complete_site_test_payment_order(text,text,integer,text)` is executable by service_role only.
+- `public.complete_site_test_payment_from_webhook(...)` is executable by service_role only.
+- `public.expire_site_publication_entitlements(timestamptz,integer)` is executable by service_role only.
+- The private renewal predicate is executable only by postgres.
+
+The live finalizer takes the payment-order row lock and then project/billing locks, and the live expiry worker uses a data-modifying CTE chain. The pending canonical migration replaces these paths with explicit user/project advisory locks and publication -> billing -> project row-lock ordering.
+
+## 3. Canonical payment migration: release blocker found
+
+Source reviewed: `supabase/migrations/20261129220000_site_test_payment_canonical_finalizer.sql`.
+
+The canonical source improves several important protections:
+
+- per-user deletion/suspension barrier before project-scoped payment serialization;
+- project advisory lock shared by checkout and finalization;
+- revalidation of immutable order/project/owner association after locking;
+- explicit publication -> billing -> project row-lock order;
+- exact payment-plan/amount/duration tuple checks;
+- persisted `finalized_version_id` and `finalized_published_at` for replay identity;
+- service-role direct publication DML revocation;
+- an expiry worker that rechecks account deletion and locks in trigger-compatible order.
+
+However, the canonical checkout and finalizer currently support first purchase and expired trial conversion, not expired paid one-time renewal:
+
+- checkout requires a draft project and rejects existing billing/publication history;
+- checkout rejects any prior paid ledger row;
+- the finalizer's existing-billing branches accept only the exact trial-only conversion states;
+- no branch validates a prior paid order and preserves/restores its retained publication/version during renewal.
+
+The older Nov 28 renewal migration and the live helper do not solve this: the canonical function replacement supersedes the older checkout/finalizer behavior. The existing design document `docs/SITE_STUDIO_CANONICAL_RENEWAL_STATE_MACHINE.md` correctly describes the required three purchase classes and lock protocol, but it is design-only.
+
+**Required before migration approval:** implement the expired paid one-time renewal path in the canonical source, validate the latest paid ledger row against the billing provider order/payment and supported plan tuple, block unresolved provider orders, preserve the exact retained publication/version without creating a new version, and make old-order replay after a later renewal non-mutating.
+
+## 4. Expiry lock-order correction
+
+The live `expire_site_publication_entitlements` still uses a candidate CTE with `FOR UPDATE SKIP LOCKED`, then updates billing, publication and project rows. The publication trigger can lock billing after the publication row is already held, creating a credible billing/publication lock inversion.
+
+The pending canonical replacement uses:
+1. non-locking candidate discovery;
+2. per-user advisory lock and Auth/deletion recheck;
+3. project advisory lock;
+4. publication row;
+5. billing row;
+6. project row;
+7. due-state revalidation before writes.
+
+This is the correct direction, but it still requires disposable PostgreSQL replay and two-session concurrency tests against publish/unpublish, expiry, deletion, checkout, and payment finalization.
+
+## 5. Asset deletion guard migration
+
+Source reviewed: `supabase/migrations/20261129210000_site_studio_version_asset_delete_guard.sql`.
+
+It drops two named browser Storage delete policies and verifies they are absent. It does not itself migrate legacy objects into the private bucket. Before application, verify the exact live policy definitions and prove that account-deletion cleanup remains able to remove manifest-owned objects through its privileged path.
+
+## 6. Test inclusion and execution status
+
+`package.json` defines `test:site-studio` as `node --test tests/site-studio/*.test.js`, so the new `canonical-finalizer-validation.test.js` file is included by that script. The release `prebuild` also invokes `test:site-studio`.
+
+The latest observed Render deployment predates that new test file. Therefore its passing build cannot be cited as evidence that the new static test passed. No new CI run or deployment was started during this reconciliation.
+
+Before installation approval, required test evidence still includes:
+- full disposable ordered migration replay, including all Nov 29 repairs and canonical replacements;
+- PGlite/runtime regression suite for payment, renewal, webhook idempotency and publication identity;
+- real two-session PostgreSQL concurrency tests;
+- RLS/grant/policy and Storage proxy/expiry/deletion tests;
+- confirmation that every service-role publication writer uses an approved guarded RPC.
+
+## 7. Current decision and safety boundary
+
+**Decision: NOT READY for Testing001 installation or Production Site Studio activation.**
+
+Outstanding release blockers:
+1. paid one-time renewal support missing from the canonical replacement;
+2. Nov 29 migration version/name collisions and duplicate/reused migration bodies need reconciliation;
+3. live-to-source drift must be reconciled without replaying already-applied object definitions;
+4. public legacy Storage bucket and unverified object-copy state;
+5. service-role publication DML revocation requires privileged-writer compatibility proof;
+6. expiry/payment/deletion concurrency has not been demonstrated in real PostgreSQL.
+
+No SQL was applied. No readiness flag, Storage visibility, Auth state, payment, trial, publication, cron, or customer data was changed. No CI, deployment, or merge was triggered. The PR remains draft/open/unmerged.
