@@ -23,7 +23,7 @@ The script inventories JSON asset references in:
 
 Before inventory, and again immediately before copy or rollback, it reads both bucket configurations through the Storage API and refuses to proceed if either bucket's visibility, size limit, or allowed MIME list differs from the reviewed Testing001 settings. The expected legacy configuration is public/5 MiB; the destination must remain private/3 MiB. The allowed MIME list must remain exactly JPEG, PNG, WebP, and AVIF.
 
-It lists every project-prefixed object in the legacy bucket, then checks each object's size, allowed image MIME type, image signature, and SHA-256. Any missing referenced object, bucket-configuration drift, or invalid source blocks the copy stage. Unreferenced objects are reported, not deleted.
+It inventories project-prefixed asset objects and explicitly reports unexpected root entries, nested folders, and filenames that do not match the supported asset-ID format. Any such unexpected entry, missing referenced object, bucket-configuration drift, or invalid source blocks the copy stage. Each recognized object's size, allowed image MIME type, image signature, and SHA-256 are checked. Unreferenced objects are reported, not deleted.
 
 ## Credentials
 
