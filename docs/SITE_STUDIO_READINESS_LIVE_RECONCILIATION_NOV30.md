@@ -158,3 +158,10 @@ No database changes, bucket changes, data migration, policy changes, Edge Functi
 ### Legacy asset object and document-reference follow-up
 
 A further read-only inventory of the four legacy objects returned four JPEGs sized 36,196; 737,546; 336,196; and 164,370 bytes (total 1,274,308 bytes, approximately 1.22 MiB). Their paths are owner/project-prefixed opaque asset IDs. A simple JSON-text scan found zero matches for the literal `site-studio-assets` string in 110 draft documents and 37 version documents. This scan is not a complete URL/reference proof: asset URLs may be normalized, stored in other columns/tables, or embedded through indirect identifiers. Therefore it is insufficient to migrate/delete the objects or make the legacy bucket private. The next safe step is to trace the frontend URL generation and asset metadata/manifest tables, then map each object to project/publication/version references before any storage mutation.
+
+
+### Asset-ID reference scan using the migration helper's source model
+
+The migration helper `scripts/migrate-site-studio-assets.mjs` identifies four authoritative reference sources: `site_drafts.document`, `site_versions.document`, `site_privacy_config_versions.config_snapshot`, and `site_privacy_draft_configs.config`. A read-only recursive JSON scan of those same columns looked for every `assetId` / `asset_id` key and matched IDs against all four legacy Storage object paths. Result: no reference was found for any of the four object IDs in any of the four sources. The single serialized `treeJson` field found in a draft was also scanned for all four exact IDs; none appeared there.
+
+This supports classifying the four legacy objects as **unreferenced by the migration helper's current document/config reference model**, not as safe to delete. The source script still requires a full dry-run inventory and SHA-256 verification; preserve the objects until that dry run, ownership/path checks, and human review confirm the manifest. The migration script's apply mode copies objects only and deliberately does not rewrite references or change bucket visibility.
