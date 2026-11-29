@@ -801,3 +801,14 @@ Reviewed the live Testing001 table columns, CHECK constraints, and indexes for `
 - Cross-owner and cross-project attempts cannot read or mutate another owner's order.
 
 **Next implementation sequence:** (a) add isolated PGlite behavior tests for the policy against a minimal state machine; (b) inspect the full live/repo order constraints and every RPC that reads/writes order status; (c) write a numbered migration proposal and rollback plan; (d) run tests locally/CI; (e) request explicit approval before any Testing001 schema change. No migration has been created or applied in this step.
+
+
+## 34. Current order inventory snapshot — Testing001
+
+Read-only grouped query at 2026-11-29 (UTC):
+- `created`: 4 orders; oldest created 2026-11-28 08:51:50 UTC; newest 2026-11-28 21:16:49 UTC. All 4 have provider order IDs and no provider payment IDs.
+- `paid`: 2 orders; both have provider order and payment IDs.
+- No other order statuses currently exist in the table.
+- No row values, customer identifiers, or payment references were changed.
+
+This snapshot differs from the earlier Part 1 inventory count of five non-paid orders; use this newer grouped query as the current count, and recheck before any lifecycle migration or reconciliation operation. The four `created` orders are not automatically safe to expire: their Razorpay provider states must be fetched and validated first. Do not cancel, supersede, delete, or recreate them from the database alone.
