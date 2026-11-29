@@ -109,17 +109,11 @@ jobs:
         run: npx --yes supabase@3.4.0 db reset --local
         timeout-minutes: 25
 
-      - name: Verify every repository migration was applied exactly once
+      - name: Verify exact 113-version migration ledger parity
         id: ledger
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
-        run: |
-          expected="$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | wc -l | tr -d ' ')"
-          actual="$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "select count(*) from supabase_migrations.schema_migrations")"
-          unique_versions="$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "select count(distinct version) from supabase_migrations.schema_migrations")"
-          test "$actual" = "$expected"
-          test "$unique_versions" = "$expected"
-          echo "Applied $actual unique migrations in a clean local database."
+        run: node scripts/verify-migration-ledger.mjs
 
       - name: Run database ACL, RLS, Storage and recovery pgTAP suites
         id: pgtap
