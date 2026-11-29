@@ -733,6 +733,33 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     assert.equal(new Date(conversionRetryBilling.billing_period_start).toISOString(), convertedPaidAt);
     assert.equal(new Date(conversionRetryBilling.billing_period_end).toISOString(), convertedPeriodEnd);
 
+    // A nominally expired trial with any old payment reference is not a
+    // trial-only entitlement and must fail closed rather than be overwritten.
+    const malformedProjectId = "bcbcbcbc-bcbc-4cbc-8cbc-bcbcbcbcbcbc";
+    await db.query(
+      "insert into public.site_projects(id,owner_user_id,name,slug,status) values ($1::uuid,$2::uuid,'Malformed Trial','malformed-trial','draft')",
+      [malformedProjectId, ownerId],
+    );
+    await db.query(
+      "insert into public.site_billing_accounts(project_id,owner_user_id,billing_status,first_published_at,trial_ends_at,razorpay_order_id) values ($1::uuid,$2::uuid,'paused','2026-11-25T07:00:00Z','2026-11-26T07:00:00Z','order_old_unrelated')",
+      [malformedProjectId, ownerId],
+    );
+    await db.query(
+      `insert into private.site_test_payment_orders(
+        project_id,owner_user_id,client_request_id,plan_id,amount_minor,currency,
+        duration_days,receipt,provider_order_id,status,verification_status
+      ) values ($1::uuid,$2::uuid,$3::uuid,'publish_1_month',30000,'INR',30,
+        'test_malformed_trial','order_test_malformed_trial','created','pending')`,
+      [malformedProjectId, ownerId, "cdcdcdcd-cdcd-4dcd-8dcd-cdcdcdcdcdcd"],
+    );
+    await assert.rejects(
+      () => db.query(
+        "select * from public.complete_site_test_payment_order('order_test_malformed_trial','pay_test_malformed_trial',30000,'INR')",
+      ),
+      /test_payment_site_has_unreconciled_billing_history/,
+      "a paused trial with a stale payment reference cannot be converted",
+    );
+
     const tableAccess = await db.query(
       "select has_table_privilege('authenticated','private.site_test_payment_orders','SELECT') as can_read",
     );
