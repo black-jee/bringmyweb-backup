@@ -71,3 +71,41 @@ test("reconciliation validates provider created_at and retains the exact provide
   assert.match(parser, /createdAt: payment\.created_at/);
   assert.match(parser, /providerPayment: payment/);
 });
+
+
+test("payment evidence table and all three RPC boundaries remain service-role only", () => {
+  assert.match(migration, /revoke all on table private\\.site_publishing_payment_evidence\\s+from public, anon, authenticated, service_role/i);
+  assert.match(migration, /revoke all on function public\\.record_site_publishing_payment_evidence\\([\\s\\S]*?\\) from public, anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\\.record_site_publishing_payment_evidence\\([\\s\\S]*?\\) to service_role/i);
+  assert.match(migration, /revoke all on function public\\.fulfill_site_publishing_payment_evidence\\(text\\)\\s+from public, anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\\.fulfill_site_publishing_payment_evidence\\(text\\)\\s+to service_role/i);
+  assert.match(migration, /revoke all on function public\\.complete_site_publishing_order\\(text,text,integer,text\\)\\s+from public, anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\\.complete_site_publishing_order\\(text,text,integer,text\\)\\s+to service_role/i);
+});
+
+test("evidence ingestion rejects event, payment and order identity collisions", () => {
+  assert.match(migration, /publishing_payment_id_order_collision/);
+  assert.match(migration, /publishing_order_payment_collision/);
+  assert.match(migration, /publishing_payment_event_id_collision/);
+  assert.match(migration, /on conflict \\(provider_event_id\\) do nothing/i);
+  assert.match(migration, /delivery_count = delivery_count \\+ 1/i);
+});
+
+test("fulfillment marks evidence processed only after the canonical finalizer succeeds", () => {
+  const start = migration.indexOf("create or replace function public.fulfill_site_publishing_payment_evidence");
+  const end = migration.indexOf("$function$;", start);
+  const body = migration.slice(start, end);
+  assert.ok(body.indexOf("from public.complete_site_publishing_order") < body.indexOf("set processing_status = 'processed'"));
+  assert.match(body, /for update of o/i);
+  assert.match(body, /for update;[\\s\\S]*?v_event/);
+});
+
+test("canonical finalizer preserves payment identity and refuses legacy billing ambiguity", () => {
+  const start = migration.indexOf("create or replace function public.complete_site_publishing_order");
+  const end = migration.indexOf("$function$;", start);
+  const body = migration.slice(start, end);
+  assert.match(body, /publishing_order_payment_collision/);
+  assert.match(body, /legacy_billing_review_required/);
+  assert.match(body, /billing_period_end/);
+  assert.match(body, /account_unavailable/);
+});
