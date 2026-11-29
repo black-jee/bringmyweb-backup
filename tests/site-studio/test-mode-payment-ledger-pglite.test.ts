@@ -779,6 +779,54 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
       "a paused trial with a stale payment reference cannot be converted",
     );
 
+    // Trial recovery requires a real first-publication timestamp and an
+    // exact 24-hour trial window. Missing or shortened timestamps are not
+    // inferred or repaired from the current date.
+    const malformedTrialCases = [
+      {
+        projectId: "e8e8e8e8-e8e8-48e8-88e8-e8e8e8e8e8e8",
+        requestId: "e9e9e9e9-e9e9-49e9-89e9-e9e9e9e9e9e9",
+        orderId: "order_test_trial_23h",
+        receipt: "test_trial_23h",
+        firstPublishedAt: "2026-11-25T07:00:00Z",
+        trialEndsAt: "2026-11-26T06:00:00Z",
+      },
+      {
+        projectId: "eaeaeaea-eaea-4aea-8aea-eaeaeaeaeaea",
+        requestId: "ebebebeb-ebeb-4beb-8beb-ebebebebebeb",
+        orderId: "order_test_trial_missing_start",
+        receipt: "test_trial_missing_start",
+        firstPublishedAt: null,
+        trialEndsAt: "2026-11-26T07:00:00Z",
+      },
+    ];
+    for (const trialCase of malformedTrialCases) {
+      await db.query(
+        "insert into public.site_projects(id,owner_user_id,name,slug,status) values ($1::uuid,$2::uuid,'Malformed Trial Timestamp',$3,'draft')",
+        [trialCase.projectId, ownerId, trialCase.receipt],
+      );
+      await db.query(
+        "insert into public.site_billing_accounts(project_id,owner_user_id,billing_status,first_published_at,trial_ends_at) values ($1::uuid,$2::uuid,'paused',$3::timestamptz,$4::timestamptz)",
+        [trialCase.projectId, ownerId, trialCase.firstPublishedAt, trialCase.trialEndsAt],
+      );
+      await db.query(
+        `insert into private.site_test_payment_orders(
+          project_id,owner_user_id,client_request_id,plan_id,amount_minor,currency,
+          duration_days,receipt,provider_order_id,status,verification_status
+        ) values ($1::uuid,$2::uuid,$3::uuid,'publish_1_month',30000,'INR',30,
+          $4,$5,'created','pending')`,
+        [trialCase.projectId, ownerId, trialCase.requestId, trialCase.receipt, trialCase.orderId],
+      );
+      await assert.rejects(
+        () => db.query(
+          "select * from public.complete_site_test_payment_order($1,'pay_test_invalid_trial_timestamp',30000,'INR')",
+          [trialCase.orderId],
+        ),
+        /test_payment_site_has_unreconciled_billing_history/,
+        "trial recovery rejects invalid or missing 24-hour trial timestamps",
+      );
+    }
+
     // Both release gates must remain fail-closed in the canonical finalizer.
     await db.query(
       `insert into private.site_test_payment_orders(
