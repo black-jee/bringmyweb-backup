@@ -135,6 +135,7 @@ insert into private.site_test_payment_orders(
 );
 SQL
 
+write_ready="$work_dir/write.ready"
 psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 <<SQL >"$work_dir/write-holder.log" 2>&1 &
 begin;
 set local role authenticated;
@@ -142,6 +143,7 @@ set local request.jwt.claim.sub = '$user_id';
 set local request.jwt.claim.role = 'authenticated';
 set local request.jwt.claims = '{"sub":"$user_id","role":"authenticated"}';
 select private.is_active_account_for_write();
+\\! touch "$write_ready"
 set local role service_role;
 set local request.jwt.claim.role = 'service_role';
 set local request.jwt.claims = '{"sub":"$user_id","role":"service_role"}';
@@ -159,7 +161,16 @@ select pg_sleep(3);
 commit;
 SQL
 write_pid=$!
-sleep 0.5
+for _ in $(seq 1 100); do
+  [[ -f "$write_ready" ]] && break
+  sleep 0.05
+done
+[[ -f "$write_ready" ]] || { cat "$work_dir/write-holder.log"; echo "Authenticated write did not acquire its lock." >&2; exit 1; }
+if ! grep -qx 't' "$work_dir/write-holder.log"; then
+  cat "$work_dir/write-holder.log" >&2
+  echo "The authenticated write guard did not report an active account." >&2
+  exit 1
+fi
 
 started_ns="$(date +%s%N)"
 psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL >"$work_dir/delete-preparation.log" 2>&1
@@ -173,12 +184,6 @@ SQL
 finished_ns="$(date +%s%N)"
 wait "$write_pid"
 write_pid=""
-if ! grep -qx 't' "$work_dir/write-holder.log"; then
-  echo "The authenticated write guard did not report an active account before deletion." >&2
-  cat "$work_dir/write-holder.log" >&2
-  exit 1
-fi
-
 elapsed_ms=$(( (finished_ns - started_ns) / 1000000 ))
 if (( elapsed_ms < 1500 )); then
   echo "Account deletion did not wait for the in-flight authenticated write (waited ${elapsed_ms}ms)." >&2
