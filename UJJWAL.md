@@ -898,3 +898,12 @@ Read-only verification against Testing001 corrected the older status notes in se
 This means the statement in the older project-state section that public enforcement remains OFF is stale. The earlier 19-site count is also stale; the latest aggregate count is 21. The current read proves all 21 published rows pass the canonical entitlement predicate at query time. It does not, by itself, prove every page, image URL, form, review, enquiry, or edge-cache path end-to-end; retain those runtime acceptance checks.
 
 **Safety:** enforcement was already enabled before this check. This session did not enable/disable it, run a migration, update a publication, or deploy any function/site. Do not roll the flag back based on the stale note. Future changes must preserve the current entitlement predicate and asset delivery gate, and should recheck the aggregate inventory after each approved change.
+
+
+## 38. PGlite replay ordering correction (2026-11-29)
+
+Updated `tests/site-studio/test-mode-payment-ledger-pglite.test.ts` so the existing `20261128115000_site_test_payment_paid_order_reconciliation.sql` migration is replayed immediately after the base Test Mode ledger proposal and before the later 12:30 multi-owner, 16:00 retry-reuse, 17:00 verified-publication, 18:00 paid-repair, and 20:15 active-account-guard migrations.
+
+This fixes the known non-chronological ordering defect in the existing fixture. It does **not** claim that the fixture now reproduces the full live database migration chain: later migrations still depend on broader Site Studio schema and helper functions not yet represented by the minimal fixture. The fixture still requires an explicit, dependency-aware decision about which later migrations can be faithfully replayed here versus covered by a separate integration suite.
+
+No production SQL or live database was changed. No test execution result is available: Deno is not installed in the connected execution environment, and no CI run was triggered. The test change is source-only and remains unverified until a supported Deno/PGlite run is performed.
