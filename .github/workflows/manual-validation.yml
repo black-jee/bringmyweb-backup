@@ -4,8 +4,7 @@ run-name: Manual validation / ${{ github.ref_name }}
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: manual-validation-${{ github.ref }}
@@ -13,26 +12,54 @@ concurrency:
 
 jobs:
   validate:
-    name: Full repository validation and production build
+    name: Repository validation and production build
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        timeout-minutes: 5
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
           cache: npm
+        timeout-minutes: 5
 
       - name: Install locked dependencies
+        id: install
         run: npm ci --no-audit --no-fund
+        timeout-minutes: 15
 
-      # npm run build invokes the repository prebuild gate first:
-      # release checks, problem-report runtime tests, Deno Edge checks,
-      # disposable PGlite billing/Storage/ACL/recovery suites, and all
-      # Site Studio contract tests. Vite build and postbuild run only
-      # after every prebuild check succeeds.
-      - name: Run all validation gates and build
+      # npm run build invokes the repository's prebuild checks exactly once,
+      # then Vite build and postbuild. This does not replay every historical
+      # migration in a clean PostgreSQL instance or prove multi-session races.
+      - name: Run declared validation gates and production build
+        id: build
         run: npm run build
+        timeout-minutes: 35
+
+      - name: Write validation ledger
+        if: always()
+        env:
+          CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+          NODE_OUTCOME: ${{ steps.node.outcome }}
+          INSTALL_OUTCOME: ${{ steps.install.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+        run: |
+          {
+            echo "## Manual validation ledger"
+            echo
+            echo "| Gate | Result |"
+            echo "|---|---|"
+            echo "| Checkout | ${CHECKOUT_OUTCOME:-not reached} |"
+            echo "| Node.js setup | ${NODE_OUTCOME:-not reached} |"
+            echo "| Locked dependency installation (npm ci) | ${INSTALL_OUTCOME:-not reached} |"
+            echo "| Declared prebuild checks + Vite build + postbuild | ${BUILD_OUTCOME:-not reached} |"
+            echo
+            echo "This workflow does not apply database migrations, deploy Edge Functions, or deploy the website."
+            echo "A successful build is not evidence of a full chronological migration replay or multi-session PostgreSQL concurrency validation."
+          } >> "$GITHUB_STEP_SUMMARY"
