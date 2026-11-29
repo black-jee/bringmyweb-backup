@@ -45,7 +45,12 @@ begin
      or v_policy.cmd <> 'UPDATE'
      or not ('authenticated' = any(v_policy.roles))
      or position('is_active_account_for_write' in coalesce(v_policy.qual, '')) = 0
-     or position('is_active_account_for_write' in coalesce(v_policy.with_check, '')) = 0 then
+     or position('is_active_account_for_write' in coalesce(v_policy.with_check, '')) = 0
+     or not has_function_privilege(
+       'authenticated',
+       'private.is_active_account_for_write()',
+       'EXECUTE'
+     ) then
     raise exception 'site_form_submission_account_write_barrier_missing';
   end if;
 end;
