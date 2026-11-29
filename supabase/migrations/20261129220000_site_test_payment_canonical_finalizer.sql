@@ -949,8 +949,7 @@ begin
      or p_provider_order_id is null or p_provider_payment_id is null
      or p_amount_minor is null or p_currency is distinct from 'INR'
      or p_event_created_at is null or p_payload_sha256 is null
-     or p_payload_sha256 !~ '^[0-9a-f]{64}
-    raise exception 'invalid_test_payment_webhook' using errcode = '22023';
+     or p_payload_sha256 !~ '^[0-9a-f]{64} using errcode = '22023';
   end if;
 
   -- Read immutable association without a row lock. Match the finalizer's
