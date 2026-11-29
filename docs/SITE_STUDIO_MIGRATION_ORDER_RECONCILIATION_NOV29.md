@@ -120,3 +120,18 @@ The current Edge function uses a dual-bucket read path:
 - It reserves 5 MiB before download because the legacy bucket allows up to 5 MiB and object metadata could change between `.info()` and `.download()`.
 
 This is why the budget RPC must accept a 5 MiB reservation even though the private bucket and served-object maximum are 3 MiB. The public-delivery migration's comment saying the Edge integration is not implemented is outdated: the current handler calls both RPCs. The stale 3 MiB budget migration should be removed from the executable migration sequence after checking migration history for every target environment; until then, do not apply the duplicated 15:00 prefix batch.
+
+
+## Additional function-replacement chain discovered
+
+The trial-payment function definitions are repeatedly replaced:
+
+- 12:00 expired-entitlement migration defines the renewal helper and the first renewal-aware checkout/finalizer.
+- 13:00 publish-activation gate replaces trial-claim, checkout, and finalizer functions.
+- 14:00 private-asset release gate replaces those same trial-claim/checkout/finalizer functions again.
+- 18:00 private-preview bucket migration replaces them again while adding the private Preview asset boundary.
+- 22:00 canonical finalizer replaces checkout/finalizer again and establishes the shared project lock, order association recheck, row-lock order, and persisted publication replay identity.
+
+The 13:00 repair migration patches the then-current finalizer with v_already_published and v_entitlement_already_applied, but the separate 13:00 release-gate file then replaces that function; the 14:00 and 18:00 files replace it again. The 22:00 canonical finalizer has its own exact trial-conversion and paused-trial-restore branches, but it still rejects expired paid renewals. Therefore the 13:00 text-anchor repair is transient in a complete replay, not a durable substitute for the canonical finalizer's state machine. Keep it in the historical source inventory until all target migration ledgers are known; do not assume it supplies the final behavior.
+
+The final canonical payment migration must remain after the 18:00 and 19:00 readiness prerequisites because its checkout and finalizer call private.site_preview_publishing_release_ready(). It should be tested as the authoritative payment implementation, with the earlier function replacements treated as intermediate migration history only.
