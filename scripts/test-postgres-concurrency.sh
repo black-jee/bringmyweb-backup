@@ -9,11 +9,19 @@ work_dir="$(mktemp -d)"
 holder_pid=""
 write_pid=""
 user_id=""
+project_id_race=""
+order_id_race=""
 cleanup() {
   [[ -n "$holder_pid" ]] && kill "$holder_pid" 2>/dev/null || true
   [[ -n "$write_pid" ]] && kill "$write_pid" 2>/dev/null || true
+  if [[ -n "$order_id_race" ]]; then
+    psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 -c "delete from private.site_test_payment_webhook_events where provider_event_id='evt_concurrency_race'; delete from private.site_test_payment_orders where id='$order_id_race';" >/dev/null 2>&1 || true
+  fi
   if [[ -n "$user_id" ]]; then
     psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 -c "delete from private.account_deletion_jobs where user_id = '$user_id'; delete from auth.users where id = '$user_id';" >/dev/null 2>&1 || true
+  fi
+  if [[ -n "$project_id_race" ]]; then
+    psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 -c "delete from public.site_projects where id='$project_id_race';" >/dev/null 2>&1 || true
   fi
   rm -rf "$work_dir"
 }
