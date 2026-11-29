@@ -133,3 +133,38 @@ Still blocked:
 - approved Testing001 migration application and matching Edge Function deployment.
 
 Production remains fail-closed. This report does not authorize Production schema activation or deployment.
+
+
+## 6. Historical migration bodies recovered from the applied migration ledger
+
+A second, more authoritative recovery path was found: Testing001's own `supabase_migrations.schema_migrations` table stores the original SQL in its `statements text[]` column. Both target rows have exactly one statement. The statement bodies were retrieved in bounded chunks, reassembled, and checked against the ledger's length and MD5 before writing the files.
+
+| Historical version | Ledger name | Body length | Ledger MD5 | Restored path |
+|---|---|---:|---|---|
+| `20261127050231` | `site_studio_one_time_publishing_orders` | 31,206 chars | `44b95d500a7481b05e63a1f20db52edf` | `supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql` |
+| `20261128064423` | `site_studio_test_payment_ledger` | 22,070 chars | `fff2b19954372ce3d3256a10e0c9d35c` | `supabase/migrations/20261128064423_site_studio_test_payment_ledger.sql` |
+
+These are now recovered historical bodies from the applied ledger, not speculative schema reconstructions. Important provenance anomaly: both bodies begin with comments saying “PROPOSAL ONLY” / “Do not apply”. That conflicts with their presence in Testing001's migration ledger and the live schema objects. The comments were preserved byte-for-byte rather than silently edited. Do not replay these files against Testing001; their versions are already applied.
+
+## 7. Duplicate timestamp files reconciled against applied SQL
+
+The same ledger `statements` column was used to retrieve the applied body for each logical migration. Each current branch file was compared as a complete string to its corresponding applied body. All eight comparisons were exact matches (same character count and exact string equality); ledger MD5 values are recorded here:
+
+| Former duplicate file | Applied version/name | Characters | Applied-body MD5 | Result |
+|---|---|---:|---|---|
+| `20261129130000_repair_paid_trial_publication_finalization.sql` | `20261128204136_repair_paid_trial_publication_finalization` | 9,178 | `00eed64113b7050ec8250acbb3b0cf41` | Exact |
+| `20261129130000_site_studio_publish_activation_release_gate.sql` | `20261128192208_site_studio_publish_activation_release_gate` | 18,330 | `eba40334e8cc7e0342d4902ceaa043c2` | Exact |
+| `20261129140000_owner_scoped_test_payment_reconciliation.sql` | `20261128204338_owner_scoped_test_payment_reconciliation` | 1,548 | `ab3f4d49feeaebc4176ba05d51b3e873` | Exact |
+| `20261129140000_site_studio_private_asset_release_gate.sql` | `20261128192904_site_studio_private_asset_release_gate` | 19,225 | `14af2c34e5b26fe0a9beeaa4848b10fa` | Exact |
+| `20261129150000_repair_expired_trial_paid_order_recovery.sql` | `20261128204724_repair_expired_trial_paid_order_recovery` | 1,623 | `eb4c54b67f903a387e713cc9bf67ae2f` | Exact |
+| `20261129150000_site_studio_public_asset_abuse_budget.sql` | `20261128193326_site_studio_public_asset_abuse_budget` | 8,706 | `8a597e51aabcdc4d26401f63d4c8636f` | Exact |
+| `20261129160000_enable_site_public_entitlement_enforcement.sql` | `20261128205310_enable_site_public_entitlement_enforcement` | 1,332 | `feecf5f7d91ffb4b48513686cf3bd431` | Exact |
+| `20261129160000_site_studio_asset_delivery_bucket_guard.sql` | `20261128193640_site_studio_asset_delivery_bucket_guard` | 1,717 | `51de0f3715b0234eca726d3b739de67f` | Exact |
+
+Each body was restored under its actual applied version filename, and the duplicate 29 Nov executable copy was deleted. The public asset budget PGlite test was updated to pin the canonical applied version `20261128193326`. This is a content-proven rename/reconciliation, not timestamp reassignment. The eight logical migration bodies are preserved exactly; no SQL content was rewritten.
+
+## 8. Remaining verification gate
+
+The source-history recovery and duplicate-file reconciliation are now complete. The clean, complete Preview migration replay and the integrated payment/storage/ACL/duplicate-event/recovery test run are still not evidenced. The evidence-first SQL migrations `20261130030000` and `20261130060000` remain unapplied to Testing001. Therefore the six branch handlers must not yet be deployed: the user's deployment authorization is conditional on those SQL dependencies being validated and installed first.
+
+No Testing001 or Production migration was applied in this recovery step. No Edge Function deployment or Production activation occurred.
