@@ -1281,3 +1281,16 @@ Commits:
 - UI contract coverage: `b26b4039d0260d3ffe5aba39d77057d5c904f034`
 
 **Verification limits:** tests were updated but not executed; no CI run was started. No payment/provider requests were sent, no order or payment created, no database/secret/environment mutation, and no deployment. PR #2 remains draft/open/unmerged.
+
+
+### Follow-up: preserve no-repayment guidance on HTTP/provider errors
+
+The frontend previously threw a Supabase Functions error into a catch block that displayed `reason.message` verbatim. For HTTP 503 reconciliation responses, that message may be a generic transport error and omit the essential instruction not to pay again.
+
+The catch now preserves the specific manual-review message when applicable and otherwise displays a stable message that the existing order is preserved, no second payment should be made, and reconciliation can be retried later. Added a source-contract assertion for this safety message.
+
+Additional commits:
+- UI: `54a233c5d166c203f6d6235ce88d9426d5751a4a`
+- Contract test: `2ca0868880b593eec5bfdc00c4a5bd02d43ad246`
+
+Tests remain unexecuted; no CI, provider request, payment, database change, or deployment.
