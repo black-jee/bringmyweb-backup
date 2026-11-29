@@ -9,7 +9,11 @@ const admin = createClient(supabaseUrl, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-const allowedOrigins = ["https://company-001.vercel.app"];
+// Keep the existing production origin while allowing the currently deployed Render site.
+const allowedOrigins = [
+  "https://bringmyweb-backup.onrender.com",
+  "https://company-001.vercel.app",
+];
 
 function response(origin: string, status: number, body: Record<string, unknown>) {
   const originAllowed = !origin || allowedOrigins.includes(origin);
@@ -45,7 +49,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const authorization = req.headers.get("authorization") ?? "";
-  const token = authorization.match(/^Bearer\s+(.+)$/i)?.[1];
+  const token = authorization.match(/^Bearer\\s+(.+)$/i)?.[1];
   if (!token) return response(origin, 401, { error: "Please sign in again before deleting your account." });
 
   try {
