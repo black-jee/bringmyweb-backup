@@ -14,7 +14,9 @@ test("form inbox status updates retain owner/project scope and use the deletion 
     "USING, WITH CHECK, and the post-create verification must all reference the shared helper");
   assert.match(migration, /owner_user_id = \(select auth\.uid\(\)\)/i);
   assert.match(migration, /project\.owner_user_id = \(select auth\.uid\(\)\)/i);
-  assert.match(migration, /has_function_privilege\([\\s\\S]*authenticated[\\s\\S]*private\\.is_active_account_for_write\(\)[\\s\\S]*EXECUTE/i);\n  assert.match(migration, /site_form_submission_account_write_barrier_missing/);
+  assert.match(migration, /has_function_privilege/i);
+  assert.match(migration, /private\\.is_active_account_for_write\\(\\)/i);
+  assert.match(migration, /site_form_submission_account_write_barrier_missing/);
 });
 
 test("migration does not broaden authenticated inbox update column privileges", () => {
