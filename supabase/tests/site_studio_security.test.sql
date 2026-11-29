@@ -126,7 +126,7 @@ select ok(not has_function_privilege('anon', 'private.unpublish_site_internal(uu
 select has_table('storage', 'buckets', 'Supabase Storage catalog exists');
 select ok(exists(select 1 from storage.buckets where id = 'site-studio-assets' and public = true), 'Site Studio image bucket is intentionally public-read');
 select ok(exists(select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'site studio owners upload assets for their own sites' and cmd = 'INSERT'), 'owner-scoped asset upload policy exists');
-select ok(exists(select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'site studio owners delete assets for their own sites' and cmd = 'DELETE'), 'owner-scoped asset delete policy exists');
+select ok(not exists(select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'site studio owners delete assets for their own sites' and cmd = 'DELETE'), 'browser asset deletion is delegated to the trusted cleanup handler');
 
 
 select ok(exists(
@@ -148,15 +148,12 @@ select ok(exists(
     and position('auth.uid' in with_check) > 0
 ), 'asset upload policy checks the qualified project path and authenticated owner');
 
-select ok(exists(
+select ok(not exists(
   select 1 from pg_policies
   where schemaname = 'storage' and tablename = 'objects'
     and policyname = 'site studio owners delete assets for their own sites'
     and cmd = 'DELETE'
-    and position('split_part(objects.name' in qual) > 0
-    and position('owner_user_id' in qual) > 0
-    and position('auth.uid' in qual) > 0
-), 'asset delete policy checks the qualified project path and authenticated owner');
+), 'legacy asset bucket has no browser DELETE policy');
 
 -- Suspended/banned accounts must be blocked at every Site Studio write boundary.
 select ok((
@@ -182,14 +179,12 @@ select ok(exists(
     and position('owner_user_id' in coalesce(with_check, '')) > 0
 ), 'Site Studio asset uploads require an active account and project ownership');
 
-select ok(exists(
+select ok(not exists(
   select 1 from pg_policies
   where schemaname = 'storage' and tablename = 'objects'
-    and policyname = 'site studio owners delete assets for their own sites'
     and cmd = 'DELETE'
-    and position('private.is_active_account' in coalesce(qual, '')) > 0
-    and position('owner_user_id' in coalesce(qual, '')) > 0
-), 'Site Studio asset deletion requires an active account and project ownership');
+    and coalesce(qual, '') || ' ' || coalesce(with_check, '') ~ 'site-studio-assets'
+), 'Site Studio asset deletion cannot bypass the persisted service-role cleanup manifest');
 
 select ok((
   select count(*) = 12
@@ -249,8 +244,10 @@ select ok((select prosecdef from pg_proc where oid = 'public.prepare_site_asset_
 select ok((select coalesce(proconfig, array[]::text[]) @> array['search_path=""'] from pg_proc where oid = 'public.prepare_site_asset_deletion(uuid)'::regprocedure), 'Site Studio asset cleanup routine pins an empty search_path');
 select ok((
   select position('site-studio-assets' in pg_get_functiondef('public.prepare_site_asset_deletion(uuid)'::regprocedure)) > 0
+     and position('site-studio-assets-private' in pg_get_functiondef('public.prepare_site_asset_deletion(uuid)'::regprocedure)) > 0
      and position('site_projects' in pg_get_functiondef('public.prepare_site_asset_deletion(uuid)'::regprocedure)) > 0
-), 'Site Studio account deletion collects only project-owned public asset paths');
+     and position('private:' in pg_get_functiondef('public.prepare_site_asset_deletion(uuid)'::regprocedure)) > 0
+), 'Site Studio account deletion collects owner-scoped paths from both public and private buckets');
 
 -- Post-Auth-removal retry must read the durable manifests and stay service-role-only.
 select ok(has_function_privilege('service_role', 'public.resume_account_deletion_storage(uuid)', 'EXECUTE'),
