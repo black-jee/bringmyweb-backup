@@ -812,3 +812,50 @@ Read-only grouped query at 2026-11-29 (UTC):
 - No row values, customer identifiers, or payment references were changed.
 
 This snapshot differs from the earlier Part 1 inventory count of five non-paid orders; use this newer grouped query as the current count, and recheck before any lifecycle migration or reconciliation operation. The four `created` orders are not automatically safe to expire: their Razorpay provider states must be fetched and validated first. Do not cancel, supersede, delete, or recreate them from the database alone.
+
+## 35. Order/webhook RPC inventory and PGlite coverage gap (2026-11-29)
+
+Read-only review of the live Testing001 function definitions, table constraints, and indexes. No rows, functions, policies, or schema objects were changed.
+
+### Live order RPC inventory
+
+| RPC | Current role / behavior |
+|---|---|
+| `create_site_test_payment_order(uuid,text,uuid)` | Authenticated owner; serializes on the project row, checks release/account/entitlement gates, derives plan amount and duration, reuses same-plan open order, blocks different-plan intent |
+| `claim_site_test_payment_provider_request(uuid)` | Service-role claim from `pending` to `requesting` |
+| `mark_site_test_payment_order_provider_unknown(uuid)` | Service-role transition from `requesting` to `provider_unknown` |
+| `attach_site_test_payment_provider_order(uuid,text)` | Service-role attach from `requesting/provider_unknown` to `created`; exact same provider reference is idempotently accepted for `created/paid` |
+| `fail_site_test_payment_order(uuid)` | Service-role failure transition only from `pending/requesting`; it does not release `provider_unknown/created` |
+| `complete_site_test_payment_order(text,text,integer,text)` | Service-role finalizer; locks the order and project, verifies immutable amount/reference, writes paid evidence, entitlement and publication atomically |
+| `complete_site_test_payment_from_webhook(...)` | Service-role webhook handler; inserts event, calls the finalizer, then marks event processed — all inside one database transaction |
+| `get_my_site_test_payment_reconciliation_context(uuid)` | Authenticated owner-scoped reconciliation context, including paid rows |
+| `get_site_test_payment_order_reconciliation_context(uuid)` | Service-role reconciliation context, including paid rows |
+| `get_site_test_payment_checkout_context(uuid)` | Authenticated owner-scoped checkout context |
+| `get_my_site_test_payment_transactions(uuid)` | Authenticated owner-scoped transaction history |
+
+### Live constraints and lifecycle facts
+
+- Order status CHECK remains: `pending`, `requesting`, `provider_unknown`, `created`, `paid`, `failed`.
+- `site_test_payment_one_open_intent_uidx` is unique on (owner, project) while status is `pending/requesting/provider_unknown/created`.
+- Paid evidence CHECK still requires a provider payment ID, paid timestamp, and `verification_status='verified'`. Keep it.
+- Unique provider order ID, provider payment ID, receipt, and (owner, project, client request ID) protections remain in place.
+- Webhook event table already has `received/processed/failed`, `processed_at`, `delivery_count`, `duplicate_of_event_id`, provider event ID, order ID, payment ID, payload hash and event timestamp.
+- There is no separate committed webhook-ingest RPC. The current webhook RPC inserts the event and calls the entitlement/publication finalizer in the same transaction. If finalization raises (for example, a release gate or entitlement conflict), the event insert is rolled back too. This confirms the durable-evidence defect.
+- The live order table still has no `expires_at`, `checkout_dismissed_at`, `superseded_at`, or `last_reconciled_at` fields and no `abandoned/superseded` intent state. Do not infer expiry from local age.
+- The four `created` / two `paid` inventory snapshot in section 34 remains the last recorded count; recheck before any operational reconciliation.
+
+### PGlite harness gap — fix before trusting payment lifecycle tests
+
+- `tests/site-studio/test-mode-payment-ledger-pglite.test.ts` currently loads the initial Test Mode proposal and migrations through `20261128201500_site_test_payment_active_account_guard.sql`.
+- It does not replay `20261128201505_site_test_payment_verified_paid_order_repair.sql` or the later November 29 migrations, including account-wide trial claims, publication integration, public entitlement enforcement, expired-entitlement renewal, the publish activation release gate, and the Preview activation switch.
+- Therefore this suite exercises an older database function body and does not currently prove that the latest live release-gate / renewal / publication behavior works in PGlite.
+- Do not claim the current live payment path is fully PGlite-tested until the fixture replays the exact relevant migration sequence and the tests cover the latest function definitions.
+- The source-level test for the reconciliation CORS allowlist from section 31 also remains unexecuted; no local/CI pass is claimed.
+
+### Next safe sequence
+
+1. Bring the isolated PGlite fixture up to the exact latest migration sequence it is intended to validate; add the minimum realistic fixture rows/tables required by those migrations rather than stubbing away their guards.
+2. Add focused lifecycle tests for open-intent serialization, same-plan resume, different-plan block, ambiguous provider lookup, safe provider-confirmed closure, late captured payment, conflicting newer entitlement, duplicate webhook, and durable webhook receipt when fulfilment fails.
+3. Only after those tests accurately replay the live SQL, write the numbered lifecycle migration proposal and rollback plan. Keep it under `supabase/validation/`, clearly proposal-only.
+4. Run focused tests locally if the available runtime supports Deno/PGlite; otherwise report them as unrun and use one deliberate CI run only when useful. Do not trigger deployments.
+5. Ask for explicit approval before any Testing001 schema change. Never touch Primary/Production or create a second Supabase project without separate approval.
