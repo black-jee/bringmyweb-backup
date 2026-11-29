@@ -1488,3 +1488,31 @@ Limitations / decisions:
 - Neither migration from Sections 63/64 has been applied to Testing001 or Production. They require isolated SQL replay and explicit approval before any live application.
 
 No tests/CI, live database/Storage changes, object deletion, payment/provider calls, secret reads, or deployments occurred. PR #2 remains draft/open/unmerged.
+
+
+## 65. Site asset upload validation and pre-publication exposure audit (2026-11-29)
+
+Reviewed the workspace image upload path, legacy/private bucket definitions and policies, public asset proxy, current-document asset reference validation, and existing Deno/Node contract test layout.
+
+Verified:
+- The browser accepts only the declared MIME strings JPEG, PNG, WebP, and AVIF, sends the same value as Storage `contentType`, and uploads with `upsert: false` to `<project UUID>/<ast_...>`.
+- Client MIME and file-size checks are not a trusted security boundary: a caller can bypass the UI and call Storage directly. Bucket MIME allowlists validate the declared object content type, not the actual file signature.
+- The public proxy validates that an asset ID belongs to the current published document, checks object metadata/size before download, then checks the downloaded object's MIME metadata. Before this change it did not compare MIME metadata with file bytes.
+- The proxy's hard maximum is 3 MiB. The legacy-mode browser upload path previously allowed 5 MiB, so it could create an asset that the public proxy would later refuse to serve after private-delivery rollout.
+- Upload and draft save are separate operations. A successful upload can remain unreferenced if the editor is closed or saving fails. The proxy does not serve such an object because it is not in the current published document; no automatic garbage collector exists.
+- While the legacy bucket remains public, its direct public URLs bypass the entitlement-aware proxy. The source has a private-delivery flag to use signed owner previews and the public proxy, but source inspection does not establish that the live flag or bucket state has been switched.
+
+Source-only fixes:
+- Added `supabase/functions/_shared/site-asset-content.ts` to compare the declared MIME type with JPEG, PNG, WebP, and AVIF/AVIS file signatures.
+- Updated `supabase/functions/site-public-asset/index.ts` to inspect the first 32 downloaded bytes and reject a MIME/signature mismatch with HTTP 415 before returning the object to the browser.
+- Added `supabase/functions/site-public-asset/content_test.ts` with valid signatures and spoofed/truncated/unsupported payload cases.
+- Reduced the browser upload cap to 3 MiB in both legacy and private modes, rejected empty/invalid-size files, and added `tests/site-studio/site-asset-upload-contract.test.js`.
+- Insert-only object creation remains enabled; no overwrite behavior was introduced.
+
+Remaining boundaries:
+- Signature checking at the public proxy protects proxy-served content, not direct reads from a still-public legacy bucket. Full entitlement enforcement for every public asset requires the legacy bucket to be private and the matching private-delivery rollout completed. Do not infer that from this source change.
+- Browser-side MIME/size checks remain usability guards; Storage access policies and the private-bucket release gates are the security boundary. Direct authenticated Storage uploads can still bypass the browser's 3 MiB check while the legacy bucket's configured cap remains 5 MiB. The existing release validation must reject oversized legacy objects before privatization; consider a separate reviewed migration to lower the legacy bucket cap only after confirming existing object inventory safely.
+- An upload that succeeds before the draft reference is saved can remain orphaned. No cleanup was added because deletion must check every current draft and retained version and must be retry-safe.
+- Signature checks are a lightweight format gate, not full image decoding/re-encoding or malware scanning. They reject obvious MIME spoofing and active SVG/HTML masquerading as supported raster formats but do not prove every image decoder will accept the file.
+
+No tests/CI were run. No live Storage configuration/object was inspected or changed, no account/customer rows were read, no provider/payment calls or secret reads occurred, and no deployment was made. PR #2 remains draft/open/unmerged.
