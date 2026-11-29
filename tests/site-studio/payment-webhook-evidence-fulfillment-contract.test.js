@@ -42,3 +42,27 @@ test("webhook persists evidence before attempting fulfillment and acknowledges d
   assert.match(webhook, /evidenceRecorded: true,[\s\S]*fulfillmentPending: true/);
   assert.match(webhook, /fulfillmentError\.message\.includes\("account_unavailable"\)/);
 });
+
+test("checkout verification records captured provider evidence before fulfillment", async () => {
+  const source = await readFile(
+    new URL("../../supabase/functions/verify-site-test-payment/index.ts", import.meta.url),
+    "utf8",
+  );
+  const record = source.indexOf('"record_site_test_payment_webhook_evidence"');
+  const fulfill = source.indexOf('"fulfill_site_test_payment_webhook_evidence"');
+  assert.ok(record >= 0 && fulfill > record);
+  assert.match(source, /p_verification_source: "checkout_api"/);
+  assert.match(source, /evidenceRecorded: true,[\s\S]*captured_publication_pending/);
+});
+
+test("provider reconciliation records captured evidence before fulfillment", async () => {
+  const source = await readFile(
+    new URL("../../supabase/functions/reconcile-site-test-payment-order/index.ts", import.meta.url),
+    "utf8",
+  );
+  const record = source.indexOf('"record_site_test_payment_webhook_evidence"');
+  const fulfill = source.indexOf('"fulfill_site_test_payment_webhook_evidence"');
+  assert.ok(record >= 0 && fulfill > record);
+  assert.match(source, /p_verification_source: "reconciliation_api"/);
+  assert.match(source, /payment: "captured_publication_pending",[\s\S]*evidenceRecorded: true/);
+});
