@@ -109,7 +109,7 @@ insert into auth.users (
 );
 SQL
 
-psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL >"$work_dir/write-holder.log" 2>&1 &
+psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 <<SQL >"$work_dir/write-holder.log" 2>&1 &
 begin;
 set local role authenticated;
 set local request.jwt.claim.sub = '$user_id';
