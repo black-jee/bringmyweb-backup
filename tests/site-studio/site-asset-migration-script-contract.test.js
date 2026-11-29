@@ -68,3 +68,11 @@ test("copy intent is persisted before upload and unresolved attempts are not rol
   assert.ok(script.includes('attempt.recoveryStatus = "upload-error"'));
   assert.ok(script.includes("!item.copiedByThisRun"));
 });
+
+test("dry-run reports unexpected legacy Storage entries and blocks copying", () => {
+  assert.ok(script.includes("unexpectedEntries"));
+  assert.ok(script.includes('"nested-folder-not-supported"'));
+  assert.ok(script.includes('"unrecognized-asset-id"'));
+  assert.ok(script.includes("unexpectedEntries.length"));
+  assert.ok(script.includes("refusing any copy"));
+});
