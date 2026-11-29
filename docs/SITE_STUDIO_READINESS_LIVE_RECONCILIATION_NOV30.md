@@ -100,3 +100,56 @@ Do not invent their original SQL, rewrite the live migration ledger, or replay a
 - Edge function list metadata is current as returned by Supabase, but deployed source parity is not established.
 - No runtime, disposable PostgreSQL, or multi-session test was performed in this continuation.
 - No live change or deployment was made.
+
+
+## Testing001 live read-only verification — 30 Nov 2026
+
+A fresh read-only Supabase MCP inspection was performed against Testing001 (`vctyqqzedytovfsayqae`). No writes were issued.
+
+### Migration ledger
+
+- 110 migration records; latest applied version `20261128205310` (`enable_site_public_entitlement_enforcement`).
+- The ten logical migration names in the 29 Nov collision groups plus 18:00/19:00 Preview files are already recorded in Testing001 under the earlier 28 Nov versions listed in the migration collision audit Section 4.
+- The two historical applied SQL bodies absent from the branch are `20261127050231_site_studio_one_time_publishing_orders` and `20261128064423_site_studio_test_payment_ledger`.
+
+### Runtime settings and storage
+
+The singleton `private.site_billing_enforcement_settings` row currently has:
+- `preview_publishing_enabled=true`
+- `private_asset_delivery_enabled=true`
+- `public_enforcement_enabled=true`
+
+Storage bucket configuration currently observed:
+- `site-studio-assets`: public=true, 5 MiB limit, JPEG/PNG/WebP/AVIF.
+- `site-studio-assets-private`: public=false, 3 MiB limit, JPEG/PNG/WebP/AVIF.
+
+Actual readiness function results:
+- `private.site_preview_publishing_release_ready()` = true.
+- `public.site_public_asset_delivery_is_enabled()` = true.
+- `private.site_publication_release_ready()` = false.
+
+The false publication predicate is explained by its current live function body requiring the legacy `site-studio-assets` bucket to be private, while the actual legacy bucket remains public for backward compatibility. The Preview readiness predicate instead checks the dedicated private bucket and explicit Preview switch. Do not change the legacy bucket to private to satisfy the stale predicate: it could break the existing published sites.
+
+### Published-site and asset inventory
+
+- 20 projects currently have status `published`.
+- 20 publication rows currently have `is_published=true`.
+- Legacy public bucket contains 4 objects.
+- Dedicated private bucket contains 0 objects.
+
+This means the private bucket is correctly configured but no objects have been migrated into it yet; the four legacy objects and 20 published sites still need URL/reference and compatibility review before any attempt to retire legacy delivery.
+
+### Function security observations
+
+The seven inspected key functions are all `SECURITY DEFINER` with empty search_path. Their observed ACLs are restrictive:
+- `public.create_site_test_payment_order`: authenticated + service_role + postgres.
+- `public.complete_site_test_payment_order`, `public.expire_site_publication_entitlements`, and `public.site_public_asset_delivery_is_enabled`: service_role + postgres only.
+- private readiness and trial-claim helpers: postgres only.
+
+The live payment finalizer independently checks provider reference formats, amount/currency, order ownership, Preview readiness, Test Mode lane, project ownership, and immutable paid-period reconciliation. This is source-level evidence only; full payment Edge Function parity and live end-to-end payment testing remain open.
+
+### Release interpretation
+
+Testing001's Preview gate currently evaluates true, and its private asset delivery gate evaluates true. This does not make Production activated: Production still has a separate build-time `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY` fail-closed setting and has not received the reviewed schema/Edge/Storage rollout. Nor does the true Testing001 Preview flag prove that every Edge Function has been updated to the evidence-first payment flow.
+
+No database changes, bucket changes, data migration, policy changes, Edge Function deployments, or website deployment occurred during this verification.
