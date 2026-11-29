@@ -259,3 +259,15 @@ test("transaction reconciliation refreshes both payment history and My Sites aft
   assert.match(reconcile, /No new payment was created/);
   assert.match(reconcile, /do not create another payment/);
 });
+
+test("publishing-plan recovery reloads open orders and fails closed when history is unavailable", () => {
+  assert.match(workspace, /if \\(screen === "publish-plans" \\|\\| screen === "test-payments"\\)\\s*void loadTestPaymentTransactions\\(\\)/);
+  assert.match(workspace, /testPaymentLoading \\|\\| Boolean\\(testPaymentError\\) \\|\\| Boolean\\(blockedPlanOrder\\)/);
+  assert.match(workspace, /Order status unavailable — retry check/);
+  assert.match(workspace, /Resolve existing order first/);
+  const checkoutStart = workspace.indexOf("const startPaidCheckout = async (plan)");
+  const checkoutEnd = workspace.indexOf("const renameSite = async (site)", checkoutStart);
+  const checkout = workspace.slice(checkoutStart, checkoutEnd);
+  assert.doesNotMatch(checkout, /setBlockedPlanOrder\\(null\\)/);
+  assert.match(checkout, /void loadTestPaymentTransactions\\(\\);[\\s\\S]*?Razorpay Test Mode checkout could not be started/);
+});
