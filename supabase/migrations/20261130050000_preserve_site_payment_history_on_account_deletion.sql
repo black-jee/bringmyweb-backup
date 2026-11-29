@@ -16,7 +16,8 @@ alter table private.site_publishing_orders
 
 alter table private.site_test_payment_orders
   drop constraint site_test_payment_orders_owner_user_id_fkey,
-  drop constraint site_test_payment_orders_project_id_fkey;
+  drop constraint site_test_payment_orders_project_id_fkey,
+  drop constraint site_test_payment_orders_finalized_version_id_fkey;
 
 -- Finance attribution remains a historical UUID. Deleting a user must not
 -- delete or block preservation of a finance entry.
