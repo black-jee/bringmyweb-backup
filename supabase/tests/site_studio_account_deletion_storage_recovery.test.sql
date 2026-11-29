@@ -84,6 +84,17 @@ begin
     30000, 'INR', now(), repeat('b',64), 'webhook'
   );
 
+  insert into private.site_billing_agreements(
+    project_id, owner_user_id, agreement_version, agreement_sha256,
+    pricing_version, amount_minor, currency, tax_treatment,
+    representative_role, representative_confirmation
+  ) values (
+    'b8e7c9c3-5a0c-4e83-b5e0-4e8c2d0f72b2',
+    'a7f6b8b2-4f9b-4d72-a4df-3d7b1c9e61a1',
+    'terms-v1', repeat('c',64), 'pricing-v1', 30000, 'INR', 'inclusive',
+    'adult_authorized_business_representative', true
+  );
+
   update private.site_test_payment_lane_settings
      set enabled=true,
          fixture_project_id='b8e7c9c3-5a0c-4e83-b5e0-4e8c2d0f72b2',
@@ -160,6 +171,13 @@ select ok(exists(
   where provider_event_id='evt_publishing_payment_recovery'
     and order_id='e0f70819-3456-4c78-ad12-3456789012cd'
 ), 'publishing payment evidence remains linked to the retained order');
+
+select ok(exists(
+  select 1 from private.site_billing_agreements
+  where project_id='b8e7c9c3-5a0c-4e83-b5e0-4e8c2d0f72b2'
+    and agreement_version='terms-v1'
+    and agreement_sha256=repeat('c',64)
+), 'immutable billing agreement audit survives project and Auth deletion');
 
 select ok(exists(
   select 1 from private.site_test_payment_lane_settings
