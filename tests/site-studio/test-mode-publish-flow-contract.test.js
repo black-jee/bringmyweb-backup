@@ -182,3 +182,57 @@ test("publishing plans explain that checkout attempts do not activate a plan", (
   assert.match(workspace, /<strong>Razorpay Test Mode<\/strong>/);
   assert.match(workspace, /Closing or cancelling checkout does not activate a plan/);
 });
+
+
+test("checkout dismissal and payment failure are UI-only outcomes, never entitlement grants", () => {
+  const checkoutStart = workspace.indexOf("const startPaidCheckout = async (plan)");
+  const checkoutEnd = workspace.indexOf("const renameSite = async (site)", checkoutStart);
+  const checkout = workspace.slice(checkoutStart, checkoutEnd);
+  const dismissStart = checkout.indexOf("ondismiss:");
+  const dismissEnd = checkout.indexOf("handler:", dismissStart);
+  const dismiss = checkout.slice(dismissStart, dismissEnd);
+  const failedStart = checkout.indexOf('checkout.on("payment.failed"');
+  const failedEnd = checkout.indexOf("checkout.open()", failedStart);
+  const failed = checkout.slice(failedStart, failedEnd);
+  assert.ok(dismissStart >= 0 && failedStart >= 0);
+  assert.match(dismiss, /setCheckoutBusy\(false\)/);
+  assert.match(dismiss, /setScreen\("publish-plans"\)/);
+  assert.match(dismiss, /No new plan was activated/);
+  assert.doesNotMatch(dismiss, /supabase\.functions\.invoke|supabase\.rpc|setTrialEntitlement|setBillingAccounts/);
+  assert.match(failed, /setCheckoutBusy\(false\)/);
+  assert.match(failed, /setScreen\("publish-plans"\)/);
+  assert.match(failed, /existing website access is unchanged/);
+  assert.doesNotMatch(failed, /supabase\.functions\.invoke|supabase\.rpc|setTrialEntitlement|setBillingAccounts/);
+});
+
+test("success callback trusts only server verification for the exact created order and recovers without a second checkout", () => {
+  const checkoutStart = workspace.indexOf("const startPaidCheckout = async (plan)");
+  const checkoutEnd = workspace.indexOf("const renameSite = async (site)", checkoutStart);
+  const checkout = workspace.slice(checkoutStart, checkoutEnd);
+  const handlerStart = checkout.indexOf("handler: async (payment)");
+  const failedStart = checkout.indexOf('checkout.on("payment.failed"', handlerStart);
+  const handler = checkout.slice(handlerStart, failedStart);
+  assert.match(handler, /orderRecordId:\s*order\.orderRecordId/);
+  assert.match(handler, /paymentId:\s*payment\?\.razorpay_payment_id/);
+  assert.match(handler, /signature:\s*payment\?\.razorpay_signature/);
+  assert.match(handler, /verification\?\.ok !== true \|\| verification\?\.published !== true/);
+  assert.match(handler, /body:\s*\{\s*orderId:\s*order\.orderRecordId\s*\}/);
+  assert.match(handler, /payment === "captured_publication_pending"/);
+  assert.match(handler, /setScreen\("test-payments"\)/);
+  assert.match(handler, /Do not pay again/);
+  assert.match(handler, /await loadSites\(\)/);
+  assert.match(handler, /confirmed\?\.published !== true/);
+  assert.match(handler, /setScreen\("sites"\)/);
+  assert.doesNotMatch(handler, /startPaidCheckout\(/);
+});
+
+test("transaction reconciliation refreshes both payment history and My Sites after server-confirmed publication", () => {
+  const start = workspace.indexOf("const reconcileTestPaymentTransaction = useCallback");
+  const end = workspace.indexOf("useEffect(() => {\n    if (screen === \"test-payments\")", start);
+  const reconcile = workspace.slice(start, end);
+  assert.match(reconcile, /data\?\.payment === "verified" && data\?\.published === true/);
+  assert.match(reconcile, /await loadTestPaymentTransactions\(\)/);
+  assert.match(reconcile, /await loadSites\(\)/);
+  assert.match(reconcile, /No new payment was created/);
+  assert.match(reconcile, /do not create another payment/);
+});
