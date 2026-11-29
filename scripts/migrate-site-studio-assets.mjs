@@ -157,10 +157,14 @@ async function inventoryReferences() {
 
 async function listLegacyObjects() {
   const folders = [];
+  const unexpectedEntries = [];
   for (let offset = 0; ; offset += 1000) {
     const { data, error } = await supabase.storage.from(LEGACY_BUCKET).list("", { limit: 1000, offset });
     if (error) throw new Error("Could not list legacy bucket roots: " + error.message);
-    folders.push(...(data || []).filter((item) => item.id === null && UUID.test(item.name)));
+    for (const item of data || []) {
+      if (item.id === null && UUID.test(item.name)) folders.push(item);
+      else unexpectedEntries.push({ path: item.name, reason: item.id === null ? "unexpected-root-folder" : "unexpected-root-object" });
+    }
     if (!data || data.length < 1000) break;
   }
 
@@ -170,13 +174,21 @@ async function listLegacyObjects() {
       const { data, error } = await supabase.storage.from(LEGACY_BUCKET).list(folder.name, { limit: 1000, offset });
       if (error) throw new Error("Could not list legacy assets for project " + folder.name + ": " + error.message);
       for (const item of data || []) {
-        if (item.id === null || !ASSET_ID.test(item.name)) continue;
-        objects.push({ projectId: folder.name, assetId: item.name, path: folder.name + "/" + item.name });
+        const path = folder.name + "/" + item.name;
+        if (item.id === null) {
+          unexpectedEntries.push({ path, reason: "nested-folder-not-supported" });
+          continue;
+        }
+        if (!ASSET_ID.test(item.name)) {
+          unexpectedEntries.push({ path, reason: "unrecognized-asset-id" });
+          continue;
+        }
+        objects.push({ projectId: folder.name, assetId: item.name, path });
       }
       if (!data || data.length < 1000) break;
     }
   }
-  return objects;
+  return { objects, unexpectedEntries };
 }
 
 async function downloadAndVerify(bucket, path, expectedSize, expectedType) {
@@ -292,7 +304,9 @@ if (isRollback) {
 }
 
 await assertBucketConfiguration();
-const [references, listedObjects] = await Promise.all([inventoryReferences(), listLegacyObjects()]);
+const [references, storageInventory] = await Promise.all([inventoryReferences(), listLegacyObjects()]);
+const listedObjects = storageInventory.objects;
+const unexpectedEntries = storageInventory.unexpectedEntries;
 const objectsByPath = new Map(listedObjects.map((item) => [item.path, item]));
 const missingReferencedObjects = [...references.keys()].filter((path) => !objectsByPath.has(path));
 const verifiedSources = [];
@@ -313,12 +327,13 @@ const report = {
   referencedObjectCount: [...references.keys()].filter((path) => sourcePaths.has(path)).length,
   missingReferencedObjects,
   unreferencedObjects,
+  unexpectedEntries,
   failures,
   note: "No references, bucket visibility, database rows, or source objects are changed by this workflow.",
 };
 console.log(JSON.stringify(report, null, 2));
-if (failures.length || missingReferencedObjects.length) {
-  throw new Error("Inventory is incomplete; refusing any copy.");
+if (failures.length || missingReferencedObjects.length || unexpectedEntries.length) {
+  throw new Error("Inventory is incomplete or contains unrecognized Storage entries; refusing any copy.");
 }
 if (!isApply) {
   console.log("Dry run only. To copy after review, use --apply --confirm-copy-to-private-bucket.");
