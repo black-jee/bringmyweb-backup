@@ -1,17 +1,19 @@
-name: Manual validation # push validation is restricted to this feature branch
+name: Manual validation
+run-name: Manual validation / ${{ github.ref_name }}
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - fix/razorpay-testing001-preview-cors
 
 permissions:
   contents: read
 
+concurrency:
+  group: manual-validation-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   validate:
-    name: Run repository validation
+    name: Full repository validation and production build
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -27,10 +29,10 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
-      # Includes release/routing checks, Edge Function checks, billing SQL tests,
-      # and the Site Studio Node contract suite through the build's prebuild hook.
-      - name: Run additional public asset budget runtime test
-        run: npm run test:asset-budget-runtime
-
-      - name: Run full prebuild validation and production bundle build
+      # npm run build invokes the repository prebuild gate first:
+      # release checks, problem-report runtime tests, Deno Edge checks,
+      # disposable PGlite billing/Storage/ACL/recovery suites, and all
+      # Site Studio contract tests. Vite build and postbuild run only
+      # after every prebuild check succeeds.
+      - name: Run all validation gates and build
         run: npm run build
