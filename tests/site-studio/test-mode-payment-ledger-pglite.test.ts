@@ -590,7 +590,7 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
       new URL("../../supabase/migrations/20261126104738_site_studio_entitlement_lifecycle.sql", import.meta.url),
     );
     const expiryFunction = expiryMigration.match(
-      /create or replace function public\\.expire_site_publication_entitlements\\([\\s\\S]*?\\$function\\$\\s*;/i,
+      /create or replace function public\.expire_site_publication_entitlements\([\s\S]*?\$function\$\s*;/i,
     );
     assert.ok(expiryFunction, "load the actual production expiry worker");
     await db.exec(expiryFunction[0]);
