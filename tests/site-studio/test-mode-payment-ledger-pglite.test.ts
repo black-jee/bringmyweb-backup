@@ -437,6 +437,18 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
       "select * from public.complete_site_test_payment_order('order_test_fixture','pay_test_fixture',70000,'INR')",
     )).rows[0] as Record<string, any>;
     assert.equal(callbackReplay.applied, false);
+    const finalizedPublicationIdentity = (await db.query(
+      "select finalized_version_id,finalized_published_at from private.site_test_payment_orders where provider_order_id='order_test_fixture'",
+    )).rows[0];
+    const initialPublicationIdentity = (await db.query(
+      "select version_id,published_at from public.site_publications where project_id=$1::uuid",
+      [projectId],
+    )).rows[0];
+    assert.equal(finalizedPublicationIdentity.finalized_version_id, initialPublicationIdentity.version_id);
+    assert.equal(
+      new Date(finalizedPublicationIdentity.finalized_published_at).toISOString(),
+      new Date(initialPublicationIdentity.published_at).toISOString(),
+    );
 
     // A paid retry is idempotent only while every entitlement artifact still
     // matches the original payment. Corrupt a critical field and ensure the
