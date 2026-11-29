@@ -3,6 +3,9 @@ run-name: Manual validation / ${{ github.ref_name }}
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - fix/razorpay-testing001-preview-cors
 
 permissions: {}
 
