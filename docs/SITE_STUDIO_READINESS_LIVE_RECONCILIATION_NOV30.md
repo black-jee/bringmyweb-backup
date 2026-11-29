@@ -153,3 +153,8 @@ The live payment finalizer independently checks provider reference formats, amou
 Testing001's Preview gate currently evaluates true, and its private asset delivery gate evaluates true. This does not make Production activated: Production still has a separate build-time `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY` fail-closed setting and has not received the reviewed schema/Edge/Storage rollout. Nor does the true Testing001 Preview flag prove that every Edge Function has been updated to the evidence-first payment flow.
 
 No database changes, bucket changes, data migration, policy changes, Edge Function deployments, or website deployment occurred during this verification.
+
+
+### Legacy asset object and document-reference follow-up
+
+A further read-only inventory of the four legacy objects returned four JPEGs sized 36,196; 737,546; 336,196; and 164,370 bytes (total 1,274,308 bytes, approximately 1.22 MiB). Their paths are owner/project-prefixed opaque asset IDs. A simple JSON-text scan found zero matches for the literal `site-studio-assets` string in 110 draft documents and 37 version documents. This scan is not a complete URL/reference proof: asset URLs may be normalized, stored in other columns/tables, or embedded through indirect identifiers. Therefore it is insufficient to migrate/delete the objects or make the legacy bucket private. The next safe step is to trace the frontend URL generation and asset metadata/manifest tables, then map each object to project/publication/version references before any storage mutation.
