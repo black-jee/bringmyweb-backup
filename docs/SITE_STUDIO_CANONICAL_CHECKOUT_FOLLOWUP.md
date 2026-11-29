@@ -20,7 +20,22 @@ A second fail-closed omission was found in the same replacement function:
 
 A source-contract regression assertion was added to `tests/site-studio/test-mode-publish-flow-contract.test.js` to check the canonical checkout readiness guard, project advisory lock, and valid dollar-quote delimiter.
 
-The stale lock-order comment was also corrected to say publication -> billing -> project. These are source-only corrections. They have not been executed in CI, PGlite, disposable PostgreSQL, Testing001, or Production.
+The stale lock-order comment was also corrected to say publication -> billing -> project. The Test Mode webhook wrapper was also moved onto the shared user -> project -> order lock hierarchy, and null webhook digests are now rejected. These are source-only corrections. They have not been executed in CI, PGlite, disposable PostgreSQL, Testing001, or Production.
+
+
+## Test Mode webhook lock-order correction
+
+The prior `complete_site_test_payment_from_webhook` wrapper (defined in the earlier verified-payment migration) locked the payment-order row and webhook-event row before calling the canonical finalizer. The finalizer acquires the per-user advisory lock, then project advisory lock, then payment-order row. A concurrent browser verification could therefore hold user lock while waiting for the order row as the webhook held the order row while waiting for user lock.
+
+The canonical migration now replaces the webhook wrapper so it:
+1. Reads the order's owner/project association without locking.
+2. Acquires the per-user deletion advisory lock and rechecks Auth/deletion/suspension state.
+3. Acquires the project advisory lock.
+4. Locks and revalidates the order row.
+5. Inserts/locks the webhook event row, validates event identity and payload digest, then invokes the same canonical finalizer.
+6. Persists duplicate-delivery counters and processed markers only in the same transaction as successful finalization.
+
+The replacement also explicitly rejects a null payload SHA-256 digest. A static regression assertion checks the lock ordering. This is source-level remediation only; two-session webhook-vs-verifier and webhook-vs-deletion tests remain mandatory.
 
 ## Additional unresolved functional mismatch: paid renewal / expired-trial checkout
 
