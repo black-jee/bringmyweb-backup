@@ -110,7 +110,7 @@ Deno.serve(async (req: Request) => {
 
   const assetPath = projectId + "/" + assetId;
   // Check server-side object metadata before downloading bytes. The bucket's
-  // 3 MiB upload cap is a second guard; this preflight also rejects legacy
+  // 3 MiB served-object cap is a second guard; this preflight also rejects legacy
   // oversized objects before they consume proxy memory/egress.
   // New Preview uploads live in the private bucket. Fall back to the legacy
   // public bucket only for older assets that predate the Preview-only boundary.
@@ -134,8 +134,8 @@ Deno.serve(async (req: Request) => {
     return reply(404, "site_asset_not_available");
   }
 
-  // Reserve the full 3 MiB bucket upload ceiling before download. This remains safe if
-  // a privileged writer changes metadata between .info() and .download().
+  // Reserve the legacy bucket's full 5 MiB ceiling before download. The proxy still
+  // serves only objects up to 3 MiB; over-reservation protects against metadata races.
   const { data: bytesReserved, error: byteBudgetError } = await admin.rpc(
     "reserve_site_public_asset_bytes",
     {
