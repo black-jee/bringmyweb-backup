@@ -222,6 +222,10 @@ test("checkout exit refreshes only owner-scoped order history and exposes resuma
   assert.match(workspace, /Reconcile paid order/);
   assert.match(workspace, /data\?\.payment === "captured_publication_pending"[\s\S]*?Payment capture is confirmed, but publication repair is still pending/);
   assert.match(workspace, /data\?\.payment === "awaiting_verified_webhook"[\s\S]*?signed webhook confirmation is pending/);
+  const reconcileStart = workspace.indexOf("const reconcileTestPaymentTransaction = useCallback");
+  const reconcileEnd = workspace.indexOf("useEffect(() => {\n    if (screen === \"test-payments\")", reconcileStart);
+  const reconcile = workspace.slice(reconcileStart, reconcileEnd);
+  assert.match(reconcile, /The existing order is preserved; do not pay again/);
 });
 
 test("success callback trusts only server verification for the exact created order and recovers without a second checkout", () => {
