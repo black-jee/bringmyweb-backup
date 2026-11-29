@@ -66,3 +66,25 @@ test("provider reconciliation records captured evidence before fulfillment", asy
   assert.match(source, /p_verification_source: "reconciliation_api"/);
   assert.match(source, /payment: "captured_publication_pending",[\s\S]*evidenceRecorded: true/);
 });
+
+test("all trusted evidence sources are explicitly classified", () => {
+  assert.match(migration, /verification_source text not null default 'webhook'/);
+  assert.match(migration, /p_verification_source not in \('webhook', 'checkout_api', 'reconciliation_api'\)/);
+  assert.match(migration, /razorpay-payment:/);
+  assert.match(migration, /test_payment_webhook_payment_order_collision/);
+});
+
+test("checkout and reconciliation use bounded deterministic evidence identifiers", async () => {
+  const checkout = await readFile(
+    new URL("../../supabase/functions/verify-site-test-payment/index.ts", import.meta.url),
+    "utf8",
+  );
+  const reconciliation = await readFile(
+    new URL("../../supabase/functions/reconcile-site-test-payment-order/index.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(checkout, /p_event_id: `c_\$\{paymentId\}`/);
+  assert.match(reconciliation, /const reconciliationEventId = `r_\$\{payment\.paymentId\}`/);
+  assert.match(checkout, /p_verification_source: "checkout_api"/);
+  assert.match(reconciliation, /p_verification_source: "reconciliation_api"/);
+});
