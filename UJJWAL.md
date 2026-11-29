@@ -1461,3 +1461,30 @@ Lifecycle boundaries / remaining gaps:
 - The new SQL migration is committed to the branch but NOT applied to Testing001 or Production. It needs isolated migration replay/SQL validation and explicit approval before any live application.
 
 No tests/CI, live DB/Storage changes, account deletion, payment/provider calls, secret reads, or deployments occurred. PR #2 remains draft/open/unmerged.
+
+
+## 64. Publication version retention, rollback, and object-delete guard (2026-11-29)
+
+Reviewed the original Site Studio schema/publish migrations, authenticated RPC write-boundary migration, entitlement-aware publication trigger, current public asset proxy, both Storage bucket policies, and editor upload/asset-reference helpers.
+
+Verified from repository source:
+- `publish_site_version` creates a new `site_versions` row with the next version number and moves the single `site_publications.version_id` pointer in the same transaction. The old version row is not deleted by normal publication.
+- The authenticated write-boundary migration revokes direct table DML on the Site Studio core tables and routes publish/unpublish through narrow owner-checked RPCs. The publication trigger validates project/version/owner identity and entitlement transitions.
+- The public site query follows the active publication pointer. The public asset proxy checks the asset ID against the document belonging to that current publication/version. An asset referenced only by a historical version is therefore not delivered by the current public proxy.
+- No dedicated rollback/restore-version RPC or UI was found in the inspected migration set/editor tree. A new publish creates a new version from the current draft; it is not a rollback to an earlier immutable version.
+- Historical versions and their referenced assets are retained; no automatic asset garbage collector was found in the reviewed code. This avoids premature cleanup but allows unused historical/detached objects to accumulate.
+
+Integrity issue found:
+- Both legacy and Preview-private Storage bucket migrations granted authenticated project owners direct DELETE on any object path under their own project prefix. This bypasses any check that the object is referenced by the current publication or a retained immutable version. A direct Storage API deletion could therefore break a published image or make a historical version incomplete, even though cross-project ownership checks still apply.
+
+Source-only fix prepared:
+- Added `supabase/migrations/20261129210000_site_studio_version_asset_delete_guard.sql` to drop the browser-facing owner DELETE policies for both Site Studio buckets and verify those named policies are absent.
+- Account-deletion cleanup remains able to remove objects through the service-role Storage client after the server-side owner-scoped manifest has been prepared. The new policy change does not alter upload/read policies or the payment-evidence bucket.
+- Added `tests/site-studio/site-asset-version-delete-guard.test.js` for the two policy drops and the existing service-role cleanup paths.
+
+Limitations / decisions:
+- This intentionally removes direct browser deletion, not a future safe asset-management feature. A future delete endpoint must first prove the asset is not referenced by the current draft, any retained version, or another required rollback/retention record, then remove the object and update any accounting atomically/retry-safely.
+- No rollback feature was added. If rollback is required, it should be a dedicated owner-checked RPC that validates the target version belongs to the same project/owner, preserves immutable version rows, updates the publication pointer atomically, and revalidates entitlement. It must not delete current or historical assets.
+- Neither migration from Sections 63/64 has been applied to Testing001 or Production. They require isolated SQL replay and explicit approval before any live application.
+
+No tests/CI, live database/Storage changes, object deletion, payment/provider calls, secret reads, or deployments occurred. PR #2 remains draft/open/unmerged.
