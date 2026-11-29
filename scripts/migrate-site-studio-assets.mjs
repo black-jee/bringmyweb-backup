@@ -201,7 +201,7 @@ async function inspectSource(object) {
   return { ...object, ...verified };
 }
 
-async function copyOne(source, onCreated) {
+async function copyOne(source, persistAttempt) {
   const { data: existingInfo, error: existingError } = await supabase.storage.from(PRIVATE_BUCKET).info(source.path);
   if (!existingError && existingInfo) {
     const existing = await downloadAndVerify(PRIVATE_BUCKET, source.path, storageObjectSize(existingInfo), storageObjectType(existingInfo));
@@ -212,22 +212,36 @@ async function copyOne(source, onCreated) {
     throw new Error("Could not safely inspect private destination " + source.path + ": " + existingError.message);
   }
 
-  const { error: uploadError } = await supabase.storage.from(PRIVATE_BUCKET).upload(source.path, source.bytes, {
-    cacheControl: "31536000",
-    contentType: source.contentType,
-    upsert: false,
-  });
-  if (uploadError) throw new Error("Private copy failed for " + source.path + ": " + uploadError.message);
-  await onCreated({
+  // Persist intent before the network write. If the process is interrupted
+  // during upload, the manifest retains an unresolved attempt for manual review.
+  const attempt = {
     path: source.path,
     projectId: source.projectId,
     assetId: source.assetId,
     size: source.size,
     contentType: source.contentType,
     sha256: source.sha256,
-    copiedByThisRun: true,
+    copiedByThisRun: false,
+    uploadAttempted: true,
     destinationVerified: false,
+    recoveryStatus: "upload-pending",
+  };
+  await persistAttempt(attempt);
+
+  const { error: uploadError } = await supabase.storage.from(PRIVATE_BUCKET).upload(source.path, source.bytes, {
+    cacheControl: "31536000",
+    contentType: source.contentType,
+    upsert: false,
   });
+  if (uploadError) {
+    attempt.recoveryStatus = "upload-error";
+    attempt.uploadError = uploadError.message;
+    await persistAttempt(attempt);
+    throw new Error("Private copy failed for " + source.path + ": " + uploadError.message);
+  }
+  attempt.copiedByThisRun = true;
+  attempt.recoveryStatus = "uploaded-awaiting-verification";
+  await persistAttempt(attempt);
 
   const { data: copiedInfo, error: copiedInfoError } = await supabase.storage.from(PRIVATE_BUCKET).info(source.path);
   if (copiedInfoError || !copiedInfo) throw new Error("Could not verify copied destination metadata: " + source.path);
@@ -326,8 +340,10 @@ await persistManifest();
 
 await assertBucketConfiguration();
 for (const source of verifiedSources) {
-  const result = await copyOne(source, async (createdRecord) => {
-    copied.push(createdRecord);
+  const result = await copyOne(source, async (attemptRecord) => {
+    const existingIndex = copied.findIndex((item) => item.path === attemptRecord.path);
+    if (existingIndex >= 0) copied[existingIndex] = attemptRecord;
+    else copied.push(attemptRecord);
     await persistManifest();
   });
   const record = {
