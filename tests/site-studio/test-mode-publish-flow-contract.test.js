@@ -30,6 +30,10 @@ const publicEntitlementEnforcementMigration = await readFile(
   new URL("../../supabase/migrations/20261129160000_enable_site_public_entitlement_enforcement.sql", import.meta.url),
   "utf8",
 );
+const canonicalFinalizerMigration = await readFile(
+  new URL("../../supabase/migrations/20261129220000_site_test_payment_canonical_finalizer.sql", import.meta.url),
+  "utf8",
+);
 const testOrderFunction = await readFile(
   new URL("../../supabase/functions/create-site-test-payment-order/index.ts", import.meta.url),
   "utf8",
@@ -54,6 +58,17 @@ const workspace = await readFile(
   new URL("../../src/site-studio/SiteStudioWorkspace.jsx", import.meta.url),
   "utf8",
 );
+
+test("canonical checkout fails closed before provider-order creation when Preview readiness is false", () => {
+  const createOrder = canonicalFinalizerMigration.slice(
+    canonicalFinalizerMigration.indexOf("create or replace function public.create_site_test_payment_order"),
+    canonicalFinalizerMigration.indexOf("comment on function public.create_site_test_payment_order"),
+  );
+  assert.match(createOrder, /as \$function\$[\s\S]*?if not coalesce\(private\.site_preview_publishing_release_ready\(\),false\) then/i);
+  assert.match(createOrder, /site_publishing_entitlements_not_released/i);
+  assert.match(createOrder, /pg_advisory_xact_lock[\s\S]*?site-test-payment:/i);
+  assert.doesNotMatch(createOrder, /as \$\s*declare/i);
+});
 
 test("verified Test Mode capture atomically creates paid entitlement and publishes the selected owner draft", () => {
   assert.match(migration, /^\s*(?:--[^\n]*\n\s*)*begin;/i);
