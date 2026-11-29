@@ -75,3 +75,16 @@ Source-only correction committed on the branch:
 - A Deno test asserts the object limit and reservation ceiling remain equal.
 
 Verification status: exact committed source was fetched back and inspected. The Deno test has not yet been executed. No Edge Function deployment or database change occurred. The active Testing001 Edge Function remains unchanged until the corresponding reviewed SQL and handler release sequence is approved.
+
+
+## Correction to the proxy-reservation follow-up
+
+The initial follow-up above incorrectly treated the 5 MiB reservation as a defect. Review of the existing PGlite budget test and the current proxy's explicit metadata-race rationale shows the distinction is intentional:
+
+- Maximum object served by the proxy: 3 MiB.
+- Conservative byte reservation: 5 MiB, matching the legacy bucket's documented upload ceiling and the 5 MiB SQL budget variant.
+- The 3 MiB draft SQL budget variant is incompatible with that caller because it rejects reservations above 3 MiB.
+
+The shared constants refactor is retained, but the reservation constant is 5 MiB and the object-size constant remains 3 MiB. The proxy reserves 5 MiB before download and independently enforces the 3 MiB object limit. The Deno and Node contract tests now assert this distinction. The 5 MiB SQL budget definition is the compatible candidate; the 3 MiB duplicate must not be applied after it or substituted without redesigning the reservation protocol.
+
+Verification boundary: files were fetched back and inspected; no test execution is claimed. The PGlite test itself still requires execution. No live database or Edge Function was changed.
