@@ -907,3 +907,26 @@ Updated `tests/site-studio/test-mode-payment-ledger-pglite.test.ts` so the exist
 This fixes the known non-chronological ordering defect in the existing fixture. It does **not** claim that the fixture now reproduces the full live database migration chain: later migrations still depend on broader Site Studio schema and helper functions not yet represented by the minimal fixture. The fixture still requires an explicit, dependency-aware decision about which later migrations can be faithfully replayed here versus covered by a separate integration suite.
 
 No production SQL or live database was changed. No test execution result is available: Deno is not installed in the connected execution environment, and no CI run was triggered. The test change is source-only and remains unverified until a supported Deno/PGlite run is performed.
+
+
+## 39. Live migration ledger vs repository source — release blocker (2026-11-29)
+
+A fresh read-only `list_migrations` against Testing001 (`vctyqqzedytovfsayqae`) returned 102 applied versions. The latest applied versions include:
+
+- `20261128190550 site_studio_account_trial_claim`
+- `20261128190727 site_studio_selected_site_trial_publication_integration`
+- `20261128190836 site_studio_public_entitlement_enforcement`
+- `20261128191744 site_test_payment_expired_entitlement_renewal`
+- `20261128192208 site_studio_publish_activation_release_gate`
+- `20261128192904 site_studio_private_asset_release_gate`
+- `20261128201505 site_test_payment_verified_paid_order_repair`
+- `20261128204136 repair_paid_trial_publication_finalization`
+- `20261128204338 owner_scoped_test_payment_reconciliation`
+- `20261128204724 repair_expired_trial_paid_order_recovery`
+- `20261128205310 enable_site_public_entitlement_enforcement`
+
+The current repository branch does not expose migration files at the exact applied version/name paths for most of these entries (only `20261128201505_site_test_payment_verified_paid_order_repair.sql` was fetched at the exact path). GitHub code search for the other exact migration names returned no matching paths. This is a source-provenance gap: the live database has applied migration versions whose exact SQL bodies are not currently recoverable from the checked branch by the expected canonical filenames.
+
+**Consequences:** do not claim the branch can reproduce Testing001 from migrations; do not append these applied versions to a PGlite fixture using guessed SQL; do not reset/rebuild Testing001; do not create "reconstructed" replacement migrations with the same versions. Obtain the exact migration bodies from a trusted backup/commit/archive or a read-only database definition recovery process, verify hashes and dependencies, and label any reconstruction explicitly. Until then, the migration replay/integration test plan is blocked at the source-provenance gate.
+
+The live ledger itself confirms the November 28 timestamps above; earlier references to November 29 migration filenames were incorrect and are superseded by this exact ledger. No live schema or data was changed.
