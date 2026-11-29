@@ -109,6 +109,24 @@ insert into auth.users (
 );
 SQL
 
+project_id_race="$(cat /proc/sys/kernel/random/uuid)"
+order_id_race="$(cat /proc/sys/kernel/random/uuid)"
+client_request_id_race="$(cat /proc/sys/kernel/random/uuid)"
+psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL
+insert into public.site_projects(id,owner_user_id,name,slug,status)
+values ('$project_id_race','$user_id','Concurrency race fixture','concurrency-race-$user_id','draft');
+
+insert into private.site_test_payment_orders(
+  id, project_id, owner_user_id, client_request_id, plan_id,
+  amount_minor, currency, duration_days, receipt,
+  provider_order_id, status, verification_status, provider_order_created_at
+) values (
+  '$order_id_race','$project_id_race','$user_id','$client_request_id_race',
+  'publish_1_month',30000,'INR',30,'concurrency-race-$user_id',
+  'order_concurrency_race','created','pending',now()
+);
+SQL
+
 psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 <<SQL >"$work_dir/write-holder.log" 2>&1 &
 begin;
 set local role authenticated;
@@ -116,6 +134,19 @@ set local request.jwt.claim.sub = '$user_id';
 set local request.jwt.claim.role = 'authenticated';
 set local request.jwt.claims = '{"sub":"$user_id","role":"authenticated"}';
 select private.is_active_account_for_write();
+set local role service_role;
+set local request.jwt.claim.role = 'service_role';
+set local request.jwt.claims = '{"sub":"$user_id","role":"service_role"}';
+select * from public.record_site_test_payment_webhook_evidence(
+  'evt_concurrency_race',
+  'order_concurrency_race',
+  'pay_concurrency_race',
+  30000,
+  'INR',
+  now(),
+  repeat('d',64),
+  'webhook'
+);
 select pg_sleep(3);
 commit;
 SQL
@@ -160,12 +191,25 @@ if [[ "$active_after_delete_barrier" != "f" ]]; then
   exit 1
 fi
 
-echo "account-write-vs-deletion: deletion waited ${elapsed_ms}ms for the write lock, then the write guard failed closed."
+echo "payment-evidence-vs-deletion: deletion waited ${elapsed_ms}ms for the evidence transaction; the account write guard then failed closed."
 
-# The test user and job are synthetic and local-only. Always remove them.
+# Remove the Auth identity. Historical payment and webhook evidence must remain.
 psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL
-delete from private.account_deletion_jobs where user_id = '$user_id';
 delete from auth.users where id = '$user_id';
+SQL
+retained_order_count="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "select count(*) from private.site_test_payment_orders where id='$order_id_race' and provider_order_id='order_concurrency_race'")"
+retained_event_count="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "select count(*) from private.site_test_payment_webhook_events where provider_event_id='evt_concurrency_race' and order_id='$order_id_race'")"
+if [[ "$retained_order_count" != "1" || "$retained_event_count" != "1" ]]; then
+  echo "Captured payment evidence was not retained after Auth deletion (orders=$retained_order_count, events=$retained_event_count)." >&2
+  exit 1
+fi
+echo "retained-payment-evidence: order and webhook event survived Auth/project deletion."
+
+# Remove the synthetic retained records and deletion job from the disposable database.
+psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL
+delete from private.site_test_payment_webhook_events where provider_event_id='evt_concurrency_race';
+delete from private.site_test_payment_orders where id='$order_id_race';
+delete from private.account_deletion_jobs where user_id = '$user_id';
 SQL
 
 echo "All multi-session PostgreSQL concurrency checks passed."
