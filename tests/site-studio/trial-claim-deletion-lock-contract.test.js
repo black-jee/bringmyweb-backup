@@ -21,7 +21,7 @@ test("trial claim acquires the active-account write/deletion barrier before read
 });
 
 test("the existing publishing release gate remains enforced", () => {
-  assert.match(functionBody, /private\\.site_preview_publishing_release_ready\\(\\)/);
+  assert.match(functionBody, /private\.site_preview_publishing_release_ready\(\)/);
   assert.match(functionBody, /site_publishing_entitlements_not_released/);
 });
 
