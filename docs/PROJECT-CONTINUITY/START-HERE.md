@@ -1,3 +1,47 @@
+# Current continuation checkpoint — 29 November 2026, 20:20 IST
+
+## Resume here first
+
+- Repository: `black-jee/bringmyweb-backup`
+- Branch: `fix/razorpay-testing001-preview-cors`
+- Current head after the latest documentation checkpoint: `d3f72e3f8c9406d8c0c49057de69094d7573c509`
+- PR #2: open, draft, unmerged; base `fix/pglite-test-dollar-quoting`; 367 commits / 83 changed files at the last PR metadata read.
+- Testing001 project ref: `vctyqqzedytovfsayqae`, region `ap-northeast-2`, Postgres 17, status `ACTIVE_HEALTHY`.
+- Testing001 migration ledger was freshly re-read and still ends at `20261128205310 enable_site_public_entitlement_enforcement`. No Nov 29 source migrations are recorded in that live ledger.
+- Detailed ledger snapshot: [SITE_STUDIO_TESTING001_LEDGER_REFRESH_NOV29.md](../SITE_STUDIO_TESTING001_LEDGER_REFRESH_NOV29.md).
+- Edge server-readiness gap: [SITE_STUDIO_EDGE_SERVER_READINESS_AUDIT_NOV29.md](../SITE_STUDIO_EDGE_SERVER_READINESS_AUDIT_NOV29.md).
+- Migration sequence conflict: [SITE_STUDIO_MIGRATION_ORDER_RECONCILIATION_NOV29.md](../SITE_STUDIO_MIGRATION_ORDER_RECONCILIATION_NOV29.md).
+- Paid renewal gap: [SITE_STUDIO_CANONICAL_PAID_RENEWAL_GAP_REVIEW_NOV29.md](../SITE_STUDIO_CANONICAL_PAID_RENEWAL_GAP_REVIEW_NOV29.md).
+
+## Current non-negotiable boundaries
+
+- Do not use the Supabase Primary connection. Testing001 is the only inspected target.
+- Do not apply migrations, change RLS/grants/Storage/cron/Auth, alter secrets or flags, invoke payment operations, or deploy Edge Functions without explicit approval.
+- Test Mode remains enabled. Do not disable it.
+- Deployment through Vercel or Render requires separate explicit approval before each deployment.
+- PR #2 must remain draft/open/unmerged.
+- No CI run or deployment has been initiated for the latest branch head. Do not claim tests/build are green.
+- Keep public entitlement enforcement activation separate from schema installation/readiness activation.
+
+## Latest confirmed findings
+
+1. Four duplicated Nov 29 migration prefixes remain unresolved: 13:00, 14:00, 15:00, 16:00.
+2. The 15:00 5 MiB asset reservation definition matches the current Edge caller; the duplicate 3 MiB reservation definition is stale. Served-object maximum remains 3 MiB.
+3. The 16:00 public-enforcement activation migration is ordered before required 18:00/19:00 readiness definitions and must not be installed as-is.
+4. The canonical 22:00 payment finalizer has stronger locks/replay identity but lacks expired paid one-time renewal.
+5. Expiry-worker lock-order and account-deletion concurrency still require multi-session PostgreSQL verification.
+6. Inbox status update policy is missing the shared active-account write barrier; a source migration and source-contract test exist but are unapplied/unexecuted.
+7. Site Studio Edge payment, reconciliation, and asset-proxy entrypoints lack a separate server-side schema-installation readiness check. The frontend build flag is not an authorization boundary.
+8. Account deletion must remain operable while schema readiness is false.
+
+## Latest source-only change
+
+- Commit `d3f72e3f8c9406d8c0c49057de69094d7573c509` adds the read-only Testing001 migration-ledger refresh.
+- No database, Edge, Storage, payment, deployment, or CI mutation was performed.
+- Continue with source review and disposable test design. Do not renumber/delete migration files until the full object-level dependency graph and every target ledger are reconciled.
+
+---
+
 
 
 ## Repeat-publication entitlement validation — 27 November 2026
