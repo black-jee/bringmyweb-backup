@@ -1088,3 +1088,23 @@ This is a positive privilege-boundary result for the inspected RPC/table surface
 **Testing implication:** add assertions for this exact role matrix and owner-isolation behavior to the isolated Test Mode integration suite. Do not grant direct table access as a workaround. Preserve the owner-scoped RPC boundary while addressing the shared-environment architecture separately.
 
 No DDL/DML, payment/customer row reads, deployment, CI rerun, or secrets access occurred.
+
+
+## 47. Vercel environment scope confirms shared Supabase and Test Mode in Production (2026-11-29)
+
+Read-only Vercel project environment metadata was inspected for `bringmyweb-backup` (decryption disabled; no secret values requested).
+
+Verified environment configuration:
+
+- `VITE_SUPABASE_URL` is configured for Development, Preview, and Production with the same project-scoped variable entry. This corroborates the repository's explicit Testing001 pairing; the value itself was not decrypted or displayed.
+- `VITE_SUPABASE_PUBLISHABLE_KEY` is likewise shared across Development, Preview, and Production. No key value was accessed.
+- Production has `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY=true`.
+- Production has `VITE_SITE_TEST_PAYMENT_LANE_ENABLED=true`, with the Vercel comment describing this as Test Mode one-time publishing plans only.
+- Preview branch `fix/razorpay-testing001-preview-cors` has `VITE_SITE_TEST_PAYMENT_LANE_ENABLED=true` and `VITE_SITE_TRIAL_ACTIVATION_ENABLED=true`.
+- The Vercel environment metadata response exposed no server-side Razorpay webhook secret names; those are configured separately in Supabase Edge Function secrets and were not queried for values.
+
+**Release significance:** Production frontend configuration currently enables the Test Mode payment lane, and Production uses the same Supabase URL variable entry as Preview/Development. This is consistent with the source code's explicit shared Testing001 project design, not an isolated production payment environment. Razorpay Edge Functions remain hard-gated to `RAZORPAY_MODE=test` in the checked source. Do not interpret this as safe Live Mode readiness. Do not flip flags, move environment variables, or change provider mode until the intended separate Production database, migration baseline, Auth redirect configuration, storage, webhook endpoints/secrets, and rollback path have been reviewed and explicitly approved.
+
+**Recommended safe next work:** add a deployment-environment contract test that rejects a Production build using the Testing001 project reference and rejects enabling the Test Mode checkout UI in Production unless the product owner explicitly defines Production as a sandbox. This should be a source/test change only; no deployment or Vercel environment mutation.
+
+No environment values were decrypted, no secrets accessed, no variables changed, no payments created, and no deployment/CI run.
