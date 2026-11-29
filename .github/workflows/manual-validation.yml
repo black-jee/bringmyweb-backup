@@ -2,6 +2,9 @@ name: Manual validation
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - fix/razorpay-testing001-preview-cors
 
 permissions:
   contents: read
