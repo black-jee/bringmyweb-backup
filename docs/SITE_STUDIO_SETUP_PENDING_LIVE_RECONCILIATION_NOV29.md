@@ -31,7 +31,25 @@ This is a migration-history observation only; it does not prove every live objec
 | `site-studio-assets` | yes | 5 MiB | JPEG, PNG, WebP, AVIF |
 | `site-studio-assets-private` | no | 3 MiB | JPEG, PNG, WebP, AVIF |
 
-The legacy bucket is still public. This is a release blocker because direct object URLs bypass the entitlement-aware asset proxy. The private bucket exists, but existence alone does not prove that all referenced objects have been copied and verified.
+The legacy bucket is still public. This is a public-production release blocker because direct object URLs bypass the entitlement-aware asset proxy. The private bucket exists, but existence alone does not prove that all referenced objects have been copied and verified.
+
+
+
+### Readiness gates and the setup-pending banner
+
+The live readiness functions do not all represent the same release lane:
+
+- `private.site_preview_publishing_release_ready()` currently returns **true**. Its definition checks the private bucket, the private-asset flag, and the Preview-publishing flag.
+- `public.site_public_asset_delivery_is_enabled()` currently returns **true** for the same private-bucket delivery configuration.
+- `private.site_publication_release_ready()` currently returns **false** because it checks the legacy `site-studio-assets` bucket, which remains public and has a 5 MiB limit instead of the required private/3 MiB configuration.
+- The database Test Mode payment-lane setting currently returns **true**.
+- The three billing-enforcement settings currently return true.
+
+The active Test Mode Edge Functions are deployed with JWT verification enabled for checkout and browser verification, and disabled for the webhook. Their source independently requires `DIMW_TEST_PAYMENT_LANE_ENABLED=true`, `RAZORPAY_MODE=test`, and a Test Mode Razorpay key prefix. Secret values were not inspected, so actual Edge runtime readiness is **not confirmed**.
+
+This is an important distinction: the Production Site Studio UI banner is not itself a database authorization boundary. If the Test Mode Edge runtime variables are configured, the current database Preview gate and Test Mode setting may permit authenticated Test Mode checkout/finalization writes even while the banner is visible. No test payment or publication was attempted. Before claiming that the banner guarantees zero Site Studio writes, verify the Edge environment gate names/status without revealing secret values, and add an explicit schema-ready check to every Site Studio write path or keep the Test Mode lane disabled until installation is approved.
+
+The public-production entitlement gate remains false; the private Preview/Test Mode gate is a separate state. Do not treat one as proof of the other.
 
 ### Publication table privileges
 
