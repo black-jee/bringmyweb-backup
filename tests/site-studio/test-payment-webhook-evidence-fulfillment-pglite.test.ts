@@ -129,6 +129,21 @@ Deno.test("verified webhook evidence commits while account deletion is pending, 
       2,
     );
 
+    // Checkout API evidence and webhook evidence may independently describe
+    // the same captured payment for the same order. The payment lock prevents
+    // cross-order reuse without rejecting this valid multi-source evidence.
+    const checkoutEvidence = await db.query(
+      `select * from public.record_site_test_payment_webhook_evidence(
+        $1,$2,$3,$4,$5,$6::timestamptz,$7,$8
+      )`,
+      ["checkout_pay_test123", args[1], args[2], args[3], args[4], args[5], "b".repeat(64), "checkout_api"],
+    );
+    assert.equal(checkoutEvidence.rows[0].recorded, true);
+    assert.equal(
+      (await db.query("select verification_source from private.site_test_payment_webhook_events where provider_event_id=$1", ["checkout_pay_test123"])).rows[0].verification_source,
+      "checkout_api",
+    );
+
     await assert.rejects(
       () => db.query(
         `select * from public.record_site_test_payment_webhook_evidence(
