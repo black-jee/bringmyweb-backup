@@ -70,3 +70,14 @@ Supabase migration versions must be unique. These files cannot all be safely ins
 - No live schema, policy, grants, Storage objects, payment state, provider state, or enforcement setting was changed.
 - No Test Mode setting was changed.
 - No CI, deployment, or merge was triggered.
+
+
+## Correction from live asset-proxy reconciliation
+
+The 3 MiB proxy-budget migration's comment that Edge integration is "not implemented" is stale. Current `supabase/functions/site-public-asset/index.ts` calls both request and byte budget RPCs, checks entitlement before request reservation, reserves 5 MiB before download, and independently rejects/serves no object above 3 MiB.
+
+Read-only Testing001 confirms the live byte-reservation function accepts up to 5 MiB and is service_role-only; the live body matches the 5 MiB contract, not the competing 3 MiB source variant. Live buckets are:
+- Legacy `site-studio-assets`: public bucket, 5 MiB upload limit.
+- Preview `site-studio-assets-private`: private bucket, 3 MiB upload limit.
+
+Therefore retain the 5 MiB reservation ceiling and 3 MiB maximum served-object/bucket cap as separate controls. The public legacy bucket remains a compatibility fallback and must not be mistaken for a private bucket. The current live RPC bodies/counters exist despite the 29 Nov migration ledger not recording the corresponding 29 Nov migration; this is migration-history drift requiring reconciliation, not permission to reapply SQL.
