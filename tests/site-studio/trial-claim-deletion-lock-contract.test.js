@@ -20,6 +20,11 @@ test("trial claim acquires the active-account write/deletion barrier before read
   assert.ok(barrier < existingClaimRead, "owner lock and deletion-state check must precede the idempotent claim lookup");
 });
 
+test("the existing publishing release gate remains enforced", () => {
+  assert.match(functionBody, /private\\.site_preview_publishing_release_ready\\(\\)/);
+  assert.match(functionBody, /site_publishing_entitlements_not_released/);
+});
+
 test("an existing claim cannot bypass a pending account deletion", () => {
   const barrier = functionBody.indexOf("private.is_active_account_for_write()");
   const existingReturn = functionBody.indexOf("return query select v_claim.claimed_project_id");
