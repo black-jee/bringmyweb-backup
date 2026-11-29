@@ -1787,3 +1787,20 @@ Read the exact SQL bodies for the 2913/2914/2915/2916 duplicate groups. Confirme
 - public entitlement enablement is last and checks current publication compatibility.
 
 Documented a proposed unique disposable-replay sequence in `docs/SITE_STUDIO_MIGRATION_VERSION_COLLISION_AUDIT_NOV30.md`: versions 130000, 131000, 140000, 141000, 142000, 150000, 160000, 161000. This is not yet applied to filenames or remote ledgers. No migration was applied and no deployment occurred. Full clean PostgreSQL replay, data-dependent rollout checks and recovery of the two missing historical migration bodies remain mandatory.
+
+
+## Section 79 — Complete 18:00–22:00 replacement-chain correction (30 Nov 2026)
+
+Withdraw the candidate migration timestamp sequence documented in Section 78. It stopped before the later full-function replacement chain and must not be used to rename or replay migrations.
+
+Confirmed from exact SQL bodies:
+- The 18:00 private-preview bucket migration replaces trial claim, Test Mode checkout and payment finalizer functions again.
+- The 19:00 preview switch adds `preview_publishing_enabled` and tightens the private-bucket readiness predicate.
+- The 22:00 canonical Test Mode payment migration replaces checkout/finalizer again and is the authoritative final payment implementation.
+- The earlier 13:00 paid-trial repair and 15:00 expired-trial text patch are transient and overwritten; do not move them after 22:00 because their exact anchors target an earlier function body.
+- The 22:00 canonical finalizer already supports exact expired free-trial conversion/restoration: still-published trial converts in place; expiry-worker-paused trial restores the retained publication/version. Existing PGlite tests exercise both paths and reject malformed historical payment references.
+- Renewal after an already-paid one-time entitlement expires is a separate unresolved behavior; the canonical finalizer rejects an expired derived paid period.
+- The 16:00 asset bucket guard inspects the legacy public bucket, whereas 18:00 establishes the private Preview bucket and supersedes the public asset-delivery predicate. The 16:00 guard needs explicit retirement/reconciliation, not blind ordering.
+- Public entitlement activation calls Preview readiness functions introduced/tightened by 18:00/19:00 and performs a data-dependent rollout; keep it after all prerequisites and separately reviewed.
+
+Full details and the withdrawn-sequence warning are in `docs/SITE_STUDIO_MIGRATION_VERSION_COLLISION_AUDIT_NOV30.md`. No migration filenames or live state were changed; no deployment or CI run was triggered.
