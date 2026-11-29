@@ -3767,3 +3767,8 @@ Additional Claude findings were cross-checked read-only against Testing001 and c
 
 - Latest branch HEAD: `dc3e763c81b3102fbb6c5207254e41e18991856e`. PR #2 remains open, draft, and unmerged; GitHub currently reports `mergeable=true` but `mergeable_state=unstable`. Latest PR metadata: 89 changed files, 13,066 additions, 205 deletions. Do not merge.
 - Latest commit status remains Vercel failure: `Deployment rate limited — retry in 24 hours`. No CI or deployment was triggered. Render remains a possible alternate only after separate deployment approval.
+
+### 29 November 2026 — readiness function and rename RPC checks
+
+- Additional read-only Testing001 catalog searches found no dedicated Site Studio schema-install readiness function and no existing rename/update-site-project-name RPC. The only matching private readiness-named functions are publication/release gates, not schema completeness checks.
+- Column-level checks confirm authenticated cannot UPDATE `site_projects.name`, `slug`, `status`, or `updated_at`. No safe pre-existing rename RPC is available; leave the bug unresolved until a reviewed owner-scoped, account-deletion-safe, schema-readiness-gated RPC is designed and tested.
