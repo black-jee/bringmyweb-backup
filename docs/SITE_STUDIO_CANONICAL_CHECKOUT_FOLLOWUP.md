@@ -90,6 +90,15 @@ This explains why the current Preview-specific gate can be ready while the legac
 The pending canonical migration's replacement checkout function also removes the live renewal-helper call and rejects any billing/publication history. Its replacement finalizer does not retain the earlier paid one-time renewal path. That is a behavior regression relative to the installed Testing001 implementation, in addition to the trial checkout mismatch already described. Keep paid renewal explicitly blocked until the canonical checkout and finalizer preserve a reviewed, strict renewal contract and tests prove it.
 
 
+
+## Installed expiry worker runtime observation
+
+The active Testing001 cron jobs remain:
+- `site-entitlement-expiry`: every minute, calling `public.expire_site_publication_entitlements()`.
+- `dimw-expire-site-billing-grace-periods`: every five minutes, calling `public.expire_site_billing_grace_periods()`.
+
+A read-only 24-hour snapshot of `cron.job_run_details` showed 1,440 successful runs for the site-entitlement expiry job and 288 successful runs for the grace-expiry job, with no non-success status returned for those two jobs in that window. This indicates the jobs are executing, but it does **not** prove deadlock freedom or correct entitlement outcomes. The installed site-expiry function still has the previously documented billing-first `FOR UPDATE SKIP LOCKED` lock order, so the concurrency release blocker remains despite successful scheduler runs.
+
 ## Privileged direct-DML boundary remains wider than the pending migration closes
 
 A fresh read-only privilege query confirms Testing001 still grants `service_role` INSERT/UPDATE/DELETE on:
