@@ -1,5 +1,10 @@
 begin;
 
+-- A captured Razorpay payment can belong to only one webhook order record.
+-- This also closes the race between two different event IDs claiming one payment.
+create unique index if not exists site_test_payment_webhook_events_provider_payment_id_uidx
+  on private.site_test_payment_webhook_events(provider_payment_id);
+
 -- Split the trusted webhook path into durable evidence ingestion and a
 -- separately retryable fulfillment operation. Evidence ingestion deliberately
 -- does not reject a deletion-pending account; the owner/project locks serialize
