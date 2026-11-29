@@ -82,7 +82,10 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
       -- The production helper also takes the account-deletion advisory lock.
       create function private.is_active_account_for_write() returns boolean
         language sql volatile
-        as $$ select coalesce(nullif(current_setting('request.jwt.claim.active', true), '')::boolean, true) $$;
+        as $ select coalesce(nullif(current_setting('request.jwt.claim.active', true), '')::boolean, true) $;
+      -- PGlite test double for the production Preview release gate.
+      create function private.site_preview_publishing_release_ready() returns boolean
+        language sql stable as $ select true $;
       create table public.site_projects(
         id uuid primary key, owner_user_id uuid not null references auth.users(id),
         name text not null, slug text not null unique, status text not null,
@@ -229,6 +232,17 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         throw new Error("TEST_ACTIVE_ACCOUNT_GUARD_SQL_STAGE[" + index + "]: " + statement.slice(0, 240) + " :: " + message, { cause: error });
+      }
+    }
+    const canonicalFinalizerMigration = await Deno.readTextFile(
+      new URL("../../supabase/migrations/20261129220000_site_test_payment_canonical_finalizer.sql", import.meta.url),
+    );
+    for (const [index, statement] of splitSqlStatements(canonicalFinalizerMigration).entries()) {
+      try {
+        await db.exec(statement);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error("TEST_CANONICAL_FINALIZER_SQL_STAGE[" + index + "]: " + statement.slice(0, 240) + " :: " + message, { cause: error });
       }
     }
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [ownerId]);
@@ -570,6 +584,138 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
       "select count(*)::int as count from public.site_publications where project_id=$1::uuid and is_published=true",
       [repairProjectId],
     )).rows[0].count, 1);
+    // Execute the actual expiry worker, then recover its retained publication
+    // through the canonical finalizer. No replacement version may be created.
+    const expiryMigration = await Deno.readTextFile(
+      new URL("../../supabase/migrations/20261126104738_site_studio_entitlement_lifecycle.sql", import.meta.url),
+    );
+    const expiryFunction = expiryMigration.match(
+      /create or replace function public\\.expire_site_publication_entitlements\\([\\s\\S]*?\\$function\\$\\s*;/i,
+    );
+    assert.ok(expiryFunction, "load the actual production expiry worker");
+    await db.exec(expiryFunction[0]);
+
+    const pausedProjectId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const pausedVersionId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    const pausedRequestId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+    const originalPublishedAt = "2026-11-27T08:00:00.000Z";
+    await db.query(
+      "insert into public.site_projects(id,owner_user_id,name,slug,status) values ($1::uuid,$2::uuid,'Expired Trial Site','expired-trial-site','published')",
+      [pausedProjectId, ownerId],
+    );
+    await db.query(
+      "insert into public.site_versions(id,project_id,owner_user_id,version_number,package_id,package_version,schema_version,document) values ($1::uuid,$2::uuid,$3::uuid,7,'tpl_serene_studio_v1','1.0.0',1,'{\"title\":\"original trial version\"}'::jsonb)",
+      [pausedVersionId, pausedProjectId, ownerId],
+    );
+    await db.query(
+      "insert into public.site_publications(project_id,version_id,owner_user_id,is_published,published_at) values ($1::uuid,$2::uuid,$3::uuid,true,$4::timestamptz)",
+      [pausedProjectId, pausedVersionId, ownerId, originalPublishedAt],
+    );
+    await db.query(
+      "insert into public.site_billing_accounts(project_id,owner_user_id,billing_status,first_published_at,trial_ends_at) values ($1::uuid,$2::uuid,'trialing','2026-11-26T08:00:00Z','2026-11-27T08:00:00Z')",
+      [pausedProjectId, ownerId],
+    );
+    await db.query(
+      `insert into private.site_test_payment_orders(
+        project_id,owner_user_id,client_request_id,plan_id,amount_minor,currency,
+        duration_days,receipt,provider_order_id,status,verification_status
+      ) values ($1::uuid,$2::uuid,$3::uuid,'publish_1_month',30000,'INR',30,
+        'test_expired_trial_restore','order_test_expired_trial_restore','created','pending')`,
+      [pausedProjectId, ownerId, pausedRequestId],
+    );
+    assert.equal((await db.query(
+      "select public.expire_site_publication_entitlements('2026-11-27T08:00:01Z'::timestamptz,10) as paused",
+    )).rows[0].paused, 1, "the real expiry worker pauses the trial");
+    const expiredSnapshot = (await db.query(
+      "select b.billing_status,p.status as project_status,pub.is_published,pub.version_id,pub.published_at from public.site_billing_accounts b join public.site_projects p on p.id=b.project_id join public.site_publications pub on pub.project_id=p.id where b.project_id=$1::uuid",
+      [pausedProjectId],
+    )).rows[0];
+    assert.equal(expiredSnapshot.billing_status, "paused");
+    assert.equal(expiredSnapshot.project_status, "draft");
+    assert.equal(expiredSnapshot.is_published, false);
+    assert.equal(expiredSnapshot.version_id, pausedVersionId);
+    assert.equal(new Date(expiredSnapshot.published_at).toISOString(), originalPublishedAt);
+
+    const restored = (await db.query(
+      "select * from public.complete_site_test_payment_order('order_test_expired_trial_restore','pay_test_expired_trial_restore',30000,'INR')",
+    )).rows[0];
+    assert.equal(restored.applied, true);
+    assert.equal(restored.slug, "expired-trial-site");
+    const restoredSnapshot = (await db.query(
+      `select b.billing_status,b.billing_period_start,b.billing_period_end,b.last_payment_at,
+              p.status as project_status,pub.is_published,pub.version_id,pub.published_at,
+              v.version_number,
+              (select count(*)::int from public.site_versions all_versions
+                where all_versions.project_id=p.id) as version_count
+         from public.site_billing_accounts b
+         join public.site_projects p on p.id=b.project_id
+         join public.site_publications pub on pub.project_id=p.id
+         join public.site_versions v on v.id=pub.version_id
+        where b.project_id=$1::uuid`,
+      [pausedProjectId],
+    )).rows[0];
+    assert.equal(restoredSnapshot.billing_status, "active");
+    assert.equal(restoredSnapshot.project_status, "published");
+    assert.equal(restoredSnapshot.is_published, true);
+    assert.equal(restoredSnapshot.version_id, pausedVersionId, "restore must retain exact version identity");
+    assert.equal(new Date(restoredSnapshot.published_at).toISOString(), originalPublishedAt, "restore must retain original publication time");
+    assert.equal(restoredSnapshot.version_number, 7);
+    assert.equal(restoredSnapshot.version_count, 1, "recovery must not create a new version");
+    const paidAnchor = new Date(restoredSnapshot.billing_period_start).toISOString();
+    assert.equal(new Date(restoredSnapshot.last_payment_at).toISOString(), paidAnchor);
+    const paidEnd = new Date(restoredSnapshot.billing_period_end).toISOString();
+    const retryRestore = (await db.query(
+      "select * from public.complete_site_test_payment_order('order_test_expired_trial_restore','pay_test_expired_trial_restore',30000,'INR')",
+    )).rows[0];
+    assert.equal(retryRestore.applied, false, "recovery retry is idempotent");
+    const retrySnapshot = (await db.query(
+      "select billing_period_start,billing_period_end from public.site_billing_accounts where project_id=$1::uuid",
+      [pausedProjectId],
+    )).rows[0];
+    assert.equal(new Date(retrySnapshot.billing_period_start).toISOString(), paidAnchor);
+    assert.equal(new Date(retrySnapshot.billing_period_end).toISOString(), paidEnd);
+
+    // A still-published expired trial is converted in place, without changing
+    // its original publication timestamp or version pointer.
+    const trialProjectId = "abababab-abab-4bab-8bab-abababababab";
+    const trialVersionId = "acacacac-acac-4cac-8cac-acacacacacac";
+    await db.query(
+      "insert into public.site_projects(id,owner_user_id,name,slug,status) values ($1::uuid,$2::uuid,'Published Trial Site','published-trial-site','published')",
+      [trialProjectId, ownerId],
+    );
+    await db.query(
+      "insert into public.site_versions(id,project_id,owner_user_id,version_number,package_id,package_version,schema_version,document) values ($1::uuid,$2::uuid,$3::uuid,4,'tpl_serene_studio_v1','1.0.0',1,'{\"title\":\"published trial\"}'::jsonb)",
+      [trialVersionId, trialProjectId, ownerId],
+    );
+    await db.query(
+      "insert into public.site_publications(project_id,version_id,owner_user_id,is_published,published_at) values ($1::uuid,$2::uuid,$3::uuid,true,'2026-11-26T07:00:00Z')",
+      [trialProjectId, trialVersionId, ownerId],
+    );
+    await db.query(
+      "insert into public.site_billing_accounts(project_id,owner_user_id,billing_status,first_published_at,trial_ends_at) values ($1::uuid,$2::uuid,'trialing','2026-11-25T07:00:00Z','2026-11-26T07:00:00Z')",
+      [trialProjectId, ownerId],
+    );
+    await db.query(
+      `insert into private.site_test_payment_orders(
+        project_id,owner_user_id,client_request_id,plan_id,amount_minor,currency,
+        duration_days,receipt,provider_order_id,status,verification_status
+      ) values ($1::uuid,$2::uuid,$3::uuid,'publish_1_month',30000,'INR',30,
+        'test_published_trial_conversion','order_test_published_trial_conversion','created','pending')`,
+      [trialProjectId, ownerId, "adadadad-adad-4dad-8dad-adadadadadad"],
+    );
+    const converted = (await db.query(
+      "select * from public.complete_site_test_payment_order('order_test_published_trial_conversion','pay_test_published_trial_conversion',30000,'INR')",
+    )).rows[0];
+    assert.equal(converted.applied, true);
+    const convertedSnapshot = (await db.query(
+      "select b.billing_status,pub.version_id,pub.published_at,(select count(*)::int from public.site_versions v where v.project_id=pub.project_id) as version_count from public.site_billing_accounts b join public.site_publications pub on pub.project_id=b.project_id where b.project_id=$1::uuid",
+      [trialProjectId],
+    )).rows[0];
+    assert.equal(convertedSnapshot.billing_status, "active");
+    assert.equal(convertedSnapshot.version_id, trialVersionId);
+    assert.equal(new Date(convertedSnapshot.published_at).toISOString(), "2026-11-26T07:00:00.000Z");
+    assert.equal(convertedSnapshot.version_count, 1);
+
     const tableAccess = await db.query(
       "select has_table_privilege('authenticated','private.site_test_payment_orders','SELECT') as can_read",
     );
