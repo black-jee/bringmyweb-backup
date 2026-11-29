@@ -141,7 +141,8 @@ test("owners can reconcile only their own existing Test Mode orders from transac
   assert.match(reconciliation, /userClient\.auth\.getUser\(bearer\)/);
   assert.match(reconciliation, /isAllowedSitePublishingOrigin/);
   assert.match(reconciliation, /OPTIONS/);
-  assert.match(reconciliation, /complete_site_test_payment_order/);
+  assert.ok(reconciliation.indexOf("record_site_test_payment_webhook_evidence") < reconciliation.indexOf("fulfill_site_test_payment_webhook_evidence"));
+  assert.match(reconciliation, /get_my_site_test_payment_reconciliation_context/);
   assert.match(workspace, /reconcileTestPaymentTransaction/);
   assert.match(workspace, /Reconcile existing order/);
   assert.match(workspace, /No new payment was created/);
@@ -158,7 +159,7 @@ test("an unpaid order under another plan is explained and safely resumed instead
 
 test("checkout callback returns only after the database confirms the published site", () => {
   assert.match(verifier, /providerPayment\.status !== "captured"/);
-  assert.match(verifier, /complete_site_test_payment_order/);
+  assert.ok(verifier.indexOf("record_site_test_payment_webhook_evidence") < verifier.indexOf("fulfill_site_test_payment_webhook_evidence"));
   assert.match(verifier, /typeof result\.slug !== "string"/);
   assert.match(verifier, /published: true/);
   assert.match(verifier, /publishedAt: result\.published_at/);
@@ -166,10 +167,10 @@ test("checkout callback returns only after the database confirms the published s
 
 test("signed webhook uses the same atomic publication finalizer", () => {
   assert.match(webhook, /verifyRazorpayWebhookSignature/);
-  assert.match(webhook, /complete_site_test_payment_from_webhook/);
+  assert.ok(webhook.indexOf("record_site_test_payment_webhook_evidence") < webhook.indexOf("fulfill_site_test_payment_webhook_evidence"));
   assert.match(webhook, /typeof result\.slug !== "string"/);
   assert.match(webhook, /published: true/);
-  assert.match(reconciliation, /complete_site_test_payment_order/);
+  assert.ok(reconciliation.indexOf("record_site_test_payment_webhook_evidence") < reconciliation.indexOf("fulfill_site_test_payment_webhook_evidence"));
   assert.match(reconciliation, /typeof final\.slug !== "string"/);
   assert.match(reconciliation, /published: true/);
   assert.match(migration, /from public\.complete_site_test_payment_order\([\s\S]*p_provider_payment_id/);
@@ -203,7 +204,7 @@ test("paid checkout shows publication success only after durable server publicat
   const end = workspace.indexOf('checkout.on("payment.failed"', start);
   const handler = workspace.slice(start, end);
   assert.ok(start >= 0 && end > start);
-  assert.match(verifier, /complete_site_test_payment_order/);
+  assert.ok(verifier.indexOf("record_site_test_payment_webhook_evidence") < verifier.indexOf("fulfill_site_test_payment_webhook_evidence"));
   assert.match(verifier, /published: true/);
   assert.match(verifier, /typeof result\.project_id !== "string"[\s\S]*?typeof result\.slug !== "string"[\s\S]*?typeof result\.published_at !== "string"/);
   assert.match(handler, /verificationError \|\| verification\?\.ok !== true \|\| verification\?\.published !== true/);
@@ -346,5 +347,5 @@ test("late webhook processing cannot revive a definitively failed Test Mode orde
   assert.match(testOrderFunction, /providerResponse\.status >= 400 && providerResponse\.status < 500[\s\S]*?failDefiniteOrder\(\)/);
   assert.match(testOrderFunction, /providerResponse\.status >= 400 && providerResponse\.status < 500[\s\S]*?markAmbiguousOrder\(\)/);
   assert.match(testOrderFunction, /order\.order_status === "provider_unknown" \|\| order\.order_status === "requesting"/);
-  assert.match(webhook, /complete_site_test_payment_from_webhook/);
+  assert.ok(webhook.indexOf("record_site_test_payment_webhook_evidence") < webhook.indexOf("fulfill_site_test_payment_webhook_evidence"));
 });
