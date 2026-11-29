@@ -261,7 +261,7 @@ test("transaction reconciliation refreshes both payment history and My Sites aft
 });
 
 test("publishing-plan recovery reloads open orders and fails closed when history is unavailable", () => {
-  assert.match(workspace, /if \\(screen === "publish-plans" \\|\\| screen === "test-payments"\\)\\s*void loadTestPaymentTransactions\\(\\)/);
+  assert.match(workspace, /if \(screen === "publish-plans" \|\| screen === "test-payments"\)\s*void loadTestPaymentTransactions\(\)/);
   assert.match(workspace, /testPaymentLoading \\|\\| Boolean\\(testPaymentError\\) \\|\\| Boolean\\(blockedPlanOrder\\)/);
   assert.match(workspace, /Order status unavailable — retry check/);
   assert.match(workspace, /Resolve existing order first/);
