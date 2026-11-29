@@ -67,10 +67,15 @@ begin
        'public.rename_site_project(uuid,text)',
        'EXECUTE'
      )
-     or has_function_privilege(
-       'public',
-       'public.rename_site_project(uuid,text)',
-       'EXECUTE'
+     or exists (
+       select 1
+         from pg_proc function_row
+         cross join lateral aclexplode(
+           coalesce(function_row.proacl, acldefault('f', function_row.proowner))
+         ) privilege
+        where function_row.oid = 'public.rename_site_project(uuid,text)'::regprocedure
+          and privilege.grantee = 0
+          and privilege.privilege_type = 'EXECUTE'
      ) then
     raise exception 'site_project_rename_rpc_privileges_invalid';
   end if;
