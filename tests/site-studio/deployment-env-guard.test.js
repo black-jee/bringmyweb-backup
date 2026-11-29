@@ -74,7 +74,6 @@ test("deployment environment guard accepts complete Render Preview configuration
 });
 
 test("deployment environment guard rejects Render when its environment classification is missing", () => {
-  // Render itself supplies this value; remove it to simulate a genuinely missing setting.
   const env = baseEnvironment({
     VERCEL: "0",
     RENDER: "true",
@@ -83,11 +82,6 @@ test("deployment environment guard rejects Render when its environment classific
   });
   delete env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT;
   const result = spawnSync(process.execPath, [script], { env, encoding: "utf8" });
-    VERCEL: "0",
-    RENDER: "true",
-    VITE_SUPABASE_URL: "https://vctyqqzedytovfsayqae.supabase.co",
-    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_value"
-  });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT=preview or production/);
 });
