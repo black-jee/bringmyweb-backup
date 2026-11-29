@@ -1,4 +1,4 @@
-name: Manual validation
+name: Manual validation # push validation is restricted to this feature branch
 
 on:
   workflow_dispatch:
