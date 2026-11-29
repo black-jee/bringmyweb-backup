@@ -59,4 +59,38 @@ execute function private.detach_site_test_payment_fixture_before_project_delete(
 comment on function private.detach_site_test_payment_fixture_before_project_delete() is
   'Clears the paired Test Mode fixture pointers before their referenced project is deleted; does not change the Test Mode enabled flag.';
 
+-- Preserve historical finance attribution after user deletion, while keeping
+-- new/changed attribution constrained to a real Auth identity.
+create or replace function private.require_existing_platform_finance_recorder()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if new.recorded_by is null
+     or not exists (
+       select 1 from auth.users account where account.id = new.recorded_by
+     ) then
+    raise exception 'finance_recorder_not_found' using errcode = '23503';
+  end if;
+  return new;
+end;
+$function$;
+
+revoke all on function private.require_existing_platform_finance_recorder()
+  from public, anon, authenticated, service_role;
+
+drop trigger if exists platform_finance_entries_recorder_exists
+  on public.platform_finance_entries;
+
+create trigger platform_finance_entries_recorder_exists
+before insert or update of recorded_by
+on public.platform_finance_entries
+for each row
+execute function private.require_existing_platform_finance_recorder();
+
+comment on function private.require_existing_platform_finance_recorder() is
+  'Requires a live Auth identity for new or changed finance attribution while allowing historical recorded_by UUIDs to survive account deletion.';
+
 commit;
