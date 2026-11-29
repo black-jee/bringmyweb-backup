@@ -56,7 +56,7 @@ Before applying any pending migration:
 
 ### 6. Additional review still required
 
-- Compare the two same-version migrations at `29130000` and `29140000` for duplicate object creation and dependencies.
+- Compare the same-version migrations at `29130000` and `29140000` for duplicate object creation and dependencies; the repeated publishing RPC definitions were confirmed to differ only in their readiness-gate expression.
 - Verify the `29110000` entitlement/settings and `29100000` trial-claim definitions against the live schema and earlier migrations.
 - Review the version asset-delete guard against the full set of Storage policies and the account-deletion service-role cleanup path.
 - Verify that every release-gate function has the intended ACL, fixed search path, and fail-closed behavior.
@@ -78,16 +78,17 @@ These are not independent additive migrations: later files replace the same exec
 The `29140000` release-gate migration also duplicates the trial/payment RPC bodies from `29130000`; this duplication increases the chance that a security fix made to one definition is omitted from a later replacement. A canonical repair should avoid unnecessary full-function copies and isolate the final release predicate behind one stable, tested gate.
 
 
-### 8. The repeated trial/payment RPC definitions are materially different, not formatting duplicates
+### 8. Repeated trial/payment RPC definitions differ only by their release-gate expression
 
-A line-level source comparison of the three definitions of each publishing RPC confirms that these are behavior changes, not byte-identical copies:
+A complete source comparison of all three definitions of each publishing RPC in the `29130000`, `29140000`, and `29180000` migrations found that the function bodies are identical after normalizing the single release-gate condition:
 
-- `private.claim_site_account_trial` is defined in `29130000`, `29140000`, and `29180000`. Its initial enforcement predicate checks `public_enforcement_enabled`; the next version calls `private.site_publication_release_ready()`; the final version calls `private.site_preview_publishing_release_ready()`.
-- `public.create_site_test_payment_order` follows the same three-stage gate change.
-- `public.complete_site_test_payment_order` follows the same three-stage gate change.
+- `private.claim_site_account_trial`
+- `public.create_site_test_payment_order`
+- `public.complete_site_test_payment_order`
 
-The function bodies also differ in line count and implementation, so it is unsafe to deduplicate them by simply deleting one file or keeping the latest body without reviewing the full semantic changes. The final private-bucket gate must be preserved, but it must not become callable before its dependencies and release flags are deliberately enabled. Treat these three final RPC definitions as a single reviewed release unit and test owner authorization, trial idempotency, payment-order idempotency, captured-payment repair, and publication finalization against the final body.
+The first migration checks `public_enforcement_enabled`; the second checks `private.site_publication_release_ready()`; the final migration checks `private.site_preview_publishing_release_ready()`. Once that one condition is normalized to the final preview readiness predicate, all three full function definitions compare equal, including owner authorization, trial-claim idempotency, payment-order reuse/reconciliation, exact captured-payment repair checks, and publication finalization.
 
+This narrows the risk: there is no source evidence in these three versions of separate payment/business-logic drift inside the RPCs. However, the final gate still depends on the private bucket and preview readiness objects being created and configured first. Preserve the final gate, install its dependencies before any RPC can pass it, and keep enablement flags off until the final release review. The duplicate timestamp and migration dependency problems remain blockers.
 
 ### 9. Repository-wide migration inventory and available local test path
 
