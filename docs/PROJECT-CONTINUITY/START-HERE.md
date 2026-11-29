@@ -1,3 +1,16 @@
+# Continuation checkpoint — RPC source trace supplement, 29 Nov 2026
+
+- Latest commit: `b2f7e5605edf76d601d7fd35c8fab9fac65f179a`.
+- New report: [SITE_STUDIO_RPC_SOURCE_TRACE_SUPPLEMENT_NOV29.md](../SITE_STUDIO_RPC_SOURCE_TRACE_SUPPLEMENT_NOV29.md).
+- Inspected exact source for owner-scoped Test Mode reconciliation context, expired-entitlement renewal predicate, and both same-prefix asset-budget migration variants.
+- Confirmed owner reconciliation context is read-only and owner/status scoped; asset request/byte reservation RPCs are service-role-only SECURITY DEFINER counter mutations; prune is bounded maintenance cleanup and should be evaluated as a narrow exemption.
+- Critical: duplicate 15:00 asset migrations disagree on byte reservation maximum (3 MiB vs 5 MiB). Current Edge contract reserves up to 5 MiB for legacy fallback but serves no object above 3 MiB. Preserve distinct limits and resolve migration order before any replay/application.
+- The 22:00 canonical payment migration supersedes renewal-capable 12:00 checkout/finalizer; expired paid one-time renewal remains unsupported in canonical source.
+- Still need exact historical source for provider claim/attach/fail/unknown helpers and internal reconciliation-context RPC, plus direct table/Storage writes.
+- No SQL/live DB changes, no deployment, no CI, no payment or Storage operation. Test Mode preserved. PR #2 remains draft/open/unmerged.
+
+---
+
 # Continuation checkpoint — database mutation-boundary review, 29 Nov 2026
 
 - Latest commit: `7608178a322eaf44e934306b23dc4235d4afd33f`.
