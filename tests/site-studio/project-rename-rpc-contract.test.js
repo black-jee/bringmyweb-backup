@@ -26,6 +26,6 @@ test("project rename is exposed only through a narrow authenticated RPC", () => 
 test("workspace calls rename RPC and does not attempt direct table UPDATE", () => {
   assert.match(workspace, /supabase\.rpc\("rename_site_project"/);
   assert.doesNotMatch(workspace, /from\("site_projects"\)\s*\.update\(\{\s*name\s*\}/);
-  assert.match(workspace, /renamedProject\.project_id/);
+  assert.match(workspace, /renamedProject\??\.project_id/);
   assert.match(workspace, /renamedProject\.name/);
 });
