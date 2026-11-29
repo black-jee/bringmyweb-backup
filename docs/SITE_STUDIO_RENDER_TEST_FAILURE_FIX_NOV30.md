@@ -25,3 +25,14 @@ Commit `07e727ae44cf4ea9c743fb097fc9221110fdf580` changes the artifact-guard fix
 ## Next validation
 
 Run the existing Render free preview build only after explicit deployment approval. Confirm the SQL runtime suite, full build, and route smoke checks. Do not interpret a successful static-site build as proof that Testing001/Production schema, payment Edge Functions, Storage policies, or readiness gates are live and correct.
+
+## Historical migration recovery sweep
+
+A follow-up repository-history check was completed before considering any reconstruction:
+
+- Queried GitHub commit history by each exact missing migration path; both returned an empty commit list.
+- Checked the same exact paths on `main` and `fix/pglite-test-dollar-quoting`; both were absent (404).
+- Checked the current working branch; both files are absent there as well.
+- GitHub repository code search did not return either exact filename. This is not proof that no external archive exists, but it provides no recoverable original body in the repository's reachable branches/history.
+
+The missing bodies remain unresolved. Do not synthesize SQL under the historical timestamps or edit Testing001's migration ledger to hide the gap. Recover the original files from a separately verified backup/archive, or explicitly classify any future replacement as a new, reviewed reconstruction with a new migration version after its dependencies and effects are understood.
