@@ -1,5 +1,13 @@
 begin;
 
+-- service_role previously had direct DML privileges on site_publications.
+-- That would let privileged SQL bypass the user/project advisory-lock protocol
+-- and invoke the AFTER trigger after the publication row is already locked.
+-- Keep read access for trusted diagnostics, but require every publication
+-- writer (including service-role callers) to use the guarded SECURITY DEFINER RPCs.
+revoke all privileges on table public.site_publications from service_role;
+grant select on table public.site_publications to service_role;
+
 -- Persist the exact publication identity produced by the first successful
 -- finalization so a later retry cannot silently accept a substituted version.
 alter table private.site_test_payment_orders
