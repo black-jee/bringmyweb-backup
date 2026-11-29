@@ -20,7 +20,7 @@ A second fail-closed omission was found in the same replacement function:
 
 A source-contract regression assertion was added to `tests/site-studio/test-mode-publish-flow-contract.test.js` to check the canonical checkout readiness guard, project advisory lock, and valid dollar-quote delimiter.
 
-These are source-only corrections. They have not been executed in CI, PGlite, disposable PostgreSQL, Testing001, or Production.
+The stale lock-order comment was also corrected to say publication -> billing -> project. These are source-only corrections. They have not been executed in CI, PGlite, disposable PostgreSQL, Testing001, or Production.
 
 ## Additional unresolved functional mismatch: paid renewal / expired-trial checkout
 
@@ -44,7 +44,7 @@ That means the current checkout RPC cannot create/reuse the payment order needed
 - The canonical publish/unpublish helpers take the per-user account-write guard and project advisory lock before their row writes.
 - The canonical expiry worker uses a non-locking candidate scan, then per-user advisory lock, rechecks Auth/deletion state, project advisory lock, and publication -> billing -> project row locks. This is the intended direction and corrects the installed Testing001 billing-first worker, but still needs two-session PostgreSQL tests.
 - The first-publication trial claim function is replaced in `20261129180000`; it uses the owner-keyed claim row but does not independently acquire the per-user advisory lock. Its safety therefore depends on every path that can cause first publication already holding the shared per-user lock. The normal authenticated publish helper does so, but privileged direct DML is still granted on project/publication tables in Testing001. The direct-DML caller inventory and revocation plan remain open.
-- The canonical migration's opening comments still contain an outdated expiry lock-order sentence. Executable expiry code locks publication -> billing -> project; correct the comment before release review.
+- The canonical migration's opening expiry lock-order comment was corrected to publication -> billing -> project to match the executable worker.
 
 ## Verification and safety boundary
 
