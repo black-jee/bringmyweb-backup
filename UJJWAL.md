@@ -1813,3 +1813,12 @@ Added Section 3 to the migration collision audit. Direct test filename pins incl
 Critical test gap: the Test Mode payment PGlite test applies historical Test Mode migrations then the 22:00 canonical finalizer, but it stubs `private.site_preview_publishing_release_ready()` false/true rather than applying the actual 29 Nov Preview bucket/release/activation chain. Therefore it does not prove real Storage configuration, policy, feature-flag or full-chain ordering. Added requirements for a disposable PostgreSQL/PGlite integration test covering bucket readiness, payment gating, entitlement activation and ACLs.
 
 Also confirmed lexicographic order within the duplicate 16:00 prefix puts entitlement activation before the bucket guard, and before the later 18:00/19:00 Preview readiness definitions. Do not push current migration directory. No tests run, no migration filenames changed, no live changes or deployment.
+
+
+## Section 81 — Testing001 migration ledger cross-check (30 Nov 2026)
+
+Read-only Supabase migration listing for Testing001 ref `vctyqqzedytovfsayqae` confirms the logical names in all four 29 Nov duplicate groups, plus the 18:00/19:00 Preview bucket/switch, were already applied under earlier unique versions on 28 Nov. Examples: publish gate 28192208; private asset gate 28192904; public asset budget 28193326; asset bucket guard 28193640; paid-trial repair 28204136; owner reconciliation 28204338; expired-trial repair 28204724; entitlement enforcement 28205310; private Preview bucket 28194539; Preview switch 28194915.
+
+Therefore do NOT simply rename the duplicate branch files to new timestamps and replay them. Compare their exact SQL bodies with applied source/backup first. If identical, retire duplicate executable copies while retaining audit provenance; if changed, treat as separately reviewed follow-up migrations, not a replay of an already-applied name.
+
+Corrected the two missing applied historical migration identities from the actual Testing001 ledger: `20261127050231_site_studio_one_time_publishing_orders` and `20261128064423_site_studio_test_payment_ledger`. Prior note naming `20261128064423_require_pyq_source_page_before_publish` was wrong for Testing001. Repo has a validation proposal for test payment ledger but not the original applied SQL body. Testing001 read-only inventory reports 110 migrations, latest 20261128205310. No live migrations applied.
