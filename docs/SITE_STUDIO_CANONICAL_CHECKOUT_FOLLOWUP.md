@@ -89,6 +89,21 @@ This explains why the current Preview-specific gate can be ready while the legac
 
 The pending canonical migration's replacement checkout function also removes the live renewal-helper call and rejects any billing/publication history. Its replacement finalizer does not retain the earlier paid one-time renewal path. That is a behavior regression relative to the installed Testing001 implementation, in addition to the trial checkout mismatch already described. Keep paid renewal explicitly blocked until the canonical checkout and finalizer preserve a reviewed, strict renewal contract and tests prove it.
 
+
+## Privileged direct-DML boundary remains wider than the pending migration closes
+
+A fresh read-only privilege query confirms Testing001 still grants `service_role` INSERT/UPDATE/DELETE on:
+- `public.site_projects`
+- `public.site_publications`
+- `public.site_drafts`
+- `public.site_versions`
+
+It grants no direct DML on `public.site_billing_accounts`. The `authenticated` role has no direct INSERT/UPDATE/DELETE on the inspected five tables.
+
+The canonical 29220000 migration revokes service-role direct DML only on `site_publications` (retaining SELECT). It does not revoke direct DML on `site_projects`, `site_drafts`, or `site_versions`. This leaves privileged paths that can bypass the shared user/project advisory-lock protocol or mutate a draft/version while publication is being finalized. Do not assume the publication-only revoke completes the boundary.
+
+The current repository Edge Function source inventory found payment, webhook, reconciliation, deletion, and asset-delivery flows using guarded RPCs for Site Studio writes; `site-public-asset` reads project/publication/version rows but does not write them. This does not prove there are no external scripts, dashboard operators, or other service-role callers. Before revoking remaining grants, inventory all actual callers (including account deletion and administrative recovery), then either route them through guarded RPCs or document a tightly constrained exception. Add tests proving service-role direct DML denial for every table whose writes must be RPC-only.
+
 ## Lexical source scan after corrections
 
 A read-only scan of all 18 Nov 29 SQL files now finds:
