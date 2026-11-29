@@ -38,11 +38,12 @@ async function request(path, options = {}) {
   const token = options.token || key;
   const headers = { apikey: key, Authorization: "Bearer " + token };
   if (options.contentType) headers["Content-Type"] = options.contentType;
+  if (options.jsonBody !== undefined) headers["Content-Type"] = "application/json";
   if (options.method === "POST" && path.startsWith("/storage/v1/object/")) headers["x-upsert"] = "false";
   const response = await fetch(apiUrl + path, {
     method: options.method || "GET",
     headers,
-    body: options.body,
+    body: options.jsonBody !== undefined ? JSON.stringify(options.jsonBody) : options.body,
   });
   return { response, text: await response.text() };
 }
@@ -88,7 +89,7 @@ async function upload(bucket, path, token, body = image, contentType = "image/we
 }
 
 async function removeObject(bucket, path) {
-  const result = await request(objectPath(bucket, path), { method: "DELETE", key: serviceKey, token: serviceKey });
+  const result = await request("/storage/v1/object/" + bucket, { method: "DELETE", key: serviceKey, token: serviceKey, jsonBody: { prefixes: [path] } });
   if (!result.response.ok && result.response.status !== 404) {
     throw new Error("Service-role Storage deletion failed (" + result.response.status + "): " + result.text);
   }
@@ -147,7 +148,7 @@ try {
   const publicRead = await request(objectPath("site-studio-assets", pathPublicA, "object/public"), { key: anonKey, token: anonKey });
   if (!publicRead.response.ok) throw new Error("Anonymous public-bucket read failed: " + publicRead.response.status);
 
-  const browserDelete = await request(objectPath("site-studio-assets-private", pathPrivateA), { method: "DELETE", token: tokenA });
+  const browserDelete = await request("/storage/v1/object/site-studio-assets-private", { method: "DELETE", token: tokenA, jsonBody: { prefixes: [pathPrivateA] } });
   if (browserDelete.response.ok) throw new Error("Authenticated owner deleted a managed private object directly.");
 
   runServiceSql("select public.prepare_account_deletion('" + userA.id + "'); " +
