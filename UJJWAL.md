@@ -738,3 +738,16 @@ The two DIMW records are separate project/site IDs with the same display name. T
 - The ₹700 order, other created orders, billing records, and existing customer sites were not modified. PR #2 remains open, draft, and unmerged.
 
 **Next action:** after Vercel's daily free deployment quota resets, trigger one deployment for the latest branch tip and inspect the actual build logs. Then the signed-in owner can open Test Mode transactions and run **Reconcile existing order** for the already-paid ₹700 order; this uses the existing payment and must not create a new charge. Confirm the billing row and public availability query before declaring the site live.
+
+
+## 31. Payment audit follow-up — reconciliation Preview CORS
+
+**Audit finding confirmed in repository source:** `supabase/functions/reconcile-site-test-payment-order/index.ts` had three Vercel Preview hostname regexes with double-escaped dots. Those patterns did not match normal `.vercel.app` hostnames, even though the create and verify functions use the shared CORS helper.
+
+**Source-only correction committed:**
+- Commit `b7d6dd584b04531844f3c7ff6a1e8d22e8f82b0a` changes all three hostname regexes to match literal dots correctly.
+- Commit `a29136e46b5f0a945e706db3172a30acd460ddc2` adds `tests/site-studio/reconcile-origin-allowlist.test.js`, covering the three accepted Vercel Preview hostname families and attacker/lookalike hostnames.
+- These are repository changes only. The deployed Testing001 Edge Function has **not** been updated, and no Vercel deployment was triggered.
+- The new test has **not** been executed in this session. Do not claim it passed until actual test output is inspected.
+
+**Next:** run the focused Node test and relevant Edge Function checks locally/CI without deploying. Then investigate the webhook secret *names only* and compare the Testing001 deployed function with repository source. Do not read or print secret values. Keep the production/preview shared-database issue as the highest architecture blocker; do not create, resume, or modify a Production Supabase project without explicit approval.
