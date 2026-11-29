@@ -27,6 +27,12 @@ begin
     raise exception 'publishing_project_required' using errcode = '22023';
   end if;
 
+  -- Preserve the existing publishing release gate while moving the owner
+  -- barrier ahead of every claim lookup/return path.
+  if not coalesce((select private.site_preview_publishing_release_ready()), false) then
+    raise exception 'site_publishing_entitlements_not_released' using errcode = '42501';
+  end if;
+
   -- This helper takes the per-owner advisory transaction lock before checking
   -- deletion/suspension state. Keep it before BOTH existing and new claim paths.
   if not coalesce((select private.is_active_account_for_write()), false) then
