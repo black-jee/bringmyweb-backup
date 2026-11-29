@@ -1,3 +1,5 @@
+import { resolveDeploymentEnvironment } from "./deployment-environment.mjs";
+
 const isVercelBuild = process.env.VERCEL === "1";
 const isRenderBuild = process.env.RENDER === "true";
 const isSupportedBuild = isVercelBuild || isRenderBuild;
@@ -6,6 +8,19 @@ const platform = isVercelBuild ? "Vercel" : "Render";
 if (!isSupportedBuild) {
   console.log("[deployment-env] Skipped outside Vercel and Render.");
   process.exit(0);
+}
+
+let deploymentEnvironment;
+try {
+  deploymentEnvironment = resolveDeploymentEnvironment({
+    isVercel: isVercelBuild,
+    isRender: isRenderBuild,
+    vercelEnvironment: process.env.VERCEL_ENV,
+    renderEnvironment: process.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT
+  });
+} catch (error) {
+  console.error("[deployment-env] Refusing to build: " + error.message);
+  process.exit(1);
 }
 
 const required = ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY"];
@@ -30,4 +45,25 @@ if (supabaseUrl.protocol !== "https:" || !supabaseUrl.hostname.endsWith(".supaba
   process.exit(1);
 }
 
-console.log("[deployment-env] Required Supabase build configuration is present for " + platform + ".");
+const testing001Host = "vctyqqzedytovfsayqae.supabase.co";
+if (deploymentEnvironment !== "development" && supabaseUrl.hostname !== testing001Host) {
+  console.error("[deployment-env] " + deploymentEnvironment + " builds must target the approved Testing001 Supabase project.");
+  process.exit(1);
+}
+
+const booleanFlags = [
+  "VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY",
+  "VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED",
+  "VITE_SITE_TRIAL_ACTIVATION_ENABLED",
+  "VITE_SITE_TEST_PAYMENT_LANE_ENABLED",
+  "VITE_SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED",
+  "VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY"
+];
+const invalidFlags = booleanFlags.filter((name) => !["true", "false"].includes((process.env[name] || "").trim().toLowerCase()));
+
+if (invalidFlags.length) {
+  console.error("[deployment-env] Refusing to build: set each release flag explicitly to true or false: " + invalidFlags.join(", "));
+  process.exit(1);
+}
+
+console.log("[deployment-env] " + platform + " " + deploymentEnvironment + " configuration is present; release flags are explicit.");

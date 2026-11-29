@@ -4,9 +4,21 @@ import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const script = fileURLToPath(new URL("../../scripts/check-vercel-env.mjs", import.meta.url));
+const releaseFlags = [
+  "VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY",
+  "VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED",
+  "VITE_SITE_TRIAL_ACTIVATION_ENABLED",
+  "VITE_SITE_TEST_PAYMENT_LANE_ENABLED",
+  "VITE_SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED",
+  "VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY"
+];
+
+function withFlags(overrides = {}) {
+  return Object.fromEntries(releaseFlags.map((name) => [name, "false"]).concat(Object.entries(overrides)));
+}
 
 function run(overrides = {}) {
-  const env = { ...process.env, ...overrides };
+  const env = { ...process.env, ...withFlags(), ...overrides };
   return spawnSync(process.execPath, [script], { env, encoding: "utf8" });
 }
 
@@ -21,7 +33,7 @@ test("deployment environment guard skips non-Vercel local builds", () => {
 });
 
 test("deployment environment guard blocks Vercel builds when required values are missing", () => {
-  const env = { ...process.env, VERCEL: "1" };
+  const env = { ...process.env, ...withFlags(), VERCEL: "1", VERCEL_ENV: "preview" };
   delete env.RENDER;
   delete env.VITE_SUPABASE_URL;
   delete env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -30,19 +42,88 @@ test("deployment environment guard blocks Vercel builds when required values are
   assert.match(result.stderr, /VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY/);
 });
 
-test("deployment environment guard accepts a complete HTTPS Supabase configuration", () => {
+test("deployment environment guard accepts complete Vercel Preview configuration with disabled release flags", () => {
   const result = run({
     VERCEL: "1",
+    VERCEL_ENV: "preview",
     VITE_SUPABASE_URL: "https://vctyqqzedytovfsayqae.supabase.co",
     VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_value"
   });
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /configuration is present/);
+  assert.match(result.stdout, /Vercel preview configuration is present/);
+});
+
+test("deployment environment guard accepts complete Render Preview configuration", () => {
+  const result = run({
+    VERCEL: "0",
+    RENDER: "true",
+    VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: "preview",
+    VITE_SUPABASE_URL: "https://vctyqqzedytovfsayqae.supabase.co",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_value"
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Render preview configuration is present/);
+});
+
+test("deployment environment guard rejects Render when its environment classification is missing", () => {
+  const result = run({
+    VERCEL: "0",
+    RENDER: "true",
+    VITE_SUPABASE_URL: "https://vctyqqzedytovfsayqae.supabase.co",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_value"
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT=preview or production/);
+});
+
+test("deployment environment guard rejects an unsupported Render environment", () => {
+  const result = run({
+    VERCEL: "0",
+    RENDER: "true",
+    VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: "development",
+    VITE_SUPABASE_URL: "https://vctyqqzedytovfsayqae.supabase.co",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_value"
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT=preview or production/);
+});
+
+test("deployment environment guard rejects Preview builds pointed at the preserved backup project", () => {
+  const result = run({
+    VERCEL: "1",
+    VERCEL_ENV: "preview",
+    VITE_SUPABASE_URL: "https://zkzgkovwktljfuuuhivk.supabase.co",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_value"
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /must target the approved Testing001/);
+});
+
+test("deployment environment guard rejects missing explicit release flag values", () => {
+  const env = { ...process.env, ...withFlags(), VERCEL: "1", VERCEL_ENV: "preview" };
+  delete env.VITE_SITE_TRIAL_ACTIVATION_ENABLED;
+  env.VITE_SUPABASE_URL = "https://vctyqqzedytovfsayqae.supabase.co";
+  env.VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test_value";
+  const result = spawnSync(process.execPath, [script], { env, encoding: "utf8" });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /VITE_SITE_TRIAL_ACTIVATION_ENABLED/);
+});
+
+test("deployment environment guard accepts explicit false flags without enabling features", () => {
+  const result = run({
+    VERCEL: "1",
+    VERCEL_ENV: "preview",
+    VITE_SUPABASE_URL: "https://vctyqqzedytovfsayqae.supabase.co",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_value",
+    ...Object.fromEntries(releaseFlags.map((name) => [name, "false"]))
+  });
+  assert.equal(result.status, 0, result.stderr);
 });
 
 test("deployment environment guard rejects malformed or non-HTTPS project URLs", () => {
   const result = run({
     VERCEL: "1",
+    VERCEL_ENV: "preview",
     VITE_SUPABASE_URL: "http://example.com",
     VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_value"
   });
@@ -50,24 +131,12 @@ test("deployment environment guard rejects malformed or non-HTTPS project URLs",
   assert.match(result.stderr, /HTTPS Supabase project URL/);
 });
 
-
-test("deployment environment guard blocks Render builds when required values are missing", () => {
-  const env = { ...process.env, VERCEL: "0", RENDER: "true" };
+test("deployment environment guard blocks Render builds when required Supabase values are missing", () => {
+  const env = { ...process.env, ...withFlags(), VERCEL: "0", RENDER: "true", VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: "preview" };
   delete env.VITE_SUPABASE_URL;
   delete env.VITE_SUPABASE_PUBLISHABLE_KEY;
   const result = spawnSync(process.execPath, [script], { env, encoding: "utf8" });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /missing required Render environment variable/);
   assert.match(result.stderr, /VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY/);
-});
-
-test("deployment environment guard accepts complete Render Preview configuration", () => {
-  const result = run({
-    VERCEL: "0",
-    RENDER: "true",
-    VITE_SUPABASE_URL: "https://vctyqqzedytovfsayqae.supabase.co",
-    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_value"
-  });
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /configuration is present for Render/);
 });

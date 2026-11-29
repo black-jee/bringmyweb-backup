@@ -1,14 +1,21 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { resolveDeploymentEnvironment } from "./scripts/deployment-environment.mjs";
+
+const deploymentEnvironment = resolveDeploymentEnvironment({
+  isVercel: process.env.VERCEL === "1",
+  isRender: process.env.RENDER === "true",
+  vercelEnvironment: process.env.VERCEL_ENV,
+  renderEnvironment: process.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT
+});
 
 export default defineConfig({
   plugins: [react()],
   base: process.env.CLOUDFLARE_WORKERS ? "/" : process.env.GITHUB_ACTIONS ? "/Company-001/" : "/",
   define: {
-    // Vercel provides VERCEL_ENV at build time ("preview", "production", or "development").
-    // Expose only this non-secret deployment label to the browser bundle.
-    __VERCEL_ENV__: JSON.stringify(process.env.VERCEL_ENV || "development")
+    // Expose only the resolved, non-secret deployment label to the browser bundle.
+    __VERCEL_ENV__: JSON.stringify(deploymentEnvironment)
   },
   build: {
     rollupOptions: {
