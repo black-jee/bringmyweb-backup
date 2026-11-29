@@ -248,8 +248,8 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     const expiryProjectAt = expiryFunction.indexOf("update public.site_projects");
     assert.ok(expiryBillingAt >= 0 && expiryBillingAt < expiryPublicationAt);
     assert.ok(expiryPublicationAt < expiryProjectAt);
-    // Checkout and finalization share a project-scoped advisory lock before
-    // taking their respective row locks. This prevents order/project inversion.
+    // Checkout, publication, unpublication, expiry and finalization share
+    // a project-scoped advisory lock before their row locks.
     const createFunction = canonicalFinalizerMigration.slice(
       canonicalFinalizerMigration.indexOf("create or replace function public.create_site_test_payment_order"),
       canonicalFinalizerMigration.indexOf("create or replace function public.complete_site_test_payment_order"),
@@ -257,23 +257,48 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     const createAdvisoryAt = createFunction.indexOf("pg_advisory_xact_lock");
     const createProjectLockAt = createFunction.indexOf("for update");
     assert.ok(createAdvisoryAt >= 0 && createAdvisoryAt < createProjectLockAt);
+
+    const publishFunction = canonicalFinalizerMigration.slice(
+      canonicalFinalizerMigration.indexOf("create or replace function private.publish_site_version_internal"),
+      canonicalFinalizerMigration.indexOf("create or replace function private.unpublish_site_internal"),
+    );
+    const publishAdvisoryAt = publishFunction.indexOf("pg_advisory_xact_lock");
+    const publishDraftLockAt = publishFunction.indexOf("for update");
+    assert.ok(publishAdvisoryAt >= 0 && publishAdvisoryAt < publishDraftLockAt);
+
+    const unpublishFunction = canonicalFinalizerMigration.slice(
+      canonicalFinalizerMigration.indexOf("create or replace function private.unpublish_site_internal"),
+      canonicalFinalizerMigration.indexOf("create or replace function public.expire_site_publication_entitlements"),
+    );
+    assert.ok(unpublishFunction.indexOf("pg_advisory_xact_lock") >= 0);
+    assert.ok(unpublishFunction.indexOf("pg_advisory_xact_lock") < unpublishFunction.indexOf("update public.site_publications"));
+
+    const expiryFunction = canonicalFinalizerMigration.slice(
+      canonicalFinalizerMigration.indexOf("create or replace function public.expire_site_publication_entitlements"),
+      canonicalFinalizerMigration.indexOf("revoke all on function public.expire_site_publication_entitlements"),
+    );
+    const expiryAdvisoryAt = expiryFunction.indexOf("pg_try_advisory_xact_lock");
+    const expiryPublicationLockAt = expiryFunction.indexOf("from public.site_publications publication");
+    const expiryBillingLockAt = expiryFunction.indexOf("from public.site_billing_accounts billing");
+    const expiryProjectLockAt = expiryFunction.indexOf("from public.site_projects project");
+    assert.ok(expiryAdvisoryAt >= 0 && expiryAdvisoryAt < expiryPublicationLockAt);
+    assert.ok(expiryPublicationLockAt < expiryBillingLockAt && expiryBillingLockAt < expiryProjectLockAt);
+    assert.ok(!/for update skip locked/i.test(expiryFunction));
+
     const finalizerFunction = canonicalFinalizerMigration.slice(
       canonicalFinalizerMigration.indexOf("create or replace function public.complete_site_test_payment_order"),
     );
     const finalizerAdvisoryAt = finalizerFunction.indexOf("pg_advisory_xact_lock");
     const finalizerOrderLockAt = finalizerFunction.indexOf("for update");
-    const billingLockAt = finalizerFunction.indexOf("from public.site_billing_accounts b");
     const publicationLockAt = finalizerFunction.indexOf("from public.site_publications pub");
+    const billingLockAt = finalizerFunction.indexOf("from public.site_billing_accounts b");
     const projectLockAt = finalizerFunction.indexOf("from public.site_projects p");
-    const billingRefreshAt = finalizerFunction.indexOf("select b.* into v_billing", billingLockAt + 1);
     const publicationRefreshAt = finalizerFunction.indexOf("select pub.* into v_publication", publicationLockAt + 1);
+    const billingRefreshAt = finalizerFunction.indexOf("select b.* into v_billing", billingLockAt + 1);
     assert.ok(finalizerAdvisoryAt >= 0 && finalizerAdvisoryAt < finalizerOrderLockAt);
-    assert.ok(finalizerOrderLockAt < billingLockAt);
-    // Finalizer locks billing/publication/project and re-reads children after
-    // the project lock to serialize concurrent first-purchase orders.
-    assert.ok(billingLockAt >= 0 && billingLockAt < publicationLockAt);
-    assert.ok(publicationLockAt < projectLockAt);
-    assert.ok(projectLockAt < billingRefreshAt && billingRefreshAt < publicationRefreshAt);
+    assert.ok(finalizerOrderLockAt < publicationLockAt);
+    assert.ok(publicationLockAt < billingLockAt && billingLockAt < projectLockAt);
+    assert.ok(projectLockAt < publicationRefreshAt && publicationRefreshAt < billingRefreshAt);
     for (const [index, statement] of splitSqlStatements(canonicalFinalizerMigration).entries()) {
       try {
         await db.exec(statement);
