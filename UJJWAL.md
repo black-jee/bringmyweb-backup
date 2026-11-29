@@ -956,7 +956,7 @@ Follow-up inspection of the three repository-only migration names confirms they 
 - `20261124061010_site_studio_universal_forms_privacy_acl.sql` revokes `service_role` access from four privacy/form tables. The live ledger uses the near-match name `site_studio_unified_forms_privacy_acl`. This is a plausible rename, but only the exact file content plus deployed object/ACL evidence can establish whether it is the same applied change.
 - `20261128201500_site_test_payment_active_account_guard.sql` modifies the Test Mode create-order RPC and calls `private.is_active_account_for_write()`. Do not treat its filename as evidence of application; map it to the actual live ledger entry and compare the deployed function definition.
 
-The checked branch contains `supabase/validation/site_studio_test_payment_ledger_proposal.sql`, but its header explicitly labels it **PROPOSAL ONLY** and says it must not be applied to Testing001 or Production. It is not an authoritative substitute for the missing applied migration `site_studio_test_payment_ledger`. The expected `supabase/validation/site_studio_one_time_publishing_orders_proposal.sql` path is absent. Do not replay either proposal as if it were applied migration history.
+The checked branch contains `supabase/validation/site_studio_test_payment_ledger_proposal.sql`, but its header explicitly labels it **PROPOSAL ONLY** and says it must not be applied to Testing001 or Production. It is not an authoritative substitute for the missing applied migration `site_studio_test_payment_ledger`. The one-time proposal path is `supabase/validation/site_studio_one_time_orders_proposal.sql` (not `site_studio_one_time_publishing_orders_proposal.sql`); it is present and proposal-only. See Section 43 for the corrected path and fixture details. Do not replay either proposal as if it were applied migration history.
 
 The current confirmed reconciliation target is therefore the 11 ledger-name mismatches and 3 repo-only names recorded in Section 39. For each, the next evidence should be: exact migration file from a trusted commit/archive, or deployed catalog definitions/ACLs/indexes sufficient to reconstruct the resulting state (clearly marked as reconstruction, not original SQL). A catalog reconstruction cannot prove the original migration's exact statements or ordering.
 
@@ -1051,3 +1051,21 @@ The catalog privilege matrix confirms no `anon` EXECUTE on any of these function
 This matches the intended privilege boundary described in the one-time proposal and provides a concrete assertion set for the local PGlite/Supabase integration suite. It does not by itself prove function-body equivalence; full body comparison remains required before calling the proposal a faithful replay.
 
 No DDL/DML, payment-row reads, deployment, CI rerun, or secret access.
+
+
+## 45. Live one-time finalizer differs from proposal fixture (2026-11-29)
+
+A direct read-only `pg_get_functiondef` comparison against Testing001 identified a material difference that must be carried into the release/test plan.
+
+The live `public.complete_site_publishing_order(text,text,integer,text)` is a shorter/older implementation than the current proposal version used by `tests/site-studio/one-time-orders-pglite.test.ts`:
+
+- **Live function:** on a duplicate delivery for an already-paid order, it validates the payment ID/amount/currency, then simply reads the billing period end and returns `applied=false`. It does not verify that the current billing row is internally consistent with the latest paid order.
+- **Proposal/PGlite version:** on duplicate delivery, it locks and validates the billing row's owner, status, period, last-payment timestamp, absence of a subscription reference, and matching latest paid order/provider references. If those checks fail, it raises `publishing_order_entitlement_reconciliation_required` instead of acknowledging a possibly broken entitlement as reconciled.
+
+This is not a cosmetic difference. The test currently validates the stronger proposal implementation, not the shorter live deployed function body. Therefore the current PGlite test result (when eventually run) cannot be presented as proof of exact live finalizer behavior.
+
+The other sampled live functions—create order, claim provider request, attach provider order, fail order, provider-unknown transition, checkout-context lookup, reconciliation-context lookup, and webhook wrapper—match the proposal's relevant logic in the inspected sections. The table's live indexes also match the proposal's intent/request/active-order/owner/provider-reference/receipt protections. This is a targeted comparison, not a full byte-for-byte equivalence proof for every SQL statement, constraint, trigger, and grant.
+
+**Required follow-up:** make the live/proposal divergence explicit in tests. Add a regression case against the live body semantics showing what happens when a historical paid order is redelivered while the billing row is inconsistent. Then decide—through a reviewed migration proposal and explicit authorization—whether to bring the live finalizer up to the stronger reconciliation behavior. Do not silently edit Testing001 or Production.
+
+No database changes, payment rows read, deployment, CI rerun, or secret access occurred.
