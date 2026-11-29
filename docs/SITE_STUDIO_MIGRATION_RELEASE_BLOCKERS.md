@@ -976,3 +976,45 @@ currently installed database, not the pending migration source.
 This was a read-only inspection. No SQL, privileges, Edge Functions, storage,
 account, billing, or payment state changed. No CI, runtime test, deployment,
 or merge was performed.
+
+
+### 39. Installed Testing001 expiry worker still uses billing-first row locks
+
+The active cron job and live function definition were inspected directly in
+Testing001. This is a material runtime finding that supersedes any assumption
+that the section 31 lock-order correction is already installed.
+
+- Active cron job `site-entitlement-expiry` runs every minute and executes
+  `public.expire_site_publication_entitlements()`.
+- The installed function selects due billing rows with
+  `FOR UPDATE SKIP LOCKED`, then updates `site_billing_accounts`, then
+  `site_publications`, then `site_projects`.
+- The installed first-publication trigger updates/locks billing from the
+  publication AFTER trigger. Thus publication writers can hold a publication
+  row while waiting for billing, whereas expiry can hold billing while
+  waiting for publication. This is a concrete lock-order inversion and a
+  credible deadlock risk under concurrent expiry and publish/unpublish. No
+  deadlock was induced or observed during this read-only audit.
+- The installed expiry function does not acquire the per-user account-
+  deletion advisory lock or the project-scoped advisory lock, and its
+  candidate selection does not exclude deletion-pending users. It is therefore
+  not yet participating in the unified user -> project -> publication ->
+  billing -> project-row protocol described by the pending source migration.
+- The cron job is active, so this is not merely an unused legacy helper.
+  However, no billing rows were changed and no cron job was modified.
+
+**Required action before release**
+1. Treat the currently installed expiry worker as a release blocker for
+   concurrency/deletion-barrier assurance.
+2. Reconcile the pending canonical expiry migration against this exact live
+   definition and test it in a disposable PostgreSQL instance with two
+   concurrent sessions: expiry vs publish, expiry vs unpublish, and expiry
+   vs account-deletion preparation.
+3. Only after tests pass and the user explicitly approves a Testing001 SQL
+   migration should the live cron target be considered corrected. Re-query
+   the function definition and cron job after that approval; do not pause or
+   edit the active cron job as an unapproved workaround.
+
+No SQL, cron configuration, billing, publication, project, account, or payment
+state was changed. No CI, runtime concurrency test, deployment, or merge was
+performed.
