@@ -53,14 +53,60 @@ jobs:
           sudo apt-get install --yes postgresql-client
         timeout-minutes: 5
 
-      - name: Start disposable Supabase stack
+      # Supabase start applies migrations automatically. Stage only the final
+      # guarded activation migration so its real operational prerequisites can
+      # be verified and enabled in this disposable database before it is run.
+      - name: Start disposable Supabase stack before guarded activation
         id: start
-        run: npx --yes supabase@3.4.0 start --exclude studio,edge-runtime,logflare,vector
+        run: |
+          migration="supabase/migrations/20261128205310_enable_site_public_entitlement_enforcement.sql"
+          staged="${RUNNER_TEMP}/20261128205310_enable_site_public_entitlement_enforcement.sql"
+          test -f "$migration"
+          test ! -e "$staged"
+          mv "$migration" "$staged"
+          if npx --yes supabase@3.4.0 start --exclude studio,edge-runtime,logflare,vector; then
+            echo "All preceding migrations applied; guarded activation is staged for the next step."
+          else
+            mv "$staged" "$migration"
+            exit 1
+          fi
         timeout-minutes: 15
 
-      - name: Replay the complete migration chain on a clean database
+      - name: Verify disposable asset prerequisites and replay final migration
         id: replay
-        run: npx --yes supabase@3.4.0 db reset --local
+        run: |
+          migration="supabase/migrations/20261128205310_enable_site_public_entitlement_enforcement.sql"
+          staged="${RUNNER_TEMP}/20261128205310_enable_site_public_entitlement_enforcement.sql"
+          test -f "$staged"
+          test ! -e "$migration"
+          mv "$staged" "$migration"
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 <<'SQL'
+          do $fixture$
+          begin
+            if not exists (
+              select 1
+                from storage.buckets
+               where id = 'site-studio-assets-private'
+                 and public = false
+                 and file_size_limit = 3145728
+                 and allowed_mime_types @> array['image/jpeg','image/png','image/webp','image/avif']::text[]
+            ) then
+              raise exception 'disposable_preview_private_bucket_prerequisite_failed';
+            end if;
+
+            update private.site_billing_enforcement_settings
+               set private_asset_delivery_enabled = true,
+                   preview_publishing_enabled = true,
+                   updated_at = statement_timestamp()
+             where singleton = true;
+
+            if not found then
+              raise exception 'disposable_site_billing_settings_row_missing';
+            end if;
+          end
+          $fixture$;
+          SQL
+          npx --yes supabase@3.4.0 migration up --local
         timeout-minutes: 25
 
       - name: Verify exact 113-version migration ledger parity
@@ -125,8 +171,8 @@ jobs:
             echo "| Locked dependency installation | ${INSTALL_OUTCOME:-not reached} |"
             echo "| 113-file unique migration inventory | ${INVENTORY_OUTCOME:-not reached} |"
             echo "| PostgreSQL client setup | ${POSTGRES_CLIENT_OUTCOME:-not reached} |"
-            echo "| Disposable local Supabase startup | ${START_OUTCOME:-not reached} |"
-            echo "| Clean chronological migration replay | ${REPLAY_OUTCOME:-not reached} |"
+            echo "| Disposable local Supabase startup (prior migrations) | ${START_OUTCOME:-not reached} |"
+            echo "| Guarded final migration with disposable readiness fixture | ${REPLAY_OUTCOME:-not reached} |"
             echo "| Exact applied migration ledger parity | ${LEDGER_OUTCOME:-not reached} |"
             echo "| pgTAP ACL/RLS/Storage/deletion recovery | ${PGTAP_OUTCOME:-not reached} |"
             echo "| Actual Storage API and account-deletion recovery | ${STORAGE_API_OUTCOME:-not reached} |"
@@ -134,6 +180,6 @@ jobs:
             echo "| Disposable stack shutdown | ${STOP_OUTCOME:-not reached} |"
             echo "| Runtime checks and production build | ${BUILD_OUTCOME:-not reached} |"
             echo
-            echo "Only the disposable local Supabase stack is migrated or tested. This workflow contains no remote migration, Edge Function deployment, website deployment or production command."
+            echo "Only the disposable local Supabase stack is migrated or tested. The readiness fixture is local-only. This workflow contains no remote migration, Edge Function deployment, website deployment or production command."
           } >> "$GITHUB_STEP_SUMMARY"
         timeout-minutes: 5
