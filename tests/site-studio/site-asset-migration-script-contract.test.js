@@ -27,8 +27,9 @@ test("migration refuses bucket configuration drift before inventory or copy", ()
   for (const invariant of [
     "async function assertBucketConfiguration()",
     "supabase.storage.getBucket(expected.id)",
-    "destination.public !== false",
-    "bucket.file_size_limit",
+    "bucket.public !== expected.public",
+    "Number(bucket.file_size_limit) !== expected.sizeLimit",
+    "bucket.allowed_mime_types",
     "await assertBucketConfiguration();",
   ]) assert.ok(script.includes(invariant), "missing bucket preflight safeguard: " + invariant);
 });
