@@ -26,7 +26,7 @@ from private.site_public_asset_budget_windows
 where window_started_at = date_bin(interval '60 seconds', clock_timestamp(), timestamptz 'epoch')
   and scope_kind = 'global' and scope_key = '*'
 for update;
-\\! touch "$ready_file"
+\! touch "$ready_file"
 select pg_sleep(2);
 commit;
 SQL
@@ -76,6 +76,9 @@ SQL
   echo "$label: two real PostgreSQL sessions contended; exactly one reservation succeeded."
 }
 
+second_now="$(date +%S)"
+if (( 10#$second_now > 45 )); then sleep $((60 - 10#$second_now + 2)); fi
+
 project_id="$(cat /proc/sys/kernel/random/uuid)"
 run_exactly_one_winner_race \
   "request-budget" \
@@ -105,7 +108,7 @@ SQL
 psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL >"$work_dir/write-holder.log" 2>&1 &
 begin;
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"$user_id","role":"authenticated"}', true);
+set local request.jwt.claims = '{"sub":"$user_id","role":"authenticated"}';
 select private.is_active_account_for_write();
 select pg_sleep(3);
 commit;
@@ -117,7 +120,7 @@ started_ns="$(date +%s%N)"
 psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL >"$work_dir/delete-preparation.log" 2>&1
 begin;
 set local role service_role;
-select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+set local request.jwt.claims = '{"role":"service_role"}';
 select public.prepare_account_deletion('$user_id');
 commit;
 SQL
