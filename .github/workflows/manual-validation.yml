@@ -65,3 +65,69 @@ jobs:
             echo "This workflow does not apply database migrations, deploy Edge Functions, or deploy the website."
             echo "A successful build is not evidence of a full chronological migration replay or multi-session PostgreSQL concurrency validation."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  postgres-integration:
+    name: Clean PostgreSQL replay, ACL/Storage and concurrency
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        timeout-minutes: 5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+        timeout-minutes: 5
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+        timeout-minutes: 15
+
+      - name: Check migration inventory
+        run: node scripts/check-migration-inventory.mjs
+        timeout-minutes: 2
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+        timeout-minutes: 5
+
+      - name: Start disposable Supabase stack
+        run: npx --yes supabase@3.4.0 start --exclude studio,mailpit,edge-runtime,logflare,vector,analytics
+        timeout-minutes: 15
+
+      - name: Replay the complete migration chain on a clean database
+        run: npx --yes supabase@3.4.0 db reset --local --no-seed
+        timeout-minutes: 25
+
+      - name: Verify every repository migration was applied exactly once
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: |
+          expected="$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | wc -l | tr -d ' ')"
+          actual="$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "select count(*) from supabase_migrations.schema_migrations")"
+          unique_versions="$(psql "$DATABASE_URL" -XAt -v ON_ERROR_STOP=1 -c "select count(distinct version) from supabase_migrations.schema_migrations")"
+          test "$actual" = "$expected"
+          test "$unique_versions" = "$expected"
+          echo "Applied $actual unique migrations in a clean local database."
+
+      - name: Run database ACL, RLS, Storage and recovery pgTAP suites
+        run: npx --yes supabase@3.4.0 test db --local
+        timeout-minutes: 15
+
+      - name: Run real multi-session PostgreSQL race tests
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: bash scripts/test-postgres-concurrency.sh
+        timeout-minutes: 5
+
+      - name: Stop disposable Supabase stack
+        if: always()
+        run: npx --yes supabase@3.4.0 stop --no-backup
+        timeout-minutes: 5
