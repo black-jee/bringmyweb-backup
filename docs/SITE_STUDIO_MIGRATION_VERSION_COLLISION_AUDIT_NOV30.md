@@ -88,3 +88,12 @@ The initial follow-up above incorrectly treated the 5 MiB reservation as a defec
 The shared constants refactor is retained, but the reservation constant is 5 MiB and the object-size constant remains 3 MiB. The proxy reserves 5 MiB before download and independently enforces the 3 MiB object limit. The Deno and Node contract tests now assert this distinction. The 5 MiB SQL budget definition is the compatible candidate; the 3 MiB duplicate must not be applied after it or substituted without redesigning the reservation protocol.
 
 Verification boundary: files were fetched back and inspected; no test execution is claimed. The PGlite test itself still requires execution. No live database or Edge Function was changed.
+
+
+## Migration-directory cleanup: inert 3 MiB proposal
+
+The 3 MiB file `20261129150000_site_public_asset_proxy_budget.sql` explicitly states it is a release-gated proposal, must not be applied independently, and that the then-current Edge handler does not call its reservation RPCs. The active branch handler now does call the reservation RPCs, but its actual contract is Preview entitlement plus a 5 MiB conservative reservation while serving objects up to 3 MiB. The 5 MiB migration is the compatible executable candidate.
+
+To prevent the inert 3 MiB proposal from being mistaken for an executable migration, its complete SQL body was preserved as `supabase/validation/legacy_site_public_asset_proxy_budget_inert.sql` and the timestamped file was removed from `supabase/migrations`. The Node contract test now reads the preserved validation file. No remote migration ledger or live database was modified.
+
+This cleanup does not resolve the other duplicate version groups. A fresh recursive migration-tree scan still finds duplicate timestamps 20261129130000, 20261129140000, 20261129150000, and 20261129160000. The 1500 collision now concerns expired-trial paid-order recovery versus the 5 MiB asset budget. The 1600 bucket guard must precede entitlement enforcement. Do not apply any of these migrations until a dependency-correct unique timestamp plan and disposable replay are complete.
