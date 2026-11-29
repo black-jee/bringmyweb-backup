@@ -1,0 +1,82 @@
+# Site Studio migration release-blocker audit
+
+Status: source review only. No migration was applied and no database setting was changed.
+
+Reviewed against PR #2 branch `fix/razorpay-testing001-preview-cors` on 2026-11-29.
+
+## Blocking findings
+
+### 1. Duplicate migration versions
+
+The branch contains multiple migration files with the same version prefix:
+
+- `20261129130000`: `repair_paid_trial_publication_finalization` and `site_studio_publish_activation_release_gate`
+- `20261129140000`: `owner_scoped_test_payment_reconciliation` and `site_studio_private_asset_release_gate`
+- `20261129150000`: `site_public_asset_proxy_budget` and `site_studio_public_asset_abuse_budget`
+- `20261129160000`: `enable_site_public_entitlement_enforcement` and `site_studio_asset_delivery_bucket_guard`
+
+Supabase migration versions must be unique. Do not run this pending batch until each migration has a unique, dependency-correct version and the migration history has been reconciled.
+
+### 2. Enablement migration depends on functions introduced later
+
+`20261129160000_enable_site_public_entitlement_enforcement.sql` invokes:
+
+- `private.site_preview_publishing_release_ready()`
+- `public.site_public_asset_delivery_is_enabled()`
+- `public.site_project_has_public_entitlement(uuid)`
+
+The preview readiness function is introduced by later private-bucket / preview-publishing migrations (`29180000` and `29190000`). The enablement migration therefore cannot safely precede those definitions. Its rollout update also enables public enforcement inside the migration transaction, so it must remain a separately reviewed final release action after the entire predicate and inventory are validated.
+
+### 3. Conflicting public asset budget definitions
+
+The two `29150000` budget migrations define the same table and reservation RPCs but disagree on the per-object hard maximum:
+
+- `site_public_asset_proxy_budget`: 3 MiB (3,145,728 bytes)
+- `site_studio_public_asset_abuse_budget`: 5 MiB (5,242,880 bytes)
+
+The reviewed private bucket and public proxy support 3 MiB. Keep one canonical implementation, align the Edge Function's reservation constants and tests, and remove the competing definition rather than relying on migration order or `create or replace` side effects.
+
+The proxy-budget migration also documents that it is inert until the Edge handler calls the RPCs. Confirm the currently deployed handler integration before any budget migration or delivery enablement.
+
+### 4. Legacy and private bucket readiness predicates are inconsistent
+
+`20261129160000_site_studio_asset_delivery_bucket_guard.sql` defines readiness against `site-studio-assets` (the legacy bucket), while `20261129180000_site_studio_preview_private_asset_bucket.sql` creates `site-studio-assets-private` and later replaces delivery readiness to use the private bucket.
+
+The final canonical readiness functions must consistently validate the private bucket for Preview delivery. Legacy-bucket visibility should be a separate, explicit retirement gate after verified asset copy and delivery testing. Do not make the legacy bucket private as part of migration repair.
+
+### 5. Existing live schema drift must be reconciled
+
+Read-only Testing001 inspection found objects that exist live but are not represented by the recorded applied migration history, including the private-asset account-deletion function. The pending account-deletion migration repeats that function definition.
+
+Before applying any pending migration:
+- compare each live function, table, policy and setting against its intended migration;
+- record which objects are already present and whether their definitions match;
+- determine the authoritative migration history without fabricating missing historical SQL;
+- test the reconciled migration sequence against a disposable database.
+
+### 6. Additional review still required
+
+- Compare the two same-version migrations at `29130000` and `29140000` for duplicate object creation and dependencies.
+- Verify the `29110000` entitlement/settings and `29100000` trial-claim definitions against the live schema and earlier migrations.
+- Review the version asset-delete guard against the full set of Storage policies and the account-deletion service-role cleanup path.
+- Verify that every release-gate function has the intended ACL, fixed search path, and fail-closed behavior.
+- Confirm the active public asset Edge Function actually enforces request/byte budgets before any budget rollout.
+
+## Safe remediation sequence
+
+1. Freeze migration execution and release-flag changes.
+2. Produce a unique, ordered migration inventory and reconcile live schema drift.
+3. Consolidate duplicate timestamp files into one canonical migration per version.
+4. Consolidate budget SQL to the 3 MiB contract, then test SQL and Edge integration together.
+5. Order private bucket creation and readiness function definitions before any dependent release gate.
+6. Keep enablement as a final, separately approved operation; verify published-site availability and private asset delivery first.
+7. Test the entire sequence on disposable PostgreSQL and inspect actual test output before requesting a Testing001 migration approval.
+
+## Execution record
+
+- Source files inspected only.
+- No SQL migration applied.
+- No database writes or release flags changed.
+- No Storage object or bucket setting changed.
+- No CI workflow triggered.
+- No deployment or merge performed.
