@@ -535,3 +535,15 @@ choosing its branch.
 
 This is a source-level concurrency correction. No concurrent runtime test,
 PGlite suite, CI workflow, or live migration has been run.
+
+
+### 28. Lock-order regression contract
+
+The PGlite harness now asserts the canonical finalizer's source-level lock
+ordering: first billing, then publication, then project, followed by the
+post-project billing/publication re-read. This guards against accidentally
+reintroducing the known inversion and preserves the serialization mechanism
+for concurrent first-purchase orders.
+
+This assertion is a static source contract, not a substitute for a real
+multi-session concurrency test. No test was executed in this change.
