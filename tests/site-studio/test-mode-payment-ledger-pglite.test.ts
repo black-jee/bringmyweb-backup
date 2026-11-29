@@ -921,6 +921,12 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     // Trial recovery requires a real first-publication timestamp and an
     // exact 24-hour trial window. Missing or shortened timestamps are not
     // inferred or repaired from the current date.
+    // These fixtures represent legacy rows that existed before the
+    // trial-window CHECK constraint was installed. Temporarily remove that
+    // constraint only in this disposable PGlite database so the finalizer's
+    // defensive handling of malformed historical rows can be exercised.
+    // The production migration and live constraint remain unchanged.
+    await db.exec("alter table public.site_billing_accounts drop constraint site_billing_trial_window_check");
     const malformedTrialCases = [
       {
         projectId: "e8e8e8e8-e8e8-48e8-88e8-e8e8e8e8e8e8",
