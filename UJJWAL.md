@@ -1255,3 +1255,29 @@ Commits:
 - Contract test: `b3511111d8476a50369d6ddaabe929b48dd176a0`
 
 No live database, payment, secrets, environment, deployment, or PR state changed. PR #2 remains draft/open/unmerged.
+
+
+## 55. Fail-closed Test Mode payment lookup and truthful recovery statuses (2026-11-29)
+
+A review of `supabase/functions/reconcile-site-test-payment-order/index.ts` found an unsafe ambiguity in the captured-payment lookup catch block: every non-conflict error (including Razorpay timeout, HTTP failure, malformed JSON/collection, and invalid payment record) was being converted into HTTP 202 `awaiting_verified_webhook`. Those errors do not prove the provider has no captured payment.
+
+Corrected classification:
+- Exactly `reconciliation_captured_payment_not_found` (a valid provider collection with no matching captured payment) returns HTTP 202 `awaiting_verified_webhook`.
+- Multiple captured payments or amount/currency mismatch returns HTTP 409 `manual_review`.
+- Provider transport failure, timeout, malformed response, or invalid payment record returns HTTP 503 `provider_payment_lookup_unavailable`. It remains retryable and grants no entitlement.
+- The finalizer is reached only after exactly one captured payment with the expected order ID, amount, and currency is independently verified.
+
+Also corrected the UI's response wording:
+- `captured_publication_pending` explicitly says capture is confirmed but publication repair is pending, and instructs the owner not to pay again.
+- `awaiting_verified_webhook` says a captured payment record has not yet been returned and signed webhook confirmation is pending.
+- Other nonterminal states no longer claim payment is pending when that fact has not been established.
+
+Added source-contract tests in `tests/site-studio/razorpay-order-edge-contract.test.js` and `tests/site-studio/test-mode-publish-flow-contract.test.js` for the classification and user-facing messages.
+
+Commits:
+- Reconciliation fail-closed fix: `e2c85092d95ae771da24051d64a70629ef7bfb43`
+- Edge contract coverage: `59e290d18782a3b462bac682f20c671004f52c0a`
+- UI status wording: `52ef4dc42e73063c5c034c74029709fc0e72db86`
+- UI contract coverage: `b26b4039d0260d3ffe5aba39d77057d5c904f034`
+
+**Verification limits:** tests were updated but not executed; no CI run was started. No payment/provider requests were sent, no order or payment created, no database/secret/environment mutation, and no deployment. PR #2 remains draft/open/unmerged.
