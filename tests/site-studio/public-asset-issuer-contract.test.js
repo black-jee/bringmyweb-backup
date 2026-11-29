@@ -10,6 +10,10 @@ const shared = await readFile(
   new URL("../../supabase/functions/_shared/site-public-assets.ts", import.meta.url),
   "utf8"
 );
+const assetBudget = await readFile(
+  new URL("../../supabase/functions/_shared/site-public-asset-budget.ts", import.meta.url),
+  "utf8"
+);
 const config = await readFile(
   new URL("../../supabase/config.toml", import.meta.url),
   "utf8"
@@ -47,7 +51,7 @@ test("public image proxy accepts only bounded GET references and sends no-store 
   assert.match(handler, /UUID =/);
   assert.match(handler, /ASSET_ID =/);
   assert.match(handler, /MAX_SITE_PUBLIC_ASSET_BYTES/);
-  assert.match(shared, /MAX_SITE_PUBLIC_ASSET_BYTES = 3 \* 1024 \* 1024/);
+  assert.match(assetBudget, /MAX_SITE_PUBLIC_ASSET_BYTES = 3 \* 1024 \* 1024/);
   assert.match(handler, /Cache-Control.*no-store, max-age=0/);
   assert.match(handler, /X-Content-Type-Options.*nosniff/);
 });
@@ -64,7 +68,7 @@ test("asset proxy rechecks entitlement, publication and current version on every
 
 test("asset proxy rejects oversized objects from metadata before downloading bytes", () => {
   assert.match(handler, /assetSize > MAX_SITE_PUBLIC_ASSET_BYTES/);
-  assert.match(shared, /MAX_SITE_PUBLIC_ASSET_BYTES = 3 \* 1024 \* 1024/);
+  assert.match(assetBudget, /MAX_SITE_PUBLIC_ASSET_BYTES = 3 \* 1024 \* 1024/);
   assert.ok(handler.includes(".info(assetPath)"));
   assert.ok(handler.includes("typeof assetSize !== \"number\""));
   assert.ok(handler.includes("!Number.isSafeInteger(assetSize)"));
