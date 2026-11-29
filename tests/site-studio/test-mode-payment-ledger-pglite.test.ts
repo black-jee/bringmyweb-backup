@@ -1006,9 +1006,22 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     );
     await db.exec("create or replace function private.site_preview_publishing_release_ready() returns boolean language sql stable as $$ select true $$");
 
+    // Use a separate project for the lane-disabled case. The preceding
+    // readiness-gate order intentionally remains open after its rejected
+    // finalization, and the one-open-intent index must continue to protect
+    // that project from a second payable order.
+    const laneGateProjectId = "f0f0f0f0-f0f0-40f0-80f0-f0f0f0f0f0f0";
+    await db.query(
+      "insert into public.site_projects(id,owner_user_id,name,slug,status) values ($1::uuid,$2::uuid,'Lane Gate Site','lane-gate-site','draft')",
+      [laneGateProjectId, ownerId],
+    );
+    await db.query(
+      "insert into public.site_drafts(project_id,owner_user_id,package_id,package_version,schema_version,document) values ($1::uuid,$2::uuid,'tpl_serene_studio_v1','1.0.0',1,'{}'::jsonb)",
+      [laneGateProjectId, ownerId],
+    );
     await db.query(
       "insert into private.site_test_payment_orders(project_id,owner_user_id,client_request_id,plan_id,amount_minor,currency,duration_days,receipt,provider_order_id,status,verification_status) values ($1::uuid,$2::uuid,$3::uuid,'publish_1_month',30000,'INR',30,'test_lane_gate','order_test_lane_gate','created','pending')",
-      [projectId, ownerId, "dfdfdfdf-dfdf-4fdf-8fdf-dfdfdfdfdfdf"],
+      [laneGateProjectId, ownerId, "dfdfdfdf-dfdf-4fdf-8fdf-dfdfdfdfdfdf"],
     );
     await db.query("update private.site_test_payment_lane_settings set enabled=false where singleton=true");
     await assert.rejects(
