@@ -88,7 +88,7 @@ test("evidence ingestion rejects event, payment and order identity collisions", 
   assert.match(migration, /publishing_order_payment_collision/);
   assert.match(migration, /publishing_payment_event_id_collision/);
   assert.match(migration, /on conflict \(provider_event_id\) do nothing/i);
-  assert.match(migration, /set delivery_count = evidence\\.delivery_count \\+ 1/i);
+  assert.match(migration, /set delivery_count = evidence\.delivery_count \+ 1/i);
 });
 
 test("fulfillment marks evidence processed only after the canonical finalizer succeeds", () => {
