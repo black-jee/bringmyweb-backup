@@ -283,16 +283,16 @@ test("transaction reconciliation refreshes both payment history and My Sites aft
 });
 
 test("publishing-plan recovery reloads open orders and fails closed when history is unavailable", () => {
-  assert.match(workspace, /if \(screen === "publish-plans" \|\| screen === "test-payments"\)\s*void loadTestPaymentTransactions\(\)/);
-  assert.match(workspace, /testPaymentLoading \\|\\| Boolean\\(testPaymentError\\) \\|\\| Boolean\\(blockedPlanOrder\\)/);
+  assert.match(workspace, /if \(screen === "publish-plans" \|\| screen === "test-payments"\)\s*\{\s*void loadTestPaymentTransactions\(\);\s*\}/);
+  assert.match(workspace, /testPaymentLoading \|\| Boolean\(testPaymentError\) \|\| Boolean\(blockedPlanOrder\)/);
   assert.match(workspace, /Order status unavailable — retry check/);
-  assert.match(workspace, /testPaymentError && <div className="studio-alert" role="alert">[\\s\\S]*?Retry order check/);
+  assert.match(workspace, /testPaymentError && <div className="studio-alert" role="alert">[\s\S]*?Retry order check/);
   assert.match(workspace, /Resolve existing order first/);
   const checkoutStart = workspace.indexOf("const startPaidCheckout = async (plan)");
   const checkoutEnd = workspace.indexOf("const renameSite = async (site)", checkoutStart);
   const checkout = workspace.slice(checkoutStart, checkoutEnd);
-  assert.doesNotMatch(checkout, /setBlockedPlanOrder\\(null\\)/);
-  assert.match(checkout, /void loadTestPaymentTransactions\\(\\);[\\s\\S]*?Razorpay Test Mode checkout could not be started/);
+  assert.doesNotMatch(checkout, /setBlockedPlanOrder\(null\)/);
+  assert.match(checkout, /Razorpay Test Mode checkout could not be started[\s\S]*?void loadTestPaymentTransactions\(\);/);
 });
 
 test("plan entry starts in an unknown/loading state and checkout refuses to start until history is checked", () => {
