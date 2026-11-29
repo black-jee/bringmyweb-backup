@@ -426,3 +426,25 @@ trial fields, every active-entitlement mismatch, owner mismatch, disabled
 readiness/Test Mode gates, and provider mismatch at the Edge boundary) remain
 to be added or verified before this migration can be considered releasable.
 Do not apply it to Testing001 or Production based on source review alone.
+
+
+### 22. Finalizer hardening follow-up
+
+The canonical migration was tightened after checking the actual Edge callers and
+the existing order-state transitions:
+- A first-time finalization now requires a `created` order whose
+  `verification_status` is `pending`; an already-paid retry requires the
+  exact verified payment ID and a persisted `paid_at`.
+- The immutable plan/amount/duration tuple is revalidated in the finalizer,
+  even though the ledger table also has a corresponding check constraint.
+- Exact paid retries additionally verify the absence of subscription, grace,
+  and cancellation metadata and reject a period that has already expired.
+- Trial-only conversion also requires `cancel_at_period_end=false`.
+
+The Edge verification and reconciliation callers independently fetch the
+Razorpay payment/order and check captured status, exact provider IDs, amount,
+and currency before invoking the RPC. The SQL function does not treat caller
+parameters as independent proof of capture.
+
+These checks are source-reviewed only. The expanded PGlite suite remains
+unexecuted, and no CI workflow or database migration was run.
