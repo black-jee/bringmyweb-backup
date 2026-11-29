@@ -84,7 +84,10 @@ Deno.test("the production expiry worker pauses a trial and preserves its exact p
     const snapshot = (await db.query(
       `select b.billing_status,p.status as project_status,
               pub.is_published,pub.project_id,pub.version_id,pub.published_at,
-              v.version_number,v.document
+              v.version_number,v.document,
+              (select count(*) from public.site_versions all_versions
+                where all_versions.project_id=p.id
+                  and all_versions.owner_user_id=p.owner_user_id) as version_count
          from public.site_billing_accounts b
          join public.site_projects p on p.id=b.project_id
          join public.site_publications pub on pub.project_id=p.id
@@ -100,6 +103,7 @@ Deno.test("the production expiry worker pauses a trial and preserves its exact p
     assert.equal(snapshot.version_id, versionId);
     assert.equal(new Date(snapshot.published_at).toISOString(), publishedAt);
     assert.equal(snapshot.version_number, 7);
+    assert.equal(Number(snapshot.version_count), 1, "expiry must not create a replacement version");
     assert.deepEqual(snapshot.document, { title: "original trial publication" });
 
     const repeated = await db.query(
@@ -109,12 +113,19 @@ Deno.test("the production expiry worker pauses a trial and preserves its exact p
     assert.equal(repeated.rows[0].paused, 0, "expiry retry does not create another transition");
 
     const afterRetry = (await db.query(
-      "select pub.version_id,pub.published_at,v.version_number from public.site_publications pub join public.site_versions v on v.id=pub.version_id where pub.project_id=$1::uuid",
+      `select pub.project_id,pub.version_id,pub.published_at,v.version_number,
+              (select count(*) from public.site_versions all_versions
+                where all_versions.project_id=pub.project_id
+                  and all_versions.owner_user_id=pub.owner_user_id) as version_count
+         from public.site_publications pub
+         join public.site_versions v on v.id=pub.version_id
+        where pub.project_id=$1::uuid`,
       [projectId],
     )).rows[0];
     assert.equal(afterRetry.version_id, versionId);
     assert.equal(new Date(afterRetry.published_at).toISOString(), publishedAt);
     assert.equal(afterRetry.version_number, 7);
+    assert.equal(Number(afterRetry.version_count), 1, "expiry retry must not create another version");
   } finally {
     await db.close();
   }
