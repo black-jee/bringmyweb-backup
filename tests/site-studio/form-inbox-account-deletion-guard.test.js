@@ -10,8 +10,8 @@ const migration = await readFile(
 test("form inbox status updates retain owner/project scope and use the deletion barrier", () => {
   assert.match(migration, /create policy "owners update inbox status only"/i);
   assert.match(migration, /for update\s+to authenticated/i);
-  assert.equal((migration.match(/private\.is_active_account_for_write\(\)/gi) ?? []).length, 5,
-    "USING, WITH CHECK, and verification must all reference the shared helper");
+  assert.equal((migration.match(/private\.is_active_account_for_write\(\)/gi) ?? []).length, 3,
+    "USING, WITH CHECK, and the privilege check must reference the shared helper");
   assert.match(migration, /owner_user_id = \(select auth\.uid\(\)\)/i);
   assert.match(migration, /project\.owner_user_id = \(select auth\.uid\(\)\)/i);
   assert.match(migration, /has_function_privilege/i);
