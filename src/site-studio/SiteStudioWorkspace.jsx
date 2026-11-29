@@ -722,8 +722,12 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         setNotice("Razorpay confirms this order is not paid. No publishing access was granted and no new payment was created.");
       } else if (data?.payment === "manual_review") {
         throw new Error("The provider returned conflicting payment records. This order is preserved for manual review; do not pay again.");
+      } else if (data?.payment === "captured_publication_pending") {
+        setNotice("Payment capture is confirmed, but publication repair is still pending. Your paid order is preserved; do not pay again. Retry reconciliation from this screen.");
+      } else if (data?.payment === "awaiting_verified_webhook") {
+        setNotice("Razorpay has not returned a captured payment record yet. The order remains preserved while signed webhook confirmation is pending; do not pay again.");
       } else {
-        setNotice("The provider order was checked, but captured payment confirmation is still pending. No new payment was created.");
+        setNotice("The provider order was checked, but its payment state is not yet confirmed. No new payment was created; retry reconciliation later.");
       }
       await loadTestPaymentTransactions();
       await loadSites();
