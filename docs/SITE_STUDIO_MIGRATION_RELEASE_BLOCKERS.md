@@ -716,3 +716,104 @@ ACL, payment, account, or storage state was changed. No migration was applied,
 no CI or runtime test was run, and no deployment occurred. The live
 Testing001 state is not evidence that the pending section 32 revocation or
 section 31 canonical lock changes are installed.
+
+
+### 36. Site editor, trial-claim, and agreement writer inventory
+
+A further read-only Testing001 function/trigger/ACL inspection classified the
+main Site Studio mutation functions. This section complements the legacy
+payment-lane audit in section 35; it is not a claim that every Edge caller or
+every SQL statement in the repository has been exhaustively traced.
+
+**Authenticated editor mutation RPCs**
+- `private.create_site_draft_internal` calls
+  `private.is_active_account_for_write()` before inserting a project and
+  draft. That helper takes the canonical per-user advisory transaction lock
+  and checks the durable account-deletion barrier. The function does not
+  acquire a project lock because it creates a new project.
+- `private.save_site_draft_internal` calls the same per-user guard, performs
+  an owner/revision/package-bound draft update, then updates the owning
+  project timestamp. It does not take the project-scoped advisory lock.
+- `private.publish_site_version_internal` calls the per-user guard, locks
+  the owner-bound draft row, creates a version, upserts the publication row,
+  and updates the project. Its publication write fires the AFTER publication
+  trigger, which locks billing. It does not take the shared project advisory
+  lock and does not explicitly lock the project row before publication.
+- `private.unpublish_site_internal` calls the per-user guard, updates the
+  publication row (therefore acquiring publication row lock), then updates
+  the project. It does not take the shared project advisory lock or explicitly
+  lock billing. These are authenticated execute grants on the private
+  functions; the functions still enforce `auth.uid()` ownership internally.
+
+The editor functions therefore participate in the per-user deletion barrier,
+but publish/unpublish do not yet participate in the shared project-level
+serialization protocol introduced for the canonical payment lane. A publish
+operation's effective row-lock sequence includes draft → publication →
+billing (trigger) → project. This needs to be reconciled with finalizers and
+expiry workers; do not simply add a project row lock at the beginning without
+reviewing the complete hierarchy and trigger behavior.
+
+**Trial claim and first-publication trigger**
+- `private.claim_site_account_trial` serializes the single owner claim through
+  the owner-keyed claim row and validates that the requested project belongs
+  to `auth.uid()`. When no claim exists, it calls
+  `private.is_active_account_for_write()` before checking prior billing or
+  publication history and inserting the immutable 24-hour claim.
+- Its existing-claim idempotency branch returns the existing claim before
+  calling the account-write guard. The inspected first-publication trigger is
+  reached through the guarded authenticated publish RPC, which already took
+  the user advisory lock. Any direct/service-role caller of the trigger or
+  claim primitive must preserve that ordering.
+- `private.create_site_billing_trial_on_first_publication` is an AFTER
+  INSERT/UPDATE trigger on `public.site_publications`. It validates
+  project/version owner binding and locks the billing row `FOR UPDATE`.
+  It does not independently take the project advisory lock. The trigger's
+  billing lock is the source of the publication → billing order that conflicts
+  with the legacy billing-first expiry worker described in section 35.
+
+**Billing-agreement acceptance**
+- `public.record_site_billing_agreement` is SECURITY DEFINER and has
+  EXECUTE grants to `service_role` and `postgres` only in Testing001.
+  It validates the supplied project/owner pair against `site_projects`,
+  locks the matching billing row, checks eligible billing/tax state, and
+  inserts an immutable agreement record. It does not acquire the per-user
+  deletion lock or project advisory lock. Because it is service-role-only,
+  its Edge caller must be verified to authenticate the initiating user,
+  derive rather than trust the owner/project pair, and reject accounts with
+  a deletion job before calling it. Its billing-row lock must be included in
+  the final lock-order review.
+- The admin entitlement monitor and manual reminder functions inspected in
+  this pass are read-only with respect to projects/publications/billing; the
+  reminder inserts a notification record only. They are not publication
+  writers.
+
+**Observed grants and trigger facts**
+- The editor internal functions have EXECUTE grants to `authenticated`
+  and `postgres`; the private trial claim is executable by `postgres`
+  only. The billing-agreement RPC is executable by `service_role` and
+  `postgres` only. No anon/PUBLIC execute grants appeared in the inspected
+  privilege rows.
+- Testing001 has an AFTER INSERT and AFTER UPDATE trigger on
+  `public.site_publications` invoking
+  `private.create_site_billing_trial_on_first_publication()`, and a BEFORE
+  UPDATE trigger on `public.site_billing_accounts` enforcing immutable
+  trial timestamps.
+
+**Next review requirements**
+1. Trace the exact public wrapper RPCs and Edge Function callers for each
+   private editor function, plus all service-role callers of
+   `record_site_billing_agreement`. Verify caller identity, ownership
+   derivation, and account-deletion checks at the boundary.
+2. Decide and document one hierarchy for editor publish/unpublish, billing
+   agreement, legacy and Test Mode finalizers, and expiry. Include draft,
+   publication, billing, and project row locks as well as both advisory locks.
+3. Audit direct service-role DML on `site_projects` and
+   `site_publications`; retain only explicitly justified writers and route
+   all other mutations through guarded RPCs.
+4. Add runtime tests for account deletion racing with publish/unpublish and
+   agreement acceptance, plus publication-vs-expiry/finalization lock order.
+
+This is read-only inspection of Testing001 function definitions, grants, and
+triggers. No database or source behavior was changed in this audit step; no
+migration, CI, runtime test, deployment, payment, Auth, or Storage operation
+was performed.
