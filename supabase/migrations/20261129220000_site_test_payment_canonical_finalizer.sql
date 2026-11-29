@@ -826,19 +826,19 @@ begin
     -- Restore the retained publication in place. Never select the latest draft,
     -- replace the version pointer, reset the original publication timestamp,
     -- or insert a new version during recovery.
-    update public.site_publications
+    update public.site_publications as publication
        set is_published=true,updated_at=v_now
-     where project_id=v_order.project_id
-       and owner_user_id=v_order.owner_user_id
-       and version_id=v_publication.version_id
-       and is_published=false;
+     where publication.project_id=v_order.project_id
+       and publication.owner_user_id=v_order.owner_user_id
+       and publication.version_id=v_publication.version_id
+       and publication.is_published=false;
     if not found then
       raise exception 'test_payment_trial_publication_restore_conflict' using errcode='55000';
     end if;
   end if;
 
   if v_has_billing then
-    update public.site_billing_accounts set
+    update public.site_billing_accounts as billing set
       billing_status='active',
       amount_minor=v_order.amount_minor,
       currency=v_order.currency,
@@ -857,8 +857,8 @@ begin
       cancelled_at=null,
       last_payment_at=v_now,
       updated_at=v_now
-     where project_id=v_order.project_id
-       and owner_user_id=v_order.owner_user_id;
+     where billing.project_id=v_order.project_id
+       and billing.owner_user_id=v_order.owner_user_id;
   else
     insert into public.site_billing_accounts(
       project_id,owner_user_id,billing_status,first_published_at,trial_ends_at,
