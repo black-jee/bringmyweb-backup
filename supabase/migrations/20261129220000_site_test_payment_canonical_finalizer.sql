@@ -949,7 +949,331 @@ declare
 begin
   if p_event_id is null or length(btrim(p_event_id)) not between 1 and 128
      or p_provider_order_id is null
-     or p_provider_order_id !~ '^order_[A-Za-z0-9_-]{1,120}
+     or p_provider_order_id !~ '^order_[A-Za-z0-9_-]{1,120}  -- account-deletion barrier and lock hierarchy before locking the ledger row.
+  select o.project_id, o.owner_user_id
+    into v_lock_project_id, v_lock_owner_id
+    from private.site_test_payment_orders o
+   where o.provider_order_id = p_provider_order_id;
+  if not found then
+    raise exception 'test_payment_webhook_order_mismatch' using errcode = '23514';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_lock_owner_id::text, 0));
+  if not exists (
+    select 1 from auth.users account
+     where account.id = v_lock_owner_id
+       and (account.banned_until is null or account.banned_until <= now())
+       and coalesce(account.raw_app_meta_data ->> 'account_suspended', 'false') <> 'true'
+       and not exists (
+         select 1 from private.account_deletion_jobs deletion_job
+          where deletion_job.user_id = account.id
+       )
+  ) then
+    raise exception 'account_unavailable' using errcode = '42501';
+  end if;
+
+  perform pg_advisory_xact_lock(
+    hashtextextended('site-test-payment:' || v_lock_project_id::text, 0)
+  );
+
+  select o.* into v_order
+    from private.site_test_payment_orders o
+   where o.provider_order_id = p_provider_order_id
+   for update;
+  if not found
+     or v_order.project_id is distinct from v_lock_project_id
+     or v_order.owner_user_id is distinct from v_lock_owner_id
+     or v_order.amount_minor is distinct from p_amount_minor then
+    raise exception 'test_payment_webhook_order_mismatch' using errcode = '23514';
+  end if;
+
+  insert into private.site_test_payment_webhook_events (
+    provider_event_id, order_id, provider_payment_id, payload_sha256, event_created_at
+  ) values (
+    btrim(p_event_id), v_order.id, p_provider_payment_id, p_payload_sha256, p_event_created_at
+  ) on conflict (provider_event_id) do nothing;
+  get diagnostics v_inserted = row_count;
+
+  select e.* into v_event
+    from private.site_test_payment_webhook_events e
+   where e.provider_event_id = btrim(p_event_id)
+   for update;
+  if not found
+     or v_event.order_id is distinct from v_order.id
+     or v_event.provider_payment_id is distinct from p_provider_payment_id
+     or v_event.payload_sha256 is distinct from p_payload_sha256 then
+    raise exception 'test_payment_webhook_event_id_collision' using errcode = '23514';
+  end if;
+
+  if v_inserted = 0 then
+    update private.site_test_payment_webhook_events
+       set delivery_count = delivery_count + 1
+     where provider_event_id = btrim(p_event_id);
+    update private.site_test_payment_orders
+       set duplicate_event_count = duplicate_event_count + 1,
+           updated_at = statement_timestamp()
+     where id = v_order.id;
+    v_duplicate := true;
+  end if;
+
+  -- Reentrant advisory/row locks are held by this transaction. The canonical
+  -- finalizer revalidates the order and payment evidence before entitlement DML.
+  select result.applied, result.order_id, result.project_id, result.slug, result.published_at
+    into v_applied, v_order_id, v_project_id, v_slug, v_published_at
+    from public.complete_site_test_payment_order(
+      p_provider_order_id, p_provider_payment_id, p_amount_minor, p_currency
+    ) result;
+
+  update private.site_test_payment_orders
+     set webhook_status = 'processed',
+         webhook_received_at = coalesce(webhook_received_at, statement_timestamp()),
+         webhook_processed_at = coalesce(webhook_processed_at, statement_timestamp()),
+         updated_at = statement_timestamp()
+   where id = v_order.id;
+
+  update private.site_test_payment_webhook_events
+     set processing_status = 'processed',
+         processed_at = coalesce(processed_at, statement_timestamp())
+   where provider_event_id = btrim(p_event_id);
+
+  select o.duplicate_event_count into v_duplicate_count
+    from private.site_test_payment_orders o
+   where o.id = v_order.id;
+
+  return query select v_applied, v_duplicate, v_order_id, v_duplicate_count,
+    v_project_id, v_slug, v_published_at;
+end;
+$function$;
+
+revoke all on function public.complete_site_test_payment_from_webhook(
+  text, text, text, integer, text, timestamptz, text
+) from public, anon, authenticated;
+grant execute on function public.complete_site_test_payment_from_webhook(
+  text, text, text, integer, text, timestamptz, text
+) to service_role;
+
+
+commit;
+
+     or p_provider_payment_id is null
+     or p_provider_payment_id !~ '^pay_[A-Za-z0-9_-]{1,120}  -- account-deletion barrier and lock hierarchy before locking the ledger row.
+  select o.project_id, o.owner_user_id
+    into v_lock_project_id, v_lock_owner_id
+    from private.site_test_payment_orders o
+   where o.provider_order_id = p_provider_order_id;
+  if not found then
+    raise exception 'test_payment_webhook_order_mismatch' using errcode = '23514';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_lock_owner_id::text, 0));
+  if not exists (
+    select 1 from auth.users account
+     where account.id = v_lock_owner_id
+       and (account.banned_until is null or account.banned_until <= now())
+       and coalesce(account.raw_app_meta_data ->> 'account_suspended', 'false') <> 'true'
+       and not exists (
+         select 1 from private.account_deletion_jobs deletion_job
+          where deletion_job.user_id = account.id
+       )
+  ) then
+    raise exception 'account_unavailable' using errcode = '42501';
+  end if;
+
+  perform pg_advisory_xact_lock(
+    hashtextextended('site-test-payment:' || v_lock_project_id::text, 0)
+  );
+
+  select o.* into v_order
+    from private.site_test_payment_orders o
+   where o.provider_order_id = p_provider_order_id
+   for update;
+  if not found
+     or v_order.project_id is distinct from v_lock_project_id
+     or v_order.owner_user_id is distinct from v_lock_owner_id
+     or v_order.amount_minor is distinct from p_amount_minor then
+    raise exception 'test_payment_webhook_order_mismatch' using errcode = '23514';
+  end if;
+
+  insert into private.site_test_payment_webhook_events (
+    provider_event_id, order_id, provider_payment_id, payload_sha256, event_created_at
+  ) values (
+    btrim(p_event_id), v_order.id, p_provider_payment_id, p_payload_sha256, p_event_created_at
+  ) on conflict (provider_event_id) do nothing;
+  get diagnostics v_inserted = row_count;
+
+  select e.* into v_event
+    from private.site_test_payment_webhook_events e
+   where e.provider_event_id = btrim(p_event_id)
+   for update;
+  if not found
+     or v_event.order_id is distinct from v_order.id
+     or v_event.provider_payment_id is distinct from p_provider_payment_id
+     or v_event.payload_sha256 is distinct from p_payload_sha256 then
+    raise exception 'test_payment_webhook_event_id_collision' using errcode = '23514';
+  end if;
+
+  if v_inserted = 0 then
+    update private.site_test_payment_webhook_events
+       set delivery_count = delivery_count + 1
+     where provider_event_id = btrim(p_event_id);
+    update private.site_test_payment_orders
+       set duplicate_event_count = duplicate_event_count + 1,
+           updated_at = statement_timestamp()
+     where id = v_order.id;
+    v_duplicate := true;
+  end if;
+
+  -- Reentrant advisory/row locks are held by this transaction. The canonical
+  -- finalizer revalidates the order and payment evidence before entitlement DML.
+  select result.applied, result.order_id, result.project_id, result.slug, result.published_at
+    into v_applied, v_order_id, v_project_id, v_slug, v_published_at
+    from public.complete_site_test_payment_order(
+      p_provider_order_id, p_provider_payment_id, p_amount_minor, p_currency
+    ) result;
+
+  update private.site_test_payment_orders
+     set webhook_status = 'processed',
+         webhook_received_at = coalesce(webhook_received_at, statement_timestamp()),
+         webhook_processed_at = coalesce(webhook_processed_at, statement_timestamp()),
+         updated_at = statement_timestamp()
+   where id = v_order.id;
+
+  update private.site_test_payment_webhook_events
+     set processing_status = 'processed',
+         processed_at = coalesce(processed_at, statement_timestamp())
+   where provider_event_id = btrim(p_event_id);
+
+  select o.duplicate_event_count into v_duplicate_count
+    from private.site_test_payment_orders o
+   where o.id = v_order.id;
+
+  return query select v_applied, v_duplicate, v_order_id, v_duplicate_count,
+    v_project_id, v_slug, v_published_at;
+end;
+$function$;
+
+revoke all on function public.complete_site_test_payment_from_webhook(
+  text, text, text, integer, text, timestamptz, text
+) from public, anon, authenticated;
+grant execute on function public.complete_site_test_payment_from_webhook(
+  text, text, text, integer, text, timestamptz, text
+) to service_role;
+
+
+commit;
+
+     or p_amount_minor is null or p_amount_minor <= 0
+     or p_currency is distinct from 'INR'
+     or p_event_created_at is null
+     or p_payload_sha256 is null
+     or p_payload_sha256 !~ '^[0-9a-f]{64}  -- account-deletion barrier and lock hierarchy before locking the ledger row.
+  select o.project_id, o.owner_user_id
+    into v_lock_project_id, v_lock_owner_id
+    from private.site_test_payment_orders o
+   where o.provider_order_id = p_provider_order_id;
+  if not found then
+    raise exception 'test_payment_webhook_order_mismatch' using errcode = '23514';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_lock_owner_id::text, 0));
+  if not exists (
+    select 1 from auth.users account
+     where account.id = v_lock_owner_id
+       and (account.banned_until is null or account.banned_until <= now())
+       and coalesce(account.raw_app_meta_data ->> 'account_suspended', 'false') <> 'true'
+       and not exists (
+         select 1 from private.account_deletion_jobs deletion_job
+          where deletion_job.user_id = account.id
+       )
+  ) then
+    raise exception 'account_unavailable' using errcode = '42501';
+  end if;
+
+  perform pg_advisory_xact_lock(
+    hashtextextended('site-test-payment:' || v_lock_project_id::text, 0)
+  );
+
+  select o.* into v_order
+    from private.site_test_payment_orders o
+   where o.provider_order_id = p_provider_order_id
+   for update;
+  if not found
+     or v_order.project_id is distinct from v_lock_project_id
+     or v_order.owner_user_id is distinct from v_lock_owner_id
+     or v_order.amount_minor is distinct from p_amount_minor then
+    raise exception 'test_payment_webhook_order_mismatch' using errcode = '23514';
+  end if;
+
+  insert into private.site_test_payment_webhook_events (
+    provider_event_id, order_id, provider_payment_id, payload_sha256, event_created_at
+  ) values (
+    btrim(p_event_id), v_order.id, p_provider_payment_id, p_payload_sha256, p_event_created_at
+  ) on conflict (provider_event_id) do nothing;
+  get diagnostics v_inserted = row_count;
+
+  select e.* into v_event
+    from private.site_test_payment_webhook_events e
+   where e.provider_event_id = btrim(p_event_id)
+   for update;
+  if not found
+     or v_event.order_id is distinct from v_order.id
+     or v_event.provider_payment_id is distinct from p_provider_payment_id
+     or v_event.payload_sha256 is distinct from p_payload_sha256 then
+    raise exception 'test_payment_webhook_event_id_collision' using errcode = '23514';
+  end if;
+
+  if v_inserted = 0 then
+    update private.site_test_payment_webhook_events
+       set delivery_count = delivery_count + 1
+     where provider_event_id = btrim(p_event_id);
+    update private.site_test_payment_orders
+       set duplicate_event_count = duplicate_event_count + 1,
+           updated_at = statement_timestamp()
+     where id = v_order.id;
+    v_duplicate := true;
+  end if;
+
+  -- Reentrant advisory/row locks are held by this transaction. The canonical
+  -- finalizer revalidates the order and payment evidence before entitlement DML.
+  select result.applied, result.order_id, result.project_id, result.slug, result.published_at
+    into v_applied, v_order_id, v_project_id, v_slug, v_published_at
+    from public.complete_site_test_payment_order(
+      p_provider_order_id, p_provider_payment_id, p_amount_minor, p_currency
+    ) result;
+
+  update private.site_test_payment_orders
+     set webhook_status = 'processed',
+         webhook_received_at = coalesce(webhook_received_at, statement_timestamp()),
+         webhook_processed_at = coalesce(webhook_processed_at, statement_timestamp()),
+         updated_at = statement_timestamp()
+   where id = v_order.id;
+
+  update private.site_test_payment_webhook_events
+     set processing_status = 'processed',
+         processed_at = coalesce(processed_at, statement_timestamp())
+   where provider_event_id = btrim(p_event_id);
+
+  select o.duplicate_event_count into v_duplicate_count
+    from private.site_test_payment_orders o
+   where o.id = v_order.id;
+
+  return query select v_applied, v_duplicate, v_order_id, v_duplicate_count,
+    v_project_id, v_slug, v_published_at;
+end;
+$function$;
+
+revoke all on function public.complete_site_test_payment_from_webhook(
+  text, text, text, integer, text, timestamptz, text
+) from public, anon, authenticated;
+grant execute on function public.complete_site_test_payment_from_webhook(
+  text, text, text, integer, text, timestamptz, text
+) to service_role;
+
+
+commit;
+ then
+    raise exception 'invalid_test_payment_webhook_event' using errcode = '22023';
+  end if;
 
   -- Read immutable association without a row lock. Match the finalizer's
   -- account-deletion barrier and lock hierarchy before locking the ledger row.
