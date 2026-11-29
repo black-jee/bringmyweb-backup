@@ -125,6 +125,8 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
         published_at timestamptz not null default now(),
         updated_at timestamptz not null default now()
       );
+      -- Reproduce Testing001's pre-migration service-role table grant.
+      grant all privileges on table public.site_publications to service_role;
       create table public.site_billing_accounts(
         project_id uuid primary key references public.site_projects(id),
         owner_user_id uuid not null references auth.users(id),
@@ -316,6 +318,18 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
         throw new Error("TEST_CANONICAL_FINALIZER_SQL_STAGE[" + index + "]: " + statement.slice(0, 240) + " :: " + message, { cause: error });
       }
     }
+    const publicationPrivileges = await db.query(
+      `select
+        has_table_privilege('service_role','public.site_publications','SELECT') as can_select,
+        has_table_privilege('service_role','public.site_publications','INSERT') as can_insert,
+        has_table_privilege('service_role','public.site_publications','UPDATE') as can_update,
+        has_table_privilege('service_role','public.site_publications','DELETE') as can_delete`,
+    );
+    assert.equal(publicationPrivileges.rows[0].can_select, true, "service role retains read access for diagnostics");
+    assert.equal(publicationPrivileges.rows[0].can_insert, false, "service role cannot bypass guarded publication RPCs");
+    assert.equal(publicationPrivileges.rows[0].can_update, false, "service role cannot bypass guarded publication RPCs");
+    assert.equal(publicationPrivileges.rows[0].can_delete, false, "service role cannot bypass guarded publication RPCs");
+
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [ownerId]);
 
     await assert.rejects(
