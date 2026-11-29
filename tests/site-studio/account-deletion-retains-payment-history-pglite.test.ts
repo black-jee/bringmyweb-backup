@@ -72,7 +72,7 @@ Deno.test("account deletion preserves Site Studio payment history and detaches T
       );
       create table public.platform_finance_entries(
         id uuid primary key,
-        recorded_by uuid references auth.users(id) on delete restrict,
+        recorded_by uuid not null references auth.users(id) on delete restrict,
         amount_paise integer not null
       );
     `);
@@ -178,6 +178,15 @@ Deno.test("account deletion preserves Site Studio payment history and detaches T
     )).rows[0];
     assert.equal(finance.recorded_by, owner);
     assert.equal(finance.amount_paise, 10000);
+
+    await assert.rejects(
+      () => db.query(
+        "insert into public.platform_finance_entries(id,recorded_by,amount_paise) values ($1::uuid,$2::uuid,20000)",
+        ["99999999-9999-4999-8999-999999999999", owner],
+      ),
+      /finance_recorder_not_found/,
+      "new finance attribution must still reference an existing Auth identity",
+    );
   } finally {
     await db.close();
   }
