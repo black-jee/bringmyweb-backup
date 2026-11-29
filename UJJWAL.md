@@ -1312,3 +1312,22 @@ Commits:
 - Contract test: `f26014673213a6f2ece15392699ccc61fc4d58ea`
 
 Tests were not executed and CI was not triggered. No provider request, order/payment creation, database/secret/environment mutation, or deployment. PR #2 remains draft/open/unmerged.
+
+## 57. Reload-safe, fail-closed checkout recovery (2026-11-29)
+
+A further source review found that the publishing-plan screen did not automatically reload the owner's existing Test Mode order history when entered or restored after a browser reload. The database's unique open-intent guard still prevented a second open order, but the UI could hide the existing order and offer another checkout attempt that would only be rejected by the server. A second gap was that the checkout-start catch path did not refresh history if the Edge Function had created an order but the browser lost the response or Razorpay Checkout SDK failed to load.
+
+Implemented on the working branch:
+- The workspace now reloads owner/project-scoped Test Mode transaction history on entry to either `publish-plans` or `test-payments`.
+- Paid-plan buttons are disabled while history is loading, if history lookup failed, or while an existing open/paid order is present. The UI exposes distinct checking, unavailable, and existing-order states rather than allowing a new checkout while order status is unknown.
+- The known existing-order panel is no longer cleared at the beginning of checkout/resume.
+- If checkout preparation fails after the Edge Function may have created a provider order (including lost response or Checkout SDK load failure), the catch path refreshes owner-scoped history so the existing order can be resumed or reconciled.
+- Existing order resume and paid-order reconciliation actions remain available in their respective states. Server-side unique open-intent enforcement remains authoritative.
+
+Regression contract coverage added for plan-screen history reload, fail-closed button state, preserved recovery state, and checkout-start failure refresh.
+
+Commits:
+- UI: `f2e777be79e31e1225b0b8436c7bda07feede429`
+- Contract test: `b0be8791a70f8d81f4a844d593389096cd26684a`
+
+Verification limits: source and test files were updated, but tests were not executed and CI was not triggered. No Razorpay provider request, payment/order creation, database or environment change, secret access, or deployment occurred. PR #2 remains draft/open/unmerged.
