@@ -262,10 +262,44 @@ async function copyOne(source, persistAttempt) {
   return { ...source, bytes: undefined, copiedByThisRun: true, destinationVerified: true };
 }
 
+function validateManifest(manifest) {
+  if (
+    !manifest ||
+    manifest.version !== 1 ||
+    manifest.projectRef !== EXPECTED_PROJECT_REF ||
+    manifest.sourceBucket !== LEGACY_BUCKET ||
+    manifest.destinationBucket !== PRIVATE_BUCKET ||
+    !Array.isArray(manifest.objects)
+  ) {
+    throw new Error("Rollback manifest structure or scope is invalid.");
+  }
+  const seenPaths = new Set();
+  for (const item of manifest.objects) {
+    if (!item || typeof item !== "object") throw new Error("Rollback manifest contains an invalid object record.");
+    const expectedPath = UUID.test(item.projectId || "") && ASSET_ID.test(item.assetId || "")
+      ? item.projectId + "/" + item.assetId
+      : "";
+    if (
+      !expectedPath ||
+      item.path !== expectedPath ||
+      !Number.isInteger(item.size) ||
+      item.size < 1 ||
+      item.size > MAX_BYTES ||
+      !ALLOWED_TYPES.has(item.contentType) ||
+      !/^[a-f0-9]{64}$/.test(item.sha256 || "") ||
+      typeof item.copiedByThisRun !== "boolean"
+    ) {
+      throw new Error("Rollback manifest contains an invalid or out-of-scope object record.");
+    }
+    if (seenPaths.has(item.path)) throw new Error("Rollback manifest contains duplicate paths.");
+    seenPaths.add(item.path);
+  }
+}
+
 async function rollback(manifest) {
   const results = [];
-  for (const item of manifest.objects || []) {
-    if (!item.copiedByThisRun || !item.sha256 || !item.path) continue;
+  for (const item of manifest.objects) {
+    if (!item.copiedByThisRun) continue;
     const source = await downloadAndVerify(LEGACY_BUCKET, item.path, item.size, item.contentType);
     if (source.sha256 !== item.sha256) throw new Error("Legacy source changed; refusing rollback for " + item.path);
     const { data: info, error: infoError } = await supabase.storage.from(PRIVATE_BUCKET).info(item.path);
@@ -288,9 +322,7 @@ async function rollback(manifest) {
 if (isRollback) {
   await assertBucketConfiguration();
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
-  if (manifest.projectRef !== EXPECTED_PROJECT_REF || manifest.sourceBucket !== LEGACY_BUCKET || manifest.destinationBucket !== PRIVATE_BUCKET) {
-    throw new Error("Rollback manifest does not match the approved Testing001 bucket pair.");
-  }
+  validateManifest(manifest);
   const currentReferences = await inventoryReferences();
   const stillReferenced = (manifest.objects || [])
     .filter((item) => item.copiedByThisRun && currentReferences.has(item.path))
