@@ -16,7 +16,7 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 
 const EXPECTED_PROJECT_REF = "vctyqqzedytovfsayqae";
@@ -169,12 +169,15 @@ async function inspectSource(object) {
   return { ...object, ...verified };
 }
 
-async function copyOne(source) {
+async function copyOne(source, onCreated) {
   const { data: existingInfo, error: existingError } = await supabase.storage.from(PRIVATE_BUCKET).info(source.path);
   if (!existingError && existingInfo) {
     const existing = await downloadAndVerify(PRIVATE_BUCKET, source.path, existingInfo.size, existingInfo.contentType || existingInfo.mimetype);
     if (existing.sha256 !== source.sha256) throw new Error("Private destination exists with different bytes: " + source.path);
     return { ...source, copiedByThisRun: false, destinationVerified: true };
+  }
+  if (existingError && String(existingError.statusCode || existingError.status || "") !== "404") {
+    throw new Error("Could not safely inspect private destination " + source.path + ": " + existingError.message);
   }
 
   const { error: uploadError } = await supabase.storage.from(PRIVATE_BUCKET).upload(source.path, source.bytes, {
@@ -183,6 +186,16 @@ async function copyOne(source) {
     upsert: false,
   });
   if (uploadError) throw new Error("Private copy failed for " + source.path + ": " + uploadError.message);
+  await onCreated({
+    path: source.path,
+    projectId: source.projectId,
+    assetId: source.assetId,
+    size: source.size,
+    contentType: source.contentType,
+    sha256: source.sha256,
+    copiedByThisRun: true,
+    destinationVerified: false,
+  });
 
   const { data: copiedInfo, error: copiedInfoError } = await supabase.storage.from(PRIVATE_BUCKET).info(source.path);
   if (copiedInfoError || !copiedInfo) throw new Error("Could not verify copied destination metadata: " + source.path);
@@ -198,7 +211,10 @@ async function rollback(manifest) {
     const source = await downloadAndVerify(LEGACY_BUCKET, item.path, item.size, item.contentType);
     if (source.sha256 !== item.sha256) throw new Error("Legacy source changed; refusing rollback for " + item.path);
     const { data: info, error: infoError } = await supabase.storage.from(PRIVATE_BUCKET).info(item.path);
-    if (infoError || !info) {
+    if (infoError && String(infoError.statusCode || infoError.status || "") !== "404") {
+      throw new Error("Could not safely inspect rollback destination " + item.path + ": " + infoError.message);
+    }
+    if (!info) {
       results.push({ path: item.path, status: "already-absent" });
       continue;
     }
@@ -252,19 +268,6 @@ if (!isApply) {
 }
 
 const copied = [];
-for (const source of verifiedSources) {
-  const result = await copyOne(source);
-  copied.push({
-    path: result.path,
-    projectId: result.projectId,
-    assetId: result.assetId,
-    size: result.size,
-    contentType: result.contentType,
-    sha256: result.sha256,
-    copiedByThisRun: result.copiedByThisRun,
-    destinationVerified: result.destinationVerified,
-  });
-}
 const manifest = {
   version: 1,
   projectRef: EXPECTED_PROJECT_REF,
@@ -273,9 +276,31 @@ const manifest = {
   createdAt: new Date().toISOString(),
   objects: copied,
 };
-await mkdir(join(tmpdir(), "bringmyweb"), { recursive: true });
+await mkdir(dirname(manifestPath), { recursive: true });
+const persistManifest = async () => writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
+await persistManifest();
+
+for (const source of verifiedSources) {
+  const result = await copyOne(source, async (createdRecord) => {
+    copied.push(createdRecord);
+    await persistManifest();
+  });
+  const record = {
+    path: result.path,
+    projectId: result.projectId,
+    assetId: result.assetId,
+    size: result.size,
+    contentType: result.contentType,
+    sha256: result.sha256,
+    copiedByThisRun: result.copiedByThisRun,
+    destinationVerified: result.destinationVerified,
+  };
+  const existingIndex = copied.findIndex((item) => item.path === result.path);
+  if (existingIndex >= 0) copied[existingIndex] = record;
+  else copied.push(record);
+  await persistManifest();
+}
 const finalManifestPath = manifestPath;
-await writeFile(finalManifestPath, JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
 console.log(JSON.stringify({
   mode: "apply-copy-only",
   copiedObjectCount: copied.filter((item) => item.copiedByThisRun).length,
