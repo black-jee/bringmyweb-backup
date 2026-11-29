@@ -23,6 +23,16 @@ test("asset inventory covers all document and privacy reference stores", () => {
   ]) assert.ok(script.includes(entry), "missing inventory source: " + entry);
 });
 
+test("migration refuses bucket configuration drift before inventory or copy", () => {
+  for (const invariant of [
+    "async function assertBucketConfiguration()",
+    "supabase.storage.getBucket(expected.id)",
+    "destination.public !== false",
+    "bucket.file_size_limit",
+    "await assertBucketConfiguration();",
+  ]) assert.ok(script.includes(invariant), "missing bucket preflight safeguard: " + invariant);
+});
+
 test("copy verifies image signatures, size and SHA-256 without overwriting", () => {
   for (const invariant of [
     "MAX_BYTES = 3 * 1024 * 1024",
