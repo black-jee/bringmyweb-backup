@@ -3846,3 +3846,11 @@ Additional Claude findings were cross-checked read-only against Testing001 and c
 - Confirmed the 16:00 entitlement activation migration depends on the 18:00 private bucket, 19:00 preview switch, and 16:00 bucket-guard function definitions; it sets `public_enforcement_enabled=true` and is a separately approved release action, not schema-only setup.
 - Do not alphabetically rename/resequence duplicate migrations or edit live migration history. Build a complete dependency DAG, recover missing applied sources, then fresh-install/upgrade replay on disposable PostgreSQL.
 - No SQL writes, setting changes, CI, deployment, or merge.
+
+### 29 November 2026 — live public asset proxy budget reconciliation
+
+- Inspected the actual `site-public-asset` Edge handler: it already calls request and byte reservation RPCs, after entitlement check and before Storage download. It reserves 5 MiB but serves only objects <=3 MiB.
+- The 3 MiB budget migration's "Edge integration not implemented" comment is stale and its byte cap conflicts with the current handler. The 5 MiB budget variant is the correct reservation contract.
+- Read-only Testing001 confirms live byte reservation accepts 5 MiB; request/byte/prune RPCs are service_role-only. Live legacy bucket `site-studio-assets` is public with a 5 MiB upload cap; Preview bucket `site-studio-assets-private` is private with a 3 MiB cap and image MIME allowlist.
+- These live budget RPCs/counters exist even though the 29 Nov migration ledger does not record the 29 Nov source migration: migration-history drift, not permission to reapply. Details/fingerprints in the direct-write audit and migration dependency review.
+- Keep 5 MiB reservation and 3 MiB served-object cap distinct; do not treat the legacy public bucket as private or remove it as a shortcut.
