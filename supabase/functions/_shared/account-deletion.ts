@@ -1,3 +1,8 @@
+function isNonEmptyStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) &&
+    value.every((entry: unknown) => typeof entry === "string" && entry.length > 0);
+}
+
 export async function completeAccountDeletion(admin: any, userId: string): Promise<void> {
   const prepared = await admin.rpc("prepare_account_deletion", { p_user_id: userId });
 
@@ -13,19 +18,15 @@ export async function completeAccountDeletion(admin: any, userId: string): Promi
     if (
       resumed.error ||
       !manifest ||
-      !Array.isArray(manifest.payment_evidence_paths) ||
-      !Array.isArray(manifest.site_asset_paths) ||
-      manifest.payment_evidence_paths.some((path: unknown) => typeof path !== "string" || path.length === 0) ||
-      manifest.site_asset_paths.some((path: unknown) => typeof path !== "string" || path.length === 0)
+      !isNonEmptyStringArray(manifest.payment_evidence_paths) ||
+      !isNonEmptyStringArray(manifest.site_asset_paths)
     ) {
       throw new Error("Could not prepare or resume the account-deletion cleanup manifests.");
     }
     paymentEvidencePaths = [...new Set(manifest.payment_evidence_paths)];
     siteAssetPaths = [...new Set(manifest.site_asset_paths)];
   } else {
-    if (!Array.isArray(prepared.data) || prepared.data.some((path: unknown) =>
-      typeof path !== "string" || path.length === 0
-    )) {
+    if (!isNonEmptyStringArray(prepared.data)) {
       // Never interpret an unexpected RPC payload as an empty Storage manifest.
       throw new Error("Could not verify the private payment-evidence cleanup list.");
     }
@@ -35,9 +36,7 @@ export async function completeAccountDeletion(admin: any, userId: string): Promi
     if (siteAssets.error) {
       throw new Error("Could not prepare public Site Studio asset cleanup.");
     }
-    if (!Array.isArray(siteAssets.data) || siteAssets.data.some((path: unknown) =>
-      typeof path !== "string" || path.length === 0
-    )) {
+    if (!isNonEmptyStringArray(siteAssets.data)) {
       throw new Error("Could not verify the public Site Studio asset cleanup list.");
     }
     siteAssetPaths = [...new Set(siteAssets.data)];
