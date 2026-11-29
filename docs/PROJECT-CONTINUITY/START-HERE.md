@@ -3823,3 +3823,9 @@ Additional Claude findings were cross-checked read-only against Testing001 and c
 - The Edge change is source-only and **not deployed**; the live Testing001 function remains version 23 until separate explicit Edge deployment approval.
 - The one-time `bhavishya-owner-initial-setup` function is deployed version 9 and remains restricted to the legacy preview Render origin. It changes Auth email/password for one verified legacy owner identity; left untouched because it is a sensitive one-time Auth operation.
 - Full details in `docs/SITE_STUDIO_DIRECT_WRITE_AND_PROVIDER_SOURCE_AUDIT_NOV29.md`.
+
+### 29 November 2026 — latest checkpoint after origin fix
+
+- Latest branch HEAD: `bf037f2f465ce45b776dac942200f3e15d05f651`.
+- PR #2 remains open, draft, unmerged; GitHub currently reports mergeability unknown. 92 changed files, 13,353 additions, 205 deletions.
+- Latest commit status remains Vercel failure: `Deployment rate limited — retry in 24 hours`. No CI, Vercel deployment, Render deployment, Supabase Edge deployment, database migration, or merge was triggered by this continuation.
