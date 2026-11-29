@@ -25,7 +25,7 @@ for (const [name, content] of Object.entries(source)) {
   );
 }
 
-for (const name of ["register", "deleteAccount", "manageAccounts"]) {
+for (const name of ["register", "manageAccounts"]) {
   assert.match(
     source[name],
     /const allowedOrigins = \["https:\/\/company-001\.vercel\.app"\]/,
@@ -38,6 +38,20 @@ for (const name of ["register", "deleteAccount", "manageAccounts"]) {
     `${name} must never treat wildcard as an allowed origin`,
   );
 }
+
+// Account deletion additionally serves the explicitly configured temporary Render
+// preview. Keep the list closed: only the verified Vercel and Render origins pass.
+assert.match(
+  source.deleteAccount,
+  /const allowedOrigins = \[\s*"https:\/\/bringmyweb-backup\.onrender\.com",\s*"https:\/\/company-001\.vercel\.app",\s*\]/,
+  "deleteAccount must allow only the verified Vercel production and temporary Render origins",
+);
+assert.doesNotMatch(source.deleteAccount, /ALLOWED_ORIGINS/, "deleteAccount must not inherit unverified legacy origins from environment configuration");
+assert.doesNotMatch(
+  source.deleteAccount,
+  /allowedOrigins\.includes\(["']\*["']\)/,
+  "deleteAccount must never treat wildcard as an allowed origin",
+);
 
 
 const registerOriginGuard = source.register.indexOf('if (origin && !allowedOrigins.includes(origin))');
