@@ -236,3 +236,43 @@ This test should be added before composing the production migration so the desir
 - No Storage object or bucket setting changed.
 - No CI workflow triggered.
 - No deployment or merge performed.
+
+
+### 16. Read-only Testing001 finalizer audit confirms the recovery gap is live
+
+A fresh read-only query of Testing001 inspected the installed
+`public.complete_site_test_payment_order(text,text,integer,text)` definition,
+function security metadata, and execution privileges. It returned:
+
+- `SECURITY DEFINER` enabled.
+- Function configuration `search_path=""`.
+- `anon` execute: false.
+- `authenticated` execute: false.
+- `service_role` execute: true.
+
+The live function contains the later trial-repair declaration markers and the
+`trialing/paused` exact-trial predicate inside the **already-paid-order repair**
+branch. That is not sufficient to recover the normal first payment finalization:
+a `created` order does not set `v_verified_paid_repair`, so it follows the
+generic `site_test_payment_entitlement_renewable(...)` path instead of an
+explicit exact trial-only conversion. The paused recovery predicate also does
+not locate and lock the retained unpublished publication/version row. The
+subsequent draft path can therefore create a new version and replace the old
+publication rather than restore it.
+
+The live function does use `paid_at` (then `checkout_verified_at`, then a
+fresh timestamp fallback) for the already-paid repair branch, but the ordinary
+created-order path still starts from a fresh `statement_timestamp()`. This
+does not establish the stable paid-time semantics required for all first
+finalizations and retries.
+
+A separate read-only migration-history query returned no rows for versions
+beginning `20261129`. This confirms none of the Nov 29 migration versions is
+recorded as applied in Testing001 at the time of this check; it does not prove
+that no individual objects were manually created or replaced outside migration
+history.
+
+**Disposition:** this is a confirmed live release blocker, not just a
+repository-only concern. Do not apply any Nov 29 migration or enable any
+release flag until the canonical finalizer and lifecycle regression are
+complete and reviewed. No database state was changed by these queries.
