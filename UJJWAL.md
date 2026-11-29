@@ -1319,7 +1319,7 @@ A further source review found that the publishing-plan screen did not automatica
 
 Implemented on the working branch:
 - The workspace now reloads owner/project-scoped Test Mode transaction history on entry to either `publish-plans` or `test-payments`.
-- Paid-plan buttons are disabled while history is loading, if history lookup failed, or while an existing open/paid order is present. The UI exposes distinct checking, unavailable, and existing-order states rather than allowing a new checkout while order status is unknown.
+- Paid-plan buttons are disabled while history is loading, if history lookup failed, or while an existing open/paid order is present. The UI exposes distinct checking, unavailable, and existing-order states rather than allowing a new checkout while order status is unknown. A visible `Retry order check` action lets the owner recover from a transient history-read failure.
 - The known existing-order panel is no longer cleared at the beginning of checkout/resume.
 - If checkout preparation fails after the Edge Function may have created a provider order (including lost response or Checkout SDK load failure), the catch path refreshes owner-scoped history so the existing order can be resumed or reconciled.
 - Existing order resume and paid-order reconciliation actions remain available in their respective states. Server-side unique open-intent enforcement remains authoritative.
