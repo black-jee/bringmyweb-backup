@@ -859,3 +859,25 @@ Read-only review of the live Testing001 function definitions, table constraints,
 3. Only after those tests accurately replay the live SQL, write the numbered lifecycle migration proposal and rollback plan. Keep it under `supabase/validation/`, clearly proposal-only.
 4. Run focused tests locally if the available runtime supports Deno/PGlite; otherwise report them as unrun and use one deliberate CI run only when useful. Do not trigger deployments.
 5. Ask for explicit approval before any Testing001 schema change. Never touch Primary/Production or create a second Supabase project without separate approval.
+
+
+## 36. Exact PGlite fixture replay audit (2026-11-29)
+
+A second source-level pass inspected the actual file reads in `tests/site-studio/test-mode-payment-ledger-pglite.test.ts`. This confirms the coverage gap with exact fixture inputs:
+
+- Base SQL: `supabase/validation/site_studio_test_payment_ledger_proposal.sql`
+- Then loaded migrations, in this test's explicit execution order:
+  1. `20261128123000_site_test_payment_lane_multi_owner.sql`
+  2. `20261128160000_site_test_payment_order_retry_reuse.sql`
+  3. `20261128170000_site_test_payment_verified_publication.sql`
+  4. `20261128180000_repair_verified_paid_test_order_publication.sql`
+  5. `20261128115000_site_test_payment_paid_order_reconciliation.sql`
+  6. `20261128201500_site_test_payment_active_account_guard.sql`
+
+The fixture applies the 11:50 migration after the 18:00 migration, so its replay order is not chronological. More importantly, it omits the later paid-order repair at `20261128201505` and the November 29 publication recovery, owner reconciliation, expired-trial recovery, release-gate, and Preview activation migrations. The source-level contract test reads several of those later files, but string assertions are not a PGlite execution of their SQL.
+
+The separate `one-time-orders-pglite.test.ts` exercises the older subscription-era `site_publishing_orders` proposal. It is useful legacy coverage, but it is not a substitute for the `site_test_payment_orders` Test Mode ledger suite.
+
+**Decision:** do not append more SQL to the existing fixture blindly. First build a migration dependency/replay manifest from the actual migration files and their prerequisite schema, then split tests into (a) legacy publishing lane, (b) Test Mode order ledger, and (c) post-payment publication/renewal integration. Each suite must state exactly which migration bodies it executes. A migration that depends on unrelated app tables should be tested with a faithful minimal prerequisite schema, not a stub that bypasses the guard being tested.
+
+No test code was changed and no tests were run in this review. This section is documentation of verified source contents only; it does not claim current payment behavior is fully covered.
