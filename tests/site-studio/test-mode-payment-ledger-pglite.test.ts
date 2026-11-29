@@ -246,13 +246,13 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     );
     // Static lock-order contract: the canonical expiry worker performs
     // billing, publication, and project updates as sequential statements.
-    const expiryFunction = canonicalFinalizerMigration.slice(
+    const expiryOrderingFunction = canonicalFinalizerMigration.slice(
       canonicalFinalizerMigration.indexOf("create or replace function public.expire_site_publication_entitlements"),
       canonicalFinalizerMigration.indexOf("create or replace function public.complete_site_test_payment_order"),
     );
-    const expiryBillingAt = expiryFunction.indexOf("update public.site_billing_accounts");
-    const expiryPublicationAt = expiryFunction.indexOf("update public.site_publications");
-    const expiryProjectAt = expiryFunction.indexOf("update public.site_projects");
+    const expiryBillingAt = expiryOrderingFunction.indexOf("update public.site_billing_accounts");
+    const expiryPublicationAt = expiryOrderingFunction.indexOf("update public.site_publications");
+    const expiryProjectAt = expiryOrderingFunction.indexOf("update public.site_projects");
     assert.ok(expiryBillingAt >= 0 && expiryBillingAt < expiryPublicationAt);
     assert.ok(expiryPublicationAt < expiryProjectAt);
     // Checkout, publication, unpublication, expiry and finalization share
