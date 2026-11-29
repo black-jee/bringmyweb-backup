@@ -42,3 +42,9 @@ test("fixture detachment does not silently disable the Test Mode lane", () => {
   assert.doesNotMatch(triggerBody, /set enabled\s*=/i);
   assert.match(migration, /does not change the Test Mode enabled flag/i);
 });
+
+test("new finance attribution still requires a live Auth identity", () => {
+  assert.match(migration, /create or replace function private\.require_existing_platform_finance_recorder/i);
+  assert.match(migration, /before insert or update of recorded_by\s+on public\.platform_finance_entries/i);
+  assert.match(migration, /finance_recorder_not_found/);
+});
