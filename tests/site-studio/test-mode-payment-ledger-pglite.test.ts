@@ -457,6 +457,48 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
       [projectId],
     );
 
+    // A paid retry must match the exact version and original publication
+    // timestamp recorded by the first finalization, not merely any live version.
+    const originalPublication = (await db.query(
+      "select version_id,published_at from public.site_publications where project_id=$1::uuid",
+      [projectId],
+    )).rows[0];
+    const alternateVersionId = "f1f1f1f1-f1f1-41f1-81f1-f1f1f1f1f1f1";
+    await db.query(
+      "insert into public.site_versions(id,project_id,owner_user_id,version_number,package_id,package_version,schema_version,document) values ($1::uuid,$2::uuid,$3::uuid,999,'tpl_serene_studio_v1','1.0.0',1,'{}'::jsonb)",
+      [alternateVersionId, projectId, ownerId],
+    );
+    await db.query(
+      "update public.site_publications set version_id=$2::uuid where project_id=$1::uuid",
+      [projectId, alternateVersionId],
+    );
+    await assert.rejects(
+      () => db.query(
+        "select * from public.complete_site_test_payment_order('order_test_fixture','pay_test_fixture',70000,'INR')",
+      ),
+      /test_payment_paid_order_reconciliation_required/,
+      "paid retry rejects a substituted publication version",
+    );
+    await db.query(
+      "update public.site_publications set version_id=$2::uuid where project_id=$1::uuid",
+      [projectId, originalPublication.version_id],
+    );
+    await db.query(
+      "update public.site_publications set published_at=published_at+interval '1 second' where project_id=$1::uuid",
+      [projectId],
+    );
+    await assert.rejects(
+      () => db.query(
+        "select * from public.complete_site_test_payment_order('order_test_fixture','pay_test_fixture',70000,'INR')",
+      ),
+      /test_payment_paid_order_reconciliation_required/,
+      "paid retry rejects a changed publication timestamp",
+    );
+    await db.query(
+      "update public.site_publications set published_at=$2::timestamptz where project_id=$1::uuid",
+      [projectId, originalPublication.published_at],
+    );
+
     const webhookArgs = [
       "evt_test_fixture", "order_test_fixture", "pay_test_fixture", 70000,
       "INR", new Date().toISOString(), "a".repeat(64),
