@@ -13,6 +13,19 @@ PostgreSQL resolves a `%ROWTYPE` relation reference when compiling the
 function declaration. Consequently, the earlier migrations could not be
 replayed from an empty database in timestamp order.
 
+## Exact historical timestamp restored
+
+A read-only Testing001 ledger comparison then identified that the table-creation migration's repository filename timestamp was also wrong:
+
+- Repository filename before correction: `20261129100000_site_studio_account_trial_claim.sql`.
+- Testing001 applied ledger version: `20261128190550_site_studio_account_trial_claim`.
+- The full SQL statement body stored in Testing001 was compared with the repository file and matched exactly (12,752 characters).
+- The file was renamed to `20261128190550_site_studio_account_trial_claim.sql`; its SQL body was not edited.
+
+This restores the evidenced historical order: the trial-claim table is created before the 28 19:22 release-gate migration. It also reduces divergence between the repository filename version and the applied Testing001 version for this migration.
+
+The prior manual run on commit `c23e5f5bd5f81090ec3613a24bce334780500873` failed because that older commit still declared `v_claim private.site_account_trial_claims%rowtype` in the earlier release-gate function. The current branch declares `v_claim record` in both affected functions. That correction remains in place as a replay-compatibility safeguard.
+
 ## Source correction
 
 In both earlier migrations:
