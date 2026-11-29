@@ -515,3 +515,23 @@ provider payment identity and verification timestamps atomically.
 Added a PGlite regression for a created/pending order with a pre-existing
 provider payment ID. The test and migration remain unexecuted; no SQL was
 applied and no CI workflow was run.
+
+
+### 27. Payment finalizer lock order aligned with entitlement expiry
+
+A concurrency review found a lock-order inversion: the expiry worker locks
+billing, then publication, then project rows, while the canonical finalizer
+previously locked project before billing/publication. If expiry and payment
+finalization overlapped, PostgreSQL could detect a deadlock and abort one
+transaction.
+
+The canonical finalizer now acquires locks in the expiry worker's order:
+billing → publication → project. After obtaining the project lock, it
+re-reads the billing and publication rows. That second read is important for
+the first-purchase case: two distinct pending orders can initially observe no
+billing/publication rows, so the project lock serializes them and the second
+finalizer must see the first transaction's newly committed rows before
+choosing its branch.
+
+This is a source-level concurrency correction. No concurrent runtime test,
+PGlite suite, CI workflow, or live migration has been run.
