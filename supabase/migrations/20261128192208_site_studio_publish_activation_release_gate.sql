@@ -11,7 +11,7 @@ declare
   v_owner uuid := auth.uid();
   v_project_owner uuid;
   v_inserted integer := 0;
-  v_claim record;
+  v_claim private.site_account_trial_claims%rowtype;
 begin
   if v_owner is null then
     raise exception 'site_authentication_required' using errcode = '28000';
