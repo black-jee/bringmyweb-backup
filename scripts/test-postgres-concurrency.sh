@@ -112,6 +112,8 @@ SQL
 psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL >"$work_dir/write-holder.log" 2>&1 &
 begin;
 set local role authenticated;
+set local request.jwt.claim.sub = '$user_id';
+set local request.jwt.claim.role = 'authenticated';
 set local request.jwt.claims = '{"sub":"$user_id","role":"authenticated"}';
 select private.is_active_account_for_write();
 select pg_sleep(3);
@@ -124,6 +126,7 @@ started_ns="$(date +%s%N)"
 psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<SQL >"$work_dir/delete-preparation.log" 2>&1
 begin;
 set local role service_role;
+set local request.jwt.claim.role = 'service_role';
 set local request.jwt.claims = '{"role":"service_role"}';
 select public.prepare_account_deletion('$user_id');
 commit;
