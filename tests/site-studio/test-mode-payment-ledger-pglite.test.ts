@@ -75,7 +75,12 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
       create role service_role;
       create schema auth;
       create schema private;
-      create table auth.users(id uuid primary key);
+      create table auth.users(
+        id uuid primary key,
+        banned_until timestamptz,
+        raw_app_meta_data jsonb not null default '{}'::jsonb
+      );
+      create table private.account_deletion_jobs(user_id uuid primary key);
       create function auth.uid() returns uuid language sql stable
         as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
       -- PGlite test double for the canonical production account-write helper.
