@@ -881,3 +881,20 @@ The separate `one-time-orders-pglite.test.ts` exercises the older subscription-e
 **Decision:** do not append more SQL to the existing fixture blindly. First build a migration dependency/replay manifest from the actual migration files and their prerequisite schema, then split tests into (a) legacy publishing lane, (b) Test Mode order ledger, and (c) post-payment publication/renewal integration. Each suite must state exactly which migration bodies it executes. A migration that depends on unrelated app tables should be tested with a faithful minimal prerequisite schema, not a stub that bypasses the guard being tested.
 
 No test code was changed and no tests were run in this review. This section is documentation of verified source contents only; it does not claim current payment behavior is fully covered.
+
+
+## 37. Current public entitlement rollout — live state corrected (2026-11-29)
+
+Read-only verification against Testing001 corrected the older status notes in sections 3 and 8. No database values or customer records were changed.
+
+**Live singleton and gate results:**
+- `private.site_billing_enforcement_settings.public_enforcement_enabled = true`; `updated_at = 2026-11-28 20:53:10+00`.
+- The applied migration ledger includes `20261128205310 enable_site_public_entitlement_enforcement`.
+- `public.site_public_asset_delivery_is_enabled() = true`.
+- `private.site_preview_publishing_release_ready() = true`.
+- Current published project count: **21**.
+- Current published projects passing `public.site_project_has_public_entitlement(project.id)`: **21**.
+
+This means the statement in the older project-state section that public enforcement remains OFF is stale. The earlier 19-site count is also stale; the latest aggregate count is 21. The current read proves all 21 published rows pass the canonical entitlement predicate at query time. It does not, by itself, prove every page, image URL, form, review, enquiry, or edge-cache path end-to-end; retain those runtime acceptance checks.
+
+**Safety:** enforcement was already enabled before this check. This session did not enable/disable it, run a migration, update a publication, or deploy any function/site. Do not roll the flag back based on the stale note. Future changes must preserve the current entitlement predicate and asset delivery gate, and should recheck the aggregate inventory after each approved change.
