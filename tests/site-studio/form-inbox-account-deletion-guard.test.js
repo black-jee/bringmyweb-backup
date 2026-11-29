@@ -15,7 +15,7 @@ test("form inbox status updates retain owner/project scope and use the deletion 
   assert.match(migration, /owner_user_id = \(select auth\.uid\(\)\)/i);
   assert.match(migration, /project\.owner_user_id = \(select auth\.uid\(\)\)/i);
   assert.match(migration, /has_function_privilege/i);
-  assert.match(migration, /private\\.is_active_account_for_write\\(\\)/i);
+  assert.match(migration, /private\.is_active_account_for_write/i);
   assert.match(migration, /site_form_submission_account_write_barrier_missing/);
 });
 
