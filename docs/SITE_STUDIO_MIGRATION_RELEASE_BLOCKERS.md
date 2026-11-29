@@ -587,23 +587,26 @@ The PGlite harness asserts the advisory-lock-before-row-lock source contract.
 This is still static validation: no test execution, multi-session concurrency
 test, or live migration application has occurred.
 
-### 31. Remaining publication-trigger lock inversion — unresolved
+### 31. Publication-trigger lock inversion — source mitigation added, runtime proof outstanding
 
-The adjacent first-publication entitlement trigger is an AFTER trigger on
-site_publications. Its trigger function locks the matching
-site_billing_accounts row with FOR UPDATE. The publication row is therefore
-already locked by the caller before the trigger takes the billing lock.
+The first-publication entitlement trigger is an AFTER trigger. It locks the
+matching billing row after the publication row is already held. The previous
+canonical expiry/finalizer ordering took billing before publication, creating
+a potential deadlock with concurrent publication updates.
 
-The canonical payment finalizer and expiry worker currently take billing before
-publication. A concurrent publication update can consequently hold the
-publication row while waiting for billing, as finalization/expiry holds billing
-while waiting for publication. PostgreSQL can detect and abort one transaction
-as a deadlock victim. The new checkout/finalizer advisory lock does not cover
-ordinary publication DML and does not eliminate this cycle.
+The canonical migration now applies a common project-scoped transaction
+advisory lock to checkout, publication, unpublication, payment finalization,
+and expiry. Authenticated direct DML on site_publications remains revoked;
+the supported publication RPCs acquire this lock before touching the draft or
+publication rows. The finalizer and expiry worker now use publication →
+billing → project row-lock order, matching the trigger. The expiry worker
+performs non-locking candidate discovery, uses pg_try_advisory_xact_lock to
+skip busy projects, then locks and rechecks each project's rows before
+pausing/unpublishing/drafting it. It no longer locks billing candidates before
+the project mutex.
 
-This is a newly identified release blocker. Do not treat the current static
-lock-order assertions as proof of deadlock freedom. Before SQL application or
-deployment, redesign the entitlement-trigger / expiry / finalizer locking
-protocol as one consistent order, review every publication writer, and add a
-real two-session PostgreSQL regression test. No runtime concurrency test or
-database change has been performed.
+This is a source-level mitigation, not a proven concurrency result. PGlite
+static assertions have been added, but no tests have been executed and no
+real two-session PostgreSQL regression test has been run. Review any
+service-role/direct SQL publication writers before treating the lock protocol
+as complete. No live SQL migration has been applied.
