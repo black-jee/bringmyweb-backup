@@ -174,6 +174,42 @@ A follow-up privilege check confirmed authenticated has SELECT, INSERT, UPDATE, 
 
 The Testing001 migration ledger's latest entry remains `20261128205310 enable_site_public_entitlement_enforcement`. The 29 Nov source-only migrations `20261129210000` and `20261129230000` are not recorded as applied. Do not infer their policy effects from the presence of files in GitHub.
 
+
+## Extended UI and live RPC boundary pass — 29 Nov 2026
+
+### Additional Site Studio mutation/read inventory
+
+A wider pass across the principal Site Studio app, public app, workspace, admin dashboard, privacy settings, template-request inbox, and subscription panel found:
+
+- Public visitor writes use RPCs: `submit_site_enquiry`, `submit_site_review`, and `submit_site_form`. Public published-site reads use `get_published_site` / preview read RPC and public review listing. The write RPCs are granted to anon/authenticated; keep public submission rate/abuse controls and add an explicit readiness decision inside their mutation internals.
+- Owner workspace writes use RPCs: `create_site_draft`, `save_site_draft`, `save_site_privacy_config`, `publish_site_version`, `unpublish_site`, and support-ticket RPCs. The privacy-config browser path directly reads `site_privacy_draft_configs` but saves through the RPC.
+- Owner direct DML remains: `site_projects.name` rename (currently blocked by missing authenticated UPDATE privilege) and `site_form_submissions.status` update (status-only column grant exists).
+- Owner direct Storage write remains upload to the selected public/private asset bucket with `upsert:false`; signed/public URL retrieval is read-only. No browser asset delete operation was found in the inspected main workspace.
+- Platform-owner admin panel uses direct SELECT and column-limited UPDATE on `consultation_requests` for status and confirmed call time; its RLS policies require `private.is_platform_owner_aal2()`. It also uses admin RPCs for subscriptions, support, review moderation and internal notes. Treat this as a separate AAL2 control-plane workflow, not customer-owned project DML.
+- Site Studio auth/app profile lookups are SELECT-only. The owner dashboard can unlink a Google identity through Supabase Auth when password login is verified; this is an Auth identity action, not a Site Studio table mutation.
+- `WebsiteSubscriptionsPanel` and the owner dashboard call admin RPCs for entitlement monitoring/reminders; no direct table DML was found in those panel paths.
+
+### Live owner-write helper behavior
+
+The live definition of `private.is_active_account_for_write()` takes the per-user advisory transaction lock (`hashtextextended(auth.uid()::text,0)`) before calling `private.is_active_account()`. The latter rejects banned/suspended accounts and users with a durable account-deletion job. Draft creation/save, privacy-config save, publish, and unpublish private internals call this helper. This confirms the account-deletion serialization already exists for these owner RPCs; it is not schema readiness.
+
+The public RPC wrappers `create_site_draft`, `save_site_draft`, `save_site_privacy_config`, `publish_site_version`, and `unpublish_site` are SECURITY INVOKER wrappers that delegate to private SECURITY DEFINER internals. Preserve this separation and the strict internal function ACLs; do not convert wrappers into broader public SECURITY DEFINER endpoints.
+
+### Live consultation admin boundary
+
+Testing001 confirms authenticated has SELECT on `consultation_requests`, no table-wide UPDATE, and only column UPDATE on `status` and `confirmed_call_at`. The live UPDATE policy requires `private.is_platform_owner_aal2()` in both USING and WITH CHECK. The UI writes only those two columns. This is a narrow, AAL2-protected admin operation and is distinct from the customer-facing account-deletion guard gap on `site_form_submissions`.
+
+### Provider helper lock-order defect, confirmed from live bodies
+
+The live provider helper definitions were retrieved, not merely fingerprinted:
+- Test Mode claim/fail/unknown/attach directly update `private.site_test_payment_orders` by order ID.
+- Publishing claim/fail/unknown/attach directly update `private.site_publishing_orders` by order ID.
+- Publishing reconciliation context also updates stale `requesting` rows to `provider_unknown` before returning the context.
+- None first discovers immutable owner/project association, takes the per-user advisory lock, checks the deletion barrier, takes the project lock, and only then locks/revalidates the order. They therefore do not follow the canonical finalizer's user -> project -> order lock order.
+- The canonical finalizer migration explicitly documents this order and why order-first locking can deadlock with checkout/finalization. Treat all provider helper mutations (including reconciliation context) as needing a coordinated redesign after exact missing migration source recovery. Do not patch one helper in isolation or replace missing historical migrations with invented SQL.
+
+The exact current live function definitions were inspected read-only in Testing001. The proposal artifacts are still not the missing applied migration source.
+
 ## Consolidated mutation boundary matrix
 
 | Path | Operation | Current mechanism | Schema-readiness finding |
