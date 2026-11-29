@@ -29,7 +29,7 @@ end if;
 
 There is no `RAISE` (or other action) inside the branch. Thus the stated validation predicate does not reject malformed input. In particular, the predicate's payload-hash regular expression is `^[0-9a-f]{64}` without a terminal `$`, so even if a raise were added, a 64-character lowercase hex prefix followed by extra characters would match.
 
-The finalizer subsequently checks the provider order/payment ID patterns, amount, and INR currency, but the webhook wrapper should independently reject malformed event identifiers and payload hashes before recording an event. Fix the branch to raise a stable validation error and anchor the hash expression at both ends. Add tests for:
+The finalizer subsequently checks the provider order/payment ID patterns, amount, and INR currency, but the webhook wrapper should independently reject malformed event identifiers and payload hashes before recording an event. **Corrected in commit \`ffd11b60713aba0690dd567c3830b6a7948ef5d4\`:** the branch now raises \`invalid_test_payment_webhook_event\`, checks exact provider-reference formats, positive amount, INR currency, and a fully anchored 64-character lowercase SHA-256 hash. Added static regression coverage in \`tests/site-studio/canonical-finalizer-validation.test.js\` (commit \`f259ea657389495a7bdfca73e88a580b3543cf12\`). The test has not been run. Runtime cases still required:
 - invalid/blank/overlong event IDs;
 - non-hex hashes;
 - hashes shorter or longer than exactly 64 characters;
@@ -40,7 +40,7 @@ The finalizer subsequently checks the provider order/payment ID patterns, amount
 
 The canonical finalizer reads `project_id` and `owner_user_id` from the order before acquiring the user/project advisory locks. After it locks the order row, it currently revalidates the project ID but does not compare the locked row's owner ID to the previously observed owner ID.
 
-The webhook wrapper does compare both fields. Make the finalizer's locked-row check symmetric:
+The webhook wrapper does compare both fields. **Corrected in commit \`ffd11b60713aba0690dd567c3830b6a7948ef5d4\`:** the finalizer now checks both project and owner association against the pre-lock values. Static regression coverage was added in \`tests/site-studio/canonical-finalizer-validation.test.js\`; it has not been executed. The locked-row check is now symmetric:
 - locked `project_id` must equal the pre-lock project ID;
 - locked `owner_user_id` must equal the pre-lock owner ID.
 
@@ -48,7 +48,7 @@ This is defense in depth around the assumption that the order's owner/project as
 
 ## 4. Existing PGlite coverage is not sufficient
 
-The repository has extensive PGlite payment-ledger fixtures and static lock-order assertions. The tests currently exercise the canonical migration and service-role publication grants in a fixture, but they do not appear to assert that the webhook validation branch actually raises for malformed event IDs or malformed SHA-256 values, nor that the finalizer rechecks the owner association after locking the order.
+The repository has extensive PGlite payment-ledger fixtures and static lock-order assertions. A new focused Node test now asserts the webhook validation guard and owner recheck. It complements, but does not replace, runtime PGlite coverage.
 
 The PGlite test file itself has not been executed in this review. Static source assertions are not runtime proof. Even after PGlite passes, real two-session PostgreSQL tests remain required for:
 - deletion vs finalization;
