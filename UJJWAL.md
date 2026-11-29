@@ -1119,3 +1119,40 @@ Therefore Section 47's "release blocker" must be read precisely: the shared Supa
 Do not change the existing deployment-environment contract to force a separate Production database or disable the Test Mode lane without an explicit product decision; that would contradict the currently tested architecture and the user's Test Mode-only requirement. The remaining safety work is to make the shared-environment limitation explicit, verify that test-mode webhook configuration is correctly wired, and ensure no path can switch to Live Mode accidentally.
 
 No source or environment variables changed in this clarification; no deployment, CI, payment creation, secret-value access, or database mutation occurred.
+
+
+## 49. Deployed webhook versions and recent delivery outcomes (2026-11-29)
+
+Read-only inspection of Testing001's deployed Edge Functions and aggregate function-edge logs (default recent 24-hour window) establishes:
+
+### Deployed function state
+
+- `razorpay-test-order-webhook`: ACTIVE, deployed version 7, `verify_jwt=false`. It requires all of:
+  - `DIMW_TEST_PAYMENT_LANE_ENABLED=true`
+  - `RAZORPAY_MODE=test`
+  - `RAZORPAY_TEST_WEBHOOK_SECRET`
+  - `SUPABASE_URL`
+  - `SUPABASE_SERVICE_ROLE_KEY`
+  It verifies HMAC over raw request bytes, accepts only `order.paid` with paid order + captured payment + matching INR amount/order references, and calls `complete_site_test_payment_from_webhook`.
+- `razorpay-order-webhook`: ACTIVE, deployed version 10, `verify_jwt=false`. It requires `RAZORPAY_MODE=test`, `RAZORPAY_WEBHOOK_SECRET`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY`. It uses the same strict order.paid/captured verification but calls the separate legacy `complete_site_publishing_order_from_webhook` finalizer.
+- These are two separate webhook endpoints/secrets/finalizers on the same Testing001 project. Do not point the Razorpay dashboard at both for the same payment flow; doing so can route the same provider event into the wrong ledger.
+
+### Aggregate recent delivery outcomes
+
+Recent function-edge log aggregates (counts only; no request bodies, customer identifiers, IPs, or payment IDs read):
+
+- Test Mode webhook v7: 28 requests returned HTTP 503, plus one 405 method check. Supabase labels those 503 responses `EDGE_FUNCTION_ERROR`.
+- Legacy webhook v10: 29 requests returned HTTP 401, plus one 405 method check.
+- Older legacy versions v7/v8 have 12 historical 503 responses in the same log window.
+- The current Test Mode 503 is consistent with its early configuration guard (lane flag/mode/required secret missing) **or** a downstream failure; aggregate edge logs do not distinguish which.
+- The current legacy 401 is consistent with its HMAC verifier rejecting the signature. This does not prove whether the configured webhook secret is wrong, the dashboard endpoint uses a different secret, or the requests are otherwise not valid signed Razorpay deliveries.
+
+The function-edge log stream does not expose the handler's JSON error body. Secret presence/value metadata is not available through the connected read-only function APIs, and no secret values were accessed. Therefore the exact configuration cause remains unverified.
+
+### Operational conclusion
+
+Webhook delivery is not currently demonstrated healthy. Test Mode deliveries are failing 503 and legacy deliveries 401. Do not mark payment-to-publication complete based only on the existence of active functions. Do not manually replay provider events or create test orders/payments as a diagnostic.
+
+Next safe action is a dashboard-side configuration comparison: for the one intended Test Mode webhook endpoint, confirm it is the `razorpay-test-order-webhook` URL, the enabled event is `order.paid`, and the dashboard webhook secret matches the Supabase function secret named `RAZORPAY_TEST_WEBHOOK_SECRET`. Separately confirm the Test Mode lane flag and `RAZORPAY_MODE=test` are set in Supabase Edge Function secrets. Never paste or expose the secret; compare/set it only inside the provider and Supabase dashboards. Do not configure the legacy `razorpay-order-webhook` endpoint for this Test Mode order ledger unless an explicitly separate legacy publishing flow is being exercised.
+
+No secrets were listed or read, no webhook request was sent, no payment/order rows were read, no database mutation, deployment, or CI run occurred.
