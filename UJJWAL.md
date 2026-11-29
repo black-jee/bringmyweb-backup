@@ -1234,3 +1234,24 @@ Commits:
 - Contract tests: `54c29d67b42531ef4fb9568689047651e1b55878`
 
 No database or payment rows were read or changed, no provider order/payment was created, no secrets or environment variables were accessed or changed, no deployment or CI run occurred, and PR #2 remains draft/open/unmerged.
+
+
+## 54. Paid-order recovery from the publishing-plan screen (2026-11-29)
+
+Follow-up review confirmed that `get_my_site_test_payment_transactions(uuid)` returns the exact fields used by the recovery panel: `transaction_id`, `plan_id`, `amount_minor`, and `order_status`. Its source definition is owner-scoped by `auth.uid()` and the selected `project_id`, with a 50-row cap.
+
+A race remained possible: checkout can be dismissed while a webhook or earlier verification has already moved the order to `paid`. The previous recovery-panel filter only selected `pending`, `requesting`, `provider_unknown`, and `created`, so a paid-but-needs-reconciliation order would not be surfaced on the plan screen.
+
+Source-only fix:
+- Include `paid` in the recovery-panel lookup.
+- For `paid` rows, show **Reconcile paid order**, invoking the existing owner-scoped reconciliation flow with the exact `transaction_id`.
+- Do not show the Continue checkout action for `paid`; the existing Continue action remains limited to `pending` and `created`.
+- The existing reconciliation function validates provider state and server-side publication outcome; it does not create a new payment.
+
+Regression contract coverage now asserts the paid status is selected and the paid-only action routes to reconciliation. No tests were executed and no CI was started.
+
+Commits:
+- UI: `b910b7c49bbddf742847a57a9125e639f7610182`
+- Contract test: `b3511111d8476a50369d6ddaabe929b48dd176a0`
+
+No live database, payment, secrets, environment, deployment, or PR state changed. PR #2 remains draft/open/unmerged.
