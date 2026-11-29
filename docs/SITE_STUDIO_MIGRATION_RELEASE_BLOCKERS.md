@@ -383,3 +383,46 @@ unchanged. The next implementation should be a single full-function replacement
 plus an isolated PGlite test that executes that exact migration and the expiry
 worker; static string assertions are not an acceptable substitute for the
 behavioral lifecycle test.
+
+
+### 21. Canonical finalizer implementation and isolated lifecycle regression added (not executed)
+
+Added pending migration
+`20261129220000_site_test_payment_canonical_finalizer.sql`. It replaces the
+complete finalizer in one function definition and preserves the existing
+signature, SECURITY DEFINER posture, empty search path, and service-role-only
+execute grant. It retains the preview-release and Test Mode gates and leaves
+independent Razorpay captured-payment verification to the Edge callers.
+
+The function now distinguishes:
+- New paid-only purchase with no billing/publication history.
+- Strict expired trial conversion while the original publication remains live.
+- Strict expired paused-trial recovery by updating the retained publication row
+  in place, preserving its exact version pointer and original `published_at`.
+- Exact paid-order retry, which checks the stored payment, plan, amount,
+  currency, billing period and live publication and returns without extending
+  the period or creating another version.
+- Constrained legacy paid-row repair only for a clean draft with no billing or
+  publication history, or one of the strict trial-only states. An expired paid
+  period or contradictory billing artifacts fail closed.
+
+For first finalization, one transaction-stable timestamp is written as the
+order's `paid_at` / `checkout_verified_at` and used for billing period start
+and last-payment time. Retries use the persisted `paid_at`. Trial conversion
+rejects stale payment/order/subscription/period/grace/cancellation references.
+
+The existing Test Mode PGlite test now loads this exact pending migration and
+the actual expiry worker definition. Added behavioral assertions cover:
+- New paid-only purchase and existing paid-order retry (existing coverage).
+- Published expired-trial conversion preserving publication/version identity.
+- Expiry worker pausing and unpublishing the exact original trial publication.
+- Paid recovery restoring that same publication/version and original timestamp.
+- Retry preserving the exact paid-period anchor and period end.
+- Rejection of a paused trial row containing a stale payment-order reference.
+
+**Not yet proven:** neither the SQL migration nor the extended PGlite test has
+been executed. No CI workflow was run. Additional matrix cases (all malformed
+trial fields, every active-entitlement mismatch, owner mismatch, disabled
+readiness/Test Mode gates, and provider mismatch at the Edge boundary) remain
+to be added or verified before this migration can be considered releasable.
+Do not apply it to Testing001 or Production based on source review alone.
