@@ -528,26 +528,31 @@ finalization and expiry, then uses publication → billing → project row locks
 for finalization and expiry. See section 31 for the current design and its
 remaining verification requirements.
 
-### 31. Publication-trigger lock inversion — source mitigation added, runtime proof outstanding
+### 31. Unified publication and account-deletion lock protocol — source mitigation added, runtime proof outstanding
 
-The first-publication entitlement trigger is an AFTER trigger. It locks the
-matching billing row after the publication row is already held. The previous
-canonical expiry/finalizer ordering took billing before publication, creating
-a potential deadlock with concurrent publication updates.
+The first-publication AFTER trigger locks the billing row after the publication
+row is already held. The earlier billing → publication → project ordering
+could deadlock with concurrent publication changes.
 
-The canonical migration now applies a common project-scoped transaction
-advisory lock to checkout, publication, unpublication, payment finalization,
-and expiry. Authenticated direct DML on site_publications remains revoked;
-the supported publication RPCs acquire this lock before touching the draft or
-publication rows. The finalizer and expiry worker now use publication →
-billing → project row-lock order, matching the trigger. The expiry worker
-performs non-locking candidate discovery, uses pg_try_advisory_xact_lock to
-skip busy projects, then locks and rechecks each project's rows before
-pausing/unpublishing/drafting it. It no longer locks billing candidates before
-the project mutex.
+The canonical migration now uses two transaction-scoped advisory locks in a
+fixed hierarchy: the per-user lock used by account-deletion preparation,
+then a project-scoped lock shared by checkout, publication, unpublication,
+payment finalization and expiry. The supported authenticated publication
+RPCs acquire the per-user lock through private.is_active_account_for_write()
+before the project lock. Authenticated direct DML on site_publications
+remains revoked.
 
-This is a source-level mitigation, not a proven concurrency result. PGlite
-static assertions have been added, but no tests have been executed and no
-real two-session PostgreSQL regression test has been run. Review any
-service-role/direct SQL publication writers before treating the lock protocol
-as complete. No live SQL migration has been applied.
+Finalization and expiry then lock publication → billing → project, matching
+the AFTER trigger. Expiry candidate discovery is non-locking; it excludes
+accounts with a pending deletion job, takes the user lock, rechecks Auth and
+deletion-job state, then takes the project lock and locks/rechecks the rows.
+The service-role finalizer takes the same user lock as account-deletion
+preparation and rejects deleted, suspended or deletion-pending accounts
+before locking the project/order rows. This prevents Auth user cascades from
+racing in-flight publication/payment writes.
+
+This is a source-level mitigation, not a proven concurrency result. Static
+source assertions have been added, but no tests have been executed and no
+real two-session PostgreSQL regression test has been run. Review all
+privileged service-role/direct SQL publication writers before treating the
+protocol as complete. No live SQL migration has been applied.
