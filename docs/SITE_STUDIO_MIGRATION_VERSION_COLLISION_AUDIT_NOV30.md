@@ -62,3 +62,16 @@ Therefore these two files must not share an ambiguous version or be applied in t
 - No Edge Function or Storage policy was changed.
 - No deployment was triggered.
 - PR #2 remains required to stay draft/open/unmerged.
+
+
+## Follow-up correction: Edge proxy reservation mismatch
+
+A subsequent exact-source inspection found that the current `supabase/functions/site-public-asset/index.ts` already rejects individual objects above 3 MiB, but its separate reservation constant was still 5 MiB. The 3 MiB SQL budget RPC rejects a reservation larger than 3 MiB, so the proxy could return an asset-byte-budget-unavailable response even for a valid 1-byte to 3-MiB object. This is a concrete caller/RPC contract mismatch, not merely a duplicate migration concern.
+
+Source-only correction committed on the branch:
+- Shared constants now define the 3 MiB object maximum and make the reservation maximum equal to it.
+- The proxy imports both constants and reserves 3 MiB, matching the private bucket and 3 MiB SQL RPC ceiling.
+- The proxy's metadata and downloaded-object size checks use the shared 3 MiB constant.
+- A Deno test asserts the object limit and reservation ceiling remain equal.
+
+Verification status: exact committed source was fetched back and inspected. The Deno test has not yet been executed. No Edge Function deployment or database change occurred. The active Testing001 Edge Function remains unchanged until the corresponding reviewed SQL and handler release sequence is approved.
