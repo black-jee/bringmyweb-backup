@@ -1213,3 +1213,24 @@ Important UX distinction: the browser checkout no longer remains visibly busy af
 Test coverage note: the suite already contains a source-contract assertion for existing-order resume under a different selected plan, plus the new Section 51 branch checks. These remain unexecuted. No browser harness, mocked SDK runtime, or React interaction dependencies were introduced. Full browser-level callback simulation remains open work.
 
 No source code, database, payment, secrets, environment, CI, deployment, or PR state changed in this review.
+
+
+## 53. Immediate recovery panel after checkout dismissal/failure (2026-11-29)
+
+Implemented a source-only recovery improvement in `src/site-studio/SiteStudioWorkspace.jsx`:
+
+- When the Razorpay modal is dismissed, the UI still clears its busy state, preserves the current entitlement, and returns to publishing plans. It now also refreshes the signed-in owner's transaction history for the active draft.
+- When Razorpay emits `payment.failed`, the UI still returns to publishing plans without granting access. It also refreshes the same owner-scoped history.
+- The existing transaction loader now finds an open `pending`, `requesting`, `provider_unknown`, or `created` order and populates the existing recovery panel. The panel exposes the existing-order continuation/status action without creating a new order.
+- The refresh uses only `get_my_site_test_payment_transactions(p_project_id: activeDraft.projectId)`. It does not call an order-creation function, provider reconciliation, cancellation, or entitlement/finalization RPC. It does not treat a Razorpay failure callback as proof that the provider order is closed.
+- If no open order is returned, the panel is cleared; the existing Test Mode transaction-history link remains available.
+
+Added source-contract coverage asserting that both checkout exit branches refresh transaction history, the query remains scoped to the active project, and open order state feeds the recovery panel.
+
+**Limitations:** this is still source-contract coverage, not a browser/React interaction test. The test file was updated but not executed; Deno/runtime availability and full callback simulation remain unverified. No GitHub Actions run was started to conserve minutes.
+
+Commits:
+- UI: `d91cd98d92a928edf525b3682d44e8216a02a529`
+- Contract tests: `54c29d67b42531ef4fb9568689047651e1b55878`
+
+No database or payment rows were read or changed, no provider order/payment was created, no secrets or environment variables were accessed or changed, no deployment or CI run occurred, and PR #2 remains draft/open/unmerged.
