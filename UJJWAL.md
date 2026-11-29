@@ -1385,3 +1385,25 @@ Added a regression contract test asserting that the paid success notice and site
 Commit: `cd5160c34d63c7c21414820d084a5564b3f7d552`.
 
 Verification limits: source inspection and test-file update only. Tests were not executed and CI was not triggered. No live database, payment, provider, secret, or deployment action occurred.
+
+
+## 61. Public website route and entitlement enforcement audit (2026-11-29)
+
+Reviewed the actual public-site React entry, anonymous Supabase client, route loader, public entitlement migration, Preview entitlement migration, and rollout switches.
+
+Verified from repository source:
+- `/site/:slug` is routed into a dedicated `SiteStudioPublicApp` entry chunk. Public visitors do not load the authenticated workspace/editor bundle.
+- The public client is deliberately anonymous-only: session persistence, token refresh, and URL session detection are disabled. An already signed-in browser session is not reused for public-site reads.
+- The public app fetches the site document through one of two server-side RPCs, selected by the deployment feature flag `VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED`: the legacy `get_published_site` or the newer `get_preview_published_site`. The browser flag chooses a server endpoint; it is not itself authorization.
+- The Preview RPC is SECURITY DEFINER and executable by anon/authenticated, so it bypasses ordinary table RLS by design. Its query explicitly requires a published project, a published publication row, a version belonging to that project, and `private.site_project_has_preview_entitlement(project.id)`.
+- The Preview entitlement predicate checks project/publication/version owner consistency and the matching owner's billing row. It allows an exact unexpired 24-hour trial, a structurally complete unexpired paid period, a structurally complete unexpired grace period, and the explicitly grandfathered `legacy_review` state. Missing billing, expired/invalid periods, and other states fail closed.
+- When the deployment flag is off, the legacy RPC remains SECURITY INVOKER and relies on public table RLS. The canonical public entitlement predicate intentionally preserves existing behavior while its database rollout flag is off; after activation, it enforces the same entitlement categories.
+- The public route does not return PostgREST/storage/module error details to visitors. It renders a generic unavailable state and supports retry. Enquiry/form/review submissions use separate RPCs rather than client-side direct table writes.
+
+Important rollout coupling / residual concern:
+- The frontend flag and database rollout flags are independent. Enabling the frontend Preview RPC before the matching migrations exist can make public pages unavailable because the RPC will not exist.
+- If the frontend Preview RPC is enabled while the database's `public_enforcement_enabled` remains false, public reads use the stricter Preview predicate, but the submission triggers still consult the canonical public predicate whose disabled rollout branch returns true for otherwise-published projects. A direct submission RPC could therefore have a different availability decision from the page-read RPC during a mismatched rollout. The release-gate migrations are intended to coordinate these states, but repository source alone does not prove the environment variables and applied migrations are synchronized.
+- The Preview predicate intentionally permits `legacy_review`; do not interpret that state as a newly paid entitlement. It is a temporary grandfathering exception pending reconciliation policy.
+- This audit did not verify the live Testing001 migration ledger, live private settings values, Vercel environment flag values, deployed frontend bundle, or deployed RPC definitions. No customer/project rows were queried.
+
+No source code or SQL was changed in this review; only this handover record was updated. No tests/CI, provider calls, payment/order creation, secrets access, live database changes, or deployments occurred. PR #2 remains draft/open/unmerged.
