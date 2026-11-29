@@ -2365,6 +2365,67 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
       "order owner cannot finalize another owner's project",
     );
 
+    const publicationOwnerProjectId = "e1e1e1e1-e1e1-41e1-81e1-e1e1e1e1e1e1";
+    const publicationOwnerVersionId = "e2e2e2e2-e2e2-42e2-82e2-e2e2e2e2e2e2";
+    await db.query(
+      "insert into public.site_projects(id,owner_user_id,name,slug,status) values ($1::uuid,$2::uuid,'Publication Owner Mismatch','publication-owner-mismatch','draft')",
+      [publicationOwnerProjectId, ownerId],
+    );
+    await db.query(
+      "insert into public.site_versions(id,project_id,owner_user_id,version_number,package_id,package_version,schema_version,document) values ($1::uuid,$2::uuid,$3::uuid,1,'tpl_serene_studio_v1','1.0.0',1,'{}'::jsonb)",
+      [publicationOwnerVersionId, publicationOwnerProjectId, ownerId],
+    );
+    await db.query(
+      "insert into public.site_publications(project_id,version_id,owner_user_id,is_published,published_at) values ($1::uuid,$2::uuid,$3::uuid,false,now())",
+      [publicationOwnerProjectId, publicationOwnerVersionId, otherOwnerId],
+    );
+    await db.query(
+      `insert into private.site_test_payment_orders(
+        project_id,owner_user_id,client_request_id,plan_id,amount_minor,currency,
+        duration_days,receipt,provider_order_id,status,verification_status
+      ) values ($1::uuid,$2::uuid,$3::uuid,'publish_1_month',30000,'INR',30,
+        'test_publication_owner_mismatch','order_test_publication_owner_mismatch','created','pending')`,
+      [publicationOwnerProjectId, ownerId, "e3e3e3e3-e3e3-43e3-83e3-e3e3e3e3e3e3"],
+    );
+    await assert.rejects(
+      () => db.query(
+        "select * from public.complete_site_test_payment_order('order_test_publication_owner_mismatch','pay_test_publication_owner_mismatch',30000,'INR')",
+      ),
+      /test_payment_publication_owner_mismatch/,
+      "publication owner must match the payment order owner",
+    );
+
+    const versionOwnerProjectId = "e4e4e4e4-e4e4-44e4-84e4-e4e4e4e4e4e4";
+    const foreignVersionProjectId = "e5e5e5e5-e5e5-45e5-85e5-e5e5e5e5e5e5";
+    const foreignVersionId = "e6e6e6e6-e6e6-46e6-86e6-e6e6e6e6e6e6";
+    await db.query(
+      "insert into public.site_projects(id,owner_user_id,name,slug,status) values ($1::uuid,$2::uuid,'Version Owner Mismatch','version-owner-mismatch','draft'),($3::uuid,$4::uuid,'Foreign Version Site','foreign-version-site','draft')",
+      [versionOwnerProjectId, ownerId, foreignVersionProjectId, otherOwnerId],
+    );
+    await db.query(
+      "insert into public.site_versions(id,project_id,owner_user_id,version_number,package_id,package_version,schema_version,document) values ($1::uuid,$2::uuid,$3::uuid,1,'tpl_serene_studio_v1','1.0.0',1,'{}'::jsonb)",
+      [foreignVersionId, foreignVersionProjectId, otherOwnerId],
+    );
+    await db.query(
+      "insert into public.site_publications(project_id,version_id,owner_user_id,is_published,published_at) values ($1::uuid,$2::uuid,$3::uuid,false,now())",
+      [versionOwnerProjectId, foreignVersionId, ownerId],
+    );
+    await db.query(
+      `insert into private.site_test_payment_orders(
+        project_id,owner_user_id,client_request_id,plan_id,amount_minor,currency,
+        duration_days,receipt,provider_order_id,status,verification_status
+      ) values ($1::uuid,$2::uuid,$3::uuid,'publish_1_month',30000,'INR',30,
+        'test_publication_version_mismatch','order_test_publication_version_mismatch','created','pending')`,
+      [versionOwnerProjectId, ownerId, "e7e7e7e7-e7e7-47e7-87e7-e7e7e7e7e7e7"],
+    );
+    await assert.rejects(
+      () => db.query(
+        "select * from public.complete_site_test_payment_order('order_test_publication_version_mismatch','pay_test_publication_version_mismatch',30000,'INR')",
+      ),
+      /test_payment_publication_version_mismatch/,
+      "publication must point to a version belonging to the same project and owner",
+    );
+
     const tableAccess = await db.query(
       "select has_table_privilege('authenticated','private.site_test_payment_orders','SELECT') as can_read",
     );
