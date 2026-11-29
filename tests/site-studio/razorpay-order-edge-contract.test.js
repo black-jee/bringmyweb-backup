@@ -44,15 +44,19 @@ test("order webhook is public only because it verifies raw-body HMAC itself", ()
   assert.match(webhookFunction, /readBodyLimited/);
   assert.match(webhookFunction, /verifyRazorpayWebhookSignature\(rawBody, signature, webhookSecret\)/);
   assert.match(webhookFunction, /parseRazorpayOrderPaidEnvelope/);
-  assert.match(webhookFunction, /complete_site_publishing_order_from_webhook/);
+  assert.match(webhookFunction, /record_site_publishing_payment_evidence/);
+  assert.match(webhookFunction, /fulfill_site_publishing_payment_evidence/);
   assert.match(webhookFunction, /sha256Hex\(rawBody\)/);
   assert.match(webhookFunction, /RAZORPAY_MODE[\s\S]{0,50}"test"/);
 });
 
-test("webhook acknowledges only after the entitlement RPC succeeds", () => {
-  assert.match(webhookFunction, /if \(error\)[\s\S]*?return json\(503/);
+test("webhook records signed evidence before fulfillment and acknowledges only durable outcomes", () => {
+  assert.ok(webhookFunction.indexOf("record_site_publishing_payment_evidence") < webhookFunction.indexOf("fulfill_site_publishing_payment_evidence"));
+  assert.match(webhookFunction, /evidenceError[\s\S]*?return json\(503/);
+  assert.match(webhookFunction, /fulfillmentError[\s\S]*?return json\(503/);
   assert.match(webhookFunction, /typeof result\.applied !== "boolean"/);
-  assert.match(webhookFunction, /duplicateEvent: result\.duplicate_event === true/);
+  assert.match(webhookFunction, /duplicateEvent: evidence\.duplicate_event === true/);
+  assert.match(webhookFunction, /evidenceRecorded: true/);
 });
 
 test("one-time order creation and finalization both block unresolved legacy billing rows", () => {
@@ -116,7 +120,8 @@ test("receipt reconciliation searches only the stored receipt and verifies exact
 
 test("receipt reconciliation finalizes only one exact captured payment and keeps ambiguous results blocked", () => {
   assert.match(reconciliationFunction, /parseRazorpayCapturedPaymentCollection/);
-  assert.match(reconciliationFunction, /complete_site_publishing_order/);
+  assert.match(reconciliationFunction, /record_site_publishing_payment_evidence/);
+  assert.match(reconciliationFunction, /fulfill_site_publishing_payment_evidence/);
   assert.match(reconciliationFunction, /awaiting_verified_webhook/);
   assert.match(reconciliationFunction, /provider_order_requires_manual_review/);
   assert.match(reconciliationCore, /reconciliation_multiple_captured_payments/);
@@ -146,7 +151,8 @@ test("reconciliation uses stored receipt or known provider order and validates e
 
 test("reconciliation finalizes only a single captured payment and never grants from order status alone", () => {
   assert.match(reconciliationFunction, /parseRazorpayCapturedPaymentCollection/);
-  assert.match(reconciliationFunction, /complete_site_publishing_order/);
+  assert.match(reconciliationFunction, /record_site_publishing_payment_evidence/);
+  assert.match(reconciliationFunction, /fulfill_site_publishing_payment_evidence/);
   assert.match(reconciliationFunction, /awaiting_verified_webhook/);
   assert.match(reconciliationFunction, /provider_order_requires_manual_review/);
   assert.match(reconciliationCore, /reconciliation_multiple_captured_payments/);
@@ -162,13 +168,14 @@ test("one-time order webhook verifies test-mode raw-body HMAC before parsing or 
   const bodyRead = webhookFunction.indexOf("readBodyLimited(req, 1_000_000)");
   const signatureCheck = webhookFunction.indexOf("verifyRazorpayWebhookSignature(rawBody, signature, webhookSecret)");
   const eventParse = webhookFunction.indexOf("parseRazorpayOrderPaidEnvelope(rawText");
-  const finalizer = webhookFunction.indexOf('admin.rpc("complete_site_publishing_order_from_webhook"');
+  const finalizer = webhookFunction.indexOf('admin.rpc("record_site_publishing_payment_evidence"');
+  const fulfillment = webhookFunction.indexOf('"fulfill_site_publishing_payment_evidence"');
   assert.ok(methodGuard >= 0 && modeGuard > methodGuard);
   assert.ok(bodyRead > modeGuard && signatureCheck > bodyRead);
-  assert.ok(eventParse > signatureCheck && finalizer > eventParse);
+  assert.ok(eventParse > signatureCheck && finalizer > eventParse && fulfillment > finalizer);
   assert.ok(webhookFunction.includes('new TextDecoder("utf-8", { fatal: true })'));
   assert.match(webhookFunction, /SUPABASE_SERVICE_ROLE_KEY/);
-  assert.ok(webhookFunction.includes('return json(503, { error: "publishing_payment_finalize_unavailable" })'));
+  assert.ok(webhookFunction.includes('return json(503, { error: "publishing_payment_fulfillment_unavailable" })'));
 });
 
 
@@ -188,7 +195,8 @@ test("checkout callback verifies the server-stored order, HMAC signature and cap
   assert.match(providerCore, /api\.razorpay\.com\/v1/);
   assert.ok(paymentVerificationFunction.includes("path: `payments/${paymentId}`"));
   assert.match(paymentVerificationFunction, /providerPayment\.status !== "captured" \|\| providerPayment\.captured !== true/);
-  assert.match(paymentVerificationFunction, /complete_site_publishing_order/);
+  assert.match(paymentVerificationFunction, /record_site_publishing_payment_evidence/);
+  assert.match(paymentVerificationFunction, /fulfill_site_publishing_payment_evidence/);
   assert.doesNotMatch(paymentVerificationFunction, /body\.amount|body\.currency|body\.durationDays/);
   assert.match(paymentVerificationFunction, /DIMW_BILLING_ADULT_REPRESENTATIVE_VERIFIED/);
   assert.match(paymentVerificationFunction, /RAZORPAY_MODE[\s\S]{0,50}"test"/);
