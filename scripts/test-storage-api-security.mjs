@@ -28,6 +28,7 @@ const slugB = "storage-b-" + randomUUID();
 const pathPublicA = projectA + "/public.webp";
 const pathPrivateA = projectA + "/private.webp";
 const pathPrivateB = projectB + "/private.webp";
+const pathCrossOwner = projectB + "/a-cross-owner.webp";
 const image = Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA==", "base64");
 
 async function request(path, options = {}) {
@@ -120,7 +121,7 @@ try {
     if (!result.response.ok) throw new Error(item[3] + " failed (" + result.response.status + "): " + result.text);
   }
 
-  const crossUpload = await upload("site-studio-assets-private", pathPrivateB, tokenA);
+  const crossUpload = await upload("site-studio-assets-private", pathCrossOwner, tokenA);
   if (crossUpload.response.ok) throw new Error("Owner A uploaded into owner B's private project folder.");
 
   const ownRead = await request(objectPath("site-studio-assets-private", pathPrivateA, "object/authenticated"), { token: tokenA });
@@ -174,7 +175,9 @@ try {
     await removeObject("site-studio-assets-private", pathPrivateB).catch(() => {});
     if (userA.id || userB.id) {
       const ids = [userA.id, userB.id].filter(Boolean).map((id) => "'" + id + "'").join(",");
-      if (ids) runSql("delete from private.account_deletion_jobs where user_id in (" + ids + ")").catch?.(() => {});
+      if (ids) {
+        try { runSql("delete from private.account_deletion_jobs where user_id in (" + ids + ")"); } catch {}
+      }
     }
     await deleteAuthUser(userA).catch(() => {});
     await deleteAuthUser(userB).catch(() => {});
