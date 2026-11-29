@@ -36,7 +36,7 @@ The two `29150000` budget migrations define the same table and reservation RPCs 
 
 The current `site-public-asset/index.ts` source sets `MAX_ASSET_BYTES` to 3 MiB but `MAX_ASSET_RESERVATION_BYTES` to 5 MiB, and calls `reserve_site_public_asset_bytes` with that 5 MiB reservation before downloading. Therefore, the 3 MiB SQL variant rejects the current handler's reservation and can fail every otherwise-valid asset request. The 5 MiB SQL bound matches the reservation constant; it is not the public upload/object-size limit. Preserve the separate 3 MiB object validation and private-bucket cap.
 
-The same handler calls both reservation RPCs, and the deployed Testing001 `site-public-asset` function was previously verified at ACTIVE version 3 with request/byte budget enforcement. The source-only claim in the 3 MiB migration that the handler does not yet call these RPCs is stale. Consolidate to one canonical budget migration that accepts the 5 MiB reservation while preserving the 3 MiB asset-size check, and add/retain an integration test that asserts these values stay aligned.
+The same handler calls both reservation RPCs, and the deployed Testing001 `site-public-asset` function was previously verified at ACTIVE version 3 with request/byte budget enforcement. Both budget migration files contain stale/inconsistent integration commentary: the 3 MiB variant says the handler does not call the RPCs, while source inspection confirms it does. Consolidate to one canonical budget migration that accepts the 5 MiB reservation while preserving the 3 MiB asset-size check, and add/retain an integration test that asserts these values stay aligned.
 
 ### 4. Legacy and private bucket readiness predicates are inconsistent
 
@@ -105,6 +105,20 @@ The repository already documents a safe disposable local Supabase path in `docs/
 
 Do not claim the candidate migration sequence passes until a real disposable database replay and the relevant PGlite/SQL tests have produced recorded successful output.
 
+
+### 10. Later release-gate migration overwrites two paid-publication recovery repairs
+
+This is a newly confirmed ordering hazard in the pending migration batch:
+
+- `20261129130000_repair_paid_trial_publication_finalization.sql` rewrites the existing `public.complete_site_test_payment_order(text,text,integer,text)` definition. It adds safe handling for a site already published on its 24-hour trial, validates an already-applied paid entitlement on replay, and converts only the exact trial-only billing row to the verified paid entitlement without creating a second publication/version.
+- `20261129150000_repair_expired_trial_paid_order_recovery.sql` further rewrites that finalizer to permit recovery from the exact expired `paused` trial-only billing row, while still requiring the exact previously verified payment/order references.
+- `20261129180000_site_studio_preview_private_asset_bucket.sql` later uses `CREATE OR REPLACE FUNCTION` to replace the same payment finalizer with a complete definition that contains neither repair's added markers/branches. It retains the separate verified-paid-order repair path, but not the published-trial conversion or paused-expired-trial recovery behavior from those two repair migrations.
+- `20261129190000_site_studio_preview_publish_activation_switch.sql` does not redefine the payment finalizer, so the 29180000 body remains the final definition if this sequence is applied as written.
+
+The 29130000 and 29150000 repair migrations are dynamic source-rewrite patches anchored to the function definition that exists at their execution time. The later 29180000 full replacement can erase those patches. The 29130000 timestamp also collides with another migration, so its relative order is currently undefined/invalid until the collision is resolved.
+
+**Required remediation:** compose the paid-trial and expired-trial recovery behavior into one canonical final `complete_site_test_payment_order` definition that also uses `private.site_preview_publishing_release_ready()`. Do not rely on the current dynamic patch migrations remaining effective before a later full replacement. Add disposable-database regression cases for: first paid conversion of a trial-published site; idempotent retry after entitlement already applied; exact expired paused trial recovery; rejection of unrelated paused billing rows; preservation of the original publication/version on repair; and rejection of mismatched payment IDs/amount/currency. Recheck function ACLs and fixed search path on the final definition.
+
 ## Safe remediation sequence
 
 1. Freeze migration execution and release-flag changes.
@@ -113,7 +127,8 @@ Do not claim the candidate migration sequence passes until a real disposable dat
 4. Consolidate budget SQL to accept the 5 MiB reservation while retaining the 3 MiB object-size and bucket limits, then test SQL and Edge integration together.
 5. Order private bucket creation and readiness function definitions before any dependent release gate.
 6. Keep enablement as a final, separately approved operation; verify published-site availability and private asset delivery first.
-7. Test the entire sequence on disposable PostgreSQL and inspect actual test output before requesting a Testing001 migration approval.
+7. Compose both paid-trial recovery repairs into the final private-bucket-gated payment finalizer; verify the final installed body retains every intended branch.
+8. Test the entire sequence on disposable PostgreSQL and inspect actual test output before requesting a Testing001 migration approval.
 
 ## Execution record
 
