@@ -1433,3 +1433,31 @@ Remaining rollout / security caveats:
 - Existing legacy public URLs already shared externally cannot be made private retroactively at the browser level; privatizing the bucket should make those old direct URLs stop working, while the public proxy supplies entitled access.
 
 No live Storage bucket, object, migration ledger, DB setting, Vercel env value, or deployed function was inspected. No deployment, test/CI run, payment, or secret access occurred. PR #2 remains draft/open/unmerged.
+
+
+## 63. Site asset lifecycle and account-deletion cleanup audit (2026-11-29)
+
+Reviewed the asset storage contract, browser upload path, Storage ownership policies, both asset buckets, and account-deletion SQL/Edge cleanup.
+
+Verified:
+- Asset IDs are generated client-side as opaque `ast_` identifiers; object paths are scoped under the active project UUID.
+- Uploads use insert-only semantics (`upsert: false`) and accepted image MIME types; private mode caps browser uploads at 3 MiB.
+- Legacy bucket insert/delete policies bind the first path segment to a project owned by `auth.uid()`. Private bucket policies similarly bind inserts, reads and deletes to the authenticated project owner; active-account checks are included.
+- Account deletion persists a Storage manifest before Auth deletion, removes objects in batches, resumes from the stored manifest after partial failure, and keeps the deletion-job lock until Auth removal is confirmed.
+- Existing worker already supports `private:`-prefixed asset paths and removes those from `site-studio-assets-private`.
+
+Critical gap found:
+- The original `prepare_site_asset_deletion(uuid)` SQL function only collected `site-studio-assets` paths. The later Preview-private bucket was introduced separately, and no subsequent migration extended this manifest function. Therefore private-bucket objects were omitted from account-deletion manifests even though the worker supported their removal; account deletion could leave private Site Studio assets orphaned.
+
+Source-only fix prepared:
+- Added `supabase/migrations/20261129200000_site_studio_account_deletion_private_assets.sql`, replacing the manifest function to collect both legacy paths and `private:`-prefixed private-bucket paths, scoped to projects owned by the target user.
+- Preserved service_role-only execution, deletion-job existence check, per-user advisory lock, durable manifest update, and retry-compatible string format.
+- Added `tests/site-studio/account-deletion-private-assets-migration-contract.test.js` to check both bucket scopes, prefix encoding, and worker routing.
+
+Lifecycle boundaries / remaining gaps:
+- Detaching/replacing an image from a draft does not immediately delete the underlying object. This avoids deleting an asset still referenced by an immutable version, but no general garbage collector was verified in the reviewed paths; storage growth/orphans may accumulate until account deletion.
+- The owner-scoped Storage delete policies authorize deletion of an object's path by project owner, but this review did not establish a safe user-facing per-asset deletion RPC that checks all drafts and retained versions. Do not add direct delete UI without that reference-integrity check.
+- Cross-project protection is structurally present in Storage path policies and public proxy checks; no live RLS/storage policies or object contents were queried, so this is repository-source verification only.
+- The new SQL migration is committed to the branch but NOT applied to Testing001 or Production. It needs isolated migration replay/SQL validation and explicit approval before any live application.
+
+No tests/CI, live DB/Storage changes, account deletion, payment/provider calls, secret reads, or deployments occurred. PR #2 remains draft/open/unmerged.
