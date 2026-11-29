@@ -119,30 +119,42 @@ begin
     end if;
   end if;
 
+  v_period_end:=v_now+make_interval(days=>v_order.duration_days);
+
   if v_paid_retry then
-    -- A finalized order is idempotent only when every durable artifact still
-    -- agrees with the original payment and entitlement period.
-    if not v_has_billing
-       or v_billing.billing_status is distinct from 'active'
-       or v_billing.billing_plan_id is distinct from v_order.plan_id
-       or v_billing.amount_minor is distinct from v_order.amount_minor
-       or v_billing.currency is distinct from v_order.currency
-       or v_billing.razorpay_order_id is distinct from v_order.provider_order_id
-       or v_billing.razorpay_payment_id is distinct from p_provider_payment_id
-       or v_billing.razorpay_subscription_id is not null
-       or v_billing.billing_period_start is distinct from v_now
-       or v_billing.billing_period_end is distinct from (v_now+make_interval(days=>v_order.duration_days))
-       or v_billing.last_payment_at is distinct from v_now
-       or not v_has_publication
-       or v_publication.is_published is distinct from true
-       or v_project.status is distinct from 'published' then
+    -- First prefer the fully applied state. A retry must be a no-op and must
+    -- preserve the exact persisted payment anchor and publication identity.
+    if v_has_billing
+       and v_billing.billing_status='active'
+       and v_billing.billing_plan_id=v_order.plan_id
+       and v_billing.amount_minor=v_order.amount_minor
+       and v_billing.currency=v_order.currency
+       and v_billing.razorpay_order_id=v_order.provider_order_id
+       and v_billing.razorpay_payment_id=p_provider_payment_id
+       and v_billing.razorpay_subscription_id is null
+       and v_billing.billing_period_start=v_now
+       and v_billing.billing_period_end=v_period_end
+       and v_billing.last_payment_at=v_now
+       and v_has_publication
+       and v_publication.is_published=true
+       and v_project.status='published' then
+      return query select false,v_order.id,v_order.project_id,v_project.slug,v_publication.published_at;
+      return;
+    end if;
+    -- An interrupted legacy finalization may have committed the paid ledger
+    -- row before the entitlement/publication transaction. Repair only a clean
+    -- no-history draft or one of the exact trial-only states below. Never
+    -- restart an already expired paid term.
+    if v_period_end<=transaction_timestamp() then
+      raise exception 'test_payment_paid_order_entitlement_expired' using errcode='55000';
+    end if;
+    if v_has_billing and v_billing.billing_status not in ('trialing','paused') then
       raise exception 'test_payment_paid_order_reconciliation_required' using errcode='55000';
     end if;
-    return query select false,v_order.id,v_order.project_id,v_project.slug,v_publication.published_at;
-    return;
+    if not v_has_billing and (v_has_publication or v_project.status<>'draft') then
+      raise exception 'test_payment_paid_order_reconciliation_required' using errcode='55000';
+    end if;
   end if;
-
-  v_period_end:=v_now+make_interval(days=>v_order.duration_days);
 
   if v_has_billing then
     -- Trial-only rows are eligible for in-place conversion only when every
