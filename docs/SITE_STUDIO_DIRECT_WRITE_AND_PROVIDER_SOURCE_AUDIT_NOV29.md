@@ -1,0 +1,129 @@
+# Site Studio direct-write and provider-helper source audit — 29 Nov 2026
+
+## Scope and safety
+
+Read-only source review on branch `fix/razorpay-testing001-preview-cors` at the recorded repository revision. Reviewed the two provider-helper validation proposals, current payment Edge handlers, the Site Studio workspace's direct Supabase operations, and the migrations that define owner RLS and Storage policies.
+
+This is source analysis only. No SQL was applied, no live catalog was queried in this pass, no Storage object/policy was changed, no payment/provider request was made, no Edge Function was deployed, no CI was started, and no Vercel/Render deployment or merge was performed. Testing001 remains the only authorized inspection target; Supabase Primary remains off-limits. Test Mode remains enabled. PR #2 remains draft/open/unmerged.
+
+## Provider helper source provenance
+
+### What the repository contains
+
+The exact helper bodies called by the current Edge code are present in validation artifacts:
+
+- `supabase/validation/site_studio_test_payment_ledger_proposal.sql` defines Test Mode `claim_site_test_payment_provider_request`, `attach_site_test_payment_provider_order`, `mark_site_test_payment_order_provider_unknown`, and `fail_site_test_payment_order`.
+- `supabase/validation/site_studio_one_time_orders_proposal.sql` defines legacy publishing `claim_site_publishing_provider_request`, `mark_site_publishing_order_provider_unknown`, `attach_site_publishing_provider_order`, `fail_site_publishing_order`, and `get_site_publishing_order_reconciliation_context`.
+- `supabase/tests/site_studio_one_time_orders.test.sql` asserts existence and service-role-only execution for the publishing helpers, but it does not supply their implementation.
+- These are validation/proposal files, not tracked migration files. They establish candidate source bodies and intended ACLs, not an applied migration history or proof that Testing001's live body matches either proposal.
+
+The full tracked migration tree contains 106 migration files. The focused recent migration pass did not find the unresolved claim/fail/unknown helper definitions in the 15 most recent Site Studio/payment migrations inspected. This is not a complete body-by-body scan of all 106 migrations, so do not claim global absence from the migration tree yet. Earlier source migrations and any manual/bootstrap history still require exhaustive reconciliation.
+
+### Important behavior in the proposal bodies
+
+Test Mode proposal:
+- Claim changes only `pending` to `requesting`.
+- Attach validates the Razorpay order ID and permits attachment from `requesting` or `provider_unknown` when the provider reference is absent or identical; it treats an already-created matching reference as idempotent.
+- Unknown changes only `requesting` to `provider_unknown`.
+- Fail changes `pending` or `requesting` to `failed`.
+- All four are SECURITY DEFINER with empty search_path and have PUBLIC/anon/authenticated execution revoked, with service_role granted.
+- The proposal bodies shown do not contain the canonical user/project advisory-lock and account-deletion serialization protocol. The `fail` helper can mark a `requesting` order failed, which deserves careful comparison with the current Edge catch-path semantics and the live definition; do not treat the proposal as an approved implementation.
+
+Legacy publishing proposal:
+- Claim changes `pending` to `requesting` and stamps `provider_request_started_at`.
+- Unknown changes `requesting` or `pending` to `provider_unknown`.
+- Attach validates provider ID format, sets `created` only from `requesting`/`provider_unknown` when no provider ID exists, and treats a matching `created` or `paid` reference as idempotent.
+- Fail changes only a `requesting` row with no provider ID and no paid timestamp to `failed`.
+- Internal reconciliation changes stale `requesting` rows (older than two minutes) to `provider_unknown`, then returns only `provider_unknown`/`created` rows and minimal provider metadata.
+- These bodies are service-role-only by ACL in the proposal, but the shown bodies do not implement the newer canonical per-user/project lock hierarchy or account-deletion barrier. The reconciliation routine is a write as well as a read; it must be classified as a mutation.
+- The proposal contains multiple definitions/variants of the attachment/failure routines at different line positions. Treat the file as a historical proposal artifact, not a single canonical migration. Resolve duplicate bodies and reconcile against Testing001 before relying on a specific version.
+
+### Confirmed current migration source remains distinct
+
+`supabase/migrations/20261128115000_site_test_payment_paid_order_reconciliation.sql` is authoritative tracked migration source for the current Test Mode attachment helper and internal reconciliation context:
+- Attachment only changes `requesting`/`provider_unknown` to `created` when provider reference is absent or identical.
+- A `paid` row returns true only for an identical existing provider reference; it cannot be downgraded or have its reference replaced.
+- Internal reconciliation context is SECURITY DEFINER/STABLE with empty search_path and service_role-only EXECUTE.
+- The owner-scoped authenticated read context in `20261129140000_owner_scoped_test_payment_reconciliation.sql` is separate and read-only.
+
+Do not infer that the proposal's other Test Mode helper bodies are the currently installed live versions merely because the attach/context routines have later migration source.
+
+## Frontend and Edge direct-operation inventory
+
+### Browser workspace operations
+
+Inspected `src/site-studio/SiteStudioWorkspace.jsx`, the draft adapter/service, and the form submission module.
+
+Direct browser table operations found:
+- Read-only selects on `site_projects`, `site_drafts`, `site_enquiries`, and `site_form_submissions` for owner workspace, draft selection, inbox, and counts.
+- Direct `UPDATE site_projects SET name = ...` for owner rename, scoped by project ID and owner ID.
+- Direct `UPDATE site_form_submissions SET status = ...` for inbox status, scoped by submission ID and project ID. The authenticated column grant is intentionally status-only; the 23:00 migration adds the account-deletion write barrier to its RLS policy.
+- Draft creation and saving use `create_site_draft` / `save_site_draft` RPCs through `supabase-draft-adapter.js`; these are not direct browser DML.
+- Publishing/unpublishing use RPCs, not direct table DML.
+- The browser uploads images directly to Storage bucket `site-studio-assets` using `storage.from(...).upload(...)`. It then requests a signed URL when private delivery is enabled, otherwise uses the bucket's public URL.
+- No direct browser Storage delete call was found in the inspected workspace path.
+
+### Current Edge handlers
+
+The nine payment/asset Edge handlers inspected use RPCs for payment/provider state transitions. No direct `.insert()`, `.update()`, or `.delete()` against Supabase tables was found in those handler sources.
+
+`site-public-asset` uses service-role RPCs for delivery flag, entitlement and request/byte budget reservations; it performs service-role SELECTs on project/publication/version rows and Storage metadata/download reads. It does not directly write database rows or upload/delete Storage objects.
+
+This inventory is limited to the inspected Site Studio workspace and the nine named Edge handlers; it is not a repository-wide search of every component or function.
+
+## Relevant RLS and Storage policy evidence
+
+### Table grants and RPC boundary
+
+`supabase/migrations/20261111015013_site_studio_rpc_write_boundary.sql` revokes direct client DML on the core Site Studio tables and grants SELECT to the authenticated role; owner write workflows are routed through the public RPC wrappers. This migration is the baseline write-boundary contract.
+
+### Owner direct-write policies added later
+
+`supabase/migrations/20261113100000_site_studio_active_account_write_guards.sql` defines `private.is_active_account_for_write()` and owner policies:
+- `site_projects`: authenticated owner INSERT and UPDATE with active-account write check.
+- `site_drafts`: authenticated owner INSERT and UPDATE with active-account write check.
+- `site_versions`: authenticated owner INSERT with active-account write check.
+- `site_publications`: authenticated owner INSERT and UPDATE with active-account write check.
+- `site_enquiries`: owner SELECT only.
+- Storage upload: authenticated owner may INSERT into `site-studio-assets` under their own project folder, with active-account write check.
+- The original Storage delete policy was also owner/account-gated, but it is superseded by the later removal described below.
+
+These policies serialize writes against account-deletion preparation, but they are not schema-install readiness checks. Do not treat `is_active_account_for_write()` as a substitute for a separate Site Studio schema readiness predicate.
+
+### Inbox status write
+
+`supabase/migrations/20261129230000_site_form_submission_account_deletion_write_guard.sql` keeps the status-only UPDATE design and requires owner, owning project, and `is_active_account_for_write()` in both USING and WITH CHECK. It does not broaden the column grant.
+
+### Storage delete policy
+
+`supabase/migrations/20261129210000_site_studio_version_asset_delete_guard.sql` removes the authenticated browser delete policies for both public and private Site Studio assets. Account-deletion cleanup uses the privileged persisted cleanup manifest and service role. Do not reintroduce browser delete access as a convenience for editor cleanup.
+
+### Storage upload policy gap to include in readiness design
+
+The owner upload policy is guarded by account-active state and project ownership, but it has no separate schema-install readiness predicate. Because browser uploads are direct Storage API writes, an Edge-only readiness gate cannot close this boundary. The Storage policy (or a carefully designed database-backed policy predicate) must participate in the final readiness invariant while preserving the account-deletion serialization check.
+
+## Consolidated mutation boundary matrix
+
+| Path | Operation | Current mechanism | Schema-readiness finding |
+|---|---|---|---|
+| Create/save draft | Insert/update draft and project timestamps | Authenticated RPCs | RPC-side guard required |
+| Publish/unpublish | Version/publication/project state | Authenticated RPC wrappers/private functions | RPC-side guard required |
+| Rename project | Direct owner UPDATE | RLS + owner/account-active policy | Policy needs separate readiness guard |
+| Inbox status | Direct UPDATE(status) | Column grant + owner/project RLS + deletion barrier | Policy needs separate readiness guard |
+| Asset upload | Direct Storage INSERT | Storage RLS + owner/account-active policy | Storage policy needs readiness guard |
+| Asset browser delete | Removed | No authenticated delete policy | Keep removed |
+| Provider claim/fail/unknown/attach | Service-role RPC state transitions | Service-role-only helper ACLs | DB RPC guard and lock protocol required |
+| Payment finalization/webhook | Service-role RPC | Canonical finalizer/webhook ledger | Existing Test Mode/legacy gates are not schema readiness |
+| Public asset request/byte budgets | Service-role RPC reservation | Global/project budget locks | DB-side readiness/maintenance classification required |
+| Public asset delivery | Edge service-role SELECT + Storage reads | Edge gates and entitlement checks | Read-only path; don't misclassify as direct write |
+| Account deletion cleanup | Service-role Storage/object deletion + job lifecycle | Durable deletion manifest and deletion state machine | Must remain available during schema-not-ready recovery |
+| Expiry/prune jobs | Bounded system cleanup | Service-role/system RPC | Classify narrowly; do not block safety cleanup indiscriminately |
+
+## Next safe work
+
+1. Complete an exhaustive migration-source scan (all 106 files, not just the recent 15) and search bootstrap/validation artifacts for every provider helper. Identify duplicate/obsolete proposal variants and the actual applied migration or manual-install source.
+2. Reconcile each exact provider helper body and ACL with the previously inspected Testing001 catalog. Compare function definition hashes/text, owner, SECURITY DEFINER/search_path, EXECUTE ACL, and table DML grants. Do not query Primary.
+3. Trace every browser direct write and every Storage policy in the complete Site Studio UI tree, not just the main workspace file; classify upload, rename, status update, and any hidden mutation path.
+4. Design a separate schema-readiness predicate and exact placement in RPCs, direct-write RLS, Storage INSERT policy, and Edge entrypoints. Preserve account-deletion cleanup, webhook safety, and bounded expiry/maintenance exceptions.
+5. Add branch-only SQL contract tests for all direct-write and privileged RPC boundaries; then run disposable ordered PostgreSQL replay and two-session concurrency tests before requesting any Testing001 migration approval.
+6. No SQL/migration application, Auth/Storage/payment/provider operation, readiness-flag change, deployment, CI run, or merge without the separate explicit approvals already required.
