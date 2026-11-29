@@ -66,3 +66,35 @@ No source handler was changed by this audit. No readiness flag or secret was rea
 ## Next safe step
 
 Inventory every DB RPC and direct table/storage write reached by these handlers, then design a single readiness wrapper and exhaustive fail-closed tests. Implement only in source after confirming the intended recovery-path exemptions; request explicit approval before applying any migration to Testing001.
+
+
+## Database RPC and privileged access inventory
+
+The same source pass mapped the functions called by each entrypoint. These are the critical points where the future readiness check must be enforced or where an already-enforced database-level guard must be proven.
+
+### Test payment lane
+
+- Checkout: `create_site_test_payment_order` (user JWT); service-role follow-ups `claim_site_test_payment_provider_request`, `fail_site_test_payment_order`, `mark_site_test_payment_order_provider_unknown`, `attach_site_test_payment_provider_order`.
+- Browser verification: `get_site_test_payment_order_verification_context` (user JWT; exact source function name should be verified against the current full file during implementation), then `complete_site_test_payment_order` (service role).
+- Webhook: `complete_site_test_payment_from_webhook` (service role).
+- Reconciliation: `get_site_test_payment_order_reconciliation_context` (internal service role) or `get_my_site_test_payment_reconciliation_context` (user JWT); then `attach_site_test_payment_provider_order` and `complete_site_test_payment_order` (service role).
+
+### Legacy publishing payment lane
+
+- Checkout: `create_site_publishing_order` (user JWT); service-role follow-ups `claim_site_publishing_provider_request`, `fail_site_publishing_order`, `mark_site_publishing_order_provider_unknown`, `attach_site_publishing_provider_order`.
+- Browser verification: `get_site_publishing_order_verification_context` (user JWT; verify exact name against source before coding), then `complete_site_publishing_order` (service role).
+- Webhook: `complete_site_publishing_order_from_webhook` (service role).
+- Reconciliation: `get_site_publishing_order_reconciliation_context`, then `attach_site_publishing_provider_order` and `complete_site_publishing_order` (service role).
+
+### Public asset proxy
+
+- Feature/delivery gate: `site_public_asset_delivery_is_enabled`.
+- Preview entitlement: `site_project_has_preview_entitlement`.
+- Budget writes: `reserve_site_public_asset_request_budget` and `reserve_site_public_asset_bytes`.
+- Project/publication/version metadata is read through service-role table queries (`site_projects`, `site_publications`, `site_versions`); object metadata/download uses service-role Storage access in the private and legacy buckets.
+
+### Enforcement design consequence
+
+A single Edge-side preflight alone is insufficient: a direct caller with a valid JWT or service-role path could invoke a mutating SECURITY DEFINER RPC without passing through the Edge Function. The final invariant must therefore be enforced inside every relevant database write boundary (or through a common private guard called by those RPCs), with Edge preflight as defense in depth. For the service-role RPCs, do not assume RLS protects the mutation. Enumerate every direct writer and test its guard.
+
+Do not add a blanket readiness guard to account deletion, deletion-job resumption, or narrowly scoped repair functions needed to restore security. Classify those exemptions individually and require explicit tests.
