@@ -122,13 +122,13 @@ select set_config(
   true
 );
 select throws_ok(
-  $select public.review_event_publication('30000000-0000-4000-8000-000000000099'::uuid, 'approved', '')$,
+  $$select public.review_event_publication('30000000-0000-4000-8000-000000000099'::uuid, 'approved', '')$$,
   'P0002',
   'Event not found',
   'AAL1 owner passes event publication authorization'
 );
 select throws_ok(
-  $select public.review_organizer_application('30000000-0000-4000-8000-000000000099'::uuid, 'rejected', '', '')$,
+  $$select public.review_organizer_application('30000000-0000-4000-8000-000000000099'::uuid, 'rejected', '', '')$$,
   'P0002',
   'Application not found',
   'AAL1 owner passes organiser application authorization'
@@ -158,13 +158,13 @@ select is(
   'platform owner with AAL2 is authorized for sensitive review'
 );
 select throws_ok(
-  $select public.review_event_publication('30000000-0000-4000-8000-000000000099'::uuid, 'approved', '')$,
+  $$select public.review_event_publication('30000000-0000-4000-8000-000000000099'::uuid, 'approved', '')$$,
   'P0002',
   'Event not found',
   'AAL2 owner passes event publication authorization'
 );
 select throws_ok(
-  $select public.review_organizer_application('30000000-0000-4000-8000-000000000099'::uuid, 'rejected', '', '')$,
+  $$select public.review_organizer_application('30000000-0000-4000-8000-000000000099'::uuid, 'rejected', '', '')$$,
   'P0002',
   'Application not found',
   'AAL2 owner passes organiser application authorization'
@@ -177,13 +177,13 @@ select set_config(
   true
 );
 select throws_ok(
-  $$select public.review_event_publication('30000000-0000-4000-8000-000000000099'::uuid, 'approved', '')$$,
+  $$$select public.review_event_publication('30000000-0000-4000-8000-000000000099'::uuid, 'approved', '')$$$,
   '42501',
   'Owner access required',
   'suspended platform owner cannot review event publication'
 );
 select throws_ok(
-  $$select public.review_organizer_application('30000000-0000-4000-8000-000000000099'::uuid, 'rejected', '', '')$$,
+  $$$select public.review_organizer_application('30000000-0000-4000-8000-000000000099'::uuid, 'rejected', '', '')$$$,
   '42501',
   'Owner access required',
   'suspended platform owner cannot review organiser applications'

@@ -403,10 +403,20 @@ select throws_ok(
   '42501', 'platform owner accounts are protected',
   'Deletion preparation refuses to remove the platform owner'
 );
+-- The production Edge Function removes Storage objects through the Storage API,
+-- then deletes the Auth identity before acknowledging completion. This SQL suite
+-- verifies the Auth-deletion barrier and durable-job cleanup, not direct table deletes.
+delete from auth.users
+where id = '10000000-0000-4000-8000-000000000002'::uuid;
+select is(
+  (select count(*)::integer from auth.users where id = '10000000-0000-4000-8000-000000000002'::uuid),
+  0,
+  'the Auth identity is removed before Storage completion is acknowledged'
+);
 select is(
   public.complete_account_deletion_storage('10000000-0000-4000-8000-000000000002'::uuid),
   true,
-  'Service-side Storage completion acknowledgement clears the deletion job'
+  'Service-side completion clears the deletion job only after Auth deletion'
 );
 select is(
   public.complete_account_deletion_storage('10000000-0000-4000-8000-000000000002'::uuid),

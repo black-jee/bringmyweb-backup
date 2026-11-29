@@ -11,8 +11,8 @@ select ok(
 );
 select is(
   (select public_enforcement_enabled from private.site_billing_enforcement_settings where singleton = true),
-  false,
-  'public enforcement defaults OFF'
+  true,
+  'public enforcement is enabled by the final activation migration'
 );
 select ok(not has_table_privilege('anon', 'private.site_billing_enforcement_settings', 'SELECT'), 'anon cannot inspect rollout settings');
 select ok(not has_table_privilege('authenticated', 'private.site_billing_enforcement_settings', 'SELECT'), 'authenticated cannot inspect rollout settings');

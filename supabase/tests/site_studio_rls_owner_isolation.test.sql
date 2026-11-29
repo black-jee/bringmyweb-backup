@@ -95,13 +95,14 @@ select is(
   1::bigint,
   'owner two sees only owner two draft'
 );
+with changed as (
+  update public.site_projects
+     set name = 'Cross-owner tamper'
+   where id = 'f1f4b3c0-8d11-4e32-9b1e-000000000011'
+   returning 1
+)
 select is(
-  (with changed as (
-    update public.site_projects
-       set name = 'Cross-owner tamper'
-     where id = 'f1f4b3c0-8d11-4e32-9b1e-000000000011'
-     returning 1
-   ) select count(*) from changed),
+  (select count(*) from changed),
   0::bigint,
   'owner two cannot update owner one project through RLS'
 );

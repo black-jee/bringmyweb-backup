@@ -130,11 +130,9 @@ select is(
   'both Storage manifests are durably stored before Auth deletion'
 );
 
--- Simulate the trusted Edge Function confirming Storage removal before Auth deletion.
-delete from storage.objects
-where bucket_id in ('site-studio-assets','site-studio-assets-private')
-  and name like 'b8e7c9c3-5a0c-4e83-b5e0-4e8c2d0f72b2/%';
-
+-- Storage objects are removed by the trusted Edge Function through the Storage API.
+-- This SQL contract test deliberately does not DELETE storage.objects directly;
+-- the separate Storage API integration test covers object removal before Auth deletion.
 delete from auth.users where id='a7f6b8b2-4f9b-4d72-a4df-3d7b1c9e61a1';
 
 select ok(not exists(

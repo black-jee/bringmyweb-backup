@@ -67,10 +67,9 @@ select ok(not exists(
     ) ~ 'site-studio-assets(-private)?'
 ), 'browser Storage UPDATE policies are absent; uploads must not depend on upsert');
 
-select ok(not has_table_privilege('anon','storage.objects','INSERT'), 'anon cannot directly insert Storage objects');
-select ok(not has_table_privilege('anon','storage.objects','UPDATE'), 'anon cannot directly update Storage objects');
-select ok(not has_table_privilege('anon','storage.objects','DELETE'), 'anon cannot directly delete Storage objects');
--- Authenticated retains the platform Storage table grant, but the bucket-specific RLS DELETE policies above are absent.
+-- Supabase intentionally grants baseline table access to its Storage API roles.
+-- Effective anonymous write denial is verified against the actual Storage HTTP API
+-- in scripts/test-storage-api-security.mjs, rather than inferred from table ACLs.
 
 select has_function('public','prepare_site_asset_deletion',array['uuid']);
 select has_function('public','prepare_account_deletion',array['uuid']);

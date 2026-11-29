@@ -31,6 +31,7 @@ const pathPrivateB = projectB + "/private.webp";
 const pathCrossOwner = projectB + "/a-cross-owner.webp";
 const pathBadMime = projectA + "/not-an-image.txt";
 const pathOversize = projectA + "/oversize.webp";
+const pathAnonymous = projectA + "/anonymous.webp";
 const image = Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA==", "base64");
 
 async function request(path, options = {}) {
@@ -124,6 +125,19 @@ try {
     if (!result.response.ok) throw new Error(item[3] + " failed (" + result.response.status + "): " + result.text);
   }
 
+  const anonymousUpload = await upload("site-studio-assets", pathAnonymous, anonKey);
+  if (anonymousUpload.response.ok) throw new Error("Anonymous caller uploaded into the public Site Studio bucket.");
+
+  const anonymousUpdate = await request(objectPath("site-studio-assets", pathPublicA), {
+    method: "PUT", token: anonKey, body: image, contentType: "image/webp",
+  });
+  if (anonymousUpdate.response.ok) throw new Error("Anonymous caller updated an existing public Site Studio object.");
+
+  const anonymousDelete = await request("/storage/v1/object/site-studio-assets", {
+    method: "DELETE", key: anonKey, token: anonKey, jsonBody: { prefixes: [pathPublicA] },
+  });
+  if (anonymousDelete.response.ok) throw new Error("Anonymous caller deleted a public Site Studio object.");
+
   const duplicateUpload = await upload("site-studio-assets-private", pathPrivateA, tokenA);
   if (duplicateUpload.response.ok) throw new Error("Storage unexpectedly overwrote an existing version-managed object.");
 
@@ -178,7 +192,7 @@ try {
   await removeObject("site-studio-assets-private", pathPrivateB);
   await deleteAuthUser(userB);
   completed = true;
-  console.log("Storage API checks passed: owner upload, no-overwrite, MIME/size rejection, cross-owner upload/read denial, private anonymous-read denial, public read and browser-delete denial.");
+  console.log("Storage API checks passed: owner upload, anonymous upload/update/delete denial, no-overwrite, MIME/size rejection, cross-owner upload/read denial, private anonymous-read denial, public read and browser-delete denial.");
   console.log("Account-deletion recovery passed through actual Storage API deletes, Auth deletion, persisted-manifest resume and completion-barrier cleanup.");
 } finally {
   if (!completed) {
@@ -188,6 +202,7 @@ try {
     await removeObject("site-studio-assets-private", pathCrossOwner).catch(() => {});
     await removeObject("site-studio-assets-private", pathBadMime).catch(() => {});
     await removeObject("site-studio-assets-private", pathOversize).catch(() => {});
+    await removeObject("site-studio-assets", pathAnonymous).catch(() => {});
     if (userA.id || userB.id) {
       const ids = [userA.id, userB.id].filter(Boolean).map((id) => "'" + id + "'").join(",");
       if (ids) {

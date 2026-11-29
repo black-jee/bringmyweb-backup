@@ -3,7 +3,7 @@
 -- Run against the disposable local Supabase stack after the canonical migrations.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(42);
+select plan(43);
 
 select ok(to_regclass('public.site_package_releases') is not null,'Site Studio package release registry exists');
 select ok(to_regclass('public.site_projects') is not null,'Site Studio project table exists');
@@ -90,16 +90,19 @@ select ok(exists (
   where id='site-studio-assets' and public=true and file_size_limit=5242880
     and allowed_mime_types @> array['image/jpeg','image/png','image/webp','image/avif']::text[]
 ), 'Site Studio image bucket is public-read with a 5 MB allow-listed image policy');
-select ok((
-  select count(*)=2
-    and bool_and(coalesce(qual,'') || coalesce(with_check,'') ilike '%split_part(objects.name%')
-  from pg_policies
+select ok(exists (
+  select 1 from pg_policies
   where schemaname='storage' and tablename='objects'
-    and policyname in (
-      'site studio owners upload assets for their own sites',
-      'site studio owners delete assets for their own sites'
-    )
-), 'asset upload and delete policies scope paths to the owning Site Studio project');
+    and policyname='site studio owners upload assets for their own sites'
+    and cmd='INSERT'
+    and position('split_part(objects.name' in coalesce(with_check,''))>0
+), 'asset upload policy scopes paths to the owning Site Studio project');
+select ok(not exists (
+  select 1 from pg_policies
+  where schemaname='storage' and tablename='objects'
+    and policyname='site studio owners delete assets for their own sites'
+    and cmd='DELETE'
+), 'browser deletion is denied; managed assets are removed through the trusted Storage API');
 
 select ok(not has_table_privilege('anon','private.site_enquiry_rate_limits','select')
   and not has_table_privilege('authenticated','private.site_enquiry_rate_limits','select')
