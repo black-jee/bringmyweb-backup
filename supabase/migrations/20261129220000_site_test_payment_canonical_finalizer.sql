@@ -184,7 +184,6 @@ declare
   v_publication public.site_publications%rowtype;
   v_project public.site_projects%rowtype;
   v_has_publication boolean;
-  v_locked boolean;
   v_should_expire boolean;
   v_paused integer := 0;
 begin
