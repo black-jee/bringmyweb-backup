@@ -5,7 +5,6 @@ Deno.test("the production expiry worker pauses a trial and preserves its exact p
   const db = new PGlite() as any;
   try {
     await db.exec(`
-      create schema public;
       create table public.site_projects(
         id uuid primary key,
         owner_user_id uuid not null,
