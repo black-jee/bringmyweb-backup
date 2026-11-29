@@ -8,9 +8,13 @@ psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "select 1" >/dev/null
 work_dir="$(mktemp -d)"
 holder_pid=""
 write_pid=""
+user_id=""
 cleanup() {
   [[ -n "$holder_pid" ]] && kill "$holder_pid" 2>/dev/null || true
   [[ -n "$write_pid" ]] && kill "$write_pid" 2>/dev/null || true
+  if [[ -n "$user_id" ]]; then
+    psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 -c "delete from private.account_deletion_jobs where user_id = '$user_id'; delete from auth.users where id = '$user_id';" >/dev/null 2>&1 || true
+  fi
   rm -rf "$work_dir"
 }
 trap cleanup EXIT
@@ -138,7 +142,7 @@ fi
 active_after_delete_barrier="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 <<SQL
 begin;
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"$user_id","role":"authenticated"}', true);
+set local request.jwt.claims = '{"sub":"$user_id","role":"authenticated"}';
 select private.is_active_account_for_write();
 rollback;
 SQL
