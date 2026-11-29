@@ -1331,3 +1331,22 @@ Commits:
 - Contract test: `b0be8791a70f8d81f4a844d593389096cd26684a`
 
 Verification limits: source and test files were updated, but tests were not executed and CI was not triggered. No Razorpay provider request, payment/order creation, database or environment change, secret access, or deployment occurred. PR #2 remains draft/open/unmerged.
+## 58. Plan-entry loading race and failed-order classification (2026-11-29)
+
+Reviewed the checkout lifecycle from browser callbacks through the order RPC and latest renewal-aware migration. Findings:
+- A browser `payment.failed` callback and modal dismissal do not themselves cancel or close the Razorpay order. The frontend only refreshes the owner-scoped history; it does not mark the order failed from browser callback data.
+- The database order-reuse RPC returns an existing `pending`/`created` order for the same plan and blocks `requesting`/`provider_unknown`. A plan change is blocked while an unresolved order exists. The provider `attempted` state is treated as uncertain during reconciliation rather than as proof of non-payment.
+- The latest renewal-aware `create_site_test_payment_order` implementation allows a new order after an expired/renewable paid entitlement only after matching the previous paid order against the billing references and checking the entitlement-renewable predicate. It still reuses unresolved `pending`, `requesting`, `provider_unknown`, or `created` rows.
+- The UI lists `pending`, `requesting`, `provider_unknown`, `created`, and `paid` as recovery states; `failed` is excluded. In the inspected Edge Function, the `failed` transition is used for a definite provider 4xx rejection during order creation, not for a customer-side `payment.failed` callback. This distinction is important: only a definite provider order-creation rejection is terminal in this lane.
+
+A final UI timing race was found: React effects run after the plan screen renders, so a quick tap on first entry or browser Back could occur before the history-refresh effect sets `testPaymentLoading=true`. The database remains the final duplicate-order guard, but the UI should not briefly offer a checkout while history is unknown.
+
+Implemented:
+- `testPaymentLoading` now initializes true, so direct route restoration cannot briefly enable checkout before the first history read.
+- Navigation into plan selection or transaction history marks history as loading before changing screens, including browser Back/Forward and the transaction screen's Back to plans control.
+- `startPaidCheckout` independently refuses to start while history is loading or its latest read failed. The existing-order resume path remains usable after a successful history read.
+- Added regression contract coverage for the initial loading state, navigation transitions, and the checkout-start guard.
+
+Commit: `78348fa008fefdf27a1399bafc770271ef7b450c` (UI); `9c8217bbcdfc9af8e1a19f4929268b92883c4e8b` (tests).
+
+Verification limits: no test execution or CI was started. This is source-level inspection of repository migrations and Edge Function code, not confirmation that the latest migration is applied to Testing001 or that the deployed Edge Functions match the branch. No live database, payment, secret, provider, or deployment action occurred.
