@@ -566,3 +566,23 @@ as well as the finalizer lock/re-read contract.
 
 A true multi-session concurrency test and runtime execution remain outstanding.
 The change has not been applied to Testing001 or Production.
+
+
+### 30. Checkout/finalizer serialization
+
+A wider lock-order audit found that checkout creation previously locked the project
+before locking/reusing an open payment-order row, while finalization locked the
+payment order before the project. Concurrent checkout and finalization could
+therefore form an order/project wait cycle.
+
+The canonical migration now makes both RPCs acquire the same transaction-scoped,
+project-keyed advisory lock before their row locks. Checkout takes it before
+project and payment-order row locks; finalization probes the order's project
+association without locking, acquires the same advisory lock, then locks and
+revalidates the order row before continuing with billing → publication → project.
+This serializes the competing flows while leaving the expiry worker's billing
+→ publication → project order intact.
+
+The PGlite harness asserts the advisory-lock-before-row-lock source contract.
+This is still static validation: no test execution, multi-session concurrency
+test, or live migration application has occurred.
