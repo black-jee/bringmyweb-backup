@@ -56,7 +56,7 @@ For each source object, the script:
 4. uploads to the identical path with upsert=false;
 5. downloads the destination and verifies its size, type, signature and SHA-256.
 
-A mode-0600 manifest is persisted after each newly created object, before post-upload verification, so an interrupted run leaves a recovery record. Existing private objects are accepted only if their SHA-256 matches the source. The script never deletes a legacy source object.
+A mode-0600 manifest is persisted before each upload attempt with an `upload-pending` status, then updated after upload success and after verification. If interrupted during upload, the unresolved entry is retained for manual reconciliation and is not eligible for automatic rollback. Upload errors are recorded as `upload-error`. Existing private objects are accepted only if their SHA-256 matches the source. The script never deletes a legacy source object.
 
 ### 3. Roll back only copies made by the recorded run
 
