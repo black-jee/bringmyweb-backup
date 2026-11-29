@@ -54,7 +54,12 @@ begin
     raise exception 'test_payment_order_not_found' using errcode='P0002';
   end if;
   if v_order.amount_minor is distinct from p_amount_minor
-     or v_order.currency is distinct from p_currency then
+     or v_order.currency is distinct from p_currency
+     or not (
+       (v_order.plan_id='publish_1_month' and v_order.amount_minor=30000 and v_order.duration_days=30)
+       or (v_order.plan_id='publish_3_months' and v_order.amount_minor=70000 and v_order.duration_days=90)
+       or (v_order.plan_id='publish_6_months' and v_order.amount_minor=120000 and v_order.duration_days=180)
+     ) then
     raise exception 'test_payment_amount_or_reference_collision' using errcode='23514';
   end if;
 
@@ -66,7 +71,7 @@ begin
     end if;
     v_paid_retry:=true;
     v_now:=v_order.paid_at;
-  elsif v_order.status='created' then
+  elsif v_order.status='created' and v_order.verification_status='pending' then
     -- One transaction-stable anchor is persisted with all entitlement writes.
     v_now:=coalesce(v_order.paid_at,v_order.checkout_verified_at,transaction_timestamp());
   else
@@ -132,6 +137,12 @@ begin
        and v_billing.razorpay_order_id=v_order.provider_order_id
        and v_billing.razorpay_payment_id=p_provider_payment_id
        and v_billing.razorpay_subscription_id is null
+       and v_billing.razorpay_plan_id is null
+       and v_billing.razorpay_subscription_status is null
+       and v_billing.grace_ends_at is null
+       and v_billing.cancel_at_period_end is false
+       and v_billing.cancellation_requested_at is null
+       and v_billing.cancelled_at is null
        and v_billing.billing_period_start=v_now
        and v_billing.billing_period_end=v_period_end
        and v_billing.billing_period_end>transaction_timestamp()
@@ -175,6 +186,7 @@ begin
        and v_billing.billing_period_end is null
        and v_billing.grace_ends_at is null
        and v_billing.last_payment_at is null
+       and v_billing.cancel_at_period_end is false
        and v_billing.cancellation_requested_at is null
        and v_billing.cancelled_at is null then
       if not v_has_publication then
