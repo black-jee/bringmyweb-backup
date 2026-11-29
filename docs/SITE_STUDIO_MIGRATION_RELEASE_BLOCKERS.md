@@ -547,3 +547,22 @@ for concurrent first-purchase orders.
 
 This assertion is a static source contract, not a substitute for a real
 multi-session concurrency test. No test was executed in this change.
+
+
+### 29. Deterministic expiry/finalizer row-lock order
+
+A deeper review found that the existing expiry worker used sibling
+data-modifying CTEs to update publication and project rows. PostgreSQL does
+not guarantee an execution order between sibling data-modifying CTEs, so the
+earlier comment claiming a guaranteed billing → publication → project lock
+order was too strong.
+
+The canonical migration now replaces the expiry worker with sequential
+PL/pgSQL updates: lock/select eligible billing rows with SKIP LOCKED, update
+billing, then publication, then project. The finalizer takes locks in the same
+order. This removes the known publication/project ordering ambiguity at the
+source level. The test harness now asserts the sequential expiry update order
+as well as the finalizer lock/re-read contract.
+
+A true multi-session concurrency test and runtime execution remain outstanding.
+The change has not been applied to Testing001 or Production.
