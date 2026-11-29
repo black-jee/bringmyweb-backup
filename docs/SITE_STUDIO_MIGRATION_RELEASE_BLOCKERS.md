@@ -817,3 +817,81 @@ This is read-only inspection of Testing001 function definitions, grants, and
 triggers. No database or source behavior was changed in this audit step; no
 migration, CI, runtime test, deployment, payment, Auth, or Storage operation
 was performed.
+
+
+### 37. Billing-agreement writer boundary and deployed Edge caller check
+
+A read-only check of the active Testing001 Edge Function inventory and the
+deployed `billing-subscription-preflight` source clarifies the
+`record_site_billing_agreement` concern from section 36.
+
+**Deployed preflight is explicitly read-only and fail-closed**
+- Active Edge Function `billing-subscription-preflight` is deployed with
+  JWT verification enabled. It validates the bearer token with Supabase Auth,
+  obtains the authenticated user ID from the verified user, and checks
+  account activity and project ownership before reading billing state.
+- It does not call `record_site_billing_agreement`, does not write an
+  agreement row, and does not start a Razorpay customer/subscription/payment.
+  Its response always includes blockers for terms-document review, tax
+  approval, adult representative verification, and agreement recording not
+  implemented. It returns `canStartCheckout: false`.
+- The active Testing001 Edge Function inventory contains the legacy
+  publishing-order, payment-verification, webhook, and reconciliation
+  endpoints, but no separately named billing-agreement recording endpoint.
+  The inspected preflight is therefore not a caller for the agreement RPC.
+  This is an inventory/source check, not proof that no external trusted
+  operator could invoke a service-role RPC.
+
+**Agreement RPC is a latent privileged mutation**
+- `public.record_site_billing_agreement` is SECURITY DEFINER and has
+  EXECUTE only for `service_role` and `postgres` in the inspected
+  Testing001 grants. It accepts project ID and owner ID as parameters,
+  verifies that they match the project row, locks the billing row, checks
+  eligible status and tax treatment, and writes an immutable agreement row.
+- The function itself does not derive the owner from `auth.uid()`, does
+  not call `private.is_active_account_for_write()`, does not check
+  `private.account_deletion_jobs`, and does not acquire the per-user or
+  project advisory locks. This is currently fail-closed from ordinary
+  authenticated browser callers because they lack EXECUTE, and the deployed
+  preflight does not call it. It remains unsafe as a general service-role
+  integration contract until a trusted caller is implemented with verified
+  user identity, owner/project derivation, deletion-barrier participation,
+  and consistent lock ordering.
+- Do not implement agreement recording by merely forwarding client-supplied
+  `p_owner_user_id` and `p_project_id` through a service-role endpoint.
+  The endpoint must authenticate the user, derive the owner from the verified
+  JWT, verify project ownership, and have the database function independently
+  enforce the owner/deletion/lock contract.
+
+**Public editor wrappers and service-role grants**
+- Testing001 grants EXECUTE on the public `create_site_draft`,
+  `save_site_draft`, `publish_site_version`, and `unpublish_site`
+  wrappers to `authenticated`, `service_role`, and `postgres`.
+  Their SQL wrappers are SECURITY INVOKER and delegate to private
+  SECURITY DEFINER functions that derive `auth.uid()` and call the
+  per-user active-account guard. A service-role JWT has no end-user
+  `auth.uid()`; these editor functions therefore fail closed when invoked
+  as service_role without an end-user JWT context. This is materially
+  different from the agreement RPC, which trusts explicit owner parameters.
+- Private `claim_site_account_trial` is executable by `postgres` only in
+  the inspected grants; the first-publication trigger invokes it internally
+  after the authenticated publish wrapper has acquired the user guard.
+
+**Required follow-up**
+1. Keep billing checkout and agreement recording disabled until the reviewed
+   agreement document, tax treatment, representative verification, and
+   database writer contract are implemented and tested.
+2. Before enabling agreement recording, add an authenticated owner-scoped
+   wrapper or a narrowly scoped service-only endpoint with verified identity,
+   account-deletion barrier, project lock, and audit provenance.
+3. Consider revoking service_role EXECUTE from editor wrappers if no trusted
+   backend use case requires it; their current internal `auth.uid()` checks
+   make service-role-only calls fail closed, but least privilege is preferable.
+4. Add tests proving that ordinary authenticated users cannot call the
+   agreement writer directly, a mismatched owner is rejected, deletion-pending
+   accounts cannot accept an agreement, and duplicate acceptance is
+   idempotent.
+
+No agreement was recorded and no billing, account, payment, or database state
+was changed. No Edge Function was deployed, no SQL was applied, no CI or
+runtime test was run, and no checkout or payment was initiated.
