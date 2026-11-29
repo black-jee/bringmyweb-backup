@@ -997,3 +997,18 @@ Live catalog checks confirm `public.business_enquiries` and `private.business_en
 The catalog evidence narrows the work but does not close source provenance. Do not synthesize original migration SQL from the final schema. For Test Mode, first recover the base table/event/guard migration bodies and then replay subsequent changes in actual chronological dependency order. Keep the normal one-time publishing lane and Test Mode lane as separate test fixtures or explicitly modeled subsystems.
 
 No DDL/DML was executed. No user/payment rows were read for this check. No live schema, data, secrets, or deployment was changed.
+
+
+## 42. Business enquiry and legacy order catalog mapping (2026-11-29)
+
+Additional read-only catalog inspection narrows the remaining unmatched migration families:
+
+- `public.business_enquiries` has an event/organizer FK, validated name/message/status, email and phone checks, owner-inbox and event-owner-FK indexes, plus authenticated owner SELECT and status-UPDATE policies.
+- `private.business_enquiry_rate_limits` exists with an IP-hash check and composite primary key on IP hash/window start.
+- The live business enquiry schema therefore reflects the migration family (including the later email-or-phone and rate-limit work), but exact original SQL bodies for the unmatched historical versions are still not proven.
+- `private.site_publishing_orders` has owner/project FKs, plan/amount/currency/duration/status/provider-reference constraints, unique provider order/payment IDs and receipt, plus intent, one-active-per-project, owner and pending indexes. This is the legacy one-time order lane, distinct from `private.site_test_payment_orders`.
+- `private.site_test_payment_orders` has a separate one-open-intent partial unique index, owner index, owner/project/client-request unique index, and unique provider order/payment IDs and receipt.
+
+These live objects are enough to define catalog-level assertions for a future isolated integration suite. They are not enough to reproduce the exact migration source text. The missing business-enquiry and one-time-order migration bodies must still be recovered or explicitly reconstructed from deployed definitions with a provenance label.
+
+No DDL/DML was executed. No customer/enquiry contents or payment rows were read. No live schema/data changes, secrets access, payment creation, deployment, or CI rerun.
