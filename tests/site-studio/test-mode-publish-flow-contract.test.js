@@ -168,6 +168,24 @@ test("checkout dismissal releases the UI without activating a plan", () => {
   assert.match(workspace, /payment\.failed[\s\S]*?setCheckoutBusy\(false\)[\s\S]*?Your existing website access is unchanged/);
 });
 
+test("paid checkout shows publication success only after durable server publication confirmation", () => {
+  const start = workspace.indexOf("handler: async (payment) =>");
+  const end = workspace.indexOf('checkout.on("payment.failed"', start);
+  const handler = workspace.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(verifier, /complete_site_test_payment_order/);
+  assert.match(verifier, /published: true/);
+  assert.match(verifier, /typeof result\.project_id !== "string"[\s\S]*?typeof result\.slug !== "string"[\s\S]*?typeof result\.published_at !== "string"/);
+  assert.match(handler, /verificationError \|\| verification\?\.ok !== true \|\| verification\?\.published !== true/);
+  assert.match(handler, /reconciled\?\.payment === "verified"[\s\S]*?reconciled\?\.published === true/);
+  assert.match(handler, /confirmed\?\.published !== true \|\| typeof confirmed\?\.slug !== "string"/);
+  assert.match(handler, /setScreen\("sites"\)/);
+  assert.match(handler, /Payment verified successfully\. Your website is now published/);
+  const success = handler.indexOf("Payment verified successfully. Your website is now published");
+  const guard = handler.lastIndexOf('if (confirmed?.published !== true || typeof confirmed?.slug !== "string")');
+  assert.ok(guard >= 0 && success > guard, "success notice must remain after the publication guard");
+});
+
 test("captured checkout automatically retries provider-backed reconciliation before showing success", () => {
   assert.match(workspace, /verify-site-test-payment/);
   assert.match(workspace, /reconcile-site-test-payment-order/);
