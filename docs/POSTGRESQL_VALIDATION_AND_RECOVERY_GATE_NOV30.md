@@ -36,6 +36,39 @@ The first real disposable replay exposed a timestamp reconstruction error:
 
 This restores the historically evidenced order so the trial-claim table exists before the release-gate function references its row type. The strict clean replay still needs to be run again to discover any subsequent ordering defects.
 
+## Testing001 migration-ledger reconciliation warning
+
+A read-only check of Testing001 confirms 110 applied, unique migration versions (first `20261104172455`, last `20261128205310`), while this branch contains 113 executable migration files. Comparing migration names—not just timestamps—shows 10 names present in Testing001 but absent from this repository, and 13 names present in this repository but absent from Testing001's ledger. Some names are likely superseded/renamed, but they have not been declared equivalent yet.
+
+Testing001-only names:
+- `isolated_testing_profile_demo`
+- `business_starter_enquiries_and_provisioning`
+- `harden_business_starter_provisioning_validation`
+- `index_business_enquiries_event_owner_fk`
+- `correct_business_enquiry_email_validation`
+- `isolate_business_enquiry_rate_limits`
+- `allow_business_enquiry_email_or_phone`
+- `register_dimw_universal_business_template_release`
+- `site_studio_unified_forms_privacy_acl`
+- `site_public_asset_proxy_budget`
+
+Repository-only names:
+- `add_platform_finance_fk_indexes`
+- `site_studio_universal_forms_privacy_acl`
+- `site_test_payment_active_account_guard`
+- `site_studio_account_deletion_private_assets`
+- `site_studio_version_asset_delete_guard`
+- `site_test_payment_canonical_finalizer`
+- `site_form_submission_account_deletion_write_guard`
+- `site_studio_owner_scoped_project_rename`
+- `harden_account_deletion_completion_barrier`
+- `split_test_payment_webhook_evidence_and_fulfillment`
+- `serialize_site_trial_claim_with_account_deletion`
+- `preserve_site_payment_history_on_account_deletion`
+- `split_site_publishing_payment_evidence_and_fulfillment`
+
+This is a migration-history divergence, not permission to push anything. Do not infer that similarly named migrations are byte-equivalent, do not apply the 13 repository-only migrations automatically, and do not rewrite Testing001 history. The local 113-file replay validates the current repository chain; separate historical parity review is still required before applying approved forward migrations to Testing001.
+
 ## SQL and RLS test additions
 
 - `supabase/tests/site_studio_acl_matrix.test.sql`: direct table privileges and EXECUTE grants for anon, authenticated and service_role across private payment, webhook, deletion and abuse-budget data.
