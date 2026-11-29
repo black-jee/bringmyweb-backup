@@ -732,7 +732,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       await loadTestPaymentTransactions();
       await loadSites();
     } catch (reason) {
-      setTestPaymentError(reason?.message || "Payment reconciliation could not be completed. The existing order is preserved; do not create another payment.");
+      const detail = typeof reason?.message === "string" && /manual review|conflicting payment records/i.test(reason.message)
+        ? reason.message
+        : "Payment reconciliation could not be completed. The existing order is preserved; do not pay again. Retry reconciliation later.";
+      setTestPaymentError(detail);
     } finally {
       setReconcilingTransactionId("");
     }
