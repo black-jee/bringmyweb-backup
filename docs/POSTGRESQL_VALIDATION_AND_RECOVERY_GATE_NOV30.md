@@ -25,6 +25,17 @@ The single manual validation job installs dependencies once, then runs the dispo
 
 The PostgreSQL stage uses no Supabase access token, remote project ref, DB password, or production secret. Its database URL is the local CLI URL only.
 
+## Historical ordering defect found and corrected in the repository
+
+The first real disposable replay exposed a timestamp reconstruction error:
+
+- The repository had the exact trial-claim migration body under `20261129100000_site_studio_account_trial_claim.sql`.
+- Testing001's read-only migration ledger records that same migration as `20261128190550_site_studio_account_trial_claim`, which correctly precedes `20261128192208_site_studio_publish_activation_release_gate`.
+- The stored SQL statements from Testing001 were compared with the repository file; the bodies matched exactly (12,752 characters).
+- The repository file was therefore renamed to `20261128190550_site_studio_account_trial_claim.sql`. No SQL statement was edited, and no remote migration was applied.
+
+This restores the historically evidenced order so the trial-claim table exists before the release-gate function references its row type. The strict clean replay still needs to be run again to discover any subsequent ordering defects.
+
 ## SQL and RLS test additions
 
 - `supabase/tests/site_studio_acl_matrix.test.sql`: direct table privileges and EXECUTE grants for anon, authenticated and service_role across private payment, webhook, deletion and abuse-budget data.
