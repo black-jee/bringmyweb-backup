@@ -1731,3 +1731,20 @@ Verification status:
 - No live Testing001/Production migration, Edge Function, Storage, Auth, readiness-flag or deployment change was made.
 
 Next: run the focused SQL-runtime suite in the approved temporary Render environment after explicit deployment approval; if it passes, continue with the full static build and route smoke checks. Migration history, live Edge Function parity and Storage blockers in Section 72 remain unresolved and still prevent activation.
+
+
+## Section 74 — Public asset proxy byte-budget contract (30 Nov 2026)
+
+Read-only source audit found a concrete mismatch: `site-public-asset/index.ts` enforced a 3 MiB per-object limit but reserved 5 MiB from `reserve_site_public_asset_bytes`. The canonical 3 MiB SQL budget rejects a reservation above 3 MiB, so valid assets could fail closed at delivery.
+
+Source-only repair on `fix/razorpay-testing001-preview-cors`:
+- Added shared `MAX_SITE_PUBLIC_ASSET_BYTES` (3 MiB) and `MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES` (= object maximum).
+- Updated the Edge Function to use shared constants for metadata checks, download checks and byte reservation; clarified 3 MiB comments.
+- Added a Deno assertion that reservation maximum equals the private Storage bucket maximum.
+- Added the finding and verification boundary to `docs/SITE_STUDIO_MIGRATION_VERSION_COLLISION_AUDIT_NOV30.md`.
+
+Commits: `56cacabd` (shared constants), `daff9b47` (proxy), `8aa47505` (test), `355e695f` (audit doc).
+
+Verification: exact files fetched back from GitHub and inspected. Deno test not executed; no CI result claimed. No SQL applied, no Storage policy/bucket changed, no Edge Function deployed, and no Render/Vercel deployment triggered. The existing Testing001 active Edge Function still requires the reviewed release sequence before this source correction can affect runtime.
+
+PR #2 must remain draft/open/unmerged. Next: inspect all upload writers and run the focused Deno test plus disposable PostgreSQL replay before any Testing001 change.
