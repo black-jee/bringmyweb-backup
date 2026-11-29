@@ -328,7 +328,7 @@ Deno.serve(async (req: Request) => {
   const paymentEvidenceHash = Array.from(new Uint8Array(paymentEvidenceDigest))
     .map((byte) => byte.toString(16).padStart(2, "0"))
     .join("");
-  const reconciliationEventId = `reconcile_${payment.paymentId}`;
+  const reconciliationEventId = `r_${payment.paymentId}`;
   const { data: evidenceRows, error: evidenceError } = await admin.rpc(
     "record_site_test_payment_webhook_evidence",
     {
