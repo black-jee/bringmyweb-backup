@@ -42,6 +42,10 @@ const webhook = await readFile(
   new URL("../../supabase/functions/razorpay-test-order-webhook/index.ts", import.meta.url),
   "utf8",
 );
+const webhookCore = await readFile(
+  new URL("../../supabase/functions/_shared/razorpay-webhook-core.js", import.meta.url),
+  "utf8",
+);
 const reconciliation = await readFile(
   new URL("../../supabase/functions/reconcile-site-test-payment-order/index.ts", import.meta.url),
   "utf8",
@@ -279,4 +283,20 @@ test("plan entry starts in an unknown/loading state and checkout refuses to star
   assert.match(workspace, /setTestPaymentLoading\(true\);\s*setScreen\("publish-plans"\)/);
   assert.match(workspace, /checkoutBusy \|\| testPaymentLoading \|\| Boolean\(testPaymentError\)/);
   assert.match(workspace, /setTestPaymentLoading\(true\); setScreen\("publish-plans"\)/);
+});
+
+
+test("late webhook processing cannot revive a definitively failed Test Mode order", () => {
+  // This endpoint accepts only order.paid, not payment.failed browser/provider
+  // notifications. Its parser requires a paid order and a captured payment.
+  assert.match(webhookCore, /if \(payload\.event !== "order\.paid"\)/);
+  assert.match(webhookCore, /if \(order\.status !== "paid"\)/);
+  assert.match(webhookCore, /payment\.status !== "captured" \|\| payment\.captured !== true/);
+  // Finalization is limited to a still-created order (or an already-paid,
+  // same-payment idempotent replay); failed rows cannot be promoted.
+  assert.match(migration, /if \(v_order\.status = 'paid'\)[\s\S]*?if \(v_order\.status <> 'created'\)/);
+  assert.match(testOrderFunction, /providerResponse\.status >= 400 && providerResponse\.status < 500[\s\S]*?failDefiniteOrder\(\)/);
+  assert.match(testOrderFunction, /providerResponse\.status >= 400 && providerResponse\.status < 500[\s\S]*?markAmbiguousOrder\(\)/);
+  assert.match(testOrderFunction, /order\.order_status === "provider_unknown" \|\| order\.order_status === "requesting"/);
+  assert.match(webhook, /complete_site_test_payment_from_webhook/);
 });
