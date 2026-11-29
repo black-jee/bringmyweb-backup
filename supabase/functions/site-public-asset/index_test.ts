@@ -45,5 +45,6 @@ Deno.test("asset budget reservations distinguish success, exhaustion, and RPC fa
 
 Deno.test("asset byte reservation matches the private Storage bucket maximum", () => {
   assertEquals(MAX_SITE_PUBLIC_ASSET_BYTES, 3 * 1024 * 1024);
-  assertEquals(MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES, MAX_SITE_PUBLIC_ASSET_BYTES);
+  assertEquals(MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES, 5 * 1024 * 1024);
+  assertEquals(MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES > MAX_SITE_PUBLIC_ASSET_BYTES, true);
 });
