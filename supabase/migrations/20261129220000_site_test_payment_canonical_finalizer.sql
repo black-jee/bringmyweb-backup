@@ -49,7 +49,12 @@ begin
   if v_owner is null then
     raise exception 'site_authentication_required' using errcode = '28000';
   end if;
+  if not coalesce((select private.is_active_account_for_write()), false) then
+    raise exception 'site_account_inactive' using errcode = '42501';
+  end if;
 
+  -- is_active_account_for_write takes the same per-user advisory lock as
+  -- account-deletion preparation. Then take the project lock before rows.
   -- Read the project association first without a row lock, serialize, then
   -- lock and revalidate the draft before using it.
   select d.project_id into v_project_id
@@ -131,6 +136,9 @@ begin
   if v_owner is null then
     raise exception 'site_authentication_required' using errcode = '28000';
   end if;
+  if not coalesce((select private.is_active_account_for_write()), false) then
+    raise exception 'site_account_inactive' using errcode = '42501';
+  end if;
   if p_project_id is null then
     raise exception 'publishing_project_required' using errcode = '22023';
   end if;
@@ -171,6 +179,7 @@ set search_path = ''
 as $function$
 declare
   v_candidate record;
+  v_account_exists boolean;
   v_billing public.site_billing_accounts%rowtype;
   v_publication public.site_publications%rowtype;
   v_project public.site_projects%rowtype;
@@ -186,9 +195,14 @@ begin
   -- Candidate discovery is deliberately non-locking. Each project is then
   -- serialized with checkout, publication and finalization before row locks.
   for v_candidate in
-    select billing.project_id
+    select billing.project_id, billing.owner_user_id
       from public.site_billing_accounts billing
-     where (
+      join auth.users account on account.id = billing.owner_user_id
+     where not exists (
+       select 1 from private.account_deletion_jobs deletion_job
+        where deletion_job.user_id = billing.owner_user_id
+     )
+       and (
        (billing.billing_status = 'trialing'
         and billing.first_published_at is not null
         and billing.trial_ends_at = billing.first_published_at + interval '24 hours'
@@ -222,18 +236,30 @@ begin
                  and billing.billing_period_end <= p_now)
            ))
      )
-     order by coalesce(billing.grace_ends_at, billing.trial_ends_at, billing.billing_period_end),
-              billing.project_id
+     order by billing.owner_user_id, billing.project_id
      limit p_limit
   loop
-    -- Try-lock rather than waiting: multiple cron workers can safely skip a
-    -- project currently being published, checked out, or finalized.
-    select pg_try_advisory_xact_lock(
-      hashtextextended('site-test-payment:' || v_candidate.project_id::text, 0)
-    ) into v_locked;
-    if not coalesce(v_locked, false) then
+    -- Account deletion takes the per-user advisory lock before creating
+    -- its durable deletion job. Acquire that same lock first, then the
+    -- project mutex, so Auth cascade deletion cannot race this worker.
+    perform pg_advisory_xact_lock(
+      hashtextextended(v_candidate.owner_user_id::text, 0)
+    );
+    select exists (
+      select 1 from auth.users account
+       where account.id = v_candidate.owner_user_id
+         and not exists (
+           select 1 from private.account_deletion_jobs deletion_job
+            where deletion_job.user_id = account.id
+         )
+    ) into v_account_exists;
+    if not coalesce(v_account_exists, false) then
       continue;
     end if;
+
+    perform pg_advisory_xact_lock(
+      hashtextextended('site-test-payment:' || v_candidate.project_id::text, 0)
+    );
 
     -- The publication trigger takes the billing lock after the publication
     -- row is already held. Match that order for every expiry worker.
@@ -505,6 +531,7 @@ declare
   v_version_id uuid;
   v_version_number integer;
   v_lock_project_id uuid;
+  v_lock_owner_id uuid;
 begin
   if p_provider_order_id is null
      or p_provider_order_id !~ '^order_[A-Za-z0-9_-]{1,120}$'
@@ -519,12 +546,31 @@ begin
   -- then serialize all checkout/finalizer operations for this project before
   -- taking the order row lock. The checkout RPC takes this same advisory lock
   -- before it locks the project or any existing order.
-  select o.project_id into v_lock_project_id
+  select o.project_id, o.owner_user_id
+    into v_lock_project_id, v_lock_owner_id
     from private.site_test_payment_orders o
    where o.provider_order_id=p_provider_order_id;
   if not found then
     raise exception 'test_payment_order_not_found' using errcode='P0002';
   end if;
+
+  -- Match account-deletion preparation's per-user lock before the project
+  -- mutex. Reject finalization once deletion is pending or the Auth user is
+  -- unavailable; this prevents Auth cascades racing the publication rows.
+  perform pg_advisory_xact_lock(hashtextextended(v_lock_owner_id::text, 0));
+  if not exists (
+    select 1 from auth.users account
+     where account.id = v_lock_owner_id
+       and (account.banned_until is null or account.banned_until <= now())
+       and coalesce(account.raw_app_meta_data ->> 'account_suspended', 'false') <> 'true'
+       and not exists (
+         select 1 from private.account_deletion_jobs deletion_job
+          where deletion_job.user_id = account.id
+       )
+  ) then
+    raise exception 'account_unavailable' using errcode='42501';
+  end if;
+
   perform pg_advisory_xact_lock(hashtextextended('site-test-payment:' || v_lock_project_id::text, 0));
 
   select o.* into v_order
