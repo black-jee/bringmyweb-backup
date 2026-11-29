@@ -1,0 +1,64 @@
+# Site Studio migration version-collision audit — 30 Nov 2026
+
+## Scope
+
+Read-only source inspection of the eight SQL files sharing four migration versions on `fix/razorpay-testing001-preview-cors`. No migration was applied and no migration filename was changed.
+
+## Findings
+
+### 1. Version 20261129130000 — two distinct changes
+
+- `repair_paid_trial_publication_finalization.sql`: rewrites the Test Mode paid-order finalizer to repair trial-published sites without duplicating publication/version history.
+- `site_studio_publish_activation_release_gate.sql`: replaces trial-claim and Test Mode order creation/finalization paths with a database-side release gate.
+
+These are not interchangeable. The release-gate migration's functions must be in place before any activation step. The repair migration's `pg_get_functiondef` anchor assumptions must be replayed against the exact function definition produced by the preceding canonical migrations; it is not safe to assume the two can be applied in either order.
+
+### 2. Version 20261129140000 — owner reconciliation and private asset release gate
+
+- `owner_scoped_test_payment_reconciliation.sql` adds a user-scoped read RPC for the owner's own Test Mode payment reconciliation context.
+- `site_studio_private_asset_release_gate.sql` adds `private_asset_delivery_enabled`, defines release predicates, and replaces trial/payment functions with variants that check the release predicate.
+
+The second file's `private.site_publication_release_ready()` currently checks the public-enforcement setting, private-delivery setting, and that `site-studio-assets` is non-public. It does not, in this definition, check the bucket's 3 MiB size limit or allowed MIME types. The later bucket-guard file adds those checks.
+
+### 3. Version 20261129150000 — conflicting definitions of identical budget RPCs
+
+Both files create the same `private.site_public_asset_budget_windows` table and the same three public RPC signatures:
+
+- `public.reserve_site_public_asset_request_budget(uuid, integer, integer)`
+- `public.reserve_site_public_asset_bytes(uuid, bigint, bigint, bigint)`
+- `public.prune_site_public_asset_budget_windows(integer)`
+
+But the definitions are not equivalent:
+
+- `site_public_asset_proxy_budget.sql` caps each byte reservation at 3,145,728 bytes (3 MiB), and its integration contract explicitly says the handler must reserve the full 3 MiB maximum.
+- `site_studio_public_asset_abuse_budget.sql` caps each byte reservation at 5,242,880 bytes (5 MiB).
+
+The bucket-guard migration later requires `storage.buckets.file_size_limit = 3145728` and a specific image MIME allowlist. The 5 MiB version therefore conflicts with the later storage invariant and should not be treated as an interchangeable duplicate. A single canonical 3 MiB budget implementation is the consistent candidate, but the Edge handler integration and every upload path still need proof before activation.
+
+Both budget files explicitly grant the reservation/prune RPCs to `service_role`; their table is RLS-enabled and all table privileges are revoked. Their duplicated version would also make migration history ambiguous even where the later SQL happens to replace the earlier function bodies.
+
+### 4. Version 20261129160000 — activation can precede the stricter bucket guard
+
+- `enable_site_public_entitlement_enforcement.sql` sets `public_enforcement_enabled=true` after checking `private.site_preview_publishing_release_ready()` and `public.site_public_asset_delivery_is_enabled()`, then checks that no existing published site would become ineligible.
+- `site_studio_asset_delivery_bucket_guard.sql` replaces both readiness predicates with stricter versions that additionally require the bucket to be non-public, have an exact 3 MiB size limit, and allow the expected image MIME types.
+
+With normal lexicographic filename ordering for equal versions, `enable_site_public_entitlement_enforcement.sql` sorts before `site_studio_asset_delivery_bucket_guard.sql`. More importantly, the activation file's checks are evaluated using whichever function definition exists at that point in the migration sequence. The 20261129140000 predicate does not enforce the 3 MiB cap or MIME allowlist. The later guard cannot retroactively make the earlier activation check safe.
+
+Therefore these two files must not share an ambiguous version or be applied in the current filename order. The strict bucket guard must be installed and independently verified before any enforcement-activation migration is eligible to run. Given the live legacy bucket currently has customer assets and is public, the activation migration remains blocked regardless of filename correction.
+
+## Safe remediation plan (not executed)
+
+1. Preserve the original migration files and the remote migration ledger as evidence; do not rewrite already-applied history.
+2. Resolve the duplicate versions into unique, dependency-ordered new migration versions only after the full branch migration graph and live migration history have been reconciled.
+3. Keep the 3 MiB budget variant as the only candidate consistent with the later bucket invariant; remove the competing 5 MiB definition from the new unapplied migration set rather than running both. Confirm all Edge upload paths, service-role writes, legacy objects, and proxy code enforce the same cap.
+4. Place the strict bucket guard before any entitlement activation step. Do not run the activation migration until the private bucket transition, MIME/size controls, asset proxy integration, current published inventory, and fail-closed tests are verified.
+5. Replay the entire ordered migration bundle on disposable PostgreSQL and run real multi-session concurrency tests. PGlite/source-contract checks alone are insufficient.
+6. Obtain separate explicit approval before applying reviewed migrations to Testing001. Production remains a later, separately approved step.
+
+## Status
+
+- Source inspection only; no live database changes.
+- No migration version was modified in this audit.
+- No Edge Function or Storage policy was changed.
+- No deployment was triggered.
+- PR #2 remains required to stay draft/open/unmerged.
