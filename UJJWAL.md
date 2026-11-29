@@ -946,3 +946,18 @@ These are **name-level inventory differences**, not proof that every unmatched m
 A read-only Library listing found no BringMyWeb backup/archive; the available ZIPs were BLACK-JEE assets and are unrelated. The GitHub installation search exposed only `black-jee/bringmyweb-backup`, not another BringMyWeb source repository. Therefore, source recovery is now narrowed to: (1) inspect the 14 name mismatches and compare actual SQL/deployed definitions where available; (2) recover the truly missing bodies from a trusted external backup or commit; (3) verify migration order and hashes. Do not create replacement migrations with guessed SQL, reset/rebuild Testing001, or claim the branch fully reproduces the live schema until this reconciliation is complete.
 
 No live schema or data was changed.
+
+
+## 40. Name-mismatch triage and proposal boundary (2026-11-29)
+
+Follow-up inspection of the three repository-only migration names confirms they are not automatically interchangeable with the live ledger entries:
+
+- `20261113120000_add_platform_finance_fk_indexes.sql` creates indexes on `platform_finance_entries` and `platform_storage_settings`. Its name/content does not establish equivalence to the live `index_business_enquiries_event_owner_fk` or any organizer/event-access index migration.
+- `20261124061010_site_studio_universal_forms_privacy_acl.sql` revokes `service_role` access from four privacy/form tables. The live ledger uses the near-match name `site_studio_unified_forms_privacy_acl`. This is a plausible rename, but only the exact file content plus deployed object/ACL evidence can establish whether it is the same applied change.
+- `20261128201500_site_test_payment_active_account_guard.sql` modifies the Test Mode create-order RPC and calls `private.is_active_account_for_write()`. Do not treat its filename as evidence of application; map it to the actual live ledger entry and compare the deployed function definition.
+
+The checked branch contains `supabase/validation/site_studio_test_payment_ledger_proposal.sql`, but its header explicitly labels it **PROPOSAL ONLY** and says it must not be applied to Testing001 or Production. It is not an authoritative substitute for the missing applied migration `site_studio_test_payment_ledger`. The expected `supabase/validation/site_studio_one_time_publishing_orders_proposal.sql` path is absent. Do not replay either proposal as if it were applied migration history.
+
+The current confirmed reconciliation target is therefore the 11 ledger-name mismatches and 3 repo-only names recorded in Section 39. For each, the next evidence should be: exact migration file from a trusted commit/archive, or deployed catalog definitions/ACLs/indexes sufficient to reconstruct the resulting state (clearly marked as reconstruction, not original SQL). A catalog reconstruction cannot prove the original migration's exact statements or ordering.
+
+No SQL was executed against Testing001 in this step. No schema, data, payment, or deployment changes.
