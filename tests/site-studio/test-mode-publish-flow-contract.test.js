@@ -192,7 +192,7 @@ test("captured checkout automatically retries provider-backed reconciliation bef
   assert.match(workspace, /reconciled\?\.payment === "verified"[\s\S]*?reconciled\?\.published === true/);
   assert.match(workspace, /Payment received — publication pending/);
   assert.match(workspace, /Do not pay again/);
-  assert.match(reconciliation, /payment: "captured_publication_pending"/);
+  assert.match(reconciliation, /respond\(202,[\s\S]*?payment: "captured_publication_pending"/);
   assert.match(reconciliation, /status: 202/);
 });
 
@@ -279,7 +279,7 @@ test("transaction reconciliation refreshes both payment history and My Sites aft
   assert.match(reconcile, /await loadTestPaymentTransactions\(\)/);
   assert.match(reconcile, /await loadSites\(\)/);
   assert.match(reconcile, /No new payment was created/);
-  assert.match(reconcile, /do not create another payment/);
+  assert.match(reconcile, /do not pay again/);
 });
 
 test("publishing-plan recovery reloads open orders and fails closed when history is unavailable", () => {
