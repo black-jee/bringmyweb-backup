@@ -335,3 +335,29 @@ The only current pgTAP test references for the legacy publishing helper set are 
 ### Search scope limitation
 
 This scan covers all 106 tracked migration SQL files and the relevant tracked validation proposals and pgTAP tests. It does not prove that no external archive, prior repository commit, developer machine, or backup contains the original applied migration bodies. Search those authoritative sources next. Until recovered, classify the applied migration source as missing/reconstructed, never as exact source.
+
+
+## Public asset proxy budget contract — live reconciliation, 29 Nov 2026
+
+A source review of `supabase/functions/site-public-asset/index.ts` confirms that the handler **does** call both reservation RPCs. The actual order is:
+
+1. Call `site_public_asset_delivery_is_enabled()`; fail closed unless true.
+2. Call `site_project_has_preview_entitlement(projectId)`; return unavailable before consuming shared counters when not entitled.
+3. Reserve request budget with `reserve_site_public_asset_request_budget`; map false to 429 and errors/unknown results to 503.
+4. Read project/publication/version and verify the requested asset ID is referenced by the published document.
+5. Read Storage metadata from the private bucket first, then legacy public bucket fallback. Reject objects over `MAX_ASSET_BYTES` (3 MiB).
+6. Reserve `MAX_ASSET_RESERVATION_BYTES` (5 MiB) before download to account conservatively for the legacy bucket's 5 MiB upload ceiling and metadata/download race.
+7. Download only after successful reservation; verify byte size has not changed, enforce 3 MiB serving cap and validate content type/signature.
+
+The 3 MiB `site_public_asset_proxy_budget.sql` file's comment that Edge integration is "not implemented" is stale and contradicted by the current handler. Its 3 MiB byte-reservation validation is also incompatible with the current 5 MiB reservation argument. The competing `site_studio_public_asset_abuse_budget.sql` version has the matching 5 MiB reservation cap.
+
+Read-only Testing001 reconciliation confirms the live `reserve_site_public_asset_bytes` body accepts `p_bytes <= 5242880` (5 MiB), with definition MD5 `cd136b5019e15f5dc551f27da5844021`. The live request budget RPC MD5 is `524b230300a11981b5ae8810b320998a`; the live prune RPC MD5 is `824b8b63e8d8300ab1bab5ef312a5165`. All three RPCs are SECURITY DEFINER and effective EXECUTE is true for service_role and false for authenticated. This confirms the live implementation matches the 5 MiB source variant, not the stale 3 MiB variant.
+
+Testing001 bucket state:
+- `site-studio-assets`: public=true, 5 MiB upload limit, image MIME allowlist.
+- `site-studio-assets-private`: public=false, 3 MiB upload limit, same image MIME allowlist.
+
+The private delivery predicate's live body checks the private bucket is non-public, capped at 3 MiB, and has the expected image MIME allowlist. The legacy public bucket remains public and is a compatibility fallback only. This is an existing live exposure/legacy boundary; do not assume the legacy bucket is private or delete it as a cleanup shortcut.
+
+**Migration-history drift:** these budget functions and counters exist live even though the 29 Nov migration ledger is not recorded as applied. The live body fingerprints are evidence of installed state, not evidence of which exact migration file installed it. Reconcile the migration ledger and source provenance before any new migration application.
+
