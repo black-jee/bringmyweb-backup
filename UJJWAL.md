@@ -1366,3 +1366,22 @@ Added a regression contract test in `tests/site-studio/test-mode-publish-flow-co
 Commit: `f829dcfa7966f972746f28d2bcc630737db114a5`.
 
 Limitations: source-level proof only. Tests were not run; the migration's applied status and deployed Edge Function versions were not rechecked. No provider request, payment/order creation, live database change, secret access, CI run, or deployment occurred.
+## 60. Customer-facing publication-success gate audit (2026-11-29)
+
+Reviewed the paid Test Mode checkout callback, verification Edge Function, reconciliation Edge Function, and free-trial publication UI.
+
+Paid checkout result:
+- The browser does not treat Razorpay Checkout's callback alone as proof of publication. It invokes `verify-site-test-payment`; if that response errors or does not explicitly return `ok=true` and `published=true`, it invokes provider-backed reconciliation for the same stored order.
+- The verifier calls the durable `complete_site_test_payment_order` RPC and returns `published=true` only when the RPC returns a project ID, non-empty slug, and publication timestamp.
+- Reconciliation returns `payment="verified", published=true` only after the same finalizer returns those publication fields. If capture is confirmed but finalization/publication is unavailable, it returns `captured_publication_pending` with `published=false`.
+- The checkout handler additionally requires `confirmed.published === true` and a string slug before it loads My Sites, sets the public URL, shows “Your website is now published,” or switches to the sites screen. Otherwise it stays on transaction status and tells the customer not to pay again.
+- Thus, in the reviewed source, a successful payment callback alone cannot trigger the published-success screen. The screen is gated on the server-side durable publication result.
+
+Free-trial path:
+- The free-trial action calls `publish_site_version` and checks that its returned row has the selected project ID and a slug before showing the public-success notice. The 24-hour expiry display is computed from `published_at`, but the UI currently treats that timestamp as optional and falls back to null. This is not evidence of premature publication success; it is a narrower expiry-display/response-contract gap worth tightening in a separate change without falsely telling an already-published customer that their draft is private.
+
+Added a regression contract test asserting that the paid success notice and sites transition remain after the explicit durable-publication guard, and that verifier/reconciliation require publication fields.
+
+Commit: `cd5160c34d63c7c21414820d084a5564b3f7d552`.
+
+Verification limits: source inspection and test-file update only. Tests were not executed and CI was not triggered. No live database, payment, provider, secret, or deployment action occurred.
