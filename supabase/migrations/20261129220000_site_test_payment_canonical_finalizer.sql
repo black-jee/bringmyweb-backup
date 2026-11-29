@@ -376,6 +376,13 @@ begin
     raise exception 'site_authentication_required' using errcode='28000';
   end if;
 
+  -- Fail closed before creating a provider order. The finalizer repeats this
+  -- gate after provider verification, but checkout must not accept payment
+  -- while private asset delivery and Preview publication are unreleased.
+  if not coalesce(private.site_preview_publishing_release_ready(),false) then
+    raise exception 'site_publishing_entitlements_not_released' using errcode='42501';
+  end if;
+
   -- Match the account-suspension and deletion-race guard used by the normal
   -- publishing-order RPC. This helper serializes writes against deletion.
   if not coalesce((select private.is_active_account_for_write()), false) then
