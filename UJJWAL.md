@@ -1108,3 +1108,14 @@ Verified environment configuration:
 **Recommended safe next work:** add a deployment-environment contract test that rejects a Production build using the Testing001 project reference and rejects enabling the Test Mode checkout UI in Production unless the product owner explicitly defines Production as a sandbox. This should be a source/test change only; no deployment or Vercel environment mutation.
 
 No environment values were decrypted, no secrets accessed, no variables changed, no payments created, and no deployment/CI run.
+
+
+## 48. Clarification: Production target is intentionally Test Mode, not Live Mode (2026-11-29)
+
+A follow-up source-test review found that `tests/site-studio/deployment-environment.test.js` explicitly asserts the current architecture: Vercel Production and Preview both use Testing001, while the preserved legacy Supabase project is rejected. The Vercel Production variable comments also explicitly describe the payment lane as Test Mode only. The checked Razorpay webhook Edge Function sources reject requests unless `RAZORPAY_MODE=test`.
+
+Therefore Section 47's "release blocker" must be read precisely: the shared Supabase project is an environment-isolation limitation, but it is not evidence that Live Mode is enabled or that live customer charges can be processed. The intended current operating profile is a Production-hosted website using Razorpay Test Mode, with Production and Preview sharing the same Testing001 data plane. This is consistent with the project constraint to keep Live Mode disabled.
+
+Do not change the existing deployment-environment contract to force a separate Production database or disable the Test Mode lane without an explicit product decision; that would contradict the currently tested architecture and the user's Test Mode-only requirement. The remaining safety work is to make the shared-environment limitation explicit, verify that test-mode webhook configuration is correctly wired, and ensure no path can switch to Live Mode accidentally.
+
+No source or environment variables changed in this clarification; no deployment, CI, payment creation, secret-value access, or database mutation occurred.
