@@ -1037,3 +1037,17 @@ This means Git history in this repository cannot supply the missing original mig
 PR #2 remains open, draft, and unmerged. No PR state was changed.
 
 No DDL/DML was executed. No customer/payment rows were read. No deployment, payment creation, CI rerun, or secrets access occurred.
+
+
+## 44. Legacy one-time order RPC and privilege parity (2026-11-29)
+
+Read-only live catalog checks show the legacy one-time publishing lane currently exposes these public RPCs:
+
+- Authenticated owner path: `create_site_publishing_order(uuid,text,uuid)` and `get_site_publishing_order_checkout_context(uuid)`.
+- Service-role-only operations: `claim_site_publishing_provider_request(uuid)`, `attach_site_publishing_provider_order(uuid,text)`, `complete_site_publishing_order(text,text,integer,text)`, `complete_site_publishing_order_from_webhook(text,text,text,integer,text,timestamptz,text)`, `fail_site_publishing_order(uuid)`, `get_site_publishing_order_reconciliation_context(uuid)`, and `mark_site_publishing_order_provider_unknown(uuid)`.
+
+The catalog privilege matrix confirms no `anon` EXECUTE on any of these functions; only create-order and owner checkout-context are executable by `authenticated`; all provider orchestration/finalization functions are executable by `service_role`. All inspected functions are SECURITY DEFINER with an empty `search_path` setting.
+
+This matches the intended privilege boundary described in the one-time proposal and provides a concrete assertion set for the local PGlite/Supabase integration suite. It does not by itself prove function-body equivalence; full body comparison remains required before calling the proposal a faithful replay.
+
+No DDL/DML, payment-row reads, deployment, CI rerun, or secret access.
