@@ -62,7 +62,7 @@ jobs:
             echo "| Locked dependency installation (npm ci) | ${INSTALL_OUTCOME:-not reached} |"
             echo "| Declared prebuild checks + Vite build + postbuild | ${BUILD_OUTCOME:-not reached} |"
             echo
-            echo "This workflow does not apply database migrations, deploy Edge Functions, or deploy the website."
+            echo "The repository build job does not apply migrations, deploy Edge Functions, or deploy the website. The separate PostgreSQL job uses only a disposable local Supabase stack."
             echo "A successful build is not evidence of a full chronological migration replay or multi-session PostgreSQL concurrency validation."
           } >> "$GITHUB_STEP_SUMMARY"
 
@@ -89,6 +89,7 @@ jobs:
         timeout-minutes: 15
 
       - name: Check migration inventory
+        id: inventory
         run: node scripts/check-migration-inventory.mjs
         timeout-minutes: 2
 
@@ -99,14 +100,17 @@ jobs:
         timeout-minutes: 5
 
       - name: Start disposable Supabase stack
-        run: npx --yes supabase@3.4.0 start --exclude studio,mailpit,edge-runtime,logflare,vector,analytics
+        id: start
+        run: npx --yes supabase@3.4.0 start --exclude studio,edge-runtime,logflare,vector
         timeout-minutes: 15
 
       - name: Replay the complete migration chain on a clean database
-        run: npx --yes supabase@3.4.0 db reset --local --no-seed
+        id: replay
+        run: npx --yes supabase@3.4.0 db reset --local
         timeout-minutes: 25
 
       - name: Verify every repository migration was applied exactly once
+        id: ledger
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: |
@@ -118,16 +122,46 @@ jobs:
           echo "Applied $actual unique migrations in a clean local database."
 
       - name: Run database ACL, RLS, Storage and recovery pgTAP suites
+        id: pgtap
         run: npx --yes supabase@3.4.0 test db --local
         timeout-minutes: 15
 
       - name: Run real multi-session PostgreSQL race tests
+        id: concurrency
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: bash scripts/test-postgres-concurrency.sh
         timeout-minutes: 5
 
       - name: Stop disposable Supabase stack
+        id: stop
         if: always()
         run: npx --yes supabase@3.4.0 stop --no-backup
+
+      - name: Write PostgreSQL validation ledger
+        if: always()
+        env:
+          INVENTORY_OUTCOME: ${{ steps.inventory.outcome }}
+          START_OUTCOME: ${{ steps.start.outcome }}
+          REPLAY_OUTCOME: ${{ steps.replay.outcome }}
+          LEDGER_OUTCOME: ${{ steps.ledger.outcome }}
+          PGTAP_OUTCOME: ${{ steps.pgtap.outcome }}
+          CONCURRENCY_OUTCOME: ${{ steps.concurrency.outcome }}
+          STOP_OUTCOME: ${{ steps.stop.outcome }}
+        run: |
+          {
+            echo "## Disposable PostgreSQL validation ledger"
+            echo
+            echo "| Gate | Result |"
+            echo "|---|---|"
+            echo "| Migration filename/version inventory | ${INVENTORY_OUTCOME:-not reached} |"
+            echo "| Disposable local Supabase startup | ${START_OUTCOME:-not reached} |"
+            echo "| Clean chronological replay of all repository migrations | ${REPLAY_OUTCOME:-not reached} |"
+            echo "| Applied migration count and unique version parity | ${LEDGER_OUTCOME:-not reached} |"
+            echo "| pgTAP ACL/RLS/Storage/deletion recovery suites | ${PGTAP_OUTCOME:-not reached} |"
+            echo "| Real multi-session PostgreSQL concurrency races | ${CONCURRENCY_OUTCOME:-not reached} |"
+            echo "| Disposable stack shutdown | ${STOP_OUTCOME:-not reached} |"
+            echo
+            echo "All database operations in this job target the ephemeral local Supabase stack. No remote Supabase project is configured or modified."
+          } >> "$GITHUB_STEP_SUMMARY"
         timeout-minutes: 5
