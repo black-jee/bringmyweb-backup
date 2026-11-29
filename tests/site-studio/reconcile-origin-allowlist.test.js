@@ -40,3 +40,10 @@ test("reconciliation CORS rejects lookalike and attacker-controlled hostnames", 
     assert.equal(patterns.some((pattern) => pattern.test(hostname)), false, hostname);
   }
 });
+
+
+test("reconciliation CORS explicitly includes the temporary Render Static Site origin", () => {
+  const explicitOrigins = functionSource.match(/const SITE_PUBLISHING_ALLOWED_ORIGINS = Object\.freeze\(\[([\s\S]*?)\]\);/);
+  assert.ok(explicitOrigins, "explicit reconciliation origin allowlist must remain present");
+  assert.match(explicitOrigins[1], /"https:\/\/bringmyweb-backup\.onrender\.com"/);
+});

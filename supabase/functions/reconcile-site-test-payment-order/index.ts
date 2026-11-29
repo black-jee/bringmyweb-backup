@@ -5,6 +5,7 @@ const SITE_PUBLISHING_ALLOWED_ORIGINS = Object.freeze([
   "https://bringmyweb-backup-black-jee.vercel.app",
   "https://bringmyweb-razorpay-test.onrender.com",
   "https://bringmyweb-unified-platform-preview.onrender.com",
+  "https://bringmyweb-backup.onrender.com",
 ]);
 const allowedOrigins = new Set(SITE_PUBLISHING_ALLOWED_ORIGINS);
 function isAllowedSitePublishingOrigin(origin: string) {

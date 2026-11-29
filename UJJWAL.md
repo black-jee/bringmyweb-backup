@@ -1540,3 +1540,22 @@ Boundaries:
 - PR #2 remains draft/open/unmerged.
 - Render environment-variable values were not retrieved or exposed. Required public frontend variables still need presence/build verification; never add service-role or Razorpay secrets to the static frontend.
 - Continue by inspecting the Render deployment for the repair commit, then inspect build logs and public URL/SPA routes. Do not call the deployment healthy until build and route checks pass.
+
+
+## 67. Temporary Render origin and payment CORS parity (2026-11-29)
+
+During live Render deployment verification, confirmed that the newly created Static Site is `https://bringmyweb-backup.onrender.com`. The shared payment CORS allowlist and the separately implemented Test Mode reconciliation allowlist contained two older Render origins but not this service's hostname. Without the new origin, browser payment-order and verification calls using the shared helper, plus Test Mode reconciliation, would reject the new Render origin even if the frontend build succeeded.
+
+Source-only correction prepared in the current branch:
+- Added the exact temporary Render origin to `supabase/functions/_shared/site-publishing-cors.js`, used by create/verify endpoints for Test Mode and Production publishing.
+- Added the same exact origin to `supabase/functions/reconcile-site-test-payment-order/index.ts`, which maintains its own allowlist.
+- Extended `tests/site-studio/publishing-cors.test.js` to assert allow, reflection, and explicit list membership for the temporary Render origin.
+- Extended `tests/site-studio/reconcile-origin-allowlist.test.js` to pin the reconciliation endpoint's exact Render origin.
+- No wildcard Render subdomain allowance was added; only the exact service origin is accepted.
+
+Deployment boundaries:
+- These are repository source changes only. They do NOT alter the deployed Supabase Edge Functions until separately deployed to Testing001.
+- No Supabase function deploy, settings change, schema/data migration, secret read, or payment/provider call was performed.
+- The Render static-site build cannot deploy Supabase Edge Functions. Payment/order/verification/reconciliation flows remain blocked until the updated Edge Functions are deployed and the new Render origin is added to Supabase Auth redirect URLs where required.
+- Continue checking the current Render build and public routes; never equate static-site build success with payment-flow readiness.
+- PR #2 remains draft/open/unmerged.

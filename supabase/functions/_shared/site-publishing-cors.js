@@ -5,6 +5,8 @@ export const SITE_PUBLISHING_ALLOWED_ORIGINS = Object.freeze([
   "https://bringmyweb-backup-black-jee.vercel.app",
   "https://bringmyweb-razorpay-test.onrender.com",
   "https://bringmyweb-unified-platform-preview.onrender.com",
+  // Temporary Render Static Site while the Vercel usage limit recovers.
+  "https://bringmyweb-backup.onrender.com",
 ]);
 
 const allowedOrigins = new Set(SITE_PUBLISHING_ALLOWED_ORIGINS);
