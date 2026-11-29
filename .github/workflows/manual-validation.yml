@@ -106,7 +106,7 @@ jobs:
           end
           $fixture$;
           SQL
-          npx --yes supabase@3.4.0 migration up --local
+          npx --yes supabase@3.4.0 migration up --include-all
         timeout-minutes: 25
 
       - name: Verify exact 113-version migration ledger parity
