@@ -236,6 +236,9 @@ as $function$
 declare
   v_order private.site_publishing_orders%rowtype;
   v_event private.site_publishing_payment_evidence%rowtype;
+  v_lock_project_id uuid;
+  v_lock_owner_id uuid;
+  v_delivery_count integer;
   v_inserted integer := 0;
   v_duplicate boolean := false;
 begin
@@ -255,7 +258,8 @@ begin
     raise exception 'invalid_site_publishing_payment_evidence' using errcode = '22023';
   end if;
 
-  select o.* into v_order
+  select o.project_id, o.owner_user_id
+    into v_lock_project_id, v_lock_owner_id
     from private.site_publishing_orders o
    where o.provider_order_id = p_provider_order_id;
   if not found then
@@ -264,9 +268,9 @@ begin
 
   -- This path deliberately does not check Auth presence, account suspension or
   -- deletion jobs: verified capture evidence must survive account deletion.
-  perform pg_advisory_xact_lock(hashtextextended(v_order.owner_user_id::text, 0));
+  perform pg_advisory_xact_lock(hashtextextended(v_lock_owner_id::text, 0));
   perform pg_advisory_xact_lock(
-    hashtextextended('site-test-payment:' || v_order.project_id::text, 0)
+    hashtextextended('site-test-payment:' || v_lock_project_id::text, 0)
   );
   perform pg_advisory_xact_lock(
     hashtextextended('razorpay-payment:' || p_provider_payment_id, 0)
@@ -277,6 +281,8 @@ begin
    where o.provider_order_id = p_provider_order_id
    for update;
   if not found
+     or v_order.project_id is distinct from v_lock_project_id
+     or v_order.owner_user_id is distinct from v_lock_owner_id
      or v_order.amount_minor is distinct from p_amount_minor
      or v_order.currency is distinct from p_currency
      or v_order.status not in ('created', 'paid') then
@@ -328,11 +334,11 @@ begin
     v_duplicate := true;
   end if;
 
-  select e.delivery_count into v_event.delivery_count
+  select e.delivery_count into v_delivery_count
     from private.site_publishing_payment_evidence e
    where e.provider_event_id = btrim(p_event_id);
 
-  return query select true, v_duplicate, v_order.id, v_event.delivery_count;
+  return query select true, v_duplicate, v_order.id, v_delivery_count;
 end;
 $function$;
 
