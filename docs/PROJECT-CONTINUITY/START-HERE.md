@@ -3772,3 +3772,5 @@ Additional Claude findings were cross-checked read-only against Testing001 and c
 
 - Additional read-only Testing001 catalog searches found no dedicated Site Studio schema-install readiness function and no existing rename/update-site-project-name RPC. The only matching private readiness-named functions are publication/release gates, not schema completeness checks.
 - Column-level checks confirm authenticated cannot UPDATE `site_projects.name`, `slug`, `status`, or `updated_at`. No safe pre-existing rename RPC is available; leave the bug unresolved until a reviewed owner-scoped, account-deletion-safe, schema-readiness-gated RPC is designed and tested.
+
+- Follow-up Storage privilege check: authenticated has SELECT/INSERT/UPDATE/DELETE on `storage.objects`; both Site Studio upload and both Site Studio delete policies are present in Testing001. The owner-scoped delete paths are effective, not inert. Pending migration `20261129210000` is therefore a real safety blocker for version-referenced asset deletion; do not perform Storage object operations or deploy until the reviewed guard is installed and verified.
