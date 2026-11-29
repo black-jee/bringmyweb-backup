@@ -27,14 +27,16 @@ The PostgreSQL stage uses no Supabase access token, remote project ref, DB passw
 
 ## Historical ordering defect found and corrected in the repository
 
-The first real disposable replay exposed a timestamp reconstruction error:
+The prior manual replay (run #46319930895 on commit `c23e5f5bd5f81090ec3613a24bce334780500873`) stopped at `20261128192208_site_studio_publish_activation_release_gate.sql`. Its exact error pointed to the earlier function declaring `v_claim private.site_account_trial_claims%rowtype` before the table existed. The current branch now uses `record` in both affected release-gate functions.
 
-- The repository had the exact trial-claim migration body under `20261129100000_site_studio_account_trial_claim.sql`.
-- Testing001's read-only migration ledger records that same migration as `20261128190550_site_studio_account_trial_claim`, which correctly precedes `20261128192208_site_studio_publish_activation_release_gate`.
+A separate read-only ledger comparison then exposed a historical timestamp mismatch:
+
+- Repository filename before correction: `20261129100000_site_studio_account_trial_claim.sql`.
+- Testing001's applied ledger version: `20261128190550_site_studio_account_trial_claim`.
 - The stored SQL statements from Testing001 were compared with the repository file; the bodies matched exactly (12,752 characters).
-- The repository file was therefore renamed to `20261128190550_site_studio_account_trial_claim.sql`. No SQL statement was edited, and no remote migration was applied.
+- The repository file was renamed to `20261128190550_site_studio_account_trial_claim.sql`. No SQL statement was edited, and no remote migration was applied.
 
-This restores the historically evidenced order so the trial-claim table exists before the release-gate function references its row type. The strict clean replay still needs to be run again to discover any subsequent ordering defects.
+The current branch therefore contains both the replay-compatibility correction and the evidence-backed historical timestamp restoration. The corrected strict clean replay has not yet been run; later ordering defects may still surface.
 
 ## Testing001 migration-ledger reconciliation warning
 
