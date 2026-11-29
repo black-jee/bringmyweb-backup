@@ -45,3 +45,40 @@ actual run; do not infer it from the older run.
 - Edge Functions: not deployed.
 - Website: not deployed.
 - PR #2 remains draft, open and unmerged.
+
+
+## Second dependency-order correction — entitlement settings table
+
+A read-only inspection of Testing001's migration ledger and schema identified
+the actual dependency behind the next clean-replay failure:
+
+- Testing001 records migration version
+  `20261128190836` as
+  `site_studio_public_entitlement_enforcement`.
+- Testing001 contains
+  `private.site_billing_enforcement_settings`, including the
+  `public_enforcement_enabled`, `private_asset_delivery_enabled`, and
+  `preview_publishing_enabled` columns.
+- The branch had the same migration body under the later filename
+  `20261129110000_site_studio_public_entitlement_enforcement.sql`.
+  That moved table creation after
+  `20261128192904_site_studio_private_asset_release_gate.sql` and
+  `20261128205310_enable_site_public_entitlement_enforcement.sql`, both of
+  which reference the table.
+
+The branch migration has now been restored to the Testing001 ledger timestamp
+as
+`20261128190836_site_studio_public_entitlement_enforcement.sql`; the
+misordered later copy was removed. This restores the intended chronological
+dependency without changing the SQL body or adding a new migration version.
+The branch still contains 113 unique migration files.
+
+The manual validation workflow now also runs on pushes to this one working
+branch, so the next commit triggers a current-head validation without requiring
+a manual dispatch. It remains manual-dispatch capable. This trigger does not
+deploy or mutate any remote environment.
+
+- Current-head clean replay after this correction: pending.
+- ACL/RLS, Storage API, concurrency and production build gates: pending.
+- Testing001 and Production schema/data: unchanged by this correction.
+- Edge Functions and website: not deployed.
