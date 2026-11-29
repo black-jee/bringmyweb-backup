@@ -1,15 +1,13 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { collectReferencedAssetIds } from "../_shared/site-public-assets.ts";
-import { budgetReservationStatus } from "../_shared/site-public-asset-budget.ts";
+import { budgetReservationStatus, MAX_SITE_PUBLIC_ASSET_BYTES, MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES } from "../_shared/site-public-asset-budget.ts";
 import { matchesAllowedImageSignature } from "../_shared/site-asset-content.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ASSET_ID = /^ast_[A-Za-z0-9_-]{8,80}$/;
-const MAX_ASSET_BYTES = 3 * 1024 * 1024;
 const PRIVATE_ASSET_BUCKET = "site-studio-assets-private";
 const LEGACY_PUBLIC_ASSET_BUCKET = "site-studio-assets";
-const MAX_ASSET_RESERVATION_BYTES = 5 * 1024 * 1024;
 const PROJECT_REQUEST_LIMIT_PER_MINUTE = 120;
 const GLOBAL_REQUEST_LIMIT_PER_MINUTE = 1200;
 const PROJECT_BYTE_LIMIT_PER_MINUTE = 60 * 1024 * 1024;
@@ -112,7 +110,7 @@ Deno.serve(async (req: Request) => {
 
   const assetPath = projectId + "/" + assetId;
   // Check server-side object metadata before downloading bytes. The bucket's
-  // 5 MiB upload cap is a second guard; this preflight also rejects legacy
+  // 3 MiB upload cap is a second guard; this preflight also rejects legacy
   // oversized objects before they consume proxy memory/egress.
   // New Preview uploads live in the private bucket. Fall back to the legacy
   // public bucket only for older assets that predate the Preview-only boundary.
@@ -131,18 +129,18 @@ Deno.serve(async (req: Request) => {
     typeof assetSize !== "number" ||
     !Number.isSafeInteger(assetSize) ||
     assetSize < 1 ||
-    assetSize > MAX_ASSET_BYTES
+    assetSize > MAX_SITE_PUBLIC_ASSET_BYTES
   ) {
     return reply(404, "site_asset_not_available");
   }
 
-  // Reserve the full 5 MiB bucket upload ceiling before download. This remains safe if
-  // a privileged writer changes metadata between .info() and .download(). The proxy itself serves only objects up to 3 MiB.
+  // Reserve the full 3 MiB bucket upload ceiling before download. This remains safe if
+  // a privileged writer changes metadata between .info() and .download().
   const { data: bytesReserved, error: byteBudgetError } = await admin.rpc(
     "reserve_site_public_asset_bytes",
     {
       p_project_id: projectId,
-      p_bytes: MAX_ASSET_RESERVATION_BYTES,
+      p_bytes: MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES,
       p_project_byte_limit: PROJECT_BYTE_LIMIT_PER_MINUTE,
       p_global_byte_limit: GLOBAL_BYTE_LIMIT_PER_MINUTE,
     },
@@ -157,7 +155,7 @@ Deno.serve(async (req: Request) => {
   if (downloadError) return reply(404, "site_asset_not_available");
   if (object === null) return reply(404, "site_asset_not_available");
   const objectSize = object.size;
-  if (objectSize !== assetSize || objectSize > MAX_ASSET_BYTES) {
+  if (objectSize !== assetSize || objectSize > MAX_SITE_PUBLIC_ASSET_BYTES) {
     return reply(404, "site_asset_not_available");
   }
   const contentType = object.type.toLowerCase().split(";")[0].trim();
