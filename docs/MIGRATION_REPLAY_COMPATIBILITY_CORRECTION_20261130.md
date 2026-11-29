@@ -82,3 +82,40 @@ deploy or mutate any remote environment.
 - ACL/RLS, Storage API, concurrency and production build gates: pending.
 - Testing001 and Production schema/data: unchanged by this correction.
 - Edge Functions and website: not deployed.
+
+
+## Third chronological dependency correction — Preview readiness
+
+The current-head disposable run #12 (commit `48b2c03b3faa3360ff1ac5c3c6aeaf68af0dd985`)
+passed migration application through
+`20261128205310_enable_site_public_entitlement_enforcement.sql`, then failed
+because that activation migration calls
+`private.site_preview_publishing_release_ready()` before the function exists.
+
+A read-only comparison against the Testing001 migration ledger's stored
+`statements` verified four branch files were byte-for-byte identical to
+already-applied historical migration bodies, but had later repository
+timestamps. Their original applied versions are:
+
+| Applied version | Migration name | Previous branch filename |
+|---|---|---|
+| `20261128190727` | `site_studio_selected_site_trial_publication_integration` | `20261129103000_...` |
+| `20261128191744` | `site_test_payment_expired_entitlement_renewal` | `20261129120000_...` |
+| `20261128194539` | `site_studio_preview_private_asset_bucket` | `20261129180000_...` |
+| `20261128194915` | `site_studio_preview_publish_activation_switch` | `20261129190000_...` |
+
+For each file, the full source string exactly matched the single SQL statement
+stored in Testing001's migration ledger (including exact character length).
+The files are now restored to those four applied version prefixes, without
+editing their SQL bodies. This places both Preview readiness functions before
+the public-enforcement activation migration, matching the live applied order.
+
+The workflow's push trigger now ignores documentation-only pushes and replaces
+an obsolete queued run when a newer source commit arrives. It remains
+workflow-dispatch capable and only runs automatically on this working branch.
+
+- Current-head clean replay after this correction: pending.
+- Testing001 and Production remain unchanged.
+- No Edge Functions, payment settings, Storage objects, or website deployment
+  were changed.
+- PR #2 remains draft/open/unmerged.

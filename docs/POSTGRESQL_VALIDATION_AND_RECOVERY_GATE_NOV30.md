@@ -10,7 +10,7 @@ The normal Vite build and PGlite fixtures do not prove that all historical migra
 
 ## Manual workflow
 
-The existing workflow remains `workflow_dispatch` only. No push, pull-request, cron or deployment trigger was added.
+The workflow supports manual dispatch and pushes to `fix/razorpay-testing001-preview-cors` only. Documentation-only pushes are ignored; newer runs replace obsolete queued runs. There is no pull-request, cron, or deployment trigger.
 
 The single manual validation job installs dependencies once, then runs the disposable PostgreSQL stage and the normal repository build sequentially:
 
@@ -25,18 +25,44 @@ The single manual validation job installs dependencies once, then runs the dispo
 
 The PostgreSQL stage uses no Supabase access token, remote project ref, DB password, or production secret. Its database URL is the local CLI URL only.
 
-## Historical ordering defect found and corrected in the repository
+## Historical ordering defects found and corrected in the repository
 
-The prior manual replay (run #46319930895 on commit `c23e5f5bd5f81090ec3613a24bce334780500873`) stopped at `20261128192208_site_studio_publish_activation_release_gate.sql`. Its exact error pointed to the earlier function declaring `v_claim private.site_account_trial_claims%rowtype` before the table existed. The current branch now uses `record` in both affected release-gate functions.
+The first failed run (#10, commit `c23e5f5bd5f81090ec3613a24bce334780500873`)
+predated the restored `20261128190550_site_studio_account_trial_claim.sql`
+filename and therefore did not test the current migration order. The original
+release-gate migration bodies were restored byte-for-byte; no `%ROWTYPE`
+rewrite remains.
 
-A separate read-only ledger comparison then exposed a historical timestamp mismatch:
+The next current-head replay (#11) reached the release-gate sequence but failed
+because `private.site_billing_enforcement_settings` was created by a branch
+file timestamped `20261129110000`, after earlier migrations that alter or
+update that table. Testing001 records the same exact migration body at
+`20261128190836`. The branch filename was restored to that applied version.
 
-- Repository filename before correction: `20261129100000_site_studio_account_trial_claim.sql`.
-- Testing001's applied ledger version: `20261128190550_site_studio_account_trial_claim`.
-- The stored SQL statements from Testing001 were compared with the repository file; the bodies matched exactly (12,752 characters).
-- The repository file was renamed to `20261128190550_site_studio_account_trial_claim.sql`. No SQL statement was edited, and no remote migration was applied.
+Run #12 (commit `48b2c03b3faa3360ff1ac5c3c6aeaf68af0dd985`) then replayed
+through `20261128205310_enable_site_public_entitlement_enforcement.sql` and
+failed because this activation migration calls
+`private.site_preview_publishing_release_ready()` before its later branch
+migration created it.
 
-The current branch therefore contains both the replay-compatibility correction and the evidence-backed historical timestamp restoration. The corrected strict clean replay has not yet been run; later ordering defects may still surface.
+Read-only comparisons against Testing001's stored migration statements proved
+these four current source bodies were exact matches to already-applied
+migrations, but were timestamped too late in the branch:
+
+- `20261128190727_site_studio_selected_site_trial_publication_integration.sql`
+- `20261128191744_site_test_payment_expired_entitlement_renewal.sql`
+- `20261128194539_site_studio_preview_private_asset_bucket.sql`
+- `20261128194915_site_studio_preview_publish_activation_switch.sql`
+
+Their filenames have now been restored to the original applied versions with
+no SQL-body edits. This puts the Preview readiness definitions before the
+public-enforcement activation migration, matching Testing001's recorded
+chronology. The full corrected clean replay has not yet been run.
+
+The inventory remains 113 unique SQL migration files. The latest source
+correction is awaiting its disposable replay; ACL/RLS, Storage API,
+multi-session concurrency, runtime checks and production build are not yet
+verified on the corrected head.
 
 ## Testing001 migration-ledger reconciliation warning
 
