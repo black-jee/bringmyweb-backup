@@ -328,3 +328,58 @@ does not establish that the test passes. No CI workflow was run.
 The next lifecycle test must still load and execute the actual canonical payment
 finalizer in an isolated PGlite database. The current expiry-only test proves
 retention during expiry, not paid recovery or publication restoration.
+
+
+### 20. Payment timestamp contract and canonical finalizer branch design
+
+A targeted read of both Edge Function callers confirms that the current RPC contract
+passes only the provider order ID, provider payment ID, expected amount, and INR
+currency. The checkout verifier independently fetches the payment and requires
+the exact payment ID, exact order ID, exact amount/currency, `status='captured'`,
+and `captured=true` before invoking the finalizer. The reconciliation path must
+retain the same provider re-fetch and exact-capture checks. Neither caller passes
+the provider's `created_at` timestamp to SQL, and no such timestamp is persisted
+on the payment-order row by these callers.
+
+Therefore the canonical SQL function must not pretend that it has an authoritative
+provider capture timestamp. For a first successful finalization it should choose
+one database timestamp once (prefer an already persisted `paid_at`, then
+`checkout_verified_at`, otherwise one transaction-stable timestamp), write that
+value to `paid_at`, `checkout_verified_at`, `billing_period_start`, and
+`last_payment_at` consistently, and derive `billing_period_end` from that same
+anchor plus the immutable order duration. Every subsequent retry must use the
+persisted `paid_at`; it must never recompute a new period from the retry time.
+If a row is already marked paid but has no usable persisted anchor, fail closed
+rather than manufacturing a new term.
+
+The finalizer's state machine must distinguish four cases before writing:
+1. **New paid-only purchase:** no billing row and no publication history; create
+   the entitlement and a new registered-draft version/publication.
+2. **Expired but not-yet-paused trial:** exact 24-hour trial metadata, no payment,
+   order, plan, subscription, period, grace, or cancellation references; existing
+   publication must still be published and its exact version must match project
+   and owner. Convert billing in place and leave publication identity/version/
+   `published_at` untouched.
+3. **Expired paused trial:** same strict trial-only metadata, but project is draft
+   and the retained publication row is unpublished. Lock and validate that exact
+   publication and version, restore `is_published=true` and project status only,
+   preserve `version_id` and original `published_at`, and do not consult the
+   latest draft or insert a version.
+4. **Previously finalized paid order:** require exact order/payment/plan/amount/
+   currency/period/last-payment identity and a matching live publication. Return
+   idempotently without extending the period or creating a version. A paid row
+   with incomplete or contradictory artifacts must enter a separately constrained
+   repair path or fail closed; it must not fall through to new-purchase logic.
+
+The generic `site_test_payment_entitlement_renewable` helper is intentionally not
+sufficient for these branches: its trial predicate is only a broad eligibility
+test and does not validate all null payment/subscription/period references or
+publication/version identity. The canonical finalizer must perform its own
+row-locked, branch-specific checks before any billing write.
+
+**Validation boundary:** this is source analysis and an implementation contract,
+not an applied migration or a test result. The live Testing001 finalizer remains
+unchanged. The next implementation should be a single full-function replacement
+plus an isolated PGlite test that executes that exact migration and the expiry
+worker; static string assertions are not an acceptable substitute for the
+behavioral lifecycle test.
