@@ -17,13 +17,21 @@ function withFlags(overrides = {}) {
   return Object.fromEntries(releaseFlags.map((name) => [name, "false"]).concat(Object.entries(overrides)));
 }
 
+function baseEnvironment(overrides = {}) {
+  const env = { ...process.env };
+  // Each test simulates exactly one platform; do not inherit the host CI provider.
+  delete env.VERCEL;
+  delete env.RENDER;
+  return { ...env, ...withFlags(), ...overrides };
+}
+
 function run(overrides = {}) {
-  const env = { ...process.env, ...withFlags(), ...overrides };
+  const env = baseEnvironment(overrides);
   return spawnSync(process.execPath, [script], { env, encoding: "utf8" });
 }
 
 test("deployment environment guard skips non-Vercel local builds", () => {
-  const env = { ...process.env, VERCEL: "0" };
+  const env = baseEnvironment({ VERCEL: "0" });
   delete env.RENDER;
   delete env.VITE_SUPABASE_URL;
   delete env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -33,7 +41,7 @@ test("deployment environment guard skips non-Vercel local builds", () => {
 });
 
 test("deployment environment guard blocks Vercel builds when required values are missing", () => {
-  const env = { ...process.env, ...withFlags(), VERCEL: "1", VERCEL_ENV: "preview" };
+  const env = baseEnvironment({ VERCEL: "1", VERCEL_ENV: "preview" });
   delete env.RENDER;
   delete env.VITE_SUPABASE_URL;
   delete env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -132,7 +140,7 @@ test("deployment environment guard rejects malformed or non-HTTPS project URLs",
 });
 
 test("deployment environment guard blocks Render builds when required Supabase values are missing", () => {
-  const env = { ...process.env, ...withFlags(), VERCEL: "0", RENDER: "true", VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: "preview" };
+  const env = baseEnvironment({ VERCEL: "0", RENDER: "true", VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: "preview" });
   delete env.VITE_SUPABASE_URL;
   delete env.VITE_SUPABASE_PUBLISHABLE_KEY;
   const result = spawnSync(process.execPath, [script], { env, encoding: "utf8" });
