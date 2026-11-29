@@ -129,7 +129,29 @@ Before installation approval, required test evidence still includes:
 - RLS/grant/policy and Storage proxy/expiry/deletion tests;
 - confirmation that every service-role publication writer uses an approved guarded RPC.
 
-## 7. Current decision and safety boundary
+
+
+### Frontend gate versus server-side enforcement
+
+The exact frontend implementation is now confirmed:
+
+- `src/site-studio/SiteStudioApp.jsx` reads `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true"` and passes it to `getSiteStudioDeploymentAccess()`.
+- `src/site-studio/deployment-environment.js` allows Production + Testing001 only when that build-time flag is true. Otherwise it returns `production-schema-pending`.
+- The production Site Studio authenticated workspace does not mount while this gate is false. This is a strong normal-UI fail-closed gate.
+- This flag is build-time frontend configuration, not a database/server-side readiness check.
+
+The payment Edge Function sources were also inspected:
+
+- `create-site-test-payment-order` requires `DIMW_TEST_PAYMENT_LANE_ENABLED=true` and `RAZORPAY_MODE=test`.
+- `verify-site-test-payment` requires the same two environment settings.
+- `razorpay-test-order-webhook` requires the same two environment settings plus its webhook signature validation.
+- None of these three Edge Function entrypoints checks `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY` or an equivalent server-side schema-ready setting.
+
+Consequently, the frontend banner blocks the normal Production UI, but it is not a universal server-side write barrier. Authenticated callers who can invoke the payment Edge Functions directly may reach their own independent Test Mode gates if the private runtime environment values permit it. Those secret values were not read. The database Test Mode lane setting is true, so the independent server-side setting also does not currently establish a schema-installation barrier.
+
+Required source remediation before claiming complete isolation: add a server-side schema-installation readiness contract that is checked by every Site Studio write entrypoint, including payment checkout/verification/reconciliation and all authenticated RPC write boundaries. The gate must be separate from the Test Mode setting; it must not require disabling Test Mode, and it must fail closed until the reviewed schema is installed. The Production build-time UI flag should be derived from the same approved release record or remain false until all server-side checks pass. This remediation has not yet been implemented or deployed.
+
+## 8. Current decision and safety boundary
 
 **Decision: NOT READY for Testing001 installation or Production Site Studio activation.**
 
