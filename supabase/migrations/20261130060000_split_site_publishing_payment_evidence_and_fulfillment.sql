@@ -328,9 +328,9 @@ begin
   end if;
 
   if v_inserted = 0 then
-    update private.site_publishing_payment_evidence
-       set delivery_count = delivery_count + 1
-     where provider_event_id = btrim(p_event_id);
+    update private.site_publishing_payment_evidence as evidence
+       set delivery_count = evidence.delivery_count + 1
+     where evidence.provider_event_id = btrim(p_event_id);
     v_duplicate := true;
   end if;
 
