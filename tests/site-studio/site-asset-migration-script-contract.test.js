@@ -101,3 +101,10 @@ test("rollback validates manifest scope, paths, hashes, sizes, MIME, and duplica
   assert.ok(script.includes("seenPaths.has(item.path)"));
   assert.ok(script.includes("validateManifest(manifest)"));
 });
+
+test("manifest updates use same-directory atomic rename", () => {
+  assert.ok(script.includes('import { mkdir, readFile, rename, writeFile } from "node:fs/promises"'));
+  assert.ok(script.includes('const temporaryPath = manifestPath + ".tmp-" + process.pid'));
+  assert.ok(script.includes("await writeFile(temporaryPath"));
+  assert.ok(script.includes("await rename(temporaryPath, manifestPath)"));
+});
