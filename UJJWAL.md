@@ -1350,3 +1350,19 @@ Implemented:
 Commit: `78348fa008fefdf27a1399bafc770271ef7b450c` (UI); `9c8217bbcdfc9af8e1a19f4929268b92883c4e8b` (tests).
 
 Verification limits: no test execution or CI was started. This is source-level inspection of repository migrations and Edge Function code, not confirmation that the latest migration is applied to Testing001 or that the deployed Edge Functions match the branch. No live database, payment, secret, provider, or deployment action occurred.
+## 59. Test Mode late-webhook / failed-order finalization audit (2026-11-29)
+
+Reviewed the Test Mode webhook parser, creation Edge Function, and durable finalizer migration.
+
+Verified from repository source:
+- `razorpay-test-order-webhook` accepts only signed `order.paid` events. The shared parser requires provider order status `paid`, payment status `captured`, `captured=true`, matching order/payment references, exact fully-paid amount, and INR currency. A `payment.failed` event cannot enter this finalizer.
+- The order-creation Edge Function marks a row `failed` only on a definite provider HTTP 4xx rejection. Provider 5xx, timeout, malformed success response, or inability to attach the provider order is marked `provider_unknown`, not `failed`.
+- `complete_site_test_payment_order` is idempotent for an already-paid order only when the payment ID matches and verification is `verified`. For a not-yet-paid row it requires `status='created'`; a `failed`, `requesting`, `pending`, or `provider_unknown` row cannot be promoted by a webhook.
+- Webhook event insertion and finalization occur inside the same Postgres RPC transaction. If the finalizer rejects the order or fails, the event insertion/processed marker rolls back and the webhook returns 503, allowing provider retry rather than falsely acknowledging capture.
+- Therefore a late `order.paid` event cannot revive a definitively failed order in the current source. It will fail closed and remain retryable/visible for investigation. Given the code's failed transition is reserved for a provider 4xx rejection, a matching genuine paid order should not ordinarily exist for that row.
+
+Added a regression contract test in `tests/site-studio/test-mode-publish-flow-contract.test.js` to lock down the accepted event type, captured-payment checks, created-only finalization, and ambiguous-vs-definite provider outcome handling.
+
+Commit: `f829dcfa7966f972746f28d2bcc630737db114a5`.
+
+Limitations: source-level proof only. Tests were not run; the migration's applied status and deployed Edge Function versions were not rechecked. No provider request, payment/order creation, live database change, secret access, CI run, or deployment occurred.
