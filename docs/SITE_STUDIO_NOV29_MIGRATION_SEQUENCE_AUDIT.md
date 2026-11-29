@@ -19,7 +19,7 @@ No Nov 29 migration version is recorded as applied in Testing001. This is a migr
 
 ## 2. Exact duplicate version collisions in the branch
 
-The branch contains 19 Nov 29 migration files. Four version prefixes are duplicated:
+The branch contains 18 Nov 29 migration files. Four version prefixes are duplicated:
 
 | Version prefix | Files sharing the version | Count |
 |---|---|---:|
