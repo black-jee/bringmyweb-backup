@@ -1069,3 +1069,22 @@ The other sampled live functions—create order, claim provider request, attach 
 **Required follow-up:** make the live/proposal divergence explicit in tests. Add a regression case against the live body semantics showing what happens when a historical paid order is redelivered while the billing row is inconsistent. Then decide—through a reviewed migration proposal and explicit authorization—whether to bring the live finalizer up to the stronger reconciliation behavior. Do not silently edit Testing001 or Production.
 
 No database changes, payment rows read, deployment, CI rerun, or secret access occurred.
+
+
+## 46. Test Mode RPC and private-table access boundary (2026-11-29)
+
+Read-only catalog inspection of Testing001 confirmed the current Test Mode API boundary:
+
+- No `anon` EXECUTE on any inspected Test Mode RPC.
+- `authenticated` can execute the owner-facing create-order, checkout-context, reconciliation-context, and transaction-history functions.
+- Provider orchestration and finalization RPCs (claim, attach, fail, mark-provider-unknown, payment finalizer, webhook finalizer, and provider reconciliation context) are service-role-only.
+- All inspected functions are SECURITY DEFINER with an explicitly empty `search_path`.
+- The owner-facing transaction-history function checks `auth.uid()`, verifies the project belongs to that user, and filters returned orders by both project and owner, with a 50-row limit.
+- The owner-facing reconciliation-context function checks authentication and filters the requested order by `auth.uid()`; unavailable or foreign orders are rejected.
+- The three private Test Mode tables (`site_test_payment_orders`, `site_test_payment_webhook_events`, and `site_test_payment_lane_settings`) have RLS enabled and no direct SELECT privilege for anon, authenticated, or service_role. Access is mediated by the reviewed SECURITY DEFINER RPCs.
+
+This is a positive privilege-boundary result for the inspected RPC/table surface. It does not establish environment isolation: Preview and Production still share Testing001 as the configured Supabase project, so their Test Mode ledger and billing effects remain in the same database. It also does not resolve the webhook delivery/rollback issue already recorded in Section 32, nor prove end-to-end frontend behavior.
+
+**Testing implication:** add assertions for this exact role matrix and owner-isolation behavior to the isolated Test Mode integration suite. Do not grant direct table access as a workaround. Preserve the owner-scoped RPC boundary while addressing the shared-environment architecture separately.
+
+No DDL/DML, payment/customer row reads, deployment, CI rerun, or secrets access occurred.
