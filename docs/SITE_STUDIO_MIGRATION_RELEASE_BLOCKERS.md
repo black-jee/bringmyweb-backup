@@ -192,6 +192,17 @@ Consequently, the newly identified expiry-to-paused-to-republish behavior is cur
 
 **Required addition:** create a dedicated transactional pgTAP test file for the finalizer using isolated fixtures and controlled timestamps. It must exercise the actual SQL transitions (not only search function source text), include both the still-published trial and expiry-paused trial paths, verify exact provider order/payment evidence, and assert row identity/version/timestamp preservation before and after retry. Include negative cases for unrelated paused rows, altered trial windows, wrong payment IDs/amount/currency, and owner/project/version mismatches. Run it only in disposable local Supabase/PostgreSQL, never Testing001 or Production. Until this test exists and passes with a full migration replay, the finalizer is not validated.
 
+
+### 14. The generic renewable predicate is too broad for trial-only recovery, and paid retries need a stable timestamp
+
+Further inspection of `20261129120000_site_test_payment_expired_entitlement_renewal.sql` found that `private.site_test_payment_entitlement_renewable(...)` treats an expired `trialing/paused` row as renewable when the 24-hour timestamps match, `last_payment_at` is null, and `razorpay_subscription_id` is null. That predicate does **not** require the other trial-only fields to be empty: `billing_plan_id`, `razorpay_order_id`, `razorpay_payment_id`, `razorpay_plan_id`, `razorpay_subscription_status`, `billing_period_start`, and `billing_period_end`. The finalizer currently delegates all existing billing rows to this generic predicate. A malformed or partially populated paused trial row could therefore pass the generic renewable check even though the recovery contract requires rejection.
+
+**Canonical finalizer rule:** handle `trialing` and `paused` rows in a dedicated exact-trial branch before considering the generic renewable predicate. Require every paid/order/subscription/period field to be null, the immutable 24-hour window to be exact, and the correct expiry state. If either trial status fails any exact predicate, reject it; never fall through to the generic predicate. Keep generic renewal only for its explicitly supported paid-entitlement states.
+
+A second implementation detail affects safe idempotency: the finalizer currently initializes `v_now := statement_timestamp()` and derives billing period start/end from that value. A recovery implementation must capture one stable `v_paid_at` for the order: for a newly verified `created` order, use the transaction's verification timestamp and persist it to `private.site_test_payment_orders.paid_at`; for an already-paid order, derive the entitlement period from its persisted `paid_at` (with a separately reviewed legacy fallback only when evidence supports it). Compare an already-applied entitlement against that stable timestamp, not a fresh `statement_timestamp()`, and never extend the paid period on retry. The existing 29130000 dynamic patch compares period fields with the fresh `v_now`, so its replay semantics need correction in the composed canonical definition.
+
+**Additional negative tests:** trialing/paused rows with any non-null payment/order/plan/subscription/period field must reject, including the case where `last_payment_at` and `razorpay_subscription_id` remain null but another reference is populated. Verify the persisted `paid_at` is reused on retry and that `billing_period_start`, `billing_period_end`, and `last_payment_at` remain byte-for-byte/timestamp-equal.
+
 ## Safe remediation sequence
 
 1. Freeze migration execution and release-flag changes.
@@ -201,7 +212,7 @@ Consequently, the newly identified expiry-to-paused-to-republish behavior is cur
 5. Order private bucket creation and readiness function definitions before any dependent release gate.
 6. Keep enablement as a final, separately approved operation; verify published-site availability and private asset delivery first.
 7. Compose both paid-trial recovery repairs directly into the 29180000 finalizer; the existing dynamic text-rewrite patches are not reusable unchanged after that full replacement. Preserve the exact in-place publication restoration semantics in section 12 as well as the billing-state and security branches from section 11.
-8. Add behavioral pgTAP coverage for the real expiry/finalizer transitions (section 13), then test the entire sequence on disposable PostgreSQL and inspect actual test output before requesting a Testing001 migration approval.
+8. Compose the finalizer with the exact trial-only predicate and stable persisted paid timestamp required by section 14; add behavioral pgTAP coverage for the real expiry/finalizer transitions (sections 13–14), then test the entire sequence on disposable PostgreSQL and inspect actual test output before requesting a Testing001 migration approval.
 
 ## Execution record
 
