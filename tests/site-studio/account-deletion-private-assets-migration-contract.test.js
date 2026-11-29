@@ -31,11 +31,11 @@ const endpoint = await readFile(
 );
 
 test("account deletion endpoint allows the active Render origin without dropping the legacy origin", () => {
-  assert.match(endpoint, /https:\\/\\/bringmyweb-backup\\.onrender\\.com/);
-  assert.match(endpoint, /https:\\/\\/company-001\\.vercel\\.app/);
+  assert.match(endpoint, /https:\/\/bringmyweb-backup\.onrender\.com/);
+  assert.match(endpoint, /https:\/\/company-001\.vercel\.app/);
   assert.match(endpoint, /if \(origin && !allowedOrigins\.includes\(origin\)\)/);
 });
 
 test("account deletion endpoint retains strict bearer token parsing", () => {
-  assert.match(endpoint, /authorization\.match\(\/\^Bearer\\\\s\+\(\.\+\)\$\/i\)/);
+  assert.match(endpoint, /authorization\.match\(\/\^Bearer\\s\+\(\.\+\)\$\/i\)/);
 });
