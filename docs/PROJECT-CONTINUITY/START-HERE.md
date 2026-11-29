@@ -3837,3 +3837,12 @@ Additional Claude findings were cross-checked read-only against Testing001 and c
 - The eight missing definitions exist only in tracked validation proposal artifacts (Test Mode ledger proposal and one-time publishing proposal); these are not migration history. Testing001 live bodies match the proposal bodies inspected, but this does not recover original applied migration bytes. External archive/commit/backup recovery remains open.
 - Existing `site_studio_one_time_orders.test.sql` checks legacy helper existence and ACL, not helper state-transition semantics or lock-order/concurrent deletion behavior. Add behavioral and two-session tests after coordinated redesign.
 - Full scan scope and limitations are documented in `docs/SITE_STUDIO_DIRECT_WRITE_AND_PROVIDER_SOURCE_AUDIT_NOV29.md`. Do not fabricate or backdate a replacement migration.
+
+### 29 November 2026 — duplicate migration dependency review
+
+- Added `docs/SITE_STUDIO_MIGRATION_DEPENDENCY_REVIEW_NOV29.md` after reading all nine files in the four duplicate-version groups (13:00, 14:00, 15:00, 16:00).
+- Confirmed exact-text DO repairs at 13:00 and 15:00 rewrite the canonical Test Mode finalizer; they are order-sensitive and can be overwritten by later function replacements. The 22:00 canonical finalizer currently drops the expired paid one-time renewal branch introduced by the earlier 15:00 repair.
+- Confirmed two 15:00 asset-budget migrations replace the same three RPC signatures and shared table, but disagree on byte reservation cap: 3 MiB vs 5 MiB. Intended separation is 5 MiB reservation ceiling vs 3 MiB maximum served object; collapse to one canonical source.
+- Confirmed the 16:00 entitlement activation migration depends on the 18:00 private bucket, 19:00 preview switch, and 16:00 bucket-guard function definitions; it sets `public_enforcement_enabled=true` and is a separately approved release action, not schema-only setup.
+- Do not alphabetically rename/resequence duplicate migrations or edit live migration history. Build a complete dependency DAG, recover missing applied sources, then fresh-install/upgrade replay on disposable PostgreSQL.
+- No SQL writes, setting changes, CI, deployment, or merge.
