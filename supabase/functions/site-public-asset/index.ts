@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { collectReferencedAssetIds } from "../_shared/site-public-assets.ts";
 import { budgetReservationStatus } from "../_shared/site-public-asset-budget.ts";
+import { matchesAllowedImageSignature } from "../_shared/site-asset-content.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ASSET_ID = /^ast_[A-Za-z0-9_-]{8,80}$/;
@@ -161,6 +162,8 @@ Deno.serve(async (req: Request) => {
   }
   const contentType = object.type.toLowerCase().split(";")[0].trim();
   if (!ALLOWED_TYPES.has(contentType)) return reply(415, "unsupported_asset_type");
+  const signature = new Uint8Array(await object.slice(0, 32).arrayBuffer());
+  if (!matchesAllowedImageSignature(signature, contentType)) return reply(415, "asset_content_type_mismatch");
 
   return new Response(object, {
     status: 200,
