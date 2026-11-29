@@ -575,3 +575,46 @@ A static regression assertion was added. This is source-only: no privilege
 change was applied to Testing001, and the static test has not been run. Before
 migration approval, verify all legitimate privileged publication writes use
 the guarded RPCs and validate the revocation against the disposable schema.
+
+
+### 33. Account-deletion barrier and lock lifecycle source audit
+
+A source-level audit of the actual account-deletion Edge Function, shared
+deletion workflow, and four SQL migrations confirms the following sequence:
+
+1. `prepare_account_deletion` acquires
+   `pg_advisory_xact_lock(hashtextextended(user_id::text, 0))`, creates the
+   durable `private.account_deletion_jobs` row, and performs its relational
+   cleanup in the same transaction.
+2. `private.is_active_account()` treats that job row as an account-write
+   barrier. Authenticated Site Studio writes that call
+   `private.is_active_account_for_write()` acquire the same per-user advisory
+   lock and then reject the account while the job exists.
+3. `prepare_site_asset_deletion` reacquires the same user lock, requires the
+   prepared job, inventories both legacy and private Site Studio buckets, and
+   persists the paths on the job row.
+4. The Edge workflow removes payment-evidence and Site Studio objects before
+   calling `auth.admin.deleteUser`. If Auth deletion reports an error, it
+   confirms the identity is definitely missing before proceeding.
+5. Only after Auth removal is confirmed does it call
+   `complete_account_deletion_storage` to clear the durable job. A retry after
+   Auth removal uses the stored manifests through
+   `resume_account_deletion_storage`, rather than rebuilding paths from
+   cascaded rows.
+
+The per-user lock key is textually consistent across account-deletion
+preparation, Site Studio write guards, private-asset manifest preparation,
+and the canonical payment finalizer/expiry worker. The persistent job row,
+not a transaction lock held across network Storage calls, is the barrier
+between those calls.
+
+Important boundary: `complete_account_deletion_storage` itself does not take
+the advisory lock. The inspected Edge caller invokes it only after Auth
+removal has been confirmed; the SQL function is service-role-only. This
+ordering is therefore a required invariant. Any alternate caller that clears
+the job while the Auth identity still exists would invalidate the write
+barrier and must be prohibited or separately guarded.
+
+No runtime/concurrency test was run, no SQL was applied, and no Edge Function
+was redeployed. This source audit narrows the outstanding privileged-writer
+review; it does not establish deadlock freedom.
