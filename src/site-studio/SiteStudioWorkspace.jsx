@@ -690,7 +690,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       const history = Array.isArray(data) ? data : [];
       setTestPaymentTransactions(history);
       const openOrder = history.find((item) =>
-        ["pending", "requesting", "provider_unknown", "created"].includes(item.order_status)
+        ["pending", "requesting", "provider_unknown", "created", "paid"].includes(item.order_status)
       );
       if (openOrder) {
         const existingPlan = PUBLISHING_PLANS.find((entry) => entry.id === openOrder.plan_id);
@@ -1432,6 +1432,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           const existingPlan = PUBLISHING_PLANS.find((entry) => entry.id === blockedPlanOrder.plan_id);
           if (existingPlan) void startPaidCheckout(existingPlan);
         }} disabled={checkoutBusy}>{checkoutBusy ? "Preparing existing order…" : "Continue existing ₹" + (Number(blockedPlanOrder.amount_minor || 0) / 100).toLocaleString("en-IN") + " order"}</button>}
+        {blockedPlanOrder.order_status === "paid" && <button className="studio-primary" type="button" onClick={() => void reconcileTestPaymentTransaction(blockedPlanOrder.transaction_id)} disabled={Boolean(reconcilingTransactionId)}>{reconcilingTransactionId === blockedPlanOrder.transaction_id ? "Verifying payment and publication…" : "Reconcile paid order"}</button>}
         {["requesting", "provider_unknown"].includes(blockedPlanOrder.order_status) && <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>Check existing order status</button>}
       </div>}
       <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>View Test Mode transaction details</button>
