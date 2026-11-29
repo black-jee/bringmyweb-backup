@@ -33,6 +33,20 @@ insert into public.site_drafts (
    'f1f4b3c0-8d11-4e32-9b1e-000000000002',
    1, 'tpl_serene_studio_v1', '1.0.0', 1, '{"fixture":"owner-two"}'::jsonb);
 
+set local role anon;
+select set_config('request.jwt.claim.role', 'anon', true);
+select set_config('request.jwt.claims', '{"role":"anon"}', true);
+select is(
+  (select count(name) from public.site_projects
+   where id in (
+     'f1f4b3c0-8d11-4e32-9b1e-000000000011',
+     'f1f4b3c0-8d11-4e32-9b1e-000000000022'
+   )),
+  0::bigint,
+  'anonymous visitors cannot enumerate unpublished owner projects'
+);
+reset role;
+
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'f1f4b3c0-8d11-4e32-9b1e-000000000001', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
