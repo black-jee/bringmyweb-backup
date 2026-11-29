@@ -24,9 +24,9 @@ Supabase migration versions are the numeric filename prefixes. Two files with on
 - `private.site_preview_publishing_release_ready()`
 - `public.site_public_asset_delivery_is_enabled()`
 
-The first function is introduced by `20261129190000_site_studio_preview_publish_activation_switch.sql`, three hours later by filename. The second is introduced in `20261129160000_site_studio_asset_delivery_bucket_guard.sql`, which shares the activation migration's version prefix. Thus the activation file has an unresolved same-version dependency and a definite later-version dependency.
+The preview-readiness function is first introduced by `20261129180000_site_studio_preview_private_asset_bucket.sql`, then tightened by `20261129190000_site_studio_preview_publish_activation_switch.sql` (which adds and checks the `preview_publishing_enabled` setting). The public asset-delivery predicate is introduced in `20261129160000_site_studio_asset_delivery_bucket_guard.sql`, which shares the activation migration's version prefix, and is then replaced by the 18:00 migration to check the private bucket. Thus the activation file has an unresolved same-version dependency and definite later-version dependencies on the 18:00/19:00 final readiness definitions.
 
-The activation migration must not be made to run earlier merely to preserve its current timestamp. Its readiness prerequisites must be installed first, and its rollout side effect (setting `public_enforcement_enabled=true`) must remain separately reviewed. The Edge proxy budget integration is explicitly described as not yet implemented in the 15:00 proxy-budget migration, so the activation path must not be considered release-ready solely because SQL predicates exist.
+The activation migration must be ordered after the 18:00 and 19:00 private-bucket/preview-readiness definitions, not before them merely to preserve its current timestamp. Its rollout side effect (setting `public_enforcement_enabled=true`) must remain separately reviewed. The Edge proxy budget integration is explicitly described as not yet implemented in the 15:00 proxy-budget migration, so the activation path must not be considered release-ready solely because SQL predicates exist.
 
 ### 2. Two 15:00 migrations compete to define the same budget RPCs
 
@@ -109,3 +109,14 @@ The initial short summary of the 3 MiB versus 5 MiB conflict was incomplete. Dir
 - It passes the 5 MiB reservation constant to `reserve_site_public_asset_bytes`.
 
 The existing validation proposal and `public-asset-budget-pglite.test.ts` also assert that 5 MiB is the accepted reservation ceiling. Consequently the 5 MiB budget definition is compatible with the current handler; the 3 MiB migration is not. The correct resolution is to supersede/retire the stale 3 MiB migration, preserve the 5 MiB reservation cap, and retain the separate 3 MiB served-object maximum. No SQL has been applied.
+
+
+## Exact Edge/bucket contract
+
+The current Edge function uses a dual-bucket read path:
+- Primary: `site-studio-assets-private`, private, 3 MiB object limit.
+- Legacy fallback: `site-studio-assets`, public, 5 MiB bucket limit.
+- Proxy serves no object larger than 3 MiB.
+- It reserves 5 MiB before download because the legacy bucket allows up to 5 MiB and object metadata could change between `.info()` and `.download()`.
+
+This is why the budget RPC must accept a 5 MiB reservation even though the private bucket and served-object maximum are 3 MiB. The public-delivery migration's comment saying the Edge integration is not implemented is outdated: the current handler calls both RPCs. The stale 3 MiB budget migration should be removed from the executable migration sequence after checking migration history for every target environment; until then, do not apply the duplicated 15:00 prefix batch.
