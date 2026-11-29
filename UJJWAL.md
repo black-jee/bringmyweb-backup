@@ -763,3 +763,41 @@ Checked the deployed Edge Function source and live PostgreSQL function definitio
 - Live `public.create_site_test_payment_order(...)` still reuses an open order only for the same plan and raises `test_payment_order_plan_change_blocked` for a different plan. This is the current financial-safety guard, not a UI-only issue.
 
 **Do not deploy the regex fix yet without explicit user permission.** Before touching the webhook or database lifecycle, first confirm secret metadata through the Supabase Dashboard (names only), then review the Razorpay webhook URL/event/active status and auto-capture setting. No test orders, payments, secret reads, schema writes, or deployment actions were performed during this audit.
+
+
+## 33. Order lifecycle design — read-only schema review
+
+Reviewed the live Testing001 table columns, CHECK constraints, and indexes for `private.site_test_payment_orders` and `private.site_test_payment_webhook_events`. No rows or schema objects were changed.
+
+**Current facts:**
+- Order status CHECK currently permits only `pending`, `requesting`, `provider_unknown`, `created`, `paid`, and `failed`.
+- The partial unique index `site_test_payment_one_open_intent_uidx` enforces one open intent per (owner, project) for `pending/requesting/provider_unknown/created`.
+- The table has no `expires_at`, `checkout_dismissed_at`, `superseded_at`, or `last_reconciled_at` fields.
+- Provider order ID, provider payment ID, receipt, and (owner, project, client_request_id) have unique constraints. Keep these protections.
+- `paid` rows require a payment ID, paid_at, and verified status. Do not weaken that invariant.
+- Existing browser reconcile can find provider orders by receipt when the provider order ID is missing, and then requires exactly one captured payment.
+
+**Safe lifecycle proposal (NOT IMPLEMENTED):**
+
+1. Treat closing Razorpay Checkout as a UI event, not a payment cancellation. Record `checkout_dismissed_at` for diagnostics if useful, but do not mark the provider order cancelled and do not imply the provider order was cancelled.
+2. Add a stale-intent workflow only after a server-side reconciliation check. For a known provider order, fetch the order and its payments; for `provider_unknown`, search by the unique receipt. A timeout, provider error, multiple matches, or ambiguous state must remain retryable / `needs_review`, never be treated as proof of no payment.
+3. Only mark a stale intent `abandoned` or `superseded` when provider evidence establishes there is no captured payment and the provider order can no longer accept a payment (or another provider-side control definitively closes that possibility). A local timestamp alone is not enough.
+4. Preserve every old order row and all provider IDs. A late captured payment/event for an old order must still be matched and verified. It must never be discarded just because the UI has moved to another plan.
+5. Before fulfilling a late capture, serialize on the project row and inspect existing entitlement state. If it can be applied without conflicting with an already-active entitlement, fulfil idempotently. If it conflicts (for example, a newer different-plan payment already activated), record durable payment evidence and route to `needs_review` / refund workflow; do not overwrite the newer grant or silently extend/change it.
+6. Permit a new plan intent only after the previous open intent has passed the provider reconciliation/closure gate. Keep the existing partial unique index until the transition and concurrency tests prove a safe replacement.
+7. A scheduled sweeper is optional infrastructure, not the first step. First implement a service-role-only, bounded, idempotent reconciliation operation with explicit provider rate limits, retry backoff, and an audit trail. Schedule it only after testing the operation against synthetic fixtures.
+
+**State-model refinement:** avoid conflating checkout dismissal, provider order closure, payment capture, and entitlement fulfilment into one status. Prefer separate timestamps/fields for customer checkout activity and provider reconciliation. If adding `abandoned`/`superseded`, define them as local intent states only; they must not block processing a subsequently confirmed captured payment. Consider a separate fulfilment state (`received`, `pending`, `fulfilled`, `needs_review`) rather than weakening the paid-evidence CHECK.
+
+**Required behavior tests before migration approval:**
+- Same request ID is idempotent; different plan remains blocked until safe superseding.
+- Two concurrent plan requests cannot both claim the same project intent.
+- Checkout dismissed then same plan resumed reuses safely.
+- Stale order with provider `created` / `attempted` is not abandoned.
+- Provider lookup timeout or multiple receipt matches does not free the project.
+- Captured payment on an old/superseded order still gets durably recorded and reconciled.
+- Old payment arriving after a newer plan has been fulfilled is flagged for review, not used to overwrite the active entitlement.
+- Duplicate webhook delivery is idempotent, and a fulfilment failure leaves a durable received event.
+- Cross-owner and cross-project attempts cannot read or mutate another owner's order.
+
+**Next implementation sequence:** (a) add isolated PGlite behavior tests for the policy against a minimal state machine; (b) inspect the full live/repo order constraints and every RPC that reads/writes order status; (c) write a numbered migration proposal and rollback plan; (d) run tests locally/CI; (e) request explicit approval before any Testing001 schema change. No migration has been created or applied in this step.
