@@ -36,7 +36,9 @@ const ASSET_BUCKET = PRIVATE_ASSET_DELIVERY_ENABLED ? PRIVATE_ASSET_BUCKET : LEG
 const PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED = import.meta.env.VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED === "true";
 const PUBLISHING_ENTITLEMENTS_RELEASED = PRIVATE_ASSET_DELIVERY_ENABLED && PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED;
 const SITE_TRIAL_ACTIVATION_ENABLED = import.meta.env.VITE_SITE_TRIAL_ACTIVATION_ENABLED === "true" && PUBLISHING_ENTITLEMENTS_RELEASED;
-const MAX_ASSET_UPLOAD_BYTES = PRIVATE_ASSET_DELIVERY_ENABLED ? 3 * 1024 * 1024 : 5 * 1024 * 1024;
+// The public asset proxy and private bucket both enforce a 3 MiB ceiling.
+// Keep uploads within that limit even while the legacy bucket is selected.
+const MAX_ASSET_UPLOAD_BYTES = 3 * 1024 * 1024;
 
 // A stalled draft lookup must never leave the workspace's busy state active forever.
 // Supabase requests are read-only here; the timeout only bounds the UI wait.
@@ -1065,7 +1067,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     if (!activeDraft?.projectId) throw new Error("Open a website before uploading images.");
     const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/avif"];
     if (!file || !allowedTypes.includes(file.type)) throw new Error("Choose a JPG, PNG, WebP or AVIF image.");
-    if (file.size > MAX_ASSET_UPLOAD_BYTES) throw new Error(PRIVATE_ASSET_DELIVERY_ENABLED ? "Images must be 3 MiB or smaller while private delivery is enabled." : "Images must be 5 MiB or smaller.");
+    if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > MAX_ASSET_UPLOAD_BYTES) throw new Error("Images must be larger than 0 bytes and 3 MiB or smaller.");
     const randomId = window.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2));
     const assetId = "ast_" + randomId.replace(/-/g, "");
     const path = activeDraft.projectId + "/" + assetId;
