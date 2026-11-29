@@ -1,0 +1,93 @@
+# Site Studio Nov 29 migration sequence and lock-protocol audit
+
+Date: 2026-11-29  
+Branch: `fix/razorpay-testing001-preview-cors`  
+Scope: repository source and Testing001 migration-history read only.
+
+## Outcome
+
+**Release blocker remains.** The Nov 29 migration batch is not safe to apply as currently named or ordered. This audit did not change Testing001, Production, Storage, Auth, payment state, deployment settings, or CI.
+
+## 1. Testing001 migration-history boundary
+
+A fresh read-only `list_migrations` result for Testing001 (`vctyqqzedytovfsayqae`) ends at:
+
+- Version: `20261128205310`
+- Name: `enable_site_public_entitlement_enforcement`
+
+No Nov 29 migration version is recorded as applied in Testing001. This is a migration-history observation only; it does not prove that every live object matches the recorded migration bodies. Earlier audits found live schema drift, so object-by-object reconciliation is still required.
+
+## 2. Exact duplicate version collisions in the branch
+
+The branch contains 19 Nov 29 migration files. Four version prefixes are duplicated:
+
+| Version prefix | Files sharing the version | Count |
+|---|---|---:|
+| `20261129130000` | `repair_paid_trial_publication_finalization`; `site_studio_publish_activation_release_gate` | 2 |
+| `20261129140000` | `owner_scoped_test_payment_reconciliation`; `site_studio_private_asset_release_gate` | 2 |
+| `20261129150000` | `repair_expired_trial_paid_order_recovery`; `site_public_asset_proxy_budget`; `site_studio_public_asset_abuse_budget` | 3 |
+| `20261129160000` | `enable_site_public_entitlement_enforcement`; `site_studio_asset_delivery_bucket_guard` | 2 |
+
+The remaining Nov 29 prefixes in this batch are unique: `29100000`, `29103000`, `29110000`, `29120000`, `29180000`, `29190000`, `29200000`, `29210000`, and `29220000`.
+
+Supabase migration versions are the timestamp prefixes; duplicate versions cannot be treated as two safely ordered independent migrations. Do not apply this batch until every file has a unique version and the dependency order is reviewed. Do not simply rename files without first reconciling the intended sequence and all environments' migration histories.
+
+## 3. Concrete dependency inversion at 29160000
+
+`20261129160000_enable_site_public_entitlement_enforcement.sql` calls:
+
+- `private.site_preview_publishing_release_ready()`
+- `public.site_public_asset_delivery_is_enabled()`
+- `public.site_project_has_public_entitlement(uuid)`
+
+In the Nov 29 source batch, the private preview readiness function is introduced/replaced by the later `20261129180000_site_studio_preview_private_asset_bucket.sql` and then tightened by `20261129190000_site_studio_preview_publish_activation_switch.sql`. The 29160000 enablement file is therefore ordered before the final readiness dependency it invokes. The 29160000 sibling bucket-guard migration instead defines readiness against the legacy `site-studio-assets` bucket. The 29180000 migration moves the Preview readiness predicate to `site-studio-assets-private`.
+
+The enablement file also changes `public_enforcement_enabled` to true inside its transaction. It is not a harmless schema prerequisite. It must remain a separately reviewed final release action after the final predicates, Storage configuration, complete published-site inventory, and Edge integration have been verified. Do not apply it as part of a blind migration replay.
+
+## 4. Canonical Test Mode lock-order re-review (29220000)
+
+The pending `20261129220000_site_test_payment_canonical_finalizer.sql` now expresses the intended order for its supported Test Mode paths:
+
+1. The finalizer probes the order's immutable project/owner association without locking the order.
+2. It acquires the per-user advisory lock shared with account-deletion preparation.
+3. It rechecks Auth-user existence, suspension/ban state, and the durable deletion-job barrier.
+4. It acquires the project-scoped advisory lock.
+5. It locks the payment-order row.
+6. It locks publication, then billing, then project rows, and re-reads publication/billing after the project row lock.
+7. The expiry worker discovers candidates without row locks, then acquires/rechecks the per-user lock, the project advisory lock, and publication -> billing -> project row locks before rechecking and applying expiry.
+
+The pending publish/unpublish RPCs also acquire the per-user guard and project advisory lock before their row mutations. This is materially better than the installed Testing001 expiry worker described in the prior audit: the installed worker still uses billing-first `FOR UPDATE SKIP LOCKED` and does not participate in the deletion/project advisory-lock protocol.
+
+The SQL comments at the top of 29220000 contain one misleading sentence saying the expiry lock order is “billing -> publication -> project”; the executable expiry function below correctly locks publication -> billing -> project. Correct that comment before considering the migration review complete.
+
+This source review is not a concurrency proof. No disposable PostgreSQL replay or two-session test was run. The pending migration has not been applied to Testing001.
+
+## 5. Canonical finalizer still needs composition review
+
+The earlier repair migrations at 29130000 and 29150000 dynamically patch the prior finalizer to support trial-published conversion and exact expired paused-trial recovery. The later 29180000 migration replaces the finalizer with a full definition, which can erase those repair branches. The 29220000 migration supplies another full finalizer definition and must be checked for preservation of all approved recovery states, including the original publication/version identity and timestamp.
+
+The 29220000 source does contain explicit trial conversion and paused-trial restoration branches. That is promising source evidence, but it does not substitute for comparing every required predicate against the earlier recovery contract and executing the disposable regression matrix. Keep this item open until that review and runtime verification are complete.
+
+## 6. Asset budget migration collision remains unresolved
+
+The two 29150000 budget migrations define the same budget table and RPCs but disagree on the maximum byte reservation parameter:
+
+- `site_public_asset_proxy_budget`: 3 MiB reservation maximum.
+- `site_studio_public_asset_abuse_budget`: 5 MiB reservation maximum.
+
+The Edge handler's actual object limit is 3 MiB, while its reservation maximum is 5 MiB. The canonical SQL must accept the 5 MiB reservation ceiling while retaining the independent 3 MiB object-size validation. The current handler's request/byte budget integration and its deployed version must be tested together; stale comments in one migration claim the handler does not call the reservation RPCs.
+
+## 7. Next safe sequence
+
+1. Resolve the duplicate version prefixes into unique, dependency-correct versions without changing already-applied history.
+2. Reconcile the Nov 29 source files against Testing001's installed objects and the live migration ledger; explicitly account for known schema drift.
+3. Produce one canonical asset-budget migration and one canonical payment finalizer that preserve the exact recovery semantics.
+4. Correct the 29220000 lock-order comment and inspect every privileged SQL/Edge writer against the shared lock protocol.
+5. Replay the proposed sequence in a disposable PostgreSQL/Supabase environment, run the relevant SQL/PGlite tests, and run real two-session concurrency cases for expiry vs publish/unpublish, deletion vs finalization, and concurrent payment reconciliation/finalization.
+6. Only after successful recorded tests, request explicit approval for a Testing001 migration. Keep Production untouched until separately reviewed and explicitly approved.
+
+## 8. PR state and actions not taken
+
+At the time of this audit, PR #2 is open, draft, and unmerged. GitHub reports `mergeable=true` on the latest metadata read; this only reports GitHub's current mergeability calculation and is not approval to merge or evidence that tests passed.
+
+No migration was applied. No SQL was executed against Testing001 in this pass beyond reading migration history. No CI workflow was run. No payment, account, Auth, Storage, cron, deployment, or merge action was performed.
