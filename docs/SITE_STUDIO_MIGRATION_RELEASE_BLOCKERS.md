@@ -157,6 +157,27 @@ The original 29130000 repair also replaces the order's `updated_at` with `statem
 
 Also assert final function metadata and grants: `SECURITY DEFINER`, empty `search_path`, no `PUBLIC`/`anon`/`authenticated` execute, intended `service_role` execute only; run the complete Site Studio SQL tests and disposable migration replay. These are requirements, not tests already executed.
 
+
+### 12. Expiry worker unpublishes the existing publication; recovery must restore it in place
+
+Inspection of `public.expire_site_publication_entitlements(timestamptz,integer)` in `20261126104738_site_studio_entitlement_lifecycle.sql` exposed an additional state transition that the recovery design must account for:
+
+- At trial expiry, the worker changes the billing row to `paused`.
+- It changes the existing `site_publications.is_published` value to `false` (it does not delete the publication row or its `version_id`).
+- It changes the project status to `draft`.
+- The existing `site_versions` row and publication's original `published_at` remain available for recovery.
+
+This means the existing 29130000 paid-trial repair's lookup for an already-published publication does **not** identify an expired site: it filters to `pub.is_published = true`. The 29150000 patch only broadens the billing status predicate from `trialing` to `trialing/paused`; it does not add a recovery branch for the existing unpublished publication row. With the final 29180000 function, the normal draft path then creates a new `site_versions` row and upserts the publication to that new version. That is not a faithful restoration of the original trial-published site and violates the requirement to preserve its original version.
+
+**Canonical recovery behavior must distinguish two existing-publication states:**
+
+- A still-published trial site: verify the existing publication row is published and its version/project/owner bindings all match; convert only the exact trial-only billing row and leave publication/version/timestamps untouched.
+- An expired paused trial site: require the exact expired trial-only billing row; lock and verify the existing publication row even though `is_published=false`; verify its existing version belongs to the same project and owner; restore that same publication row by setting `is_published=true` and the project back to `published`; do not insert a version or replace `version_id`; preserve the original `published_at`. Update the exact billing row and verified order atomically.
+
+If the publication row or matching version is missing, duplicated, or owner/project-mismatched, fail closed and require manual reconciliation rather than silently building a new publication from the latest draft. The draft may have changed since the original publication; using it would create a different public artifact under a recovery path.
+
+Add regression coverage that first publishes a trial site, runs the expiry worker with a controlled future timestamp, asserts billing is paused/project draft/publication false while the original version and timestamp remain, then finalizes the exact verified payment and asserts the same publication ID, version ID, and `published_at` are restored. Also test missing/mismatched publication/version rejection and ensure a retry leaves version count and publication identity unchanged.
+
 ## Safe remediation sequence
 
 1. Freeze migration execution and release-flag changes.
@@ -165,7 +186,7 @@ Also assert final function metadata and grants: `SECURITY DEFINER`, empty `searc
 4. Consolidate budget SQL to accept the 5 MiB reservation while retaining the 3 MiB object-size and bucket limits, then test SQL and Edge integration together.
 5. Order private bucket creation and readiness function definitions before any dependent release gate.
 6. Keep enablement as a final, separately approved operation; verify published-site availability and private asset delivery first.
-7. Compose both paid-trial recovery repairs directly into the 29180000 finalizer; the existing dynamic text-rewrite patches are not reusable unchanged after that full replacement. Preserve all recovery and security branches from section 11.
+7. Compose both paid-trial recovery repairs directly into the 29180000 finalizer; the existing dynamic text-rewrite patches are not reusable unchanged after that full replacement. Preserve the exact in-place publication restoration semantics in section 12 as well as the billing-state and security branches from section 11.
 8. Test the entire sequence on disposable PostgreSQL and inspect actual test output before requesting a Testing001 migration approval.
 
 ## Execution record
