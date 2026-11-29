@@ -74,21 +74,21 @@ test("reconciliation validates provider created_at and retains the exact provide
 
 
 test("payment evidence table and all three RPC boundaries remain service-role only", () => {
-  assert.match(migration, /revoke all on table private\\.site_publishing_payment_evidence\\s+from public, anon, authenticated, service_role/i);
-  assert.match(migration, /revoke all on function public\\.record_site_publishing_payment_evidence\\([\\s\\S]*?\\) from public, anon, authenticated/i);
-  assert.match(migration, /grant execute on function public\\.record_site_publishing_payment_evidence\\([\\s\\S]*?\\) to service_role/i);
-  assert.match(migration, /revoke all on function public\\.fulfill_site_publishing_payment_evidence\\(text\\)\\s+from public, anon, authenticated/i);
-  assert.match(migration, /grant execute on function public\\.fulfill_site_publishing_payment_evidence\\(text\\)\\s+to service_role/i);
-  assert.match(migration, /revoke all on function public\\.complete_site_publishing_order\\(text,text,integer,text\\)\\s+from public, anon, authenticated/i);
-  assert.match(migration, /grant execute on function public\\.complete_site_publishing_order\\(text,text,integer,text\\)\\s+to service_role/i);
+  assert.match(migration, /revoke all on table private\.site_publishing_payment_evidence\s+from public, anon, authenticated, service_role/i);
+  assert.match(migration, /revoke all on function public\.record_site_publishing_payment_evidence\([\s\S]*?\) from public, anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\.record_site_publishing_payment_evidence\([\s\S]*?\) to service_role/i);
+  assert.match(migration, /revoke all on function public\.fulfill_site_publishing_payment_evidence\(text\)\s+from public, anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\.fulfill_site_publishing_payment_evidence\(text\)\s+to service_role/i);
+  assert.match(migration, /revoke all on function public\.complete_site_publishing_order\(text,text,integer,text\)\s+from public, anon, authenticated/i);
+  assert.match(migration, /grant execute on function public\.complete_site_publishing_order\(text,text,integer,text\)\s+to service_role/i);
 });
 
 test("evidence ingestion rejects event, payment and order identity collisions", () => {
   assert.match(migration, /publishing_payment_id_order_collision/);
   assert.match(migration, /publishing_order_payment_collision/);
   assert.match(migration, /publishing_payment_event_id_collision/);
-  assert.match(migration, /on conflict \\(provider_event_id\\) do nothing/i);
-  assert.match(migration, /delivery_count = delivery_count \\+ 1/i);
+  assert.match(migration, /on conflict \(provider_event_id\) do nothing/i);
+  assert.match(migration, /delivery_count = delivery_count \+ 1/i);
 });
 
 test("fulfillment marks evidence processed only after the canonical finalizer succeeds", () => {
@@ -97,7 +97,7 @@ test("fulfillment marks evidence processed only after the canonical finalizer su
   const body = migration.slice(start, end);
   assert.ok(body.indexOf("from public.complete_site_publishing_order") < body.indexOf("set processing_status = 'processed'"));
   assert.match(body, /for update of o/i);
-  assert.match(body, /for update;[\\s\\S]*?v_event/);
+  assert.match(body, /for update;[\s\S]*?v_event/);
 });
 
 test("canonical finalizer preserves payment identity and refuses legacy billing ambiguity", () => {
