@@ -193,7 +193,7 @@ test("captured checkout automatically retries provider-backed reconciliation bef
   assert.match(workspace, /Payment received — publication pending/);
   assert.match(workspace, /Do not pay again/);
   assert.match(reconciliation, /respond\(202,[\s\S]*?payment: "captured_publication_pending"/);
-  assert.match(reconciliation, /status: 202/);
+  assert.match(reconciliation, /return respond\(202,/);
 });
 
 
