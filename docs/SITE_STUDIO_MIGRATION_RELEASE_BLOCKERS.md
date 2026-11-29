@@ -310,3 +310,21 @@ A second source-level review of the actual 29180000 finalizer and the 29130000/2
 **Implementation boundary:** do not attempt another dynamic `pg_get_functiondef` text replacement. Author one complete canonical function definition in a uniquely versioned migration, with branch-specific validation and explicit return behavior. Keep the function `SECURITY DEFINER`, `search_path=''`, and service_role-only execution. The migration must not change payment lane settings, release readiness, storage settings, or any customer rows during installation.
 
 **Test boundary:** the existing expiry PGlite test is valuable but only exercises the expiry worker. The finalizer regression must run the actual canonical function against isolated PGlite fixtures, with stubs for the release-ready and lane settings helpers, and must prove both success paths and fail-closed cases. At minimum it must assert exact publication/version identity and timestamp after paused recovery, exact entitlement timestamp fields after retries, and unchanged rows after each rejected malformed-reference or owner-mismatch case. No test or CI workflow has been run for this composition review.
+
+
+### 19. Expiry lifecycle regression was not wired into the main billing SQL test command
+
+A follow-up inspection of the current `package.json` found that
+`tests/site-studio/expired-trial-publication-lifecycle-pglite.test.ts` was
+listed under the standalone `test:asset-budget-runtime` command, but not
+under `test:billing-sql-runtime`. The repository's `prebuild` chain invokes
+`test:billing-sql-runtime`, not `test:asset-budget-runtime`. Therefore the
+main prebuild path did not include this lifecycle regression.
+
+**Source correction committed:** the expiry lifecycle test is now also included
+in `test:billing-sql-runtime`. The test remains unexecuted; this wiring change
+does not establish that the test passes. No CI workflow was run.
+
+The next lifecycle test must still load and execute the actual canonical payment
+finalizer in an isolated PGlite database. The current expiry-only test proves
+retention during expiry, not paid recovery or publication restoration.
