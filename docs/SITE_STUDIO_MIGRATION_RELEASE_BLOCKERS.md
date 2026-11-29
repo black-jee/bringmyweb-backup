@@ -556,3 +556,22 @@ source assertions have been added, but no tests have been executed and no
 real two-session PostgreSQL regression test has been run. Review all
 privileged service-role/direct SQL publication writers before treating the
 protocol as complete. No live SQL migration has been applied.
+
+
+### 32. Close the privileged direct-publication DML bypass
+
+A read-only privilege inspection of Testing001 confirmed that `service_role`
+had direct INSERT, UPDATE and DELETE privileges on `public.site_publications`,
+while authenticated users had none. The first-publication trigger explicitly
+recognizes service-role calls, so a direct privileged SQL writer could bypass
+the guarded RPCs and acquire publication/billing locks without first taking the
+per-user and project advisory locks. This left a gap in the section 31 lock
+protocol even though the reviewed Edge payment callers use the trusted RPCs.
+
+The canonical pending migration now revokes all direct table privileges from
+`service_role` and restores SELECT only. The SECURITY DEFINER publication and
+payment RPCs execute as their owner and retain their intended write capability.
+A static regression assertion was added. This is source-only: no privilege
+change was applied to Testing001, and the static test has not been run. Before
+migration approval, verify all legitimate privileged publication writes use
+the guarded RPCs and validate the revocation against the disposable schema.
