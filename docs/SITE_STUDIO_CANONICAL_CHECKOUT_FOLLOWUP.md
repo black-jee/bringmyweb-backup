@@ -1,0 +1,55 @@
+# Follow-up: canonical Test Mode checkout and migration source corrections
+
+Date: 2026-11-29  
+Branch: `fix/razorpay-testing001-preview-cors`
+
+## Source corrections made
+
+A line-by-line scan of all 18 Nov 29 migration files found one malformed PL/pgSQL dollar-quote delimiter in `20261129220000_site_test_payment_canonical_finalizer.sql`:
+
+- `public.create_site_test_payment_order` opened its function body with `AS $` and closed it with `$;`.
+- A bare dollar sign is not a valid PostgreSQL dollar-quote delimiter. This would make the migration fail to parse before it could install the canonical checkout function.
+- Corrected both delimiters to `$function$` / `$function$;`.
+
+A second fail-closed omission was found in the same replacement function:
+
+- The prior `20261129180000` implementation checked `private.site_preview_publishing_release_ready()` before creating/reusing a provider order.
+- The replacement `20261129220000` implementation omitted that pre-check, although the finalizer still checked readiness after payment verification.
+- That gap could allow checkout/provider-order creation while publication readiness is false, only for the finalizer to reject after the provider payment is captured.
+- Restored the readiness check in the canonical order-creation RPC, before it creates or reuses an order. The finalizer's independent readiness check remains in place.
+
+A source-contract regression assertion was added to `tests/site-studio/test-mode-publish-flow-contract.test.js` to check the canonical checkout readiness guard, project advisory lock, and valid dollar-quote delimiter.
+
+These are source-only corrections. They have not been executed in CI, PGlite, disposable PostgreSQL, Testing001, or Production.
+
+## Additional unresolved functional mismatch: paid renewal / expired-trial checkout
+
+The canonical finalizer in `20261129220000` explicitly supports:
+- converting an exact expired, still-published 24-hour trial in place;
+- restoring an exact expired, paused trial without changing its retained publication version or original `published_at`;
+- exact paid-order retry without extending the paid term.
+
+However, the replacement `create_site_test_payment_order` function in that same migration currently:
+- requires `site_projects.status = 'draft'`;
+- rejects any existing `site_billing_accounts` row;
+- rejects any existing `site_publications` row;
+- rejects an existing paid order.
+
+That means the current checkout RPC cannot create/reuse the payment order needed to reach the finalizer's trial-conversion or paused-trial-restoration branches. The earlier `20261129120000_site_test_payment_expired_entitlement_renewal.sql` and `20261129180000` versions had a `private.site_test_payment_entitlement_renewable` path and broader renewal eligibility. The canonical replacement has not carried that behavior forward.
+
+**Release blocker:** do not treat paid renewal or expired-trial recovery as end-to-end functional until the checkout RPC is reconciled with the finalizer's accepted states. The fix must preserve the user deletion lock -> project advisory lock -> canonical row lock order, owner checks, exact plan/amount/duration, provider idempotency, and no-restart/no-period-extension protections. Add tests that call the real checkout RPC for (1) an expired still-published trial, (2) an expired paused trial, (3) an expired paid entitlement, and (4) stale/ambiguous payment evidence. Do not weaken the finalizer's strict trial-only predicates.
+
+## Other lock-boundary observations
+
+- The canonical publish/unpublish helpers take the per-user account-write guard and project advisory lock before their row writes.
+- The canonical expiry worker uses a non-locking candidate scan, then per-user advisory lock, rechecks Auth/deletion state, project advisory lock, and publication -> billing -> project row locks. This is the intended direction and corrects the installed Testing001 billing-first worker, but still needs two-session PostgreSQL tests.
+- The first-publication trial claim function is replaced in `20261129180000`; it uses the owner-keyed claim row but does not independently acquire the per-user advisory lock. Its safety therefore depends on every path that can cause first publication already holding the shared per-user lock. The normal authenticated publish helper does so, but privileged direct DML is still granted on project/publication tables in Testing001. The direct-DML caller inventory and revocation plan remain open.
+- The canonical migration's opening comments still contain an outdated expiry lock-order sentence. Executable expiry code locks publication -> billing -> project; correct the comment before release review.
+
+## Verification and safety boundary
+
+- Source files and migration definitions were read from the branch only.
+- The two source corrections and one static test assertion were committed to the existing PR branch.
+- No tests were executed; the added assertion is not claimed to pass.
+- No SQL, migration, grant, Storage, Auth, account, billing, payment, cron, Edge Function, CI, deployment, or merge operation was performed.
+- PR #2 remains draft/open/unmerged.
