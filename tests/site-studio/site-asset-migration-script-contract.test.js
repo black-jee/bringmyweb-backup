@@ -80,10 +80,9 @@ test("dry-run reports unexpected legacy Storage entries and blocks copying", () 
 test("default execution reaches the read-only dry-run exit before copy mode", () => {
   const dryRunGate = script.indexOf("if (!isApply)");
   const copyLoop = script.indexOf("for (const source of verifiedSources)");
-  const uploadCall = script.indexOf('.upload(source.path, source.bytes');
   assert.ok(dryRunGate >= 0);
   assert.ok(copyLoop > dryRunGate);
-  assert.ok(uploadCall > dryRunGate);
+  assert.ok(script.indexOf("await copyOne(source", copyLoop) > copyLoop);
   assert.ok(script.includes('mode: isApply ? "apply-copy-only" : "dry-run"'));
 });
 
