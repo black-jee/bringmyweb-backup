@@ -9,6 +9,8 @@ const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession
 const FALLBACK_SITE_ORIGIN = "https://company-001.vercel.app";
 const allowedOrigins = new Set([
   FALLBACK_SITE_ORIGIN,
+  "https://bringmyweb-backup.vercel.app",
+  "https://bringmyweb-backup.onrender.com",
   "https://bringmyweb-bhavishyacodzs-projects.vercel.app",
   "https://bringmyweb-git-bhavishya-dashboa-897c66-bhavishyacodzs-projects.vercel.app",
   "https://bringmyweb-j0oj0yeh3-bhavishyacodzs-projects.vercel.app",
