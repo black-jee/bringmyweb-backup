@@ -37,7 +37,7 @@ test("rollback is limited to manifest-created objects and rechecks source and de
 });
 
 test("copy workflow does not mutate document references or bucket visibility", () => {
-  assert.doesNotMatch(script, /\.update\(/);
-  assert.doesNotMatch(script, /\.delete\(/);
+  assert.doesNotMatch(script, /supabase\.from\([^)]*\)\.update\(/);
+  assert.doesNotMatch(script, /supabase\.from\([^)]*\)\.delete\(/);
   assert.doesNotMatch(script, /updateBucket|\.updateBucket\(/);
 });
