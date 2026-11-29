@@ -60,3 +60,11 @@ test("copy workflow does not mutate document references or bucket visibility", (
   assert.equal(/supabase\\.from\\([^)]*\\)\\.(insert|upsert|delete)\\(/.test(script), false);
   assert.equal(script.includes(".delete("), false);
 });
+
+test("copy intent is persisted before upload and unresolved attempts are not rollback-eligible", () => {
+  assert.ok(script.includes('recoveryStatus: "upload-pending"'));
+  assert.ok(script.includes("await persistAttempt(attempt);"));
+  assert.ok(script.includes('attempt.recoveryStatus = "uploaded-awaiting-verification"'));
+  assert.ok(script.includes('attempt.recoveryStatus = "upload-error"'));
+  assert.ok(script.includes("!item.copiedByThisRun"));
+});
