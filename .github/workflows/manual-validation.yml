@@ -33,6 +33,8 @@ jobs:
 
       - name: Run account deletion completion PostgreSQL integration test
         run: deno test --allow-read tests/site-studio/account-deletion-completion-barrier-pglite.test.ts
+      - name: Run payment webhook evidence and fulfillment PostgreSQL integration test
+        run: deno test --allow-read tests/site-studio/test-payment-webhook-evidence-fulfillment-pglite.test.ts
 
       - name: Run additional public asset budget runtime test
         run: npm run test:asset-budget-runtime
