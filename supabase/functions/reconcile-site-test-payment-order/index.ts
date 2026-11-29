@@ -73,6 +73,7 @@ function parseRazorpayCapturedPaymentCollection(payload: unknown, expected: Reco
   if (typeof payment.id !== "string" || !/^pay_[A-Za-z0-9_-]{1,120}$/.test(payment.id)) throw new TypeError("invalid_reconciliation_payment_id");
   if (payment.amount !== expected.amountPaise || payment.currency !== expected.currency) throw new TypeError("reconciliation_payment_amount_or_currency_mismatch");
   if (!Number.isSafeInteger(payment.created_at) || payment.created_at <= 0) throw new TypeError("reconciliation_payment_created_at_invalid");
+  if (!Number.isFinite(new Date(payment.created_at * 1000).getTime())) throw new TypeError("reconciliation_payment_created_at_invalid");
   return { paymentId: payment.id, orderId: expected.orderId, amountPaise: payment.amount, currency: payment.currency, createdAt: payment.created_at };
 }
 
