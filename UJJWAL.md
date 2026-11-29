@@ -1179,3 +1179,18 @@ The existing tests cover Test Mode HMAC/parser/reconciliation primitives and the
 Add focused frontend behavior tests for these four flows using mocked Supabase functions and a mocked Razorpay Checkout object. In particular, prove that dismiss/failure never changes entitlement or marks a plan purchased; a captured-but-not-yet-published payment moves to transaction status and never prompts for a second payment; and successful server verification refreshes My Sites to show the published website. Keep the test deterministic and local—no real Razorpay network calls, provider orders, payment rows, CI reruns, or deployment.
 
 No source code changed in this review. No tests were run. No database, environment, payment, secret, deployment, or PR state was changed.
+
+
+
+## 51. Checkout recovery contract coverage strengthened (2026-11-29)
+
+Extended `tests/site-studio/test-mode-publish-flow-contract.test.js` with focused regression assertions for the actual Test Mode checkout callback wiring:
+
+- Razorpay modal dismissal and `payment.failed` both release the busy state and return to plan selection; neither branch invokes payment/finalizer RPCs or mutates trial/billing entitlement state.
+- The success callback sends the exact server-created `orderRecordId` plus provider payment ID/signature to verification, then reconciles that same order record if verification is unavailable or does not confirm publication.
+- Captured-but-publication-pending and uncertain outcomes route to transaction status with a do-not-pay-again message; the callback does not recursively start another checkout.
+- The transaction reconciliation handler refreshes both transaction history and My Sites after server-confirmed publication.
+
+This is source-contract coverage, not a browser-level React integration test. It verifies wiring and critical branch intent but does not simulate actual Razorpay SDK events, React state updates, browser navigation, Supabase responses, or the rendered UI. Existing source audit conclusions remain limited accordingly.
+
+The test was not executed in this environment; do not report it as passing. No GitHub Actions run was triggered to conserve minutes. No payment/order created, no database/environment mutation, no secret access, and no deployment. PR #2 remains draft/open/unmerged.
