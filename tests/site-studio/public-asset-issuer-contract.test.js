@@ -68,9 +68,9 @@ test("asset proxy rejects oversized objects from metadata before downloading byt
   assert.ok(handler.includes(".info(assetPath)"));
   assert.ok(handler.includes("typeof assetSize !== \"number\""));
   assert.ok(handler.includes("!Number.isSafeInteger(assetSize)"));
-  assert.ok(handler.includes("assetSize > MAX_ASSET_BYTES"));
+  assert.ok(handler.includes("assetSize > MAX_SITE_PUBLIC_ASSET_BYTES"));
   assert.match(handler, /objectSize !== assetSize/);
-  assert.match(handler, /objectSize > MAX_ASSET_BYTES/);
+  assert.match(handler, /objectSize > MAX_SITE_PUBLIC_ASSET_BYTES/);
 });
 
 test("asset proxy streams only referenced image objects with a strict MIME allowlist", () => {
