@@ -94,8 +94,15 @@ begin
     v_paid_retry:=true;
     v_now:=v_order.paid_at;
   elsif v_order.status='created' and v_order.verification_status='pending' then
+    -- A created/pending order must not already carry provider-payment evidence.
+    -- Only this finalizer may persist the verified payment identity and anchor.
+    if v_order.provider_payment_id is not null
+       or v_order.paid_at is not null
+       or v_order.checkout_verified_at is not null then
+      raise exception 'test_payment_created_order_has_payment_artifacts' using errcode='23514';
+    end if;
     -- One transaction-stable anchor is persisted with all entitlement writes.
-    v_now:=coalesce(v_order.paid_at,v_order.checkout_verified_at,transaction_timestamp());
+    v_now:=transaction_timestamp();
   else
     raise exception 'test_payment_order_not_created' using errcode='55000';
   end if;
