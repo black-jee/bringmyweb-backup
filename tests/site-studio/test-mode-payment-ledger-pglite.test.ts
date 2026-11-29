@@ -438,6 +438,25 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     )).rows[0] as Record<string, any>;
     assert.equal(callbackReplay.applied, false);
 
+    // A paid retry is idempotent only while every entitlement artifact still
+    // matches the original payment. Corrupt a critical field and ensure the
+    // finalizer refuses to silently repair or extend that paid entitlement.
+    await db.query(
+      "update public.site_billing_accounts set amount_minor=30000 where project_id=$1::uuid",
+      [projectId],
+    );
+    await assert.rejects(
+      () => db.query(
+        "select * from public.complete_site_test_payment_order('order_test_fixture','pay_test_fixture',70000,'INR')",
+      ),
+      /test_payment_site_has_unreconciled_billing_history/,
+      "paid retry rejects an active entitlement with mismatched amount",
+    );
+    await db.query(
+      "update public.site_billing_accounts set amount_minor=70000 where project_id=$1::uuid",
+      [projectId],
+    );
+
     const webhookArgs = [
       "evt_test_fixture", "order_test_fixture", "pay_test_fixture", 70000,
       "INR", new Date().toISOString(), "a".repeat(64),
