@@ -1804,3 +1804,12 @@ Confirmed from exact SQL bodies:
 - Public entitlement activation calls Preview readiness functions introduced/tightened by 18:00/19:00 and performs a data-dependent rollout; keep it after all prerequisites and separately reviewed.
 
 Full details and the withdrawn-sequence warning are in `docs/SITE_STUDIO_MIGRATION_VERSION_COLLISION_AUDIT_NOV30.md`. No migration filenames or live state were changed; no deployment or CI run was triggered.
+
+
+## Section 80 — Migration test pin inventory and integration gap (30 Nov 2026)
+
+Added Section 3 to the migration collision audit. Direct test filename pins include the 29 Nov 15:00 asset budget migration, 22:00 canonical finalizer, 20:00 account-deletion private-assets migration, and 21:00 version-delete guard. Existing Billing history tests pin older already-applied filenames and must not be altered during this cleanup.
+
+Critical test gap: the Test Mode payment PGlite test applies historical Test Mode migrations then the 22:00 canonical finalizer, but it stubs `private.site_preview_publishing_release_ready()` false/true rather than applying the actual 29 Nov Preview bucket/release/activation chain. Therefore it does not prove real Storage configuration, policy, feature-flag or full-chain ordering. Added requirements for a disposable PostgreSQL/PGlite integration test covering bucket readiness, payment gating, entitlement activation and ACLs.
+
+Also confirmed lexicographic order within the duplicate 16:00 prefix puts entitlement activation before the bucket guard, and before the later 18:00/19:00 Preview readiness definitions. Do not push current migration directory. No tests run, no migration filenames changed, no live changes or deployment.
