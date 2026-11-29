@@ -31,7 +31,7 @@ end;
 $constraint$;
 
 -- Serialize expiry row updates in the same explicit order as the payment
--- finalizer: billing -> publication -> project. Data-modifying CTE siblings
+-- finalizer: publication -> billing -> project. Data-modifying CTE siblings
 -- are not an ordering primitive, so the prior single-CTE implementation could
 -- acquire publication/project locks in either order.
 -- All supported publication writers share the project-scoped advisory
