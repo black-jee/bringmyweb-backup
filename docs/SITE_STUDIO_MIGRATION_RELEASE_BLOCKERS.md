@@ -517,75 +517,16 @@ provider payment ID. The test and migration remain unexecuted; no SQL was
 applied and no CI workflow was run.
 
 
-### 27. Payment finalizer lock order aligned with entitlement expiry
+### 27–30. Superseded lock-order investigations
 
-A concurrency review found a lock-order inversion: the expiry worker locks
-billing, then publication, then project rows, while the canonical finalizer
-previously locked project before billing/publication. If expiry and payment
-finalization overlapped, PostgreSQL could detect a deadlock and abort one
-transaction.
-
-The canonical finalizer now acquires locks in the expiry worker's order:
-billing → publication → project. After obtaining the project lock, it
-re-reads the billing and publication rows. That second read is important for
-the first-purchase case: two distinct pending orders can initially observe no
-billing/publication rows, so the project lock serializes them and the second
-finalizer must see the first transaction's newly committed rows before
-choosing its branch.
-
-This is a source-level concurrency correction. No concurrent runtime test,
-PGlite suite, CI workflow, or live migration has been run.
-
-
-### 28. Lock-order regression contract
-
-The PGlite harness now asserts the canonical finalizer's source-level lock
-ordering: first billing, then publication, then project, followed by the
-post-project billing/publication re-read. This guards against accidentally
-reintroducing the known inversion and preserves the serialization mechanism
-for concurrent first-purchase orders.
-
-This assertion is a static source contract, not a substitute for a real
-multi-session concurrency test. No test was executed in this change.
-
-
-### 29. Deterministic expiry/finalizer row-lock order
-
-A deeper review found that the existing expiry worker used sibling
-data-modifying CTEs to update publication and project rows. PostgreSQL does
-not guarantee an execution order between sibling data-modifying CTEs, so the
-earlier comment claiming a guaranteed billing → publication → project lock
-order was too strong.
-
-The canonical migration now replaces the expiry worker with sequential
-PL/pgSQL updates: lock/select eligible billing rows with SKIP LOCKED, update
-billing, then publication, then project. The finalizer takes locks in the same
-order. This removes the known publication/project ordering ambiguity at the
-source level. The test harness now asserts the sequential expiry update order
-as well as the finalizer lock/re-read contract.
-
-A true multi-session concurrency test and runtime execution remain outstanding.
-The change has not been applied to Testing001 or Production.
-
-
-### 30. Checkout/finalizer serialization
-
-A wider lock-order audit found that checkout creation previously locked the project
-before locking/reusing an open payment-order row, while finalization locked the
-payment order before the project. Concurrent checkout and finalization could
-therefore form an order/project wait cycle.
-
-The canonical migration now makes both RPCs acquire the same transaction-scoped,
-project-keyed advisory lock before their row locks. Checkout takes it before
-project and payment-order row locks; finalization probes the order's project
-association without locking, acquires the same advisory lock, then locks and
-revalidates the order row before continuing with billing → publication → project.
-This serializes the competing flows while leaving the expiry worker's billing
-→ publication → project order intact.
-
-The PGlite harness asserts the advisory-lock-before-row-lock source contract.
-This is still static validation: no test execution, multi-session concurrency
-test, or live migration application has occurred.
+These sections record intermediate source revisions. Their original lock-order
+claims are superseded by section 31 below. In particular, the earlier
+billing → publication → project order and the initial sequential expiry-worker
+implementation are not the current canonical protocol. The current source
+uses a shared project advisory lock for checkout, publication, unpublication,
+finalization and expiry, then uses publication → billing → project row locks
+for finalization and expiry. See section 31 for the current design and its
+remaining verification requirements.
 
 ### 31. Publication-trigger lock inversion — source mitigation added, runtime proof outstanding
 
