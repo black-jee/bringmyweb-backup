@@ -1773,3 +1773,17 @@ Inspected both duplicate 20261129150000 asset-budget files. The 3 MiB `site_publ
 Important: this does NOT resolve all duplicate versions. A fresh full-tree inventory still finds collisions at 20261129130000 (paid-trial repair / publish activation gate), 20261129140000 (owner-scoped reconciliation / private-asset release gate), 20261129150000 (expired-trial recovery / 5 MiB asset budget), and 20261129160000 (entitlement enforcement / bucket guard). In particular, the 1600 bucket guard must precede entitlement enablement. The remaining migrations require a dependency-reviewed timestamp sequence before any apply attempt.
 
 Latest source commit chain includes `0e72b6f6`, `59534fa9`, and `a43e5a8d`. No tests were executed; no CI result is claimed. PR remains draft/open/unmerged. No Testing001 or Production changes and no hosting deployment.
+
+
+## Section 78 — SQL dependency-derived migration ordering (30 Nov 2026)
+
+Read the exact SQL bodies for the 2913/2914/2915/2916 duplicate groups. Confirmed dependency chain:
+- publish activation release gate first;
+- owner-scoped reconciliation can run independently before the private-asset gate;
+- private-asset release gate replaces the Test Mode finalizer and must precede both paid-trial repair patches;
+- paid-trial publication finalizer repair must precede expired-trial recovery patch (the latter expects the former's exact trialing branch);
+- 5 MiB public asset abuse budget is independent;
+- strict asset bucket guard must precede public entitlement enablement;
+- public entitlement enablement is last and checks current publication compatibility.
+
+Documented a proposed unique disposable-replay sequence in `docs/SITE_STUDIO_MIGRATION_VERSION_COLLISION_AUDIT_NOV30.md`: versions 130000, 131000, 140000, 141000, 142000, 150000, 160000, 161000. This is not yet applied to filenames or remote ledgers. No migration was applied and no deployment occurred. Full clean PostgreSQL replay, data-dependent rollout checks and recovery of the two missing historical migration bodies remain mandatory.
