@@ -237,6 +237,17 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     const canonicalFinalizerMigration = await Deno.readTextFile(
       new URL("../../supabase/migrations/20261129220000_site_test_payment_canonical_finalizer.sql", import.meta.url),
     );
+    // Static lock-order contract: the expiry worker locks billing, publication,
+    // then project. Keep the finalizer in that order and retain the post-project
+    // re-read needed to serialize two first-purchase orders.
+    const billingLockAt = canonicalFinalizerMigration.indexOf("from public.site_billing_accounts b");
+    const publicationLockAt = canonicalFinalizerMigration.indexOf("from public.site_publications pub");
+    const projectLockAt = canonicalFinalizerMigration.indexOf("from public.site_projects p");
+    const billingRefreshAt = canonicalFinalizerMigration.indexOf("select b.* into v_billing", billingLockAt + 1);
+    const publicationRefreshAt = canonicalFinalizerMigration.indexOf("select pub.* into v_publication", publicationLockAt + 1);
+    assert.ok(billingLockAt >= 0 && billingLockAt < publicationLockAt);
+    assert.ok(publicationLockAt < projectLockAt);
+    assert.ok(projectLockAt < billingRefreshAt && billingRefreshAt < publicationRefreshAt);
     for (const [index, statement] of splitSqlStatements(canonicalFinalizerMigration).entries()) {
       try {
         await db.exec(statement);
