@@ -151,7 +151,36 @@ Consequently, the frontend banner blocks the normal Production UI, but it is not
 
 Required source remediation before claiming complete isolation: add a server-side schema-installation readiness contract that is checked by every Site Studio write entrypoint, including payment checkout/verification/reconciliation and all authenticated RPC write boundaries. The gate must be separate from the Test Mode setting; it must not require disabling Test Mode, and it must fail closed until the reviewed schema is installed. The Production build-time UI flag should be derived from the same approved release record or remain false until all server-side checks pass. This remediation has not yet been implemented or deployed.
 
-## 8. Current decision and safety boundary
+
+
+### Authenticated write-surface inventory and account-deletion guard gap
+
+The Production frontend gate prevents the normal authenticated workspace from mounting, but once the schema is enabled the workspace has several independent write paths:
+
+- owner draft creation through `create_site_draft`;
+- draft saves through `save_site_draft`;
+- direct owner updates to `site_projects` (project name);
+- direct owner updates to `site_form_submissions.status`;
+- direct Storage uploads to the selected asset bucket;
+- publish/unpublish through guarded RPCs;
+- support-ticket creation and entitlement-notification acknowledgement through RPCs;
+- payment checkout, verification, reconciliation and webhook through Edge Functions and privileged RPCs.
+
+Read-only workspace paths include billing status, transaction history, site lists, draft loads, enquiries and structured-form inboxes. Public paths include published-site and enquiry/form submission endpoints.
+
+Live RLS policy review found a specific account-deletion consistency issue:
+- `site_projects`, `site_drafts`, and `site_publications` authenticated INSERT/UPDATE policies call `private.is_active_account_for_write()`, which takes the per-user deletion advisory lock and rejects inactive/deletion-pending accounts.
+- `site_versions` INSERT does the same.
+- `site_form_submissions` has an authenticated UPDATE policy named `owners update inbox status only` that checks owner/project association but does **not** call `private.is_active_account_for_write()`.
+- The workspace directly updates `site_form_submissions.status` from the inbox.
+
+Therefore the direct form-submission status update does not currently share the account-deletion write barrier used by the other owner write policies. Before release, this policy should be changed in a reviewed forward migration to include the same active-account/deletion barrier (or the UI should route the update through a guarded SECURITY DEFINER RPC). Verify that only the intended status column remains writable; do not broaden column privileges.
+
+The current table ACL inventory also shows service_role retains broad direct DML on `site_projects`, `site_drafts`, `site_versions`, `site_enquiries`, and `site_publications`; `site_form_submissions` has no service_role table grant in the reported ACL. The canonical publication migration only addresses `site_publications`; a separate privileged-writer inventory is still required for the other tables. RLS being enabled does not constrain a BYPASSRLS service_role caller.
+
+This is an additional release blocker. No policy or grant was changed during this review.
+
+## 9. Current decision and safety boundary
 
 **Decision: NOT READY for Testing001 installation or Production Site Studio activation.**
 
