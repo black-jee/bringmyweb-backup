@@ -62,6 +62,21 @@ Before applying any pending migration:
 - Verify that every release-gate function has the intended ACL, fixed search path, and fail-closed behavior.
 - Confirm the active public asset Edge Function actually enforces request/byte budgets before any budget rollout.
 
+
+### 7. Release-gate migrations redefine the same publishing RPCs in stages
+
+The duplicate-version issue hides a second order-sensitive chain:
+
+- `20261129130000_site_studio_publish_activation_release_gate.sql` defines `private.claim_site_account_trial`, `public.create_site_test_payment_order`, and `public.complete_site_test_payment_order` with a `public_enforcement_enabled` check.
+- `20261129140000_site_studio_private_asset_release_gate.sql` redefines those same three RPCs and changes the gate to `private.site_publication_release_ready()`. In that migration, the readiness function checks the legacy `site-studio-assets` bucket.
+- `20261129160000_site_studio_asset_delivery_bucket_guard.sql` redefines the readiness and public asset-delivery predicates again, still against the legacy bucket, now with the 3 MiB/MIME checks.
+- `20261129180000_site_studio_preview_private_asset_bucket.sql` creates the private bucket and redefines the trial/payment RPCs again to depend on `private.site_preview_publishing_release_ready()`, which validates `site-studio-assets-private`.
+- `20261129190000_site_studio_preview_publish_activation_switch.sql` adds the preview-publishing setting and redefines the final preview readiness predicate.
+
+These are not independent additive migrations: later files replace the same executable functions from earlier files. The final intended behavior depends on preserving the entire dependency order. The enablement migration at `29160000` is especially unsafe because it attempts to turn public enforcement on before the private-bucket and preview readiness chain exists. Keep all rollout flags false until the final definitions and their ACLs are present and verified.
+
+The `29140000` release-gate migration also duplicates the trial/payment RPC bodies from `29130000`; this duplication increases the chance that a security fix made to one definition is omitted from a later replacement. A canonical repair should avoid unnecessary full-function copies and isolate the final release predicate behind one stable, tested gate.
+
 ## Safe remediation sequence
 
 1. Freeze migration execution and release-flag changes.
