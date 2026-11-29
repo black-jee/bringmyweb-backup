@@ -155,7 +155,7 @@ Deno.serve(async (req: Request) => {
   const { data: evidenceRows, error: evidenceError } = await admin.rpc(
     "record_site_test_payment_webhook_evidence",
     {
-      p_event_id: `checkout_${paymentId}`,
+      p_event_id: `c_${paymentId}`,
       p_provider_order_id: context.provider_order_id,
       p_provider_payment_id: paymentId,
       p_amount_minor: context.amount_minor,
@@ -175,7 +175,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: fulfillmentRows, error: fulfillmentError } = await admin.rpc(
     "fulfill_site_test_payment_webhook_evidence",
-    { p_event_id: `checkout_${paymentId}` },
+    { p_event_id: `c_${paymentId}` },
   );
   if (fulfillmentError) {
     if (
