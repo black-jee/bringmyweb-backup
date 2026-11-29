@@ -1,6 +1,6 @@
 # UJJWAL — BringMyWeb Development Handover
 
-**Last updated:** 2026-11-29  
+**Last updated:** 2026-11-30  
 **Purpose:** Single handover document for the next development session. Read this file before changing code, database objects, payment flows, or deployments.
 
 ## 1. Product outcome — do not reinterpret
@@ -1631,3 +1631,79 @@ Remaining launch checks / limitations:
 - Vercel remains unchanged as fallback. Render is the temporary Preview host while Vercel usage limit recovers.
 - PR #2 checked after deployment: still open, draft, unmerged; head is `6787d6a14e506f3d54c6b26178a07679ee55fb20`.
 - No Supabase schema/data/migration/storage settings or Edge Functions were changed; no secret values were read; no payment/provider calls were made.
+
+
+## 72. Production Site Studio schema gate and Render payment-ledger regression (2026-11-30)
+
+This section supersedes earlier deployment/readiness statements where they conflict.
+
+### Exact reason the Production banner appears
+
+The banner text is rendered by `src/site-studio/SiteStudioApp.jsx` when `getSiteStudioDeploymentAccess()` returns `production-schema-pending`.
+
+The current frontend passes this build-time boolean:
+
+```js
+productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true"
+```
+
+The default in `src/site-studio/deployment-environment.js` is fail-closed (`productionSchemaReady = false`). Therefore the banner is expected while the flag is false or absent.
+
+Important: this is currently a frontend environment flag, not proof that the live database schema, RLS/grants, Storage policies, or Edge Function versions are ready. **Do not set it to true as a shortcut.** A proper server/database readiness predicate and write-boundary enforcement are still required. The banner must only clear after the complete release contract is verified.
+
+### Latest Render build
+
+- Render service: `srv-dc5s4vu1egvs73d3ourg`
+- URL: https://bringmyweb-backup.onrender.com
+- Latest attempted deployment: `dep-dc68m5kipgvc73c59l00`
+- Commit: `d5fb4a423895b94ee95ea84e9cf5df60a184f041`
+- Final status: `build_failed` (2026-11-29 20:29:50 UTC)
+- The corrected malformed UUID fixture is no longer the failure.
+- Current remaining failure: `duplicate key value violates unique constraint "site_test_payment_one_open_intent_uidx"` in `tests/site-studio/test-mode-payment-ledger-pglite.test.ts`, while finalizing the second owner's Test Mode order (test line 432).
+- Site Studio SQL runtime suite result: 11 passed, 1 failed.
+- Do not remove or weaken the one-open-intent unique index. Investigate owner/project/order rows and the PGlite partial-index transition before another deployment.
+- No subsequent Render deployment is authorized by this note. Obtain explicit approval before starting the next deployment.
+
+### Migration history blockers re-confirmed
+
+The current branch contains 112 migration files and four duplicate version groups:
+
+- `20261129130000`: `repair_paid_trial_publication_finalization`; `site_studio_publish_activation_release_gate`
+- `20261129140000`: `owner_scoped_test_payment_reconciliation`; `site_studio_private_asset_release_gate`
+- `20261129150000`: `site_public_asset_proxy_budget`; `site_studio_public_asset_abuse_budget`
+- `20261129160000`: `enable_site_public_entitlement_enforcement`; `site_studio_asset_delivery_bucket_guard`
+
+Two historical migration bodies are still unrecovered:
+
+- `20261127050231_site_studio_one_time_publishing_orders`
+- `20261128064423_require_pyq_source_page_before_publish`
+
+GitHub path history and commit-text searches returned no recovery candidates. Do not fabricate their SQL or rewrite the remote migration ledger.
+
+### Live handler and Storage release blockers
+
+- Six live payment Edge Functions remain source-mismatched with the branch's newer evidence-first payment RPC flow. The affected functions are `razorpay-test-order-webhook`, `verify-site-test-payment`, `reconcile-site-test-payment-order`, `razorpay-order-webhook`, `verify-site-publishing-payment`, and `reconcile-site-publishing-order`.
+- `site-public-asset` v3 matched the branch source in the read-only parity audit.
+- The legacy public bucket `site-studio-assets` still contains four objects (~1.27 MB); the private bucket `site-studio-assets-private` is empty. Do not flip bucket visibility without an asset migration and delivery plan.
+- Readiness reconciliation found no dedicated live schema-install readiness predicate. Existing Preview/publication readiness functions are not substitutes for schema installation readiness.
+- The reviewed implementation blueprint calls for readiness checks at actual database write boundaries, preserving narrowly scoped recovery and account-deletion paths. Frontend-only gating is insufficient.
+
+### Verified repository / safety state
+
+- Branch: `fix/razorpay-testing001-preview-cors`
+- Head: `d5fb4a423895b94ee95ea84e9cf5df60a184f041`
+- PR #2: open, draft, unmerged.
+- Latest Render deployment failed; no success claim.
+- No Testing001 or Production schema/migration/Storage/Auth setting/Edge Function change was made during this review.
+- No real payment/provider call was made.
+- Keep all production access fail-closed. Do not remove the banner or set `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY=true` until the schema, policy, Storage, Edge source parity, and acceptance-test release contract is genuinely satisfied.
+
+### Next actions
+
+1. Isolate the partial unique-index failure without weakening payment-order uniqueness; add owner/project diagnostics and determine whether the failure is a fixture identity bug or PGlite behavior.
+2. Reconcile the four duplicate migration-version groups into a unique, dependency-correct sequence without changing the recorded remote ledger.
+3. Continue searching recoverable archives/branches for the two missing historical migration bodies; if not found, preserve them as explicitly unresolved.
+4. Build a single database-backed schema readiness contract and apply it to the reviewed mutation boundaries, while preserving webhook evidence/recovery and account-deletion exceptions.
+5. Reconcile and validate the complete SQL bundle in a disposable PostgreSQL environment.
+6. Obtain explicit approval before applying the reviewed schema bundle to Testing001, deploying matching Edge Functions, changing Storage, or starting another Render deployment.
+7. Keep PR #2 draft/open/unmerged.
