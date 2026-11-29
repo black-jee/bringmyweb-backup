@@ -1707,3 +1707,27 @@ GitHub path history and commit-text searches returned no recovery candidates. Do
 5. Reconcile and validate the complete SQL bundle in a disposable PostgreSQL environment.
 6. Obtain explicit approval before applying the reviewed schema bundle to Testing001, deploying matching Edge Functions, changing Storage, or starting another Render deployment.
 7. Keep PR #2 draft/open/unmerged.
+
+
+## 73. Test Mode open-intent regression isolated (2026-11-30)
+
+The previous Section 72 diagnosis was too broad: the Render failure was not caused by the second owner's payment order. The exact failing constraint is site_test_payment_one_open_intent_uidx, and inspection of the committed PGlite test plus the partial unique index identified a test-fixture collision:
+
+- The readiness-gate scenario inserts a created payment order for the main fixture project.
+- The finalizer correctly rejects it while Preview readiness is false; the order remains created and therefore remains an open intent.
+- The next lane-disabled scenario inserted a second created order for that same owner/project pair, violating the intentionally enforced one-open-intent index.
+- The correct test arrangement is to use a separate disposable project/draft for the lane-disabled scenario. The index and production payment behavior must remain unchanged.
+
+Implemented source-only fix in commit d4788395d3748eeeea765d7dc5da00dd7eb0e475:
+- Added a separate laneGateProjectId fixture and matching draft.
+- The lane-disabled order now belongs to that independent project, so the earlier readiness-gate order remains open without creating a duplicate intent.
+- This is a test-fixture isolation repair; no production SQL, index, or payment policy was changed.
+
+Verification status:
+- GitHub Actions workflow runs for this commit: none returned by the commit workflow-run lookup.
+- The previous Render deployment for commit d5fb4a423895b94ee95ea84e9cf5df60a184f041 remains build_failed; it predates this fix.
+- The new commit has not yet been executed by Render or CI. Do not claim the 12-test suite passes until a real run confirms it.
+- PR #2 remains open, draft and unmerged. Current head is d4788395d3748eeeea765d7dc5da00dd7eb0e475.
+- No live Testing001/Production migration, Edge Function, Storage, Auth, readiness-flag or deployment change was made.
+
+Next: run the focused SQL-runtime suite in the approved temporary Render environment after explicit deployment approval; if it passes, continue with the full static build and route smoke checks. Migration history, live Edge Function parity and Storage blockers in Section 72 remain unresolved and still prevent activation.
