@@ -148,6 +148,10 @@ Deno.serve(async (req: Request) => {
   if (!Number.isSafeInteger(providerCreatedAt) || (providerCreatedAt as number) <= 0) {
     return reply(origin, 503, { error: "test_payment_provider_evidence_incomplete" });
   }
+  const providerEventDate = new Date((providerCreatedAt as number) * 1000);
+  if (!Number.isFinite(providerEventDate.getTime())) {
+    return reply(origin, 503, { error: "test_payment_provider_evidence_incomplete" });
+  }
 
   // Persist provider-API-confirmed capture evidence in its own transaction.
   // This must succeed even when the account has entered deletion-pending state.
@@ -160,7 +164,7 @@ Deno.serve(async (req: Request) => {
       p_provider_payment_id: paymentId,
       p_amount_minor: context.amount_minor,
       p_currency: context.currency,
-      p_event_created_at: new Date((providerCreatedAt as number) * 1000).toISOString(),
+      p_event_created_at: providerEventDate.toISOString(),
       p_payload_sha256: evidenceHash,
       p_verification_source: "checkout_api",
     },
