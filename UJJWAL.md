@@ -1559,3 +1559,15 @@ Deployment boundaries:
 - The Render static-site build cannot deploy Supabase Edge Functions. Payment/order/verification/reconciliation flows remain blocked until the updated Edge Functions are deployed and the new Render origin is added to Supabase Auth redirect URLs where required.
 - Continue checking the current Render build and public routes; never equate static-site build success with payment-flow readiness.
 - PR #2 remains draft/open/unmerged.
+
+
+## 68. Render build regression-test alignment (2026-11-29)
+
+The Render build reached the broad Site Studio Node test suite and surfaced three stale assertions in existing tests, not runtime/build compilation errors:
+- `tests/site-studio/app-contract.test.js` still expected the legacy 5 MiB upload allowance when private delivery was off. The workspace was intentionally reduced to 3 MiB in both storage modes to match the public proxy ceiling.
+- `tests/site-studio/private-asset-frontend-contract.test.js` asserted the same obsolete conditional upload cap.
+- `tests/site-studio/publish-plan-gate.test.js` expected an older Preview notice; the workspace now explicitly says trial activation, checkout, and automatic expiry enforcement are not available in this Preview yet.
+
+Updated these assertions to match the current source behavior and user-facing copy; no implementation behavior was loosened. This is a test-only alignment, not a change to trial/payment activation or upload security policy.
+
+Render build for CORS commit `98be781bcf088e966b4fcc859f06385d11cd8aa1` was still running when this note was prepared; the next branch commit will trigger a fresh build. No successful deployment is claimed yet.

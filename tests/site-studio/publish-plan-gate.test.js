@@ -78,7 +78,7 @@ test("publish chooser displays server-verified trial eligibility states and rema
   assert.match(workspace, /site_publishing_entitlements_not_released/);
   assert.match(workspace, /VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED/);
   assert.match(workspace, /VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY/);
-  assert.match(workspace, /Trial activation and paid checkout are not available in this Preview yet/);
+  assert.match(workspace, /Trial activation, checkout and automatic expiry enforcement are not available in this Preview yet/);
 });
 
 test("Razorpay checkout and verification require Test Mode and every release approval", async () => {

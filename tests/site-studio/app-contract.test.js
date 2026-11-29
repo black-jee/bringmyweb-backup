@@ -99,7 +99,7 @@ test("gallery uploads use the owner-scoped Site Studio storage bucket and opaque
   assert.ok(workspace.includes('const ASSET_BUCKET = PRIVATE_ASSET_DELIVERY_ENABLED ? PRIVATE_ASSET_BUCKET : LEGACY_ASSET_BUCKET'));
   assert.ok(workspace.includes('storage.from(ASSET_BUCKET).upload(path, file'));
   assert.ok(workspace.includes('const assetId = "ast_"'));
-  assert.ok(workspace.includes("MAX_ASSET_UPLOAD_BYTES = PRIVATE_ASSET_DELIVERY_ENABLED ? 3 * 1024 * 1024 : 5 * 1024 * 1024"));
+  assert.ok(workspace.includes("MAX_ASSET_UPLOAD_BYTES = 3 * 1024 * 1024"));
   assert.ok(workspace.includes("file.size > MAX_ASSET_UPLOAD_BYTES"));
 });
 
