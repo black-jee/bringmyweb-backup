@@ -1345,16 +1345,16 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     if (name === site.name) return;
     setBusy(true); setError(""); setNotice("");
     try {
-      const { data, error: renameError } = await supabase
-        .from("site_projects")
-        .update({ name })
-        .eq("id", site.id)
-        .eq("owner_user_id", user.id)
-        .select("id,name")
-        .maybeSingle();
+      const { data, error: renameError } = await supabase.rpc("rename_site_project", {
+        p_project_id: site.id,
+        p_name: name,
+      });
       if (renameError) throw renameError;
-      if (!data?.id) throw new Error("The website could not be renamed. Check that you still own this website.");
-      setSites((current) => current.map((item) => item.id === site.id ? { ...item, name: data.name } : item));
+      const renamedProject = Array.isArray(data) ? data[0] : data;
+      if (!renamedProject?.project_id) {
+        throw new Error("The website could not be renamed. Check that you still own this website.");
+      }
+      setSites((current) => current.map((item) => item.id === site.id ? { ...item, name: renamedProject.name } : item));
       setNotice("Website renamed. Its public link and saved content are unchanged.");
     } catch (reason) { setError(reason.message || "Could not rename this website."); }
     finally { setBusy(false); }
