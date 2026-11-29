@@ -14,7 +14,7 @@
  * still match the verified source and whose legacy source object still exists.
  */
 import { createHash } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
@@ -382,7 +382,11 @@ const manifest = {
   objects: copied,
 };
 await mkdir(dirname(manifestPath), { recursive: true });
-const persistManifest = async () => writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
+const persistManifest = async () => {
+  const temporaryPath = manifestPath + ".tmp-" + process.pid;
+  await writeFile(temporaryPath, JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
+  await rename(temporaryPath, manifestPath);
+};
 await persistManifest();
 
 await assertBucketConfiguration();
