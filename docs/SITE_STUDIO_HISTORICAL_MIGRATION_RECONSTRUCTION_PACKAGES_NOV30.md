@@ -177,3 +177,28 @@ The exact original ledger schema, initial fixture allowlist and fixture publicat
 - Real Test Mode end-to-end flows: **Not yet evidenced**.
 
 This package is intentionally conservative: it preserves the distinction between an observed current state, a proposed reconstruction, and an authenticated historical migration body.
+
+
+## Recovery correction — applied-ledger body verification
+
+The Testing001 `supabase_migrations.schema_migrations.statements` column was subsequently queried directly. Both historical rows contain one complete statement. The complete statement strings were retrieved and compared character-for-character against the corresponding repository migration files.
+
+| Historical identity | Ledger characters | Ledger MD5 | Exact repository-file match |
+|---|---:|---|---|
+| `20261127050231_site_studio_one_time_publishing_orders` | 31,206 | `44b95d500a7481b05e63a1f20db52edf` | Yes |
+| `20261128064423_site_studio_test_payment_ledger` | 22,070 | `fff2b19954372ce3d3256a10e0c9d35c` | Yes |
+
+This establishes that the current repository files are byte-for-byte-equivalent at the text/character level to the SQL bodies stored in the Testing001 applied migration ledger. The leading “PROPOSAL ONLY” comments are genuinely part of those applied statements and have been preserved. The files are recovered historical bodies; do not execute them again because their versions are already recorded as applied.
+
+The eight duplicate-timestamp SQL bodies were also retrieved from the same ledger and compared character-for-character against their canonical earlier-version files. All eight comparisons passed. The current branch tree contains 113 SQL migration files and no duplicate 14-digit migration timestamps. The 29 Nov duplicate executable copies have been retired; the canonical applied-version files remain.
+
+**Hash terminology:** the MD5 values above are the database ledger's MD5 of the stored SQL text, useful as provenance checksums. They are not SHA-256 hashes. Git blob object IDs are SHA-1 and should not be described as applied-SQL SHA-256 checksums.
+
+## Updated completion status
+
+- Both historical bodies: recovered from the applied ledger and exact-matched to repository files.
+- Eight duplicate bodies: exact-matched to canonical applied ledger bodies; duplicate timestamp copies retired.
+- Clean disposable full migration replay: still not evidenced.
+- Payment/storage/ACL/duplicate-event/recovery test suite: still not evidenced as a complete passing run.
+- Evidence-first SQL dependencies: not applied to Testing001.
+- Six Edge Functions: still on legacy live versions; deployment remains gated on SQL validation and approved Testing001 migration application.
