@@ -29,6 +29,7 @@ begin
 end;
 $setup$;
 
+select set_config('request.jwt.claim.role','service_role',true);
 select set_config('request.jwt.claims','{"role":"service_role"}',true);
 select is(
   public.prepare_account_deletion('a7f6b8b2-4f9b-4d72-a4df-3d7b1c9e61a1'),
