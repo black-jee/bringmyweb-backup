@@ -1,5 +1,27 @@
 begin;
 
+-- Persist the exact publication identity produced by the first successful
+-- finalization so a later retry cannot silently accept a substituted version.
+alter table private.site_test_payment_orders
+  add column if not exists finalized_version_id uuid
+    references public.site_versions(id) on delete restrict;
+alter table private.site_test_payment_orders
+  add column if not exists finalized_published_at timestamptz;
+
+do $constraint$
+begin
+  if not exists (
+    select 1 from pg_constraint
+     where conrelid='private.site_test_payment_orders'::regclass
+       and conname='site_test_payment_finalized_publication_pair_check'
+  ) then
+    alter table private.site_test_payment_orders
+      add constraint site_test_payment_finalized_publication_pair_check
+      check ((finalized_version_id is null)=(finalized_published_at is null));
+  end if;
+end;
+$constraint$;
+
 -- Canonical, fail-closed Test Mode payment finalizer. The Edge callers must
 -- independently fetch and validate the captured Razorpay payment before RPC.
 -- This function atomically writes the entitlement/publication and the paid
@@ -149,7 +171,10 @@ begin
        and v_billing.last_payment_at=v_now
        and v_has_publication
        and v_publication.is_published=true
-       and v_project.status='published' then
+       and v_project.status='published'
+       and v_order.finalized_version_id is not null
+       and v_order.finalized_version_id=v_publication.version_id
+       and v_order.finalized_published_at=v_publication.published_at then
       return query select false,v_order.id,v_order.project_id,v_project.slug,v_publication.published_at;
       return;
     end if;
@@ -303,22 +328,29 @@ begin
      set status='published',updated_at=v_now
    where id=v_order.project_id and owner_user_id=v_order.owner_user_id;
 
+  select pub.* into v_publication
+    from public.site_publications pub
+   where pub.project_id=v_order.project_id
+     and pub.owner_user_id=v_order.owner_user_id
+     and pub.is_published=true;
+  if not found
+     or v_publication.version_id is null
+     or v_publication.published_at is null then
+    raise exception 'test_payment_final_publication_missing' using errcode='55000';
+  end if;
+
   update private.site_test_payment_orders
      set status='paid',
          provider_payment_id=p_provider_payment_id,
          verification_status='verified',
          checkout_verified_at=coalesce(checkout_verified_at,v_now),
          paid_at=coalesce(paid_at,v_now),
+         finalized_version_id=v_publication.version_id,
+         finalized_published_at=v_publication.published_at,
          updated_at=v_now
    where id=v_order.id;
 
-  if v_trial_conversion or v_paused_trial_restore then
-    select pub.* into v_publication from public.site_publications pub
-     where pub.project_id=v_order.project_id and pub.owner_user_id=v_order.owner_user_id;
-    return query select true,v_order.id,v_order.project_id,v_project.slug,v_publication.published_at;
-  else
-    return query select true,v_order.id,v_order.project_id,v_project.slug,v_now;
-  end if;
+  return query select true,v_order.id,v_order.project_id,v_project.slug,v_publication.published_at;
 end;
 $function$;
 
