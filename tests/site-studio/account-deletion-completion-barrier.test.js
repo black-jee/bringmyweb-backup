@@ -22,7 +22,7 @@ test("deletion completion refuses to clear the job while Auth identity exists", 
   assert.match(migration, /delete from private\.account_deletion_jobs[\s\S]*where user_id = p_user_id/);
   assert.ok(
     migration.indexOf("if exists (select 1 from auth.users where id = p_user_id)") <
-    migration.indexOf("delete from private.account_deletion_jobs"),
+      migration.indexOf("delete from private.account_deletion_jobs"),
     "Auth absence must be checked before the deletion-job row is removed"
   );
 });
