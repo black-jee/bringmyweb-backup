@@ -1156,3 +1156,26 @@ Webhook delivery is not currently demonstrated healthy. Test Mode deliveries are
 Next safe action is a dashboard-side configuration comparison: for the one intended Test Mode webhook endpoint, confirm it is the `razorpay-test-order-webhook` URL, the enabled event is `order.paid`, and the dashboard webhook secret matches the Supabase function secret named `RAZORPAY_TEST_WEBHOOK_SECRET`. Separately confirm the Test Mode lane flag and `RAZORPAY_MODE=test` are set in Supabase Edge Function secrets. Never paste or expose the secret; compare/set it only inside the provider and Supabase dashboards. Do not configure the legacy `razorpay-order-webhook` endpoint for this Test Mode order ledger unless an explicitly separate legacy publishing flow is being exercised.
 
 No secrets were listed or read, no webhook request was sent, no payment/order rows were read, no database mutation, deployment, or CI run occurred.
+
+
+## 50. Frontend checkout cancellation and publication path audit (2026-11-29)
+
+Read-only source review of `src/site-studio/SiteStudioWorkspace.jsx` confirms the intended user-facing state transitions are present:
+
+- The plan screen displays the 24-hour trial separately from the paid plans and states that only the first website can claim the one free trial.
+- Paid checkout calls `create-site-test-payment-order` with a server-recognized plan ID and a fresh client request UUID. The browser validates that the returned order is Test Mode, uses an `rzp_test_` key ID, INR, and the exact server-defined plan amount before opening Razorpay.
+- Razorpay modal dismissal clears the busy state, returns to plan selection, and explicitly says no new plan was activated and existing website access is unchanged.
+- `payment.failed` clears the busy state and returns to plan selection without granting a plan.
+- The success callback calls `verify-site-test-payment`; if the verification response is unavailable or does not confirm publication, it calls `reconcile-site-test-payment-order` for the exact server order record. It does not infer a purchased plan from the browser callback.
+- A captured payment whose publication is pending is shown in the transaction screen with a "do not pay again" message. The owner can reconcile an existing transaction; successful reconciliation refreshes both transaction history and the website list.
+- A plan-change conflict retrieves owner-scoped transaction history and displays a continue-existing-order action for `pending`/`created`, or a status-check action for `requesting`/`provider_unknown`. This avoids silently creating a second payable order.
+
+### Remaining test gap
+
+The existing tests cover Test Mode HMAC/parser/reconciliation primitives and the legacy one-time publishing flow. The inspected `workspace-interactions.test.js` does not exercise Razorpay modal dismissal, `payment.failed`, success-callback reconciliation, or the blocked-plan recovery UI. The current behavior is therefore verified by source inspection only, not by a frontend integration test.
+
+### Next safe engineering step
+
+Add focused frontend behavior tests for these four flows using mocked Supabase functions and a mocked Razorpay Checkout object. In particular, prove that dismiss/failure never changes entitlement or marks a plan purchased; a captured-but-not-yet-published payment moves to transaction status and never prompts for a second payment; and successful server verification refreshes My Sites to show the published website. Keep the test deterministic and local—no real Razorpay network calls, provider orders, payment rows, CI reruns, or deployment.
+
+No source code changed in this review. No tests were run. No database, environment, payment, secret, deployment, or PR state was changed.
