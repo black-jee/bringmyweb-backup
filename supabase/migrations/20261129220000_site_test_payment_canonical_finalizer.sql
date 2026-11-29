@@ -22,6 +22,93 @@ begin
 end;
 $constraint$;
 
+-- Serialize expiry row updates in the same explicit order as the payment
+-- finalizer: billing -> publication -> project. Data-modifying CTE siblings
+-- are not an ordering primitive, so the prior single-CTE implementation could
+-- acquire publication/project locks in either order.
+create or replace function public.expire_site_publication_entitlements(
+  p_now timestamptz default statement_timestamp(),
+  p_limit integer default 500
+)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_project_ids uuid[];
+  v_paused integer := 0;
+begin
+  if p_now is null or p_limit is null or p_limit not between 1 and 2000 then
+    raise exception 'invalid_expiry_batch' using errcode = '22023';
+  end if;
+
+  select coalesce(array_agg(candidate.project_id), array[]::uuid[])
+    into v_project_ids
+    from (
+      select billing.project_id
+        from public.site_billing_accounts billing
+       where (
+         (billing.billing_status = 'trialing'
+          and billing.first_published_at is not null
+          and billing.trial_ends_at = billing.first_published_at + interval '24 hours'
+          and billing.trial_ends_at <= p_now)
+         or (billing.billing_status in ('active', 'cancelled', 'completed')
+             and billing.last_payment_at is not null
+             and billing.billing_period_end is not null
+             and billing.billing_period_end <= p_now)
+         or (billing.billing_status = 'grace'
+             and billing.last_payment_at is not null
+             and billing.grace_ends_at is not null
+             and billing.grace_ends_at <= p_now)
+         or (billing.billing_status = 'paused'
+             and (
+               (billing.grace_ends_at is not null and billing.grace_ends_at <= p_now)
+               or (billing.billing_plan_id is null
+                   and billing.razorpay_subscription_id is null
+                   and billing.trial_ends_at is not null
+                   and billing.trial_ends_at <= p_now)
+               or ((billing.billing_plan_id is not null or billing.razorpay_subscription_id is not null)
+                   and billing.billing_period_end is not null
+                   and billing.billing_period_end <= p_now)
+             ))
+       )
+       order by coalesce(billing.grace_ends_at, billing.trial_ends_at, billing.billing_period_end)
+       limit p_limit
+       for update skip locked
+    ) candidate;
+
+  if cardinality(v_project_ids) = 0 then
+    return 0;
+  end if;
+
+  update public.site_billing_accounts billing
+     set billing_status = 'paused',
+         updated_at = p_now
+   where billing.project_id = any(v_project_ids);
+  get diagnostics v_paused = row_count;
+
+  update public.site_publications publication
+     set is_published = false,
+         updated_at = p_now
+   where publication.project_id = any(v_project_ids)
+     and publication.is_published = true;
+
+  update public.site_projects project
+     set status = 'draft',
+         updated_at = p_now
+   where project.id = any(v_project_ids)
+     and project.status <> 'draft';
+
+  return v_paused;
+end;
+$function$;
+
+revoke all on function public.expire_site_publication_entitlements(timestamptz, integer)
+  from public, anon, authenticated;
+grant execute on function public.expire_site_publication_entitlements(timestamptz, integer)
+  to service_role;
+
 -- Canonical, fail-closed Test Mode payment finalizer. The Edge callers must
 -- independently fetch and validate the captured Razorpay payment before RPC.
 -- This function atomically writes the entitlement/publication and the paid
