@@ -715,6 +715,23 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     assert.equal(convertedSnapshot.version_id, trialVersionId);
     assert.equal(new Date(convertedSnapshot.published_at).toISOString(), "2026-11-26T07:00:00.000Z");
     assert.equal(convertedSnapshot.version_count, 1);
+    const convertedBilling = (await db.query(
+      "select billing_period_start,billing_period_end,last_payment_at from public.site_billing_accounts where project_id=$1::uuid",
+      [trialProjectId],
+    )).rows[0];
+    const convertedPaidAt = new Date(convertedBilling.billing_period_start).toISOString();
+    const convertedPeriodEnd = new Date(convertedBilling.billing_period_end).toISOString();
+    assert.equal(new Date(convertedBilling.last_payment_at).toISOString(), convertedPaidAt);
+    const conversionRetry = (await db.query(
+      "select * from public.complete_site_test_payment_order('order_test_published_trial_conversion','pay_test_published_trial_conversion',30000,'INR')",
+    )).rows[0];
+    assert.equal(conversionRetry.applied, false);
+    const conversionRetryBilling = (await db.query(
+      "select billing_period_start,billing_period_end from public.site_billing_accounts where project_id=$1::uuid",
+      [trialProjectId],
+    )).rows[0];
+    assert.equal(new Date(conversionRetryBilling.billing_period_start).toISOString(), convertedPaidAt);
+    assert.equal(new Date(conversionRetryBilling.billing_period_end).toISOString(), convertedPeriodEnd);
 
     const tableAccess = await db.query(
       "select has_table_privilege('authenticated','private.site_test_payment_orders','SELECT') as can_read",
