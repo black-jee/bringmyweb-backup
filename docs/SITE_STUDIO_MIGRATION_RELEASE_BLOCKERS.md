@@ -497,3 +497,21 @@ The PGlite test now mutates the publication version pointer and publication
 timestamp independently, asserts each retry is rejected, and restores the
 original fixture values before continuing the webhook assertions. This is
 source-only coverage; SQL/PGlite execution remains pending explicit approval.
+
+
+### 26. Reject pre-existing payment evidence on a created order
+
+A finalizer review found that a ledger row marked `created` / `pending` could
+still carry a non-null provider payment ID, `paid_at`, or
+`checkout_verified_at`. Accepting such a row would let stale or contradictory
+payment evidence influence the first trusted finalization timestamp and weaken
+the distinction between an unverified order and a verified paid order.
+
+The canonical function now rejects any of those three fields when the order is
+still `created` / `pending`. The first successful finalization uses the
+transaction timestamp as its stable paid-period anchor and persists the
+provider payment identity and verification timestamps atomically.
+
+Added a PGlite regression for a created/pending order with a pre-existing
+provider payment ID. The test and migration remain unexecuted; no SQL was
+applied and no CI workflow was run.
