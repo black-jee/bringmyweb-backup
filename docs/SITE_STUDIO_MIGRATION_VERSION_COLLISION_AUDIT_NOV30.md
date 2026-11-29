@@ -202,3 +202,34 @@ No test execution is claimed here. No migration filename, test, database object,
 ### Timestamp-collision operational warning
 
 Four duplicate 14-digit prefixes remain. In particular, lexicographic filename ordering within the 16:00 group places `enable_site_public_entitlement_enforcement` before `site_studio_asset_delivery_bucket_guard`; the former calls readiness functions and enables enforcement, while the latter changes one of those functions. The current 16:00 entitlement migration also predates the 18:00 private Preview bucket and 19:00 Preview switch that define/tighten its Preview readiness dependency. This is a concrete reason not to run the current directory through a migration push, not merely a cosmetic duplicate-prefix issue.
+
+
+## Section 4 — Testing001 migration ledger cross-check (read-only, 30 Nov 2026)
+
+A fresh read-only `list_migrations` against Testing001 (`vctyqqzedytovfsayqae`) changes the interpretation of the duplicate groups materially. The following logical migration names are ALREADY recorded as applied in Testing001 under earlier, unique versions:
+
+| Current branch file prefix | Current branch migration | Testing001 applied version | Testing001 ledger name |
+|---|---|---:|---|
+| `29130000` | `site_studio_publish_activation_release_gate` | `20261128192208` | `site_studio_publish_activation_release_gate` |
+| `29130000` | `repair_paid_trial_publication_finalization` | `20261128204136` | `repair_paid_trial_publication_finalization` |
+| `29140000` | `site_studio_private_asset_release_gate` | `20261128192904` | `site_studio_private_asset_release_gate` |
+| `29140000` | `owner_scoped_test_payment_reconciliation` | `20261128204338` | `owner_scoped_test_payment_reconciliation` |
+| `29150000` | `site_studio_public_asset_abuse_budget` | `20261128193326` | `site_studio_public_asset_abuse_budget` |
+| `29150000` | `repair_expired_trial_paid_order_recovery` | `20261128204724` | `repair_expired_trial_paid_order_recovery` |
+| `29160000` | `site_studio_asset_delivery_bucket_guard` | `20261128193640` | `site_studio_asset_delivery_bucket_guard` |
+| `29160000` | `enable_site_public_entitlement_enforcement` | `20261128205310` | `enable_site_public_entitlement_enforcement` |
+| `29180000` | `site_studio_preview_private_asset_bucket` | `20261128194539` | `site_studio_preview_private_asset_bucket` |
+| `29190000` | `site_studio_preview_publish_activation_switch` | `20261128194915` | `site_studio_preview_publish_activation_switch` |
+
+This is not merely a filename collision inside the branch: these branch files have logical migration names already present in the Testing001 migration ledger at older versions. Do NOT rename them to fresh timestamps and reapply them. That would create new ledger entries and replay already-applied DDL/side effects. First compare each branch SQL body to the exact applied migration body using an authoritative archive/backup or a database source that can retrieve the applied definitions. If the bodies are identical, remove the duplicate branch copies from the executable migration directory and retain provenance in a non-executable reconstruction/audit location as appropriate. If they differ, treat them as explicit follow-up migrations with new unique timestamps only after reviewing idempotency, state transitions, data effects, and tests; do not reuse the historical name as if it were the same migration.
+
+### Corrected missing historical bodies
+
+The Testing001 ledger confirms the two applied migration bodies that are absent from the branch are:
+
+- `20261127050231_site_studio_one_time_publishing_orders`
+- `20261128064423_site_studio_test_payment_ledger`
+
+Correction: the previously repeated reference to `20261128064423_require_pyq_source_page_before_publish` was incorrect for Testing001. That filename is not in the current branch tree and does not match the Testing001 ledger record. The branch does contain `supabase/validation/site_studio_test_payment_ledger_proposal.sql`, but that is explicitly a validation proposal, not the missing applied migration body and must not be promoted as a reconstruction without evidence.
+
+Testing001 currently reports 110 applied migration records and latest version `20261128205310`. The current branch migration tree count must be compared by both version and logical name, not just total file count. No Testing001 or Production migration was applied during this cross-check.
