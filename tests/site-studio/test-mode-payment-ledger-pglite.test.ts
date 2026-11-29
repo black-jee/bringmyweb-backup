@@ -280,19 +280,19 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     assert.ok(unpublishFunction.indexOf("pg_advisory_xact_lock") >= 0);
     assert.ok(unpublishFunction.indexOf("pg_advisory_xact_lock") < unpublishFunction.indexOf("update public.site_publications"));
 
-    const expiryFunction = canonicalFinalizerMigration.slice(
+    const expiryLockContract = canonicalFinalizerMigration.slice(
       canonicalFinalizerMigration.indexOf("create or replace function public.expire_site_publication_entitlements"),
       canonicalFinalizerMigration.indexOf("revoke all on function public.expire_site_publication_entitlements"),
     );
-    const expiryUserLockAt = expiryFunction.indexOf("hashtextextended(v_candidate.owner_user_id::text, 0)");
-    const expiryProjectLockAt = expiryFunction.indexOf("hashtextextended('site-test-payment:' || v_candidate.project_id::text, 0)");
-    const expiryPublicationLockAt = expiryFunction.indexOf("select publication.* into v_publication");
-    const expiryBillingLockAt = expiryFunction.indexOf("select billing.* into v_billing");
-    const expiryProjectRowLockAt = expiryFunction.indexOf("select project.* into v_project");
+    const expiryUserLockAt = expiryLockContract.indexOf("hashtextextended(v_candidate.owner_user_id::text, 0)");
+    const expiryProjectLockAt = expiryLockContract.indexOf("hashtextextended('site-test-payment:' || v_candidate.project_id::text, 0)");
+    const expiryPublicationLockAt = expiryLockContract.indexOf("select publication.* into v_publication");
+    const expiryBillingLockAt = expiryLockContract.indexOf("select billing.* into v_billing");
+    const expiryProjectRowLockAt = expiryLockContract.indexOf("select project.* into v_project");
     assert.ok(expiryUserLockAt >= 0 && expiryUserLockAt < expiryProjectLockAt);
     assert.ok(expiryProjectLockAt < expiryPublicationLockAt);
     assert.ok(expiryPublicationLockAt < expiryBillingLockAt && expiryBillingLockAt < expiryProjectRowLockAt);
-    assert.ok(!/for update skip locked/i.test(expiryFunction));
+    assert.ok(!/for update skip locked/i.test(expiryLockContract));
 
     const finalizerFunction = canonicalFinalizerMigration.slice(
       canonicalFinalizerMigration.indexOf("create or replace function public.complete_site_test_payment_order"),
