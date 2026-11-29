@@ -1294,3 +1294,21 @@ Additional commits:
 - Contract test: `2ca0868880b593eec5bfdc00c4a5bd02d43ad246`
 
 Tests remain unexecuted; no CI, provider request, payment, database change, or deployment.
+
+
+## 56. Do not label attempted Razorpay orders as unpaid (2026-11-29)
+
+A follow-up state-machine review found that reconciliation treated every Razorpay order status other than `paid` as definitively `not_paid`. The parser explicitly accepts `attempted` orders, which means a payment attempt exists; it is unsafe to tell the owner that no payment was made or encourage another checkout while an attempt may be authorized/in flight.
+
+Updated classification:
+- `created` with `amountPaid === 0`: may be reported as `not_paid` (no payment attempt recorded by the provider order).
+- `attempted`, or any non-paid order with a nonzero `amountPaid`: returns HTTP 202 `awaiting_verified_webhook`; the existing order remains preserved and no new checkout is created.
+- `paid`: still requires exactly one captured payment matching the provider order ID, exact amount, and currency before finalization.
+
+Added an edge contract test to prevent attempted orders from being classified as definitively unpaid.
+
+Commits:
+- Server classification: `9573da9b7adaa9cb2f75c1d722dee9b601cec0ff`
+- Contract test: `f26014673213a6f2ece15392699ccc61fc4d58ea`
+
+Tests were not executed and CI was not triggered. No provider request, order/payment creation, database/secret/environment mutation, or deployment. PR #2 remains draft/open/unmerged.
