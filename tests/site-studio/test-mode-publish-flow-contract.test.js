@@ -15,19 +15,19 @@ const verifiedPaidRepairMigration = await readFile(
   "utf8",
 );
 const paidTrialRecoveryMigration = await readFile(
-  new URL("../../supabase/migrations/20261129130000_repair_paid_trial_publication_finalization.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261128204136_repair_paid_trial_publication_finalization.sql", import.meta.url),
   "utf8",
 );
 const ownerReconciliationMigration = await readFile(
-  new URL("../../supabase/migrations/20261129140000_owner_scoped_test_payment_reconciliation.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261128204338_owner_scoped_test_payment_reconciliation.sql", import.meta.url),
   "utf8",
 );
 const expiredTrialRecoveryMigration = await readFile(
-  new URL("../../supabase/migrations/20261129150000_repair_expired_trial_paid_order_recovery.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261128204724_repair_expired_trial_paid_order_recovery.sql", import.meta.url),
   "utf8",
 );
 const publicEntitlementEnforcementMigration = await readFile(
-  new URL("../../supabase/migrations/20261129160000_enable_site_public_entitlement_enforcement.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261128205310_enable_site_public_entitlement_enforcement.sql", import.meta.url),
   "utf8",
 );
 const canonicalFinalizerMigration = await readFile(
