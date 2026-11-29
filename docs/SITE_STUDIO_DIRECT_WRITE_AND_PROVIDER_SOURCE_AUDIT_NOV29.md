@@ -177,6 +177,35 @@ The Testing001 migration ledger's latest entry remains `20261128205310 enable_si
 
 
 
+
+## Complete Site Studio source-tree and Edge-origin pass — 29 Nov 2026
+
+### Full UI source scan
+
+Scanned all 135 tracked JavaScript/TypeScript source files under `src/site-studio/` at the current branch revision for Supabase client use, `.from()`, `.rpc()`, Storage methods, direct DML methods, and Auth operations. No additional direct database DML or browser Storage upload/delete path was found beyond the already documented main workspace, privacy settings, admin consultation inbox, and public RPC call sites.
+
+Additional non-table operations:
+- `SiteStudioApp` and `BhavishyaDashboardApp` read the caller's `profiles.platform_role`; no direct profile update was found.
+- `BhavishyaDashboardApp` supports Supabase Auth sign-in, local sign-out, Google identity unlink after password login, and invokes the one-time owner initial-setup Edge Function.
+- The one-time `bhavishya-owner-initial-setup` Edge function changes the single eligible legacy owner Auth user's email/password only after validating the bearer token, exact legacy email, linked Google identity, and trusted `platform_role='owner'`. It uses service_role and is an Auth mutation, not a Site Studio table mutation. Its deployed allowlist remains only `https://bringmyweb-unified-platform-preview.onrender.com`; the currently verified Vercel/Render domains are different. I did not broaden this sensitive one-time Auth endpoint without a separate decision.
+- `TemplateOnDemandRequest.jsx` invokes public Edge function `request-consultation`; this is the public consultation form path, separate from owner workspace DML.
+
+### Verified production-origin mismatch and source-only fix
+
+Read-only deployment metadata confirmed:
+- Vercel project `bringmyweb-backup` has verified production domain `https://bringmyweb-backup.vercel.app`.
+- Render static service `bringmyweb-backup` is active at `https://bringmyweb-backup.onrender.com`; auto-deploy is disabled and PR previews are off.
+
+The deployed Testing001 `request-consultation` function was version 23 with `verify_jwt=false`. Its public request handler correctly validates origin, bounded body, honeypot, contact data, and keyed IP rate limit (3 per 10-minute window), but its allowlist did not include either currently verified production domain. The Site Studio UI calls this function from `TemplateOnDemandRequest.jsx`, so browser submissions from the actual Vercel/Render domains would fail the origin check.
+
+Source-only correction committed:
+- Added both verified production domains to `supabase/functions/request-consultation/index.ts`.
+- Added exact-domain assertions to `scripts/check-supabase-edge-contract.mjs`.
+- Re-fetched both changed files and verified the two origin strings and assertions are present.
+- This is not deployed. Testing001 still serves deployed function version 23 until a separately approved Edge Function deployment. No deployment was attempted.
+
+The CORS allowlist is not authentication; the endpoint remains a public form with the existing server-side validation and rate limiting. The new entries are exact verified origins, not a wildcard.
+
 ## Supabase advisor triage — Testing001, 29 Nov 2026
 
 Read-only Supabase security and performance advisors were run on Testing001.
