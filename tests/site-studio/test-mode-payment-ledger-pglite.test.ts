@@ -974,7 +974,15 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
 
     
     // A created/pending order cannot be finalized if payment evidence was
-    // pre-populated before this trusted finalizer runs.
+    // pre-populated before this trusted finalizer runs. Keep this rejected
+    // open intent on its own project so it cannot collide with the separate
+    // readiness-gate test below (the unique index correctly allows one open
+    // intent per project).
+    const artifactProjectId = "f2f2f2f2-f2f2-42f2-82f2-f2f2f2f2f2f2";
+    await db.query(
+      "insert into public.site_projects(id,owner_user_id,name,slug,status) values ($1::uuid,$2::uuid,'Artifact Guard Site','artifact-guard-site','draft')",
+      [artifactProjectId, ownerId],
+    );
     await db.query(
       `insert into private.site_test_payment_orders(
         project_id,owner_user_id,client_request_id,plan_id,amount_minor,currency,
@@ -983,7 +991,7 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
       ) values ($1::uuid,$2::uuid,$3::uuid,'publish_1_month',30000,'INR',30,
         'test_created_order_artifact','order_test_created_order_artifact','created','pending',
         'pay_unverified_preexisting')`,
-      [projectId, ownerId, "e8e8e8e8-e8e8-48e8-88e8-e8e8e8e8e8e8"],
+      [artifactProjectId, ownerId, "e8e8e8e8-e8e8-48e8-88e8-e8e8e8e8e8e8"],
     );
     await assert.rejects(
       () => db.query(
