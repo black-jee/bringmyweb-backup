@@ -961,3 +961,39 @@ The checked branch contains `supabase/validation/site_studio_test_payment_ledger
 The current confirmed reconciliation target is therefore the 11 ledger-name mismatches and 3 repo-only names recorded in Section 39. For each, the next evidence should be: exact migration file from a trusted commit/archive, or deployed catalog definitions/ACLs/indexes sufficient to reconstruct the resulting state (clearly marked as reconstruction, not original SQL). A catalog reconstruction cannot prove the original migration's exact statements or ordering.
 
 No SQL was executed against Testing001 in this step. No schema, data, payment, or deployment changes.
+
+
+## 41. Read-only live catalog evidence for unmatched migration areas (2026-11-29)
+
+Testing001 was queried read-only to determine what exists independently of migration names.
+
+### One-time publishing vs Test Mode ledger
+
+The live database contains two distinct private order tables:
+
+- `private.site_publishing_orders` — legacy/normal one-time publishing order lane. Its columns include owner/project, plan, amount/currency/duration, receipt, provider order/payment IDs, status, created/paid timestamps, client request ID, and provider-request-started timestamp.
+- `private.site_test_payment_orders` — separate Test Mode lane. It includes client request ID, plan/pricing, provider references, status, verification/webhook status, duplicate-event count, created/updated timestamps, provider-order-created, checkout-verified, webhook-received/processed, and paid timestamps.
+- Test Mode also has `private.site_test_payment_lane_settings` and `private.site_test_payment_webhook_events`.
+
+This confirms the two order lanes coexist in the live database; they are not one interchangeable table. The live migration ledger includes `site_studio_one_time_publishing_orders` and `site_studio_test_payment_ledger`, but the current branch lacks an exact-name migration file for each. The Test Mode validation SQL remains explicitly proposal-only and is not the applied base migration body.
+
+### Unified/universal privacy ACL name mismatch
+
+The repository file `20261124061010_site_studio_universal_forms_privacy_acl.sql` revokes all table privileges from `service_role` on these four objects:
+
+- `public.site_privacy_draft_configs`
+- `public.site_privacy_config_versions`
+- `public.site_form_submissions`
+- `private.site_form_rate_limits`
+
+Live catalog checks show all four tables exist, RLS is enabled, and `service_role` has no SELECT/INSERT/UPDATE/DELETE table privilege on any of them. This is strong evidence that the repository's "universal" file corresponds to the live ledger's similarly named `site_studio_unified_forms_privacy_acl` change at the resulting ACL level. It does **not** prove byte-for-byte identity or original migration ordering; retain the exact filename/name mismatch in the provenance inventory.
+
+### Business enquiry migration names
+
+Live catalog checks confirm `public.business_enquiries` and `private.business_enquiry_rate_limits` exist. The enquiry table currently has non-null `phone` and `email` columns with empty-string defaults, consistent with the later email-or-phone evolution. This supports that the business-enquiry migration family is present in the live schema, but does not recover the original SQL bodies or prove each unmatched ledger entry's exact content. Retrieve the deployed constraints, indexes, policies, and function definitions before marking these names reconciled.
+
+### Consequences for replay
+
+The catalog evidence narrows the work but does not close source provenance. Do not synthesize original migration SQL from the final schema. For Test Mode, first recover the base table/event/guard migration bodies and then replay subsequent changes in actual chronological dependency order. Keep the normal one-time publishing lane and Test Mode lane as separate test fixtures or explicitly modeled subsystems.
+
+No DDL/DML was executed. No user/payment rows were read for this check. No live schema, data, secrets, or deployment was changed.
