@@ -1838,3 +1838,8 @@ These Testing001 facts do not activate Production. The Production build-time sch
 ## Section 83 — Legacy asset object/reference scan (30 Nov 2026)
 
 Read-only Testing001 inventory: the four legacy bucket objects are JPEGs sized 36,196, 737,546, 336,196 and 164,370 bytes (1,274,308 bytes total, approx. 1.22 MiB). A literal JSON-text scan found no `site-studio-assets` string in 110 draft documents or 37 version documents. This is not proof of no references; URLs may be stored in other tables/columns or represented indirectly. Do not delete/migrate objects or privatize the legacy bucket yet. Trace URL generation, asset metadata/manifest tables and project/version references first.
+
+
+## Section 84 — Asset-ID reference scan (30 Nov 2026)
+
+Read the actual migration helper source model: it inventories four columns—`site_drafts.document`, `site_versions.document`, `site_privacy_config_versions.config_snapshot`, `site_privacy_draft_configs.config`—and recursively collects `assetId`/`asset_id` fields, including serialized `treeJson`. A read-only recursive JSON scan of those same columns and all four exact legacy object IDs found zero references in any source; the one serialized treeJson draft also contained none of the four IDs. This supports classifying the four objects as unreferenced by the helper's current reference model, not as safe to delete. Preserve them; still require the helper's full dry-run, SHA-256 verification, owner/path checks and human manifest review before any copy or cleanup. Apply mode copies only and does not rewrite references or change bucket visibility.
