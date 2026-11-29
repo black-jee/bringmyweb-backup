@@ -996,7 +996,7 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     // Both release gates must remain fail-closed in the canonical finalizer.
     await db.query(
       "insert into private.site_test_payment_orders(project_id,owner_user_id,client_request_id,plan_id,amount_minor,currency,duration_days,receipt,provider_order_id,status,verification_status) values ($1::uuid,$2::uuid,$3::uuid,'publish_1_month',30000,'INR',30,'test_readiness_gate','order_test_readiness_gate','created','pending')",
-      [projectId, ownerId, "dedededed-dede-4ded-8ded-dededededede"],
+      [projectId, ownerId, "dededede-dede-4ded-8ded-dededededede"],
     );
     await db.exec("create or replace function private.site_preview_publishing_release_ready() returns boolean language sql stable as $$ select false $$");
     await assert.rejects(
