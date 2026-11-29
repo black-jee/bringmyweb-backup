@@ -96,11 +96,60 @@ These policies serialize writes against account-deletion preparation, but they a
 
 ### Storage delete policy
 
-`supabase/migrations/20261129210000_site_studio_version_asset_delete_guard.sql` removes the authenticated browser delete policies for both public and private Site Studio assets. Account-deletion cleanup uses the privileged persisted cleanup manifest and service role. Do not reintroduce browser delete access as a convenience for editor cleanup.
+`supabase/migrations/20261129210000_site_studio_version_asset_delete_guard.sql` is intended to remove the authenticated browser delete policies for both public and private Site Studio assets. However, the read-only Testing001 catalog query on 29 Nov still returned both delete policies. The migration is not reflected in the live catalog and must not be described as already effective there. Account-deletion cleanup uses the privileged persisted cleanup manifest and service role. Do not reintroduce browser delete access as a convenience for editor cleanup.
 
 ### Storage upload policy gap to include in readiness design
 
 The owner upload policy is guarded by account-active state and project ownership, but it has no separate schema-install readiness predicate. Because browser uploads are direct Storage API writes, an Edge-only readiness gate cannot close this boundary. The Storage policy (or a carefully designed database-backed policy predicate) must participate in the final readiness invariant while preserving the account-deletion serialization check.
+
+
+## Read-only Testing001 catalog reconciliation — 29 Nov 2026
+
+Target was re-confirmed as active Testing001 project `vctyqqzedytovfsayqae` through the Testing001 link only. No writes were issued.
+
+### Live provider helper definitions and ACL
+
+The catalog returned all ten inspected functions. Each is owned by `postgres`, SECURITY DEFINER, has `search_path=""`, and its ACL contains only `postgres` and `service_role` EXECUTE:
+
+| Function | Live definition MD5 |
+|---|---|
+| `claim_site_test_payment_provider_request(uuid)` | `9374665c64adf8a2b1cbbcd9512a61da` |
+| `fail_site_test_payment_order(uuid)` | `7521b8be6bcc070dca36772fc67f56c4` |
+| `mark_site_test_payment_order_provider_unknown(uuid)` | `af10734ac1690bfc1ec60def29753a58` |
+| `attach_site_test_payment_provider_order(uuid,text)` | `25dcdce597c705f85c3fa1cf736d9442` |
+| `claim_site_publishing_provider_request(uuid)` | `b332cb3bcfa413b98d51fd9dfc4684e5` |
+| `fail_site_publishing_order(uuid)` | `edcc299433245b865477a18c122f1acd` |
+| `mark_site_publishing_order_provider_unknown(uuid)` | `ad3c29cfac63b8d6854ac157c1341366` |
+| `attach_site_publishing_provider_order(uuid,text)` | `f6417e2869be30f62a41d2f666844e7a` |
+| `get_site_publishing_order_reconciliation_context(uuid)` | `229bca017d1bd03a394ed9afb688007a` |
+| `get_site_test_payment_order_reconciliation_context(uuid)` | `f0b4480021ebdbeb1cbda8881054ea83` |
+
+The live bodies match the candidate validation-proposal bodies inspected above for the legacy publishing helpers and the Test Mode claim/fail/unknown helpers. The Test Mode attachment and internal reconciliation bodies correspond to the later tracked migration source. This proves the live definitions currently installed, but not their original installation provenance.
+
+The helper routines mutate only their order rows and do not implement the canonical user/project advisory-lock hierarchy visible in the later payment finalizer. The publishing reconciliation-context function is also a mutation: it changes stale `requesting` orders to `provider_unknown` before returning minimal context. Treat it as a service-role write boundary, not a pure read. The Test Mode `fail` helper can transition `requesting` to `failed`; preserve that exact behavior in any future review and test the caller's distinction between definite provider rejection and ambiguous network outcomes.
+
+### Live table/column privileges
+
+The authenticated role's effective privileges returned:
+
+- `site_projects`: SELECT true; INSERT, UPDATE, DELETE false.
+- `site_drafts`: INSERT and UPDATE false (draft writes are through RPC).
+- `site_form_submissions`: table-level UPDATE false; column UPDATE(status) true; UPDATE(answers_snapshot) false.
+- `consultation_requests`: table-level UPDATE false; column UPDATE(status) and UPDATE(confirmed_call_at) true.
+
+**Verified UI defect:** `SiteStudioWorkspace.jsx` implements rename by directly calling `UPDATE public.site_projects SET name=...`. Testing001 grants authenticated no UPDATE privilege on `site_projects`, despite an owner UPDATE RLS policy existing. RLS policy presence cannot replace a missing SQL privilege. The current rename request is therefore blocked by the database privilege boundary. Do not fix by broadly granting table UPDATE; prefer a narrowly scoped owner RPC or reviewed column-level grant plus owner/deletion/readiness checks, with contract tests.
+
+The status-only form inbox update is column-granted as intended. The separate `TemplateRequestsPanel.jsx` admin inbox updates only `consultation_requests.status` or `confirmed_call_at`; its RLS policy is platform-owner-only. Keep that control-plane workflow distinct from customer-owned Site Studio writes.
+
+### Live RLS/Storage policy drift
+
+The Testing001 policy query returned:
+- `site_form_submissions` UPDATE policy currently checks owner and owning project, but does **not** include `private.is_active_account_for_write()` in USING or WITH CHECK. The source-only `20261129230000_site_form_submission_account_deletion_write_guard.sql` is not reflected in the live policy yet.
+- Both authenticated Storage DELETE policies still exist: `site studio owners delete assets for their own sites` on `site-studio-assets`, and `site studio owners delete private assets for their own sites` on `site-studio-assets-private`. The source-only `20261129210000_site_studio_version_asset_delete_guard.sql` has not removed them from Testing001.
+- Both public/private Storage INSERT policies exist and require project ownership plus `private.is_active_account_for_write()`. Neither contains a separate schema-install readiness predicate.
+- The `site_projects` owner UPDATE policy checks `private.is_active_account_for_write()`, but the authenticated role has no table UPDATE privilege, so the policy alone does not make the UI rename path executable.
+
+The Testing001 migration ledger's latest entry remains `20261128205310 enable_site_public_entitlement_enforcement`. The 29 Nov source-only migrations `20261129210000` and `20261129230000` are not recorded as applied. Do not infer their policy effects from the presence of files in GitHub.
 
 ## Consolidated mutation boundary matrix
 
