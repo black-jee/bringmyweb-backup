@@ -5,6 +5,10 @@ Deno.test("the production expiry worker pauses a trial and preserves its exact p
   const db = new PGlite() as any;
   try {
     await db.exec(`
+      create schema auth;
+      create schema private;
+      create table auth.users(id uuid primary key);
+      create table private.account_deletion_jobs(user_id uuid primary key);
       create table public.site_projects(
         id uuid primary key,
         owner_user_id uuid not null,
@@ -42,12 +46,13 @@ Deno.test("the production expiry worker pauses a trial and preserves its exact p
     `);
 
     const migration = await Deno.readTextFile(
-      new URL("../../supabase/migrations/20261126104738_site_studio_entitlement_lifecycle.sql", import.meta.url),
+      new URL("../../supabase/migrations/20261129220000_site_test_payment_canonical_finalizer.sql", import.meta.url),
     );
     const match = migration.match(
       /create or replace function public\.expire_site_publication_entitlements\([\s\S]*?\$function\$\s*;/i,
     );
     assert.ok(match, "must load the actual expiry worker definition from its migration");
+    await db.query("insert into auth.users(id) values ($1::uuid)", ["11111111-1111-4111-8111-111111111111"]);
     await db.exec(match[0]);
 
     const projectId = "22222222-2222-4222-8222-222222222222";
