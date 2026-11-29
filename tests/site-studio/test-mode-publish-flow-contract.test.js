@@ -198,11 +198,26 @@ test("checkout dismissal and payment failure are UI-only outcomes, never entitle
   assert.match(dismiss, /setCheckoutBusy\(false\)/);
   assert.match(dismiss, /setScreen\("publish-plans"\)/);
   assert.match(dismiss, /No new plan was activated/);
-  assert.doesNotMatch(dismiss, /supabase\.functions\.invoke|supabase\.rpc|setTrialEntitlement|setBillingAccounts/);
+  assert.match(dismiss, /loadTestPaymentTransactions\(\)/);
+  assert.doesNotMatch(dismiss, /supabase\.functions\.invoke|setTrialEntitlement|setBillingAccounts/);
   assert.match(failed, /setCheckoutBusy\(false\)/);
   assert.match(failed, /setScreen\("publish-plans"\)/);
   assert.match(failed, /existing website access is unchanged/);
-  assert.doesNotMatch(failed, /supabase\.functions\.invoke|supabase\.rpc|setTrialEntitlement|setBillingAccounts/);
+  assert.match(failed, /loadTestPaymentTransactions\(\)/);
+  assert.doesNotMatch(failed, /supabase\.functions\.invoke|setTrialEntitlement|setBillingAccounts/);
+});
+
+test("checkout exit refreshes only owner-scoped order history and exposes resumable open orders", () => {
+  const loaderStart = workspace.indexOf("const loadTestPaymentTransactions = useCallback");
+  const loaderEnd = workspace.indexOf("const reconcileTestPaymentTransaction", loaderStart);
+  const loader = workspace.slice(loaderStart, loaderEnd);
+  assert.match(loader, /get_my_site_test_payment_transactions/);
+  assert.match(loader, /p_project_id:\s*activeDraft\.projectId/);
+  assert.match(loader, /setTestPaymentTransactions\(history\)/);
+  assert.match(loader, /\["pending", "requesting", "provider_unknown", "created"\]\.includes\(item\.order_status\)/);
+  assert.match(loader, /setBlockedPlanOrder\(\{ \.\.\.openOrder, plan: existingPlan \|\| null \}\)/);
+  assert.match(workspace, /blockedPlanOrder && <div className="studio-billing-notice"/);
+  assert.match(workspace, /Continue existing/);
 });
 
 test("success callback trusts only server verification for the exact created order and recovers without a second checkout", () => {
