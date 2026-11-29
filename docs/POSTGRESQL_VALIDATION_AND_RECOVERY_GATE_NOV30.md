@@ -1,0 +1,89 @@
+# Disposable PostgreSQL validation and account-recovery gate — Nov 30, 2026
+
+Branch: `fix/razorpay-testing001-preview-cors`  
+PR: #2 — must remain open, draft and unmerged.  
+Database target: disposable local Supabase only. Testing001 and Production are out of scope.
+
+## Purpose
+
+The normal Vite build and PGlite fixtures do not prove that all historical migrations replay against a clean Supabase/PostgreSQL stack, that real Postgres roles enforce the intended RLS boundary, or that independent database sessions serialize the critical write/deletion/payment paths. This gate adds those missing execution paths without creating paid infrastructure.
+
+## Manual workflow
+
+The existing workflow remains `workflow_dispatch` only. No push, pull-request, cron or deployment trigger was added.
+
+The separate `postgres-integration` job:
+
+1. Checks that the repository contains exactly 113 well-formed migration files with unique timestamp versions.
+2. Starts a disposable local Supabase stack with the pinned CLI version.
+3. Runs `supabase db reset --local` against the clean local database.
+4. Compares every applied `supabase_migrations.schema_migrations.version` to the exact repository filename version set; count-only parity is not accepted.
+5. Runs every SQL/pgTAP test in `supabase/tests`.
+6. Runs actual Storage HTTP/API authorization and deletion recovery checks.
+7. Runs independent `psql` sessions against the same PostgreSQL instance for lock and race tests.
+8. Stops the disposable stack and writes a gate-by-gate summary even on failure.
+
+The job uses no Supabase access token, remote project ref, DB password, or production secret. Its database URL is the local CLI URL only.
+
+## SQL and RLS test additions
+
+- `supabase/tests/site_studio_acl_matrix.test.sql`: direct table privileges and EXECUTE grants for anon, authenticated and service_role across private payment, webhook, deletion and abuse-budget data.
+- `supabase/tests/site_studio_rls_role_matrix.test.sql`: executes queries under two actual authenticated JWT subjects and verifies each owner sees only their own Site Studio project and private Storage object.
+- `supabase/tests/site_studio_storage_security.test.sql`: public/private bucket configuration, owner-scoped upload/read policy definitions, no browser DELETE/UPDATE policies, and trusted service-role cleanup RPCs.
+- `supabase/tests/site_studio_account_deletion_storage_recovery.test.sql`: prepares both bucket manifests, removes synthetic Storage objects, deletes Auth, resumes from persisted manifests after project cascade, and checks the final deletion barrier.
+
+The account-deletion SQL fixture also retains and checks:
+- the one-time trial claim;
+- a verified-paid Test Mode order and its webhook event;
+- a paid publishing order and its payment-evidence event;
+- the immutable billing-agreement audit record;
+- the paired Test Mode fixture pointers (both detached before project deletion while the lane enabled flag remains unchanged).
+
+The older Site Studio security test was updated to match the current policy: browser asset DELETE policies are deliberately absent; cleanup goes through the persisted service-role deletion manifest.
+
+## Actual Storage API checks
+
+`scripts/test-storage-api-security.mjs` uses the disposable local Auth and Storage APIs, not mocks. It checks:
+
+- authenticated owner upload to the legacy public and Preview-private buckets;
+- no overwrite of an existing object;
+- private bucket MIME and 3 MiB size enforcement;
+- cross-owner upload and private-read denial;
+- anonymous private-object read denial;
+- anonymous delivery from the intentionally public legacy bucket;
+- browser DELETE denial for version-managed private assets;
+- service-role removal of both bucket objects;
+- Auth deletion, persisted-manifest resume after project cascade, and completion-barrier cleanup.
+
+The script uses only ephemeral local users/projects and attempts cleanup in a `finally` block.
+
+## Real multi-session PostgreSQL races
+
+`scripts/test-postgres-concurrency.sh` opens independent `psql` processes against the same local database. It verifies:
+
+- request-budget reservations serialize at the global/project counter rows (one winner under a one-request project limit);
+- byte-budget reservations serialize (one winner when two 600,000-byte requests compete for a 1,000,000-byte project budget);
+- an authenticated owner write obtains the per-user transaction lock;
+- Test Mode webhook evidence ingestion commits under the same owner lock while account-deletion preparation waits in another session;
+- after deletion preparation, the authenticated write guard fails closed;
+- after Auth/project deletion, the Test order and its webhook evidence remain preserved.
+
+These are actual PostgreSQL sessions, not PGlite simulations or static lock-order assertions.
+
+## Execution status and limitations
+
+All new files and workflow changes are committed to the PR branch, but **the new PostgreSQL job has not been run**. The existing successful workflow run predates these additions and must not be represented as validation of them.
+
+Until the user explicitly authorizes a manual workflow run:
+- no clean 113-migration replay is claimed;
+- no pgTAP/RLS/Storage test pass is claimed;
+- no multi-session race pass is claimed;
+- no Testing001 or Production migration is applied;
+- no Edge Function is deployed;
+- no website deployment or merge is performed.
+
+The local HTTP integration verifies Storage authorization and deletion recovery but does not call the live Razorpay provider or prove real provider network callbacks. Those remain separate Test Mode Edge Function integration checks after the local database gate passes.
+
+## Release rule
+
+Do not apply the two approved forward migrations to Testing001, deploy Edge Functions, or deploy the website until this disposable PostgreSQL job passes and the exact migration/RPC/ACL parity is reviewed. Keep PR #2 draft/open/unmerged.
