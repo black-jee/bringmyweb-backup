@@ -238,6 +238,16 @@ async function rollback(manifest) {
 
 if (isRollback) {
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+  if (manifest.projectRef !== EXPECTED_PROJECT_REF || manifest.sourceBucket !== LEGACY_BUCKET || manifest.destinationBucket !== PRIVATE_BUCKET) {
+    throw new Error("Rollback manifest does not match the approved Testing001 bucket pair.");
+  }
+  const currentReferences = await inventoryReferences();
+  const stillReferenced = (manifest.objects || [])
+    .filter((item) => item.copiedByThisRun && currentReferences.has(item.path))
+    .map((item) => item.path);
+  if (stillReferenced.length) {
+    throw new Error("Rollback refused because private copies are still referenced: " + stillReferenced.join(", "));
+  }
   const results = await rollback(manifest);
   console.log(JSON.stringify({ mode: "rollback", manifestPath, results }, null, 2));
   process.exit(0);
