@@ -72,7 +72,8 @@ function parseRazorpayCapturedPaymentCollection(payload: unknown, expected: Reco
   const payment = captured[0];
   if (typeof payment.id !== "string" || !/^pay_[A-Za-z0-9_-]{1,120}$/.test(payment.id)) throw new TypeError("invalid_reconciliation_payment_id");
   if (payment.amount !== expected.amountPaise || payment.currency !== expected.currency) throw new TypeError("reconciliation_payment_amount_or_currency_mismatch");
-  return { paymentId: payment.id, orderId: expected.orderId, amountPaise: payment.amount, currency: payment.currency };
+  if (!Number.isSafeInteger(payment.created_at) || payment.created_at <= 0) throw new TypeError("reconciliation_payment_created_at_invalid");
+  return { paymentId: payment.id, orderId: expected.orderId, amountPaise: payment.amount, currency: payment.currency, createdAt: payment.created_at };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -319,14 +320,39 @@ Deno.serve(async (req: Request) => {
     return respond(503, { error: "provider_payment_lookup_unavailable" });
   }
 
-  const { data: finalRows, error: finalError } = await admin.rpc(
-    "complete_site_test_payment_order",
+  // Persist provider-API-confirmed capture evidence independently from
+  // entitlement fulfillment. A deletion barrier may withhold fulfillment,
+  // but it must not erase the fact that Razorpay captured the payment.
+  const paymentEvidenceBytes = new TextEncoder().encode(JSON.stringify(payment));
+  const paymentEvidenceDigest = await crypto.subtle.digest("SHA-256", paymentEvidenceBytes);
+  const paymentEvidenceHash = Array.from(new Uint8Array(paymentEvidenceDigest))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+  const reconciliationEventId = `reconcile_${payment.paymentId}`;
+  const { data: evidenceRows, error: evidenceError } = await admin.rpc(
+    "record_site_test_payment_webhook_evidence",
     {
+      p_event_id: reconciliationEventId,
       p_provider_order_id: payment.orderId,
       p_provider_payment_id: payment.paymentId,
       p_amount_minor: payment.amountPaise,
       p_currency: payment.currency,
+      p_event_created_at: new Date(payment.createdAt * 1000).toISOString(),
+      p_payload_sha256: paymentEvidenceHash,
+      p_verification_source: "reconciliation_api",
     },
+  );
+  const evidence = Array.isArray(evidenceRows) ? evidenceRows[0] : evidenceRows;
+  if (evidenceError || !evidence || evidence.recorded !== true) {
+    console.error("test_payment_order_reconciliation_evidence_failed", {
+      code: typeof evidenceError?.code === "string" ? evidenceError.code.slice(0, 16) : "unknown",
+    });
+    return respond(503, { error: "provider_payment_evidence_unavailable" });
+  }
+
+  const { data: finalRows, error: finalError } = await admin.rpc(
+    "fulfill_site_test_payment_webhook_evidence",
+    { p_event_id: reconciliationEventId },
   );
   const final = Array.isArray(finalRows) ? finalRows[0] : finalRows;
   if (
@@ -337,16 +363,16 @@ Deno.serve(async (req: Request) => {
     !final.slug ||
     typeof final.published_at !== "string"
   ) {
-    // Razorpay capture is independently confirmed at this point. Preserve
-    // that fact for the owner and expose a retryable publication-pending
-    // state; never send the customer back through checkout or request payment.
-    console.error("test_payment_order_reconciliation_finalize_failed", {
+    // The provider capture has already been committed to the evidence ledger.
+    // Never ask the customer to pay again because publication is blocked.
+    console.error("test_payment_order_reconciliation_fulfillment_pending", {
       code: typeof finalError?.code === "string" ? finalError.code.slice(0, 16) : "unknown",
     });
     return respond(202, {
       ok: true,
       reconciled: true,
       payment: "captured_publication_pending",
+      evidenceRecorded: true,
       published: false,
       retryable: true,
     });
