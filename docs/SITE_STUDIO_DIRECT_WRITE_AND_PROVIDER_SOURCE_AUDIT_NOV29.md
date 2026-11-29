@@ -175,6 +175,21 @@ A follow-up privilege check confirmed authenticated has SELECT, INSERT, UPDATE, 
 The Testing001 migration ledger's latest entry remains `20261128205310 enable_site_public_entitlement_enforcement`. The 29 Nov source-only migrations `20261129210000` and `20261129230000` are not recorded as applied. Do not infer their policy effects from the presence of files in GitHub.
 
 
+
+## Exhaustive repository SQL source scan completed — 29 Nov 2026
+
+The recursive Git tree at the recorded branch revision contains 106 migration SQL files and 26 other SQL files (132 SQL files total). All 106 migration blobs and all 26 non-migration SQL files were scanned for the exact provider helper identifiers. The same two historical migration paths were also checked against the repository's `main` and `fix/pglite-test-dollar-quoting` branch trees.
+
+Results:
+- None of the tracked 106 migration files defines Test Mode `claim_site_test_payment_provider_request`, `fail_site_test_payment_order`, or `mark_site_test_payment_order_provider_unknown`.
+- The tracked Test Mode `attach_site_test_payment_provider_order` and `get_site_test_payment_order_reconciliation_context` definitions are present in `20261128115000_site_test_payment_paid_order_reconciliation.sql`.
+- None of the 106 migration files defines the legacy publishing `claim_site_publishing_provider_request`, `attach_site_publishing_provider_order`, `fail_site_publishing_order`, `mark_site_publishing_order_provider_unknown`, or `get_site_publishing_order_reconciliation_context`.
+- The exact missing migration filenames `20261127050231_site_studio_one_time_publishing_orders.sql` and `20261128064423_site_studio_test_payment_ledger.sql` are absent from all three branch trees checked (`main`, `fix/pglite-test-dollar-quoting`, and `fix/razorpay-testing001-preview-cors)).
+- The only tracked non-migration SQL files containing the missing helper definitions are the two validation proposals: `supabase/validation/site_studio_one_time_orders_proposal.sql` and `supabase/validation/site_studio_test_payment_ledger_proposal.sql`. The corresponding test file only asserts helper existence/ACL; it is not a function implementation.
+- The repository tree contains no tracked `.zip`, `.tar`, `.gz`, or database dump archive from which to recover those exact original migration bodies.
+
+This closes the source-scan question: the helper definitions' original migration source is absent from all tracked SQL and the three inspected branch trees. It does **not** establish that the functions are absent from Testing001 (they are live), nor does it prove that no external backup/archive exists. The next recovery path must be an authoritative external backup or database migration artifact supplied/located separately. Until then, retain the exact missing-applied-source blocker and label any reconstruction explicitly; never create fake historical applied migrations.
+
 ## Extended UI and live RPC boundary pass — 29 Nov 2026
 
 ### Additional Site Studio mutation/read inventory
