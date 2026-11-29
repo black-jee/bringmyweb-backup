@@ -206,3 +206,5 @@ A source contract test was added at
 `tests/site-studio/form-inbox-account-deletion-guard.test.js` to check the owner/project scope, both account-barrier expressions, migration assertion, and absence of broader UPDATE grants.
 
 **Important:** this is source-only work. The migration was not applied to Testing001 or Production, and the test was not executed. The migration's new `20261129230000` version is unique within the current source tree, but it does not resolve the pre-existing duplicate 13:00, 14:00, 15:00, and 16:00 version prefixes or the dependency-order issue in the 16:00 migration. Full ordered replay remains required before any installation approval.
+
+The follow-up privilege check confirmed that Testing001 grants EXECUTE on `private.is_active_account_for_write()` to `authenticated` (and not to `anon`). The migration now asserts that authenticated EXECUTE privilege as part of its fail-closed post-create verification, so an otherwise-correct policy cannot be installed with a helper that the owner role cannot invoke.
