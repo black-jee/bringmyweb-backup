@@ -203,6 +203,17 @@ A second implementation detail affects safe idempotency: the finalizer currently
 
 **Additional negative tests:** trialing/paused rows with any non-null payment/order/plan/subscription/period field must reject, including the case where `last_payment_at` and `razorpay_subscription_id` remain null but another reference is populated. Verify the persisted `paid_at` is reused on retry and that `billing_period_start`, `billing_period_end`, and `last_payment_at` remain byte-for-byte/timestamp-equal.
 
+
+### 15. Reuse the existing PGlite payment harness carefully; it is not yet a trial-lifecycle regression
+
+The repository already has `tests/site-studio/test-mode-payment-ledger-pglite.test.ts` and `supabase/validation/site_studio_test_payment_ledger_proposal.sql`. The test builds a deliberately isolated QA ledger fixture, then applies a sequence of historical payment migrations. It verifies order creation, provider-order idempotency, captured-payment evidence, paid-entitlement creation, publication, webhook replay, and legacy paid-order repair for a draft site.
+
+That test does **not** currently construct the real trial lifecycle: its initial project is an unpublished draft, it does not create a trial billing row or a trial publication/version, and it does not call `expire_site_publication_entitlements`. It therefore cannot verify preservation/restoration of an existing publication/version after expiry. The QA ledger proposal also installs a fixture publication guard, so the new lifecycle regression must explicitly isolate its own fixture/guard behavior rather than accidentally testing against a blocked publication trigger.
+
+**Implementation plan for the next test change:** create a separate PGlite regression (or a clearly isolated second scenario in a new file) with the production table shapes for billing, payment orders, projects, drafts, versions, and publications; load the actual expiry worker and canonical finalizer definitions; set a controlled timestamp; and exercise the expiry transition and exact paid recovery. Assert the same publication primary key, version ID, version number, document, and original `published_at` survive, while the project and publication return to published state. Assert the order's persisted `paid_at` anchors the paid period on first finalization and every retry. Negative tests must prove trial rows with any non-null payment/order/subscription/period reference fail closed. The test must not use the QA fixture publication guard for the target project, and it must not connect to Testing001 or Production.
+
+This test should be added before composing the production migration so the desired semantics are executable first. Until then, the current PGlite payment test is useful coverage for draft-to-paid publication and order idempotency, but it is not evidence that expired-trial recovery works.
+
 ## Safe remediation sequence
 
 1. Freeze migration execution and release-flag changes.
@@ -212,7 +223,7 @@ A second implementation detail affects safe idempotency: the finalizer currently
 5. Order private bucket creation and readiness function definitions before any dependent release gate.
 6. Keep enablement as a final, separately approved operation; verify published-site availability and private asset delivery first.
 7. Compose both paid-trial recovery repairs directly into the 29180000 finalizer; the existing dynamic text-rewrite patches are not reusable unchanged after that full replacement. Preserve the exact in-place publication restoration semantics in section 12 as well as the billing-state and security branches from section 11.
-8. Compose the finalizer with the exact trial-only predicate and stable persisted paid timestamp required by section 14; add behavioral pgTAP coverage for the real expiry/finalizer transitions (sections 13–14), then test the entire sequence on disposable PostgreSQL and inspect actual test output before requesting a Testing001 migration approval.
+8. Add a separate PGlite trial-expiry lifecycle regression as specified in section 15; compose the finalizer with the exact trial-only predicate and stable persisted paid timestamp required by section 14; then test the entire sequence on disposable PostgreSQL and inspect actual test output before requesting a Testing001 migration approval.
 
 ## Execution record
 
