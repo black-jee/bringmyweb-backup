@@ -1600,3 +1600,34 @@ Correction:
 - No secret values are read or logged. Tests use synthetic values only.
 
 Render deployment `bf32d622c55f34e9680f25d6cf9739c99d3b198b` reached the Site Studio suite and failed only this test-isolation assertion. The previous live deploy remains available while a corrected build is triggered. No Supabase functions were deployed and no live database/payment data was touched.
+
+
+## 71. Render Preview deployment verified live (2026-11-29)
+
+Render service:
+- Static Site: `bringmyweb-backup`
+- URL: `https://bringmyweb-backup.onrender.com`
+- Branch: `fix/razorpay-testing001-preview-cors`
+- Build command: `npm ci && npm run build`
+- Publish directory: `dist`
+- Auto-deploy: enabled on commits to the branch.
+- Render service is not suspended.
+
+Verified deployment:
+- Commit: `6787d6a14e506f3d54c6b26178a07679ee55fb20`
+- Deployment: `dep-dc5sd30ae00c73f5ea2g`
+- Status: `live` (2026-11-29 06:31:45 UTC).
+- Logs: Render reported `Your site is live`; Vite reported `built in 3.25s`; postbuild generated `dist/bhavishya/index.html` and `dist/404.html`.
+- The full prebuild checks and Site Studio test suite passed on this commit. Earlier failed attempts were due to stale test expectations and then a local-vs-Render environment-test isolation issue; the latest commit corrected the test isolation without weakening the Render guard.
+- Render-aware environment guard verified the two required browser variables are present and the Supabase URL is a valid HTTPS Supabase project URL. Values were not retrieved or logged.
+- Set non-secret `VERCEL_ENV=preview` on the Render service using a merge-only env update so Vite's Vercel-compatible environment selector uses Preview semantics. Existing env values were preserved.
+- Render service config confirms exact repo/branch, static-site type, build command, `dist` publish path, public service URL, and auto-deploy enabled.
+
+Remaining launch checks / limitations:
+- The web inspection client could not open the Render URL, so no independent HTTP/browser smoke test of the homepage or deep links has been completed yet. Render's own deploy status is live, but do not claim login, editor, publishing or payment UX is browser-verified.
+- Payment CORS allowlist additions for `https://bringmyweb-backup.onrender.com` are committed in repository source only. They are NOT active in deployed Supabase Edge Functions until those functions are separately deployed to Testing001.
+- Supabase Auth redirect URL allowlist was not changed. Add the exact Render origin and required callback URLs before end-to-end login testing; do not add wildcard origins.
+- Do not run real Razorpay payment/order tests; use only an explicitly approved safe Test Mode test plan.
+- Vercel remains unchanged as fallback. Render is the temporary Preview host while Vercel usage limit recovers.
+- PR #2 checked after deployment: still open, draft, unmerged; head is `6787d6a14e506f3d54c6b26178a07679ee55fb20`.
+- No Supabase schema/data/migration/storage settings or Edge Functions were changed; no secret values were read; no payment/provider calls were made.
