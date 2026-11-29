@@ -3829,3 +3829,11 @@ Additional Claude findings were cross-checked read-only against Testing001 and c
 - Latest branch HEAD: `bf037f2f465ce45b776dac942200f3e15d05f651`.
 - PR #2 remains open, draft, unmerged; GitHub currently reports mergeability unknown. 92 changed files, 13,353 additions, 205 deletions.
 - Latest commit status remains Vercel failure: `Deployment rate limited — retry in 24 hours`. No CI, Vercel deployment, Render deployment, Supabase Edge deployment, database migration, or merge was triggered by this continuation.
+
+### 29 November 2026 — complete migration-directory source scan
+
+- Fetched and searched all 106 tracked `supabase/migrations/*.sql` files at branch commit `75782272b92cf3eef7f1bc491090d9081eb57857` for eight provider helper definitions. None of the following appears in any tracked migration: Test Mode claim/fail/unknown; publishing claim/attach/fail/unknown/reconciliation-context.
+- Confirmed the tracked migration does contain Test Mode `attach_site_test_payment_provider_order` and internal `get_site_test_payment_order_reconciliation_context` in `20261128115000_site_test_payment_paid_order_reconciliation.sql`.
+- The eight missing definitions exist only in tracked validation proposal artifacts (Test Mode ledger proposal and one-time publishing proposal); these are not migration history. Testing001 live bodies match the proposal bodies inspected, but this does not recover original applied migration bytes. External archive/commit/backup recovery remains open.
+- Existing `site_studio_one_time_orders.test.sql` checks legacy helper existence and ACL, not helper state-transition semantics or lock-order/concurrent deletion behavior. Add behavioral and two-session tests after coordinated redesign.
+- Full scan scope and limitations are documented in `docs/SITE_STUDIO_DIRECT_WRITE_AND_PROVIDER_SOURCE_AUDIT_NOV29.md`. Do not fabricate or backdate a replacement migration.
