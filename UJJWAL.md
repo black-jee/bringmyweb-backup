@@ -1194,3 +1194,22 @@ Extended `tests/site-studio/test-mode-publish-flow-contract.test.js` with focuse
 This is source-contract coverage, not a browser-level React integration test. It verifies wiring and critical branch intent but does not simulate actual Razorpay SDK events, React state updates, browser navigation, Supabase responses, or the rendered UI. Existing source audit conclusions remain limited accordingly.
 
 The test was not executed in this environment; do not report it as passing. No GitHub Actions run was triggered to conserve minutes. No payment/order created, no database/environment mutation, no secret access, and no deployment. PR #2 remains draft/open/unmerged.
+
+
+## 52. Checkout dismissal and open-order recovery behavior (2026-11-29)
+
+Reviewed the actual `startPaidCheckout` and publishing-plan / Test Mode transaction screens in `src/site-studio/SiteStudioWorkspace.jsx`.
+
+Confirmed source behavior:
+- Razorpay modal dismissal is UI-only: clears `checkoutBusy`, leaves current entitlement untouched, and returns to `publish-plans`.
+- A dismissed modal does **not** cancel or expire the provider order. The database's partial unique open-intent index therefore continues to protect the existing order from duplicate payable intents.
+- If the owner selects a different plan, the create-order RPC returns `test_payment_order_plan_change_blocked`; the UI then loads owner-scoped transaction history and displays the existing order with a `Continue existing` action for `created`/ `pending` states.
+- `requesting` / `provider_unknown` states instead offer `Check existing order status`.
+- The Test Mode transaction screen provides `Reconcile existing order` for `paid`, `created`, `provider_unknown`, and `requesting` records. Reconciliation is server/provider-backed; the UI refreshes transaction history and My Sites afterward.
+- A Razorpay `payment.failed` callback clears the busy state and returns to plan selection, but does not itself reconcile the order. The owner can use transaction history to reconcile it. Do not assume every SDK failure event proves the provider order can no longer receive a captured payment.
+
+Important UX distinction: the browser checkout no longer remains visibly busy after dismissal/failure, but the server-side open order intentionally remains locked until safely resumed or provider-reconciled. This is a duplicate-payment safety mechanism, not a provider cancellation. A future improvement could show the existing order recovery panel immediately after dismissal/failure, rather than requiring a different-plan attempt or navigation to transaction history; do not implement order expiration based on elapsed time alone.
+
+Test coverage note: the suite already contains a source-contract assertion for existing-order resume under a different selected plan, plus the new Section 51 branch checks. These remain unexecuted. No browser harness, mocked SDK runtime, or React interaction dependencies were introduced. Full browser-level callback simulation remains open work.
+
+No source code, database, payment, secrets, environment, CI, deployment, or PR state changed in this review.
