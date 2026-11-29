@@ -63,8 +63,8 @@ Deno.test("the production expiry worker pauses a trial and preserves its exact p
       [projectId, ownerId],
     );
     await db.query(
-      "insert into public.site_versions(id,project_id,owner_user_id,version_number,document) values ($1::uuid,$2::uuid,$3::uuid,7,'{\\"title\\":\\"original trial publication\\"}'::jsonb)",
-      [versionId, projectId, ownerId],
+      "insert into public.site_versions(id,project_id,owner_user_id,version_number,document) values ($1::uuid,$2::uuid,$3::uuid,7,$4::jsonb)",
+      [versionId, projectId, ownerId, JSON.stringify({ title: "original trial publication" })],
     );
     await db.query(
       "insert into public.site_publications(project_id,version_id,owner_user_id,is_published,published_at) values ($1::uuid,$2::uuid,$3::uuid,true,$4::timestamptz)",
