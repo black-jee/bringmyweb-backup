@@ -19,6 +19,19 @@ The exact helper bodies called by the current Edge code are present in validatio
 
 The full tracked migration tree contains 106 migration files. The focused recent migration pass did not find the unresolved claim/fail/unknown helper definitions in the 15 most recent Site Studio/payment migrations inspected. This is not a complete body-by-body scan of all 106 migrations, so do not claim global absence from the migration tree yet. Earlier source migrations and any manual/bootstrap history still require exhaustive reconciliation.
 
+
+### Applied migration-history gap now identified
+
+The Testing001 migration ledger contains these applied migration versions:
+- `20261127050231 site_studio_one_time_publishing_orders`
+- `20261128064423 site_studio_test_payment_ledger`
+
+The current branch's recursive Git tree contains 106 migration files but no matching source files for either version/name. Fetching those exact expected paths returns 404. The corresponding validation proposal files contain the helper bodies, but they are not substitutes for the missing applied migration bodies. This is the concrete provenance gap: recover the exact original migration bodies (or preserve an explicit reconstructed-source label if recovery is impossible), then reconcile with the live definitions. Do not invent replacement migration SQL or rewrite migration history.
+
+### Provider error semantics at the Edge caller
+
+Both `create-site-test-payment-order` and `create-site-publishing-order` call the fail helper only for provider HTTP 4xx responses, which the handlers classify as definite rejection. HTTP 5xx, thrown network errors, malformed success bodies, invalid provider order metadata, and attach errors are routed to the provider-unknown transition. This reduces the practical risk of the Test Mode fail helper's broad `pending/requesting` predicate, but does not add the missing user/project lock hierarchy to the helper itself. Keep this caller distinction in regression tests.
+
 ### Important behavior in the proposal bodies
 
 Test Mode proposal:
