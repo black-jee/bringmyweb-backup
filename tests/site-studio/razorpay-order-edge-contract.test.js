@@ -233,3 +233,15 @@ test("Test Mode reconciliation never treats provider transport or malformed-resp
   assert.match(paymentLookup, /reconciliation_captured_payment_not_found/);
   assert.match(paymentLookup, /not evidence that no payment exists/);
 });
+
+
+test("Test Mode reconciliation never calls an attempted order definitively unpaid", () => {
+  const orderStatusBranch = testModeReconciliationFunction.slice(
+    testModeReconciliationFunction.indexOf("if (providerOrder.status !== \"paid\")"),
+    testModeReconciliationFunction.indexOf("// A paid provider order must have exactly one matching captured payment"),
+  );
+  assert.match(orderStatusBranch, /providerOrder\.status === "created" && providerOrder\.amountPaid === 0/);
+  assert.match(orderStatusBranch, /payment: "not_paid"/);
+  assert.match(orderStatusBranch, /payment: "awaiting_verified_webhook"/);
+  assert.match(orderStatusBranch, /"attempted" is not proof/);
+});
