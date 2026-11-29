@@ -1,0 +1,304 @@
+begin;
+
+-- Canonical, fail-closed Test Mode payment finalizer. The Edge callers must
+-- independently fetch and validate the captured Razorpay payment before RPC.
+-- This function atomically writes the entitlement/publication and the paid
+-- ledger state. Retries are anchored to the persisted order.paid_at.
+create or replace function public.complete_site_test_payment_order(
+  p_provider_order_id text,
+  p_provider_payment_id text,
+  p_amount_minor integer,
+  p_currency text
+) returns table(
+  applied boolean,
+  order_id uuid,
+  project_id uuid,
+  slug text,
+  published_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_order private.site_test_payment_orders%rowtype;
+  v_project public.site_projects%rowtype;
+  v_billing public.site_billing_accounts%rowtype;
+  v_publication public.site_publications%rowtype;
+  v_version public.site_versions%rowtype;
+  v_draft public.site_drafts%rowtype;
+  v_has_billing boolean := false;
+  v_has_publication boolean := false;
+  v_trial_conversion boolean := false;
+  v_paused_trial_restore boolean := false;
+  v_paid_retry boolean := false;
+  v_now timestamptz;
+  v_period_end timestamptz;
+  v_version_id uuid;
+  v_version_number integer;
+begin
+  if p_provider_order_id is null
+     or p_provider_order_id !~ '^order_[A-Za-z0-9_-]{1,120}$'
+     or p_provider_payment_id is null
+     or p_provider_payment_id !~ '^pay_[A-Za-z0-9_-]{1,120}$'
+     or p_amount_minor is null
+     or p_currency is distinct from 'INR' then
+    raise exception 'invalid_test_payment_reference' using errcode='22023';
+  end if;
+
+  select o.* into v_order
+    from private.site_test_payment_orders o
+   where o.provider_order_id=p_provider_order_id
+   for update;
+  if not found then
+    raise exception 'test_payment_order_not_found' using errcode='P0002';
+  end if;
+  if v_order.amount_minor is distinct from p_amount_minor
+     or v_order.currency is distinct from p_currency then
+    raise exception 'test_payment_amount_or_reference_collision' using errcode='23514';
+  end if;
+
+  if v_order.status='paid' then
+    if v_order.provider_payment_id is distinct from p_provider_payment_id
+       or v_order.verification_status is distinct from 'verified'
+       or v_order.paid_at is null then
+      raise exception 'test_payment_payment_id_collision' using errcode='23514';
+    end if;
+    v_paid_retry:=true;
+    v_now:=v_order.paid_at;
+  elsif v_order.status='created' then
+    -- One transaction-stable anchor is persisted with all entitlement writes.
+    v_now:=coalesce(v_order.paid_at,v_order.checkout_verified_at,transaction_timestamp());
+  else
+    raise exception 'test_payment_order_not_created' using errcode='55000';
+  end if;
+
+  if not coalesce(private.site_preview_publishing_release_ready(),false) then
+    raise exception 'site_publishing_entitlements_not_released' using errcode='42501';
+  end if;
+  if not exists (
+    select 1 from private.site_test_payment_lane_settings settings
+     where settings.singleton=true and settings.enabled=true
+  ) then
+    raise exception 'test_payment_lane_not_enabled' using errcode='42501';
+  end if;
+
+  select p.* into v_project
+    from public.site_projects p
+   where p.id=v_order.project_id
+     and p.owner_user_id=v_order.owner_user_id
+   for update;
+  if not found or v_project.status not in ('draft','published') then
+    raise exception 'test_payment_site_not_publishable' using errcode='42501';
+  end if;
+
+  select b.* into v_billing
+    from public.site_billing_accounts b
+   where b.project_id=v_order.project_id
+     and b.owner_user_id=v_order.owner_user_id
+   for update;
+  v_has_billing:=found;
+
+  select pub.* into v_publication
+    from public.site_publications pub
+   where pub.project_id=v_order.project_id
+   for update;
+  v_has_publication:=found;
+
+  if v_has_publication then
+    if v_publication.owner_user_id is distinct from v_order.owner_user_id then
+      raise exception 'test_payment_publication_owner_mismatch' using errcode='23514';
+    end if;
+    select version.* into v_version
+      from public.site_versions version
+     where version.id=v_publication.version_id
+       and version.project_id=v_order.project_id
+       and version.owner_user_id=v_order.owner_user_id;
+    if not found then
+      raise exception 'test_payment_publication_version_mismatch' using errcode='23514';
+    end if;
+  end if;
+
+  if v_paid_retry then
+    -- A finalized order is idempotent only when every durable artifact still
+    -- agrees with the original payment and entitlement period.
+    if not v_has_billing
+       or v_billing.billing_status is distinct from 'active'
+       or v_billing.billing_plan_id is distinct from v_order.plan_id
+       or v_billing.amount_minor is distinct from v_order.amount_minor
+       or v_billing.currency is distinct from v_order.currency
+       or v_billing.razorpay_order_id is distinct from v_order.provider_order_id
+       or v_billing.razorpay_payment_id is distinct from p_provider_payment_id
+       or v_billing.razorpay_subscription_id is not null
+       or v_billing.billing_period_start is distinct from v_now
+       or v_billing.billing_period_end is distinct from (v_now+make_interval(days=>v_order.duration_days))
+       or v_billing.last_payment_at is distinct from v_now
+       or not v_has_publication
+       or v_publication.is_published is distinct from true
+       or v_project.status is distinct from 'published' then
+      raise exception 'test_payment_paid_order_reconciliation_required' using errcode='55000';
+    end if;
+    return query select false,v_order.id,v_order.project_id,v_project.slug,v_publication.published_at;
+    return;
+  end if;
+
+  v_period_end:=v_now+make_interval(days=>v_order.duration_days);
+
+  if v_has_billing then
+    -- Trial-only rows are eligible for in-place conversion only when every
+    -- payment, subscription, paid-period, grace and cancellation reference is
+    -- absent. This deliberately rejects partially migrated billing rows.
+    if v_billing.billing_status in ('trialing','paused')
+       and v_billing.first_published_at is not null
+       and v_billing.trial_ends_at=v_billing.first_published_at+interval '24 hours'
+       and v_billing.trial_ends_at<=v_now
+       and v_billing.billing_plan_id is null
+       and v_billing.razorpay_order_id is null
+       and v_billing.razorpay_payment_id is null
+       and v_billing.razorpay_subscription_id is null
+       and v_billing.razorpay_plan_id is null
+       and v_billing.razorpay_subscription_status is null
+       and v_billing.billing_period_start is null
+       and v_billing.billing_period_end is null
+       and v_billing.grace_ends_at is null
+       and v_billing.last_payment_at is null
+       and v_billing.cancellation_requested_at is null
+       and v_billing.cancelled_at is null then
+      if not v_has_publication then
+        raise exception 'test_payment_trial_publication_missing' using errcode='55000';
+      end if;
+      if v_billing.billing_status='trialing'
+         and v_project.status='published'
+         and v_publication.is_published then
+        v_trial_conversion:=true;
+      elsif v_billing.billing_status='paused'
+         and v_project.status='draft'
+         and not v_publication.is_published then
+        v_paused_trial_restore:=true;
+      else
+        raise exception 'test_payment_trial_publication_state_mismatch' using errcode='55000';
+      end if;
+    else
+      raise exception 'test_payment_site_has_unreconciled_billing_history' using errcode='55000';
+    end if;
+  else
+    if v_has_publication or v_project.status<>'draft' then
+      raise exception 'test_payment_site_has_publication_history' using errcode='55000';
+    end if;
+  end if;
+
+  if not v_trial_conversion and not v_paused_trial_restore then
+    select d.* into v_draft
+      from public.site_drafts d
+      join public.site_package_releases r
+        on r.package_id=d.package_id
+       and r.package_version=d.package_version
+       and r.schema_version=d.schema_version
+     where d.project_id=v_order.project_id
+       and d.owner_user_id=v_order.owner_user_id
+     order by d.updated_at desc,d.id
+     limit 1
+     for update of d;
+    if not found then
+      raise exception 'test_payment_registered_draft_required' using errcode='55000';
+    end if;
+
+    select coalesce(max(version.version_number),0)+1
+      into v_version_number
+      from public.site_versions version
+     where version.project_id=v_order.project_id
+       and version.owner_user_id=v_order.owner_user_id;
+    insert into public.site_versions(
+      project_id,owner_user_id,version_number,
+      package_id,package_version,schema_version,document
+    ) values (
+      v_order.project_id,v_order.owner_user_id,v_version_number,
+      v_draft.package_id,v_draft.package_version,v_draft.schema_version,v_draft.document
+    ) returning id into v_version_id;
+
+    insert into public.site_publications as publication(
+      project_id,version_id,owner_user_id,is_published,published_at,updated_at
+    ) values (
+      v_order.project_id,v_version_id,v_order.owner_user_id,true,v_now,v_now
+    )
+    on conflict on constraint site_publications_pkey
+    do update set version_id=excluded.version_id,is_published=true,
+                  published_at=excluded.published_at,updated_at=excluded.updated_at;
+  elsif v_paused_trial_restore then
+    -- Restore the retained publication in place. Never select the latest draft,
+    -- replace the version pointer, reset the original publication timestamp,
+    -- or insert a new version during recovery.
+    update public.site_publications
+       set is_published=true,updated_at=v_now
+     where project_id=v_order.project_id
+       and owner_user_id=v_order.owner_user_id
+       and version_id=v_publication.version_id
+       and is_published=false;
+    if not found then
+      raise exception 'test_payment_trial_publication_restore_conflict' using errcode='55000';
+    end if;
+  end if;
+
+  if v_has_billing then
+    update public.site_billing_accounts set
+      billing_status='active',
+      amount_minor=v_order.amount_minor,
+      currency=v_order.currency,
+      pricing_version='dimw-test-one-time-v1',
+      billing_plan_id=v_order.plan_id,
+      razorpay_order_id=v_order.provider_order_id,
+      razorpay_payment_id=p_provider_payment_id,
+      razorpay_subscription_id=null,
+      razorpay_plan_id=null,
+      razorpay_subscription_status=null,
+      billing_period_start=v_now,
+      billing_period_end=v_period_end,
+      grace_ends_at=null,
+      cancellation_requested_at=null,
+      cancelled_at=null,
+      last_payment_at=v_now,
+      updated_at=v_now
+     where project_id=v_order.project_id
+       and owner_user_id=v_order.owner_user_id;
+  else
+    insert into public.site_billing_accounts(
+      project_id,owner_user_id,billing_status,first_published_at,trial_ends_at,
+      amount_minor,currency,pricing_version,billing_plan_id,
+      razorpay_order_id,razorpay_payment_id,billing_period_start,
+      billing_period_end,last_payment_at
+    ) values (
+      v_order.project_id,v_order.owner_user_id,'active',null,null,
+      v_order.amount_minor,v_order.currency,'dimw-test-one-time-v1',v_order.plan_id,
+      v_order.provider_order_id,p_provider_payment_id,v_now,v_period_end,v_now
+    );
+  end if;
+
+  update public.site_projects
+     set status='published',updated_at=v_now
+   where id=v_order.project_id and owner_user_id=v_order.owner_user_id;
+
+  update private.site_test_payment_orders
+     set status='paid',
+         provider_payment_id=p_provider_payment_id,
+         verification_status='verified',
+         checkout_verified_at=coalesce(checkout_verified_at,v_now),
+         paid_at=coalesce(paid_at,v_now),
+         updated_at=v_now
+   where id=v_order.id;
+
+  if v_trial_conversion or v_paused_trial_restore then
+    select pub.* into v_publication from public.site_publications pub
+     where pub.project_id=v_order.project_id and pub.owner_user_id=v_order.owner_user_id;
+    return query select true,v_order.id,v_order.project_id,v_project.slug,v_publication.published_at;
+  else
+    return query select true,v_order.id,v_order.project_id,v_project.slug,v_now;
+  end if;
+end;
+$function$;
+
+revoke all on function public.complete_site_test_payment_order(text,text,integer,text)
+  from public,anon,authenticated;
+grant execute on function public.complete_site_test_payment_order(text,text,integer,text)
+  to service_role;
+
+commit;
