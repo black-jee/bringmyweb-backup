@@ -169,6 +169,9 @@ The Testing001 policy query returned:
 - Both public/private Storage INSERT policies exist and require project ownership plus `private.is_active_account_for_write()`. Neither contains a separate schema-install readiness predicate.
 - The `site_projects` owner UPDATE policy checks `private.is_active_account_for_write()`, but the authenticated role has no table UPDATE privilege, so the policy alone does not make the UI rename path executable.
 
+
+A follow-up privilege check confirmed authenticated has SELECT, INSERT, UPDATE, and DELETE privileges on `storage.objects`; both Site Studio DELETE policies and both upload policies are present. Thus the two remaining owner-scoped delete policies are effective policy paths, not inert names. The owner/project predicate and active-account check still apply, but the pending delete-guard migration is needed to stop an authenticated owner from deleting a version-referenced object directly.
+
 The Testing001 migration ledger's latest entry remains `20261128205310 enable_site_public_entitlement_enforcement`. The 29 Nov source-only migrations `20261129210000` and `20261129230000` are not recorded as applied. Do not infer their policy effects from the presence of files in GitHub.
 
 ## Consolidated mutation boundary matrix
