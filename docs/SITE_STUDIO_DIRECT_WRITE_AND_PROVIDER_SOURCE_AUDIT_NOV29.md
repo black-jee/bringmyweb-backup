@@ -154,6 +154,13 @@ The authenticated role's effective privileges returned:
 
 The status-only form inbox update is column-granted as intended. The separate `TemplateRequestsPanel.jsx` admin inbox updates only `consultation_requests.status` or `confirmed_call_at`; its RLS policy is platform-owner-only. Keep that control-plane workflow distinct from customer-owned Site Studio writes.
 
+
+### Additional live readiness and rename-RPC checks
+
+- A read-only catalog search found no dedicated schema-install readiness function in the public/private schemas. It found only `private.site_preview_publishing_release_ready()` and `private.site_publication_release_ready()`; these are release/entitlement gates, not proof that the full Site Studio schema is installed.
+- A read-only search found no existing public/private rename/update-site-project-name RPC. Therefore the current direct rename path has no already-installed safe RPC fallback. Keep the rename feature issue open until a reviewed, owner-scoped and readiness-gated server function is introduced.
+- Column-level checks confirm authenticated cannot UPDATE `site_projects.name`, `slug`, `status`, or `updated_at`; the missing privilege is not merely a table-level introspection artifact.
+
 ### Live RLS/Storage policy drift
 
 The Testing001 policy query returned:
