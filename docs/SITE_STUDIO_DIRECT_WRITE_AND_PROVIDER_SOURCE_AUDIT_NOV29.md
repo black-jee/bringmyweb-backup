@@ -361,3 +361,9 @@ The private delivery predicate's live body checks the private bucket is non-publ
 
 **Migration-history drift:** these budget functions and counters exist live even though the 29 Nov migration ledger is not recorded as applied. The live body fingerprints are evidence of installed state, not evidence of which exact migration file installed it. Reconcile the migration ledger and source provenance before any new migration application.
 
+
+### Existing budget test coverage discovered
+
+The repository already contains `tests/site-studio/public-asset-budget-pglite.test.ts`, included by both `test:asset-budget-runtime` and `test:billing-sql-runtime`. It loads the 5 MiB abuse-budget validation proposal and exercises request/project/global ceilings, byte/project/global ceilings, the exact 5 MiB reservation boundary, rejection above 5 MiB, invalid parameters, no partial counter increments, service-role-only EXECUTE, pinned search_path, private table grants/RLS, and bounded 48-hour pruning. `supabase/functions/site-public-asset/index_test.ts` separately tests the handler's budget-result mapping (reserved/limited/unavailable).
+
+This is meaningful existing coverage; no duplicate SQL test was retained. The remaining gap is that the PGlite test loads the validation proposal rather than applying the migration file itself, and it does not exercise the complete Edge -> entitlement -> request reservation -> Storage metadata -> byte reservation -> download sequence or true multi-session concurrency. Add source-parity assertions and separate concurrency tests in the disposable DB workflow. The Deno tests were not executed in this session because the available runtime has Node only and no Deno, PostgreSQL, Supabase CLI, or Docker.
