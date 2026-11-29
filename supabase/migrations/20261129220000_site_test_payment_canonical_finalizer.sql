@@ -117,6 +117,26 @@ begin
     raise exception 'test_payment_lane_not_enabled' using errcode='42501';
   end if;
 
+  -- Match the expiry worker's row-lock order: billing -> publication ->
+  -- project. This avoids a project/billing lock inversion when an expiry job
+  -- and a payment finalization overlap.
+  select b.* into v_billing
+    from public.site_billing_accounts b
+   where b.project_id=v_order.project_id
+     and b.owner_user_id=v_order.owner_user_id
+   for update;
+  v_has_billing:=found;
+
+  select pub.* into v_publication
+    from public.site_publications pub
+   where pub.project_id=v_order.project_id
+   for update;
+  v_has_publication:=found;
+
+  -- The project lock serializes distinct payment orders for a project,
+  -- including the no-billing/no-publication first-purchase case. Re-read the
+  -- child rows after acquiring it: a concurrent finalizer may have created
+  -- them while this transaction waited for the project lock.
   select p.* into v_project
     from public.site_projects p
    where p.id=v_order.project_id
