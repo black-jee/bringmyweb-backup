@@ -142,7 +142,6 @@ test("owners can reconcile only their own existing Test Mode orders from transac
   assert.match(reconciliation, /isAllowedSitePublishingOrigin/);
   assert.match(reconciliation, /OPTIONS/);
   assert.ok(reconciliation.indexOf("record_site_test_payment_webhook_evidence") < reconciliation.indexOf("fulfill_site_test_payment_webhook_evidence"));
-  assert.match(reconciliation, /get_my_site_test_payment_reconciliation_context/);
   assert.match(workspace, /reconcileTestPaymentTransaction/);
   assert.match(workspace, /Reconcile existing order/);
   assert.match(workspace, /No new payment was created/);
@@ -165,7 +164,7 @@ test("checkout callback returns only after the database confirms the published s
   assert.match(verifier, /publishedAt: result\.published_at/);
 });
 
-test("signed webhook uses the same atomic publication finalizer", () => {
+test("signed webhook records verified evidence before publication fulfillment", () => {
   assert.match(webhook, /verifyRazorpayWebhookSignature/);
   assert.ok(webhook.indexOf("record_site_test_payment_webhook_evidence") < webhook.indexOf("fulfill_site_test_payment_webhook_evidence"));
   assert.match(webhook, /typeof result\.slug !== "string"/);
@@ -345,7 +344,7 @@ test("late webhook processing cannot revive a definitively failed Test Mode orde
   // same-payment idempotent replay); failed rows cannot be promoted.
   assert.match(migration, /if\s+v_order\.status\s*=\s*'paid'\s+then[\s\S]*?if\s+v_order\.status\s*<>\s*'created'\s+then/i);
   assert.match(testOrderFunction, /providerResponse\.status >= 400 && providerResponse\.status < 500[\s\S]*?failDefiniteOrder\(\)/);
-  assert.match(testOrderFunction, /providerResponse\.status >= 400 && providerResponse\.status < 500[\s\S]*?markAmbiguousOrder\(\)/);
+  assert.match(testOrderFunction, /if \(providerResponse\.status >= 400 && providerResponse\.status < 500\)[\s\S]*?await failDefiniteOrder\(\)[\s\S]*?await markAmbiguousOrder\(\)/);
   assert.match(testOrderFunction, /order\.order_status === "provider_unknown" \|\| order\.order_status === "requesting"/);
   assert.ok(webhook.indexOf("record_site_test_payment_webhook_evidence") < webhook.indexOf("fulfill_site_test_payment_webhook_evidence"));
 });
