@@ -108,7 +108,7 @@ test("deployment environment guard rejects Preview builds pointed at the preserv
 });
 
 test("deployment environment guard rejects missing explicit release flag values", () => {
-  const env = { ...process.env, ...withFlags(), VERCEL: "1", VERCEL_ENV: "preview" };
+  const env = baseEnvironment({ VERCEL: "1", VERCEL_ENV: "preview" });
   delete env.VITE_SITE_TRIAL_ACTIVATION_ENABLED;
   env.VITE_SUPABASE_URL = "https://vctyqqzedytovfsayqae.supabase.co";
   env.VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_test_value";
