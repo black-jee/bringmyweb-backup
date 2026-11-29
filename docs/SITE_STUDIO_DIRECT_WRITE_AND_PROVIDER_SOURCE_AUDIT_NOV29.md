@@ -176,6 +176,34 @@ The Testing001 migration ledger's latest entry remains `20261128205310 enable_si
 
 
 
+
+## Supabase advisor triage — Testing001, 29 Nov 2026
+
+Read-only Supabase security and performance advisors were run on Testing001.
+
+### Security findings
+
+- **17 RLS-enabled/no-policy INFO findings:** 14 private-schema tables (deletion jobs, webhook ledgers, rate-limit/budget tables, billing/order/notification state) and three public demo tables. A follow-up effective-privilege check found anon/authenticated have no SELECT/INSERT/UPDATE/DELETE on any of these tables. The private schema has USAGE for those roles, but the tables themselves are not directly granted. These are not direct-table exposure findings on the evidence checked; keep the private tables behind their intended privileged RPCs.
+- **3 anon-executable SECURITY DEFINER warnings:** `get_preview_published_site(text)`, `get_public_site_availability(text)`, and `site_project_has_public_entitlement(uuid)`. The reviewed bodies are read-only: preview returns only a published project/version whose project has preview entitlement; availability returns a small state string after the public-enforcement switch; entitlement returns a boolean after published-project and owner-binding checks. Their public EXECUTE appears intentional for public site rendering/availability. Retain empty search_path and keep their output minimal; do not broadly revoke public access without reviewing frontend behavior.
+- **19 authenticated-executable SECURITY DEFINER warnings:** these include owner-scoped `get_my_*` and checkout RPCs, owner/admin RPCs, and legacy organizer/platform review workflows. Initial body/ACL triage confirms the Site Studio owner/admin functions use authenticated identity plus owner/account checks; continue function-by-function auditing before treating the advisor category as cleared. SECURITY DEFINER alone is not proof of a vulnerability, but every exposed function needs a documented caller/authorization contract.
+- **Important clarification on AAL2:** `20261114204651_enforce_aal2_for_platform_owner_reviews` originally made `private.is_platform_owner_aal2()` require JWT `aal='aal2'`. But later applied migration `20261125192728_restore_password_only_owner_login` deliberately replaced it with `private.is_platform_owner()` and explicitly states that AAL2/MFA is not required under the chosen password-only owner model. The live function matches that later migration. This is not unexplained drift; it is an intentional security trade-off. The helper name is misleading and should not be described as AAL2 enforcement. Do not restore MFA silently; raise it as a separate product/security decision.
+- **1 Auth warning:** leaked-password protection is disabled. No Auth setting was changed. This should be reviewed as a separate account-security decision.
+
+### Performance findings
+
+- 12 unindexed foreign keys, including Site Studio trial claims, private reviews/support actor references, Test Mode order/webhook references, and finance/storage settings.
+- 32 unused indexes. Unused does not mean safe to drop; some are new/low-traffic or support integrity/rare maintenance paths. Do not drop without workload evidence and dependency review.
+- 4 multiple-permissive-policy warnings on SELECT for privacy snapshots, projects, publications, and versions. These are intentional owner/public read-policy combinations in the current design; inspect query plans before any consolidation.
+
+Remediation references:
+- RLS/no policy: https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy
+- Public SECURITY DEFINER: https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable
+- Authenticated SECURITY DEFINER: https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable
+- Leaked password protection: https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection
+- Unindexed foreign keys: https://supabase.com/docs/guides/database/database-linter?lint=0001_unindexed_foreign_keys
+- Unused indexes: https://supabase.com/docs/guides/database/database-linter?lint=0005_unused_index
+- Multiple permissive policies: https://supabase.com/docs/guides/database/database-linter?lint=0006_multiple_permissive_policies
+
 ## Exhaustive repository SQL source scan completed — 29 Nov 2026
 
 The recursive Git tree at the recorded branch revision contains 106 migration SQL files and 26 other SQL files (132 SQL files total). All 106 migration blobs and all 26 non-migration SQL files were scanned for the exact provider helper identifiers. The same two historical migration paths were also checked against the repository's `main` and `fix/pglite-test-dollar-quoting` branch trees.
@@ -212,7 +240,7 @@ The public RPC wrappers `create_site_draft`, `save_site_draft`, `save_site_priva
 
 ### Live consultation admin boundary
 
-Testing001 confirms authenticated has SELECT on `consultation_requests`, no table-wide UPDATE, and only column UPDATE on `status` and `confirmed_call_at`. The live UPDATE policy requires `private.is_platform_owner_aal2()` in both USING and WITH CHECK. The UI writes only those two columns. This is a narrow, AAL2-protected admin operation and is distinct from the customer-facing account-deletion guard gap on `site_form_submissions`.
+Testing001 confirms authenticated has SELECT on `consultation_requests`, no table-wide UPDATE, and only column UPDATE on `status` and `confirmed_call_at`. The live UPDATE policy requires `private.is_platform_owner_aal2()` in both USING and WITH CHECK. The UI writes only those two columns. The helper name is historical: applied migration `20261125192728_restore_password_only_owner_login` intentionally removed the JWT AAL2 check, retaining the trusted platform-owner role check. This is a narrow platform-owner-only operation, but it is not MFA/AAL2 protected. It is distinct from the customer-facing account-deletion guard gap on `site_form_submissions`.
 
 ### Provider helper lock-order defect, confirmed from live bodies
 
