@@ -272,3 +272,11 @@ test("publishing-plan recovery reloads open orders and fails closed when history
   assert.doesNotMatch(checkout, /setBlockedPlanOrder\\(null\\)/);
   assert.match(checkout, /void loadTestPaymentTransactions\\(\\);[\\s\\S]*?Razorpay Test Mode checkout could not be started/);
 });
+
+test("plan entry starts in an unknown/loading state and checkout refuses to start until history is checked", () => {
+  assert.match(workspace, /const \[testPaymentLoading, setTestPaymentLoading\] = useState\(true\)/);
+  assert.match(workspace, /if \(next === "publish-plans" \|\| next === "test-payments"\) setTestPaymentLoading\(true\)/);
+  assert.match(workspace, /setTestPaymentLoading\(true\);\s*setScreen\("publish-plans"\)/);
+  assert.match(workspace, /checkoutBusy \|\| testPaymentLoading \|\| Boolean\(testPaymentError\)/);
+  assert.match(workspace, /setTestPaymentLoading\(true\); setScreen\("publish-plans"\)/);
+});
