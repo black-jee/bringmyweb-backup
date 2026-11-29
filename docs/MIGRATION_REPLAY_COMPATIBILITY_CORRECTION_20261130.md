@@ -1,71 +1,47 @@
-# Migration replay compatibility correction — 2026-11-30
+# Migration replay diagnosis correction — 2026-11-30
 
-## Why this change exists
+## What the failed run actually proved
 
-A clean chronological Supabase replay stopped while compiling the function
-`private.claim_site_account_trial(uuid)`. The two earlier timestamped
-migrations declared a PL/pgSQL variable as
-`private.site_account_trial_claims%rowtype`, but the relation is introduced
-only by the later migration
-`20261129100000_site_studio_account_trial_claim.sql`.
+The failed clean-replay workflow run inspected during this investigation used
+commit `c23e5f5bd5f81090ec3613a24bce334780500873`. Its migration log applied
+`20261128180000_repair_verified_paid_test_order_publication.sql` and then
+attempted `20261128192208_site_studio_publish_activation_release_gate.sql`.
+It did not apply `20261128190550_site_studio_account_trial_claim.sql`.
 
-PostgreSQL resolves a `%ROWTYPE` relation reference when compiling the
-function declaration. Consequently, the earlier migrations could not be
-replayed from an empty database in timestamp order.
+The current branch contains `20261128190550_site_studio_account_trial_claim.sql`.
+This filename was restored to the exact Testing001 ledger version after a
+read-only comparison showed that the SQL body matched the applied migration.
+It creates `private.site_account_trial_claims` before the two later release
+gate migrations. The old failed run predates that filename correction, so it
+does not establish a current-branch `%ROWTYPE` dependency-order failure.
 
-## Exact historical timestamp restored
+## Reverted unnecessary experiment
 
-A read-only Testing001 ledger comparison then identified that the table-creation migration's repository filename timestamp was also wrong:
-
-- Repository filename before correction: `20261129100000_site_studio_account_trial_claim.sql`.
-- Testing001 applied ledger version: `20261128190550_site_studio_account_trial_claim`.
-- The full SQL statement body stored in Testing001 was compared with the repository file and matched exactly (12,752 characters).
-- The file was renamed to `20261128190550_site_studio_account_trial_claim.sql`; its SQL body was not edited.
-
-This restores the evidenced historical order: the trial-claim table is created before the 28 19:22 release-gate migration. It also reduces divergence between the repository filename version and the applied Testing001 version for this migration.
-
-The prior manual run on commit `c23e5f5bd5f81090ec3613a24bce334780500873` failed because that older commit still declared `v_claim private.site_account_trial_claims%rowtype` in the earlier release-gate function. The current branch declares `v_claim record` in both affected functions. That correction remains in place as a replay-compatibility safeguard.
-
-## Source correction
-
-In both earlier migrations:
+During investigation, two earlier migrations were temporarily changed from
+`v_claim private.site_account_trial_claims%rowtype` to `v_claim record`.
+Once the older workflow SHA and the current timestamped migration inventory
+were compared, that change was no longer justified. Both migrations have
+been restored byte-for-byte to their pre-experiment source versions:
 
 - `20261128192208_site_studio_publish_activation_release_gate.sql`
 - `20261128192904_site_studio_private_asset_release_gate.sql`
 
-the local PL/pgSQL variable `v_claim` is now declared as `record` rather
-than the not-yet-created table's `%ROWTYPE`. The function still selects
-the row from `private.site_account_trial_claims` and uses the same fields,
-locking clauses, checks, return values, and error behavior. PL/pgSQL record
-fields are populated by the existing `SELECT ... INTO` statements when the
-function executes, after the later migration has created the table.
+No historical SQL behavior change remains from that experiment.
 
-No table definition, constraint, RLS policy, grant, function signature,
-authorization condition, or entitlement behavior was intentionally changed.
+## Next required validation
 
-## Migration-history and deployment warning
+Run the manual validation workflow against the current branch head and
+confirm the log applies `20261128190550_site_studio_account_trial_claim.sql`
+before `20261128192208`. Then inspect any subsequent failure from that
+actual run; do not infer it from the older run.
 
-This is an explicitly approved source-history compatibility correction.
-The two SQL file bodies no longer byte-match any environment's already
-applied historical migration bodies. Do not attempt to re-apply either
-migration to Testing001 or Production, and do not repair a live migration
-ledger by deleting or rewriting rows. Existing databases keep their already
-applied schema and function definitions. The correction is for reproducible
-clean-database replay and future source maintenance.
-
-Before any Testing001 change, separately verify the current schema, applied
-migration ledger, and resulting function definitions. Production remains
-out of scope and untouched.
-
-## Validation status at time of writing
-
-- Static source inspection: the two premature `%ROWTYPE` declarations were
-  the dependency-order defect identified in the failed clean replay.
-- Clean chronological PostgreSQL replay: **not yet rerun** after this change.
-- ACL/RLS, Storage API, concurrency, payment, and account-deletion suites:
-  **not yet rerun** against the corrected branch.
-- Testing001 migrations and Edge Function deployments: **not performed**.
-- Production changes: **none**.
-
-The branch remains a draft PR; no merge or website deployment is authorized
-by this correction.
+- Current migration inventory observed: 113 SQL files.
+- The previously failed run used an older SHA and predates the migration
+  filename correction.
+- Current-head clean PostgreSQL replay: not yet run.
+- ACL/RLS, Storage API, concurrency, payment, account-deletion and full build
+  gates: not yet verified on the current branch head.
+- Testing001 and Production: unchanged by this investigation.
+- Edge Functions: not deployed.
+- Website: not deployed.
+- PR #2 remains draft, open and unmerged.
