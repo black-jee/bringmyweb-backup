@@ -277,25 +277,29 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
       canonicalFinalizerMigration.indexOf("create or replace function public.expire_site_publication_entitlements"),
       canonicalFinalizerMigration.indexOf("revoke all on function public.expire_site_publication_entitlements"),
     );
-    const expiryAdvisoryAt = expiryFunction.indexOf("pg_try_advisory_xact_lock");
+    const expiryUserLockAt = expiryFunction.indexOf("hashtextextended(v_candidate.owner_user_id::text, 0)");
+    const expiryProjectLockAt = expiryFunction.indexOf("hashtextextended('site-test-payment:' || v_candidate.project_id::text, 0)");
     const expiryPublicationLockAt = expiryFunction.indexOf("from public.site_publications publication");
     const expiryBillingLockAt = expiryFunction.indexOf("from public.site_billing_accounts billing");
-    const expiryProjectLockAt = expiryFunction.indexOf("from public.site_projects project");
-    assert.ok(expiryAdvisoryAt >= 0 && expiryAdvisoryAt < expiryPublicationLockAt);
-    assert.ok(expiryPublicationLockAt < expiryBillingLockAt && expiryBillingLockAt < expiryProjectLockAt);
+    const expiryProjectRowLockAt = expiryFunction.indexOf("from public.site_projects project");
+    assert.ok(expiryUserLockAt >= 0 && expiryUserLockAt < expiryProjectLockAt);
+    assert.ok(expiryProjectLockAt < expiryPublicationLockAt);
+    assert.ok(expiryPublicationLockAt < expiryBillingLockAt && expiryBillingLockAt < expiryProjectRowLockAt);
     assert.ok(!/for update skip locked/i.test(expiryFunction));
 
     const finalizerFunction = canonicalFinalizerMigration.slice(
       canonicalFinalizerMigration.indexOf("create or replace function public.complete_site_test_payment_order"),
     );
-    const finalizerAdvisoryAt = finalizerFunction.indexOf("pg_advisory_xact_lock");
+    const finalizerUserLockAt = finalizerFunction.indexOf("hashtextextended(v_lock_owner_id::text, 0)");
+    const finalizerProjectLockAt = finalizerFunction.indexOf("hashtextextended('site-test-payment:' || v_lock_project_id::text, 0)");
     const finalizerOrderLockAt = finalizerFunction.indexOf("for update");
     const publicationLockAt = finalizerFunction.indexOf("from public.site_publications pub");
     const billingLockAt = finalizerFunction.indexOf("from public.site_billing_accounts b");
     const projectLockAt = finalizerFunction.indexOf("from public.site_projects p");
     const publicationRefreshAt = finalizerFunction.indexOf("select pub.* into v_publication", publicationLockAt + 1);
     const billingRefreshAt = finalizerFunction.indexOf("select b.* into v_billing", billingLockAt + 1);
-    assert.ok(finalizerAdvisoryAt >= 0 && finalizerAdvisoryAt < finalizerOrderLockAt);
+    assert.ok(finalizerUserLockAt >= 0 && finalizerUserLockAt < finalizerProjectLockAt);
+    assert.ok(finalizerProjectLockAt < finalizerOrderLockAt);
     assert.ok(finalizerOrderLockAt < publicationLockAt);
     assert.ok(publicationLockAt < billingLockAt && billingLockAt < projectLockAt);
     assert.ok(projectLockAt < publicationRefreshAt && publicationRefreshAt < billingRefreshAt);
