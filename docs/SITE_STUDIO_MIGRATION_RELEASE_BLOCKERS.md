@@ -465,3 +465,18 @@ high-value cases include active-paid retry artifact mismatches (each immutable
 field independently), publication/version owner and project mismatches,
 malformed trial timestamps and cancellation metadata, invalid provider payment
 reference, and SQL/runtime execution against the complete disposable schema.
+
+
+### 24. Publication identity and malformed-trial regression coverage
+
+Added further source-level PGlite cases:
+- Reject a publication row whose owner differs from the payment order/project owner.
+- Reject a publication whose version belongs to a different project and owner.
+- Reject an expired paused-trial row whose first-publication timestamp is
+  missing or whose trial duration is not exactly 24 hours.
+- Corrected the active-paid amount-mismatch assertion to expect the explicit
+  paid-order reconciliation error emitted by the canonical finalizer.
+
+These cases exercise the actual canonical function once the isolated suite is
+authorized and run. They have not been executed; no CI workflow or live
+database operation was performed.
