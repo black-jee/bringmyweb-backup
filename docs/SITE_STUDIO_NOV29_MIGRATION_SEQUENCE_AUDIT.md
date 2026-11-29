@@ -91,3 +91,6 @@ The Edge handler's actual object limit is 3 MiB, while its reservation maximum i
 At the time of this audit, PR #2 is open, draft, and unmerged. GitHub reports `mergeable=true` on the latest metadata read; this only reports GitHub's current mergeability calculation and is not approval to merge or evidence that tests passed.
 
 No migration was applied. No SQL was executed against Testing001 in this pass beyond reading migration history. No CI workflow was run. No payment, account, Auth, Storage, cron, deployment, or merge action was performed.
+
+A follow-up read-only GitHub API check found the latest head commit has one commit status: `Vercel = failure`, with description `Deployment rate limited — retry in 24 hours.` The commit has zero GitHub Check Runs. The PR API currently reports `mergeable=true` but `mergeable_state=unstable`; an earlier metadata read briefly returned `mergeable=false`, so mergeability is not stable evidence of readiness. No CI or deployment was triggered by this audit.
+
