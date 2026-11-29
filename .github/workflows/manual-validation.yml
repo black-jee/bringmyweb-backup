@@ -12,9 +12,9 @@ concurrency:
 
 jobs:
   validate:
-    name: Repository validation and production build
+    name: Clean PostgreSQL replay, security tests and production build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     permissions:
       contents: read
     steps:
@@ -36,64 +36,13 @@ jobs:
         run: npm ci --no-audit --no-fund
         timeout-minutes: 15
 
-      # npm run build invokes the repository's prebuild checks exactly once,
-      # then Vite build and postbuild. This does not replay every historical
-      # migration in a clean PostgreSQL instance or prove multi-session races.
-      - name: Run declared validation gates and production build
-        id: build
-        run: npm run build
-        timeout-minutes: 35
-
-      - name: Write validation ledger
-        if: always()
-        env:
-          CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
-          NODE_OUTCOME: ${{ steps.node.outcome }}
-          INSTALL_OUTCOME: ${{ steps.install.outcome }}
-          BUILD_OUTCOME: ${{ steps.build.outcome }}
-        run: |
-          {
-            echo "## Manual validation ledger"
-            echo
-            echo "| Gate | Result |"
-            echo "|---|---|"
-            echo "| Checkout | ${CHECKOUT_OUTCOME:-not reached} |"
-            echo "| Node.js setup | ${NODE_OUTCOME:-not reached} |"
-            echo "| Locked dependency installation (npm ci) | ${INSTALL_OUTCOME:-not reached} |"
-            echo "| Declared prebuild checks + Vite build + postbuild | ${BUILD_OUTCOME:-not reached} |"
-            echo
-            echo "The repository build job does not apply migrations, deploy Edge Functions, or deploy the website. The separate PostgreSQL job uses only a disposable local Supabase stack."
-            echo "A successful build is not evidence of a full chronological migration replay or multi-session PostgreSQL concurrency validation."
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  postgres-integration:
-    name: Clean PostgreSQL replay, ACL/Storage and concurrency
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-    steps:
-      - name: Check out source
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        timeout-minutes: 5
-
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: 24
-          cache: npm
-        timeout-minutes: 5
-
-      - name: Install locked dependencies
-        run: npm ci --no-audit --no-fund
-        timeout-minutes: 15
-
       - name: Check migration inventory
         id: inventory
         run: node scripts/check-migration-inventory.mjs
         timeout-minutes: 2
 
       - name: Install PostgreSQL client
+        id: postgres_client
         run: |
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
@@ -114,6 +63,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: node scripts/verify-migration-ledger.mjs
+        timeout-minutes: 2
 
       - name: Run database ACL, RLS, Storage and recovery pgTAP suites
         id: pgtap
@@ -126,7 +76,7 @@ jobs:
         timeout-minutes: 10
 
       - name: Run real multi-session PostgreSQL race tests
-        id: concurrency
+        id: concurrency_test
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: bash scripts/test-postgres-concurrency.sh
@@ -136,33 +86,49 @@ jobs:
         id: stop
         if: always()
         run: npx --yes supabase@3.4.0 stop --no-backup
+        timeout-minutes: 5
 
-      - name: Write PostgreSQL validation ledger
+      - name: Run all declared runtime checks and production build
+        id: build
+        run: npm run build
+        timeout-minutes: 35
+
+      - name: Write complete validation ledger
         if: always()
         env:
+          CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+          NODE_OUTCOME: ${{ steps.node.outcome }}
+          INSTALL_OUTCOME: ${{ steps.install.outcome }}
           INVENTORY_OUTCOME: ${{ steps.inventory.outcome }}
+          POSTGRES_CLIENT_OUTCOME: ${{ steps.postgres_client.outcome }}
           START_OUTCOME: ${{ steps.start.outcome }}
           REPLAY_OUTCOME: ${{ steps.replay.outcome }}
           LEDGER_OUTCOME: ${{ steps.ledger.outcome }}
           PGTAP_OUTCOME: ${{ steps.pgtap.outcome }}
           STORAGE_API_OUTCOME: ${{ steps.storage_api.outcome }}
-          CONCURRENCY_OUTCOME: ${{ steps.concurrency.outcome }}
+          CONCURRENCY_OUTCOME: ${{ steps.concurrency_test.outcome }}
           STOP_OUTCOME: ${{ steps.stop.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
         run: |
           {
-            echo "## Disposable PostgreSQL validation ledger"
+            echo "## Manual validation ledger"
             echo
             echo "| Gate | Result |"
             echo "|---|---|"
-            echo "| Migration filename/version inventory | ${INVENTORY_OUTCOME:-not reached} |"
+            echo "| Checkout | ${CHECKOUT_OUTCOME:-not reached} |"
+            echo "| Node.js setup | ${NODE_OUTCOME:-not reached} |"
+            echo "| Locked dependency installation | ${INSTALL_OUTCOME:-not reached} |"
+            echo "| 113-file unique migration inventory | ${INVENTORY_OUTCOME:-not reached} |"
+            echo "| PostgreSQL client setup | ${POSTGRES_CLIENT_OUTCOME:-not reached} |"
             echo "| Disposable local Supabase startup | ${START_OUTCOME:-not reached} |"
-            echo "| Clean chronological replay of all repository migrations | ${REPLAY_OUTCOME:-not reached} |"
-            echo "| Applied migration count and unique version parity | ${LEDGER_OUTCOME:-not reached} |"
-            echo "| pgTAP ACL/RLS/Storage/deletion recovery suites | ${PGTAP_OUTCOME:-not reached} |"
-            echo "| Actual Storage API authorization and deletion recovery | ${STORAGE_API_OUTCOME:-not reached} |"
-            echo "| Real multi-session PostgreSQL concurrency races | ${CONCURRENCY_OUTCOME:-not reached} |"
+            echo "| Clean chronological migration replay | ${REPLAY_OUTCOME:-not reached} |"
+            echo "| Exact applied migration ledger parity | ${LEDGER_OUTCOME:-not reached} |"
+            echo "| pgTAP ACL/RLS/Storage/deletion recovery | ${PGTAP_OUTCOME:-not reached} |"
+            echo "| Actual Storage API and account-deletion recovery | ${STORAGE_API_OUTCOME:-not reached} |"
+            echo "| Real multi-session PostgreSQL races | ${CONCURRENCY_OUTCOME:-not reached} |"
             echo "| Disposable stack shutdown | ${STOP_OUTCOME:-not reached} |"
+            echo "| Runtime checks and production build | ${BUILD_OUTCOME:-not reached} |"
             echo
-            echo "All database operations in this job target the ephemeral local Supabase stack. No remote Supabase project is configured or modified."
+            echo "Only the disposable local Supabase stack is migrated or tested. This workflow contains no remote migration, Edge Function deployment, website deployment or production command."
           } >> "$GITHUB_STEP_SUMMARY"
         timeout-minutes: 5
