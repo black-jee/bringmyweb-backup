@@ -3,6 +3,8 @@ begin;
 -- These references are historical evidence, not live ownership relationships.
 -- Preserve the original UUIDs and all provider/contract data after account or
 -- project deletion; do not cascade-delete captured payment or trial history.
+-- site_test_payment_webhook_events.order_id intentionally retains its RESTRICT
+-- reference to site_test_payment_orders, preserving signed webhook evidence.
 alter table private.site_account_trial_claims
   drop constraint site_account_trial_claims_owner_user_id_fkey,
   drop constraint site_account_trial_claims_claimed_project_id_fkey;
