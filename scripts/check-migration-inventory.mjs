@@ -1,5 +1,4 @@
 import { readdir } from "node:fs/promises";
-import { join } from "node:path";
 
 const directory = "supabase/migrations";
 const entries = (await readdir(directory))
