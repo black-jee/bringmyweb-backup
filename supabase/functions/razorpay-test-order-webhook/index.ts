@@ -70,6 +70,7 @@ Deno.serve(async (req: Request) => {
     p_currency: event.currency,
     p_event_created_at: event.eventCreatedAt,
     p_payload_sha256: payloadSha256,
+    p_verification_source: "webhook",
   };
 
   // First commit provider evidence independently. This RPC intentionally
