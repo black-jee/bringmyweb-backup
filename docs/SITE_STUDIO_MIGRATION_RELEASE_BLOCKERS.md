@@ -88,12 +88,28 @@ A line-level source comparison of the three definitions of each publishing RPC c
 
 The function bodies also differ in line count and implementation, so it is unsafe to deduplicate them by simply deleting one file or keeping the latest body without reviewing the full semantic changes. The final private-bucket gate must be preserved, but it must not become callable before its dependencies and release flags are deliberately enabled. Treat these three final RPC definitions as a single reviewed release unit and test owner authorization, trial idempotency, payment-order idempotency, captured-payment repair, and publication finalization against the final body.
 
+
+### 9. Repository-wide migration inventory and available local test path
+
+A complete recursive tree inventory at this branch head found 104 SQL migration files. Four version prefixes are duplicated, all in the Nov 29 pending batch:
+
+- `20261129130000` — 2 files
+- `20261129140000` — 2 files
+- `20261129150000` — 3 files
+- `20261129160000` — 2 files
+
+No other duplicate version prefixes were found in the 104-file inventory. This confirms the collision set is finite, but does not make the pending batch safe: each file still needs a unique version and dependency-resolved ordering.
+
+The repository already documents a safe disposable local Supabase path in `docs/LOCAL-SUPABASE-PAYMENT-VALIDATION.md`: Docker-backed `npx supabase start`, `npx supabase db reset`, then the focused npm payment validation suite. The package scripts also include PGlite SQL tests for billing, entitlements and public asset budgets. However, that documented workflow explicitly says this ChatGPT session has no checked-out repository, Docker daemon, local Supabase CLI or PostgreSQL runtime. No local replay or PGlite test has been executed in this session. The manual GitHub Actions workflow remains unrun pending explicit approval.
+
+Do not claim the candidate migration sequence passes until a real disposable database replay and the relevant PGlite/SQL tests have produced recorded successful output.
+
 ## Safe remediation sequence
 
 1. Freeze migration execution and release-flag changes.
 2. Produce a unique, ordered migration inventory and reconcile live schema drift.
 3. Consolidate duplicate timestamp files into one canonical migration per version.
-4. Consolidate budget SQL to the 3 MiB contract, then test SQL and Edge integration together.
+4. Consolidate budget SQL to accept the 5 MiB reservation while retaining the 3 MiB object-size and bucket limits, then test SQL and Edge integration together.
 5. Order private bucket creation and readiness function definitions before any dependent release gate.
 6. Keep enablement as a final, separately approved operation; verify published-site availability and private asset delivery first.
 7. Test the entire sequence on disposable PostgreSQL and inspect actual test output before requesting a Testing001 migration approval.
