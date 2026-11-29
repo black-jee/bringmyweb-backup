@@ -197,20 +197,52 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  const { data: finalRows, error: finalError } = await admin.rpc(
-    "complete_site_publishing_order",
+  const reconciliationEventId = `r_${payment.paymentId}`;
+  const paymentEvidenceHash = await sha256Hex(
+    new TextEncoder().encode(JSON.stringify(payment.providerPayment)),
+  );
+  const { data: evidenceRows, error: evidenceError } = await admin.rpc(
+    "record_site_publishing_payment_evidence",
     {
+      p_event_id: reconciliationEventId,
       p_provider_order_id: payment.orderId,
       p_provider_payment_id: payment.paymentId,
       p_amount_minor: payment.amountPaise,
       p_currency: payment.currency,
+      p_event_created_at: new Date(payment.createdAt * 1000).toISOString(),
+      p_payload_sha256: paymentEvidenceHash,
+      p_verification_source: "reconciliation_api",
     },
+  );
+  const evidence = Array.isArray(evidenceRows) ? evidenceRows[0] : evidenceRows;
+  if (evidenceError || !evidence || evidence.recorded !== true) {
+    console.error("publishing_order_reconciliation_evidence_failed", {
+      code: typeof evidenceError?.code === "string" ? evidenceError.code.slice(0, 16) : "unknown",
+    });
+    return json(503, { error: "provider_payment_evidence_unavailable" });
+  }
+
+  const { data: finalRows, error: finalError } = await admin.rpc(
+    "fulfill_site_publishing_payment_evidence",
+    { p_event_id: reconciliationEventId },
   );
   const final = Array.isArray(finalRows) ? finalRows[0] : finalRows;
   if (finalError || !final || typeof final.applied !== "boolean") {
-    console.error("publishing_order_reconciliation_finalize_failed", {
+    console.error("publishing_order_reconciliation_fulfillment_pending", {
       code: typeof finalError?.code === "string" ? finalError.code.slice(0, 16) : "unknown",
     });
-    return json(503, { error: "reconciliation_finalize_unavailable" });
+    return json(202, {
+      ok: true,
+      reconciled: true,
+      payment: "captured_publication_pending",
+      evidenceRecorded: true,
+      published: false,
+      retryable: true,
+    });
   }
-  return json(200, { ok: true, reconciled: true, payment: "verified", duplicate: !final.applied });});
+  return json(200, {
+    ok: true,
+    reconciled: true,
+    payment: "verified",
+    duplicate: !final.applied,
+  });});
