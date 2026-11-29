@@ -687,7 +687,17 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         p_project_id: activeDraft.projectId,
       });
       if (requestError) throw requestError;
-      setTestPaymentTransactions(Array.isArray(data) ? data : []);
+      const history = Array.isArray(data) ? data : [];
+      setTestPaymentTransactions(history);
+      const openOrder = history.find((item) =>
+        ["pending", "requesting", "provider_unknown", "created"].includes(item.order_status)
+      );
+      if (openOrder) {
+        const existingPlan = PUBLISHING_PLANS.find((entry) => entry.id === openOrder.plan_id);
+        setBlockedPlanOrder({ ...openOrder, plan: existingPlan || null });
+      } else {
+        setBlockedPlanOrder(null);
+      }
     } catch (reason) {
       setTestPaymentError(reason?.message || "Test Mode transaction details are unavailable. The payment service may not yet be enabled in Preview.");
     } finally {
@@ -1229,6 +1239,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             setError("");
             setNotice("Checkout closed. No new plan was activated. Your existing website access is unchanged.");
             setScreen("publish-plans");
+            // Refresh the owner's existing order so it can be resumed immediately.
+            void loadTestPaymentTransactions();
           },
         },
         handler: async (payment) => {
@@ -1294,6 +1306,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         setError(event?.error?.description || "Razorpay reported that this Test Mode payment did not complete. Your existing website access is unchanged.");
         setNotice("");
         setScreen("publish-plans");
+        // A provider failure callback is not proof the order is closed; show its current server status.
+        void loadTestPaymentTransactions();
       });
       checkout.open();
     } catch (reason) {
