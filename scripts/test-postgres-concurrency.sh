@@ -134,6 +134,11 @@ SQL
 finished_ns="$(date +%s%N)"
 wait "$write_pid"
 write_pid=""
+if ! grep -qx 't' "$work_dir/write-holder.log"; then
+  echo "The authenticated write guard did not report an active account before deletion." >&2
+  cat "$work_dir/write-holder.log" >&2
+  exit 1
+fi
 
 elapsed_ms=$(( (finished_ns - started_ns) / 1000000 ))
 if (( elapsed_ms < 1500 )); then
