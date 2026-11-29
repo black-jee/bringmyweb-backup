@@ -1,6 +1,7 @@
 export const MAX_SITE_PUBLIC_ASSET_BYTES = 3 * 1024 * 1024;
-// Must match the private Storage bucket limit and the SQL byte-reservation RPC ceiling.
-export const MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES = MAX_SITE_PUBLIC_ASSET_BYTES;
+// Reserve the legacy bucket's full 5 MiB ceiling conservatively; served objects remain capped at 3 MiB.
+// The SQL budget RPC must accept this reservation even though the private bucket is limited to 3 MiB.
+export const MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES = 5 * 1024 * 1024;
 
 export type BudgetReservationStatus = "reserved" | "limited" | "unavailable";
 
