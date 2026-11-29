@@ -276,3 +276,22 @@ history.
 repository-only concern. Do not apply any Nov 29 migration or enable any
 release flag until the canonical finalizer and lifecycle regression are
 complete and reviewed. No database state was changed by these queries.
+
+
+### 17. Read-only schema and provider-verification contract confirmed for the canonical finalizer
+
+A read-only Testing001 information_schema.columns query confirmed the exact live table fields needed by the finalizer:
+
+- private.site_test_payment_orders has immutable order identity and pricing fields (id, project_id, owner_user_id, plan_id, amount_minor, currency, duration_days), provider references/status (provider_order_id, provider_payment_id, status, verification_status), and timestamps including checkout_verified_at, webhook_received_at, webhook_processed_at, paid_at.
+- public.site_billing_accounts includes all trial-only and paid-entitlement markers: billing_status, first_published_at, trial_ends_at, billing_plan_id, amount_minor, currency, pricing_version, razorpay_order_id, razorpay_payment_id, razorpay_subscription_id, razorpay_plan_id, razorpay_subscription_status, billing_period_start, billing_period_end, grace_ends_at, last_payment_at, cancellation_requested_at, cancelled_at.
+- public.site_publications is keyed by project_id and retains version_id, owner_user_id, is_published, published_at; public.site_versions carries id, project_id, owner_user_id, version_number, document.
+
+The Testing001 query was read-only; it did not alter schema, rows, or migration history.
+
+The Edge verification contract was also inspected in the repository. verify-site-test-payment checks the supplied payment ID against Razorpay's fetched payment and requires exact provider order ID, amount, INR currency, status=captured and captured=true before invoking the service-role-only finalizer. reconcile-site-test-payment-order independently locates the exact receipt/order, requires a unique captured payment, validates amount/currency/order linkage, and only then invokes the same finalizer. The finalizer must retain these independent provider checks as a prerequisite; a SQL caller-supplied ID is not itself proof of capture.
+
+Timestamp consequence: the checkout verifier does not populate checkout_verified_at before calling the finalizer in the inspected Edge source. The finalizer therefore must persist one canonical paid_at at the first successful verified finalization, using the best already-persisted provider/webhook evidence available and a single transaction timestamp only as the final fallback. On every replay, it must use the already-persisted paid_at and verify the entitlement period against that value. Do not use a new statement timestamp to extend the period.
+
+Canonical implementation gate: do not copy the old dynamic text-rewrite migrations. Replace the complete function body once, retaining the current input validation, row locks, readiness gate, Test Mode lane gate, draft/release validation for new purchases, service-role-only execution, and already-paid exact-reference repair. Add explicit branches for (a) new paid-only purchase, (b) valid still-published 24-hour trial conversion, (c) exact expired paused-trial publication restoration, and (d) idempotent already-applied replay. Any malformed billing references, ambiguous/missing/mismatched publication or version, owner mismatch, or invalid period must raise and leave all rows unchanged.
+
+Outstanding work: the canonical function migration and its dedicated PGlite lifecycle test have not yet been authored or executed. This section records the verified table/Edge contract only; it is not approval to apply SQL or operate payments.
