@@ -742,7 +742,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   }, [loadTestPaymentTransactions, loadSites, reconcilingTransactionId]);
 
   useEffect(() => {
-    if (screen === "test-payments") void loadTestPaymentTransactions();
+    // Rehydrate any open/paid order whenever the owner returns to plan selection.
+    // A browser reload must not hide an order that still blocks a new intent.
+    if (screen === "publish-plans" || screen === "test-payments") {
+      void loadTestPaymentTransactions();
+    }
   }, [screen, loadTestPaymentTransactions]);
 
   const loadSiteThumbnail = useCallback(async (site) => {
@@ -1178,7 +1182,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     setCheckoutBusy(true);
     setError("");
     setNotice("");
-    setBlockedPlanOrder(null);
+    // Keep any known existing-order recovery state visible while this request
+    // runs; a retry/resume must not erase the only route back to that order.
     try {
       const clientRequestId = crypto.randomUUID();
       const { data: order, error: orderError } = await supabase.functions.invoke("create-site-test-payment-order", {
@@ -1320,6 +1325,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     } catch (reason) {
       setCheckoutBusy(false);
       setError(reason.message || "Razorpay Test Mode checkout could not be started.");
+      // The Edge Function may have created a provider order even if the
+      // browser lost its response or failed to load the Checkout SDK. Refresh
+      // owner-scoped history so the customer can resume/reconcile that order.
+      void loadTestPaymentTransactions();
     }
   };
 
@@ -1428,7 +1437,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           <p>{plan.durationDays} days of publishing access.</p>
           {plan.savingsRupees > 0 ? <span className="studio-billing-plan__saving">Save ₹{plan.savingsRupees} vs monthly</span> : <span className="studio-billing-plan__detail">Flexible short-term option</span>}
           <span className="studio-billing-plan__detail">No automatic renewal</span>
-          <button className="studio-secondary" type="button" onClick={() => void startPaidCheckout(plan)} disabled={checkoutBusy || !SITE_TEST_PAYMENT_LANE_ENABLED}>{checkoutBusy ? "Preparing secure Test Mode checkout…" : SITE_TEST_PAYMENT_LANE_ENABLED ? "Pay securely in Test Mode" : "Test Mode setup not enabled yet"}</button>
+          <button className="studio-secondary" type="button" onClick={() => void startPaidCheckout(plan)} disabled={checkoutBusy || testPaymentLoading || Boolean(testPaymentError) || Boolean(blockedPlanOrder) || !SITE_TEST_PAYMENT_LANE_ENABLED}>{checkoutBusy ? "Preparing secure Test Mode checkout…" : testPaymentLoading ? "Checking existing orders…" : blockedPlanOrder ? "Resolve existing order first" : testPaymentError ? "Order status unavailable — retry check" : SITE_TEST_PAYMENT_LANE_ENABLED ? "Pay securely in Test Mode" : "Test Mode setup not enabled yet"}</button>
         </article>)}
       </div>
       {error && <div className="studio-alert" role="alert">{error}</div>}
