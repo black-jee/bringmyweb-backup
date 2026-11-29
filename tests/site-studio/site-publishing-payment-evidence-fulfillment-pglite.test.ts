@@ -139,9 +139,27 @@ Deno.test("publishing payment evidence commits independently from deletion-block
         `select * from public.record_site_publishing_payment_evidence(
           $1,$2,$3,$4,$5,$6::timestamptz,$7,$8
         )`,
-        ["evt_active", "order_active", "pay_collision", 30000, "INR", eventArgs[5], "b".repeat(64), "webhook"],
+        ["evt_active", "order_active", "pay_active", 30000, "INR", eventArgs[5], "b".repeat(64), "webhook"],
       ),
       /publishing_payment_event_id_collision/,
+    );
+
+    const checkoutEvidence = await db.query(
+      `select * from public.record_site_publishing_payment_evidence(
+        $1,$2,$3,$4,$5,$6::timestamptz,$7,$8
+      )`,
+      ["checkout_pay_active", "order_active", "pay_active", 30000, "INR", eventArgs[5], "d".repeat(64), "checkout_api"],
+    );
+    assert.equal(checkoutEvidence.rows[0].recorded, true, "checkout and webhook may independently confirm the same payment/order");
+
+    await assert.rejects(
+      () => db.query(
+        `select * from public.record_site_publishing_payment_evidence(
+          $1,$2,$3,$4,$5,$6::timestamptz,$7,$8
+        )`,
+        ["evt_cross_order", "order_deleted", "pay_active", 30000, "INR", eventArgs[5], "e".repeat(64), "reconciliation_api"],
+      ),
+      /publishing_payment_id_order_collision/,
     );
 
     // Provider capture evidence remains recordable even after Auth deletion,
