@@ -214,6 +214,9 @@ That test does **not** currently construct the real trial lifecycle: its initial
 
 This test should be added before composing the production migration so the desired semantics are executable first. Until then, the current PGlite payment test is useful coverage for draft-to-paid publication and order idempotency, but it is not evidence that expired-trial recovery works.
 
+
+**Progress update (source committed; execution still pending):** added `tests/site-studio/expired-trial-publication-lifecycle-pglite.test.ts`. It loads the actual `expire_site_publication_entitlements` function body from the lifecycle migration, runs it against isolated PGlite table fixtures, and asserts that expiry pauses billing, drafts the project, unpublishes the existing publication, and preserves the original publication/version identity, version number, document, and `published_at` across an idempotent second expiry call. The test is included in `test:billing-sql-runtime`. This is deliberately only the expiry half of the lifecycle: it does **not** yet call the payment finalizer or prove restoration after payment. The new test has not been executed; no CI workflow was triggered.
+
 ## Safe remediation sequence
 
 1. Freeze migration execution and release-flag changes.
