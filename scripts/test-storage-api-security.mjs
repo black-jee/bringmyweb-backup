@@ -10,7 +10,7 @@ function parseEnv(output) {
   return values;
 }
 
-const local = parseEnv(execFileSync("npx", ["--yes", "supabase@3.4.0", "status", "--output", "env"], { encoding: "utf8" }));
+const local = parseEnv(execFileSync("npx", ["--yes", "supabase@3.4.0", "status", "-o", "env"], { encoding: "utf8" }));
 const apiUrl = process.env.API_URL || local.API_URL;
 const anonKey = process.env.ANON_KEY || local.ANON_KEY;
 const serviceKey = process.env.SERVICE_ROLE_KEY || local.SERVICE_ROLE_KEY;
