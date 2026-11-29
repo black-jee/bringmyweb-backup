@@ -895,3 +895,84 @@ deployed `billing-subscription-preflight` source clarifies the
 No agreement was recorded and no billing, account, payment, or database state
 was changed. No Edge Function was deployed, no SQL was applied, no CI or
 runtime test was run, and no checkout or payment was initiated.
+
+
+### 38. Live editor lock order and privileged table-write inventory (Testing001 read-only)
+
+A fresh read-only query of Testing001 `pg_proc` definitions and
+`information_schema.role_table_grants` identifies the exact live SQL writer
+set for `site_projects` and `site_publications`. This section describes the
+currently installed database, not the pending migration source.
+
+**Live SQL writer inventory**
+- `private.create_site_draft_internal`: inserts a project and draft.
+- `private.save_site_draft_internal`: updates the owned draft, then updates
+  the project's `updated_at`.
+- `private.publish_site_version_internal`: locks the owned draft row,
+  inserts a version, inserts/upserts the publication, then updates the project.
+  The publication AFTER trigger can lock the billing row before the project
+  update occurs.
+- `private.unpublish_site_internal`: updates the publication first, then the
+  project. It does not explicitly lock the billing row.
+- `public.complete_site_test_payment_order`: inserts/updates projects and
+  publications as part of the canonical test-payment finalization path.
+- `public.expire_site_publication_entitlements`: updates publications and
+  projects as part of expiry processing.
+- The query found no other installed SQL functions with direct INSERT/UPDATE/
+  DELETE statements against these two tables. This is a text-based function
+  inventory, not a proof about dynamic SQL, external clients, or non-SQL
+  writers.
+
+**The installed editor functions are not yet on the documented shared project lock**
+- The live create/save/publish/unpublish internal functions call
+  `private.is_active_account_for_write()`, which participates in the
+  per-user account-deletion barrier.
+- The live publish path locks the draft row, but it does not acquire the
+  project advisory lock before publication DML. The AFTER publication trigger
+  locks billing, then the function updates the project row.
+- The live unpublish path likewise updates publication before project and
+  does not acquire the project advisory lock.
+- Save updates the draft and then the project timestamp without the project
+  advisory lock. This means the section 31 shared project-lock protocol must
+  not be described as installed merely because a pending migration defines
+  it. The live definitions inspected here still need to be reconciled with
+  that migration and verified after an explicitly approved application.
+- The first-publication trial claim is invoked inside the publication trigger.
+  Its owner-keyed claim row serializes trial claims, but does not replace the
+  project advisory lock or the user deletion barrier.
+
+**Current live table privileges are broader than the intended RPC-only boundary**
+- `service_role` currently has direct INSERT, UPDATE, and DELETE privileges
+  on both `public.site_projects` and `public.site_publications`, as well as
+  broad table privileges on `site_drafts` and `site_versions`.
+- `authenticated` has SELECT only on the inspected five tables; it has no
+  direct DML grants on these tables. Its intended writes go through owner-
+  checked RPCs.
+- The previously documented pending revocation of direct
+  `service_role` DML on `site_publications` is not installed in this
+  Testing001 snapshot: the live grants still include INSERT/UPDATE/DELETE.
+  Direct `service_role` writes can bypass the RPC-level user/project advisory
+  locks unless each privileged caller independently preserves them.
+- The live SQL writer inventory does not reveal every Edge Function or
+  external service that may use PostgREST table DML. Each service-role
+  Edge Function and scheduled worker that writes these tables must be traced
+  before revoking grants. In particular, inspect account deletion cleanup,
+  legacy publishing reconciliation, test-payment finalization, expiry, and
+  any administrative repair paths.
+
+**Release implications and next verification**
+1. Treat the installed Testing001 state as still having a privileged direct-
+   DML bypass for project/publication tables.
+2. Before any migration approval, reconcile the actual live definitions with
+   the pending lock-order migration and inspect every service-role table
+   writer. A revoke without a complete caller inventory could break cleanup
+   or recovery; retaining broad grants leaves a bypass.
+3. Add disposable PostgreSQL tests for publish vs expiry, unpublish vs expiry,
+   publish vs deletion preparation, and service-role direct-DML denial.
+4. After an approved migration in a disposable environment, query the
+   installed function definitions and grants again; do not infer installation
+   from repository contents or migration history alone.
+
+This was a read-only inspection. No SQL, privileges, Edge Functions, storage,
+account, billing, or payment state changed. No CI, runtime test, deployment,
+or merge was performed.
