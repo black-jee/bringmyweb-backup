@@ -31,7 +31,7 @@ insert into public.site_drafts (
   ('f1f4b3c0-8d11-4e32-9b1e-000000000222',
    'f1f4b3c0-8d11-4e32-9b1e-000000000022',
    'f1f4b3c0-8d11-4e32-9b1e-000000000002',
-   1, 'tpl_serene_studio_v1', '1.0.0', '{"fixture":"owner-two"}'::jsonb);
+   1, 'tpl_serene_studio_v1', '1.0.0', 1, '{"fixture":"owner-two"}'::jsonb);
 
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'f1f4b3c0-8d11-4e32-9b1e-000000000001', true);
@@ -58,7 +58,6 @@ select is(
   'owner one sees only owner one draft'
 );
 
-set local role authenticated;
 select set_config('request.jwt.claim.sub', 'f1f4b3c0-8d11-4e32-9b1e-000000000002', true);
 select set_config('request.jwt.claim.role', 'authenticated', true);
 select set_config('request.jwt.claims',
