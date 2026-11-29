@@ -1756,4 +1756,11 @@ Correction to Section 74: the 5 MiB byte reservation is intentional, not a defec
 
 Retained source refactor now expresses two separate shared constants: served object maximum = 3 MiB; reservation maximum = 5 MiB. Updated proxy comments and Deno/Node contract tests to assert the separation. No functional reduction to the reservation remains. Audit doc now explicitly corrects the initial diagnosis.
 
-Commits include `7b106a1a`, `98661c63`, `c12eb890`, `486d462f`, `1098cc67`, and `<see latest doc commit>` (audit). Verification remains source inspection only; no Deno/PGlite/Node test run is claimed. No live DB, Storage, Edge Function or hosting change occurred.
+Commits include `7b106a1a`, `98661c63`, `c12eb890`, `486d462f`, `1098cc67`, and `9301bf1e` (audit). Verification remains source inspection only; no Deno/PGlite/Node test run is claimed. No live DB, Storage, Edge Function or hosting change occurred.
+
+
+## Section 76 — Asset writer inventory and current PR verification (30 Nov 2026)
+
+Read-only branch scan of the full Git tree and the Site Studio workspace found one browser upload writer in `src/site-studio/SiteStudioWorkspace.jsx`: it enforces a 3 MiB upload limit, uses the selected bucket, and does insert-only upload. The public asset Edge Function serves no more than 3 MiB, reserves 5 MiB, validates MIME and file signature, and falls back to the legacy bucket only for older assets. No second Site Studio browser upload writer was identified in the scanned tree; the migration script and storage policies still need separate lifecycle review.
+
+Latest checks: PR #2 remains open/draft/unmerged; GitHub reports mergeable=false with mergeable_state=unknown (not evidence of a conflict or a clean merge). No Actions workflow run is associated with current head `13fc1d785d7d5e62b46e5909db7c48f9c3fb9388`. No test pass is claimed. No deployment or live DB change.
