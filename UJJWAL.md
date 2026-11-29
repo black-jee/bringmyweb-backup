@@ -1833,3 +1833,8 @@ Live bucket state: legacy public bucket 5 MiB and 4 objects; dedicated private b
 Inspected key SECURITY DEFINER functions have empty search_path and restrictive ACLs: payment-order creation authenticated/service_role/postgres; payment finalization, entitlement expiry and public asset readiness service_role/postgres; private readiness and trial claim postgres only. Source-level checks in live finalizer include provider references, amount/currency, Preview readiness, Test Mode lane, owner and immutable paid-period checks.
 
 These Testing001 facts do not activate Production. The Production build-time schema-ready flag remains separate and fail-closed; Edge Function parity and complete end-to-end tests remain outstanding. No live writes, bucket changes, policy changes, Edge deployments or website deployment occurred.
+
+
+## Section 83 — Legacy asset object/reference scan (30 Nov 2026)
+
+Read-only Testing001 inventory: the four legacy bucket objects are JPEGs sized 36,196, 737,546, 336,196 and 164,370 bytes (1,274,308 bytes total, approx. 1.22 MiB). A literal JSON-text scan found no `site-studio-assets` string in 110 draft documents or 37 version documents. This is not proof of no references; URLs may be stored in other tables/columns or represented indirectly. Do not delete/migrate objects or privatize the legacy bucket yet. Trace URL generation, asset metadata/manifest tables and project/version references first.
