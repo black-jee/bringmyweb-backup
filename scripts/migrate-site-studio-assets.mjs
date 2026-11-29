@@ -58,6 +58,29 @@ function sha256(bytes) {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
+async function assertBucketConfiguration() {
+  const expectedMimeTypes = [...ALLOWED_TYPES].sort();
+  const expectations = [
+    { id: LEGACY_BUCKET, public: true, sizeLimit: 5 * 1024 * 1024 },
+    { id: PRIVATE_BUCKET, public: false, sizeLimit: MAX_BYTES },
+  ];
+  for (const expected of expectations) {
+    const { data: bucket, error } = await supabase.storage.getBucket(expected.id);
+    if (error || !bucket) {
+      throw new Error("Could not verify Storage bucket configuration for " + expected.id + ": " + (error?.message || "missing bucket"));
+    }
+    const actualMimeTypes = Array.isArray(bucket.allowed_mime_types) ? [...bucket.allowed_mime_types].sort() : [];
+    if (
+      bucket.id !== expected.id ||
+      bucket.public !== expected.public ||
+      Number(bucket.file_size_limit) !== expected.sizeLimit ||
+      JSON.stringify(actualMimeTypes) !== JSON.stringify(expectedMimeTypes)
+    ) {
+      throw new Error("Storage bucket configuration drift detected for " + expected.id + "; refusing to continue.");
+    }
+  }
+}
+
 function storageObjectSize(info) {
   const value = info?.size ?? info?.metadata?.size ?? info?.metadata?.contentLength;
   return value === undefined || value === null ? undefined : Number(value);
@@ -237,6 +260,7 @@ async function rollback(manifest) {
 }
 
 if (isRollback) {
+  await assertBucketConfiguration();
   const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
   if (manifest.projectRef !== EXPECTED_PROJECT_REF || manifest.sourceBucket !== LEGACY_BUCKET || manifest.destinationBucket !== PRIVATE_BUCKET) {
     throw new Error("Rollback manifest does not match the approved Testing001 bucket pair.");
@@ -253,6 +277,7 @@ if (isRollback) {
   process.exit(0);
 }
 
+await assertBucketConfiguration();
 const [references, listedObjects] = await Promise.all([inventoryReferences(), listLegacyObjects()]);
 const objectsByPath = new Map(listedObjects.map((item) => [item.path, item]));
 const missingReferencedObjects = [...references.keys()].filter((path) => !objectsByPath.has(path));
@@ -299,6 +324,7 @@ await mkdir(dirname(manifestPath), { recursive: true });
 const persistManifest = async () => writeFile(manifestPath, JSON.stringify(manifest, null, 2) + "\n", { mode: 0o600 });
 await persistManifest();
 
+await assertBucketConfiguration();
 for (const source of verifiedSources) {
   const result = await copyOne(source, async (createdRecord) => {
     copied.push(createdRecord);
