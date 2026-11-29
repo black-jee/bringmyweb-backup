@@ -3814,3 +3814,12 @@ Additional Claude findings were cross-checked read-only against Testing001 and c
 - Latest branch HEAD: `3647417d5e807559a03ff7771f0c24fb4bc435b2`.
 - PR #2 remains open/draft/unmerged; GitHub reports mergeability unknown at the latest read. 90 changed files, 13,305 additions, 205 deletions.
 - Latest commit status: Vercel failure remains `Deployment rate limited — retry in 24 hours`. No deployment or CI was triggered.
+
+### 29 November 2026 — full UI scan and verified consultation-origin repair
+
+- Completed a recursive scan of all 135 tracked JS/TS files under `src/site-studio/`. No additional direct table DML or browser Storage upload/delete path was found beyond the documented workspace, privacy settings, admin consultation inbox, and public RPC call sites.
+- Verified Vercel production domain `https://bringmyweb-backup.vercel.app` and active Render service URL `https://bringmyweb-backup.onrender.com` (Render auto-deploy remains off; PR previews off).
+- Deployed Testing001 `request-consultation` Edge Function is version 23 and its origin allowlist omitted both actual verified production domains, even though `TemplateOnDemandRequest.jsx` calls it. Added both exact domains to the branch source and added contract assertions in `scripts/check-supabase-edge-contract.mjs`. Re-fetched files to verify changes. No wildcard was added.
+- The Edge change is source-only and **not deployed**; the live Testing001 function remains version 23 until separate explicit Edge deployment approval.
+- The one-time `bhavishya-owner-initial-setup` function is deployed version 9 and remains restricted to the legacy preview Render origin. It changes Auth email/password for one verified legacy owner identity; left untouched because it is a sensitive one-time Auth operation.
+- Full details in `docs/SITE_STUDIO_DIRECT_WRITE_AND_PROVIDER_SOURCE_AUDIT_NOV29.md`.
