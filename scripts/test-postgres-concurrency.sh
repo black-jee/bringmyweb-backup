@@ -89,7 +89,7 @@ SQL
 }
 
 second_now="$(date +%S)"
-if (( 10#$second_now > 45 )); then sleep $((60 - 10#$second_now + 2)); fi
+if (( 10#$second_now > 30 )); then sleep $((60 - 10#$second_now + 2)); fi
 
 project_id="$(cat /proc/sys/kernel/random/uuid)"
 run_exactly_one_winner_race \
@@ -189,6 +189,8 @@ fi
 active_after_delete_barrier="$(psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 <<SQL
 begin;
 set local role authenticated;
+set local request.jwt.claim.sub = '$user_id';
+set local request.jwt.claim.role = 'authenticated';
 set local request.jwt.claims = '{"sub":"$user_id","role":"authenticated"}';
 select private.is_active_account_for_write();
 rollback;
