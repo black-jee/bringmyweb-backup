@@ -163,3 +163,42 @@ The complete sequence shows:
 6. The 16:00 legacy-bucket guard and the 13:00/15:00 transient finalizer patches need explicit disposition. Do not force them into a numbered chain merely to eliminate duplicate prefixes.
 
 No migration filenames, database objects, migration ledgers, flags, Edge Functions, or deployments were changed by this review. Full clean disposable PostgreSQL replay remains outstanding.
+
+
+## Section 3 — Test filename pins and missing full-chain replay
+
+### Existing test references that must be updated if filenames change
+
+The branch has direct filename references in these tests/scripts:
+
+- `tests/site-studio/public-asset-budget-migration-order.test.js` reads `20261129150000_site_studio_public_asset_abuse_budget.sql`.
+- `tests/site-studio/test-mode-payment-ledger-pglite.test.ts` reads the canonical finalizer at `20261129220000_site_test_payment_canonical_finalizer.sql`; it also reads the pre-existing 28 Nov payment migrations and 26 Nov expiry worker.
+- `tests/site-studio/expired-trial-publication-lifecycle-pglite.test.ts` reads the 22:00 canonical migration.
+- `tests/site-studio/account-deletion-private-assets-migration-contract.test.js` reads `20261129200000_site_studio_account_deletion_private_assets.sql`.
+- `tests/site-studio/site-asset-version-delete-guard.test.js` reads `20261129210000_site_studio_version_asset_delete_guard.sql`.
+- `tests/site-studio/canonical-finalizer-validation.test.js` reads the 22:00 canonical finalizer.
+- `tests/site-studio/billing-migration-history.test.js` pins the applied historical Billing migration names; those are separate from the 29 Nov collisions and must remain unchanged.
+
+A rename plan is incomplete until every exact path reference is updated in the same source change and the relevant tests are run.
+
+### Full-chain integration gap
+
+The payment-ledger PGlite test applies a sequence of historical Test Mode migrations and then loads the 22:00 canonical finalizer. It does not apply the 29 Nov 13:00–19:00 Preview release/bucket/activation migrations. At the readiness-gate assertions it replaces `private.site_preview_publishing_release_ready()` with a test stub returning false and then true. This validates fail-closed finalizer behavior against the predicate contract, but it does not validate the real predicate definition, Storage bucket row/configuration, policy creation, feature flags, or migration ordering together.
+
+The expired-trial lifecycle PGlite test similarly extracts the canonical expiry-worker function from the 22:00 migration; it is a focused function test, not a full migration replay.
+
+**Required additional test before release:** create a disposable PostgreSQL/PGlite integration harness that applies the actual Preview bucket, release-gate, activation-switch, asset-delivery and canonical-finalizer SQL in the proposed dependency order. Supply realistic `storage.buckets`, `storage.objects`, auth, project, publication, version, billing, private settings and role fixtures. Assert:
+
+1. missing/private-bucket misconfiguration keeps readiness false;
+2. exact private bucket configuration plus explicit Preview flag enables only the intended Preview gate;
+3. the legacy public bucket is not accidentally made private or required to be private for Preview readiness;
+4. no payment finalization or publication occurs while readiness is false;
+5. canonical finalizer succeeds only after readiness is true and preserves payment idempotency;
+6. entitlement enforcement remains disabled until the final activation migration, and activation refuses when any existing published site is incompatible;
+7. RLS/Storage policy grants and function ACLs remain least-privilege after the complete sequence.
+
+No test execution is claimed here. No migration filename, test, database object, feature flag, migration ledger, Edge Function, or deployment was changed by this analysis.
+
+### Timestamp-collision operational warning
+
+Four duplicate 14-digit prefixes remain. In particular, lexicographic filename ordering within the 16:00 group places `enable_site_public_entitlement_enforcement` before `site_studio_asset_delivery_bucket_guard`; the former calls readiness functions and enables enforcement, while the latter changes one of those functions. The current 16:00 entitlement migration also predates the 18:00 private Preview bucket and 19:00 Preview switch that define/tighten its Preview readiness dependency. This is a concrete reason not to run the current directory through a migration push, not merely a cosmetic duplicate-prefix issue.
