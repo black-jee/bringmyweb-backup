@@ -279,9 +279,9 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     );
     const expiryUserLockAt = expiryFunction.indexOf("hashtextextended(v_candidate.owner_user_id::text, 0)");
     const expiryProjectLockAt = expiryFunction.indexOf("hashtextextended('site-test-payment:' || v_candidate.project_id::text, 0)");
-    const expiryPublicationLockAt = expiryFunction.indexOf("from public.site_publications publication");
-    const expiryBillingLockAt = expiryFunction.indexOf("from public.site_billing_accounts billing");
-    const expiryProjectRowLockAt = expiryFunction.indexOf("from public.site_projects project");
+    const expiryPublicationLockAt = expiryFunction.indexOf("select publication.* into v_publication");
+    const expiryBillingLockAt = expiryFunction.indexOf("select billing.* into v_billing");
+    const expiryProjectRowLockAt = expiryFunction.indexOf("select project.* into v_project");
     assert.ok(expiryUserLockAt >= 0 && expiryUserLockAt < expiryProjectLockAt);
     assert.ok(expiryProjectLockAt < expiryPublicationLockAt);
     assert.ok(expiryPublicationLockAt < expiryBillingLockAt && expiryBillingLockAt < expiryProjectRowLockAt);
