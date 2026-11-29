@@ -364,7 +364,7 @@ create or replace function public.create_site_test_payment_order(
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $function$
 declare
   v_owner uuid := auth.uid();
   v_amount integer;
@@ -495,7 +495,7 @@ begin
   return query select v_row.id,v_row.receipt,v_row.amount_minor,v_row.currency,
     v_row.duration_days,v_row.status,v_row.provider_order_id;
 end;
-$;
+$function$;
 
 comment on function public.create_site_test_payment_order(uuid,text,uuid) is
   'Creates or reuses one isolated Test Mode order for an eligible active-account owner draft. Existing paid ledger rows are blocked until trusted reconciliation completes.';
