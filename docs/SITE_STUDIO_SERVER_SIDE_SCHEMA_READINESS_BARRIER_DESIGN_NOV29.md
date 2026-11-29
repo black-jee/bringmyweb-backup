@@ -114,3 +114,17 @@ A schema-ready value of true is not a payment authorization and must not bypass 
 ## Current status
 
 This is a design artifact, not an implementation. No readiness table, predicate, policy, RPC, Edge Function, environment setting, or live database object was changed. Test Mode remains enabled. Production remains gated. No CI, deployment, migration application, payment, Storage, Auth, or merge action was performed.
+
+## Follow-up: exact live form-inbox policy and column grants
+
+A fresh read-only inspection of Testing001 (`vctyqqzedytovfsayqae`) on 2026-11-29 confirmed:
+
+- UPDATE policy: `owners update inbox status only`, role `authenticated`.
+- Its current `USING` and `WITH CHECK` both enforce `owner_user_id = auth.uid()` and existence of a `site_projects` row with matching `project_id` and owner.
+- Neither expression calls `private.is_active_account_for_write()`.
+- Authenticated has SELECT on the inbox columns and UPDATE on `status` only. No other UPDATE column grant was returned.
+- The live helper `private.is_active_account_for_write()` is SECURITY DEFINER with an empty search_path. It rejects a null `auth.uid()`, acquires the same per-user transaction advisory lock used by deletion preparation, then calls `private.is_active_account()`.
+
+The intended forward-policy shape is therefore narrow: retain the existing ownership/project predicates verbatim and add the active-account predicate to both `USING` and `WITH CHECK`, while leaving the column grants unchanged. This ensures an inbox status update serializes with account deletion and cannot proceed for an inactive/deletion-pending owner. The exact installed policy name and expressions have now been observed; no policy was changed.
+
+The server-side schema-ready predicate should be added alongside this active-account helper in the eventual reviewed policy, not substituted for it. Both checks serve different purposes: schema installation state and per-user deletion/suspension state. Preserve both.
