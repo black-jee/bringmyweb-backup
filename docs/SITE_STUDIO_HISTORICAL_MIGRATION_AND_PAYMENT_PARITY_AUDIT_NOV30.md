@@ -168,3 +168,8 @@ Each body was restored under its actual applied version filename, and the duplic
 The source-history recovery and duplicate-file reconciliation are now complete. The clean, complete Preview migration replay and the integrated payment/storage/ACL/duplicate-event/recovery test run are still not evidenced. The evidence-first SQL migrations `20261130030000` and `20261130060000` remain unapplied to Testing001. Therefore the six branch handlers must not yet be deployed: the user's deployment authorization is conditional on those SQL dependencies being validated and installed first.
 
 No Testing001 or Production migration was applied in this recovery step. No Edge Function deployment or Production activation occurred.
+
+
+## 9. Correction to the initial recovery status
+
+Sections 1 and 5 were written before the migration ledger's `statements` column was inspected. Their statement that the original bodies were not recovered reflected the Library/GitHub search result at that time and is superseded by Section 6. Both complete historical SQL bodies are now recovered exactly from the Testing001 applied migration ledger and restored under their original filenames. The remaining historical concern is the provenance anomaly in their leading comments, not absence of SQL bodies.
