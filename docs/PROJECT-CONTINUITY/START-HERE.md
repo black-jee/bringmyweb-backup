@@ -3808,3 +3808,9 @@ Additional Claude findings were cross-checked read-only against Testing001 and c
 - Full advisor output and remediation URLs are recorded in `docs/SITE_STUDIO_DIRECT_WRITE_AND_PROVIDER_SOURCE_AUDIT_NOV29.md`.
 
 - Completed a first-pass live ACL/body authorization triage of all 19 authenticated SECURITY DEFINER advisor findings. Owner endpoints bind to `auth.uid()`/owner IDs or trusted platform-owner checks; checkout context returns only the caller's order metadata; admin monitor/reminder require active BHAVISHYA owner; organizer payment review requires owning approved organizer and excludes platform owners. The 3 anon-executable functions are intentionally public read RPCs with published/preview/entitlement constraints. Details and limitations are in the audit doc.
+
+### 29 November 2026 — current checkpoint after advisor triage
+
+- Latest branch HEAD: `3647417d5e807559a03ff7771f0c24fb4bc435b2`.
+- PR #2 remains open/draft/unmerged; GitHub reports mergeability unknown at the latest read. 90 changed files, 13,305 additions, 205 deletions.
+- Latest commit status: Vercel failure remains `Deployment rate limited — retry in 24 hours`. No deployment or CI was triggered.
