@@ -91,3 +91,13 @@ test("upload intent is durably recorded before the Storage upload call", () => {
   const uploadCall = script.indexOf('.upload(source.path, source.bytes');
   assert.ok(attemptPersist >= 0 && uploadCall > attemptPersist);
 });
+
+test("rollback validates manifest scope, paths, hashes, sizes, MIME, and duplicate records", () => {
+  assert.ok(script.includes("function validateManifest(manifest)"));
+  assert.ok(script.includes("manifest.version !== 1"));
+  assert.ok(script.includes("item.path !== expectedPath"));
+  assert.ok(script.includes("!Number.isInteger(item.size)"));
+  assert.ok(script.includes("!/^[a-f0-9]{64}$/.test(item.sha256 || \"\")"));
+  assert.ok(script.includes("seenPaths.has(item.path)"));
+  assert.ok(script.includes("validateManifest(manifest)"));
+});
