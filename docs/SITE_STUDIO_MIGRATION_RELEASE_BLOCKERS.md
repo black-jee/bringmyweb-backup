@@ -618,3 +618,14 @@ barrier and must be prohibited or separately guarded.
 No runtime/concurrency test was run, no SQL was applied, and no Edge Function
 was redeployed. This source audit narrows the outstanding privileged-writer
 review; it does not establish deadlock freedom.
+
+
+### 34. Deployment platform decision — Render remains an optional temporary path
+
+Render is an approved deployment option when it is useful for validation or
+for a temporary deployment. This does not mean the project is permanently
+moving from Vercel to Render, nor does it authorize a deployment. Keep the
+existing Render service available as an option, with automatic deployment
+disabled. Every actual deployment still requires the user's explicit,
+deployment-specific approval. Do not create additional Render services,
+workers, cron jobs, or paid infrastructure without separate approval.
