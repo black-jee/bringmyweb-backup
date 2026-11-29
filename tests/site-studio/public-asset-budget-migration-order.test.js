@@ -11,7 +11,7 @@ const budget = await readFile(
   "utf8",
 );
 const budgetMigration = await readFile(
-  new URL("../../supabase/migrations/20261129150000_site_studio_public_asset_abuse_budget.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261128193326_site_studio_public_asset_abuse_budget.sql", import.meta.url),
   "utf8",
 );
 const legacyBudgetMigration = await readFile(
