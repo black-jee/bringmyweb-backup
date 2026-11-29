@@ -1571,3 +1571,19 @@ The Render build reached the broad Site Studio Node test suite and surfaced thre
 Updated these assertions to match the current source behavior and user-facing copy; no implementation behavior was loosened. This is a test-only alignment, not a change to trial/payment activation or upload security policy.
 
 Render build for CORS commit `98be781bcf088e966b4fcc859f06385d11cd8aa1` was still running when this note was prepared; the next branch commit will trigger a fresh build. No successful deployment is claimed yet.
+
+
+## 69. Render build-time Supabase environment validation (2026-11-29)
+
+Render's current documented default environment includes `RENDER=true` at build time for all runtimes, including static sites. The existing `scripts/check-vercel-env.mjs` guard only ran when `VERCEL=1`, so Render builds silently skipped validation of the two required browser configuration variables even though `src/services/supabase/config.js` throws when either is missing at runtime.
+
+Source-only hardening:
+- Extended the existing build guard to recognize both `VERCEL=1` and `RENDER=true`.
+- Both platforms now fail the build if `VITE_SUPABASE_URL` or `VITE_SUPABASE_PUBLISHABLE_KEY` is absent, and both validate that the Supabase URL is an HTTPS `.supabase.co` project URL.
+- The guard logs only the missing variable names, never values.
+- Added a regression contract in `tests/site-studio/app-contract.test.js` that pins Vercel + Render detection and both required variables.
+- This does not read or change any secret values and does not add service-role or Razorpay credentials to the static site.
+
+The Render service's non-secret `VERCEL_ENV=preview` setting was added via a merge-only environment update so the public Site Studio code compiles with Preview semantics rather than its default `development` label. That update triggered a new Render deployment; status must be checked before claiming it live.
+
+No Supabase Edge Functions were deployed. The exact Render origin CORS changes remain source-only until separately deployed to Testing001. No live database/settings/payment data was changed or accessed.

@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 
 const authEntry = readFileSync("src/site-studio/SiteStudioApp.jsx", "utf8");
@@ -200,4 +201,14 @@ test("signed-out Site Studio entry loads only lightweight shell CSS and defers w
   assert.match(entryStyles, /\.studio-state/);
   assert.match(entryStyles, /\.studio-empty/);
   assert.match(entryStyles, /\.studio-primary/);
+});
+
+
+test("build-time Supabase configuration guard validates both Vercel and Render", async () => {
+  const guard = await readFile(new URL("../../scripts/check-vercel-env.mjs", import.meta.url), "utf8");
+  assert.match(guard, /process\.env\.VERCEL === "1"/);
+  assert.match(guard, /process\.env\.RENDER === "true"/);
+  assert.match(guard, /VITE_SUPABASE_URL/);
+  assert.match(guard, /VITE_SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(guard, /isSupportedBuild/);
 });
