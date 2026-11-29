@@ -164,6 +164,18 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
         throw new Error("TEST_LEDGER_SQL_STAGE[" + index + "]: " + statements[index].slice(0, 240) + " :: " + message, { cause: error });
       }
     }
+    const paidOrderRecoveryMigration = await Deno.readTextFile(
+      new URL("../../supabase/migrations/20261128115000_site_test_payment_paid_order_reconciliation.sql", import.meta.url),
+    );
+    for (const [index, statement] of splitSqlStatements(paidOrderRecoveryMigration).entries()) {
+      try {
+        await db.exec(statement);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        throw new Error("TEST_PAID_ORDER_RECOVERY_SQL_STAGE[" + index + "]: " + statement.slice(0, 240) + " :: " + message, { cause: error });
+      }
+    }
+
     const multiOwnerMigration = await Deno.readTextFile(
       new URL("../../supabase/migrations/20261128123000_site_test_payment_lane_multi_owner.sql", import.meta.url),
     );
@@ -206,17 +218,6 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
         throw new Error("TEST_VERIFIED_PAID_REPAIR_SQL_STAGE[" + index + "]: " + statement.slice(0, 240) + " :: " + message, { cause: error });
-      }
-    }
-    const paidOrderRecoveryMigration = await Deno.readTextFile(
-      new URL("../../supabase/migrations/20261128115000_site_test_payment_paid_order_reconciliation.sql", import.meta.url),
-    );
-    for (const [index, statement] of splitSqlStatements(paidOrderRecoveryMigration).entries()) {
-      try {
-        await db.exec(statement);
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        throw new Error("TEST_PAID_ORDER_RECOVERY_SQL_STAGE[" + index + "]: " + statement.slice(0, 240) + " :: " + message, { cause: error });
       }
     }
     const activeAccountGuardMigration = await Deno.readTextFile(
