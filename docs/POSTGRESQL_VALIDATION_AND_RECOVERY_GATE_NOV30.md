@@ -12,7 +12,7 @@ The normal Vite build and PGlite fixtures do not prove that all historical migra
 
 The existing workflow remains `workflow_dispatch` only. No push, pull-request, cron or deployment trigger was added.
 
-The separate `postgres-integration` job:
+The single manual validation job installs dependencies once, then runs the disposable PostgreSQL stage and the normal repository build sequentially:
 
 1. Checks that the repository contains exactly 113 well-formed migration files with unique timestamp versions.
 2. Starts a disposable local Supabase stack with the pinned CLI version.
@@ -23,7 +23,7 @@ The separate `postgres-integration` job:
 7. Runs independent `psql` sessions against the same PostgreSQL instance for lock and race tests.
 8. Stops the disposable stack and writes a gate-by-gate summary even on failure.
 
-The job uses no Supabase access token, remote project ref, DB password, or production secret. Its database URL is the local CLI URL only.
+The PostgreSQL stage uses no Supabase access token, remote project ref, DB password, or production secret. Its database URL is the local CLI URL only.
 
 ## SQL and RLS test additions
 
