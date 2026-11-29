@@ -1407,3 +1407,29 @@ Important rollout coupling / residual concern:
 - This audit did not verify the live Testing001 migration ledger, live private settings values, Vercel environment flag values, deployed frontend bundle, or deployed RPC definitions. No customer/project rows were queried.
 
 No source code or SQL was changed in this review; only this handover record was updated. No tests/CI, provider calls, payment/order creation, secrets access, live database changes, or deployments occurred. PR #2 remains draft/open/unmerged.
+
+
+## 62. Public asset delivery and legacy private-preview fallback (2026-11-29)
+
+Reviewed the public asset Edge Function, shared asset-reference collector, owner/public URL resolvers, bucket migrations/proposals, release gates, and source-contract tests.
+
+Verified:
+- `site-public-asset` accepts GET only, validates project UUID and asset ID, requires server configuration, checks the DB asset-delivery release switch, then checks the Preview entitlement before budget or Storage access.
+- It confirms the project is published, the publication is active, the version belongs to the project, and the requested asset ID is referenced by that exact published document.
+- It checks object metadata before download, caps served objects at 3 MiB, reserves request and conservative byte budgets before download, checks downloaded size consistency, and serves only JPEG/PNG/WebP/AVIF with no-store and nosniff headers.
+- New Preview uploads use `site-studio-assets-private`; owner preview uses signed URLs. Public visitors use the Edge proxy, not direct Storage public URLs, when the private-delivery frontend flag is enabled.
+- The Edge proxy may fall back to the legacy bucket server-side for older published assets. This remains entitlement-gated and does not itself expose a direct public URL.
+
+Issue found and fixed:
+- In private-delivery mode, owner preview previously fell back from a missing private-bucket object to `getPublicUrl()` in the legacy bucket. That contradicts the release migration's intent to make the legacy bucket private and would fail after that bucket is privatized; while it remains public, it also preserves a direct-URL bypass for those legacy objects.
+- Updated `src/site-studio/site-asset-urls.js` so legacy fallback objects are fetched using signed URLs from the legacy bucket, not `getPublicUrl()`.
+- Updated `tests/site-studio/site-asset-urls.test.js` to require a signed legacy URL and verify the private bucket is checked first.
+
+Remaining rollout / security caveats:
+- The original `20261111022807_site_studio_public_asset_storage.sql` creates the legacy bucket as public. The repository's private-bucket conversion is a validation/proposal script; the release gate requires the bucket to be private before publication entitlement enforcement can be activated. Do not assume the live bucket has been privatized from repository source alone.
+- Until the legacy bucket is actually private, an old object's direct public URL may remain accessible independently of the proxy's entitlement checks. The public app's proxy flag cannot revoke URLs already exposed by a public Storage bucket.
+- The server-side Edge proxy's fallback to the legacy bucket is acceptable only after the bucket is private and its size/MIME preflight assumptions have been verified. The release gate is designed to prevent activation before required settings/bucket state, but live state was not inspected here.
+- A transient private-bucket metadata error currently triggers a legacy-bucket metadata fallback. This is availability-conservative only if asset IDs remain globally random and bucket migration is controlled; a stricter follow-up could distinguish a genuine not-found result from a transient Storage error if the SDK exposes a reliable error code. Do not change this without checking actual Storage error semantics.
+- Existing legacy public URLs already shared externally cannot be made private retroactively at the browser level; privatizing the bucket should make those old direct URLs stop working, while the public proxy supplies entitled access.
+
+No live Storage bucket, object, migration ledger, DB setting, Vercel env value, or deployed function was inspected. No deployment, test/CI run, payment, or secret access occurred. PR #2 remains draft/open/unmerged.
