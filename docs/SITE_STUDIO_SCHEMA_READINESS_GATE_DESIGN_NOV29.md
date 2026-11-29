@@ -54,7 +54,7 @@ The current browser has direct writes for:
 
 The schema-ready predicate must be part of both the USING and WITH CHECK clauses for direct UPDATE policies. Keep the column grants narrow. Do not grant broad UPDATE to fix rename; the preferred path is a dedicated owner-scoped rename RPC that checks account-active state and schema readiness, validates the name, takes the per-user lock through the established helper, and returns the changed row. Add a unique-slug/collision strategy only after tracing the current slug contract.
 
-The admin `consultation_requests` inbox is a separate platform-owner AAL2 control-plane path. Its authenticated role has only the status and confirmed-call-time column privileges, and its RLS policy checks `private.is_platform_owner_aal2()`. Keep it distinct from customer-owned project writes; decide explicitly whether this admin workflow should remain available while customer Site Studio is pending.
+The admin `consultation_requests` inbox is a separate platform-owner control-plane path. Its authenticated role has only the status and confirmed-call-time column privileges, and its RLS policy checks the legacy-named `private.is_platform_owner_aal2()` helper. Applied migration `20261125192728_restore_password_only_owner_login` deliberately redefined that helper to be role-only; the chosen owner login model is password-only and does not require AAL2/MFA. Keep it distinct from customer-owned project writes and do not describe it as MFA-protected.
 
 ### Storage writes and deletes
 
