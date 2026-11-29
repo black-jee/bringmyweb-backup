@@ -1748,3 +1748,12 @@ Commits: `56cacabd` (shared constants), `daff9b47` (proxy), `8aa47505` (test), `
 Verification: exact files fetched back from GitHub and inspected. Deno test not executed; no CI result claimed. No SQL applied, no Storage policy/bucket changed, no Edge Function deployed, and no Render/Vercel deployment triggered. The existing Testing001 active Edge Function still requires the reviewed release sequence before this source correction can affect runtime.
 
 PR #2 must remain draft/open/unmerged. Next: inspect all upload writers and run the focused Deno test plus disposable PostgreSQL replay before any Testing001 change.
+
+
+## Section 75 — Corrected asset reservation interpretation (30 Nov 2026)
+
+Correction to Section 74: the 5 MiB byte reservation is intentional, not a defect. The proxy serves objects no larger than 3 MiB, but reserves the legacy bucket's full 5 MiB ceiling before download to remain conservative across the metadata/download race. Existing PGlite budget coverage explicitly expects 5 MiB to be accepted. Therefore the 5 MiB SQL budget migration is the compatible candidate; the duplicate 3 MiB SQL variant is incompatible with the caller and must not be selected as-is.
+
+Retained source refactor now expresses two separate shared constants: served object maximum = 3 MiB; reservation maximum = 5 MiB. Updated proxy comments and Deno/Node contract tests to assert the separation. No functional reduction to the reservation remains. Audit doc now explicitly corrects the initial diagnosis.
+
+Commits include `7b106a1a`, `98661c63`, `c12eb890`, `486d462f`, `1098cc67`, and `<see latest doc commit>` (audit). Verification remains source inspection only; no Deno/PGlite/Node test run is claimed. No live DB, Storage, Edge Function or hosting change occurred.
