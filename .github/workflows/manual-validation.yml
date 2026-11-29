@@ -120,6 +120,11 @@ jobs:
         run: npx --yes supabase@3.4.0 test db --local
         timeout-minutes: 15
 
+      - name: Exercise real Storage API authorization and deletion recovery
+        id: storage_api
+        run: node scripts/test-storage-api-security.mjs
+        timeout-minutes: 10
+
       - name: Run real multi-session PostgreSQL race tests
         id: concurrency
         env:
@@ -140,6 +145,7 @@ jobs:
           REPLAY_OUTCOME: ${{ steps.replay.outcome }}
           LEDGER_OUTCOME: ${{ steps.ledger.outcome }}
           PGTAP_OUTCOME: ${{ steps.pgtap.outcome }}
+          STORAGE_API_OUTCOME: ${{ steps.storage_api.outcome }}
           CONCURRENCY_OUTCOME: ${{ steps.concurrency.outcome }}
           STOP_OUTCOME: ${{ steps.stop.outcome }}
         run: |
@@ -153,6 +159,7 @@ jobs:
             echo "| Clean chronological replay of all repository migrations | ${REPLAY_OUTCOME:-not reached} |"
             echo "| Applied migration count and unique version parity | ${LEDGER_OUTCOME:-not reached} |"
             echo "| pgTAP ACL/RLS/Storage/deletion recovery suites | ${PGTAP_OUTCOME:-not reached} |"
+            echo "| Actual Storage API authorization and deletion recovery | ${STORAGE_API_OUTCOME:-not reached} |"
             echo "| Real multi-session PostgreSQL concurrency races | ${CONCURRENCY_OUTCOME:-not reached} |"
             echo "| Disposable stack shutdown | ${STOP_OUTCOME:-not reached} |"
             echo
