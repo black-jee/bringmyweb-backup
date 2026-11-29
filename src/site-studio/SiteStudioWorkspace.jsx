@@ -529,7 +529,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [trialActivationBusy, setTrialActivationBusy] = useState(false);
   const [testPaymentTransactions, setTestPaymentTransactions] = useState([]);
-  const [testPaymentLoading, setTestPaymentLoading] = useState(false);
+  const [testPaymentLoading, setTestPaymentLoading] = useState(true);
   const [testPaymentError, setTestPaymentError] = useState("");
   const [blockedPlanOrder, setBlockedPlanOrder] = useState(null);
   const [reconcilingTransactionId, setReconcilingTransactionId] = useState("");
@@ -877,6 +877,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       const currentUrl = new URL(window.location.href);
       const candidate = currentUrl.searchParams.get("page");
       const next = allowed.includes(candidate) ? candidate : "sites";
+      if (next === "publish-plans" || next === "test-payments") setTestPaymentLoading(true);
       const editingScreens = ["editor", "easy-editor", "advanced-editor", "professional-editor"];
       if (editingScreens.includes(screenRef.current) && editorDirtyRef.current && next !== screenRef.current) {
         const leave = window.confirm("You have unsaved website changes. Leave this editor without saving?");
@@ -1119,6 +1120,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     setActiveDraft(draftToPublish);
     setError("");
     setNotice("");
+    setTestPaymentLoading(true);
     setScreen("publish-plans");
   };
 
@@ -1178,7 +1180,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   };
 
   const startPaidCheckout = async (plan) => {
-    if (!activeDraft?.projectId || checkoutBusy || !SITE_TEST_PAYMENT_LANE_ENABLED) return;
+    if (!activeDraft?.projectId || checkoutBusy || testPaymentLoading || Boolean(testPaymentError) || !SITE_TEST_PAYMENT_LANE_ENABLED) return;
     setCheckoutBusy(true);
     setError("");
     setNotice("");
@@ -1460,7 +1462,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
 
   if (screen === "test-payments" && activeDraft) return <StudioRefreshShell className="studio-billing-page studio-test-payments-page" activeScreen="billing" breadcrumb="Test Mode transactions" onNavigate={(next) => { if (next === "sites") { setScreen("sites"); return; } setScreen(next); }} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error || testPaymentError} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     <section className="studio-dashboard studio-billing-dashboard studio-test-payments">
-      <button className="studio-back" type="button" onClick={() => setScreen("publish-plans")}><ArrowLeft size={16}/> Back to plans</button>
+      <button className="studio-back" type="button" onClick={() => { setTestPaymentLoading(true); setScreen("publish-plans"); }}><ArrowLeft size={16}/> Back to plans</button>
       <div className="studio-billing-heading"><span className="studio-kicker">RAZORPAY TEST MODE</span><h1>Test transactions</h1><p>Order and payment records for this website, including server verification and webhook delivery.</p></div>
       <div className="studio-billing-notice" role="status"><strong>Test Mode payment records · Owner only</strong><span>Only the signed-in owner can view these records. A verified captured payment activates the selected plan and publishes the website.</span></div>
       {testPaymentError && <div className="studio-alert" role="alert">{testPaymentError}<button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()}>Try again</button></div>}
