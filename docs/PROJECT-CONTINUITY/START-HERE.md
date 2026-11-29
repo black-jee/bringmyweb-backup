@@ -3774,3 +3774,18 @@ Additional Claude findings were cross-checked read-only against Testing001 and c
 - Column-level checks confirm authenticated cannot UPDATE `site_projects.name`, `slug`, `status`, or `updated_at`. No safe pre-existing rename RPC is available; leave the bug unresolved until a reviewed owner-scoped, account-deletion-safe, schema-readiness-gated RPC is designed and tested.
 
 - Follow-up Storage privilege check: authenticated has SELECT/INSERT/UPDATE/DELETE on `storage.objects`; both Site Studio upload and both Site Studio delete policies are present in Testing001. The owner-scoped delete paths are effective, not inert. Pending migration `20261129210000` is therefore a real safety blocker for version-referenced asset deletion; do not perform Storage object operations or deploy until the reviewed guard is installed and verified.
+
+### 29 November 2026 — expanded Site Studio write inventory and readiness design
+
+- Added `docs/SITE_STUDIO_SCHEMA_READINESS_GATE_DESIGN_NOV29.md`: a DB-owned, fail-closed readiness state/predicate design with enforcement points across owner RPC internals, direct-write RLS, Storage upload policies, public submission RPCs, Edge handlers, and privileged provider helpers. It preserves account-deletion cleanup, webhook/reconciliation recovery, expiry/pruning, Test Mode, and existing release gates as separately classified behaviors. Design only; no DDL or live changes.
+- Extended `docs/SITE_STUDIO_DIRECT_WRITE_AND_PROVIDER_SOURCE_AUDIT_NOV29.md` with the broader UI mutation inventory:
+  - Public submission RPCs: enquiry, review, form.
+  - Owner RPCs: create/save draft, privacy config, publish/unpublish, support.
+  - Owner direct writes: project rename (blocked by missing UPDATE privilege) and form-submission status (column-only grant, live policy missing account-deletion guard).
+  - Direct Storage upload (upsert false); no browser delete path found in main workspace.
+  - Platform-owner consultation inbox direct updates only status/call-time columns under AAL2 RLS; keep separate.
+  - Profile access is read-only; owner Google unlink is an Auth identity action.
+- Confirmed live `private.is_active_account_for_write()` takes the per-user advisory transaction lock before checking suspension/deletion state. Draft create/save, privacy save, publish, and unpublish private internals call it. This is account-deletion serialization, not schema readiness.
+- Retrieved the live provider helper bodies. Claim/fail/unknown/attach and publishing reconciliation mutate order rows without the canonical user -> project -> order lock sequence. Publishing reconciliation context also mutates stale requests. Coordinate all helper fixes together only after recovering the missing applied migration source bodies.
+- No database writes, Storage changes, Auth identity operations, provider/payment operations, CI, deployment, or merge. Test Mode remains enabled; Primary remains off-limits; PR #2 remains draft/open/unmerged.
+- Next safe work: exhaustive source scan across all 106 migrations and remaining UI/Edge call sites; recover the two missing applied migration bodies from authoritative archives/history; then implement and test the readiness design on a disposable database only. No Testing001 migration until separate explicit approval.
