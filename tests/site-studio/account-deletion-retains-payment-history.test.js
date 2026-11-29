@@ -16,6 +16,7 @@ test("retained payment and trial history is detached from live Auth/project owne
     "site_publishing_orders_project_id_fkey",
     "site_test_payment_orders_owner_user_id_fkey",
     "site_test_payment_orders_project_id_fkey",
+    "site_test_payment_orders_finalized_version_id_fkey",
     "platform_finance_entries_recorded_by_fkey",
     "site_test_payment_lane_settings_fixture_owner_user_id_fkey",
   ]) {
