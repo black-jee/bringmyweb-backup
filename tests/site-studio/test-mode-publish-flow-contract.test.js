@@ -214,10 +214,12 @@ test("checkout exit refreshes only owner-scoped order history and exposes resuma
   assert.match(loader, /get_my_site_test_payment_transactions/);
   assert.match(loader, /p_project_id:\s*activeDraft\.projectId/);
   assert.match(loader, /setTestPaymentTransactions\(history\)/);
-  assert.match(loader, /\["pending", "requesting", "provider_unknown", "created"\]\.includes\(item\.order_status\)/);
+  assert.match(loader, /\["pending", "requesting", "provider_unknown", "created", "paid"\]\.includes\(item\.order_status\)/);
   assert.match(loader, /setBlockedPlanOrder\(\{ \.\.\.openOrder, plan: existingPlan \|\| null \}\)/);
   assert.match(workspace, /blockedPlanOrder && <div className="studio-billing-notice"/);
   assert.match(workspace, /Continue existing/);
+  assert.match(workspace, /blockedPlanOrder\.order_status === "paid"[\s\S]*?reconcileTestPaymentTransaction\(blockedPlanOrder\.transaction_id\)/);
+  assert.match(workspace, /Reconcile paid order/);
 });
 
 test("success callback trusts only server verification for the exact created order and recovers without a second checkout", () => {
