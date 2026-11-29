@@ -1,3 +1,16 @@
+# Continuation checkpoint — write-entrypoint readiness audit, 29 Nov 2026
+
+- Latest source/documentation commit: `6aa5647fc2a9febf0c6c2902342c251e6365fa55`.
+- New matrix: [SITE_STUDIO_WRITE_ENTRYPOINT_READINESS_MATRIX_NOV29.md](../SITE_STUDIO_WRITE_ENTRYPOINT_READINESS_MATRIX_NOV29.md).
+- Audited eight payment/order functions plus `site-public-asset`.
+- None of the nine inspected Edge handlers contains a separate schema-installation readiness check. Existing Test Mode, billing approval, JWT, webhook signature and reconciliation-token checks are distinct controls and must remain.
+- Mapped the underlying checkout, provider-request, verification, webhook, reconciliation, entitlement and asset-budget RPCs. Important conclusion: Edge preflight alone is not sufficient. The invariant must be enforced at every relevant database mutation boundary, including SECURITY DEFINER/service-role paths, with Edge checks as defense in depth.
+- Account deletion and narrowly scoped security recovery must remain available when ordinary Site Studio writes are blocked.
+- No handlers were changed; no database, secrets, flags, Storage, payment, Edge deployment, CI, Vercel/Render deployment, or merge action was performed.
+- PR #2 remains draft/open/unmerged. Preserve all existing authorization boundaries.
+
+---
+
 # Current continuation checkpoint — 29 November 2026, 20:20 IST
 
 ## Resume here first
