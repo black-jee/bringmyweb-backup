@@ -97,3 +97,32 @@ The 3 MiB file `20261129150000_site_public_asset_proxy_budget.sql` explicitly st
 To prevent the inert 3 MiB proposal from being mistaken for an executable migration, its complete SQL body was preserved as `supabase/validation/legacy_site_public_asset_proxy_budget_inert.sql` and the timestamped file was removed from `supabase/migrations`. The Node contract test now reads the preserved validation file. No remote migration ledger or live database was modified.
 
 This cleanup does not resolve the other duplicate version groups. A fresh recursive migration-tree scan still finds duplicate timestamps 20261129130000, 20261129140000, 20261129150000, and 20261129160000. The 1500 collision now concerns expired-trial paid-order recovery versus the 5 MiB asset budget. The 1600 bucket guard must precede entitlement enforcement. Do not apply any of these migrations until a dependency-correct unique timestamp plan and disposable replay are complete.
+
+
+## Dependency-derived execution sequence (source review, not yet applied)
+
+A fresh read of the actual function definitions establishes these dependencies:
+
+1. `site_studio_publish_activation_release_gate` defines the initial trial/payment write gates. It must precede the private-asset gate that replaces those functions.
+2. `site_studio_private_asset_release_gate` adds `private_asset_delivery_enabled`, defines `private.site_publication_release_ready()`, and replaces `private.claim_site_account_trial`, `public.create_site_test_payment_order`, and `public.complete_site_test_payment_order`.
+3. `repair_paid_trial_publication_finalization` patches the body of `public.complete_site_test_payment_order`. It must run AFTER the private-asset gate, otherwise the latter overwrites the patch.
+4. `repair_expired_trial_paid_order_recovery` patches the same finalizer and depends on the paid-trial repair's `trialing` branch shape. It must run after the paid-trial repair.
+5. `owner_scoped_test_payment_reconciliation` is independent of those function replacements and can run before the private-asset gate.
+6. `site_studio_public_asset_abuse_budget` is independent of the payment-finalizer patches. Its 5 MiB reservation limit matches the Edge caller.
+7. `site_studio_asset_delivery_bucket_guard` tightens both `private.site_publication_release_ready()` and `public.site_public_asset_delivery_is_enabled()` with the private bucket, 3 MiB object maximum and MIME allowlist. It must precede entitlement activation.
+8. `enable_site_public_entitlement_enforcement` must run last among this set. It checks `private.site_preview_publishing_release_ready()`, calls the now-stricter `public.site_public_asset_delivery_is_enabled()`, enables enforcement, and then verifies every current publication retains entitlement.
+
+Candidate unique timestamp order for a disposable replay (proposed only; not committed to migration filenames):
+
+| Proposed version | Migration |
+|---|---|
+| `20261129130000` | `site_studio_publish_activation_release_gate` |
+| `20261129131000` | `owner_scoped_test_payment_reconciliation` |
+| `20261129140000` | `site_studio_private_asset_release_gate` |
+| `20261129141000` | `repair_paid_trial_publication_finalization` |
+| `20261129142000` | `repair_expired_trial_paid_order_recovery` |
+| `20261129150000` | `site_studio_public_asset_abuse_budget` |
+| `20261129160000` | `site_studio_asset_delivery_bucket_guard` |
+| `20261129161000` | `enable_site_public_entitlement_enforcement` |
+
+This is a dependency plan only. It has NOT been applied to branch filenames, Testing001, Production, or any remote migration ledger. Before renaming files, the full set must be checked against all other branch migrations, and the exact ordered bundle must pass a clean disposable PostgreSQL replay, including the data-dependent entitlement rollout guard. The historical missing migrations still block treating the branch as a complete reconstruction.
