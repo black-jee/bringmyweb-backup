@@ -29,6 +29,8 @@ const pathPublicA = projectA + "/public.webp";
 const pathPrivateA = projectA + "/private.webp";
 const pathPrivateB = projectB + "/private.webp";
 const pathCrossOwner = projectB + "/a-cross-owner.webp";
+const pathBadMime = projectA + "/not-an-image.txt";
+const pathOversize = projectA + "/oversize.webp";
 const image = Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA==", "base64");
 
 async function request(path, options = {}) {
@@ -81,8 +83,8 @@ function objectPath(bucket, path, mode = "object") {
   return "/storage/v1/" + mode + "/" + bucket + "/" + encoded;
 }
 
-async function upload(bucket, path, token) {
-  return request(objectPath(bucket, path), { method: "POST", token, body: image, contentType: "image/webp" });
+async function upload(bucket, path, token, body = image, contentType = "image/webp") {
+  return request(objectPath(bucket, path), { method: "POST", token, body, contentType });
 }
 
 async function removeObject(bucket, path) {
@@ -120,6 +122,15 @@ try {
     const result = await upload(item[0], item[1], item[2]);
     if (!result.response.ok) throw new Error(item[3] + " failed (" + result.response.status + "): " + result.text);
   }
+
+  const duplicateUpload = await upload("site-studio-assets-private", pathPrivateA, tokenA);
+  if (duplicateUpload.response.ok) throw new Error("Storage unexpectedly overwrote an existing version-managed object.");
+
+  const badMimeUpload = await upload("site-studio-assets-private", pathBadMime, tokenA, Buffer.from("not an image"), "text/plain");
+  if (badMimeUpload.response.ok) throw new Error("Private bucket accepted a disallowed text/plain object.");
+
+  const oversizeUpload = await upload("site-studio-assets-private", pathOversize, tokenA, Buffer.alloc(3145729), "image/webp");
+  if (oversizeUpload.response.ok) throw new Error("Private bucket accepted an object larger than 3 MiB.");
 
   const crossUpload = await upload("site-studio-assets-private", pathCrossOwner, tokenA);
   if (crossUpload.response.ok) throw new Error("Owner A uploaded into owner B's private project folder.");
@@ -166,7 +177,7 @@ try {
   await removeObject("site-studio-assets-private", pathPrivateB);
   await deleteAuthUser(userB);
   completed = true;
-  console.log("Storage API checks passed: owner upload, cross-owner upload/read denial, private anonymous-read denial, public read and browser-delete denial.");
+  console.log("Storage API checks passed: owner upload, no-overwrite, MIME/size rejection, cross-owner upload/read denial, private anonymous-read denial, public read and browser-delete denial.");
   console.log("Account-deletion recovery passed through actual Storage API deletes, Auth deletion, persisted-manifest resume and completion-barrier cleanup.");
 } finally {
   if (!completed) {
@@ -174,6 +185,8 @@ try {
     await removeObject("site-studio-assets-private", pathPrivateA).catch(() => {});
     await removeObject("site-studio-assets-private", pathPrivateB).catch(() => {});
     await removeObject("site-studio-assets-private", pathCrossOwner).catch(() => {});
+    await removeObject("site-studio-assets-private", pathBadMime).catch(() => {});
+    await removeObject("site-studio-assets-private", pathOversize).catch(() => {});
     if (userA.id || userB.id) {
       const ids = [userA.id, userB.id].filter(Boolean).map((id) => "'" + id + "'").join(",");
       if (ids) {
