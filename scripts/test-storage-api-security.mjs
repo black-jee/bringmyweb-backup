@@ -173,6 +173,7 @@ try {
     await removeObject("site-studio-assets", pathPublicA).catch(() => {});
     await removeObject("site-studio-assets-private", pathPrivateA).catch(() => {});
     await removeObject("site-studio-assets-private", pathPrivateB).catch(() => {});
+    await removeObject("site-studio-assets-private", pathCrossOwner).catch(() => {});
     if (userA.id || userB.id) {
       const ids = [userA.id, userB.id].filter(Boolean).map((id) => "'" + id + "'").join(",");
       if (ids) {
