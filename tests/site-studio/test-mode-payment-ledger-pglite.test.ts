@@ -237,14 +237,27 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     const canonicalFinalizerMigration = await Deno.readTextFile(
       new URL("../../supabase/migrations/20261129220000_site_test_payment_canonical_finalizer.sql", import.meta.url),
     );
-    // Static lock-order contract: the expiry worker locks billing, publication,
-    // then project. Keep the finalizer in that order and retain the post-project
-    // re-read needed to serialize two first-purchase orders.
-    const billingLockAt = canonicalFinalizerMigration.indexOf("from public.site_billing_accounts b");
-    const publicationLockAt = canonicalFinalizerMigration.indexOf("from public.site_publications pub");
-    const projectLockAt = canonicalFinalizerMigration.indexOf("from public.site_projects p");
-    const billingRefreshAt = canonicalFinalizerMigration.indexOf("select b.* into v_billing", billingLockAt + 1);
-    const publicationRefreshAt = canonicalFinalizerMigration.indexOf("select pub.* into v_publication", publicationLockAt + 1);
+    // Static lock-order contract: the canonical expiry worker performs
+    // billing, publication, and project updates as sequential statements.
+    const expiryFunction = canonicalFinalizerMigration.slice(
+      canonicalFinalizerMigration.indexOf("create or replace function public.expire_site_publication_entitlements"),
+      canonicalFinalizerMigration.indexOf("create or replace function public.complete_site_test_payment_order"),
+    );
+    const expiryBillingAt = expiryFunction.indexOf("update public.site_billing_accounts");
+    const expiryPublicationAt = expiryFunction.indexOf("update public.site_publications");
+    const expiryProjectAt = expiryFunction.indexOf("update public.site_projects");
+    assert.ok(expiryBillingAt >= 0 && expiryBillingAt < expiryPublicationAt);
+    assert.ok(expiryPublicationAt < expiryProjectAt);
+    // Finalizer first locks billing/publication/project and then re-reads
+    // children after the project lock to serialize concurrent first purchases.
+    const finalizerFunction = canonicalFinalizerMigration.slice(
+      canonicalFinalizerMigration.indexOf("create or replace function public.complete_site_test_payment_order"),
+    );
+    const billingLockAt = finalizerFunction.indexOf("from public.site_billing_accounts b");
+    const publicationLockAt = finalizerFunction.indexOf("from public.site_publications pub");
+    const projectLockAt = finalizerFunction.indexOf("from public.site_projects p");
+    const billingRefreshAt = finalizerFunction.indexOf("select b.* into v_billing", billingLockAt + 1);
+    const publicationRefreshAt = finalizerFunction.indexOf("select pub.* into v_publication", publicationLockAt + 1);
     assert.ok(billingLockAt >= 0 && billingLockAt < publicationLockAt);
     assert.ok(publicationLockAt < projectLockAt);
     assert.ok(projectLockAt < billingRefreshAt && billingRefreshAt < publicationRefreshAt);
