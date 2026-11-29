@@ -480,3 +480,20 @@ Added further source-level PGlite cases:
 These cases exercise the actual canonical function once the isolated suite is
 authorized and run. They have not been executed; no CI workflow or live
 database operation was performed.
+
+
+### 25. Exact finalized publication identity is now part of the payment ledger
+
+The canonical migration now adds nullable `finalized_version_id` and
+`finalized_published_at` fields to the private payment-order ledger, with a
+pair-consistency check. On first successful finalization, the exact published
+version ID and original publication timestamp are persisted on the paid order.
+An idempotent retry now requires both values to match the currently published
+row in addition to the exact paid entitlement/payment tuple. This prevents a
+later version substitution or timestamp rewrite from being accepted as an
+unchanged retry.
+
+The PGlite test now mutates the publication version pointer and publication
+timestamp independently, asserts each retry is rejected, and restores the
+original fixture values before continuing the webhook assertions. This is
+source-only coverage; SQL/PGlite execution remains pending explicit approval.
