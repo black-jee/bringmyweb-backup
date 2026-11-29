@@ -193,3 +193,16 @@ Outstanding release blockers:
 6. expiry/payment/deletion concurrency has not been demonstrated in real PostgreSQL.
 
 No SQL was applied. No readiness flag, Storage visibility, Auth state, payment, trial, publication, cron, or customer data was changed. No CI, deployment, or merge was triggered. The PR remains draft/open/unmerged.
+
+
+## 10. Source-only correction added after the live policy inspection
+
+A new forward migration was authored at
+`supabase/migrations/20261129230000_site_form_submission_account_deletion_write_guard.sql`.
+
+It recreates the exact live policy name `owners update inbox status only`, retains the owner and project association predicates, and adds `private.is_active_account_for_write()` to both `USING` and `WITH CHECK`. A post-create assertion fails the migration if either expression lacks the helper. The migration does not grant any new table or column privileges; the existing authenticated UPDATE(status)-only grant is intentionally untouched.
+
+A source contract test was added at
+`tests/site-studio/form-inbox-account-deletion-guard.test.js` to check the owner/project scope, both account-barrier expressions, migration assertion, and absence of broader UPDATE grants.
+
+**Important:** this is source-only work. The migration was not applied to Testing001 or Production, and the test was not executed. The migration's new `20261129230000` version is unique within the current source tree, but it does not resolve the pre-existing duplicate 13:00, 14:00, 15:00, and 16:00 version prefixes or the dependency-order issue in the 16:00 migration. Full ordered replay remains required before any installation approval.
