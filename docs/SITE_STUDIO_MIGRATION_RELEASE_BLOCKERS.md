@@ -629,3 +629,90 @@ existing Render service available as an option, with automatic deployment
 disabled. Every actual deployment still requires the user's explicit,
 deployment-specific approval. Do not create additional Render services,
 workers, cron jobs, or paid infrastructure without separate approval.
+
+
+### 35. Legacy live publishing lane is outside the canonical lock protocol
+
+A read-only inspection of the live Testing001 function definitions and ACLs
+found that the older Razorpay publishing lane remains materially different
+from the newer Test Mode finalizer described in section 31.
+
+**Legacy finalizer and webhook path**
+- `public.complete_site_publishing_order(text,text,integer,text)` locks
+  `private.site_publishing_orders` first, then reads/updates
+  `public.site_billing_accounts`. It does not acquire the per-user advisory
+  lock, the project-scoped `site-test-payment:` advisory lock, or explicitly
+  lock publication → billing → project in the canonical order.
+- Its paid-order replay checks payment ID, amount and currency, then reads the
+  billing period end without validating the full entitlement/publication
+  identity. Its first-finalization path marks the order paid and upserts the
+  billing row, but does not itself coordinate with account deletion or the
+  publication trigger's billing-row lock hierarchy.
+- `complete_site_publishing_order_from_webhook` serializes the webhook event
+  row and then calls the same legacy finalizer. The webhook wrapper therefore
+  inherits the finalizer's lock-order and deletion-barrier gaps; event-row
+  serialization does not solve them.
+
+**Legacy checkout and expiry paths**
+- `create_site_publishing_order` calls
+  `private.is_active_account_for_write()`, which provides the per-user
+  account-write barrier, then locks the project row with `FOR UPDATE`.
+  It does not take the shared project advisory lock used by the canonical
+  protocol. It subsequently locks/inserts the private order row.
+- `expire_site_publication_entitlements` uses a CTE that selects billing
+  candidates `FOR UPDATE SKIP LOCKED`, then updates billing, publication,
+  and project rows in that order. It does not first acquire/recheck the
+  per-user deletion barrier or shared project advisory lock, and its row-lock
+  order conflicts with the first-publication AFTER trigger, which holds the
+  publication row before locking billing. This is a concrete deadlock-risk
+  path, not a proven deadlock occurrence.
+- The legacy attach/fail/mark-unknown/reconciliation-context helpers mutate
+  the private order ledger but do not themselves acquire the shared
+  per-user/project lock hierarchy. They need to be classified and made
+  consistent with the final order-state protocol; reconciliation context
+  must also be reviewed for owner scoping and intended service-role-only use.
+
+**Live ACL evidence**
+- In Testing001, the legacy finalizer, webhook finalizer, expiry worker,
+  attach/fail/mark-unknown and reconciliation-context functions were
+  executable by `service_role` and `postgres`; the checkout RPC was
+  executable by `authenticated`, `service_role`, and `postgres`.
+  The inspected routine-privilege view showed no `PUBLIC`, `anon`, or
+  `authenticated` execute grant on the service finalizer/webhook/expiry
+  helpers.
+- The live Testing001 table grants still gave `service_role` direct
+  INSERT/UPDATE/DELETE (and other table privileges) on
+  `public.site_publications` and `public.site_projects`. It had SELECT
+  only on `public.site_billing_accounts`. Authenticated had SELECT only on
+  these three public tables.
+- This means section 32's pending migration revocation for direct
+  `site_publications` DML has not been applied to Testing001. Even after
+  that revocation, direct privileged writes to `site_projects` remain a
+  separate writer path requiring inventory and lock-protocol review. The
+  live billing table grants did not show direct service-role DML.
+
+**Required remediation before calling the lock protocol complete**
+1. Bring the legacy finalizer and webhook wrapper into the same canonical
+   per-user → project advisory-lock hierarchy and publication → billing →
+   project row-lock order, with Auth/deletion-job rechecks before entitlement
+   mutation. Preserve exact paid-order idempotency and never extend a period
+   on replay.
+2. Rework expiry candidate processing to discover candidates without row
+   locks, then acquire/recheck the per-user lock, acquire the project lock,
+   and lock/recheck publication → billing → project rows. Do not retain the
+   current billing-first `SKIP LOCKED` sequence.
+3. Audit every legacy ledger helper and Edge caller for order-row lock
+   ordering, owner scoping, account-deletion behavior, and retry semantics.
+4. Inventory all service-role Edge functions and SQL callers that write
+   `site_projects`, `site_publications`, or `site_billing_accounts`.
+   Revoke direct privileged table DML where supported guarded RPCs exist;
+   otherwise document and test the exact trusted writer contract.
+5. Add behavioral SQL tests and a real two-session PostgreSQL concurrency
+   regression for publication-vs-expiry, publication-vs-finalization,
+   deletion-vs-finalization, and concurrent webhook/checkout retries.
+
+This is a read-only live-definition/ACL audit plus source analysis. No SQL,
+ACL, payment, account, or storage state was changed. No migration was applied,
+no CI or runtime test was run, and no deployment occurred. The live
+Testing001 state is not evidence that the pending section 32 revocation or
+section 31 canonical lock changes are installed.
