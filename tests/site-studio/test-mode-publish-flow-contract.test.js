@@ -264,6 +264,7 @@ test("publishing-plan recovery reloads open orders and fails closed when history
   assert.match(workspace, /if \(screen === "publish-plans" \|\| screen === "test-payments"\)\s*void loadTestPaymentTransactions\(\)/);
   assert.match(workspace, /testPaymentLoading \\|\\| Boolean\\(testPaymentError\\) \\|\\| Boolean\\(blockedPlanOrder\\)/);
   assert.match(workspace, /Order status unavailable — retry check/);
+  assert.match(workspace, /testPaymentError && <div className="studio-alert" role="alert">[\\s\\S]*?Retry order check/);
   assert.match(workspace, /Resolve existing order first/);
   const checkoutStart = workspace.indexOf("const startPaidCheckout = async (plan)");
   const checkoutEnd = workspace.indexOf("const renameSite = async (site)", checkoutStart);
