@@ -73,6 +73,21 @@ The remaining Nov 29 prefixes in this batch are unique: `29100000`, `29103000`, 
 
 Supabase migration versions are the timestamp prefixes; duplicate versions cannot be treated as two safely ordered independent migrations. Do not apply this batch until every file has a unique version and the dependency order is reviewed. Do not simply rename files without first reconciling the intended sequence and all environments' migration histories.
 
+
+## 2B. Public-asset budget reconciliation against deployed Edge Function
+
+Testing001's deployed `site-public-asset` Edge Function is ACTIVE v3. A read-only fetch of the deployed source confirms it calls both:
+- `reserve_site_public_asset_request_budget`
+- `reserve_site_public_asset_bytes`
+
+It enforces a 3 MiB maximum object size and reserves against a 5 MiB per-object ceiling. The live SQL definition of `reserve_site_public_asset_bytes` also contains the 5,242,880-byte (5 MiB) ceiling and grants EXECUTE only to `service_role`.
+
+The two Nov 29 source files sharing prefix `20261129150000` disagree:
+- `site_public_asset_proxy_budget` is a stale proposal: its header says the Edge handler does not call the reservation RPCs, and its byte RPC caps reservation at 3 MiB.
+- `site_studio_public_asset_abuse_budget` uses the 5 MiB reservation ceiling consistent with deployed v3 and the live SQL function.
+
+The live Testing001 ledger records both migration names under distinct Nov 28 versions (`20261128193158` and `20261128193326`), and the later 5 MiB definition is the current installed behavior. Do not reapply the stale 3 MiB file or treat both same-prefix Nov 29 files as independent. Preserve the 3 MiB bucket/object cap and 5 MiB reservation ceiling as separate invariants in one reconciled forward source.
+
 ## 3. Concrete dependency inversion at 29160000
 
 `20261129160000_enable_site_public_entitlement_enforcement.sql` calls:
