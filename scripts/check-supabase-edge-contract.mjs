@@ -72,6 +72,8 @@ for (const name of ["deleteAccount", "manageAccounts"]) {
 assert.match(source.register, /allowedOrigins\.includes\(origin\)\s*\?\s*origin\s*:\s*allowedOrigins\[0\]/, "register must use the exact Vercel origin for originless responses");
 assert.match(source.consultation, /const FALLBACK_SITE_ORIGIN = "https:\/\/company-001\.vercel\.app"/, "consultation must use Vercel as its originless response fallback");
 assert.ok(source.consultation.includes('"https://bringmyweb-bhavishyacodzs-projects.vercel.app"'), "consultation must explicitly allow the verified BringMyWeb production origin");
+assert.ok(source.consultation.includes('"https://bringmyweb-backup.vercel.app"'), "consultation must allow the verified bringmyweb-backup Vercel production domain");
+assert.ok(source.consultation.includes('"https://bringmyweb-backup.onrender.com"'), "consultation must allow the verified Render production domain");
 assert.match(source.viewEvidence, /const FALLBACK_SITE_ORIGIN = "https:\/\/company-001\.vercel\.app"/, "evidence viewing must use Vercel as its originless response fallback");
 assert.match(source.deleteEvidence, /origin\s*\|\|\s*"https:\/\/company-001\.vercel\.app"/, "evidence deletion must use Vercel as its originless response fallback");
 for (const name of ["consultation", "viewEvidence", "deleteEvidence"]) {
