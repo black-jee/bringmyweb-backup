@@ -119,6 +119,44 @@ The 29130000 and 29150000 repair migrations are dynamic source-rewrite patches a
 
 **Required remediation:** compose the paid-trial and expired-trial recovery behavior into one canonical final `complete_site_test_payment_order` definition that also uses `private.site_preview_publishing_release_ready()`. Do not rely on the current dynamic patch migrations remaining effective before a later full replacement. Add disposable-database regression cases for: first paid conversion of a trial-published site; idempotent retry after entitlement already applied; exact expired paused trial recovery; rejection of unrelated paused billing rows; preservation of the original publication/version on repair; and rejection of mismatched payment IDs/amount/currency. Recheck function ACLs and fixed search path on the final definition.
 
+
+### 11. Exact composition requirements for the canonical payment finalizer
+
+A second pass inspected the complete finalizer body in `29180000` and checked every literal anchor used by the two repair migrations against that body. The repairs cannot safely be replayed as-is after the 29180000 replacement:
+
+- The 29130000 repair's existing-publication early-return anchor is present, and its draft/version/publication/order/return anchors are mostly present. Its billing-condition anchor is not present because the 29180000 finalizer uses a different `v_verified_paid_repair` / `site_test_payment_entitlement_renewable(...)` structure. A blind dynamic replacement would fail at that anchor and roll back the repair transaction.
+- The 29150000 repair's original `billing_status = 'trialing'` anchor is absent from the 29180000 finalizer. It therefore cannot extend the final function to expired paused trials by running unchanged after 29180000.
+- The final 29180000 function currently requires a billing row to pass `private.site_test_payment_entitlement_renewable(...)` unless it is already an active paid row. That predicate path does not implement the explicit exact trial-only-row conversion introduced by the 29130000 repair.
+
+The canonical finalizer should be composed directly from the 29180000 body, retaining its strict order/payment validation, owner-scoped project lock, private preview readiness gate, Test Mode lane gate, and verified-paid-order repair. Then integrate the recovery cases as a single explicit billing-state decision before the entitlement update:
+
+1. **Already-paid replay:** accept only the same verified order/payment IDs and every paid entitlement field matching the immutable order and original paid timestamp; set an idempotent-replay flag and do not extend the billing period.
+2. **Trial-published conversion:** accept only a `trialing` billing row with non-null `first_published_at`, `trial_ends_at = first_published_at + interval '24 hours'`, and every paid/subscription/period field still null. Preserve the original trial timestamps. Set an already-published flag only after verifying the project's current publication belongs to the same project and owner.
+3. **Expired-trial recovery:** permit `paused` only when `trial_ends_at <= statement_timestamp()` and the row satisfies the same exact trial-only/no-payment/no-subscription/no-paid-period predicates. Reject any paused row with payment/subscription references, a missing/altered trial window, or an unrelated billing state.
+4. **New paid-only purchase:** retain the existing path for a project with no billing row and no publication; do not grant a free trial.
+5. **Other existing billing states:** fail closed unless an explicitly reviewed renewable-entitlement rule authorizes that exact state. Do not broaden the generic renewable predicate to make the two recovery cases pass.
+
+For cases 2 and 3, do not require a new draft if a valid same-owner publication already exists. Do not create a new `site_versions` row, replace the current publication version, change `published_at`, or create a second publication. Update only the exact billing row with the verified paid entitlement and the existing payment-order row; return the preserved publication timestamp. For cases 1 and 2/3, ensure the order transition is idempotent and a retry cannot extend the period or duplicate publication. The paid period should be derived from one stable `paid_at`/transaction timestamp and immutable order duration, not recalculated on each retry.
+
+The original 29130000 repair also replaces the order's `updated_at` with `statement_timestamp()` and returns `coalesce(v_published_at,v_now)`. Since the 29180000 body initializes `v_now := statement_timestamp()`, preserve the original publication timestamp explicitly for the recovery cases; keep the order timestamp semantics consistent and test them rather than mechanically copying the patch text.
+
+**Required regression matrix (disposable database only):**
+
+| Scenario | Expected result |
+|---|---|
+| New paid-only purchase, no billing/publication | One paid entitlement and one publication/version |
+| First paid conversion of valid trial-published site | Paid entitlement; original publication/version/timestamp unchanged |
+| Exact retry after trial conversion | Idempotent success; no period extension or extra version |
+| Exact expired paused trial-only recovery | Paid entitlement; no republish; original publication timestamp preserved if retained |
+| Paused row with any payment/subscription/paid-period reference | Reject |
+| Trial row with non-24-hour or missing trial timestamps | Reject |
+| Active row with mismatched plan, amount, currency, payment ID, order ID, period, or paid timestamp | Reject |
+| Different provider payment ID or amount/currency than immutable order | Reject |
+| Project/publication/version owner mismatch | Reject |
+| Readiness gate false or Test Mode lane disabled | Reject before entitlement/publication mutation |
+
+Also assert final function metadata and grants: `SECURITY DEFINER`, empty `search_path`, no `PUBLIC`/`anon`/`authenticated` execute, intended `service_role` execute only; run the complete Site Studio SQL tests and disposable migration replay. These are requirements, not tests already executed.
+
 ## Safe remediation sequence
 
 1. Freeze migration execution and release-flag changes.
@@ -127,7 +165,7 @@ The 29130000 and 29150000 repair migrations are dynamic source-rewrite patches a
 4. Consolidate budget SQL to accept the 5 MiB reservation while retaining the 3 MiB object-size and bucket limits, then test SQL and Edge integration together.
 5. Order private bucket creation and readiness function definitions before any dependent release gate.
 6. Keep enablement as a final, separately approved operation; verify published-site availability and private asset delivery first.
-7. Compose both paid-trial recovery repairs into the final private-bucket-gated payment finalizer; verify the final installed body retains every intended branch.
+7. Compose both paid-trial recovery repairs directly into the 29180000 finalizer; the existing dynamic text-rewrite patches are not reusable unchanged after that full replacement. Preserve all recovery and security branches from section 11.
 8. Test the entire sequence on disposable PostgreSQL and inspect actual test output before requesting a Testing001 migration approval.
 
 ## Execution record
