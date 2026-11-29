@@ -17,6 +17,11 @@ Deno.test("account deletion preserves Site Studio payment history and detaches T
         owner_user_id uuid not null references auth.users(id) on delete cascade
       );
 
+      create table public.site_versions(
+        id uuid primary key,
+        project_id uuid not null references public.site_projects(id) on delete cascade,
+        owner_user_id uuid not null references auth.users(id) on delete cascade
+      );
       create table private.site_account_trial_claims(
         owner_user_id uuid primary key references auth.users(id) on delete restrict,
         claimed_project_id uuid not null references public.site_projects(id) on delete restrict,
@@ -41,6 +46,8 @@ Deno.test("account deletion preserves Site Studio payment history and detaches T
         id uuid primary key,
         owner_user_id uuid not null references auth.users(id) on delete restrict,
         project_id uuid not null references public.site_projects(id) on delete restrict,
+        finalized_version_id uuid references public.site_versions(id) on delete restrict,
+        finalized_published_at timestamptz,
         status text not null
       );
       create table private.site_test_payment_webhook_events(
@@ -75,6 +82,7 @@ Deno.test("account deletion preserves Site Studio payment history and detaches T
     const agreement = "44444444-4444-4444-8444-444444444444";
     const publishingOrder = "55555555-5555-4555-8555-555555555555";
     const testOrder = "66666666-6666-4666-8666-666666666666";
+    const version = "88888888-8888-4888-8888-888888888888";
     const financeEntry = "77777777-7777-4777-8777-777777777777";
 
     await db.query("insert into auth.users(id) values ($1::uuid)", [owner]);
@@ -91,9 +99,10 @@ Deno.test("account deletion preserves Site Studio payment history and detaches T
       "insert into private.site_publishing_orders(id,owner_user_id,project_id,status) values ($1::uuid,$2::uuid,$3::uuid,'created')",
       [publishingOrder, owner, project],
     );
+    await db.query("insert into public.site_versions(id,project_id,owner_user_id) values ($1::uuid,$2::uuid,$3::uuid)", [version, project, owner]);
     await db.query(
-      "insert into private.site_test_payment_orders(id,owner_user_id,project_id,status) values ($1::uuid,$2::uuid,$3::uuid,'paid')",
-      [testOrder, owner, project],
+      "insert into private.site_test_payment_orders(id,owner_user_id,project_id,finalized_version_id,finalized_published_at,status) values ($1::uuid,$2::uuid,$3::uuid,$4::uuid,'2026-11-30T00:00:00Z','paid')",
+      [testOrder, owner, project, version],
     );
     await db.query(
       "insert into private.site_test_payment_webhook_events(provider_event_id,order_id) values ('evt-retained',$1::uuid)",
@@ -132,7 +141,12 @@ Deno.test("account deletion preserves Site Studio payment history and detaches T
     });
 
     assert.equal((await db.query("select count(*)::int count from private.site_publishing_orders where id=$1::uuid", [publishingOrder])).rows[0].count, 1);
-    assert.equal((await db.query("select count(*)::int count from private.site_test_payment_orders where id=$1::uuid", [testOrder])).rows[0].count, 1);
+    const retainedOrder = (await db.query("select owner_user_id::text,project_id::text,finalized_version_id::text,finalized_published_at::text,status from private.site_test_payment_orders where id=$1::uuid", [testOrder])).rows[0];
+    assert.equal(retainedOrder.owner_user_id, owner);
+    assert.equal(retainedOrder.project_id, project);
+    assert.equal(retainedOrder.finalized_version_id, version, "finalized version UUID remains historical evidence");
+    assert.equal(retainedOrder.status, "paid");
+    assert.equal((await db.query("select count(*)::int count from public.site_versions where id=$1::uuid", [version])).rows[0].count, 0);
     assert.equal(
       (await db.query(
         "select e.provider_event_id,o.id::text order_id from private.site_test_payment_webhook_events e join private.site_test_payment_orders o on o.id=e.order_id where e.provider_event_id='evt-retained'",
