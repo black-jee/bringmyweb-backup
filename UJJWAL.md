@@ -751,3 +751,15 @@ The two DIMW records are separate project/site IDs with the same display name. T
 - The new test has **not** been executed in this session. Do not claim it passed until actual test output is inspected.
 
 **Next:** run the focused Node test and relevant Edge Function checks locally/CI without deploying. Then investigate the webhook secret *names only* and compare the Testing001 deployed function with repository source. Do not read or print secret values. Keep the production/preview shared-database issue as the highest architecture blocker; do not create, resume, or modify a Production Supabase project without explicit approval.
+
+
+## 32. Read-only live audit cross-check — Testing001
+
+Checked the deployed Edge Function source and live PostgreSQL function definitions on 2026-11-29. No secrets were read and no database rows or functions were changed.
+
+- Deployed `reconcile-site-test-payment-order` is **ACTIVE v9**, `verify_jwt=true`. Its three Vercel Preview regexes still contain the broken double escaping. The repository correction in section 31 is not live until a separately approved Edge Function deployment.
+- Deployed `razorpay-test-order-webhook` is **ACTIVE v7**, `verify_jwt=false` as expected for a signed provider webhook. Its source explicitly requires `RAZORPAY_TEST_WEBHOOK_SECRET`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY`; missing any returns 503 `razorpay_test_webhook_not_configured`. The available Supabase connector does not expose Edge Function secret *names* or metadata, so presence cannot be confirmed through this connector. No secret values were accessed.
+- Live `public.complete_site_test_payment_from_webhook(...)` inserts the event row and then calls `public.complete_site_test_payment_order(...)` in the **same PostgreSQL transaction**. If the fulfilment call raises, PostgreSQL rolls back the event insert too. This confirms the audit's evidence-loss concern. A durable design needs a separately committed ingest step (deduplicated event receipt) followed by an independently retryable fulfilment step; merely catching the error inside the same transaction is not sufficient.
+- Live `public.create_site_test_payment_order(...)` still reuses an open order only for the same plan and raises `test_payment_order_plan_change_blocked` for a different plan. This is the current financial-safety guard, not a UI-only issue.
+
+**Do not deploy the regex fix yet without explicit user permission.** Before touching the webhook or database lifecycle, first confirm secret metadata through the Supabase Dashboard (names only), then review the Razorpay webhook URL/event/active status and auto-capture setting. No test orders, payments, secret reads, schema writes, or deployment actions were performed during this audit.
