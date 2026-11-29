@@ -126,3 +126,40 @@ Candidate unique timestamp order for a disposable replay (proposed only; not com
 | `20261129161000` | `enable_site_public_entitlement_enforcement` |
 
 This is a dependency plan only. It has NOT been applied to branch filenames, Testing001, Production, or any remote migration ledger. Before renaming files, the full set must be checked against all other branch migrations, and the exact ordered bundle must pass a clean disposable PostgreSQL replay, including the data-dependent entitlement rollout guard. The historical missing migrations still block treating the branch as a complete reconstruction.
+
+
+## Section 2 — Superseding correction after tracing the complete 18:00–22:00 chain
+
+**The candidate timestamp sequence in Section 1 is withdrawn. Do not use it for renaming or replay.** It stopped too early and would have left a later full-function replacement in control.
+
+### Canonical payment finalizer wins over the earlier text patches
+
+The exact source review of `20261129180000_site_studio_preview_private_asset_bucket.sql` confirms that it replaces all three trial/payment functions again, including `public.complete_site_test_payment_order`. The later `20261129220000_site_test_payment_canonical_finalizer.sql` replaces checkout/finalization once more and is the authoritative final implementation. Consequently:
+
+- `20261129130000_repair_paid_trial_publication_finalization.sql` is a transient text patch. Its changes are overwritten by later full function definitions and must not be treated as the durable repair.
+- `20261129150000_repair_expired_trial_paid_order_recovery.sql` is also a transient text patch. The canonical finalizer supersedes it.
+- The canonical finalizer itself contains explicit handling for an expired exact 24-hour trial in both states: still-published `trialing` converts in place, and expiry-worker-paused `paused` restores the retained publication/version in place. It rejects stale payment/subscription/cancellation references and malformed trial timestamps. Existing PGlite coverage in `tests/site-studio/test-mode-payment-ledger-pglite.test.ts` exercises paused-trial restoration, already-published trial conversion, replay identity and malformed historical references.
+- This does **not** establish support for renewal after an already-paid one-time entitlement has expired. The canonical finalizer explicitly rejects a paid retry whose derived entitlement period has already expired and requires reconciliation for other paid billing states. Treat expired paid-term renewal as a distinct unresolved product/payment rule; do not confuse it with expired free-trial recovery.
+
+The right action is not to move the old text patches after the canonical migration: their exact anchors target an earlier function body and are not a safe post-canonical patch. Determine from every target migration ledger whether either transient migration was already applied. For a clean future baseline, decide whether to retire these transient source files or preserve them only as historical reconstruction artifacts, with explicit provenance; do not silently replay them as effective finalizer changes.
+
+### The 16:00 release files also need a semantic decision, not just timestamp sorting
+
+The complete sequence shows:
+
+- `29180000_site_studio_preview_private_asset_bucket` creates the dedicated private bucket and defines `private.site_preview_publishing_release_ready()` against that private bucket.
+- `29190000_site_studio_preview_publish_activation_switch` adds `preview_publishing_enabled` and tightens that predicate.
+- The 18:00 migration also replaces `public.site_public_asset_delivery_is_enabled()` to inspect the private Preview bucket, superseding the 16:00 guard's version that inspected the legacy public bucket.
+- `29160000_enable_site_public_entitlement_enforcement` calls the preview readiness predicate and the asset-delivery predicate, so it cannot execute before the 18:00 and 19:00 definitions. It sets `public_enforcement_enabled=true` and performs a data-dependent inventory assertion; keep this rollout operation separately reviewed and last after all required schema/function/ACL/Storage prerequisites.
+- `29160000_site_studio_asset_delivery_bucket_guard` checks `site-studio-assets` (the legacy bucket) for `public=false`, while the verified live legacy bucket is intentionally public for compatibility. The later private-preview design uses `site-studio-assets-private`. This 16:00 guard is therefore not simply a harmless prerequisite: its legacy-bucket predicate is incompatible with the known legacy-bucket state and is superseded for the Preview delivery path by the 18:00 migration. Do not apply it without deciding whether its legacy readiness function is still referenced and replacing or retiring it safely.
+
+### Corrected high-level dependency facts (not a final timestamp proposal)
+
+1. The private Preview bucket and owner-scoped Storage policies must exist before Preview readiness can be true.
+2. The Preview activation setting/predicate must exist before payment checkout/finalization can pass its Preview gate.
+3. The canonical Test Mode finalizer at 22:00 must remain after those Preview readiness definitions. It is the authoritative finalizer and already includes expired free-trial restoration; the two older exact-text repairs are not durable after it.
+4. Account-deletion private-asset support and version-asset delete guards must be reconciled with both buckets and the final cleanup manifest before release.
+5. The public-entitlement activation side effect must occur only after the complete final public-read predicates, finalizer, bucket predicates, Edge function parity, and published-site inventory checks are validated. Its current 16:00 version prefix is not a safe dependency order.
+6. The 16:00 legacy-bucket guard and the 13:00/15:00 transient finalizer patches need explicit disposition. Do not force them into a numbered chain merely to eliminate duplicate prefixes.
+
+No migration filenames, database objects, migration ledgers, flags, Edge Functions, or deployments were changed by this review. Full clean disposable PostgreSQL replay remains outstanding.
