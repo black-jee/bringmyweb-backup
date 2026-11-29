@@ -3762,3 +3762,8 @@ Additional Claude findings were cross-checked read-only against Testing001 and c
 - Testing001 migration ledger records applied versions `20261127050231 site_studio_one_time_publishing_orders` and `20261128064423 site_studio_test_payment_ledger`, but the current Git tree has no matching migration source files (exact expected paths return 404). The validation proposal SQL contains helper bodies but is not an applied migration. This is now a specific missing-applied-source recovery task, not a claim that the helper functions are absent from the live DB.
 - Current Edge caller behavior: both payment-order creators call fail only on provider HTTP 4xx; 5xx, network errors, malformed provider responses and attach errors go to provider_unknown. Keep this distinction in tests. Live helper functions still lack the canonical user/project lock hierarchy.
 - Details and live catalog fingerprints are recorded in `docs/SITE_STUDIO_DIRECT_WRITE_AND_PROVIDER_SOURCE_AUDIT_NOV29.md`. Do not invent replacement migration SQL or rewrite history; recover exact source if possible, otherwise clearly label reconstruction.
+
+### 29 November 2026 — branch/PR checkpoint after documentation work
+
+- Latest branch HEAD: `dc3e763c81b3102fbb6c5207254e41e18991856e`. PR #2 remains open, draft, and unmerged; GitHub currently reports `mergeable=true` but `mergeable_state=unstable`. Latest PR metadata: 89 changed files, 13,066 additions, 205 deletions. Do not merge.
+- Latest commit status remains Vercel failure: `Deployment rate limited — retry in 24 hours`. No CI or deployment was triggered. Render remains a possible alternate only after separate deployment approval.
