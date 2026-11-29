@@ -448,3 +448,20 @@ parameters as independent proof of capture.
 
 These checks are source-reviewed only. The expanded PGlite suite remains
 unexecuted, and no CI workflow or database migration was run.
+
+
+### 23. Canonical finalizer release-gate and ownership regression coverage
+
+Extended the same PGlite behavioral test with additional direct calls to the
+canonical SQL function:
+- Replaces the Preview readiness test double with `false` and asserts the
+  finalizer rejects before entitlement/publication work.
+- Disables the singleton Test Mode lane and asserts the finalizer rejects.
+- Creates an order whose owner differs from the referenced project's owner
+  and asserts the finalizer refuses to publish that project.
+
+These are test-source additions only. They have not been executed. Remaining
+high-value cases include active-paid retry artifact mismatches (each immutable
+field independently), publication/version owner and project mismatches,
+malformed trial timestamps and cancellation metadata, invalid provider payment
+reference, and SQL/runtime execution against the complete disposable schema.
