@@ -449,7 +449,7 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
       () => db.query(
         "select * from public.complete_site_test_payment_order('order_test_fixture','pay_test_fixture',70000,'INR')",
       ),
-      /test_payment_site_has_unreconciled_billing_history/,
+      /test_payment_paid_order_reconciliation_required/,
       "paid retry rejects an active entitlement with mismatched amount",
     );
     await db.query(
