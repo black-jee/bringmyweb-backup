@@ -1764,3 +1764,12 @@ Commits include `7b106a1a`, `98661c63`, `c12eb890`, `486d462f`, `1098cc67`, and 
 Read-only branch scan of the full Git tree and the Site Studio workspace found one browser upload writer in `src/site-studio/SiteStudioWorkspace.jsx`: it enforces a 3 MiB upload limit, uses the selected bucket, and does insert-only upload. The public asset Edge Function serves no more than 3 MiB, reserves 5 MiB, validates MIME and file signature, and falls back to the legacy bucket only for older assets. No second Site Studio browser upload writer was identified in the scanned tree; the migration script and storage policies still need separate lifecycle review.
 
 Latest checks: PR #2 remains open/draft/unmerged; GitHub reports mergeable=false with mergeable_state=unknown (not evidence of a conflict or a clean merge). No Actions workflow run is associated with current head `13fc1d785d7d5e62b46e5909db7c48f9c3fb9388`. No test pass is claimed. No deployment or live DB change.
+
+
+## Section 77 — Remove inert proposal from executable migrations (30 Nov 2026)
+
+Inspected both duplicate 20261129150000 asset-budget files. The 3 MiB `site_public_asset_proxy_budget` file explicitly labels itself a release-gated proposal that must not be applied on its own and states the current Edge handler does not call the RPCs. The 5 MiB `site_studio_public_asset_abuse_budget` file matches the current Edge caller's 5 MiB reservation and Preview entitlement predicate. Preserved the full 3 MiB proposal at `supabase/validation/legacy_site_public_asset_proxy_budget_inert.sql` and removed its timestamped file from `supabase/migrations`; updated the Node contract test to read the preserved validation artifact. This does not alter any remote migration ledger or live database.
+
+Important: this does NOT resolve all duplicate versions. A fresh full-tree inventory still finds collisions at 20261129130000 (paid-trial repair / publish activation gate), 20261129140000 (owner-scoped reconciliation / private-asset release gate), 20261129150000 (expired-trial recovery / 5 MiB asset budget), and 20261129160000 (entitlement enforcement / bucket guard). In particular, the 1600 bucket guard must precede entitlement enablement. The remaining migrations require a dependency-reviewed timestamp sequence before any apply attempt.
+
+Latest source commit chain includes `0e72b6f6`, `59534fa9`, and `a43e5a8d`. No tests were executed; no CI result is claimed. PR remains draft/open/unmerged. No Testing001 or Production changes and no hosting deployment.
