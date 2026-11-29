@@ -178,6 +178,20 @@ If the publication row or matching version is missing, duplicated, or owner/proj
 
 Add regression coverage that first publishes a trial site, runs the expiry worker with a controlled future timestamp, asserts billing is paused/project draft/publication false while the original version and timestamp remain, then finalizes the exact verified payment and asserts the same publication ID, version ID, and `published_at` are restored. Also test missing/mismatched publication/version rejection and ensure a retry leaves version count and publication identity unchanged.
 
+
+### 13. Existing SQL tests do not exercise the payment-finalizer recovery lifecycle
+
+I inspected the current Site Studio SQL test files in the branch:
+
+- `site_studio_public_entitlement_enforcement.test.sql` checks catalog state, RLS policies, function metadata, execution grants, and the expiry worker's signature/permissions. It does not create a trial publication, execute expiry, or call the paid-order finalizer.
+- `site_studio_security.test.sql` checks table security, owner policies, storage policies, and account-deletion function contracts. It does not exercise trial/payment recovery.
+- `site_studio_account_trial_claim.test.sql` checks trial-claim ledger/function metadata and grants. It does not test paid conversion or expiry recovery.
+- `site_studio_one_time_orders.test.sql` targets the separate `site_publishing_orders` API contract and catalog permissions. It is not a behavioral test for `private.site_test_payment_orders` or `public.complete_site_test_payment_order(text,text,integer,text)`.
+
+Consequently, the newly identified expiry-to-paused-to-republish behavior is currently specified but not covered by an executable SQL behavioral regression in these test files. Catalog assertions cannot prove the transaction updates the correct publication/version rows or preserves timestamps under retry.
+
+**Required addition:** create a dedicated transactional pgTAP test file for the finalizer using isolated fixtures and controlled timestamps. It must exercise the actual SQL transitions (not only search function source text), include both the still-published trial and expiry-paused trial paths, verify exact provider order/payment evidence, and assert row identity/version/timestamp preservation before and after retry. Include negative cases for unrelated paused rows, altered trial windows, wrong payment IDs/amount/currency, and owner/project/version mismatches. Run it only in disposable local Supabase/PostgreSQL, never Testing001 or Production. Until this test exists and passes with a full migration replay, the finalizer is not validated.
+
 ## Safe remediation sequence
 
 1. Freeze migration execution and release-flag changes.
@@ -187,7 +201,7 @@ Add regression coverage that first publishes a trial site, runs the expiry worke
 5. Order private bucket creation and readiness function definitions before any dependent release gate.
 6. Keep enablement as a final, separately approved operation; verify published-site availability and private asset delivery first.
 7. Compose both paid-trial recovery repairs directly into the 29180000 finalizer; the existing dynamic text-rewrite patches are not reusable unchanged after that full replacement. Preserve the exact in-place publication restoration semantics in section 12 as well as the billing-state and security branches from section 11.
-8. Test the entire sequence on disposable PostgreSQL and inspect actual test output before requesting a Testing001 migration approval.
+8. Add behavioral pgTAP coverage for the real expiry/finalizer transitions (section 13), then test the entire sequence on disposable PostgreSQL and inspect actual test output before requesting a Testing001 migration approval.
 
 ## Execution record
 
