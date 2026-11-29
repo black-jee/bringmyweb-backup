@@ -267,7 +267,18 @@ Deno.serve(async (req: Request) => {
   }
 
   if (providerOrder.status !== "paid") {
-    return respond(200, { ok: true, reconciled: true, payment: "not_paid" });
+    // "attempted" is not proof that the customer has no in-flight or
+    // authorized payment. Keep the existing intent blocked until webhook or
+    // a later provider lookup resolves it. Only a never-attempted order with
+    // zero paid amount can be safely described as not paid.
+    if (providerOrder.status === "created" && providerOrder.amountPaid === 0) {
+      return respond(200, { ok: true, reconciled: true, payment: "not_paid" });
+    }
+    return respond(202, {
+      ok: true,
+      reconciled: true,
+      payment: "awaiting_verified_webhook",
+    });
   }
 
   // A paid provider order must have exactly one matching captured payment.
