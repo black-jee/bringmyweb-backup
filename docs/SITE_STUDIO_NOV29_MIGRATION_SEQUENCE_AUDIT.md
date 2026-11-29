@@ -15,7 +15,48 @@ A fresh read-only `list_migrations` result for Testing001 (`vctyqqzedytovfsayqae
 - Version: `20261128205310`
 - Name: `enable_site_public_entitlement_enforcement`
 
-No Nov 29 migration version is recorded as applied in Testing001. This is a migration-history observation only; it does not prove that every live object matches the recorded migration bodies. Earlier audits found live schema drift, so object-by-object reconciliation is still required.
+No Nov 29 migration version is recorded as applied in Testing001. However, a separate name-based comparison below finds 15 of the 18 Nov 29 source migration names already applied under earlier Nov 28 versions. This is a migration-history observation only; live object definitions still require object-by-object reconciliation.
+
+
+## 2A. Critical migration-ledger reconciliation: 15 names already applied
+
+A fresh Testing001 `list_migrations` result was compared by migration **name** (not just version prefix) against all 18 Nov 29 source files. Although no `20261129...` version is recorded in Testing001, **15 of the 18 migration names are already present in the live ledger under earlier Nov 28 versions**:
+
+| Current source file | Already-applied Testing001 version |
+|---|---:|
+| `29100000_site_studio_account_trial_claim` | `20261128190550` |
+| `29103000_site_studio_selected_site_trial_publication_integration` | `20261128190727` |
+| `29110000_site_studio_public_entitlement_enforcement` | `20261128190836` |
+| `29120000_site_test_payment_expired_entitlement_renewal` | `20261128191744` |
+| `29130000_repair_paid_trial_publication_finalization` | `20261128204136` |
+| `29130000_site_studio_publish_activation_release_gate` | `20261128192208` |
+| `29140000_owner_scoped_test_payment_reconciliation` | `20261128204338` |
+| `29140000_site_studio_private_asset_release_gate` | `20261128192904` |
+| `29150000_repair_expired_trial_paid_order_recovery` | `20261128204724` |
+| `29150000_site_public_asset_proxy_budget` | `20261128193158` |
+| `29150000_site_studio_public_asset_abuse_budget` | `20261128193326` |
+| `29160000_enable_site_public_entitlement_enforcement` | `20261128205310` |
+| `29160000_site_studio_asset_delivery_bucket_guard` | `20261128193640` |
+| `29180000_site_studio_preview_private_asset_bucket` | `20261128194539` |
+| `29190000_site_studio_preview_publish_activation_switch` | `20261128194915` |
+
+Only these three names are absent from the current Testing001 migration ledger:
+- `site_studio_account_deletion_private_assets`
+- `site_studio_version_asset_delete_guard`
+- `site_test_payment_canonical_finalizer`
+
+This is not merely a timestamp collision. The Nov 29 batch contains re-numbered copies/revisions of 15 migration names that Testing001 already records as applied. The live database also confirms the associated objects already exist, including `private.site_account_trial_claims`, `private.site_test_payment_webhook_events`, `private.site_test_payment_orders`, and `private.site_public_asset_budget_windows`.
+
+For example, the current `29100000_site_studio_account_trial_claim.sql` begins with a plain `CREATE TABLE private.site_account_trial_claims` (not `IF NOT EXISTS`), while that table is already installed. Replaying it under a new version would fail with an existing-relation error. Other files redefine functions or flags and may silently overwrite live behavior if replayed. **Do not apply any of the 15 same-name files as new migrations.** First compare the installed function/table/policy definitions with the intended desired state, then create a narrowly scoped forward migration only for actual differences. The three genuinely new migrations also require dependency, syntax, and isolated replay review.
+
+The live function snapshot reinforces the drift:
+- Installed `create_site_test_payment_order` and `complete_site_test_payment_order` currently include the older renewal helper and Preview readiness check, but not the new project advisory lock key.
+- Installed `complete_site_test_payment_from_webhook` has no advisory-lock protocol.
+- Installed `expire_site_publication_entitlements` still contains `FOR UPDATE SKIP LOCKED` and no shared project/user advisory lock.
+- Installed `private.claim_site_account_trial` has the Preview readiness check but no independent advisory lock.
+- Installed `prepare_site_asset_deletion` already includes the per-user advisory lock and deletion-job check.
+
+These are direct read-only observations from Testing001, not claims about Production. They demonstrate why the source migration sequence cannot be inferred from timestamps alone and why the pending canonical definitions must be turned into a carefully reconciled forward migration, not replayed wholesale.
 
 ## 2. Exact duplicate version collisions in the branch
 
