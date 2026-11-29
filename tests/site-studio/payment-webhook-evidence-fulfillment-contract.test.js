@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const migration = await readFile(
+  new URL("../../supabase/migrations/20261130030000_split_test_payment_webhook_evidence_and_fulfillment.sql", import.meta.url),
+  "utf8",
+);
+const webhook = await readFile(
+  new URL("../../supabase/functions/razorpay-test-order-webhook/index.ts", import.meta.url),
+  "utf8",
+);
+
+test("webhook evidence migration has one complete transaction boundary", () => {
+  assert.equal((migration.match(/\bcommit\s*;/gi) ?? []).length, 1);
+  assert.match(migration, /p_provider_order_id !~ '\^order_\[A-Za-z0-9_\-\]\{1,120\}\$'/);
+  assert.match(migration, /p_provider_payment_id !~ '\^pay_\[A-Za-z0-9_\-\]\{1,120\}\$'/);
+  assert.match(migration, /p_payload_sha256 !~ '\^\[0-9a-f\]\{64\}\$'/);
+});
+
+test("evidence ingestion is independent of account-active and deletion-job gates", () => {
+  const start = migration.indexOf("create or replace function public.record_site_test_payment_webhook_evidence");
+  const end = migration.indexOf("$function$;", start);
+  assert.ok(start >= 0 && end > start);
+  const ingestion = migration.slice(start, end);
+  assert.doesNotMatch(ingestion, /auth\.users|account_deletion_jobs|is_active_account/);
+  assert.match(ingestion, /pg_advisory_xact_lock\(hashtextextended\(v_owner_id::text, 0\)\)/);
+  assert.match(ingestion, /insert into private\.site_test_payment_webhook_events/);
+});
+
+test("fulfillment is a separate service-role operation using the canonical finalizer", () => {
+  assert.match(migration, /create or replace function public\.fulfill_site_test_payment_webhook_evidence/);
+  assert.match(migration, /from public\.complete_site_test_payment_order\(/);
+  assert.match(migration, /grant execute on function public\.fulfill_site_test_payment_webhook_evidence\(text\)\s+to service_role/);
+});
+
+test("webhook persists evidence before attempting fulfillment and acknowledges deletion withholding", () => {
+  const record = webhook.indexOf('"record_site_test_payment_webhook_evidence"');
+  const fulfill = webhook.indexOf('"fulfill_site_test_payment_webhook_evidence"');
+  assert.ok(record >= 0 && fulfill > record);
+  assert.match(webhook, /verifyRazorpayWebhookSignature\(rawBody, signature, webhookSecret\)/);
+  assert.match(webhook, /evidenceRecorded: true,[\s\S]*fulfillmentPending: true/);
+  assert.match(webhook, /fulfillmentError\.message\.includes\("account_unavailable"\)/);
+});
