@@ -87,10 +87,10 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
       -- The production helper also takes the account-deletion advisory lock.
       create function private.is_active_account_for_write() returns boolean
         language sql volatile
-        as $ select coalesce(nullif(current_setting('request.jwt.claim.active', true), '')::boolean, true) $;
+        as $$ select coalesce(nullif(current_setting('request.jwt.claim.active', true), '')::boolean, true) $$;
       -- PGlite test double for the production Preview release gate.
       create function private.site_preview_publishing_release_ready() returns boolean
-        language sql stable as $ select true $;
+        language sql stable as $$ select true $$;
       create table public.site_projects(
         id uuid primary key, owner_user_id uuid not null references auth.users(id),
         name text not null, slug text not null unique, status text not null,
