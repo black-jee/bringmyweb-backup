@@ -33,7 +33,7 @@ test("rollback is limited to manifest-created objects and rechecks source and de
   assert.match(script, /--confirm-rollback-private-copies/);
   assert.match(script, /if \(!item\.copiedByThisRun \|\| !item\.sha256 \|\| !item\.path\) continue/);
   assert.match(script, /source\.sha256 !== item\.sha256/);
-  assert.match(script, /destination\.sha256 !== item\.sha256/);
+  assert.match(script, /destination\.sha256 !== item\.sha256/);\n  assert.match(script, /Rollback refused because private copies are still referenced/);
 });
 
 test("copy workflow does not mutate document references or bucket visibility", () => {
