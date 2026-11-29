@@ -1,0 +1,33 @@
+name: Manual validation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Run repository validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      # Includes release/routing checks, Edge Function checks, billing SQL tests,
+      # and the Site Studio Node contract suite through the build's prebuild hook.
+      - name: Run additional public asset budget runtime test
+        run: npm run test:asset-budget-runtime
+
+      - name: Run full prebuild validation and production bundle build
+        run: npm run build
