@@ -6,6 +6,7 @@ const orderFunction = await readFile(new URL("../../supabase/functions/create-si
 const webhookFunction = await readFile(new URL("../../supabase/functions/razorpay-order-webhook/index.ts", import.meta.url), "utf8");
 const paymentVerificationFunction = await readFile(new URL("../../supabase/functions/verify-site-publishing-payment/index.ts", import.meta.url), "utf8");
 const reconciliationFunction = await readFile(new URL("../../supabase/functions/reconcile-site-publishing-order/index.ts", import.meta.url), "utf8");
+const testModeReconciliationFunction = await readFile(new URL("../../supabase/functions/reconcile-site-test-payment-order/index.ts", import.meta.url), "utf8");
 const config = await readFile(new URL("../../supabase/config.toml", import.meta.url), "utf8");
 const orderSql = await readFile(new URL("../../supabase/validation/site_studio_one_time_orders_proposal.sql", import.meta.url), "utf8");
 const reconciliationCore = await readFile(new URL("../../supabase/functions/_shared/razorpay-reconciliation-core.js", import.meta.url), "utf8");
@@ -208,4 +209,27 @@ test("order creation and checkout verification share the injectable Test Mode pr
   assert.match(providerCore, /fetchImpl = fetch/);
   assert.match(providerCore, /razorpay_test_credentials_required/);
   assert.match(providerCore, /razorpay_api_path_not_allowed/);
+});
+
+
+test("Test Mode reconciliation treats only a confirmed empty captured-payment list as awaiting webhook", () => {
+  const start = testModeReconciliationFunction.indexOf("const paymentCollection = await providerGet(");
+  const end = testModeReconciliationFunction.indexOf("const { data: finalRows", start);
+  const paymentLookup = testModeReconciliationFunction.slice(start, end);
+  assert.ok(start >= 0 && end > start);
+  assert.match(paymentLookup, /reconciliation_multiple_captured_payments/);
+  assert.match(paymentLookup, /reconciliation_payment_amount_or_currency_mismatch/);
+  assert.match(paymentLookup, /if \(conflict\)[\s\S]*?respond\(409[\s\S]*?manual_review/);
+  assert.match(paymentLookup, /code === "reconciliation_captured_payment_not_found"[\s\S]*?respond\(202[\s\S]*?awaiting_verified_webhook/);
+  assert.match(paymentLookup, /respond\(503, \{ error: "provider_payment_lookup_unavailable" \}\)/);
+  assert.doesNotMatch(paymentLookup, /return respond\(conflict \? 409 : 202/);
+});
+
+test("Test Mode reconciliation never treats provider transport or malformed-response errors as proof of no payment", () => {
+  const start = testModeReconciliationFunction.indexOf("const paymentCollection = await providerGet(");
+  const end = testModeReconciliationFunction.indexOf("const { data: finalRows", start);
+  const paymentLookup = testModeReconciliationFunction.slice(start, end);
+  assert.match(paymentLookup, /provider_payment_lookup_unavailable/);
+  assert.match(paymentLookup, /reconciliation_captured_payment_not_found/);
+  assert.match(paymentLookup, /not evidence that no payment exists/);
 });
