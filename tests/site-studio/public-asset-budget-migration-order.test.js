@@ -6,6 +6,10 @@ const edge = await readFile(
   new URL("../../supabase/functions/site-public-asset/index.ts", import.meta.url),
   "utf8",
 );
+const budget = await readFile(
+  new URL("../../supabase/functions/_shared/site-public-asset-budget.ts", import.meta.url),
+  "utf8",
+);
 const budgetMigration = await readFile(
   new URL("../../supabase/migrations/20261129150000_site_studio_public_asset_abuse_budget.sql", import.meta.url),
   "utf8",
