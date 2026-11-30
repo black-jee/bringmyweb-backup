@@ -1,8 +1,18 @@
 # Disposable PostgreSQL validation and account-recovery gate — Nov 30, 2026
 
-Branch: `fix/razorpay-testing001-preview-cors`  
+Working branch: `staging/validation-fixes-20261130` (source-only staging; not yet pushed to PR #2)  
 PR: #2 — must remain open, draft and unmerged.  
 Database target: disposable local Supabase only. Testing001 and Production are out of scope.
+
+## Current source-fix status — Nov 30
+
+The latest failed run (#19, commit `81a868fa3cb377be453f136e6a8a7b8d4bda1c4f`) replayed all 114 migrations and passed exact ledger parity, then exposed these pgTAP blockers: malformed owner-review dollar quoting; missing test-transaction Auth table privileges for the service-role deletion fixture; a cross-owner test attempting direct UPDATE despite the intentional RPC-only boundary; a later publication-upsert migration dropping the active-account write guard; and the unimplemented private Problem Reports backend.
+
+Source-only fixes now staged: owner-review assertions use explicit dollar tags; the Auth deletion fixture grants SELECT/DELETE to service_role only inside its rollback transaction; Site Studio cross-owner isolation uses the owner-scoped rename RPC and confirms direct UPDATE remains revoked; a forward-only migration restores the active-account/deletion serialization guard on the publication RPC; and the private Problem Reports backend has been promoted from the reviewed proposal into a migration with owner/AAL2 checks, HMAC-only rate limits, audit events, and bounded retention.
+
+The Problem Reports migration is not applied anywhere. Intake remains disabled until its separately approved server-side origin, Turnstile, HMAC and enablement configuration is supplied. The redundant draft reconstruction migration was removed after confirming the original active-account guard migration already exists in the repository.
+
+No validation workflow has been run for this staging head. No push to the PR branch, Testing001/Production mutation, Edge Function deployment, website deployment, or merge has occurred.
 
 ## Purpose
 
@@ -14,7 +24,7 @@ The workflow supports manual dispatch and pushes to `fix/razorpay-testing001-pre
 
 The single manual validation job installs dependencies once, then runs the disposable PostgreSQL stage and the normal repository build sequentially:
 
-1. Checks that the repository contains exactly 113 well-formed migration files with unique timestamp versions.
+1. Checks that the repository contains the exact well-formed migration inventory (count derived from filenames) with unique timestamp versions.
 2. Starts a disposable local Supabase stack with the pinned CLI version.
 3. Runs `supabase db reset --local` against the clean local database.
 4. Compares every applied `supabase_migrations.schema_migrations.version` to the exact repository filename version set; count-only parity is not accepted.
@@ -59,14 +69,14 @@ no SQL-body edits. This puts the Preview readiness definitions before the
 public-enforcement activation migration, matching Testing001's recorded
 chronology. The full corrected clean replay has not yet been run.
 
-The inventory remains 113 unique SQL migration files. The latest source
+The inventory was 114 unique SQL migration files at run #19; the staged source now contains 116 unique SQL migration files. The latest source
 correction is awaiting its disposable replay; ACL/RLS, Storage API,
 multi-session concurrency, runtime checks and production build are not yet
 verified on the corrected head.
 
 ## Testing001 migration-ledger reconciliation warning
 
-A read-only check of Testing001 confirms 110 applied, unique migration versions (first `20261104172455`, last `20261128205310`), while this branch contains 113 executable migration files. Comparing migration names—not just timestamps—shows 10 names present in Testing001 but absent from this repository, and 13 names present in this repository but absent from Testing001's ledger. Some names are likely superseded/renamed, but they have not been declared equivalent yet.
+A read-only check of Testing001 confirms 110 applied, unique migration versions (first `20261104172455`, last `20261128205310`), while the repository's current staging branch contains 116 executable migration files. Comparing migration names—not just timestamps—shows 10 names present in Testing001 but absent from this repository, and 13 names present in this repository but absent from Testing001's ledger. Some names are likely superseded/renamed, but they have not been declared equivalent yet.
 
 Testing001-only names:
 - `isolated_testing_profile_demo`
@@ -144,10 +154,10 @@ These are actual PostgreSQL sessions, not PGlite simulations or static lock-orde
 
 ## Execution status and limitations
 
-All new files and workflow changes are committed to the PR branch, but **the new PostgreSQL job has not been run**. The existing successful workflow run predates these additions and must not be represented as validation of them.
+The new source fixes are committed only to `staging/validation-fixes-20261130`; they have not been pushed to PR #2, and **the PostgreSQL job has not been run on this staged head**. The existing successful workflow run predates these additions and must not be represented as validation of them.
 
-Until the user explicitly authorizes a manual workflow run:
-- no clean 113-migration replay is claimed;
+Until the user explicitly authorizes the staged fixes to be pushed (which will trigger the branch's automatic workflow):
+- no clean 116-migration replay is claimed;
 - no pgTAP/RLS/Storage test pass is claimed;
 - no multi-session race pass is claimed;
 - no Testing001 or Production migration is applied;
