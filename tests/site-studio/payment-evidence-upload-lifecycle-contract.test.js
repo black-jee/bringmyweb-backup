@@ -76,7 +76,9 @@ test("cleanup schedule is low-frequency, single-flight, and has no push trigger"
   assert.match(workflow, /cancel-in-progress: false/);
   assert.match(workflow, /timeout-minutes: 2/);
   assert.match(workflow, /secrets\\.SUPABASE_URL/);
+  assert.match(workflow, /secrets\\.SUPABASE_ANON_KEY/);
   assert.match(workflow, /secrets\\.PAYMENT_EVIDENCE_CLEANUP_TOKEN/);
+  assert.match(workflow, /apikey: \$SUPABASE_ANON_KEY/);
   assert.doesNotMatch(workflow, /^  push:/m);
   assert.doesNotMatch(workflow, /^  pull_request:/m);
 });
