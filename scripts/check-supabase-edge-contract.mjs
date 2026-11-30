@@ -219,9 +219,9 @@ if (existsSync(ownerReviewMigrationPath)) {
   );
   assert.match(ownerReviewTests, /select \* from finish\(\);\s*rollback;/i, "owner pgTAP fixtures must roll back after assertions");
   assert.equal(
-    (ownerReviewTests.match(/\bselect (?:is|throws_ok)\(/g) ?? []).length,
-    21,
-    "owner authorization pgTAP suite must contain exactly twenty-one assertions",
+    (ownerReviewTests.match(/\bselect (?:is|throws_ok|ok)\(/g) ?? []).length,
+    29,
+    "owner authorization pgTAP suite must contain exactly twenty-nine assertions",
   );
   for (const expected of [
     "SECURITY DEFINER",
