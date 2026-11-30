@@ -168,13 +168,16 @@ select throws_ok(
   '42501', 'Owner access required', 'organizer is denied'
 );
 
+-- BHAVISHYA's approved owner model is password-only. The legacy helper
+-- name is retained for policy compatibility and does not imply an AAL2 requirement.
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000023', true);
 select set_config('request.jwt.claim', '{"sub":"10000000-0000-4000-8000-000000000023","role":"authenticated","aal":"aal1"}', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000023","role":"authenticated","aal":"aal1"}', true);
-select is(private.is_platform_owner_aal2(), false, 'AAL1 owner JWT is not elevated');
-select throws_ok(
-  $$select * from public.list_platform_problem_reports(null, null, 25, null)$$,
-  '42501', 'Owner access required', 'AAL1 owner is denied'
+select is(private.is_platform_owner_aal2(), true, 'AAL1 owner is authorized under the password-only owner policy');
+select is(
+  (select count(*) from public.list_platform_problem_reports(null, null, 25, null)),
+  0::bigint,
+  'AAL1 owner can list reports under the password-only owner policy'
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000025', true);
