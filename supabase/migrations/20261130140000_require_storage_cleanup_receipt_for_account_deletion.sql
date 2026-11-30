@@ -137,6 +137,21 @@ begin
        'public.mark_account_deletion_storage_cleanup_complete(uuid)',
        'EXECUTE'
      )
+     or not has_function_privilege(
+       'service_role',
+       'public.complete_account_deletion_storage(uuid)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'authenticated',
+       'public.complete_account_deletion_storage(uuid)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'anon',
+       'public.complete_account_deletion_storage(uuid)',
+       'EXECUTE'
+     )
      or position(
        'storage_cleanup_manifest_md5'
        in pg_get_functiondef('public.complete_account_deletion_storage(uuid)'::regprocedure)
