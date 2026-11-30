@@ -210,6 +210,43 @@ The evidence RPCs are SECURITY DEFINER with empty search_path and service_role-o
 
 **Deployment order is strict:** validate/reconcile migration history → apply the reviewed SQL bundle to Testing001 with approval → verify function signatures and ACLs → deploy the six matching Edge Functions with approval → verify captured-payment, duplicate, retry and deletion-race behavior. Never deploy the new handlers before their RPCs exist.
 
+
+### 4.1 Complete order-lifecycle RPC inventory
+
+The source audit of the historical order migrations and current Edge callers also identified the supporting order-state/read RPCs. Their intended ACLs and caller boundaries are:
+
+| RPC signature | Intended EXECUTE | Caller / security boundary |
+|---|---|---|
+| `public.create_site_test_payment_order(uuid,text,uuid)` | authenticated | Test order Edge Function; owner ID comes from `auth.uid()`, active-account guard and client idempotency key |
+| `public.get_site_test_payment_checkout_context(uuid)` | authenticated | Checkout verification; owner-filtered by `auth.uid()` |
+| `public.get_my_site_test_payment_reconciliation_context(uuid)` | authenticated | Customer reconciliation; owner-filtered by `auth.uid()` |
+| `public.get_site_test_payment_order_reconciliation_context(uuid)` | service_role | Internal Test reconciliation only |
+| `public.get_my_site_test_payment_transactions(uuid)` | authenticated | Owner transaction-history read; verifies project ownership |
+| `public.claim_site_test_payment_provider_request(uuid)` | service_role | Test order Edge Function; single provider-request claim |
+| `public.attach_site_test_payment_provider_order(uuid,text)` | service_role | Test order Edge Function; immutable provider-order attachment/retry |
+| `public.mark_site_test_payment_order_provider_unknown(uuid)` | service_role | Test order Edge Function; ambiguous provider response |
+| `public.fail_site_test_payment_order(uuid)` | service_role | Test order Edge Function; terminal failure only in allowed states |
+| `public.create_site_publishing_order(uuid,text,uuid)` | authenticated | Publishing order Edge Function; owner ID from `auth.uid()`, active-account guard and client idempotency key |
+| `public.get_site_publishing_order_checkout_context(uuid)` | authenticated | Checkout verification; owner-filtered by `auth.uid()` |
+| `public.get_site_publishing_order_reconciliation_context(uuid)` | service_role | Internal publishing reconciliation only |
+| `public.claim_site_publishing_provider_request(uuid)` | service_role | Publishing order Edge Function; single provider-request claim |
+| `public.attach_site_publishing_provider_order(uuid,text)` | service_role | Publishing order Edge Function; immutable provider-order attachment/retry |
+| `public.mark_site_publishing_order_provider_unknown(uuid)` | service_role | Publishing order Edge Function; ambiguous provider response |
+| `public.fail_site_publishing_order(uuid)` | service_role | Publishing order Edge Function; terminal failure only in allowed states |
+
+The old two-argument `public.create_site_publishing_order(uuid,text)` overload is explicitly dropped in the historical migration before the idempotent three-argument function is installed. Do not reintroduce the old overload.
+
+### 4.2 Reconciliation endpoint authorization detail
+
+- Test Mode customer reconciliation supports two distinct paths. A customer bearer is verified with `userClient.auth.getUser(bearer)`, then the owner-scoped `get_my_site_test_payment_reconciliation_context(uuid)` RPC is called under that user JWT. An internal operator path requires both the service-role bearer and a separate constant-time checked `DIMW_TEST_PAYMENT_RECONCILIATION_TOKEN`; only that path calls the service-role-only context RPC.
+- Publishing-order reconciliation is intentionally internal-only. It requires the service-role bearer **and** the separate `DIMW_BILLING_RECONCILIATION_TOKEN`, then calls `get_site_publishing_order_reconciliation_context(uuid)`. That RPC is service_role-only and returns minimal provider lookup fields. It is not a customer/browser reconciliation API.
+- Provider API calls, provider credentials, provider-order attachment, evidence ingestion and fulfillment stay server-side. Browser roles cannot call provider-state transition RPCs.
+- These authorization paths were inspected in source. They are not proof of deployed Edge Function source parity; Testing001 still has older deployed versions.
+
+### 4.3 Legacy combined webhook RPCs
+
+The source still retains the legacy combined wrappers `public.complete_site_test_payment_from_webhook(text,text,text,integer,text,timestamptz,text)` and `public.complete_site_publishing_order_from_webhook(text,text,text,integer,text,timestamptz,text)`, both intended service_role-only. They are not called by the current branch handlers, which now call evidence then fulfillment. The currently deployed Testing001 webhook versions still call the legacy wrappers. Do not drop or revoke these until the six new handlers have been deployed and their live traffic/rollback path is verified; otherwise a SQL-first rollout could break webhook processing.
+
 ## 5. Storage and account-deletion call chain
 
 Current source deletion path:
