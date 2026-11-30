@@ -209,14 +209,11 @@ Deno.serve(async (req: Request) => {
     const { error: uploadError } = await admin.storage.from("payment-evidence")
       .upload(path, imageBytes, { contentType: imageType.type, upsert: false });
     if (uploadError) {
-      const failed = await admin.rpc("fail_payment_evidence_upload", {
-        p_upload_id: uploadId,
-        p_failure_code: "storage_upload_failed",
-      });
-      if (failed.error) console.error("payment_evidence_upload_intent_still_pending");
-      await admin.from("registrations").delete().eq("id", registration.id);
-      console.error("evidence_upload_failed");
-      return reply(origin, 503, { error: "We could not store the screenshot. Please try again." });
+      // A Storage network error can be ambiguous: the object write may still
+      // complete after this request returns. Keep the intent pending. Recovery
+      // must first establish that no upload request remains in flight.
+      console.error("payment_evidence_upload_outcome_unknown");
+      return reply(origin, 503, { error: "We could not confirm screenshot storage. Please retry later or contact support." });
     }
 
     // A retry resolves an ambiguous network response if the first RPC committed.
