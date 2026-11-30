@@ -161,7 +161,7 @@ on conflict (user_id) do update set object_paths = excluded.object_paths;
 set local role authenticated;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000024', true);
-select set_config('request.jwt.claim', '', true);
+select set_config('request.jwt.claim', '{"sub":"10000000-0000-4000-8000-000000000024","role":"authenticated","aal":"aal2"}', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000024","role":"authenticated","aal":"aal2"}', true);
 select throws_ok(
   $$select * from public.list_platform_problem_reports(null, null, 25, null)$$,
@@ -169,7 +169,7 @@ select throws_ok(
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000023', true);
-select set_config('request.jwt.claim', '', true);
+select set_config('request.jwt.claim', '{"sub":"10000000-0000-4000-8000-000000000023","role":"authenticated","aal":"aal1"}', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000023","role":"authenticated","aal":"aal1"}', true);
 select is(private.is_platform_owner_aal2(), false, 'AAL1 owner JWT is not elevated');
 select throws_ok(
@@ -178,7 +178,7 @@ select throws_ok(
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000025', true);
-select set_config('request.jwt.claim', '', true);
+select set_config('request.jwt.claim', '{"sub":"10000000-0000-4000-8000-000000000025","role":"authenticated","aal":"aal2"}', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000025","role":"authenticated","aal":"aal2"}', true);
 select throws_ok(
   $$select * from public.list_platform_problem_reports(null, null, 25, null)$$,
@@ -186,7 +186,7 @@ select throws_ok(
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000026', true);
-select set_config('request.jwt.claim', '', true);
+select set_config('request.jwt.claim', '{"sub":"10000000-0000-4000-8000-000000000026","role":"authenticated","aal":"aal2"}', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000026","role":"authenticated","aal":"aal2"}', true);
 select throws_ok(
   $$select * from public.list_platform_problem_reports(null, null, 25, null)$$,
@@ -194,7 +194,7 @@ select throws_ok(
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000023', true);
-select set_config('request.jwt.claim', '', true);
+select set_config('request.jwt.claim', '{"sub":"10000000-0000-4000-8000-000000000023","role":"authenticated","aal":"aal2"}', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000023","role":"authenticated","aal":"aal2"}', true);
 select is(private.is_platform_owner_aal2(), true, 'AAL2 owner JWT is elevated');
 select is(
