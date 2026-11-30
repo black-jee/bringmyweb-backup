@@ -7,13 +7,16 @@ if (!databaseUrl) throw new Error("DATABASE_URL must target the disposable local
 const migrationFiles = (await readdir("supabase/migrations"))
   .filter((name) => name.endsWith(".sql"))
   .sort((a, b) => a.localeCompare(b));
-const expectedVersions = migrationFiles.map((name) => name.slice(0, 14));
-const expectedCount = expectedVersions.length;
+const expected = migrationFiles.map((filename) => ({
+  version: filename.slice(0, 14),
+  name: filename.slice(15, -4),
+  filename,
+}));
 
-if (expectedVersions.length !== expectedCount) {
-  throw new Error(`Expected the approved ${expectedCount}-migration inventory, found ${expectedVersions.length}.`);
+if (expected.some(({ version, name }) => !/^\d{14}$/.test(version) || !name)) {
+  throw new Error("A migration filename does not follow the YYYYMMDDHHMMSS_name.sql convention.");
 }
-if (new Set(expectedVersions).size !== expectedVersions.length) {
+if (new Set(expected.map(({ version }) => version)).size !== expected.length) {
   throw new Error("Repository migration versions are not unique.");
 }
 
@@ -23,22 +26,45 @@ const output = execFileSync("psql", [
   "-v",
   "ON_ERROR_STOP=1",
   "-c",
-  "select version from supabase_migrations.schema_migrations order by version",
+  "select version || E'\\t' || coalesce(name, '') from supabase_migrations.schema_migrations order by version",
 ], { encoding: "utf8" });
-const appliedVersions = output.trim() ? output.trim().split(/\r?\n/) : [];
+const applied = output.trim()
+  ? output.trim().split(/\r?\n/).map((line) => {
+    const separator = line.indexOf("\t");
+    if (separator < 0) throw new Error("Migration ledger query did not return version/name pairs.");
+    return { version: line.slice(0, separator), name: line.slice(separator + 1) };
+  })
+  : [];
 
-const missing = expectedVersions.filter((version) => !appliedVersions.includes(version));
-const unexpected = appliedVersions.filter((version) => !expectedVersions.includes(version));
-const duplicateApplied = appliedVersions.filter((version, index) => appliedVersions.indexOf(version) !== index);
+const key = ({ version, name }) => version + "\\0" + name;
+const expectedKeys = new Set(expected.map(key));
+const appliedKeys = new Set(applied.map(key));
+const missing = expected.filter((entry) => !appliedKeys.has(key(entry)));
+const unexpected = applied.filter((entry) => !expectedKeys.has(key(entry)));
+const duplicateAppliedVersions = applied
+  .filter((entry, index) => applied.findIndex((candidate) => candidate.version === entry.version) !== index)
+  .map((entry) => entry.version);
+const duplicateAppliedPairs = applied
+  .filter((entry, index) => applied.findIndex((candidate) => key(candidate) === key(entry)) !== index)
+  .map(key);
 
-if (missing.length || unexpected.length || duplicateApplied.length || appliedVersions.length !== expectedVersions.length) {
+if (
+  missing.length ||
+  unexpected.length ||
+  duplicateAppliedVersions.length ||
+  duplicateAppliedPairs.length ||
+  applied.length !== expected.length
+) {
   throw new Error(JSON.stringify({
-    expectedCount,
-    appliedCount: appliedVersions.length,
+    expectedCount: expected.length,
+    appliedCount: applied.length,
     missing,
     unexpected,
-    duplicateApplied,
+    duplicateAppliedVersions,
+    duplicateAppliedPairs,
   }, null, 2));
 }
 
-console.log(`Verified exact migration ledger parity: ${appliedVersions.length}/${expectedCount} unique versions applied.`);
+console.log(
+  `Verified exact migration version/name ledger parity: ${applied.length}/${expected.length} unique versions.`,
+);
