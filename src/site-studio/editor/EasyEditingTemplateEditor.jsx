@@ -223,7 +223,7 @@ export default function EasyEditingTemplateEditor({
     const file = input.files?.[0];
     if (!file) return;
     if (typeof onUploadImage !== "function") { setError("Image upload is unavailable."); input.value = ""; return; }
-    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > 5 * 1024 * 1024) { setError("Choose a JPG, PNG, WebP or AVIF image up to 5 MB."); input.value = ""; return; }
+    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > 3 * 1024 * 1024) { setError("Choose a JPG, PNG, WebP or AVIF image up to 3 MiB."); input.value = ""; return; }
     const key = sectionType + ":" + path + ":" + itemId;
     setUploading(key); setError("");
     try {
