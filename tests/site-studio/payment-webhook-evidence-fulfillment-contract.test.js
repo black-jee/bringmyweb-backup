@@ -52,6 +52,7 @@ test("checkout verification records captured provider evidence before fulfillmen
   const fulfill = source.indexOf('"fulfill_site_test_payment_webhook_evidence"');
   assert.ok(record >= 0 && fulfill > record);
   assert.match(source, /p_verification_source: "checkout_api"/);
+  assert.match(source, /razorpayPaymentEvidenceHash\(providerPayment\)/);
   assert.match(source, /evidenceRecorded: true,[\s\S]*captured_publication_pending/);
 });
 
@@ -64,6 +65,7 @@ test("provider reconciliation records captured evidence before fulfillment", asy
   const fulfill = source.indexOf('"fulfill_site_test_payment_webhook_evidence"');
   assert.ok(record >= 0 && fulfill > record);
   assert.match(source, /p_verification_source: "reconciliation_api"/);
+  assert.match(source, /razorpayPaymentEvidenceHash\(\{/);
   assert.match(source, /payment: "captured_publication_pending",[\s\S]*evidenceRecorded: true/);
 });
 

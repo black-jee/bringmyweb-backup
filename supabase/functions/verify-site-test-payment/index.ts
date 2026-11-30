@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { readBodyLimited } from "../_shared/request-body.ts";
-import { sha256Hex, verifyRazorpayCheckoutSignature } from "../_shared/razorpay-webhook-core.js";
+import { razorpayPaymentEvidenceHash, verifyRazorpayCheckoutSignature } from "../_shared/razorpay-webhook-core.js";
 import { requestRazorpayApi } from "../_shared/razorpay-provider-core.js";
 import { getSitePublishingCorsHeaders, isAllowedSitePublishingOrigin } from "../_shared/site-publishing-cors.js";
 
@@ -155,7 +155,7 @@ Deno.serve(async (req: Request) => {
 
   // Persist provider-API-confirmed capture evidence in its own transaction.
   // This must succeed even when the account has entered deletion-pending state.
-  const evidenceHash = await sha256Hex(new TextEncoder().encode(JSON.stringify(providerPayment)));
+  const evidenceHash = await razorpayPaymentEvidenceHash(providerPayment);
   const { data: evidenceRows, error: evidenceError } = await admin.rpc(
     "record_site_test_payment_webhook_evidence",
     {
