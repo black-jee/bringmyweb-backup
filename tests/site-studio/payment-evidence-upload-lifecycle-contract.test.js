@@ -10,6 +10,14 @@ const endpoint = await readFile(
   new URL("../../supabase/functions/register-esports/index.ts", import.meta.url),
   "utf8"
 );
+const worker = await readFile(
+  new URL("../../supabase/functions/payment-evidence-cleanup-worker/index.ts", import.meta.url),
+  "utf8"
+);
+const config = await readFile(
+  new URL("../../supabase/config.toml", import.meta.url),
+  "utf8"
+);
 
 test("payment evidence upload intent is durable and private", () => {
   assert.match(migration, /create table if not exists private\.payment_evidence_upload_jobs/);
@@ -47,5 +55,18 @@ test("registration creates durable intent before Storage upload and finalizes th
   assert.ok(intent >= 0 && upload > intent && finish > upload);
   assert.match(endpoint, /rpc\("fail_payment_evidence_upload"/);
   assert.match(endpoint, /payment_evidence_upload_intent_still_pending/);
+  assert.match(endpoint, /payment_evidence_upload_outcome_unknown/);
   assert.doesNotMatch(endpoint, /from\("payment_evidence"\)\.insert/);
+});
+
+test("cleanup worker is secret-gated and only processes settled cleanup intents", () => {
+  assert.match(config, /\[functions\.payment-evidence-cleanup-worker\][\s\S]*?verify_jwt = false/);
+  assert.match(worker, /PAYMENT_EVIDENCE_CLEANUP_TOKEN/);
+  assert.match(worker, /x-payment-evidence-cleanup-token/);
+  assert.match(worker, /constantTimeEqual/);
+  assert.match(worker, /list_payment_evidence_upload_recovery_queue/);
+  assert.match(worker, /candidate\.upload_status !== "cleanup_pending"/);
+  assert.match(worker, /storage\.from\("payment-evidence"\)\.remove/);
+  assert.match(worker, /confirm_payment_evidence_upload_cleanup/);
+  assert.doesNotMatch(worker, /resolve_abandoned_payment_evidence_upload/);
 });
