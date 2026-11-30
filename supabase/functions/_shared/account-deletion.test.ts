@@ -104,7 +104,6 @@ Deno.test("account deletion removes both Storage buckets, then Auth, then clears
     "storage:site-studio-assets:1",
     "auth:delete:user-a",
     "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
-    "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
     "rpc:complete_account_deletion_storage:user-a",
   ]);
 });
@@ -154,7 +153,18 @@ Deno.test("deletion-job cleanup failure is reported after Auth deletion", async 
     "storage:payment-evidence:1",
     "storage:site-studio-assets:1",
     "auth:delete:user-a",
+    "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
     "rpc:complete_account_deletion_storage:user-a",
+  ]);
+});
+
+
+Deno.test("Storage receipt failure preserves the deletion barrier after Auth removal", async () => {
+  const { admin, calls } = makeAdmin({ markError: true });
+  await assertRejects(() => completeAccountDeletion(admin, "user-a"), "Storage cleanup could not be confirmed");
+  assertEquals(calls.slice(-2), [
+    "auth:delete:user-a",
+    "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
   ]);
 });
 
@@ -196,6 +206,7 @@ Deno.test("operator recovery resumes an already-deleted account without attempti
     "rpc:resume_account_deletion_storage:user-a",
     "storage:payment-evidence:1",
     "storage:site-studio-assets:1",
+    "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
     "rpc:complete_account_deletion_storage:user-a",
   ]);
   assertEquals(calls.some((call) => call.startsWith("auth:")), false);
@@ -208,6 +219,7 @@ Deno.test("operator recovery accepts an empty manifest and clears the barrier", 
   await resumeAccountDeletion(admin, "user-a");
   assertEquals(calls, [
     "rpc:resume_account_deletion_storage:user-a",
+    "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
     "rpc:complete_account_deletion_storage:user-a",
   ]);
 });
