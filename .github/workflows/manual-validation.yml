@@ -109,7 +109,7 @@ jobs:
           npx --yes supabase@3.4.0 migration up --include-all
         timeout-minutes: 25
 
-      - name: Verify exact 113-version migration ledger parity
+      - name: Verify exact repository migration ledger parity
         id: ledger
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
@@ -169,7 +169,7 @@ jobs:
             echo "| Checkout | ${CHECKOUT_OUTCOME:-not reached} |"
             echo "| Node.js setup | ${NODE_OUTCOME:-not reached} |"
             echo "| Locked dependency installation | ${INSTALL_OUTCOME:-not reached} |"
-            echo "| 113-file unique migration inventory | ${INVENTORY_OUTCOME:-not reached} |"
+            echo "| Unique SQL migration inventory | ${INVENTORY_OUTCOME:-not reached} |"
             echo "| PostgreSQL client setup | ${POSTGRES_CLIENT_OUTCOME:-not reached} |"
             echo "| Disposable local Supabase startup (prior migrations) | ${START_OUTCOME:-not reached} |"
             echo "| Guarded final migration with disposable readiness fixture | ${REPLAY_OUTCOME:-not reached} |"

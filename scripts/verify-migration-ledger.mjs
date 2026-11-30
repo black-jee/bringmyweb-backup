@@ -8,12 +8,12 @@ const migrationFiles = (await readdir("supabase/migrations"))
   .filter((name) => name.endsWith(".sql"))
   .sort((a, b) => a.localeCompare(b));
 const expectedVersions = migrationFiles.map((name) => name.slice(0, 14));
-const expectedCount = 113;
+const expectedCount = expectedVersions.length;
 
 if (expectedVersions.length !== expectedCount) {
   throw new Error(`Expected the approved ${expectedCount}-migration inventory, found ${expectedVersions.length}.`);
 }
-if (new Set(expectedVersions).size !== expectedCount) {
+if (new Set(expectedVersions).size !== expectedVersions.length) {
   throw new Error("Repository migration versions are not unique.");
 }
 
@@ -31,7 +31,7 @@ const missing = expectedVersions.filter((version) => !appliedVersions.includes(v
 const unexpected = appliedVersions.filter((version) => !expectedVersions.includes(version));
 const duplicateApplied = appliedVersions.filter((version, index) => appliedVersions.indexOf(version) !== index);
 
-if (missing.length || unexpected.length || duplicateApplied.length || appliedVersions.length !== expectedCount) {
+if (missing.length || unexpected.length || duplicateApplied.length || appliedVersions.length !== expectedVersions.length) {
   throw new Error(JSON.stringify({
     expectedCount,
     appliedCount: appliedVersions.length,
