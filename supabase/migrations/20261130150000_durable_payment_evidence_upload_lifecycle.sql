@@ -215,6 +215,19 @@ begin
 end;
 $function$;
 
+revoke all on function public.list_payment_evidence_upload_recovery_queue(integer)
+  from public, anon, authenticated;
+revoke all on function public.resolve_abandoned_payment_evidence_upload(uuid, boolean)
+  from public, anon, authenticated;
+revoke all on function public.confirm_payment_evidence_upload_cleanup(uuid)
+  from public, anon, authenticated;
+grant execute on function public.list_payment_evidence_upload_recovery_queue(integer)
+  to service_role;
+grant execute on function public.resolve_abandoned_payment_evidence_upload(uuid, boolean)
+  to service_role;
+grant execute on function public.confirm_payment_evidence_upload_cleanup(uuid)
+  to service_role;
+
 revoke all on function public.begin_payment_evidence_upload(uuid, uuid, uuid, text, bigint)
   from public, anon, authenticated;
 revoke all on function public.finish_payment_evidence_upload(uuid)
@@ -227,6 +240,131 @@ grant execute on function public.finish_payment_evidence_upload(uuid)
   to service_role;
 grant execute on function public.fail_payment_evidence_upload(uuid, text)
   to service_role;
+
+-- Service-role recovery queue. A stale pending row is surfaced for human
+-- confirmation; age alone never silently releases the account-deletion barrier.
+create or replace function public.list_payment_evidence_upload_recovery_queue(p_limit integer default 100)
+returns table(
+  upload_id uuid,
+  owner_user_id uuid,
+  object_path text,
+  upload_status text,
+  created_at timestamptz,
+  failure_code text
+)
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if (select auth.jwt() ->> 'role') is distinct from 'service_role' then
+    raise exception 'service role required' using errcode = '42501';
+  end if;
+
+  return query
+  select u.id, u.owner_user_id, u.object_path, u.status, u.created_at, u.failure_code
+    from private.payment_evidence_upload_jobs u
+   where u.status = 'cleanup_pending'
+      or (u.status = 'pending'
+          and u.created_at <= pg_catalog.statement_timestamp() - interval '30 minutes')
+   order by u.created_at
+   limit greatest(1, least(coalesce(p_limit, 100), 500));
+end;
+$function$;
+
+create or replace function public.resolve_abandoned_payment_evidence_upload(
+  p_upload_id uuid,
+  p_confirm_no_request_in_flight boolean
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_owner_user_id uuid;
+begin
+  if (select auth.jwt() ->> 'role') is distinct from 'service_role' then
+    raise exception 'service role required' using errcode = '42501';
+  end if;
+  if p_confirm_no_request_in_flight is distinct from true then
+    raise exception 'explicit no-request-in-flight confirmation is required'
+      using errcode = '42501';
+  end if;
+
+  select u.owner_user_id into v_owner_user_id
+    from private.payment_evidence_upload_jobs u
+   where u.id = p_upload_id
+     and u.status = 'pending'
+     and u.created_at <= pg_catalog.statement_timestamp() - interval '30 minutes';
+  if not found then
+    raise exception 'upload is not eligible for abandoned-intent recovery'
+      using errcode = '55000';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(v_owner_user_id::text, 0)
+  );
+
+  if exists (
+    select 1 from private.account_deletion_jobs j
+     where j.user_id = v_owner_user_id
+  ) then
+    raise exception 'account deletion is already prepared; preserve its manifest'
+      using errcode = '55000';
+  end if;
+
+  update private.payment_evidence_upload_jobs
+     set status = 'cleanup_pending',
+         failure_code = 'operator_confirmed_abandoned',
+         updated_at = pg_catalog.statement_timestamp()
+   where id = p_upload_id
+     and status = 'pending'
+     and created_at <= pg_catalog.statement_timestamp() - interval '30 minutes';
+
+  return found;
+end;
+$function$;
+
+-- Called only after a trusted Storage worker has successfully removed the path.
+-- If account deletion won the owner lock first, keep the row for its persisted manifest.
+create or replace function public.confirm_payment_evidence_upload_cleanup(p_upload_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_owner_user_id uuid;
+begin
+  if (select auth.jwt() ->> 'role') is distinct from 'service_role' then
+    raise exception 'service role required' using errcode = '42501';
+  end if;
+
+  select owner_user_id into v_owner_user_id
+    from private.payment_evidence_upload_jobs
+   where id = p_upload_id
+     and status = 'cleanup_pending';
+  if not found then
+    return false;
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(v_owner_user_id::text, 0)
+  );
+
+  if exists (
+    select 1 from private.account_deletion_jobs j
+     where j.user_id = v_owner_user_id
+  ) then
+    return false;
+  end if;
+
+  delete from private.payment_evidence_upload_jobs
+   where id = p_upload_id and status = 'cleanup_pending';
+  return found;
+end;
+$function$;
 
 -- Run during the same transaction that creates the deletion job. A pending
 -- intent means a Storage request may still be in flight, so deletion must wait.
