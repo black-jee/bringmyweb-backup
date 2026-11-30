@@ -91,6 +91,8 @@ test("cleanup worker is secret-gated and only processes settled cleanup intents"
   assert.match(worker, /list_payment_evidence_upload_recovery_queue/);
   assert.match(worker, /candidate\.upload_status !== "cleanup_pending"/);
   assert.match(worker, /storage\.from\("payment-evidence"\)\.remove/);
+  assert.match(worker, /paymentEvidenceObjectExists/);
+  assert.match(worker, /storage\.from\("payment-evidence"\)\.list/);
   assert.match(worker, /confirm_payment_evidence_upload_cleanup/);
   assert.match(worker, /defer_payment_evidence_upload_cleanup/);
   assert.doesNotMatch(worker, /resolve_abandoned_payment_evidence_upload/);
