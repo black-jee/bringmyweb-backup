@@ -44,3 +44,24 @@ The latest Render build reached the PGlite SQL runtime suite: 11 tests passed an
 - No readiness flag change.
 - No hosting deployment or merge.
 - PR #2 remains draft/open/unmerged.
+
+
+## Superseding deployment update — 30 Nov 2026
+
+The earlier deployment inventory above is a historical snapshot and is superseded for the seven functions listed below. Following explicit user approval, these seven functions were deployed to Supabase Testing001 only from `fix/launch-critical-safety-20261130`, then fetched back from Supabase and confirmed `ACTIVE`:
+
+| Function | Active version after approved deployment | JWT verification |
+|---|---:|---|
+| `razorpay-order-webhook` | 11 | false |
+| `razorpay-test-order-webhook` | 8 | false |
+| `verify-site-publishing-payment` | 15 | true |
+| `verify-site-test-payment` | 13 | true |
+| `reconcile-site-publishing-order` | 12 | true |
+| `reconcile-site-test-payment-order` | 11 | true |
+| `delete-account` | 18 | true |
+
+The existing JWT verification settings were preserved. Deployed payment handlers use the evidence-recording then fulfillment RPC paths; the account-deletion handler includes the storage-cleanup receipt/recovery path. Deployed source was inspected after deployment for the expected RPC calls and absence of the legacy combined `finalize_site_*` payment RPC calls.
+
+This verifies deployment state and source presence, **not end-to-end runtime behavior**. No post-deployment invocation evidence was present in the queried log window. No real payment, webhook replay, account deletion, or destructive smoke test was performed.
+
+The separate Site Studio schema-installation readiness marker remains `ready=false`; the two database order-insert guards remain enabled. No Render/Vercel deployment, CI run, migration apply, or readiness activation was performed by this deployment update. Primary was not touched. PR #2 remains draft/open/unmerged.
