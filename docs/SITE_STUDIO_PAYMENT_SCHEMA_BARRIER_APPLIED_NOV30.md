@@ -2,7 +2,8 @@
 
 ## Applied to Testing 001
 
-Migration: `20261130170000_site_studio_payment_creation_schema_barrier`
+Repository migration file: `supabase/migrations/20261130093043_site_studio_payment_creation_schema_barrier.sql`  
+Testing 001 ledger version: `20261130093929` (the recorded ledger version differs from the repository filename timestamp; preserve both identifiers rather than rewriting migration history).
 
 The migration creates a private singleton installation-state row, initially `ready=false`, an internal fail-closed predicate, and BEFORE INSERT triggers on both `private.site_publishing_orders` and `private.site_test_payment_orders`.
 
