@@ -50,9 +50,12 @@ test("expiry discovers candidates without row locks and follows owner-project-pu
 test("migration verifies publication key, version uniqueness, and role boundaries", () => {
   const verify = migration.slice(verifyStart);
   assert.match(verify, /site_publications_pkey/);
+  assert.match(verify, /site_publications_service_role_dml_boundary_invalid/);
+  assert.match(migration, /revoke all privileges on table public\.site_publications from service_role/);
   assert.match(verify, /site_versions_project_id_version_number_key/);
   assert.match(verify, /has_function_privilege\('authenticated'[\s\S]*publish_site_version_internal/);
   assert.match(verify, /has_function_privilege\('service_role'[\s\S]*expire_site_publication_entitlements/);
   assert.match(verify, /site_expiry_lock_order_or_acl_invalid/);
+  assert.match(verify, /v_expire_billing_lock < v_expire_project_row_lock/);
   assert.match(migration, /revoke all on function public\.expire_site_publication_entitlements[\s\S]*from public, anon, authenticated/i);
 });
