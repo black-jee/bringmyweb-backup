@@ -107,6 +107,7 @@ set search_path = ''
 as $function$
 declare
   v_job private.payment_evidence_upload_jobs%rowtype;
+  v_owner_user_id uuid;
 begin
   if (select auth.jwt() ->> 'role') is distinct from 'service_role' then
     raise exception 'service role required' using errcode = '42501';
@@ -114,6 +115,18 @@ begin
   if p_upload_id is null then
     raise exception 'upload id is required' using errcode = '22004';
   end if;
+
+  select owner_user_id into v_owner_user_id
+    from private.payment_evidence_upload_jobs
+   where id = p_upload_id;
+  if not found then
+    raise exception 'payment evidence upload intent not found' using errcode = 'P0002';
+  end if;
+
+  -- Use the same lock order as intent creation, failure handling, and deletion.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(v_owner_user_id::text, 0)
+  );
 
   select * into v_job
     from private.payment_evidence_upload_jobs
