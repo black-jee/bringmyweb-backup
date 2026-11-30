@@ -15,31 +15,34 @@ export async function completeAccountDeletion(admin: any, userId: string): Promi
     // do not rebuild paths from rows that Auth deletion may have cascaded away.
     const resumed = await admin.rpc("resume_account_deletion_storage", { p_user_id: userId });
     const manifest = resumed.data;
+    const resumedPaymentPaths: unknown = manifest?.payment_evidence_paths;
+    const resumedSitePaths: unknown = manifest?.site_asset_paths;
     if (
       resumed.error ||
-      !manifest ||
-      !isNonEmptyStringArray(manifest.payment_evidence_paths) ||
-      !isNonEmptyStringArray(manifest.site_asset_paths)
+      !isNonEmptyStringArray(resumedPaymentPaths) ||
+      !isNonEmptyStringArray(resumedSitePaths)
     ) {
       throw new Error("Could not prepare or resume the account-deletion cleanup manifests.");
     }
-    paymentEvidencePaths = [...new Set(manifest.payment_evidence_paths)];
-    siteAssetPaths = [...new Set(manifest.site_asset_paths)];
+    paymentEvidencePaths = [...new Set<string>(resumedPaymentPaths)];
+    siteAssetPaths = [...new Set<string>(resumedSitePaths)];
   } else {
-    if (!isNonEmptyStringArray(prepared.data)) {
+    const preparedPaymentPaths: unknown = prepared.data;
+    if (!isNonEmptyStringArray(preparedPaymentPaths)) {
       // Never interpret an unexpected RPC payload as an empty Storage manifest.
       throw new Error("Could not verify the private payment-evidence cleanup list.");
     }
-    paymentEvidencePaths = [...new Set(prepared.data)];
+    paymentEvidencePaths = [...new Set<string>(preparedPaymentPaths)];
 
     const siteAssets = await admin.rpc("prepare_site_asset_deletion", { p_user_id: userId });
     if (siteAssets.error) {
       throw new Error("Could not prepare public Site Studio asset cleanup.");
     }
-    if (!isNonEmptyStringArray(siteAssets.data)) {
+    const preparedSitePaths: unknown = siteAssets.data;
+    if (!isNonEmptyStringArray(preparedSitePaths)) {
       throw new Error("Could not verify the public Site Studio asset cleanup list.");
     }
-    siteAssetPaths = [...new Set(siteAssets.data)];
+    siteAssetPaths = [...new Set<string>(preparedSitePaths)];
   }
 
   for (let index = 0; index < paymentEvidencePaths.length; index += 100) {
