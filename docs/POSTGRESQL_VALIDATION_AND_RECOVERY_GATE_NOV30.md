@@ -169,3 +169,18 @@ The local HTTP integration verifies Storage authorization and deletion recovery 
 ## Release rule
 
 Do not apply the two approved forward migrations to Testing001, deploy Edge Functions, or deploy the website until this disposable PostgreSQL job passes and the exact migration/RPC/ACL parity is reviewed. Keep PR #2 draft/open/unmerged.
+
+
+## Validation status correction — 2026-12-01
+
+The earlier "not yet run" statements above are historical snapshots and are superseded for the source commit that was validated on 2026-12-01.
+
+- Commit `600713bb55f044e96afe528b4ff4928be0c55a93` completed GitHub Actions run [#46533947839](https://github.com/black-jee/bringmyweb-backup/actions/runs/46533947839) with success.
+- The workflow completed the disposable Supabase stack startup, guarded final migration replay, exact migration-ledger parity, database ACL/RLS/Storage/recovery pgTAP suites, actual Storage API authorization and deletion recovery, multi-session PostgreSQL race tests, stack shutdown, runtime checks and production build.
+- The build log reports Vite transformed 1,834 modules and completed the production build successfully.
+- The workflow summary states that only the disposable local Supabase stack was migrated/tested. It contains no remote migration, Edge Function deployment, website deployment or production command.
+- Follow-up commit `c4164c2789d5ee07a72bc08cf0d677ffae6ff14d` changes only `.github/workflows/manual-validation.yml` to remove the automatic push trigger. The workflow is now dispatch-only, so source pushes do not automatically consume Actions minutes.
+- No workflow run has been started for `c4164c2789d5ee07a72bc08cf0d677ffae6ff14d`; the successful validation above applies to its parent source commit. The workflow-trigger-only change itself has not been executed or independently validated.
+- Testing001 and Production remain unchanged. No Edge Function or website deployment occurred. PR #2 remains draft/open/unmerged.
+
+Next gate: perform the remaining read-only review of live-vs-branch RPC/function/Edge Function parity and migration-name divergence. Any new validation, live migration, Edge Function deployment or website deployment requires separate explicit approval.
