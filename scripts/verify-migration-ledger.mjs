@@ -26,7 +26,7 @@ const output = execFileSync("psql", [
   "-v",
   "ON_ERROR_STOP=1",
   "-c",
-  "select version || E'\\t' || coalesce(name, '') from supabase_migrations.schema_migrations order by version",
+  "select version || E'\t' || coalesce(name, '') from supabase_migrations.schema_migrations order by version",
 ], { encoding: "utf8" });
 const applied = output.trim()
   ? output.trim().split(/\r?\n/).map((line) => {
@@ -36,7 +36,7 @@ const applied = output.trim()
   })
   : [];
 
-const key = ({ version, name }) => version + "\\0" + name;
+const key = ({ version, name }) => JSON.stringify([version, name]);
 const expectedKeys = new Set(expected.map(key));
 const appliedKeys = new Set(applied.map(key));
 const missing = expected.filter((entry) => !appliedKeys.has(key(entry)));
