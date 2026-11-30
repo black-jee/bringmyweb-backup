@@ -57,3 +57,12 @@ The canonical Test Mode payment finalizer migration checks Preview publication r
 ## Status
 
 This document records an audit only. No migration, policy, grant, bucket, function, environment variable, payment, account, deployment, or merge was changed. PR #2 must remain draft/open/unmerged.
+
+
+## Live source parity refresh — 1 Dec 2026
+
+The version numbers in the inventory above are an earlier snapshot. A fresh read-only inventory and source comparison found these current Testing001 versions: `create-site-test-payment-order` v15, `verify-site-test-payment` v15, `reconcile-site-test-payment-order` v13, `razorpay-test-order-webhook` v10, `create-site-publishing-order` v15, `verify-site-publishing-payment` v17, `reconcile-site-publishing-order` v14, `razorpay-order-webhook` v13, `site-public-asset` v5, and `delete-account` v20. All ten active function entrypoints were fetched from Testing001; the first nine listed payment/account handlers are byte-identical to their branch entrypoints. The public asset entrypoint is not byte-identical because the deployed source keeps 3 MiB and 5 MiB values inline while the branch imports shared constants with the same values; the reviewed diff also contains comment changes. No behavior difference was identified in that diff.
+
+This refresh supersedes the earlier version numbers and the statement that all six payment handlers still use the older finalizer. It does **not** prove transitive dependency parity, live database RPC/migration parity, or end-to-end behavior. The earlier rollout dependency warning remains: branch payment code must only be paired with the database RPC definitions and ACLs it expects. Confirm the installed Testing001 migration state and exact RPC definitions before authorizing any rollout.
+
+No Edge Function deployment, SQL change, provider payment, secret change, hosting deployment, or merge was performed. PR #2 remains draft/open/unmerged.
