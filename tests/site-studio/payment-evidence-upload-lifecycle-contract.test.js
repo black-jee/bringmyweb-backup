@@ -70,14 +70,14 @@ test("registration creates durable intent before Storage upload and finalizes th
 });
 
 test("cleanup schedule is low-frequency, single-flight, and has no push trigger", () => {
-  assert.match(workflow, /schedule:[\\s\\S]*?cron: "17 \\* \\* \\* \\*"/);
+  assert.match(workflow, /schedule:[\s\S]*?cron: "17 \* \* \* \*"/);
   assert.match(workflow, /workflow_dispatch:/);
   assert.match(workflow, /group: payment-evidence-cleanup/);
   assert.match(workflow, /cancel-in-progress: false/);
   assert.match(workflow, /timeout-minutes: 2/);
-  assert.match(workflow, /secrets\\.SUPABASE_URL/);
-  assert.match(workflow, /secrets\\.SUPABASE_ANON_KEY/);
-  assert.match(workflow, /secrets\\.PAYMENT_EVIDENCE_CLEANUP_TOKEN/);
+  assert.match(workflow, /secrets\.SUPABASE_URL/);
+  assert.match(workflow, /secrets\.SUPABASE_ANON_KEY/);
+  assert.match(workflow, /secrets\.PAYMENT_EVIDENCE_CLEANUP_TOKEN/);
   assert.match(workflow, /apikey: \$SUPABASE_ANON_KEY/);
   assert.doesNotMatch(workflow, /^  push:/m);
   assert.doesNotMatch(workflow, /^  pull_request:/m);
