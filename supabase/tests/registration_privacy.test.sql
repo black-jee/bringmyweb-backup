@@ -403,34 +403,26 @@ select throws_ok(
   '42501', 'platform owner accounts are protected',
   'Deletion preparation refuses to remove the platform owner'
 );
--- The production Edge Function removes Storage objects through the Storage API,
--- then deletes the Auth identity before acknowledging completion. This SQL suite
--- verifies the Auth-deletion barrier and durable-job cleanup, not direct table deletes.
--- Auth owns auth.users in the disposable Supabase stack. Grant the test's
--- service-role fixture only the Auth table access used by the simulated
--- account-deletion Edge Function; the surrounding transaction rolls it back.
-set local role supabase_auth_admin;
-grant select, delete on auth.users to service_role;
-reset role;
+-- Auth identities are owned by Supabase Auth and must be deleted through
+-- the Auth Admin API, not by granting service_role direct access to auth.users.
+-- The real Auth Admin API + Storage deletion + recovery path is exercised by
+-- scripts/test-storage-api-security.mjs after this transactional pgTAP suite.
 set local role service_role;
 select set_config('request.jwt.claim.role', 'service_role', true);
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
-delete from auth.users
-where id = '10000000-0000-4000-8000-000000000002'::uuid;
-select is(
-  (select count(*)::integer from auth.users where id = '10000000-0000-4000-8000-000000000002'::uuid),
-  0,
-  'the Auth identity is removed before Storage completion is acknowledged'
+select ok(
+  not has_table_privilege('service_role', 'auth.users', 'DELETE'),
+  'Service role cannot bypass the Auth Admin API with direct auth.users deletion'
+);
+select throws_ok(
+  $select public.complete_account_deletion_storage('10000000-0000-4000-8000-000000000002'::uuid)$,
+  '55000', 'Auth identity still exists; deletion barrier retained',
+  'Storage completion refuses to clear the deletion job while the Auth identity exists'
 );
 select is(
-  public.complete_account_deletion_storage('10000000-0000-4000-8000-000000000002'::uuid),
-  true,
-  'Service-side completion clears the deletion job only after Auth deletion'
-);
-select is(
-  public.complete_account_deletion_storage('10000000-0000-4000-8000-000000000002'::uuid),
-  false,
-  'Repeating Storage completion confirms the temporary deletion job was already purged'
+  (select count(*)::integer from private.account_deletion_jobs where user_id = '10000000-0000-4000-8000-000000000002'::uuid),
+  1,
+  'The durable deletion job remains available until Auth deletion is confirmed'
 );
 reset role;
 
