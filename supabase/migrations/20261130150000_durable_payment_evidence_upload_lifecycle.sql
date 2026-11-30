@@ -215,19 +215,6 @@ begin
 end;
 $function$;
 
-revoke all on function public.list_payment_evidence_upload_recovery_queue(integer)
-  from public, anon, authenticated;
-revoke all on function public.resolve_abandoned_payment_evidence_upload(uuid, boolean)
-  from public, anon, authenticated;
-revoke all on function public.confirm_payment_evidence_upload_cleanup(uuid)
-  from public, anon, authenticated;
-grant execute on function public.list_payment_evidence_upload_recovery_queue(integer)
-  to service_role;
-grant execute on function public.resolve_abandoned_payment_evidence_upload(uuid, boolean)
-  to service_role;
-grant execute on function public.confirm_payment_evidence_upload_cleanup(uuid)
-  to service_role;
-
 revoke all on function public.begin_payment_evidence_upload(uuid, uuid, uuid, text, bigint)
   from public, anon, authenticated;
 revoke all on function public.finish_payment_evidence_upload(uuid)
@@ -265,8 +252,6 @@ begin
   select u.id, u.owner_user_id, u.object_path, u.status, u.created_at, u.failure_code
     from private.payment_evidence_upload_jobs u
    where u.status = 'cleanup_pending'
-      or (u.status = 'pending'
-          and u.created_at <= pg_catalog.statement_timestamp() - interval '30 minutes')
    order by u.created_at
    limit greatest(1, least(coalesce(p_limit, 100), 500));
 end;
@@ -365,6 +350,19 @@ begin
   return found;
 end;
 $function$;
+
+revoke all on function public.list_payment_evidence_upload_recovery_queue(integer)
+  from public, anon, authenticated;
+revoke all on function public.resolve_abandoned_payment_evidence_upload(uuid, boolean)
+  from public, anon, authenticated;
+revoke all on function public.confirm_payment_evidence_upload_cleanup(uuid)
+  from public, anon, authenticated;
+grant execute on function public.list_payment_evidence_upload_recovery_queue(integer)
+  to service_role;
+grant execute on function public.resolve_abandoned_payment_evidence_upload(uuid, boolean)
+  to service_role;
+grant execute on function public.confirm_payment_evidence_upload_cleanup(uuid)
+  to service_role;
 
 -- Run during the same transaction that creates the deletion job. A pending
 -- intent means a Storage request may still be in flight, so deletion must wait.
