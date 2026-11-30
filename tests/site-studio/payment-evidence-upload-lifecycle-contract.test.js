@@ -22,6 +22,10 @@ test("upload RPCs are service-role only and validate owner, registration, and ob
   assert.match(migration, /public\.begin_payment_evidence_upload/);
   assert.match(migration, /public\.finish_payment_evidence_upload/);
   assert.match(migration, /public\.fail_payment_evidence_upload/);
+  assert.match(migration, /public\.list_payment_evidence_upload_recovery_queue/);
+  assert.match(migration, /public\.resolve_abandoned_payment_evidence_upload/);
+  assert.match(migration, /p_confirm_no_request_in_flight is distinct from true/);
+  assert.match(migration, /public\.confirm_payment_evidence_upload_cleanup/);
   assert.match(migration, /organizers o[\s\S]*?o\.owner_user_id = p_owner_user_id/);
   assert.match(migration, /registrations r[\s\S]*?r\.organizer_id = p_organizer_id/);
   assert.match(migration, /payment evidence object path is invalid/);
