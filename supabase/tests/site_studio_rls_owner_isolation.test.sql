@@ -1,4 +1,4 @@
--- Runtime RLS isolation across two authenticated Site Studio owners.
+-- Runtime owner isolation across two authenticated Site Studio owners.
 -- Uses only synthetic rows in a transaction; pgTAP rolls the fixture back.
 begin;
 select no_plan();
@@ -95,16 +95,18 @@ select is(
   1::bigint,
   'owner two sees only owner two draft'
 );
-with changed as (
-  update public.site_projects
-     set name = 'Cross-owner tamper'
-   where id = 'f1f4b3c0-8d11-4e32-9b1e-000000000011'
-   returning 1
-)
-select is(
-  (select count(*) from changed),
-  0::bigint,
-  'owner two cannot update owner one project through RLS'
+select ok(
+  not has_table_privilege('authenticated', 'public.site_projects', 'UPDATE'),
+  'authenticated clients cannot bypass the owner-scoped project mutation RPC with direct UPDATE'
+);
+select throws_ok(
+  $select * from public.rename_site_project(
+    'f1f4b3c0-8d11-4e32-9b1e-000000000011'::uuid,
+    'Cross-owner tamper'
+  )$,
+  '42501',
+  'site_operation_not_authorized',
+  'owner two cannot rename owner one project through the owner-scoped RPC'
 );
 
 reset role;
