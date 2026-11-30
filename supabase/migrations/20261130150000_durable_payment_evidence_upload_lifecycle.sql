@@ -13,6 +13,7 @@ create table if not exists private.payment_evidence_upload_jobs (
   status text not null default 'pending'
     check (status in ('pending', 'cleanup_pending', 'recorded')),
   failure_code text,
+  cleanup_attempt_count integer not null default 0 check (cleanup_attempt_count >= 0),
   created_at timestamptz not null default statement_timestamp(),
   updated_at timestamptz not null default statement_timestamp(),
   recorded_at timestamptz
@@ -252,8 +253,63 @@ begin
   select u.id, u.owner_user_id, u.object_path, u.status, u.created_at, u.failure_code
     from private.payment_evidence_upload_jobs u
    where u.status = 'cleanup_pending'
-   order by u.created_at
+     and not exists (
+       select 1 from private.account_deletion_jobs d
+        where d.user_id = u.owner_user_id
+     )
+     and (
+       u.cleanup_attempt_count = 0
+       or u.updated_at <= pg_catalog.statement_timestamp()
+         - pg_catalog.make_interval(secs => least(
+             3600,
+             30 * (2 ^ least(u.cleanup_attempt_count, 7))::integer
+           ))
+     )
+   order by u.updated_at, u.created_at
    limit greatest(1, least(coalesce(p_limit, 100), 500));
+end;
+$function$;
+
+create or replace function public.defer_payment_evidence_upload_cleanup(
+  p_upload_id uuid,
+  p_failure_code text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_owner_user_id uuid;
+begin
+  if (select auth.jwt() ->> 'role') is distinct from 'service_role' then
+    raise exception 'service role required' using errcode = '42501';
+  end if;
+
+  select owner_user_id into v_owner_user_id
+    from private.payment_evidence_upload_jobs
+   where id = p_upload_id and status = 'cleanup_pending';
+  if not found then
+    return false;
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(v_owner_user_id::text, 0)
+  );
+
+  if exists (
+    select 1 from private.account_deletion_jobs j
+     where j.user_id = v_owner_user_id
+  ) then
+    return false;
+  end if;
+
+  update private.payment_evidence_upload_jobs
+     set cleanup_attempt_count = cleanup_attempt_count + 1,
+         failure_code = left(coalesce(nullif(p_failure_code, ''), 'cleanup_failed'), 64),
+         updated_at = pg_catalog.statement_timestamp()
+   where id = p_upload_id and status = 'cleanup_pending';
+  return found;
 end;
 $function$;
 
@@ -351,6 +407,10 @@ begin
 end;
 $function$;
 
+revoke all on function public.defer_payment_evidence_upload_cleanup(uuid, text)
+  from public, anon, authenticated;
+grant execute on function public.defer_payment_evidence_upload_cleanup(uuid, text)
+  to service_role;
 revoke all on function public.list_payment_evidence_upload_recovery_queue(integer)
   from public, anon, authenticated;
 revoke all on function public.resolve_abandoned_payment_evidence_upload(uuid, boolean)
@@ -503,6 +563,21 @@ begin
      or has_function_privilege(
        'anon',
        'public.list_payment_evidence_upload_recovery_queue(integer)',
+       'EXECUTE'
+     )
+     or not has_function_privilege(
+       'service_role',
+       'public.defer_payment_evidence_upload_cleanup(uuid,text)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'authenticated',
+       'public.defer_payment_evidence_upload_cleanup(uuid,text)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'anon',
+       'public.defer_payment_evidence_upload_cleanup(uuid,text)',
        'EXECUTE'
      )
      or not has_function_privilege(
