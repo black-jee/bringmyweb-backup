@@ -190,28 +190,52 @@ Deno.serve(async (req: Request) => {
 
   if (imageBytes && imageType) {
     const path = `${event.organizer_id}/${registration.id}/${crypto.randomUUID()}.${imageType.ext}`;
+    // Persist the exact object path before issuing Storage I/O. Account deletion
+    // shares the per-owner advisory lock and refuses to pass a pending intent.
+    const intent = await admin.rpc("begin_payment_evidence_upload", {
+      p_owner_user_id: organizerOwnerId,
+      p_organizer_id: event.organizer_id,
+      p_registration_id: registration.id,
+      p_object_path: path,
+      p_file_size_bytes: imageBytes.byteLength,
+    });
+    if (intent.error || typeof intent.data !== "string") {
+      await admin.from("registrations").delete().eq("id", registration.id);
+      console.error("payment_evidence_upload_intent_failed");
+      return reply(origin, 503, { error: "We could not safely start screenshot storage. Please try again." });
+    }
+
+    const uploadId = intent.data;
     const { error: uploadError } = await admin.storage.from("payment-evidence")
       .upload(path, imageBytes, { contentType: imageType.type, upsert: false });
     if (uploadError) {
+      const failed = await admin.rpc("fail_payment_evidence_upload", {
+        p_upload_id: uploadId,
+        p_failure_code: "storage_upload_failed",
+      });
+      if (failed.error) console.error("payment_evidence_upload_intent_still_pending");
       await admin.from("registrations").delete().eq("id", registration.id);
       console.error("evidence_upload_failed");
       return reply(origin, 503, { error: "We could not store the screenshot. Please try again." });
     }
-    const { error: evidenceError } = await admin.from("payment_evidence").insert({
-      registration_id: registration.id,
-      organizer_id: event.organizer_id,
-      private_object_path: path,
-      review_status: "pending",
+
+    // A retry resolves an ambiguous network response if the first RPC committed.
+    let finalized = await admin.rpc("finish_payment_evidence_upload", {
+      p_upload_id: uploadId,
     });
-    if (evidenceError) {
-      const { error: cleanupError } = await admin.storage.from("payment-evidence").remove([path]);
-      if (cleanupError) {
-        // The DB evidence row was not created, so account-deletion manifest
-        // discovery cannot find this object by payment_evidence.private_object_path.
-        // Emit a stable operational signal rather than silently losing the orphan.
-        console.error("registration_evidence_orphan_cleanup_pending");
-      }
-      await admin.from("registrations").delete().eq("id", registration.id);
+    if (finalized.error || finalized.data !== true) {
+      finalized = await admin.rpc("finish_payment_evidence_upload", {
+        p_upload_id: uploadId,
+      });
+    }
+    if (finalized.error || finalized.data !== true) {
+      const failed = await admin.rpc("fail_payment_evidence_upload", {
+        p_upload_id: uploadId,
+        p_failure_code: "evidence_record_failed",
+      });
+      if (failed.error) console.error("payment_evidence_upload_intent_still_pending");
+      // Keep the registration: the finalizer may have committed despite a lost
+      // response. The durable intent lets account deletion clean up either case.
       console.error("evidence_record_failed");
       return reply(origin, 503, { error: "We could not finish the registration. Please try again." });
     }
