@@ -1,0 +1,99 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const migration = await readFile(
+  new URL("../../supabase/migrations/20261130150000_durable_payment_evidence_upload_lifecycle.sql", import.meta.url),
+  "utf8"
+);
+const endpoint = await readFile(
+  new URL("../../supabase/functions/register-esports/index.ts", import.meta.url),
+  "utf8"
+);
+const worker = await readFile(
+  new URL("../../supabase/functions/payment-evidence-cleanup-worker/index.ts", import.meta.url),
+  "utf8"
+);
+const config = await readFile(
+  new URL("../../supabase/config.toml", import.meta.url),
+  "utf8"
+);
+const workflow = await readFile(
+  new URL("../../.github/workflows/payment-evidence-cleanup.yml", import.meta.url),
+  "utf8"
+);
+
+test("payment evidence upload intent is durable and private", () => {
+  assert.match(migration, /create table if not exists private\.payment_evidence_upload_jobs/);
+  assert.match(migration, /status in \('pending', 'cleanup_pending', 'recorded'\)/);
+  assert.match(migration, /enable row level security/);
+  assert.match(migration, /revoke all on table private\.payment_evidence_upload_jobs[\s\S]*?from public, anon, authenticated, service_role/);
+});
+
+test("upload RPCs are service-role only and validate owner, registration, and object path", () => {
+  assert.match(migration, /public\.begin_payment_evidence_upload/);
+  assert.match(migration, /public\.finish_payment_evidence_upload/);
+  assert.match(migration, /public\.fail_payment_evidence_upload/);
+  assert.match(migration, /public\.list_payment_evidence_upload_recovery_queue/);
+  assert.match(migration, /public\.resolve_abandoned_payment_evidence_upload/);
+  assert.match(migration, /public\.list_stale_payment_evidence_upload_intents/);
+  assert.match(migration, /p_confirm_no_request_in_flight is distinct from true/);
+  assert.match(migration, /public\.confirm_payment_evidence_upload_cleanup/);
+  assert.match(migration, /public\.defer_payment_evidence_upload_cleanup/);
+  assert.match(migration, /cleanup_attempt_count integer not null default 0/);
+  assert.match(migration, /payment_evidence_upload_jobs[\s\S]*?where u\.status = 'cleanup_pending'[\s\S]*?not exists[\s\S]*?account_deletion_jobs/);
+  assert.doesNotMatch(migration.slice(migration.indexOf("create or replace function public.list_payment_evidence_upload_recovery_queue"), migration.indexOf("create or replace function public.defer_payment_evidence_upload_cleanup")), /u\.status = 'pending'/);
+  assert.doesNotMatch(migration.slice(migration.indexOf("create or replace function public.finish_payment_evidence_upload"), migration.indexOf("create or replace function public.fail_payment_evidence_upload")), /file_size_bytes/);
+  assert.match(migration, /organizers o[\s\S]*?o\.owner_user_id = p_owner_user_id/);
+  assert.match(migration, /registrations r[\s\S]*?r\.organizer_id = p_organizer_id/);
+  assert.match(migration, /payment evidence object path is invalid/);
+  assert.match(migration, /grant execute on function public\.begin_payment_evidence_upload[\s\S]*?to service_role/);
+});
+
+test("account deletion blocks in-flight uploads and absorbs settled orphan paths", () => {
+  assert.match(migration, /u\.status = 'pending'[\s\S]*?payment evidence upload is still in flight/);
+  assert.match(migration, /array_agg\(distinct u\.object_path/);
+  assert.match(migration, /new\.object_paths := array/);
+  assert.match(migration, /before insert on private\.account_deletion_jobs/);
+  assert.match(migration, /delete from private\.payment_evidence_upload_jobs[\s\S]*?where owner_user_id = p_user_id/);
+});
+
+test("registration creates durable intent before Storage upload and finalizes through RPC", () => {
+  const intent = endpoint.indexOf('rpc("begin_payment_evidence_upload"');
+  const upload = endpoint.indexOf('.upload(path, imageBytes');
+  const finish = endpoint.indexOf('rpc("finish_payment_evidence_upload"');
+  assert.ok(intent >= 0 && upload > intent && finish > upload);
+  assert.match(endpoint, /rpc\("fail_payment_evidence_upload"/);
+  assert.match(endpoint, /payment_evidence_upload_intent_still_pending/);
+  assert.match(endpoint, /payment_evidence_upload_outcome_unknown/);
+  assert.doesNotMatch(endpoint, /from\("payment_evidence"\)\.insert/);
+});
+
+test("cleanup schedule is low-frequency, single-flight, and has no push trigger", () => {
+  assert.match(workflow, /schedule:[\s\S]*?cron: "17 \* \* \* \*"/);
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /group: payment-evidence-cleanup/);
+  assert.match(workflow, /cancel-in-progress: false/);
+  assert.match(workflow, /timeout-minutes: 2/);
+  assert.match(workflow, /secrets\.SUPABASE_URL/);
+  assert.match(workflow, /secrets\.SUPABASE_ANON_KEY/);
+  assert.match(workflow, /secrets\.PAYMENT_EVIDENCE_CLEANUP_TOKEN/);
+  assert.match(workflow, /apikey: \$SUPABASE_ANON_KEY/);
+  assert.doesNotMatch(workflow, /^  push:/m);
+  assert.doesNotMatch(workflow, /^  pull_request:/m);
+});
+
+test("cleanup worker is secret-gated and only processes settled cleanup intents", () => {
+  assert.match(config, /\[functions\.payment-evidence-cleanup-worker\][\s\S]*?verify_jwt = false/);
+  assert.match(worker, /PAYMENT_EVIDENCE_CLEANUP_TOKEN/);
+  assert.match(worker, /x-payment-evidence-cleanup-token/);
+  assert.match(worker, /constantTimeEqual/);
+  assert.match(worker, /list_payment_evidence_upload_recovery_queue/);
+  assert.match(worker, /candidate\.upload_status !== "cleanup_pending"/);
+  assert.match(worker, /storage\.from\("payment-evidence"\)\.remove/);
+  assert.match(worker, /paymentEvidenceObjectExists/);
+  assert.match(worker, /storage\.from\("payment-evidence"\)\.list/);
+  assert.match(worker, /confirm_payment_evidence_upload_cleanup/);
+  assert.match(worker, /defer_payment_evidence_upload_cleanup/);
+  assert.doesNotMatch(worker, /resolve_abandoned_payment_evidence_upload/);
+});

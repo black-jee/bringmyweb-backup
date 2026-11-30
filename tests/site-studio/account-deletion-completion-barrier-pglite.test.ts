@@ -1,7 +1,7 @@
 import { PGlite } from "npm:@electric-sql/pglite@0.3.14";
 import assert from "node:assert/strict";
 
-Deno.test("account deletion completion keeps the barrier until Auth identity is absent", async () => {
+Deno.test("account deletion barrier requires Auth absence and a manifest-bound Storage receipt", async () => {
   const db = new PGlite() as any;
   try {
     await db.exec(`
@@ -21,27 +21,33 @@ Deno.test("account deletion completion keeps the barrier until Auth identity is 
         as $$ select current_setting('request.jwt.claim.role', true) $$;
     `);
 
-    const migration = await Deno.readTextFile(
+    const barrierMigration = await Deno.readTextFile(
       new URL("../../supabase/migrations/20261130020000_harden_account_deletion_completion_barrier.sql", import.meta.url),
     );
-    await db.exec(migration);
+    const receiptMigration = await Deno.readTextFile(
+      new URL("../../supabase/migrations/20261130140000_require_storage_cleanup_receipt_for_account_deletion.sql", import.meta.url),
+    );
+    await db.exec(barrierMigration);
+    await db.exec(receiptMigration);
 
     const userId = "11111111-1111-4111-8111-111111111111";
     await db.query("insert into auth.users(id) values ($1::uuid)", [userId]);
-    await db.query("insert into private.account_deletion_jobs(user_id) values ($1::uuid)", [userId]);
+    await db.query(
+      "insert into private.account_deletion_jobs(user_id, object_paths, site_asset_paths) values ($1::uuid, ARRAY['evidence/a'], ARRAY['private:project/a'])",
+      [userId],
+    );
 
     await db.query("select set_config('request.jwt.claim.role', 'authenticated', false)");
     await assert.rejects(
       () => db.query("select public.complete_account_deletion_storage($1::uuid)", [userId]),
       /service role required/,
     );
-    assert.equal(
-      (await db.query("select count(*)::int as count from private.account_deletion_jobs where user_id=$1::uuid", [userId])).rows[0].count,
-      1,
-      "unauthorized caller must not clear the deletion barrier",
-    );
 
     await db.query("select set_config('request.jwt.claim.role', 'service_role', false)");
+    await assert.rejects(
+      () => db.query("select public.mark_account_deletion_storage_cleanup_complete($1::uuid)", [userId]),
+      /Auth identity still exists; Storage cleanup cannot be finalized/,
+    );
     await assert.rejects(
       () => db.query("select public.complete_account_deletion_storage($1::uuid)", [userId]),
       /Auth identity still exists; deletion barrier retained/,
@@ -49,19 +55,51 @@ Deno.test("account deletion completion keeps the barrier until Auth identity is 
     assert.equal(
       (await db.query("select count(*)::int as count from private.account_deletion_jobs where user_id=$1::uuid", [userId])).rows[0].count,
       1,
-      "existing Auth identity must keep the deletion barrier",
     );
 
     await db.query("delete from auth.users where id=$1::uuid", [userId]);
-    const result = await db.query(
+    await assert.rejects(
+      () => db.query("select public.complete_account_deletion_storage($1::uuid)", [userId]),
+      /Storage cleanup is not confirmed for the current manifests/,
+    );
+
+    const marked = await db.query(
+      "select public.mark_account_deletion_storage_cleanup_complete($1::uuid) as marked",
+      [userId],
+    );
+    assert.equal(marked.rows[0].marked, true);
+
+    await db.query(
+      "update private.account_deletion_jobs set site_asset_paths = ARRAY['private:project/changed'] where user_id=$1::uuid",
+      [userId],
+    );
+    await assert.rejects(
+      () => db.query("select public.complete_account_deletion_storage($1::uuid)", [userId]),
+      /Storage cleanup is not confirmed for the current manifests/,
+    );
+
+    await db.query(
+      "update private.account_deletion_jobs set site_asset_paths = ARRAY['private:project/a'] where user_id=$1::uuid",
+      [userId],
+    );
+    const completed = await db.query(
       "select public.complete_account_deletion_storage($1::uuid) as completed",
       [userId],
     );
-    assert.equal(result.rows[0].completed, true);
+    assert.equal(completed.rows[0].completed, true);
+    const repeatedReceipt = await db.query(
+      "select public.mark_account_deletion_storage_cleanup_complete($1::uuid) as marked",
+      [userId],
+    );
+    assert.equal(repeatedReceipt.rows[0].marked, true, "repeated cleanup receipt is idempotent after concurrent completion");
+    const repeatedCompletion = await db.query(
+      "select public.complete_account_deletion_storage($1::uuid) as completed",
+      [userId],
+    );
+    assert.equal(repeatedCompletion.rows[0].completed, true, "repeated completion is an idempotent no-op");
     assert.equal(
       (await db.query("select count(*)::int as count from private.account_deletion_jobs where user_id=$1::uuid", [userId])).rows[0].count,
       0,
-      "job can be cleared after Auth absence is confirmed",
     );
   } finally {
     await db.close();

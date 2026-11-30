@@ -6,6 +6,10 @@ const migration = await readFile(
   new URL("../../supabase/migrations/20261129200000_site_studio_account_deletion_private_assets.sql", import.meta.url),
   "utf8"
 );
+const receiptMigration = await readFile(
+  new URL("../../supabase/migrations/20261130140000_require_storage_cleanup_receipt_for_account_deletion.sql", import.meta.url),
+  "utf8"
+);
 const worker = await readFile(
   new URL("../../supabase/functions/_shared/account-deletion.ts", import.meta.url),
   "utf8"
@@ -19,6 +23,15 @@ test("account deletion manifest includes legacy and private Site Studio bucket p
   assert.match(migration, /set site_asset_paths = v_paths/);
 });
 
+
+test("forward deletion manifest captures orphaned Site Studio objects by Storage owner metadata", () => {
+  assert.ok(receiptMigration.includes("create or replace function public.prepare_site_asset_deletion"));
+  assert.ok(receiptMigration.includes("so.owner_id = p_user_id::text"));
+  assert.ok(receiptMigration.includes("so.owner = p_user_id"));
+  assert.ok(receiptMigration.includes("bucket_id = 'site-studio-assets'"));
+  assert.ok(receiptMigration.includes("bucket_id = 'site-studio-assets-private'"));
+  assert.ok(receiptMigration.includes("grant execute on function public.prepare_site_asset_deletion(uuid)"));
+});
 test("account deletion worker routes private-prefixed manifest entries to the private bucket", () => {
   assert.match(worker, /startsWith\("private:"\)/);
   assert.match(worker, /from\("site-studio-assets-private"\)\.remove/);
