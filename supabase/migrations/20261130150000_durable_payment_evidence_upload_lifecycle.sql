@@ -1,0 +1,353 @@
+-- Durable lifecycle ledger for public registration payment-evidence uploads.
+-- An intent is committed before Storage I/O. Account deletion refuses to pass
+-- an in-flight intent and includes every settled object path in its manifest.
+begin;
+
+create table if not exists private.payment_evidence_upload_jobs (
+  id uuid primary key default gen_random_uuid(),
+  owner_user_id uuid not null,
+  organizer_id uuid not null,
+  registration_id uuid not null,
+  object_path text not null unique,
+  file_size_bytes bigint not null check (file_size_bytes between 1 and 3000000),
+  status text not null default 'pending'
+    check (status in ('pending', 'cleanup_pending', 'recorded')),
+  failure_code text,
+  created_at timestamptz not null default statement_timestamp(),
+  updated_at timestamptz not null default statement_timestamp(),
+  recorded_at timestamptz
+);
+
+create index if not exists payment_evidence_upload_jobs_owner_status_idx
+  on private.payment_evidence_upload_jobs (owner_user_id, status, created_at);
+
+alter table private.payment_evidence_upload_jobs enable row level security;
+revoke all on table private.payment_evidence_upload_jobs
+  from public, anon, authenticated, service_role;
+
+create or replace function public.begin_payment_evidence_upload(
+  p_owner_user_id uuid,
+  p_organizer_id uuid,
+  p_registration_id uuid,
+  p_object_path text,
+  p_file_size_bytes bigint
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_id uuid;
+begin
+  if (select auth.jwt() ->> 'role') is distinct from 'service_role' then
+    raise exception 'service role required' using errcode = '42501';
+  end if;
+  if p_owner_user_id is null or p_organizer_id is null
+     or p_registration_id is null or p_object_path is null
+     or p_file_size_bytes is null then
+    raise exception 'upload intent fields are required' using errcode = '22004';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_owner_user_id::text, 0)
+  );
+
+  if not exists (select 1 from auth.users u where u.id = p_owner_user_id)
+     or exists (
+       select 1 from private.account_deletion_jobs j
+       where j.user_id = p_owner_user_id
+     )
+     or not private.is_active_account_for_write(p_owner_user_id) then
+    raise exception 'organizer account is not accepting uploads' using errcode = '55000';
+  end if;
+
+  if not exists (
+    select 1 from public.organizers o
+     where o.id = p_organizer_id and o.owner_user_id = p_owner_user_id
+  ) then
+    raise exception 'organizer ownership could not be verified' using errcode = '42501';
+  end if;
+
+  if not exists (
+    select 1 from public.registrations r
+     where r.id = p_registration_id and r.organizer_id = p_organizer_id
+  ) then
+    raise exception 'registration ownership could not be verified' using errcode = '42501';
+  end if;
+
+  if p_object_path !~ (
+    '^' || p_organizer_id::text || '/' || p_registration_id::text ||
+    '/[0-9a-fA-F-]{36}[.](png|jpg|webp)$'
+  ) then
+    raise exception 'payment evidence object path is invalid' using errcode = '22023';
+  end if;
+
+  insert into private.payment_evidence_upload_jobs (
+    owner_user_id, organizer_id, registration_id, object_path, file_size_bytes
+  ) values (
+    p_owner_user_id, p_organizer_id, p_registration_id, p_object_path, p_file_size_bytes
+  )
+  returning id into v_id;
+
+  return v_id;
+end;
+$function$;
+
+create or replace function public.finish_payment_evidence_upload(p_upload_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_job private.payment_evidence_upload_jobs%rowtype;
+begin
+  if (select auth.jwt() ->> 'role') is distinct from 'service_role' then
+    raise exception 'service role required' using errcode = '42501';
+  end if;
+  if p_upload_id is null then
+    raise exception 'upload id is required' using errcode = '22004';
+  end if;
+
+  select * into v_job
+    from private.payment_evidence_upload_jobs
+   where id = p_upload_id
+   for update;
+  if not found then
+    raise exception 'payment evidence upload intent not found' using errcode = 'P0002';
+  end if;
+
+  if v_job.status = 'recorded' then
+    return true;
+  end if;
+  if v_job.status <> 'pending' then
+    raise exception 'payment evidence upload is not finalizable' using errcode = '55000';
+  end if;
+
+  if exists (
+    select 1 from private.account_deletion_jobs j
+     where j.user_id = v_job.owner_user_id
+  ) then
+    raise exception 'account deletion has started; upload must be cleaned up' using errcode = '55000';
+  end if;
+
+  insert into public.payment_evidence (
+    registration_id, organizer_id, private_object_path, review_status, file_size_bytes
+  ) values (
+    v_job.registration_id, v_job.organizer_id, v_job.object_path, 'pending', v_job.file_size_bytes
+  );
+
+  update private.payment_evidence_upload_jobs
+     set status = 'recorded',
+         failure_code = null,
+         recorded_at = statement_timestamp(),
+         updated_at = statement_timestamp()
+   where id = p_upload_id;
+
+  return true;
+end;
+$function$;
+
+create or replace function public.fail_payment_evidence_upload(
+  p_upload_id uuid,
+  p_failure_code text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_owner_user_id uuid;
+begin
+  if (select auth.jwt() ->> 'role') is distinct from 'service_role' then
+    raise exception 'service role required' using errcode = '42501';
+  end if;
+  if p_upload_id is null then
+    raise exception 'upload id is required' using errcode = '22004';
+  end if;
+
+  select owner_user_id into v_owner_user_id
+    from private.payment_evidence_upload_jobs
+   where id = p_upload_id;
+  if not found then
+    raise exception 'payment evidence upload intent not found' using errcode = 'P0002';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(v_owner_user_id::text, 0)
+  );
+
+  update private.payment_evidence_upload_jobs
+     set status = 'cleanup_pending',
+         failure_code = left(coalesce(nullif(p_failure_code, ''), 'upload_failed'), 64),
+         updated_at = statement_timestamp()
+   where id = p_upload_id
+     and status = 'pending';
+
+  if not found then
+    -- A retry after a successful finalize is an idempotent no-op.
+    return exists (
+      select 1 from private.payment_evidence_upload_jobs
+       where id = p_upload_id and status in ('cleanup_pending', 'recorded')
+    );
+  end if;
+  return true;
+end;
+$function$;
+
+revoke all on function public.begin_payment_evidence_upload(uuid, uuid, uuid, text, bigint)
+  from public, anon, authenticated;
+revoke all on function public.finish_payment_evidence_upload(uuid)
+  from public, anon, authenticated;
+revoke all on function public.fail_payment_evidence_upload(uuid, text)
+  from public, anon, authenticated;
+grant execute on function public.begin_payment_evidence_upload(uuid, uuid, uuid, text, bigint)
+  to service_role;
+grant execute on function public.finish_payment_evidence_upload(uuid)
+  to service_role;
+grant execute on function public.fail_payment_evidence_upload(uuid, text)
+  to service_role;
+
+-- Run during the same transaction that creates the deletion job. A pending
+-- intent means a Storage request may still be in flight, so deletion must wait.
+-- Settled and failed intents contribute their exact paths to the durable manifest.
+create or replace function private.guard_payment_evidence_uploads_before_account_deletion()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_paths text[];
+begin
+  if exists (
+    select 1 from private.payment_evidence_upload_jobs u
+     where u.owner_user_id = new.user_id
+       and u.status = 'pending'
+  ) then
+    raise exception 'payment evidence upload is still in flight; retry account deletion'
+      using errcode = '55000';
+  end if;
+
+  select coalesce(array_agg(distinct u.object_path order by u.object_path), '{}'::text[])
+    into v_paths
+    from private.payment_evidence_upload_jobs u
+   where u.owner_user_id = new.user_id;
+
+  new.object_paths := array(
+    select distinct paths.object_path
+      from unnest(coalesce(new.object_paths, '{}'::text[]) || coalesce(v_paths, '{}'::text[]))
+        as paths(object_path)
+     order by paths.object_path
+  );
+
+  return new;
+end;
+$function$;
+
+revoke all on function private.guard_payment_evidence_uploads_before_account_deletion()
+  from public, anon, authenticated, service_role;
+
+drop trigger if exists guard_payment_evidence_uploads_before_account_deletion
+  on private.account_deletion_jobs;
+create trigger guard_payment_evidence_uploads_before_account_deletion
+before insert on private.account_deletion_jobs
+for each row
+execute function private.guard_payment_evidence_uploads_before_account_deletion();
+
+-- Only the receipt-gated completion transaction may discard upload intents.
+create or replace function public.complete_account_deletion_storage(p_user_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_object_paths text[];
+  v_site_asset_paths text[];
+  v_completed_at timestamptz;
+  v_manifest_md5 text;
+begin
+  if auth.role() is distinct from 'service_role' then
+    raise exception 'service role required' using errcode = '42501';
+  end if;
+  if p_user_id is null then
+    raise exception 'target user is required' using errcode = '22004';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_user_id::text, 0)
+  );
+
+  if exists (select 1 from auth.users account where account.id = p_user_id) then
+    raise exception 'Auth identity still exists; deletion barrier retained'
+      using errcode = '55000';
+  end if;
+
+  select job.object_paths, job.site_asset_paths,
+         job.storage_cleanup_completed_at, job.storage_cleanup_manifest_md5
+    into v_object_paths, v_site_asset_paths, v_completed_at, v_manifest_md5
+    from private.account_deletion_jobs job
+   where job.user_id = p_user_id
+   for update;
+  if not found then
+    return true;
+  end if;
+
+  if v_completed_at is null
+     or v_manifest_md5 is distinct from md5(
+       jsonb_build_array(v_object_paths, v_site_asset_paths)::text
+     ) then
+    raise exception 'Storage cleanup is not confirmed for the current manifests'
+      using errcode = '55000';
+  end if;
+
+  delete from private.payment_evidence_upload_jobs
+   where owner_user_id = p_user_id;
+
+  delete from private.account_deletion_jobs
+   where user_id = p_user_id;
+
+  return found;
+end;
+$function$;
+
+revoke all on function public.complete_account_deletion_storage(uuid)
+  from public, anon, authenticated;
+grant execute on function public.complete_account_deletion_storage(uuid)
+  to service_role;
+
+do $verify$
+begin
+  if not has_function_privilege(
+       'service_role',
+       'public.begin_payment_evidence_upload(uuid,uuid,uuid,text,bigint)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'authenticated',
+       'public.begin_payment_evidence_upload(uuid,uuid,uuid,text,bigint)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'anon',
+       'public.begin_payment_evidence_upload(uuid,uuid,uuid,text,bigint)',
+       'EXECUTE'
+     )
+     or position(
+       'guard_payment_evidence_uploads_before_account_deletion'
+       in pg_get_functiondef('public.complete_account_deletion_storage(uuid)'::regprocedure)
+     ) > 0
+     or not exists (
+       select 1 from pg_trigger
+        where tgname = 'guard_payment_evidence_uploads_before_account_deletion'
+          and not tgisinternal
+     ) then
+    raise exception 'payment_evidence_upload_lifecycle_contract_invalid';
+  end if;
+end;
+$verify$;
+
+commit;
