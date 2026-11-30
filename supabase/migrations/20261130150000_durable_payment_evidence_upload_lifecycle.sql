@@ -53,12 +53,17 @@ begin
     pg_catalog.hashtextextended(p_owner_user_id::text, 0)
   );
 
-  if not exists (select 1 from auth.users u where u.id = p_owner_user_id)
+  if not exists (
+       select 1
+         from auth.users u
+        where u.id = p_owner_user_id
+          and (u.banned_until is null or u.banned_until <= pg_catalog.now())
+          and coalesce(u.raw_app_meta_data ->> 'account_suspended', 'false') <> 'true'
+     )
      or exists (
        select 1 from private.account_deletion_jobs j
        where j.user_id = p_owner_user_id
-     )
-     or not private.is_active_account_for_write(p_owner_user_id) then
+     ) then
     raise exception 'organizer account is not accepting uploads' using errcode = '55000';
   end if;
 
@@ -336,14 +341,13 @@ begin
        'public.begin_payment_evidence_upload(uuid,uuid,uuid,text,bigint)',
        'EXECUTE'
      )
-     or position(
-       'guard_payment_evidence_uploads_before_account_deletion'
-       in pg_get_functiondef('public.complete_account_deletion_storage(uuid)'::regprocedure)
-     ) > 0
      or not exists (
-       select 1 from pg_trigger
-        where tgname = 'guard_payment_evidence_uploads_before_account_deletion'
-          and not tgisinternal
+       select 1
+         from pg_catalog.pg_trigger t
+        where t.tgfoid =
+          'private.guard_payment_evidence_uploads_before_account_deletion()'::regprocedure
+          and t.tgrelid = 'private.account_deletion_jobs'::regclass
+          and not t.tgisinternal
      ) then
     raise exception 'payment_evidence_upload_lifecycle_contract_invalid';
   end if;
