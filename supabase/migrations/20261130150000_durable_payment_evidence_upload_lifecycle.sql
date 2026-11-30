@@ -228,8 +228,8 @@ grant execute on function public.finish_payment_evidence_upload(uuid)
 grant execute on function public.fail_payment_evidence_upload(uuid, text)
   to service_role;
 
--- Service-role recovery queue. A stale pending row is surfaced for human
--- confirmation; age alone never silently releases the account-deletion barrier.
+-- Service-role recovery queue. Only explicitly settled cleanup intents are
+-- eligible for automatic removal; pending uploads require operator resolution.
 create or replace function public.list_payment_evidence_upload_recovery_queue(p_limit integer default 100)
 returns table(
   upload_id uuid,
@@ -488,6 +488,36 @@ begin
      or has_function_privilege(
        'anon',
        'public.begin_payment_evidence_upload(uuid,uuid,uuid,text,bigint)',
+       'EXECUTE'
+     )
+     or not has_function_privilege(
+       'service_role',
+       'public.list_payment_evidence_upload_recovery_queue(integer)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'authenticated',
+       'public.list_payment_evidence_upload_recovery_queue(integer)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'anon',
+       'public.list_payment_evidence_upload_recovery_queue(integer)',
+       'EXECUTE'
+     )
+     or not has_function_privilege(
+       'service_role',
+       'public.confirm_payment_evidence_upload_cleanup(uuid)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'authenticated',
+       'public.confirm_payment_evidence_upload_cleanup(uuid)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'anon',
+       'public.confirm_payment_evidence_upload_cleanup(uuid)',
        'EXECUTE'
      )
      or not exists (
