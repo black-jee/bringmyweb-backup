@@ -89,3 +89,28 @@ The wider 30 Nov ledger slice contains 21 entries from `20261130093043` through 
 Read-only catalog inspection also confirms these functions exist in Testing001: `record_site_test_payment_webhook_evidence`, `fulfill_site_test_payment_webhook_evidence`, `record_site_publishing_payment_evidence`, `fulfill_site_publishing_payment_evidence`, and `complete_account_deletion_storage`. All five are SECURITY DEFINER with an empty pinned search_path. Catalog privilege checks returned EXECUTE=false for anon and authenticated, EXECUTE=true for service_role. The deletion completion function is likewise service-role-only.
 
 This supersedes earlier statements in this document that the evidence-split migrations had not been applied to Testing001. No write was issued during this refresh. Remaining work is a migration-source/live-definition reconciliation and end-to-end behavior confirmation; do not reapply these already-recorded migrations. No Primary/Production action is implied.
+
+
+## Migration source coverage gap — 1 Dec 2026
+
+A recursive read-only Git tree inventory of the branch contains 117 SQL migration files. Comparing the 21 live Testing001 ledger entries in the 30 Nov sequence against checked-in migration filenames/names shows that the live database contains forward changes for which no clearly corresponding standalone migration source is present in this branch. At minimum, the following live ledger names have no same-named migration file in the branch inventory:
+
+- `site_studio_payment_creation_schema_barrier` (live version `20261130093043`)
+- `restore_publication_project_lock_protocol` (live version `20261130094238`)
+- `payment_evidence_retry_compatibility` (live version `20261130094250`)
+- `account_deletion_operator_recovery` (live version `20261130094254`)
+- `require_storage_cleanup_receipt_for_account_deletion` (live version `20261130094259`)
+- `durable_payment_evidence_upload_lifecycle` (live version `20261130094305`)
+- `cover_site_studio_foreign_key_indexes` (live version `20261130094824`)
+
+The live `add_platform_finance_fk_indexes` entry (`20261130094742`) has an older branch migration with the same name at `20261113120000_add_platform_finance_fk_indexes.sql`; that filename/name resemblance does not prove that the SQL body matches the live application. Likewise, several other live entries map to branch files with earlier local timestamp prefixes (e.g. `site_studio_account_deletion_private_assets`, `site_studio_version_asset_delete_guard`, and `site_test_payment_canonical_finalizer`). Migration-ledger reconciliation must therefore be based on verified SQL bodies and installed catalog state, not filename timestamps alone.
+
+### Confirmed installed-definition deltas
+
+- The checked-in `20261130020000_harden_account_deletion_completion_barrier.sql` is not the complete current live definition of `public.complete_account_deletion_storage(uuid)`. Testing001 now additionally verifies a non-null cleanup completion timestamp and manifest MD5 receipt, deletes associated `private.payment_evidence_upload_jobs`, and uses a fully pinned empty search_path. The older branch source only checks Auth identity absence and deletes the deletion job. Do not replay or deploy the older source over the stronger live definition.
+- The checked-in publishing evidence migration compares `payload_sha256` unconditionally on event replay; the installed Testing001 `record_site_publishing_payment_evidence` definition compares the payload hash only for `verification_source = 'webhook'`, consistent with a later retry-compatibility adjustment. That later migration source is absent from the branch inventory. Do not overwrite the live function with the older source.
+- The installed Test Mode evidence recorder retains the source's webhook-only payload-hash replay comparison and both recorders enforce the service-role-only ACL boundary confirmed by catalog inspection.
+
+**Release blocker:** source migration coverage is incomplete for already-installed live changes, and at least two checked-in migration bodies are superseded by later live definitions. Reconstruct the missing migration bodies from trusted source/repository history or explicitly document them as unavailable; never invent SQL or replay an older body to make the ledger appear aligned. A clean disposable replay of the current branch does not prove it can reproduce the current Testing001 schema.
+
+No live write, migration, Edge Function deployment, payment, secret/config change, build, CI dispatch, hosting deployment, or merge was performed for this reconciliation.
