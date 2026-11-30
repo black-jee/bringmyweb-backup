@@ -106,3 +106,22 @@ Available branches were checked; exact-path commit history and repository workfl
 The migration **application and version-alignment work** is complete for all source-backed migrations. Full migration provenance is not complete until the 11 historical SQL sources above are recovered from a trusted backup, original deployment artifact, or database backup and verified against live catalog effects.
 
 Do not set schema readiness true, deploy Edge Functions, or activate public publishing until the historical source gaps, Storage asset release gate, Edge Function checks, and remaining security review are closed.
+
+
+## Deployed Edge Function compatibility gate
+
+The database migrations are installed, but the currently deployed Testing 001 Edge Function versions are behind the source branch for the new two-phase payment and deletion protocols:
+
+| Edge Function | Deployed version | Live behavior | Branch source |
+|---|---:|---|---|
+| `razorpay-order-webhook` | 10 | Calls legacy combined publishing webhook RPC | Records evidence, then fulfills separately |
+| `razorpay-test-order-webhook` | 7 | Calls legacy combined test-payment webhook RPC | Records evidence, then fulfills separately |
+| `verify-site-publishing-payment` | 14 | Calls legacy combined publishing finalizer | Records checkout evidence, then fulfills |
+| `verify-site-test-payment` | 12 | Calls legacy combined test-payment finalizer | Records checkout evidence, then fulfills |
+| `reconcile-site-publishing-order` | 11 | Calls legacy combined publishing finalizer | Records reconciliation evidence, then fulfills |
+| `reconcile-site-test-payment-order` | 10 | Calls legacy combined test-payment finalizer | Records reconciliation evidence, then fulfills |
+| `delete-account` | 17 | Removes Storage objects and Auth, but does not call the new Storage-cleanup receipt RPC | Calls `mark_account_deletion_storage_cleanup_complete` before clearing the deletion job |
+
+This is a real activation blocker. In particular, the new database completion barrier requires a Storage cleanup receipt. The deployed `delete-account` helper does not record that receipt, so a deletion can leave its durable job pending after Auth removal. Do not weaken the database receipt requirement to accommodate the old function.
+
+The repository source already contains the split evidence/fulfillment flows and the deletion receipt call, with contract tests covering the ordering. Deploying those Edge Function updates to Testing 001 is a separate live deployment action and has **not** been performed. It requires explicit approval. Primary remains untouched.
