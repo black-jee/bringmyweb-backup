@@ -1,60 +1,22 @@
-function isNonEmptyStringArray(value: unknown): value is string[] {
+function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) &&
     value.every((entry: unknown) => typeof entry === "string" && entry.length > 0);
 }
 
-export async function completeAccountDeletion(admin: any, userId: string): Promise<void> {
-  const prepared = await admin.rpc("prepare_account_deletion", { p_user_id: userId });
-
-  let paymentEvidencePaths: string[];
-  let siteAssetPaths: string[];
-
-  if (prepared.error) {
-    // Auth may already be gone when the previous attempt failed only while
-    // clearing the durable deletion-job row. Resume from the stored manifests;
-    // do not rebuild paths from rows that Auth deletion may have cascaded away.
-    const resumed = await admin.rpc("resume_account_deletion_storage", { p_user_id: userId });
-    const manifest = resumed.data;
-    const resumedPaymentPaths: unknown = manifest?.payment_evidence_paths;
-    const resumedSitePaths: unknown = manifest?.site_asset_paths;
-    if (
-      resumed.error ||
-      !isNonEmptyStringArray(resumedPaymentPaths) ||
-      !isNonEmptyStringArray(resumedSitePaths)
-    ) {
-      throw new Error("Could not prepare or resume the account-deletion cleanup manifests.");
-    }
-    paymentEvidencePaths = [...new Set<string>(resumedPaymentPaths)];
-    siteAssetPaths = [...new Set<string>(resumedSitePaths)];
-  } else {
-    const preparedPaymentPaths: unknown = prepared.data;
-    if (!isNonEmptyStringArray(preparedPaymentPaths)) {
-      // Never interpret an unexpected RPC payload as an empty Storage manifest.
-      throw new Error("Could not verify the private payment-evidence cleanup list.");
-    }
-    paymentEvidencePaths = [...new Set<string>(preparedPaymentPaths)];
-
-    const siteAssets = await admin.rpc("prepare_site_asset_deletion", { p_user_id: userId });
-    if (siteAssets.error) {
-      throw new Error("Could not prepare public Site Studio asset cleanup.");
-    }
-    const preparedSitePaths: unknown = siteAssets.data;
-    if (!isNonEmptyStringArray(preparedSitePaths)) {
-      throw new Error("Could not verify the public Site Studio asset cleanup list.");
-    }
-    siteAssetPaths = [...new Set<string>(preparedSitePaths)];
-  }
-
+async function removeDeletionStorageManifests(
+  admin: any,
+  paymentEvidencePaths: string[],
+  siteAssetPaths: string[],
+): Promise<void> {
   for (let index = 0; index < paymentEvidencePaths.length; index += 100) {
     const { error } = await admin.storage.from("payment-evidence").remove(paymentEvidencePaths.slice(index, index + 100));
-    if (error) {
-      // The SQL job and its paths remain durable; a retry can safely resume.
-      throw new Error("Private payment evidence cleanup is pending and can be retried.");
-    }
+    if (error) throw new Error("Private payment evidence cleanup is pending and can be retried.");
   }
 
   const legacySiteAssetPaths = siteAssetPaths.filter((path) => !path.startsWith("private:"));
-  const privateSiteAssetPaths = siteAssetPaths.filter((path) => path.startsWith("private:")).map((path) => path.slice("private:".length));
+  const privateSiteAssetPaths = siteAssetPaths
+    .filter((path) => path.startsWith("private:"))
+    .map((path) => path.slice("private:".length));
 
   for (let index = 0; index < legacySiteAssetPaths.length; index += 100) {
     const { error } = await admin.storage.from("site-studio-assets").remove(legacySiteAssetPaths.slice(index, index + 100));
@@ -64,6 +26,68 @@ export async function completeAccountDeletion(admin: any, userId: string): Promi
     const { error } = await admin.storage.from("site-studio-assets-private").remove(privateSiteAssetPaths.slice(index, index + 100));
     if (error) throw new Error("Private Site Studio asset cleanup is pending and can be retried.");
   }
+}
+
+/**
+ * Resume only an already-prepared deletion whose Auth identity is absent.
+ * The service-role RPC verifies both conditions and returns the persisted
+ * manifests; this path never creates a deletion job or deletes an Auth user.
+ */
+export async function resumeAccountDeletion(admin: any, userId: string): Promise<void> {
+  const resumed = await admin.rpc("resume_account_deletion_storage", { p_user_id: userId });
+  const manifest = resumed.data;
+  const paymentEvidencePaths: unknown = manifest?.payment_evidence_paths;
+  const siteAssetPaths: unknown = manifest?.site_asset_paths;
+  if (
+    resumed.error ||
+    !isStringArray(paymentEvidencePaths) ||
+    !isStringArray(siteAssetPaths)
+  ) {
+    throw new Error("Could not verify the existing account-deletion recovery manifests.");
+  }
+
+  await removeDeletionStorageManifests(
+    admin,
+    [...new Set<string>(paymentEvidencePaths)],
+    [...new Set<string>(siteAssetPaths)],
+  );
+
+  const completed = await admin.rpc("complete_account_deletion_storage", { p_user_id: userId });
+  if (completed.error) {
+    throw new Error("Storage cleanup completed, but the account-deletion barrier remains pending.");
+  }
+}
+
+export async function completeAccountDeletion(admin: any, userId: string): Promise<void> {
+  const prepared = await admin.rpc("prepare_account_deletion", { p_user_id: userId });
+
+  let paymentEvidencePaths: string[];
+  let siteAssetPaths: string[];
+
+  if (prepared.error) {
+    // If a previous attempt already removed Auth, continue from the durable
+    // manifests. The resume RPC refuses to run while the Auth identity exists.
+    await resumeAccountDeletion(admin, userId);
+    return;
+  }
+
+  const preparedPaymentPaths: unknown = prepared.data;
+  if (!isStringArray(preparedPaymentPaths)) {
+    throw new Error("Could not verify the private payment-evidence cleanup list.");
+  }
+  paymentEvidencePaths = [...new Set<string>(preparedPaymentPaths)];
+
+  const siteAssets = await admin.rpc("prepare_site_asset_deletion", { p_user_id: userId });
+  if (siteAssets.error) {
+    throw new Error("Could not prepare public Site Studio asset cleanup.");
+  }
+  const preparedSitePaths: unknown = siteAssets.data;
+  if (!isStringArray(preparedSitePaths)) {
+    throw new Error("Could not verify the public Site Studio asset cleanup list.");
+  }
+  siteAssetPaths = [...new Set<string>(preparedSitePaths)];
+
+  await removeDeletionStorageManifests(admin, paymentEvidencePaths, siteAssetPaths);
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
   if (deleteError) {
