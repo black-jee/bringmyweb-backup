@@ -1,4 +1,5 @@
 -- WEBSITE PROBLEM REPORTS — PRIVATE BACKEND
+begin;
 -- Promoted from the reviewed source proposal and its regression contracts.
 -- Private storage, server-side owner/AAL2 authorization, HMAC-only abuse counters,
 -- bounded retention, and a fail-closed Edge Function intake.
@@ -658,3 +659,5 @@ comment on table private.platform_problem_report_events is
   'Minimal status/deletion audit without report content; expires with report retention or 90 days after manual deletion.';
 comment on table private.platform_problem_report_rate_limits is
   'Short-lived atomic abuse counters. Visitor keys are keyed HMAC values only; raw IPs are never stored.';
+
+commit;
