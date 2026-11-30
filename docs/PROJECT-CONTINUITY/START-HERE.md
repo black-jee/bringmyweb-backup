@@ -3869,3 +3869,18 @@ Additional Claude findings were cross-checked read-only against Testing001 and c
 - Current branch HEAD: `0b9f4a555d46c1d6b4b271ccc5cc4b6974f36e40`.
 - PR #2 remains open, draft, and unmerged; GitHub currently reports mergeability as unknown. 93 changed files, 13,550 additions, 205 deletions.
 - Latest branch status is Vercel failure: `Deployment rate limited — retry in 24 hours`. No CI or deployment was triggered.
+
+
+---
+
+# Continuation checkpoint — Testing001 Edge deployment and schema barrier follow-up, 30 Nov 2026
+
+- Current branch: `fix/launch-critical-safety-20261130`; current head at this checkpoint: `bda59b47c68f3c722c04f99edbfdb1a59969e75f`.
+- PR #2 remains **open, draft, unmerged**. Do not merge or convert it from draft.
+- Following explicit user approval, seven Edge Functions were deployed to **Testing001 only** and fetched back as ACTIVE: `razorpay-order-webhook` v11, `razorpay-test-order-webhook` v8, `verify-site-publishing-payment` v15, `verify-site-test-payment` v13, `reconcile-site-publishing-order` v12, `reconcile-site-test-payment-order` v11, and `delete-account` v18. Existing JWT verification settings were preserved.
+- The seven deployed handlers now use the evidence-recording/fulfillment payment RPC split; `delete-account` includes storage-cleanup receipt/recovery calls. Deployment and source presence are verified; **end-to-end runtime behavior is not**. No post-deployment invocation evidence was found in the queried log window. Do not perform real payment or account-deletion smoke tests.
+- Testing001 Site Studio schema readiness remains `false`; both payment-order INSERT guards remain enabled. New publishing/test-payment order creation remains blocked. Do not enable readiness without a separate explicit approval after the full verification gate.
+- Corrected the schema-barrier contract test to read the actual file `supabase/migrations/20261130093043_site_studio_payment_creation_schema_barrier.sql`. Corrected the applied-barrier report to record the distinct Testing001 ledger version `20261130093929` without rewriting history.
+- Updated `SITE_STUDIO_EDGE_DEPLOYMENT_AND_WRITE_BOUNDARY_RECONCILIATION_NOV30.md` and `SITE_STUDIO_LIVE_EDGE_SOURCE_PARITY_NOV30.md` with a superseding deployment appendix; their earlier inventories are historical snapshots.
+- No CI/test run, migration apply, readiness activation, Render/Vercel deployment, Storage/Auth/payment configuration change, Primary access, or merge occurred. No real payment, webhook replay, or account deletion was invoked.
+- Next safe work: continue source-to-live authorization/recovery review and prepare non-destructive runtime tests in a disposable environment. Preserve the unresolved 11 migration-source provenance gaps; do not invent historical SQL. Any CI run, Render/Vercel deployment, schema-readiness activation, or additional Edge deployment requires separate explicit approval.
