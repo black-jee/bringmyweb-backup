@@ -101,12 +101,22 @@ export default function SiteStudioPublicApp() {
       const rendererModule = await rendererPromise;
       if (!active || timedOut) return;
       setAssetUrls(resolvedAssetUrls);
-      if (PUBLIC_REVIEWS_ENABLED) {
-        const { data: reviewData } = await publicSupabase.rpc("list_public_site_reviews", { p_slug: slug, p_limit: 20 });
-        if (active && !timedOut) setPublicReviews(Array.isArray(reviewData) ? reviewData : []);
-      }
       setRecord(nextRecord);
       setRenderer(() => rendererModule.default);
+      // Reviews are optional content. Load them after the website is visible so
+      // a slow reviews RPC cannot hold the entire published website behind its
+      // global loading timeout.
+      if (PUBLIC_REVIEWS_ENABLED) {
+        void publicSupabase.rpc("list_public_site_reviews", { p_slug: slug, p_limit: 20 })
+          .then(({ data: reviewData, error: reviewError }) => {
+            if (active && !timedOut) {
+              setPublicReviews(!reviewError && Array.isArray(reviewData) ? reviewData : []);
+            }
+          })
+          .catch(() => {
+            if (active && !timedOut) setPublicReviews([]);
+          });
+      }
     };
     const timeout = new Promise((_, reject) => {
       timeoutId = window.setTimeout(() => {
