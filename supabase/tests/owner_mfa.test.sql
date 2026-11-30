@@ -3,7 +3,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(21);
+select plan(26);
 
 -- CREATE OR REPLACE must preserve the reviewed RPC execution boundary.
 select is(
@@ -170,6 +170,64 @@ select throws_ok(
   'AAL2 owner passes organiser application authorization'
 );
 
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000005","role":"authenticated","aal":"aal1"}',
+  true
+);
+select is(
+  private.is_active_account(),
+  false,
+  'suspended owner is not an active account'
+);
+select is(
+  private.is_platform_owner(),
+  false,
+  'suspended profile with owner role is not a platform owner'
+);
+select is(
+  private.is_platform_owner_aal2(),
+  false,
+  'suspended owner is rejected by the legacy owner authorization helper'
+);
+select ok(
+  position('private.is_active_account' in pg_get_functiondef('private.is_platform_owner()'::regprocedure)) > 0
+  and (
+    select count(*) = 24
+    from pg_policies
+    where schemaname = 'public'
+      and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ~ 'is_platform_owner(_aal2)?'
+  )
+  and (
+    select count(*) = 4
+    from pg_trigger t
+    join pg_class c on c.oid = t.tgrelid
+    join pg_namespace n on n.oid = c.relnamespace
+    join pg_proc p on p.oid = t.tgfoid
+    where not t.tgisinternal
+      and n.nspname = 'public'
+      and p.proname in (
+        'enforce_owner_only_organizer_status',
+        'guard_organizer_access_status',
+        'enforce_event_publication_owner',
+        'guard_delegated_event_update'
+      )
+      and pg_get_functiondef(p.oid) ~ 'is_platform_owner(_aal2)?'
+  ),
+  'all owner RLS branches and owner-only trigger paths use the centralized active-owner helper'
+);
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal1"}',
+  true
+);
+select is(
+  private.is_platform_owner(),
+  true,
+  'active password-only owner retains platform-owner authorization'
+);
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
 select set_config(
   'request.jwt.claims',
