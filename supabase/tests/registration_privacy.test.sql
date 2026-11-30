@@ -415,16 +415,16 @@ select ok(
   'Service role cannot bypass the Auth Admin API with direct auth.users deletion'
 );
 select throws_ok(
-  $select public.complete_account_deletion_storage('10000000-0000-4000-8000-000000000002'::uuid)$,
+  $stmt$select public.complete_account_deletion_storage('10000000-0000-4000-8000-000000000002'::uuid)$stmt$,
   '55000', 'Auth identity still exists; deletion barrier retained',
   'Storage completion refuses to clear the deletion job while the Auth identity exists'
 );
+reset role;
 select is(
   (select count(*)::integer from private.account_deletion_jobs where user_id = '10000000-0000-4000-8000-000000000002'::uuid),
   1,
   'The durable deletion job remains available until Auth deletion is confirmed'
 );
-reset role;
 
 -- Production-only plan, finance and storage-quota migrations are tracked locally.
 select is(
