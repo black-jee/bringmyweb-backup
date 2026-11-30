@@ -119,7 +119,7 @@ begin
   if not found
      or v_event.order_id is distinct from v_order.id
      or v_event.provider_payment_id is distinct from p_provider_payment_id
-     or v_event.payload_sha256 is distinct from p_payload_sha256
+     or (p_verification_source = 'webhook' and v_event.payload_sha256 is distinct from p_payload_sha256)
      or v_event.event_created_at is distinct from p_event_created_at
      or v_event.verification_source is distinct from p_verification_source then
     raise exception 'test_payment_webhook_event_id_collision' using errcode = '23514';
