@@ -103,7 +103,7 @@ select throws_ok(
   $call$select * from public.rename_site_project(
     'f1f4b3c0-8d11-4e32-9b1e-000000000011'::uuid,
     'Cross-owner tamper'
-  $call$,
+  )$call$,
   '42501',
   'site_operation_not_authorized',
   'owner two cannot rename owner one project through the owner-scoped RPC'
