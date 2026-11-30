@@ -25,9 +25,11 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           PAYMENT_EVIDENCE_CLEANUP_TOKEN: ${{ secrets.PAYMENT_EVIDENCE_CLEANUP_TOKEN }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
           test -n "$SUPABASE_URL" || { echo "::error::Missing SUPABASE_URL secret"; exit 1; }
+          test -n "$SUPABASE_ANON_KEY" || { echo "::error::Missing SUPABASE_ANON_KEY secret"; exit 1; }
           test "${#PAYMENT_EVIDENCE_CLEANUP_TOKEN}" -ge 32 || {
             echo "::error::PAYMENT_EVIDENCE_CLEANUP_TOKEN must contain at least 32 characters"
             exit 1
@@ -37,6 +39,7 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           PAYMENT_EVIDENCE_CLEANUP_TOKEN: ${{ secrets.PAYMENT_EVIDENCE_CLEANUP_TOKEN }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
           endpoint="${SUPABASE_URL%/}/functions/v1/payment-evidence-cleanup-worker"
@@ -46,6 +49,7 @@ jobs:
             --output "$response_file" --write-out '%{http_code}' \
             --request POST \
             --header 'Content-Type: application/json' \
+            --header "apikey: $SUPABASE_ANON_KEY" \
             --header "x-payment-evidence-cleanup-token: $PAYMENT_EVIDENCE_CLEANUP_TOKEN" \
             "$endpoint")"
           cat "$response_file"
