@@ -17,7 +17,7 @@ The earlier request referred to 116 repository migrations. The current working b
 - Source-only logical names: **20**
 - Testing001-only logical names: **10**
 - Duplicate source version prefixes: **0**
-- Duplicate logical names in Testing001 ledger: `process_razorpay_webhook_events` and `harden_site_public_review_rpc_wrappers` (two records each; these are historical ledger entries, not duplicate source files).
+- Two logical names each have two source files and two Testing001 ledger records: `process_razorpay_webhook_events` and `harden_site_public_review_rpc_wrappers`. Both source versions are separately represented in the live ledger; do not collapse either pair by name alone.
 
 The reconciliation deliberately distinguishes filename/version identity from schema effects. A same-name timestamp mismatch is not a missing effect and is not permission to replay. The two historical SQL bodies recovered from the ledger and eight former duplicate timestamp bodies remain covered by `SITE_STUDIO_HISTORICAL_MIGRATION_AND_PAYMENT_PARITY_AUDIT_NOV30.md`.
 
