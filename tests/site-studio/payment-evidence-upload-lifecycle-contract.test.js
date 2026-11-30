@@ -37,7 +37,7 @@ test("upload RPCs are service-role only and validate owner, registration, and ob
   assert.match(migration, /public\.confirm_payment_evidence_upload_cleanup/);
   assert.match(migration, /public\.defer_payment_evidence_upload_cleanup/);
   assert.match(migration, /cleanup_attempt_count integer not null default 0/);
-  assert.match(migration, /payment_evidence_upload_jobs[\\s\\S]*?where u\.status = 'cleanup_pending'[\\s\\S]*?not exists[\\s\\S]*?account_deletion_jobs/);
+  assert.match(migration, /payment_evidence_upload_jobs[\s\S]*?where u\.status = 'cleanup_pending'[\s\S]*?not exists[\s\S]*?account_deletion_jobs/);
   assert.doesNotMatch(migration.slice(migration.indexOf("create or replace function public.list_payment_evidence_upload_recovery_queue"), migration.indexOf("create or replace function public.defer_payment_evidence_upload_cleanup")), /u\.status = 'pending'/);
   assert.doesNotMatch(migration.slice(migration.indexOf("create or replace function public.finish_payment_evidence_upload"), migration.indexOf("create or replace function public.fail_payment_evidence_upload")), /file_size_bytes/);
   assert.match(migration, /organizers o[\s\S]*?o\.owner_user_id = p_owner_user_id/);
