@@ -270,6 +270,32 @@ begin
 end;
 $function$;
 
+create or replace function public.list_stale_payment_evidence_upload_intents(p_limit integer default 100)
+returns table(
+  upload_id uuid,
+  owner_user_id uuid,
+  object_path text,
+  created_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+begin
+  if (select auth.jwt() ->> 'role') is distinct from 'service_role' then
+    raise exception 'service role required' using errcode = '42501';
+  end if;
+
+  return query
+  select u.id, u.owner_user_id, u.object_path, u.created_at
+    from private.payment_evidence_upload_jobs u
+   where u.status = 'pending'
+     and u.created_at <= pg_catalog.statement_timestamp() - interval '30 minutes'
+   order by u.created_at
+   limit greatest(1, least(coalesce(p_limit, 100), 500));
+end;
+$function$;
+
 create or replace function public.defer_payment_evidence_upload_cleanup(
   p_upload_id uuid,
   p_failure_code text
@@ -407,6 +433,10 @@ begin
 end;
 $function$;
 
+revoke all on function public.list_stale_payment_evidence_upload_intents(integer)
+  from public, anon, authenticated;
+grant execute on function public.list_stale_payment_evidence_upload_intents(integer)
+  to service_role;
 revoke all on function public.defer_payment_evidence_upload_cleanup(uuid, text)
   from public, anon, authenticated;
 grant execute on function public.defer_payment_evidence_upload_cleanup(uuid, text)
@@ -563,6 +593,21 @@ begin
      or has_function_privilege(
        'anon',
        'public.list_payment_evidence_upload_recovery_queue(integer)',
+       'EXECUTE'
+     )
+     or not has_function_privilege(
+       'service_role',
+       'public.list_stale_payment_evidence_upload_intents(integer)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'authenticated',
+       'public.list_stale_payment_evidence_upload_intents(integer)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'anon',
+       'public.list_stale_payment_evidence_upload_intents(integer)',
        'EXECUTE'
      )
      or not has_function_privilege(
