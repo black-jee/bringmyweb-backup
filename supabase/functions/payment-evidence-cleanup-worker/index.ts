@@ -1,0 +1,124 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
+
+type RecoveryJob = {
+  upload_id: string;
+  object_path: string;
+  upload_status: string;
+};
+
+function constantTimeEqual(left: string, right: string): boolean {
+  const a = new TextEncoder().encode(left);
+  const b = new TextEncoder().encode(right);
+  let difference = a.length ^ b.length;
+  const length = Math.max(a.length, b.length);
+  for (let index = 0; index < length; index++) {
+    difference |= (a[index] ?? 0) ^ (b[index] ?? 0);
+  }
+  return difference === 0;
+}
+
+function json(status: number, body: Record<string, unknown>) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method !== "POST") {
+    return json(405, { error: "Method not allowed." });
+  }
+
+  const expectedToken = Deno.env.get("PAYMENT_EVIDENCE_CLEANUP_TOKEN") ?? "";
+  const suppliedToken = req.headers.get("x-payment-evidence-cleanup-token") ?? "";
+  if (expectedToken.length < 32 || !constantTimeEqual(suppliedToken, expectedToken)) {
+    return json(401, { error: "Unauthorized." });
+  }
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!supabaseUrl || !serviceRoleKey) {
+    console.error("payment_evidence_cleanup_worker_configuration_missing");
+    return json(503, { error: "Worker configuration is incomplete." });
+  }
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  try {
+    const { data, error } = await admin.rpc("list_payment_evidence_upload_recovery_queue", {
+      p_limit: 100,
+    });
+    if (error) {
+      console.error("payment_evidence_cleanup_queue_failed");
+      return json(503, { error: "Could not load the cleanup queue." });
+    }
+
+    if (!Array.isArray(data)) {
+      console.error("payment_evidence_cleanup_queue_invalid");
+      return json(503, { error: "Cleanup queue returned an invalid response." });
+    }
+
+    let removed = 0;
+    let deferred = 0;
+    let failed = 0;
+
+    for (const candidate of data as RecoveryJob[]) {
+      if (
+        !candidate ||
+        typeof candidate.upload_id !== "string" ||
+        typeof candidate.object_path !== "string" ||
+        candidate.upload_status !== "cleanup_pending" ||
+        candidate.object_path.length < 1 ||
+        candidate.object_path.startsWith("/") ||
+        candidate.object_path.includes("..") ||
+        candidate.object_path.includes("\\")
+      ) {
+        failed++;
+        console.error("payment_evidence_cleanup_invalid_job");
+        continue;
+      }
+
+      const { error: removeError } = await admin.storage
+        .from("payment-evidence")
+        .remove([candidate.object_path]);
+
+      if (removeError) {
+        failed++;
+        console.error("payment_evidence_cleanup_storage_remove_failed");
+        continue;
+      }
+
+      const { data: confirmed, error: confirmError } = await admin.rpc(
+        "confirm_payment_evidence_upload_cleanup",
+        { p_upload_id: candidate.upload_id },
+      );
+
+      if (confirmError) {
+        failed++;
+        console.error("payment_evidence_cleanup_confirmation_failed");
+        continue;
+      }
+
+      if (confirmed === true) removed++;
+      else deferred++;
+    }
+
+    return json(200, {
+      ok: failed === 0,
+      scanned: data.length,
+      removed,
+      deferred_to_account_deletion: deferred,
+      failed,
+    });
+  } catch {
+    console.error("payment_evidence_cleanup_worker_failed");
+    return json(500, { error: "Cleanup worker failed." });
+  }
+});
