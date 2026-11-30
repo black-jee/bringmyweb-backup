@@ -1,4 +1,4 @@
-import { completeAccountDeletion } from "./account-deletion.ts";
+import { completeAccountDeletion, resumeAccountDeletion } from "./account-deletion.ts";
 
 function assertEquals(actual: unknown, expected: unknown, message = "Values differ") {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -160,11 +160,9 @@ Deno.test("a concurrent retry treats an already-removed Auth identity as success
   assertEquals(calls.slice(-3), ["auth:delete:user-a", "auth:get:user-a", "rpc:complete_account_deletion_storage:user-a"]);
 });
 
-Deno.test("retry after Auth removal resumes both persisted manifests without querying cascaded project rows", async () => {
+Deno.test("retry after Auth removal resumes both persisted manifests without calling Auth again", async () => {
   const { admin, calls } = makeAdmin({
     preparedError: true,
-    deleteError: true,
-    remainingUser: false,
     resumeManifest: {
       payment_evidence_paths: ["organizer-a/proof.png"],
       site_asset_paths: ["project-a/hero.webp"],
@@ -176,10 +174,37 @@ Deno.test("retry after Auth removal resumes both persisted manifests without que
     "rpc:resume_account_deletion_storage:user-a",
     "storage:payment-evidence:1",
     "storage:site-studio-assets:1",
-    "auth:delete:user-a",
-    "auth:get:user-a",
     "rpc:complete_account_deletion_storage:user-a",
   ]);
+});
+
+Deno.test("operator recovery resumes an already-deleted account without attempting Auth deletion", async () => {
+  const { admin, calls } = makeAdmin();
+  await resumeAccountDeletion(admin, "user-a");
+  assertEquals(calls, [
+    "rpc:resume_account_deletion_storage:user-a",
+    "storage:payment-evidence:1",
+    "storage:site-studio-assets:1",
+    "rpc:complete_account_deletion_storage:user-a",
+  ]);
+  assertEquals(calls.some((call) => call.startsWith("auth:")), false);
+});
+
+Deno.test("operator recovery accepts an empty manifest and clears the barrier", async () => {
+  const { admin, calls } = makeAdmin({
+    resumeManifest: { payment_evidence_paths: [], site_asset_paths: [] },
+  });
+  await resumeAccountDeletion(admin, "user-a");
+  assertEquals(calls, [
+    "rpc:resume_account_deletion_storage:user-a",
+    "rpc:complete_account_deletion_storage:user-a",
+  ]);
+});
+
+Deno.test("operator recovery fails closed if Auth identity still exists", async () => {
+  const { admin, calls } = makeAdmin({ resumeError: true });
+  await assertRejects(() => resumeAccountDeletion(admin, "user-a"), "recovery manifests");
+  assertEquals(calls, ["rpc:resume_account_deletion_storage:user-a"]);
 });
 
 Deno.test("malformed resumed manifest fails closed before Storage deletion", async () => {
@@ -187,7 +212,7 @@ Deno.test("malformed resumed manifest fails closed before Storage deletion", asy
     preparedError: true,
     resumeManifest: { payment_evidence_paths: ["valid/path.png"], site_asset_paths: [null] },
   });
-  await assertRejects(() => completeAccountDeletion(admin, "user-a"), "prepare or resume");
+  await assertRejects(() => completeAccountDeletion(admin, "user-a"), "recovery manifests");
   assertEquals(calls, [
     "rpc:prepare_account_deletion:user-a",
     "rpc:resume_account_deletion_storage:user-a",
