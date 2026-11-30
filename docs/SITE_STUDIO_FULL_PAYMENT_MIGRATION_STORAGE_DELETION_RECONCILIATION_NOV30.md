@@ -266,6 +266,7 @@ The source-only recovery path returns only jobs whose Auth identity is already a
 - `20261130130000_account_deletion_operator_recovery.sql` adds service-role-only recovery discovery.
 - `20261130140000_require_storage_cleanup_receipt_for_account_deletion.sql` adds a manifest-bound Storage cleanup receipt. Completion now requires (a) Auth identity absent, (b) receipt timestamp present, and (c) receipt digest still matching both persisted manifests.
 - `_shared/account-deletion.ts` acknowledges cleanup only after Auth absence, in both normal and operator-recovery flows. If receipt creation or completion fails, the job remains as a retryable barrier.
+- The forward receipt migration now also replaces `prepare_site_asset_deletion(uuid)` so it captures both legacy/private bucket objects by `storage.objects.owner_id`/legacy `owner`, in addition to the project-ID path prefix. This closes the orphan-object gap when a project row was deleted before the account-deletion job was prepared; it remains source-only until the migration is reviewed and applied with approval.
 - `20261130050000_preserve_site_payment_history_on_account_deletion.sql` is the source decoupling for retained financial/trial rows. It is still unapplied and must be reviewed with real PostgreSQL FK fixtures before any live approval.
 
 The receipt is an auditable assertion from the trusted service-role cleanup caller; it is not an independent cryptographic proof that Supabase Storage removed every object. The trusted caller's sequential remove/error handling remains part of the security boundary.
