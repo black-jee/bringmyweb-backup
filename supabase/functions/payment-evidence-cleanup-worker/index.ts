@@ -90,7 +90,12 @@ Deno.serve(async (req: Request) => {
         .remove([candidate.object_path]);
 
       if (removeError) {
+        const { error: deferError } = await admin.rpc("defer_payment_evidence_upload_cleanup", {
+          p_upload_id: candidate.upload_id,
+          p_failure_code: "storage_remove_failed",
+        });
         failed++;
+        if (deferError) console.error("payment_evidence_cleanup_retry_state_failed");
         console.error("payment_evidence_cleanup_storage_remove_failed");
         continue;
       }
@@ -101,7 +106,12 @@ Deno.serve(async (req: Request) => {
       );
 
       if (confirmError) {
+        const { error: deferError } = await admin.rpc("defer_payment_evidence_upload_cleanup", {
+          p_upload_id: candidate.upload_id,
+          p_failure_code: "cleanup_confirmation_failed",
+        });
         failed++;
+        if (deferError) console.error("payment_evidence_cleanup_retry_state_failed");
         console.error("payment_evidence_cleanup_confirmation_failed");
         continue;
       }
