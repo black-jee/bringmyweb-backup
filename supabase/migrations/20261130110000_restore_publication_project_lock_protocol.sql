@@ -360,7 +360,7 @@ begin
   v_expire_owner_lock := position('hashtextextended(v_candidate.owner_user_id::text, 0)' in v_expire);
   v_expire_project_lock := position('site-test-payment:' in v_expire);
   v_expire_publication_lock := position('from public.site_publications publication' in v_expire);
-  v_expire_billing_lock := position('from public.site_billing_accounts billing' in v_expire);
+  v_expire_billing_lock := position('select billing.* into v_billing' in v_expire);
   if v_expire_owner_lock = 0
      or v_expire_project_lock = 0
      or v_expire_publication_lock = 0
