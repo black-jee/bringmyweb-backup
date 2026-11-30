@@ -152,9 +152,9 @@ begin
   end if;
 
   insert into public.payment_evidence (
-    registration_id, organizer_id, private_object_path, review_status, file_size_bytes
+    registration_id, organizer_id, private_object_path, review_status
   ) values (
-    v_job.registration_id, v_job.organizer_id, v_job.object_path, 'pending', v_job.file_size_bytes
+    v_job.registration_id, v_job.organizer_id, v_job.object_path, 'pending'
   );
 
   update private.payment_evidence_upload_jobs
