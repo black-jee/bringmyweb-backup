@@ -109,3 +109,18 @@ The webhook endpoint is active and accepts POST only. Its last observed request 
 - Manual validation workflow run #27 passed on the prior commit 53519f967f547832458e5a388622edab9045b298. The two newer commits have not yet been run through that workflow; do not call them CI-green.
 - Render's static site remains live on 53519f967f547832458e5a388622edab9045b298. The new commits contain no frontend asset change; no redundant static-site redeploy was triggered.
 - No new migration or Edge Function deployment was performed during this follow-up. No payment was created and no evidence row was fabricated.
+
+## 7. Test-order Edge Function deployment — 1 Dec 2026
+
+A final source parity check found that Testing001's create-site-test-payment-order v12 lacked the account_unavailable response mapping already present in the repository and frontend contract. The branch version was deployed to Testing001 only as Edge Function v13.
+
+- Function: create-site-test-payment-order
+- Project: Testing001 (vctyqqzedytovfsayqae)
+- Active version: 13
+- verify_jwt: true (preserved)
+- Entrypoint source: exact match with branch supabase/functions/create-site-test-payment-order/index.ts
+- Shared dependencies uploaded: request-body.ts, site-publishing-plans.js, razorpay-provider-core.js, and site-publishing-cors.js.
+- No migration, payment creation, or Primary project change was performed.
+- The first deployment packaging attempt failed because the entrypoint path omitted the source/ prefix; no deployment resulted from that attempt. The corrected package deployed successfully and was then read back to verify version, source equality, and JWT setting.
+- CI workflow run #29 passed on commit 4b9affc8a5bb341c5b0fa38b07aa5255499b99f4. It covers the code changes through that commit, including canonical payment-evidence hashing and the corrected migration/test contract. The subsequent commits are documentation-only.
+- An authenticated end-to-end order-creation request was not executed because no user JWT is available in this connection. Deployment success and source parity are verified; live provider checkout is not claimed.
