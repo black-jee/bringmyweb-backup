@@ -66,3 +66,6 @@ verify_jwt = false
 
 [functions.reconcile-site-test-payment-order]
 verify_jwt = true
+
+[functions.payment-evidence-cleanup-worker]
+verify_jwt = false
