@@ -3,7 +3,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(26);
+select plan(29);
 
 -- CREATE OR REPLACE must preserve the reviewed RPC execution boundary.
 select is(
@@ -63,6 +63,11 @@ insert into auth.users (
     '10000000-0000-4000-8000-000000000006',
     'authenticated', 'authenticated', 'owner-pending-deletion-test@example.test', '', now(),
     '{"provider":"email","providers":["email"]}', '{}', now(), now()
+  ),
+  (
+    '10000000-0000-4000-8000-000000000007',
+    'authenticated', 'authenticated', 'owner-banned-test@example.test', '', now(),
+    '{"provider":"email","providers":["email"]}', '{}', now(), now()
   )
 on conflict (id) do update set
   email = excluded.email,
@@ -74,11 +79,17 @@ insert into private.account_deletion_jobs (user_id, object_paths)
 values ('10000000-0000-4000-8000-000000000006', '{}'::text[])
 on conflict (user_id) do update set object_paths = excluded.object_paths;
 
+update auth.users
+set banned_until = now() + interval '1 hour'
+where id = '10000000-0000-4000-8000-000000000007';
+
 insert into public.profiles (id, display_name, platform_role)
 values
   ('10000000-0000-4000-8000-000000000003', 'Password Test Owner', 'owner'),
   ('10000000-0000-4000-8000-000000000004', 'Password Test Organizer', 'organizer'),
-  ('10000000-0000-4000-8000-000000000005', 'Suspended Test Owner', 'owner')
+  ('10000000-0000-4000-8000-000000000005', 'Suspended Test Owner', 'owner'),
+  ('10000000-0000-4000-8000-000000000006', 'Pending Deletion Test Owner', 'owner'),
+  ('10000000-0000-4000-8000-000000000007', 'Banned Test Owner', 'owner')
 on conflict (id) do update set platform_role = excluded.platform_role;
 
 set local role authenticated;
@@ -92,6 +103,11 @@ select is(
   private.is_active_account(),
   false,
   'an account with a pending deletion job is inactive until Auth deletion is confirmed'
+);
+select is(
+  private.is_platform_owner(),
+  false,
+  'owner with a pending deletion job is denied platform-owner authorization'
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
@@ -227,6 +243,28 @@ select is(
   private.is_platform_owner(),
   true,
   'active password-only owner retains platform-owner authorization'
+);
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000005","role":"authenticated","aal":"aal1"}',
+  true
+);
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000007', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000007","role":"authenticated","aal":"aal1"}',
+  true
+);
+select is(
+  private.is_active_account(),
+  false,
+  'banned owner is not an active account'
+);
+select is(
+  private.is_platform_owner(),
+  false,
+  'banned owner is denied platform-owner authorization'
 );
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000005', true);
 select set_config(
