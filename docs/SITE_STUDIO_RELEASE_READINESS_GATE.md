@@ -48,3 +48,30 @@ PR: #2 — keep draft/open/unmerged.
 - PR #2 remains draft/open/unmerged.
 - No CI run, migration apply, Storage/Auth/payment configuration change, Edge deployment, Vercel/Render deployment, trial activation, real payment, or merge is authorized by this checklist.
 - Deployment and merge each require separate explicit user approval.
+
+## Validation update — 2026-12-01
+
+This section supersedes the dated statements above that said disposable replay, real concurrency tests, Storage API checks, account-deletion recovery tests, and runtime/build validation had not yet been executed. The earlier blockers remain relevant where they concern live Testing001/Production state or external provider behavior.
+
+Verified GitHub Actions run:
+- Workflow run: `#30` (run ID `46498671596`).
+- Commit: `99adaf7555cb3b7dfea4b37a3730fb0699539772`.
+- Job: `Clean PostgreSQL replay, security tests and production build`.
+- Result: completed successfully.
+
+Observed job evidence:
+- Clean local Supabase migration replay completed with exact parity: **116/116 unique migration versions applied**.
+- PostgreSQL pgTAP: **13 files, 452 tests, PASS**.
+- Storage API checks passed for owner upload, anonymous write denial, no-overwrite, MIME/size rejection, cross-owner denial, private anonymous-read denial, public read, and browser-delete denial.
+- Account-deletion recovery passed using actual Storage API deletes, Auth deletion, persisted-manifest resume, and completion-barrier cleanup.
+- Real multi-session PostgreSQL races passed: concurrent request/byte budget reservations allowed exactly one winner; payment-evidence-vs-deletion serialized; retained payment evidence survived Auth/project deletion.
+- Runtime suite: **1,186 passed, 0 failed**.
+- Vite production build completed.
+
+Scope and limitations:
+- The workflow used a disposable local Supabase stack. It did **not** apply migrations to Testing001 or Primary, deploy Edge Functions, deploy the website, configure Razorpay secrets/webhooks, or create payment records.
+- These results validate the checked-in migration chain and test fixtures; they do not replace a separate live-state forward-migration review or real provider checkout/webhook test.
+- Render remains on commit `53519f967f547832458e5a388622edab9045b298`; auto-deploy is disabled. No website deployment was triggered.
+- PR #2 remains draft/open/unmerged.
+
+Updated release decision: **the repository's disposable migration/security/concurrency/runtime validation gate is passed. Live payment-provider evidence, Testing001/Production change approvals, and final Render deployment/smoke test remain open.**
