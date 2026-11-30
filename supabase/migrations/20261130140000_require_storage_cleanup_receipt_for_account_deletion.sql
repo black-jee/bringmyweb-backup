@@ -39,7 +39,9 @@ begin
    where job.user_id = p_user_id
    for update;
   if not found then
-    raise exception 'account deletion job not found' using errcode = 'P0002';
+    -- A concurrent retry may already have recorded the receipt and cleared
+    -- the job. Auth absence plus no remaining job is an idempotent success.
+    return true;
   end if;
 
   update private.account_deletion_jobs
@@ -93,7 +95,9 @@ begin
    where job.user_id = p_user_id
    for update;
   if not found then
-    return false;
+    -- Concurrent/repeated deletion completion is a successful no-op once
+    -- Auth is absent and no deletion barrier remains.
+    return true;
   end if;
 
   if v_completed_at is null
