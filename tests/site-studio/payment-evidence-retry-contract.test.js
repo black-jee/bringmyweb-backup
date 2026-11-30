@@ -14,6 +14,11 @@ const handlers = await Promise.all([
   read("supabase/functions/reconcile-site-publishing-order/index.ts"),
 ]);
 
+test("publishing payment evidence is RLS-protected and has no direct client or service-role table grants", () => {
+  assert.match(migration, /alter table private\\.site_publishing_payment_evidence enable row level security/i);
+  assert.match(migration, /revoke all on table private\\.site_publishing_payment_evidence[\\s\\S]*?from public, anon, authenticated, service_role/i);
+});
+
 test("provider evidence digest is canonical and excludes mutable provider metadata", () => {
   assert.match(helper, /canonicalRazorpayPaymentEvidence/);
   assert.match(helper, /JSON\.stringify\(\{ id, order_id, amount, currency, status, captured, created_at \}\)/);
