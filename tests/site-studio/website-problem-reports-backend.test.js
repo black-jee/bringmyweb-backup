@@ -70,7 +70,7 @@ test("reports, audit events and rate counters stay in the private schema with no
   assert.match(sql, /position\(chr\(92\) in page_path\)/i);
 });
 
-test("owner RPCs enforce the live owner AAL2 and active-account helpers", () => {
+test("owner RPCs enforce the password-only owner-role and active-account helpers", () => {
   assert.match(sql, /private\.is_platform_owner_aal2\(\)/);
   assert.match(sql, /private\.is_active_account\(\)/);
   assert.match(sql, /Owner access required/);
@@ -98,11 +98,12 @@ test("privileged SQL functions pin an empty search path and retention cleanup is
   assert.match(sql, /interval '180 days'/);
 });
 
-test("pgTAP source covers table grants, function boundaries, owner AAL2 and inactive accounts", () => {
+test("pgTAP source covers table grants, function boundaries, password-only owner access and inactive accounts", () => {
   assert.match(pgTap, /begin;[\s\S]*select no_plan\(\)/i);
   assert.match(pgTap, /platform_problem_reports/);
   assert.match(pgTap, /anon cannot (?:call|list|read)/i);
-  assert.match(pgTap, /AAL1 owner is denied/i);
+  assert.match(pgTap, /AAL1 owner is authorized/i);
+  assert.match(pgTap, /AAL1 owner can list reports/i);
   assert.match(pgTap, /organizer is denied/i);
   assert.match(pgTap, /suspended owner is denied/i);
   assert.match(pgTap, /pending-deletion owner is denied/i);
@@ -176,7 +177,7 @@ test("Testing001 preflight is read-only and checks every required dependency", (
   assert.match(executable, /from checks/i);
   assert.doesNotMatch(executable, /^\s*(insert|update|delete|create|alter|drop|grant|revoke|truncate)\b/im);
   for (const name of [
-    "owner AAL2 helper exists",
+    "legacy platform-owner helper exists",
     "active account helper exists",
     "pg_cron is installed",
     "pgTAP is available in extension catalogue",
