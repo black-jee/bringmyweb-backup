@@ -338,3 +338,20 @@ A further source trace followed the public registration upload path through `sup
 - The Storage receipt remains a service-role assertion, not an independent Storage catalog proof. The receipt and manifest digest prevent accidental completion against a changed manifest, but the trusted cleanup caller remains part of the guarantee.
 
 The race is not limited to organizer deletion that happened earlier: `register-esports` checks the organizer's active-account state, then performs registration insert, Storage upload, and evidence-row insert as separate network/database operations. Account deletion can begin after the active-account check and snapshot its manifests before a late upload occurs. The subsequent evidence-row insert can then fail after the Storage object has already been created; if compensating removal also fails, the deletion manifest may not contain that late object. This makes a durable pending-object ledger (or equivalent serialized upload/deletion protocol) a release blocker, not merely a cleanup-observability improvement.
+
+## 12. Durable payment-evidence upload lifecycle (source implementation)
+
+A forward migration, `20261130150000_durable_payment_evidence_upload_lifecycle.sql`, and the public registration Edge Function now use a private durable upload-intent ledger:
+
+- `private.payment_evidence_upload_jobs` records owner, organizer, registration, exact Storage path, byte count, timestamps, and one of three states: `pending`, `cleanup_pending`, or `recorded`. The table has RLS enabled and all direct role privileges revoked, including service_role; access is only through narrowly scoped service-role-only SECURITY DEFINER RPCs.
+- `begin_payment_evidence_upload` runs before Storage I/O. It takes the same per-owner advisory transaction lock used by account deletion, verifies the Auth identity is active/not suspended, rejects an existing deletion job, verifies organizer ownership and registration association, validates the generated path and size, and commits the pending intent.
+- `finish_payment_evidence_upload` atomically creates the `payment_evidence` row and marks the intent recorded. A repeated finish after an ambiguous response is idempotent.
+- `fail_payment_evidence_upload` transitions a pending intent to `cleanup_pending` with a bounded stable failure code. It does not discard the object path.
+- A BEFORE INSERT trigger on `private.account_deletion_jobs` rejects deletion while any upload remains `pending`. For settled/failed intents, it adds every exact object path to the deletion job's existing `object_paths` manifest. The receipt-gated completion transaction deletes the upload ledger only after the exact Storage manifest receipt and Auth absence have been verified.
+- `register-esports` now creates the intent before uploading, finalizes through the RPC instead of inserting `payment_evidence` directly, and marks failed/ambiguous attempts for cleanup. If marking failure itself fails, the intent remains pending and deliberately blocks account deletion rather than allowing an untracked object race.
+
+**Recovery behavior and limitation:** a process crash can leave an intent in `pending`. The safe default is to block account deletion until an operator/recovery process has established that the upload request is no longer in flight and transitions the intent to `cleanup_pending`. There is not yet a scheduled cleanup worker or an automated stale-intent resolver in this source change. The durable path remains available to account deletion once the intent is settled; automatic active-account orphan cleanup is a follow-up release task. Do not silently expire pending intents based only on age, because a late Storage write could otherwise complete after deletion's cleanup pass.
+
+**Deployment order:** apply and validate the migration before deploying the updated `register-esports` Edge Function. Until both are deployed, old registration code does not create ledger intents; do not claim live Testing001 coverage from source-only changes.
+
+No migration was applied, no Storage object was modified, and no tests or deployment were run for this change.
