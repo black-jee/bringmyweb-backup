@@ -1,9 +1,10 @@
 # Website Problem Reports — backend and security contract
 
 Date: 24 November 2026  
-Status: design proposal only — NOT implemented or applied  
-Branch: `work/dimw-universal-business-template-20261123`
-
+Status: source implementation prepared on `staging/validation-fixes-20261130`; NOT applied to Testing001 or Production
+Migration: `supabase/migrations/20261130090000_website_problem_reports_backend.sql`
+Intake: remains fail-closed until its approved HTTPS origin, Turnstile, HMAC and enablement secrets are configured
+Branch: `staging/validation-fixes-20261130`
 ## 1. Product boundary
 
 A visitor reports a technical problem with a published Bring My Web site. The report is received by the platform support team and reviewed in the private BHAVISHYA workspace. It is not an organiser enquiry and must never appear in the site's organiser inbox.
