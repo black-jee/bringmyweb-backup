@@ -1,5 +1,9 @@
 begin;
 
+-- Keep every publication writer behind the guarded SECURITY DEFINER RPCs.
+revoke all privileges on table public.site_publications from service_role;
+grant select on table public.site_publications to service_role;
+
 -- Restore one lock protocol for all publication writers.
 -- Lock order: account owner -> project -> publication/draft -> billing -> project row.
 -- Candidate discovery in expiry is deliberately non-locking; locks are acquired
@@ -328,19 +332,23 @@ declare
   v_publish text := pg_get_functiondef('private.publish_site_version_internal(uuid,bigint)'::regprocedure);
   v_unpublish text := pg_get_functiondef('private.unpublish_site_internal(uuid)'::regprocedure);
   v_expire text := pg_get_functiondef('public.expire_site_publication_entitlements(timestamptz,integer)'::regprocedure);
+  v_publish_owner_guard integer;
   v_publish_lock integer;
   v_publish_draft_lock integer;
   v_expire_owner_lock integer;
   v_expire_project_lock integer;
   v_expire_publication_lock integer;
   v_expire_billing_lock integer;
+  v_expire_project_row_lock integer;
 begin
+  v_publish_owner_guard := position('private.is_active_account_for_write' in v_publish);
   v_publish_lock := position('site-test-payment:' in v_publish);
   v_publish_draft_lock := position('for update' in lower(v_publish));
-  if position('private.is_active_account_for_write' in v_publish) = 0
+  if v_publish_owner_guard = 0
      or position('pg_advisory_xact_lock' in v_publish) = 0
      or v_publish_lock = 0
      or v_publish_draft_lock = 0
+     or v_publish_owner_guard > v_publish_lock
      or v_publish_lock > v_publish_draft_lock
      or position('site_publications_pkey' in v_publish) = 0
      or not has_function_privilege('authenticated','private.publish_site_version_internal(uuid,bigint)','EXECUTE')
@@ -361,19 +369,29 @@ begin
   v_expire_project_lock := position('site-test-payment:' in v_expire);
   v_expire_publication_lock := position('from public.site_publications publication' in v_expire);
   v_expire_billing_lock := position('select billing.* into v_billing' in v_expire);
+  v_expire_project_row_lock := position('select project.* into v_project' in v_expire);
   if v_expire_owner_lock = 0
      or v_expire_project_lock = 0
      or v_expire_publication_lock = 0
      or v_expire_billing_lock = 0
+     or v_expire_project_row_lock = 0
      or not (v_expire_owner_lock < v_expire_project_lock
              and v_expire_project_lock < v_expire_publication_lock
-             and v_expire_publication_lock < v_expire_billing_lock)
+             and v_expire_publication_lock < v_expire_billing_lock
+             and v_expire_billing_lock < v_expire_project_row_lock)
      or position('for update skip locked' in lower(v_expire)) > 0
      or position('private.account_deletion_jobs' in v_expire) = 0
      or not has_function_privilege('service_role','public.expire_site_publication_entitlements(timestamptz,integer)','EXECUTE')
      or has_function_privilege('authenticated','public.expire_site_publication_entitlements(timestamptz,integer)','EXECUTE')
      or has_function_privilege('anon','public.expire_site_publication_entitlements(timestamptz,integer)','EXECUTE') then
     raise exception 'site_expiry_lock_order_or_acl_invalid';
+  end if;
+
+  if has_table_privilege('service_role','public.site_publications','INSERT')
+     or has_table_privilege('service_role','public.site_publications','UPDATE')
+     or has_table_privilege('service_role','public.site_publications','DELETE')
+     or not has_table_privilege('service_role','public.site_publications','SELECT') then
+    raise exception 'site_publications_service_role_dml_boundary_invalid';
   end if;
 
   if not exists (
