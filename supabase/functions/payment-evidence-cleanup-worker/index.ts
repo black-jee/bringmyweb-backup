@@ -18,6 +18,22 @@ function constantTimeEqual(left: string, right: string): boolean {
   return difference === 0;
 }
 
+async function paymentEvidenceObjectExists(
+  admin: ReturnType<typeof createClient>,
+  objectPath: string,
+): Promise<boolean> {
+  const separator = objectPath.lastIndexOf("/");
+  const directory = separator < 0 ? "" : objectPath.slice(0, separator);
+  const fileName = objectPath.slice(separator + 1);
+  if (!fileName) throw new Error("Invalid object path");
+
+  const { data, error } = await admin.storage
+    .from("payment-evidence")
+    .list(directory, { search: fileName, limit: 10 });
+  if (error) throw error;
+  return (data ?? []).some((entry) => entry.name === fileName);
+}
+
 function json(status: number, body: Record<string, unknown>) {
   return new Response(JSON.stringify(body), {
     status,
@@ -85,19 +101,44 @@ Deno.serve(async (req: Request) => {
         continue;
       }
 
-      const { error: removeError } = await admin.storage
-        .from("payment-evidence")
-        .remove([candidate.object_path]);
-
-      if (removeError) {
+      let objectPresent: boolean;
+      try {
+        objectPresent = await paymentEvidenceObjectExists(admin, candidate.object_path);
+      } catch {
         const { error: deferError } = await admin.rpc("defer_payment_evidence_upload_cleanup", {
           p_upload_id: candidate.upload_id,
-          p_failure_code: "storage_remove_failed",
+          p_failure_code: "storage_lookup_failed",
         });
         failed++;
         if (deferError) console.error("payment_evidence_cleanup_retry_state_failed");
-        console.error("payment_evidence_cleanup_storage_remove_failed");
+        console.error("payment_evidence_cleanup_storage_lookup_failed");
         continue;
+      }
+
+      if (objectPresent) {
+        const { error: removeError } = await admin.storage
+          .from("payment-evidence")
+          .remove([candidate.object_path]);
+
+        if (removeError) {
+          // A concurrent account-deletion cleanup may have removed the same
+          // object. Confirm absence before deciding this is a retryable error.
+          try {
+            objectPresent = await paymentEvidenceObjectExists(admin, candidate.object_path);
+          } catch {
+            objectPresent = true;
+          }
+          if (objectPresent) {
+            const { error: deferError } = await admin.rpc("defer_payment_evidence_upload_cleanup", {
+              p_upload_id: candidate.upload_id,
+              p_failure_code: "storage_remove_failed",
+            });
+            failed++;
+            if (deferError) console.error("payment_evidence_cleanup_retry_state_failed");
+            console.error("payment_evidence_cleanup_storage_remove_failed");
+            continue;
+          }
+        }
       }
 
       const { data: confirmed, error: confirmError } = await admin.rpc(
