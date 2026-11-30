@@ -1,64 +1,108 @@
 # Testing 001 migration reconciliation — 2026-11-30
 
-Scope: `vctyqqzedytovfsayqae` only. Primary was not inspected or modified.
+## Scope and safety
 
-## Verified live ledger
+- Target: Testing 001, Supabase project `vctyqqzedytovfsayqae`.
+- Primary was not modified.
+- No user, payment, webhook, or storage records were deleted.
+- No Render/Vercel deployment or Edge Function deployment was performed.
+- Schema installation readiness remains **false**.
 
-The Testing 001 ledger contains 110 rows before the new schema-barrier installation. It includes the historical versions:
+## Reconciled migration ledger and repository
+
+Latest verified state:
+
+| Measure | Count |
+|---|---:|
+| Testing 001 migration ledger | 131 |
+| Executable repository migration files | 120 |
+| Repository-only migration names | 0 |
+| Version mismatches for source-backed migrations | 0 |
+| Applied ledger entries without an authoritative executable source | 11 |
+
+The 52 existing migration files whose timestamps differed from the Testing 001 ledger were renamed to their exact applied ledger versions. Duplicate migration names were retained as separate versions. No historical ledger row was rewritten.
+
+Two files that were marked `PROPOSAL ONLY` were moved out of `supabase/migrations/` and into `supabase/reconstruction/proposals/`. They must not be replayed as historical migrations.
+
+The obsolete, superseded `20261128201500_site_test_payment_active_account_guard.sql` was moved to `supabase/reconstruction/superseded/`. Its older function body predates the current preview-release and schema-readiness gates and must not be replayed over the current implementation.
+
+## Forward migrations installed on Testing 001
+
+All 18 forward migrations below were fetched from the working branch, replayed together inside a rollback-only transaction, and passed PostgreSQL parsing/dependency checks. They were then applied sequentially to Testing 001 and recorded in the live migration ledger:
+
+1. `site_studio_account_deletion_private_assets`
+2. `site_studio_version_asset_delete_guard`
+3. `site_test_payment_canonical_finalizer`
+4. `site_form_submission_account_deletion_write_guard`
+5. `site_studio_owner_scoped_project_rename`
+6. `harden_account_deletion_completion_barrier`
+7. `split_test_payment_webhook_evidence_and_fulfillment`
+8. `serialize_site_trial_claim_with_account_deletion`
+9. `preserve_site_payment_history_on_account_deletion`
+10. `split_site_publishing_payment_evidence_and_fulfillment`
+11. `site_publication_conflict_constraint`
+12. `website_problem_reports_backend`
+13. `restore_publish_active_account_write_guard`
+14. `restore_publication_project_lock_protocol`
+15. `payment_evidence_retry_compatibility`
+16. `account_deletion_operator_recovery`
+17. `require_storage_cleanup_receipt_for_account_deletion`
+18. `durable_payment_evidence_upload_lifecycle`
+
+Additional forward fixes were also dry-run and applied:
+
+- `add_platform_finance_fk_indexes`: covers the platform finance/storage foreign keys.
+- `cover_site_studio_foreign_key_indexes`: adds covering indexes for the seven remaining Site Studio foreign keys flagged by the advisor.
+
+The schema-readiness barrier migration is also applied and remains fail-closed.
+
+## Live verification
+
+- Migration ledger reports 131 entries.
+- The 18 forward migrations and both index migrations are recorded.
+- The private publishing-payment evidence table exists.
+- The durable payment-evidence upload-jobs table exists.
+- The private problem-report table exists.
+- The test-payment finalization version columns exist.
+- The account-deletion upload-intent guard trigger exists.
+- Both payment-order schema-readiness triggers exist.
+- Both payment-order insertion probes were rejected with the exact `site_studio_schema_not_ready` error; no order rows were created.
+- The installation-ready predicate and singleton state both remain false.
+- The performance advisor no longer reports unindexed application foreign keys.
+
+The pgTAP file `supabase/tests/site_studio_payment_creation_schema_barrier.test.sql` could not run on the live project because the pgTAP `no_plan()` function is not installed. Equivalent live catalog/privilege checks and rollback-safe insertion probes were run directly and passed. No hosted CI run was started.
+
+## Remaining historical source gaps
+
+The following nine applied ledger entries have no matching authoritative source file in the available repository branches:
+
+- `isolated_testing_profile_demo`
+- `business_starter_enquiries_and_provisioning`
+- `harden_business_starter_provisioning_validation`
+- `index_business_enquiries_event_owner_fk`
+- `correct_business_enquiry_email_validation`
+- `isolate_business_enquiry_rate_limits`
+- `allow_business_enquiry_email_or_phone`
+- `register_dimw_universal_business_template_release`
+- `site_public_asset_proxy_budget`
+
+Two more applied entries have repository files, but those files are explicitly proposal-only and therefore are not authoritative historical sources:
+
 - `20261127050231 / site_studio_one_time_publishing_orders`
 - `20261128064423 / site_studio_test_payment_ledger`
 
-The exact SQL bodies for those two historical applied versions have not been recovered. The matching repository files are proposal-marked and therefore cannot be represented as authoritative applied sources.
+The live database confirms that effects from these missing-source areas exist (including business-enquiry tables/rate limits/provisioning, the DIMW universal-business package release, and public-asset budget state/functions). That confirms live schema presence, **not** the exact historical SQL bodies.
 
-## Repository source-only migrations
+Available branches were checked; exact-path commit history and repository workflow artifacts did not yield authoritative copies. No historical SQL was fabricated, and no placeholder was inserted into the executable migration directory.
 
-The following later Site Studio migration files are present on this branch but are not represented by matching names/versions in the observed Testing 001 ledger. They must be reviewed as a forward-only batch, not replayed blindly:
+## Advisor notes
 
-- `20261129200000_site_studio_account_deletion_private_assets.sql`
-- `20261129210000_site_studio_version_asset_delete_guard.sql`
-- `20261129220000_site_test_payment_canonical_finalizer.sql`
-- `20261129230000_site_form_submission_account_deletion_write_guard.sql`
-- `20261130010000_site_studio_owner_scoped_project_rename.sql`
-- `20261130020000_harden_account_deletion_completion_barrier.sql`
-- `20261130030000_split_test_payment_webhook_evidence_and_fulfillment.sql`
-- `20261130040000_serialize_site_trial_claim_with_account_deletion.sql`
-- `20261130050000_preserve_site_payment_history_on_account_deletion.sql`
-- `20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql`
-- `20261130070000_site_publication_conflict_constraint.sql`
-- `20261130090000_website_problem_reports_backend.sql`
-- `20261130100000_restore_publish_active_account_write_guard.sql`
-- `20261130110000_restore_publication_project_lock_protocol.sql`
-- `20261130120000_payment_evidence_retry_compatibility.sql`
-- `20261130130000_account_deletion_operator_recovery.sql`
-- `20261130140000_require_storage_cleanup_receipt_for_account_deletion.sql`
-- `20261130150000_durable_payment_evidence_upload_lifecycle.sql`
+- The performance advisor no longer reports unindexed application foreign keys. Remaining unused-index notices are informational in this low-traffic test environment.
+- Four multiple-permissive-policy notices correspond to owner/public SELECT access on site projects, versions, publications, and privacy snapshots. They were not consolidated blindly because their combined owner/public visibility behavior must be preserved.
+- Security advisor notices include private tables with RLS and no policies (private schema plus revoked direct grants), intended public read RPCs, authenticated SECURITY DEFINER RPCs, and leaked-password protection being disabled. These require function-by-function access review; they are not silently treated as migration failures or changed in this migration pass.
 
-These changes affect payment finalization, account deletion, Storage cleanup, and publication locking. A single bulk apply without exact replay, dependency validation, and preservation of existing payment recovery behavior is unsafe.
+## Closure gate
 
-## Applied schema barrier migration filename alignment
+The migration **application and version-alignment work** is complete for all source-backed migrations. Full migration provenance is not complete until the 11 historical SQL sources above are recovered from a trusted backup, original deployment artifact, or database backup and verified against live catalog effects.
 
-The barrier was applied through the Supabase migration API and recorded by the live ledger as:
-`20261130093043 / site_studio_payment_creation_schema_barrier`.
-
-The repository filename is now aligned to that exact ledger version:
-`supabase/migrations/20261130093043_site_studio_payment_creation_schema_barrier.sql`.
-
-The former mismatched `20261130170000_...` filename was removed. Its SQL body was copied unchanged.
-
-## Safe closure criteria
-
-1. Recover original source bodies for the two applied historical payment migrations from a trusted backup, original CI artifact, or signed deployment artifact. Do not reconstruct and label them as originals.
-2. For each source-only migration above, classify its live effect as absent, partially present, or already present. Produce one consolidated forward-only delta migration only after object-level comparison.
-3. Replay that consolidated migration on a disposable PostgreSQL/Supabase-compatible database with the same extensions and roles.
-4. Run pgTAP, RLS/ACL, Storage, payment retry/renewal, webhook idempotency, and account-deletion recovery tests.
-5. Apply only the reviewed forward delta to Testing 001. Preserve all existing user and payment records.
-6. Verify live catalog definitions and migration ledger after apply.
-7. Set schema installation readiness true only after the entire release gate passes.
-
-## Current protection
-
-The independent schema readiness barrier is installed on Testing 001. Its singleton state remains false. Both new payment-order insertion paths were tested and rejected with `site_studio_schema_not_ready`. Existing payment finalizers remain service_role-only. This prevents new payment orders while migration reconciliation is incomplete.
-
-## Explicit non-actions
-
-No historical ledger rows were rewritten or deleted. No historical migration was replayed. No Primary database changes, payment configuration changes, Storage object moves, Edge Function deployments, Render/Vercel deployments, or production activation were performed.
+Do not set schema readiness true, deploy Edge Functions, or activate public publishing until the historical source gaps, Storage asset release gate, Edge Function checks, and remaining security review are closed.
