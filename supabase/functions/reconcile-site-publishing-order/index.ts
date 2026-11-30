@@ -5,7 +5,7 @@ import {
   parseRazorpayCapturedPaymentCollection,
   parseRazorpayReceiptOrderCollection,
 } from "../_shared/razorpay-reconciliation-core.js";
-import { sha256Hex } from "../_shared/razorpay-webhook-core.js";
+import { razorpayPaymentEvidenceHash } from "../_shared/razorpay-webhook-core.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -199,9 +199,15 @@ Deno.serve(async (req: Request) => {
   }
 
   const reconciliationEventId = `r_${payment.paymentId}`;
-  const paymentEvidenceHash = await sha256Hex(
-    new TextEncoder().encode(JSON.stringify(payment.providerPayment)),
-  );
+  const paymentEvidenceHash = await razorpayPaymentEvidenceHash({
+    id: payment.paymentId,
+    order_id: payment.orderId,
+    amount: payment.amountPaise,
+    currency: payment.currency,
+    status: "captured",
+    captured: true,
+    created_at: payment.createdAt,
+  });
   const { data: evidenceRows, error: evidenceError } = await admin.rpc(
     "record_site_publishing_payment_evidence",
     {
