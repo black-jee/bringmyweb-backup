@@ -210,7 +210,7 @@ select is(
 select ok(
   position('private.is_active_account' in pg_get_functiondef('private.is_platform_owner()'::regprocedure)) > 0
   and (
-    select count(*) = 24
+    select count(*) = 26
     from pg_policies
     where schemaname = 'public'
       and (coalesce(qual, '') || ' ' || coalesce(with_check, '')) ~ 'is_platform_owner(_aal2)?'
