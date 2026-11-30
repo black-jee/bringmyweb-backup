@@ -80,3 +80,32 @@ The event ledger should distinguish provider receipt/verification from fulfillme
 - No Testing001/Production schema, Auth, Storage or Edge Function changes occurred.
 - PR #2 remains draft/open/unmerged.
 - No Render or Vercel deployment was triggered.
+
+## 6. Live-state correction — 30 Nov 2026 (supersedes the earlier status above)
+
+The preceding sections document the earlier source-level gap. A later implementation and Testing001 rollout changed that state. The earlier statements that the live webhook still couples evidence and fulfillment, and that no Testing001 Edge Function/schema changes had occurred, are no longer current.
+
+Read-only verification against Testing001 (vctyqqzedytovfsayqae) found:
+
+- Migration ledger contains version 20261130094142, name split_test_payment_webhook_evidence_and_fulfillment.
+- Both public.record_site_test_payment_webhook_evidence and public.fulfill_site_test_payment_webhook_evidence exist as SECURITY DEFINER functions with an empty search path.
+- The live function bodies now match the corresponding function bodies in repository migration proposal 20261130030000_split_test_payment_webhook_evidence_and_fulfillment.sql. The applied ledger version differs from the repository proposal filename/version, so this establishes effect/body parity for these RPCs, not byte-for-byte provenance of the originally applied migration.
+- EXECUTE is granted to service_role only. authenticated, anon, and PUBLIC have no EXECUTE privilege on either RPC.
+- Active Testing001 Edge Functions: razorpay-test-order-webhook v8, verify-site-test-payment v13, and reconcile-site-test-payment-order v11. Their deployed entrypoint sources were compared with the branch. The webhook, checkout verifier and reconciliation entrypoints now match the branch exactly after commit ac2618a8f0de2e703e8b8a1b3c78d8c7aad62f21; the shared canonical payment-evidence hash helper was also synchronized.
+- The evidence migration proposal was corrected in commit 4b9affc8a5bb341c5b0fa38b07aa5255499b99f4 so payload-hash equality is enforced for webhook retries, while provider-API evidence uses the canonical immutable payment identity hash. This matches the live RPC's idempotency behavior and avoids collisions caused only by mutable Razorpay metadata.
+
+### Historical paid orders
+
+The two existing paid/verified Test orders were created and checkout-verified on 28 Nov, before the evidence-first migration was recorded on 30 Nov. Their current rows still have webhook_status='not_received' and zero evidence events. The historical verifier POSTs returned HTTP 200, but that alone is not a provider evidence ledger record. The current connected Razorpay API did not return either historical order/payment ID, and no signed order.paid webhook POST has been observed. Do not synthesize or backfill provider evidence.
+
+### Remaining activation blocker
+
+The webhook endpoint is active and accepts POST only. Its last observed request was a GET that correctly returned 405; no successful signed POST is recorded. The Supabase Edge Function secrets and Razorpay webhook dashboard configuration remain unverified because the available connection cannot read or set Edge Function secrets. The webhook must be configured against the same existing Razorpay Test Mode account and subscribe to order.paid. No request is being made to connect a different account or expose secrets in chat.
+
+### Current repository/release state
+
+- PR #2 remains draft/open/unmerged.
+- Latest source commits: ac2618a8f0de2e703e8b8a1b3c78d8c7aad62f21 (deployed-source alignment and canonical hash test) and 4b9affc8a5bb341c5b0fa38b07aa5255499b99f4 (migration/test parity correction).
+- Manual validation workflow run #27 passed on the prior commit 53519f967f547832458e5a388622edab9045b298. The two newer commits have not yet been run through that workflow; do not call them CI-green.
+- Render's static site remains live on 53519f967f547832458e5a388622edab9045b298. The new commits contain no frontend asset change; no redundant static-site redeploy was triggered.
+- No new migration or Edge Function deployment was performed during this follow-up. No payment was created and no evidence row was fabricated.
