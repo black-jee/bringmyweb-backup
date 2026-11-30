@@ -1,0 +1,56 @@
+name: Payment evidence cleanup
+
+on:
+  # Runs hourly after this workflow reaches the repository's default branch.
+  # Manual dispatch is available for controlled recovery before scheduling.
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: payment-evidence-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Drain settled evidence cleanup intents
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Validate required secrets
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          PAYMENT_EVIDENCE_CLEANUP_TOKEN: ${{ secrets.PAYMENT_EVIDENCE_CLEANUP_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL" || { echo "::error::Missing SUPABASE_URL secret"; exit 1; }
+          test "${#PAYMENT_EVIDENCE_CLEANUP_TOKEN}" -ge 32 || {
+            echo "::error::PAYMENT_EVIDENCE_CLEANUP_TOKEN must contain at least 32 characters"
+            exit 1
+          }
+      - name: Invoke protected cleanup worker
+        shell: bash
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          PAYMENT_EVIDENCE_CLEANUP_TOKEN: ${{ secrets.PAYMENT_EVIDENCE_CLEANUP_TOKEN }}
+        run: |
+          set -euo pipefail
+          endpoint="${SUPABASE_URL%/}/functions/v1/payment-evidence-cleanup-worker"
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+          status="$(curl --silent --show-error --max-time 75 \
+            --output "$response_file" --write-out '%{http_code}' \
+            --request POST \
+            --header 'Content-Type: application/json' \
+            --header "x-payment-evidence-cleanup-token: $PAYMENT_EVIDENCE_CLEANUP_TOKEN" \
+            "$endpoint")"
+          cat "$response_file"
+          echo
+          case "$status" in
+            2*) ;;
+            *) echo "::error::Cleanup worker returned HTTP $status"; exit 1 ;;
+          esac
