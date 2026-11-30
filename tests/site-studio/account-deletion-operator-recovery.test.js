@@ -33,9 +33,11 @@ test("resume helper requires the durable server-side manifest and never deletes 
   assert.match(resume, /site_asset_paths/);
   assert.match(resume, /payment-evidence/);
   assert.match(resume, /site-studio-assets-private/);
+  assert.match(resume, /mark_account_deletion_storage_cleanup_complete/);
   assert.match(resume, /complete_account_deletion_storage/);
   assert.doesNotMatch(resume, /deleteUser|prepare_account_deletion/);
-  assert.ok(resume.indexOf("removeDeletionStorageManifests") < resume.indexOf("complete_account_deletion_storage"));
+  assert.ok(resume.indexOf("removeDeletionStorageManifests") < resume.indexOf("mark_account_deletion_storage_cleanup_complete"));
+  assert.ok(resume.indexOf("mark_account_deletion_storage_cleanup_complete") < resume.indexOf("complete_account_deletion_storage"));
 });
 
 test("operator recovery remains owner-only, fresh-authenticated, explicit and idempotently retryable", () => {
