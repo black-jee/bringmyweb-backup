@@ -211,7 +211,7 @@ if (existsSync(ownerReviewMigrationPath)) {
     2,
     "both privileged review RPCs must independently require an active account",
   );
-  assert.match(ownerReviewTests, /select plan\(21\)/, "owner authorization pgTAP suite must include twenty-one assertions");
+  assert.match(ownerReviewTests, /select plan\(29\)/, "owner authorization pgTAP suite must include twenty-nine assertions");
   assert.match(
     ownerReviewTests,
     /on conflict \(id\) do update set[\s\S]*raw_app_meta_data\s*=\s*excluded\.raw_app_meta_data[\s\S]*banned_until\s*=\s*null/i,
