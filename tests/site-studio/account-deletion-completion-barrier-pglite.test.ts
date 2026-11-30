@@ -87,6 +87,16 @@ Deno.test("account deletion barrier requires Auth absence and a manifest-bound S
       [userId],
     );
     assert.equal(completed.rows[0].completed, true);
+    const repeatedReceipt = await db.query(
+      "select public.mark_account_deletion_storage_cleanup_complete($1::uuid) as marked",
+      [userId],
+    );
+    assert.equal(repeatedReceipt.rows[0].marked, true, "repeated cleanup receipt is idempotent after concurrent completion");
+    const repeatedCompletion = await db.query(
+      "select public.complete_account_deletion_storage($1::uuid) as completed",
+      [userId],
+    );
+    assert.equal(repeatedCompletion.rows[0].completed, true, "repeated completion is an idempotent no-op");
     assert.equal(
       (await db.query("select count(*)::int as count from private.account_deletion_jobs where user_id=$1::uuid", [userId])).rows[0].count,
       0,
