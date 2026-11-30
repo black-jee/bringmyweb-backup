@@ -406,9 +406,12 @@ select throws_ok(
 -- The production Edge Function removes Storage objects through the Storage API,
 -- then deletes the Auth identity before acknowledging completion. This SQL suite
 -- verifies the Auth-deletion barrier and durable-job cleanup, not direct table deletes.
--- Grant the service-role fixture only the Auth table access used by the real
--- account-deletion Edge Function. The surrounding test transaction rolls it back.
+-- Auth owns auth.users in the disposable Supabase stack. Grant the test's
+-- service-role fixture only the Auth table access used by the simulated
+-- account-deletion Edge Function; the surrounding transaction rolls it back.
+set local role supabase_auth_admin;
 grant select, delete on auth.users to service_role;
+reset role;
 set local role service_role;
 select set_config('request.jwt.claim.role', 'service_role', true);
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
