@@ -68,3 +68,24 @@ Thus, 9 of 10 payment/account entrypoints plus the public asset entrypoint were 
 The previous rows showing versions 7/12/10/10/14/11/3 and claiming that payment handlers still used the old finalizers are historical snapshots, not current status. The current deployed payment handlers listed above now match the branch entrypoint call paths. This does not establish that the required branch migrations are installed in Testing001.
 
 No Edge Function was deployed, no SQL was applied, no provider payment was initiated, no secret or environment setting was changed, and no hosting deployment or merge was performed. PR #2 remains draft/open/unmerged.
+
+
+## Testing001 database follow-up — 1 Dec 2026
+
+A fresh read-only query of `supabase_migrations.schema_migrations` confirms that the database has recorded the following relevant forward migrations (these are live ledger versions, not necessarily the source filenames' timestamp prefixes):
+
+- `20261130094137` — `harden_account_deletion_completion_barrier`
+- `20261130094142` — `split_test_payment_webhook_evidence_and_fulfillment`
+- `20261130094147` — `serialize_site_trial_claim_with_account_deletion`
+- `20261130094153` — `preserve_site_payment_history_on_account_deletion`
+- `20261130094212` — `split_site_publishing_payment_evidence_and_fulfillment`
+- `20261130094250` — `payment_evidence_retry_compatibility`
+- `20261130094254` — `account_deletion_operator_recovery`
+- `20261130094259` — `require_storage_cleanup_receipt_for_account_deletion`
+- `20261130094305` — `durable_payment_evidence_upload_lifecycle`
+
+The wider 30 Nov ledger slice contains 21 entries from `20261130093043` through `20261130094824`, including payment-creation schema barrier, private-asset/deletion guards, canonical Test Mode finalizer, project rename, publication lock protocol, conflict constraint, and finance/FK indexes. The exact source SQL-to-live-definition equivalence for every entry has not yet been established; the live migration ledger name alone is not proof of byte-identical migration content.
+
+Read-only catalog inspection also confirms these functions exist in Testing001: `record_site_test_payment_webhook_evidence`, `fulfill_site_test_payment_webhook_evidence`, `record_site_publishing_payment_evidence`, `fulfill_site_publishing_payment_evidence`, and `complete_account_deletion_storage`. All five are SECURITY DEFINER with an empty pinned search_path. Catalog privilege checks returned EXECUTE=false for anon and authenticated, EXECUTE=true for service_role. The deletion completion function is likewise service-role-only.
+
+This supersedes earlier statements in this document that the evidence-split migrations had not been applied to Testing001. No write was issued during this refresh. Remaining work is a migration-source/live-definition reconciliation and end-to-end behavior confirmation; do not reapply these already-recorded migrations. No Primary/Production action is implied.
