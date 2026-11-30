@@ -122,13 +122,13 @@ select set_config(
   true
 );
 select throws_ok(
-  $$call$select public.review_event_publication('30000000-0000-4000-8000-000000000099'::uuid, 'approved', '')$call$$,
+  $call$call$select public.review_event_publication('30000000-0000-4000-8000-000000000099'::uuid, 'approved', '')$call$call$,
   'P0002',
   'Event not found',
   'AAL1 owner passes event publication authorization'
 );
 select throws_ok(
-  $$call$select public.review_organizer_application('30000000-0000-4000-8000-000000000099'::uuid, 'rejected', '', '')$call$$,
+  $call$call$select public.review_organizer_application('30000000-0000-4000-8000-000000000099'::uuid, 'rejected', '', '')$call$call$,
   'P0002',
   'Application not found',
   'AAL1 owner passes organiser application authorization'
