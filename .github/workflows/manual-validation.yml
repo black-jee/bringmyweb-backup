@@ -2,12 +2,8 @@ name: Manual validation
 run-name: Manual validation / ${{ github.ref_name }}
 
 on:
-  workflow_dispatch:
-  push:
-    branches:
-      - fix/razorpay-testing001-preview-cors
-    paths-ignore:
-      - 'docs/**'
+  # Explicitly dispatched only. Do not consume Actions minutes on source pushes;
+  # validation must be separately approved before it is started.
 
 permissions: {}
 
