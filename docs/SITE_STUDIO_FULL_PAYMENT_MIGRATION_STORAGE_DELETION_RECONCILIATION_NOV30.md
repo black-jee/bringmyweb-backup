@@ -284,3 +284,37 @@ Required before requesting validation approval:
 7. Verify migration replay from an empty PostgreSQL database and actual Testing001 schema effects; no live apply is authorized by this audit.
 
 PR #2 remains open, draft and unmerged. No Testing001/Production schema, Auth, Storage, payment, Edge Function, Vercel or Render state was modified.
+
+
+## 7. Latest live Edge Function and RLS parity check
+
+A fresh read-only Testing001 inventory on this branch confirms:
+
+- 19 source Edge Function directories and 20 deployed functions.
+- Source-only: `submit-website-problem-report`.
+- Deployed-only: `submit-business-enquiry` (v15) and `demo-workspace` (v15).
+- All 47 inspected application tables in `public` and `private` have RLS enabled. The Storage catalog tables `storage.buckets` and `storage.objects` also have RLS enabled. This is a table-level RLS check, not a substitute for policy-expression/role simulation.
+
+The deployed payment and deletion versions were re-read from Testing001 rather than inferred from earlier notes:
+
+| Edge Function | Testing001 version | Deployed RPC path | Current branch path |
+|---|---:|---|---|
+| `razorpay-test-order-webhook` | 7 | `complete_site_test_payment_from_webhook` | record Test evidence → fulfill Test evidence |
+| `verify-site-test-payment` | 12 | legacy combined finalizer | record Test evidence → fulfill Test evidence |
+| `reconcile-site-test-payment-order` | 10 | `complete_site_test_payment_order` | record Test evidence → fulfill Test evidence |
+| `razorpay-order-webhook` | 10 | `complete_site_publishing_order_from_webhook` | record publishing evidence → fulfill publishing evidence |
+| `verify-site-publishing-payment` | 14 | legacy combined finalizer | record publishing evidence → fulfill publishing evidence |
+| `reconcile-site-publishing-order` | 11 | `complete_site_publishing_order` | record publishing evidence → fulfill publishing evidence |
+| `delete-account` | 17 | prepare/resume/complete without Storage receipt | prepare/resume → remove manifests → mark receipt → complete |
+
+This is an actual deployed-source mismatch, not merely a version-number difference. In particular, the currently deployed `delete-account` shared helper does not call `mark_account_deletion_storage_cleanup_complete`, so the new manifest-bound receipt contract is not active in Testing001 until a coordinated migration and Edge deployment are explicitly approved.
+
+## 8. Auth deletion and residual access-token lifetime
+
+Supabase documents that deleting an Auth user does not itself immediately invalidate already-issued access-token JWTs; they remain cryptographically valid until their `exp` time. Revoking refresh sessions likewise does not immediately invalidate an already-issued access token. See the current [Supabase user-management guidance](https://supabase.com/docs/guides/auth/managing-user-data), [JavaScript admin sign-out reference](https://supabase.com/docs/reference/javascript/auth-admin-signout), and [session guidance](https://supabase.com/docs/guides/auth/sessions).
+
+The current source deletion path relies on the per-user deletion-job barrier while deletion is pending and on `private.is_active_account()` checking the existence of the Auth row and absence of a deletion job for guarded writes. This prevents guarded writes from continuing, but it is not equivalent to immediate cryptographic revocation of all old access JWTs. Do not claim that a deleted account's already-issued JWT becomes invalid instantly. Sensitive read RPCs and any retained user-addressable data need explicit session-presence/active-account checks if immediate post-deletion access denial is a release requirement. This is a documented residual security gate, not a reason to weaken the deletion barrier or to change Auth configuration without approval.
+
+## 9. Storage policy evidence boundary
+
+The live table inventory proves RLS is enabled on `storage.objects`; it does not enumerate the active policy predicates. The source migration `20261129210000_site_studio_version_asset_delete_guard.sql` drops the two named legacy browser DELETE policies and the local Storage API contract test checks that a browser deletion does not remove a managed object. The earlier read-only Testing001 policy inspection still found those two policies active. Therefore the live DELETE policy gap remains confirmed. A full policy-expression comparison and Storage API role test remain validation gates; no live policy was changed.
