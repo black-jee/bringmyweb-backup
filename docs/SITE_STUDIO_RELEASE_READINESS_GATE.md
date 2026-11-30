@@ -75,3 +75,14 @@ Scope and limitations:
 - PR #2 remains draft/open/unmerged.
 
 Updated release decision: **the repository's disposable migration/security/concurrency/runtime validation gate is passed. Live payment-provider evidence, Testing001/Production change approvals, and final Render deployment/smoke test remain open.**
+
+## Testing001 payment-state recheck — 2026-12-01
+
+Read-only recheck of Testing001 (`vctyqqzedytovfsayqae`):
+- The Test Mode payment order table currently contains six order records: two are `paid` / `verified`; four remain `created` / `pending`.
+- Both paid records have checkout verification timestamps, but neither has webhook receipt/processing timestamps or a finalized publication timestamp. Duplicate webhook count remains zero.
+- The `razorpay-test-order-webhook` Edge Function is active at v8 with JWT verification disabled, as required for a provider webhook endpoint.
+- The only matching webhook invocation found in the Nov 30 UTC log window was a browser-style GET returning HTTP 405 (the handler accepts POST). No signed provider POST was observed in that window.
+- No order, payment, evidence, schema, secret, or function was changed during this recheck.
+
+Interpretation: the two historical paid checkouts remain verified at the checkout layer, but webhook/evidence-ledger fulfillment is still unproven and publication finalization remains incomplete. The four pending orders are historical records, not authorization to retry or create payments. Preserve all six records. Do not manufacture webhook/evidence rows or trigger a new payment to test the integration.
