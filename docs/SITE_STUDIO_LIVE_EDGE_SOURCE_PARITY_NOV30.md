@@ -44,3 +44,27 @@ The latest Render build reached the PGlite SQL runtime suite: 11 tests passed an
 - No readiness flag change.
 - No hosting deployment or merge.
 - PR #2 remains draft/open/unmerged.
+
+
+## Reconciliation refresh — 1 Dec 2026
+
+The earlier inventory above is historical and is superseded for the functions listed below. A fresh read-only fetch of Testing001 active Edge Function source was compared with the exact branch entrypoint files on `fix/razorpay-testing001-preview-cors`. No deploy or database change was performed.
+
+| Function | Active Testing001 version | Entry source result |
+|---|---:|---|
+| `razorpay-test-order-webhook` | 10 | Exact byte-for-byte match |
+| `verify-site-test-payment` | 15 | Exact byte-for-byte match |
+| `reconcile-site-test-payment-order` | 13 | Exact byte-for-byte match |
+| `create-site-test-payment-order` | 15 | Exact byte-for-byte match |
+| `razorpay-order-webhook` | 13 | Exact byte-for-byte match |
+| `verify-site-publishing-payment` | 17 | Exact byte-for-byte match |
+| `reconcile-site-publishing-order` | 14 | Exact byte-for-byte match |
+| `create-site-publishing-order` | 15 | Exact byte-for-byte match |
+| `delete-account` | 20 | Exact byte-for-byte match |
+| `site-public-asset` | 5 | Not byte-identical; reviewed differences are inline 3 MiB/5 MiB constants versus imports of shared constants with the same values, plus comments. No behavioral difference identified in the reviewed diff. |
+
+Thus, 9 of 10 payment/account entrypoints plus the public asset entrypoint were reviewed; **10 of 11 entrypoints are byte-identical** and the remaining entrypoint has only the described constant-source/comment differences. This is entrypoint comparison, not a cryptographic comparison of every transitive dependency or a full behavioral proof. In particular, deployed Edge Function versions must still be paired with the live database RPC/migration state before rollout.
+
+The previous rows showing versions 7/12/10/10/14/11/3 and claiming that payment handlers still used the old finalizers are historical snapshots, not current status. The current deployed payment handlers listed above now match the branch entrypoint call paths. This does not establish that the required branch migrations are installed in Testing001.
+
+No Edge Function was deployed, no SQL was applied, no provider payment was initiated, no secret or environment setting was changed, and no hosting deployment or merge was performed. PR #2 remains draft/open/unmerged.
