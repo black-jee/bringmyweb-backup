@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
+import { razorpayPaymentEvidenceHash } from "../_shared/razorpay-webhook-core.js";
 const SITE_PUBLISHING_ALLOWED_ORIGINS = Object.freeze([
   "https://bringmyweb-backup.vercel.app",
   "https://bringmyweb-backup-black-jee.vercel.app",
@@ -324,11 +325,15 @@ Deno.serve(async (req: Request) => {
   // Persist provider-API-confirmed capture evidence independently from
   // entitlement fulfillment. A deletion barrier may withhold fulfillment,
   // but it must not erase the fact that Razorpay captured the payment.
-  const paymentEvidenceBytes = new TextEncoder().encode(JSON.stringify(payment));
-  const paymentEvidenceDigest = await crypto.subtle.digest("SHA-256", paymentEvidenceBytes);
-  const paymentEvidenceHash = Array.from(new Uint8Array(paymentEvidenceDigest))
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
+  const paymentEvidenceHash = await razorpayPaymentEvidenceHash({
+    id: payment.paymentId,
+    order_id: payment.orderId,
+    amount: payment.amountPaise,
+    currency: payment.currency,
+    status: "captured",
+    captured: true,
+    created_at: payment.createdAt,
+  });
   const reconciliationEventId = `r_${payment.paymentId}`;
   const { data: evidenceRows, error: evidenceError } = await admin.rpc(
     "record_site_test_payment_webhook_evidence",
