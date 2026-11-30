@@ -121,6 +121,7 @@ test("receipt reconciliation searches only the stored receipt and verifies exact
 test("receipt reconciliation finalizes only one exact captured payment and keeps ambiguous results blocked", () => {
   assert.match(reconciliationFunction, /parseRazorpayCapturedPaymentCollection/);
   assert.match(reconciliationFunction, /record_site_publishing_payment_evidence/);
+  assert.match(reconciliationFunction, /razorpayPaymentEvidenceHash\(\{/);
   assert.match(reconciliationFunction, /fulfill_site_publishing_payment_evidence/);
   assert.match(reconciliationFunction, /awaiting_verified_webhook/);
   assert.match(reconciliationFunction, /provider_order_requires_manual_review/);
@@ -196,6 +197,7 @@ test("checkout callback verifies the server-stored order, HMAC signature and cap
   assert.ok(paymentVerificationFunction.includes("path: `payments/${paymentId}`"));
   assert.match(paymentVerificationFunction, /providerPayment\.status !== "captured" \|\| providerPayment\.captured !== true/);
   assert.match(paymentVerificationFunction, /record_site_publishing_payment_evidence/);
+  assert.match(paymentVerificationFunction, /razorpayPaymentEvidenceHash\(providerPayment\)/);
   assert.match(paymentVerificationFunction, /fulfill_site_publishing_payment_evidence/);
   assert.doesNotMatch(paymentVerificationFunction, /body\.amount|body\.currency|body\.durationDays/);
   assert.match(paymentVerificationFunction, /DIMW_BILLING_ADULT_REPRESENTATIVE_VERIFIED/);

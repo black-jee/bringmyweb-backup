@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { readBodyLimited } from "../_shared/request-body.ts";
-import { sha256Hex, verifyRazorpayCheckoutSignature } from "../_shared/razorpay-webhook-core.js";
+import { razorpayPaymentEvidenceHash, verifyRazorpayCheckoutSignature } from "../_shared/razorpay-webhook-core.js";
 import { requestRazorpayApi } from "../_shared/razorpay-provider-core.js";
 import { getSitePublishingCorsHeaders, isAllowedSitePublishingOrigin } from "../_shared/site-publishing-cors.js";
 
@@ -160,7 +160,7 @@ Deno.serve(async (req: Request) => {
 
   // Commit provider-API-confirmed capture evidence before attempting entitlement
   // fulfillment. The evidence write intentionally survives deletion-pending.
-  const evidenceHash = await sha256Hex(new TextEncoder().encode(JSON.stringify(providerPayment)));
+  const evidenceHash = await razorpayPaymentEvidenceHash(providerPayment);
   const { data: evidenceRows, error: evidenceError } = await admin.rpc(
     "record_site_publishing_payment_evidence",
     {
