@@ -225,3 +225,16 @@ test("Serene utility styles remain scoped to the public template root", async ()
   assert.match(css, /\.serene-studio \.ss-footer-social/);
   assert.doesNotMatch(css, /^\.ss-(?:brand|brand-logo|service-image|service-image-placeholder|footer-social)/m);
 });
+
+
+test("optional public reviews never block the published website's first render", async () => {
+  const source = await read("../../src/site-studio/SiteStudioPublicApp.jsx");
+  const reviews = source.indexOf('void publicSupabase.rpc("list_public_site_reviews"');
+  const record = source.indexOf("setRecord(nextRecord)", reviews);
+  const renderer = source.indexOf("setRenderer(() => rendererModule.default)", reviews);
+  assert.ok(reviews > 0);
+  assert.ok(record > 0 && renderer > 0);
+  assert.match(source.slice(reviews), /\.then\(\(\{ data: reviewData, error: reviewError \}\)/);
+  assert.match(source.slice(reviews), /\.catch\(\(\) =>/);
+  assert.doesNotMatch(source, /await publicSupabase\.rpc\("list_public_site_reviews"/);
+});
