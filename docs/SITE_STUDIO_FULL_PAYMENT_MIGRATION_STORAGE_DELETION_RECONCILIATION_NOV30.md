@@ -319,3 +319,20 @@ The current source deletion path relies on the per-user deletion-job barrier whi
 ## 9. Storage policy evidence boundary
 
 The live table inventory proves RLS is enabled on `storage.objects`; it does not enumerate the active policy predicates. The source migration `20261129210000_site_studio_version_asset_delete_guard.sql` drops the two named legacy browser DELETE policies and the local Storage API contract test checks that a browser deletion does not remove a managed object. The earlier read-only Testing001 policy inspection still found those two policies active. Therefore the live DELETE policy gap remains confirmed. A full policy-expression comparison and Storage API role test remain validation gates; no live policy was changed.
+
+## 10. Payment-evidence Storage ownership and orphan boundary
+
+A further source trace followed the public registration upload path through `supabase/functions/register-esports/index.ts` and the cleanup endpoints:
+
+- Registration uploads are performed with the Edge Function's service-role Storage client, under `<organizer_id>/<registration_id>/<uuid>.<ext>`. The Storage object is then linked to `public.payment_evidence.private_object_path` and `organizer_id`.
+- The account-deletion preparation RPC correctly snapshots both metadata-linked evidence paths and matching `storage.objects.name` paths for every organizer currently owned by the target user. This catches a failed compensating upload cleanup while the organizer row still exists.
+- The current path has no durable owner-to-object ledger independent of the organizer row. If an organizer is deleted by another supported path before its evidence objects are removed, the organizer ID can disappear from the account-deletion lookup while its Storage objects remain. The current service-role upload path does not prove that `storage.objects.owner_id` is the organizer owner, so an owner_id filter must not be added as an assumed fix.
+- The registration upload compensation path also attempts Storage removal after a failed `payment_evidence` insert but does not inspect/report the Storage remove error. This can leave an orphan object. Account deletion catches that orphan only while its organizer row remains available.
+
+**Disposition: unresolved source-level lifecycle gap.** Do not claim complete payment-evidence orphan recovery. Before launch, introduce a durable private object-ownership manifest keyed to the organizer owner (written atomically with the successful upload/record path and retained until Storage deletion is confirmed), or enforce a deletion lifecycle that cannot remove an organizer while its evidence-object cleanup is pending. Make failed compensating Storage deletion observable and retryable. Then cover the organizer-delete-before-account-delete and evidence-record-insert-failure cases with deterministic tests. No live Storage objects or database rows were changed during this review.
+
+## 11. Trial-claim and payment-history source review
+
+- `private.claim_site_account_trial(uuid)` now calls the owner write/deletion barrier before both its existing-claim fast path and new-claim path. The source no longer returns an old claim before checking whether the account is suspended or deletion-pending.
+- The payment-history retention migration removes Auth/project foreign keys only from historical attribution/evidence rows and adds a trigger requiring a real Auth identity for new or changed finance attribution. The Test fixture pair is detached before project deletion while retaining the fixture-enabled flag. This is a deliberate tombstone/history trade-off and remains unvalidated until disposable FK/concurrency tests are approved.
+- The Storage receipt remains a service-role assertion, not an independent Storage catalog proof. The receipt and manifest digest prevent accidental completion against a changed manifest, but the trusted cleanup caller remains part of the guarantee.
