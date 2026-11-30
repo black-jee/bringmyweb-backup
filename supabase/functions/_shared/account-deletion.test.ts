@@ -25,10 +25,12 @@ function makeAdmin(options: {
   siteAssetStorageError?: boolean;
   sitePrivateAssetStorageError?: boolean;
   completionError?: boolean;
+  markError?: boolean;
   deleteError?: boolean;
   remainingUser?: boolean;
   preparedError?: boolean;
   resumeManifest?: unknown;
+  resumeError?: boolean;
 } = {}) {
   const calls: string[] = [];
   const admin = {
@@ -46,13 +48,19 @@ function makeAdmin(options: {
             payment_evidence_paths: ["organizer-a/proof.png"],
             site_asset_paths: ["project-a/hero.webp"],
           },
-          error: null,
+          error: options.resumeError ? { message: "resume failed" } : null,
         };
       }
       if (name === "prepare_site_asset_deletion") {
         return { data: options.siteAssetPaths ?? ["project-a/hero.webp"], error: null };
       }
-      return { data: true, error: options.completionError ? { message: "completion failed" } : null };
+      if (name === "mark_account_deletion_storage_cleanup_complete") {
+        return { data: options.markError ? null : true, error: options.markError ? { message: "receipt failed" } : null };
+      }
+      if (name === "complete_account_deletion_storage") {
+        return { data: true, error: options.completionError ? { message: "completion failed" } : null };
+      }
+      return { data: true, error: null };
     },
     storage: {
       from: (bucket: string) => ({
@@ -95,6 +103,8 @@ Deno.test("account deletion removes both Storage buckets, then Auth, then clears
     "storage:payment-evidence:1",
     "storage:site-studio-assets:1",
     "auth:delete:user-a",
+    "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
+    "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
     "rpc:complete_account_deletion_storage:user-a",
   ]);
 });
@@ -157,7 +167,7 @@ Deno.test("Auth deletion failure is retryable while the identity still exists", 
 Deno.test("a concurrent retry treats an already-removed Auth identity as success", async () => {
   const { admin, calls } = makeAdmin({ deleteError: true, remainingUser: false });
   await completeAccountDeletion(admin, "user-a");
-  assertEquals(calls.slice(-3), ["auth:delete:user-a", "auth:get:user-a", "rpc:complete_account_deletion_storage:user-a"]);
+  assertEquals(calls.slice(-4), ["auth:delete:user-a", "auth:get:user-a", "rpc:mark_account_deletion_storage_cleanup_complete:user-a", "rpc:complete_account_deletion_storage:user-a"]);
 });
 
 Deno.test("retry after Auth removal resumes both persisted manifests without calling Auth again", async () => {
@@ -174,6 +184,7 @@ Deno.test("retry after Auth removal resumes both persisted manifests without cal
     "rpc:resume_account_deletion_storage:user-a",
     "storage:payment-evidence:1",
     "storage:site-studio-assets:1",
+    "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
     "rpc:complete_account_deletion_storage:user-a",
   ]);
 });
@@ -250,6 +261,7 @@ Deno.test("private Preview Site Studio assets are removed from the separate priv
     "storage:payment-evidence:1",
     "storage:site-studio-assets-private:1",
     "auth:delete:user-a",
+    "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
     "rpc:complete_account_deletion_storage:user-a",
   ]);
 });
