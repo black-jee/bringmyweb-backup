@@ -28,6 +28,15 @@ async function removeDeletionStorageManifests(
   }
 }
 
+async function confirmStorageCleanup(admin: any, userId: string): Promise<void> {
+  const marked = await admin.rpc("mark_account_deletion_storage_cleanup_complete", {
+    p_user_id: userId,
+  });
+  if (marked.error || marked.data !== true) {
+    throw new Error("Storage cleanup could not be confirmed; the deletion barrier remains pending.");
+  }
+}
+
 /**
  * Resume only an already-prepared deletion whose Auth identity is absent.
  * The service-role RPC verifies both conditions and returns the persisted
@@ -51,9 +60,10 @@ export async function resumeAccountDeletion(admin: any, userId: string): Promise
     [...new Set<string>(paymentEvidencePaths)],
     [...new Set<string>(siteAssetPaths)],
   );
+  await confirmStorageCleanup(admin, userId);
 
   const completed = await admin.rpc("complete_account_deletion_storage", { p_user_id: userId });
-  if (completed.error) {
+  if (completed.error || completed.data !== true) {
     throw new Error("Storage cleanup completed, but the account-deletion barrier remains pending.");
   }
 }
@@ -102,10 +112,12 @@ export async function completeAccountDeletion(admin: any, userId: string): Promi
     }
   }
 
-  // Keep the deletion-job lock until Auth removal is confirmed. This prevents
-  // a concurrent authenticated upload from creating a new orphaned asset.
+  // Auth absence is verified by the completion RPC. A separate privileged
+  // receipt binds successful Storage removal to the exact persisted manifests.
+  await confirmStorageCleanup(admin, userId);
+
   const completed = await admin.rpc("complete_account_deletion_storage", { p_user_id: userId });
-  if (completed.error) {
+  if (completed.error || completed.data !== true) {
     throw new Error("Auth deletion completed, but deletion-job cleanup is pending.");
   }
 }
