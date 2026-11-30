@@ -226,6 +226,10 @@ begin
        'EXECUTE'
      )
      or position(
+       'so.owner_id = p_user_id::text'
+       in pg_get_functiondef('public.prepare_site_asset_deletion(uuid)'::regprocedure)
+     ) = 0
+     or position(
        'storage_cleanup_manifest_md5'
        in pg_get_functiondef('public.complete_account_deletion_storage(uuid)'::regprocedure)
      ) = 0
