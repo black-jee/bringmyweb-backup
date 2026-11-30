@@ -204,7 +204,13 @@ Deno.serve(async (req: Request) => {
       review_status: "pending",
     });
     if (evidenceError) {
-      await admin.storage.from("payment-evidence").remove([path]);
+      const { error: cleanupError } = await admin.storage.from("payment-evidence").remove([path]);
+      if (cleanupError) {
+        // The DB evidence row was not created, so account-deletion manifest
+        // discovery cannot find this object by payment_evidence.private_object_path.
+        // Emit a stable operational signal rather than silently losing the orphan.
+        console.error("registration_evidence_orphan_cleanup_pending");
+      }
       await admin.from("registrations").delete().eq("id", registration.id);
       console.error("evidence_record_failed");
       return reply(origin, 503, { error: "We could not finish the registration. Please try again." });
