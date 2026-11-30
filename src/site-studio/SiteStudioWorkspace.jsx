@@ -64,7 +64,8 @@ const availableTemplatePackages = activeTemplatePackages.filter((item) => item.m
 const formatBillingDate = (value) => { if (!value) return "Date unavailable"; const date = new Date(value); if (Number.isNaN(date.getTime())) return "Date unavailable"; return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date); };
 const formatTestPaymentDate = (value) => { if (!value) return "Not recorded"; const date = new Date(value); if (Number.isNaN(date.getTime())) return "Date unavailable"; return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date); };
 const SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED = import.meta.env.VITE_SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED === "true";
-const SITE_TEST_PAYMENT_LANE_ENABLED = import.meta.env.VITE_SITE_TEST_PAYMENT_LANE_ENABLED === "true" && PUBLISHING_ENTITLEMENTS_RELEASED;
+// Test Mode is a separately gated sandbox lane. It must not depend on the live publishing entitlement rollout.
+const SITE_TEST_PAYMENT_LANE_ENABLED = import.meta.env.VITE_SITE_TEST_PAYMENT_LANE_ENABLED === "true";
 const RAZORPAY_CHECKOUT_SCRIPT_URL = "https://checkout.razorpay.com/v1/checkout.js";
 let razorpayCheckoutScriptPromise = null;
 function loadRazorpayCheckout() {
