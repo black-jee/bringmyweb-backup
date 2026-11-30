@@ -136,7 +136,15 @@ try {
   const anonymousDelete = await request("/storage/v1/object/site-studio-assets", {
     method: "DELETE", key: anonKey, token: anonKey, jsonBody: { prefixes: [pathPublicA] },
   });
-  if (anonymousDelete.response.ok) throw new Error("Anonymous caller deleted a public Site Studio object.");
+  // Storage may return a successful empty response when RLS filters every row.
+  // Verify persisted state rather than treating HTTP 2xx as proof of deletion.
+  const afterAnonymousDelete = runSql(
+    "select count(*) from storage.objects where bucket_id='site-studio-assets' and name='" + pathPublicA + "'"
+  );
+  if (afterAnonymousDelete !== "1") {
+    throw new Error("Anonymous caller removed a public Site Studio object (HTTP " +
+      anonymousDelete.response.status + "; remaining rows " + afterAnonymousDelete + ").");
+  }
 
   const duplicateUpload = await upload("site-studio-assets-private", pathPrivateA, tokenA);
   if (duplicateUpload.response.ok) throw new Error("Storage unexpectedly overwrote an existing version-managed object.");
@@ -163,7 +171,15 @@ try {
   if (!publicRead.response.ok) throw new Error("Anonymous public-bucket read failed: " + publicRead.response.status);
 
   const browserDelete = await request("/storage/v1/object/site-studio-assets-private", { method: "DELETE", token: tokenA, jsonBody: { prefixes: [pathPrivateA] } });
-  if (browserDelete.response.ok) throw new Error("Authenticated owner deleted a managed private object directly.");
+  // The browser delete policy is intentionally absent; verify the private object
+  // remains persisted even if Storage responds with an empty 2xx result.
+  const afterBrowserDelete = runSql(
+    "select count(*) from storage.objects where bucket_id='site-studio-assets-private' and name='" + pathPrivateA + "'"
+  );
+  if (afterBrowserDelete !== "1") {
+    throw new Error("Authenticated browser caller removed a managed private object (HTTP " +
+      browserDelete.response.status + "; remaining rows " + afterBrowserDelete + ").");
+  }
 
   runServiceSql("select public.prepare_account_deletion('" + userA.id + "'); " +
     "select public.prepare_site_asset_deletion('" + userA.id + "')");
