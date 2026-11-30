@@ -53,7 +53,7 @@ Deno.serve(async (req: Request) => {
 
   try {
     const { data, error } = await admin.rpc("list_payment_evidence_upload_recovery_queue", {
-      p_limit: 100,
+      p_limit: 25,
     });
     if (error) {
       console.error("payment_evidence_cleanup_queue_failed");
