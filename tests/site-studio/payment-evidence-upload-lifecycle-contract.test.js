@@ -18,6 +18,10 @@ const config = await readFile(
   new URL("../../supabase/config.toml", import.meta.url),
   "utf8"
 );
+const workflow = await readFile(
+  new URL("../../.github/workflows/payment-evidence-cleanup.yml", import.meta.url),
+  "utf8"
+);
 
 test("payment evidence upload intent is durable and private", () => {
   assert.match(migration, /create table if not exists private\.payment_evidence_upload_jobs/);
@@ -63,6 +67,18 @@ test("registration creates durable intent before Storage upload and finalizes th
   assert.match(endpoint, /payment_evidence_upload_intent_still_pending/);
   assert.match(endpoint, /payment_evidence_upload_outcome_unknown/);
   assert.doesNotMatch(endpoint, /from\("payment_evidence"\)\.insert/);
+});
+
+test("cleanup schedule is low-frequency, single-flight, and has no push trigger", () => {
+  assert.match(workflow, /schedule:[\\s\\S]*?cron: "17 \\* \\* \\* \\*"/);
+  assert.match(workflow, /workflow_dispatch:/);
+  assert.match(workflow, /group: payment-evidence-cleanup/);
+  assert.match(workflow, /cancel-in-progress: false/);
+  assert.match(workflow, /timeout-minutes: 2/);
+  assert.match(workflow, /secrets\\.SUPABASE_URL/);
+  assert.match(workflow, /secrets\\.PAYMENT_EVIDENCE_CLEANUP_TOKEN/);
+  assert.doesNotMatch(workflow, /^  push:/m);
+  assert.doesNotMatch(workflow, /^  pull_request:/m);
 });
 
 test("cleanup worker is secret-gated and only processes settled cleanup intents", () => {
