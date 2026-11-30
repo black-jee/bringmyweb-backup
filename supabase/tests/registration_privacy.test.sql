@@ -406,8 +406,9 @@ select throws_ok(
 -- The production Edge Function removes Storage objects through the Storage API,
 -- then deletes the Auth identity before acknowledging completion. This SQL suite
 -- verifies the Auth-deletion barrier and durable-job cleanup, not direct table deletes.
--- Auth identity removal and completion are service-role operations, matching
--- the production Edge Function boundary rather than granting browser roles access.
+-- Grant the service-role fixture only the Auth table access used by the real
+-- account-deletion Edge Function. The surrounding test transaction rolls it back.
+grant select, delete on auth.users to service_role;
 set local role service_role;
 select set_config('request.jwt.claim.role', 'service_role', true);
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
