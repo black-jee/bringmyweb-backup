@@ -7,6 +7,7 @@ const read = (path) => readFile(new URL(path, root), "utf8");
 
 const helper = await read("supabase/functions/_shared/razorpay-webhook-core.js");
 const migration = await read("supabase/migrations/20261130120000_payment_evidence_retry_compatibility.sql");
+const publishingMigration = await read("supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql");
 const handlers = await Promise.all([
   read("supabase/functions/verify-site-test-payment/index.ts"),
   read("supabase/functions/verify-site-publishing-payment/index.ts"),
@@ -15,8 +16,9 @@ const handlers = await Promise.all([
 ]);
 
 test("publishing payment evidence is RLS-protected and has no direct client or service-role table grants", () => {
-  assert.match(migration, /alter table private\\.site_publishing_payment_evidence enable row level security/i);
-  assert.match(migration, /revoke all on table private\\.site_publishing_payment_evidence[\\s\\S]*?from public, anon, authenticated, service_role/i);
+  assert.ok(publishingMigration.includes("alter table private.site_publishing_payment_evidence enable row level security"));
+  assert.ok(publishingMigration.includes("revoke all on table private.site_publishing_payment_evidence"));
+  assert.ok(publishingMigration.includes("from public, anon, authenticated, service_role"));
 });
 
 test("provider evidence digest is canonical and excludes mutable provider metadata", () => {
