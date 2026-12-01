@@ -223,3 +223,13 @@ Next gate: perform the remaining read-only review of live-vs-branch RPC/function
 - Run [#46703428780](https://github.com/black-jee/bringmyweb-backup/actions/runs/46703428780) successfully applied all 19 candidate modules, including module 019, and passed the catalog/security assertion script. The separate account-deletion contract script was not reached because its shell runner insertion contained literal escaped newline characters and attempted to execute `necho`.
 - This is a harness formatting defect, not a SQL module failure. The runner is corrected to use actual line breaks. The module's receipt consistency constraint is also tightened to reject a non-null completion timestamp with a NULL digest, and the JSON manifest test uses NULL-safe comparisons.
 - The run did **not** validate the new account-deletion contract script. The corrected replay must pass before module 019 is treated as validated.
+
+
+## Corrected 19-module baseline and account-deletion contract validation — 1 Dec 2026
+
+- Run [#46704149015](https://github.com/black-jee/bringmyweb-backup/actions/runs/46704149015) passed on commit `41bc3b55571a96ea9f3306a75a54e37131fc2a29`.
+- All 19 clean Production baseline modules replayed on PostgreSQL 17, including module 019. The Auth profile provisioning/role-isolation contract also passed.
+- The new account-deletion SQL contract script passed: the account write barrier becomes active; the private asset manifest persists; completion fails before a Storage receipt; a receipt is invalidated by manifest tampering; a fresh receipt permits post-Auth recovery and final barrier removal.
+- The prior module-019 replay failure was caused by a malformed regex string literal (the closing quote was lost while preparing a source replacement), not by the JWT role expression. The module was rewritten cleanly, and the full replay passed.
+- The earlier runner formatting issue was also corrected; the account-deletion SQL contract script now executes as part of the same PostgreSQL 17 replay.
+- This evidence validates the clean Production candidate on disposable PostgreSQL only. It does not validate the legacy full Supabase/Auth/Storage integration workflow, remote Testing001 parity, Production deployment, or Production schema installation.
