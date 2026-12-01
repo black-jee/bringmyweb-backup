@@ -10,11 +10,12 @@ create table private.site_public_submission_release_settings (
   singleton boolean primary key default true check (singleton),
   enquiries_enabled boolean not null default false,
   forms_enabled boolean not null default false,
+  reviews_enabled boolean not null default false,
   updated_at timestamptz not null default pg_catalog.now()
 );
 insert into private.site_public_submission_release_settings(
-  singleton, enquiries_enabled, forms_enabled
-) values (true, false, false);
+  singleton, enquiries_enabled, forms_enabled, reviews_enabled
+) values (true, false, false, false);
 
 alter table private.site_public_submission_release_settings enable row level security;
 alter table private.site_public_submission_release_settings force row level security;
@@ -56,6 +57,13 @@ begin
     if not coalesce(v_enabled, false) then
       raise exception 'site_form_submissions_not_released' using errcode = '55000';
     end if;
+  elsif tg_table_name = 'site_customer_reviews' then
+    select setting.reviews_enabled into v_enabled
+      from private.site_public_submission_release_settings setting
+     where setting.singleton = true;
+    if not coalesce(v_enabled, false) then
+      raise exception 'site_customer_reviews_not_released' using errcode = '55000';
+    end if;
   else
     raise exception 'unsupported_public_submission_table' using errcode = '55000';
   end if;
@@ -71,6 +79,10 @@ for each row execute function private.guard_site_public_submission_release();
 
 create trigger site_form_submissions_00_release_gate
 before insert on public.site_form_submissions
+for each row execute function private.guard_site_public_submission_release();
+
+create trigger site_customer_reviews_00_release_gate
+before insert on private.site_customer_reviews
 for each row execute function private.guard_site_public_submission_release();
 
 create or replace function private.guard_site_form_retention_anchor()
@@ -168,7 +180,7 @@ grant execute on function public.purge_expired_site_form_submissions(timestamptz
   to service_role;
 
 comment on table private.site_public_submission_release_settings is
-  'Fail-closed release switches. Enquiries remain off until privacy snapshots and retention are implemented; forms remain off until a trusted scheduled expiry cleanup is active.';
+  'Fail-closed release switches. Enquiries and reviews remain off until privacy snapshots and retention are implemented; forms remain off until a trusted scheduled expiry cleanup is active.';
 comment on table private.site_form_retention_cleanup_runs is
   'PII-free audit of bounded form-retention cleanup batches.';
 comment on function public.purge_expired_site_form_submissions(timestamptz, integer) is
@@ -191,6 +203,10 @@ begin
     select 1 from pg_trigger
      where tgrelid = 'public.site_form_submissions'::regclass
        and tgname = 'site_form_submissions_00_release_gate' and not tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger
+     where tgrelid = 'private.site_customer_reviews'::regclass
+       and tgname = 'site_customer_reviews_00_release_gate' and not tgisinternal
   ) or not exists (
     select 1 from pg_trigger
      where tgrelid = 'public.site_privacy_draft_configs'::regclass

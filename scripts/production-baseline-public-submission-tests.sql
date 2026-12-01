@@ -5,7 +5,7 @@ do $defaults$
 begin
   if not exists (
     select 1 from private.site_public_submission_release_settings
-     where singleton = true and enquiries_enabled = false and forms_enabled = false
+     where singleton = true and enquiries_enabled = false and forms_enabled = false and reviews_enabled = false
   ) then
     raise exception 'public_submission_features_must_default_off';
   end if;
@@ -31,6 +31,26 @@ begin
   end;
 end;
 $enquiry_gate$;
+
+do $review_gate$
+begin
+  begin
+    insert into private.site_customer_reviews(
+      project_id, owner_user_id, site_slug_snapshot,
+      author_name, author_email, rating, review_text
+    ) values (
+      'a1111111-1111-4111-8111-111111111111',
+      'c3333333-3333-4333-8333-333333333333',
+      'review-gate-fixture',
+      'Reviewer', 'reviewer@example.invalid', 5, 'Privacy gate test'
+    );
+    raise exception 'review_insert_unexpectedly_succeeded';
+  exception
+    when sqlstate '55000' then
+      if sqlerrm <> 'site_customer_reviews_not_released' then raise; end if;
+  end;
+end;
+$review_gate$;
 
 do $form_gate$
 begin
@@ -143,6 +163,11 @@ update private.site_public_submission_release_settings
    set forms_enabled = true, updated_at = statement_timestamp()
  where singleton = true;
 
+-- Isolate retention cleanup from the independent public-entitlement trigger.
+-- The release gate under test remains enabled; this privileged fixture bypass is
+-- transaction-local and the entire script rolls back.
+alter table public.site_form_submissions disable trigger site_form_submissions_entitlement_gate;
+
 do $enquiry_still_off$
 begin
   begin
@@ -185,6 +210,8 @@ insert into public.site_form_submissions(
   'pending-form-01', null, true
 );
 
+alter table public.site_form_submissions enable trigger site_form_submissions_entitlement_gate;
+
 set local role service_role;
 set local request.jwt.claim.role = 'service_role';
 set local request.jwt.claims = '{"role":"service_role"}';
@@ -220,7 +247,7 @@ begin
   end if;
   if not exists (
     select 1 from private.site_public_submission_release_settings
-     where singleton = true and enquiries_enabled = false and forms_enabled = true
+     where singleton = true and enquiries_enabled = false and forms_enabled = true and reviews_enabled = false
   ) then
     raise exception 'enquiry_release_gate_changed_unexpectedly';
   end if;
