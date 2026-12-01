@@ -198,8 +198,12 @@ Deno.serve(async (req: Request) => {
       p_file_size_bytes: imageBytes.byteLength,
     });
     if (intentError || typeof uploadId !== "string") {
-      // The RPC response itself may be uncertain. Do not delete the registration:
-      // a committed intent must remain visible to account-deletion safeguards.
+      // Storage has not been called yet. Deleting this incomplete registration
+      // is safe even if the intent RPC committed before its response was lost:
+      // the durable upload job independently retains its object path.
+      const { error: registrationCleanupError } = await admin.from("registrations")
+        .delete().eq("id", registration.id);
+      if (registrationCleanupError) console.error("registration_cleanup_after_intent_failure_failed");
       console.error("payment_evidence_upload_intent_failed");
       return reply(origin, 503, { error: "We could not prepare secure screenshot storage. Please contact the organiser before retrying." });
     }
@@ -222,6 +226,9 @@ Deno.serve(async (req: Request) => {
         p_failure_code: "storage_upload_failed",
       });
       if (failError) console.error("payment_evidence_upload_intent_still_pending");
+      const { error: registrationCleanupError } = await admin.from("registrations")
+        .delete().eq("id", registration.id);
+      if (registrationCleanupError) console.error("registration_cleanup_after_upload_failure_failed");
       console.error("evidence_upload_failed");
       return reply(origin, 503, { error: "We could not store the screenshot. Please contact the organiser before retrying." });
     }
