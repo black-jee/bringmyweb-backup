@@ -106,8 +106,8 @@ test("cleanup worker is secret-gated and only processes settled cleanup intents"
   assert.match(worker, /resolve_abandoned_payment_evidence_upload/);
   assert.match(worker, /x-confirm-no-request-in-flight/);
   assert.match(worker, /confirmedNoRequestInFlight/);
-  assert.match(workflow, /confirm_no_request_in_flight:[\\s\\S]*?type: boolean[\\s\\S]*?default: false/);
-  assert.match(workflow, /recovery_upload_id:[\\s\\S]*?type: string/);
+  assert.match(workflow, /confirm_no_request_in_flight:[\s\S]*?type: boolean[\s\S]*?default: false/);
+  assert.match(workflow, /recovery_upload_id:[\s\S]*?type: string/);
 });
 
 test("manual organiser deletion transitions recorded uploads into the cleanup queue", () => {
@@ -115,7 +115,7 @@ test("manual organiser deletion transitions recorded uploads into the cleanup qu
   assert.match(manualDeleteMigration, /pg_advisory_xact_lock/);
   assert.match(manualDeleteMigration, /account_deletion_jobs/);
   assert.match(manualDeleteMigration, /status = 'cleanup_pending'/);
-  assert.match(manualDeleteMigration, /grant execute[\\s\\S]*?to service_role/i);
+  assert.match(manualDeleteMigration, /grant execute[\s\S]*?to service_role/i);
   assert.ok(deleteEndpoint.indexOf('storage.from("payment-evidence").remove') <
     deleteEndpoint.indexOf('mark_payment_evidence_upload_manually_deleted'));
   assert.ok(deleteEndpoint.indexOf('mark_payment_evidence_upload_manually_deleted') <
