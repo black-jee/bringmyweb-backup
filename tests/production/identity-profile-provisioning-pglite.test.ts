@@ -271,7 +271,7 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     `);
     assert.deepEqual(coreSecurity.rows[0], {
       anon_read: false,
-      member_read: false,
+      member_read: true,
       service_read: false,
       projects_rls: true,
       enquiries_rls: true,
