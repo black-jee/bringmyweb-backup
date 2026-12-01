@@ -34,7 +34,7 @@ To recover one:
 1. Find the upload ID from the private upload-intent ledger and confirm it is older than the migration's 30-minute threshold.
 2. Establish from request/worker telemetry or operator investigation that the Storage request has definitively finished and cannot still complete.
 3. In the GitHub Actions UI, manually dispatch **Payment evidence cleanup**, supply that upload ID, and explicitly check `confirm_no_request_in_flight`.
-4. The worker calls `resolve_abandoned_payment_evidence_upload`. The database rechecks age, state, and account-deletion coordination. It only moves the intent to `cleanup_pending`; the ordinary cleanup worker then removes any object and confirms cleanup.
+4. The worker calls `resolve_abandoned_payment_evidence_upload`. The database rechecks age, state, and account-deletion coordination. It only moves the intent to `cleanup_pending`; after that step succeeds, the same workflow run invokes the ordinary cleanup worker to remove any object and confirm cleanup.
 
 If step 2 cannot be established, do not confirm. Leave the intent pending and escalate for investigation. Account deletion intentionally remains blocked rather than risk losing an in-flight object.
 
