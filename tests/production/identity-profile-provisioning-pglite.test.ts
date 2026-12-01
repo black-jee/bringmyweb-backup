@@ -37,6 +37,11 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     );
     await db.exec(siteCore);
 
+    const activePackages = await Deno.readTextFile(
+      new URL("../../supabase/production-baseline/004_active_package_releases.sql", import.meta.url),
+    );
+    await db.exec(activePackages);
+
     const firstUser = "11111111-1111-4111-8111-111111111111";
     const secondUser = "22222222-2222-4222-8222-222222222222";
     const longNameUser = "33333333-3333-4333-8333-333333333333";
@@ -131,6 +136,14 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     const banned = await db.query("select private.is_active_account() as active");
     assert.deepEqual(banned.rows[0], { active: false });
     await db.exec("reset role");
+
+    const packageRows = await db.query(
+      "select package_id,package_version,schema_version,is_active from public.site_package_releases order by package_id",
+    );
+    assert.deepEqual(packageRows.rows, [
+      { package_id: "tpl_dimw_universal_business_v1", package_version: "1.0.0", schema_version: 1, is_active: true },
+      { package_id: "tpl_leadflow_digital_agency_v1", package_version: "1.0.0", schema_version: 1, is_active: true },
+    ]);
 
     const packageId = "tpl_dimw_universal_business_v1";
     await db.query(
