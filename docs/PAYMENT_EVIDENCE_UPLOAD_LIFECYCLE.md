@@ -36,6 +36,8 @@ To recover one:
 3. In the GitHub Actions UI, manually dispatch **Payment evidence cleanup**, supply that upload ID, and explicitly check `confirm_no_request_in_flight`.
 4. The worker calls `resolve_abandoned_payment_evidence_upload`. The database rechecks age, state, and account-deletion coordination. It only moves the intent to `cleanup_pending`; after that step succeeds, the same workflow run invokes the ordinary cleanup worker to remove any object and confirm cleanup.
 
+Each ordinary worker run also returns up to 25 stale intent IDs and creation timestamps as `stale_pending_intents`. The scheduled workflow prints this bounded inventory in its run log so an operator can investigate and, only after verifying the request is no longer in flight, dispatch an explicit recovery. It does not expose object paths or owner IDs in the workflow response and never auto-resolves these intents.
+
 If step 2 cannot be established, do not confirm. Leave the intent pending and escalate for investigation. Account deletion intentionally remains blocked rather than risk losing an in-flight object.
 
 ## Organiser-initiated screenshot deletion
