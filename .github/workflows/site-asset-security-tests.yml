@@ -1,0 +1,34 @@
+name: Site asset security contracts
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "scripts/check-vercel-env.mjs"
+      - "src/site-studio/site-asset-urls.js"
+      - "src/site-studio/SiteStudioWorkspace.jsx"
+      - "src/site-studio/SiteStudioPublicApp.jsx"
+      - "tests/site-studio/site-asset-urls.test.js"
+      - "tests/site-studio/deployment-env-guard.test.js"
+      - ".github/workflows/site-asset-security-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-asset-security-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  focused-tests:
+    name: Focused asset delivery and deployment guard tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out PR source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Run focused security regression tests
+        run: node --test tests/site-studio/site-asset-urls.test.js tests/site-studio/deployment-env-guard.test.js
