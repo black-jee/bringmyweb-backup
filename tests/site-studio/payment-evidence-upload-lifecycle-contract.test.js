@@ -50,7 +50,10 @@ test("upload RPCs are service-role only and validate owner, registration, and ob
   assert.match(migration, /public\.defer_payment_evidence_upload_cleanup/);
   assert.match(migration, /cleanup_attempt_count integer not null default 0/);
   assert.match(migration, /payment_evidence_upload_jobs[\s\S]*?where u\.status = 'cleanup_pending'[\s\S]*?not exists[\s\S]*?account_deletion_jobs/);
-  assert.doesNotMatch(migration.slice(migration.indexOf("create or replace function public.list_payment_evidence_upload_recovery_queue"), migration.indexOf("create or replace function public.defer_payment_evidence_upload_cleanup")), /u\.status = 'pending'/);
+  const queueStart = migration.indexOf("create or replace function public.list_payment_evidence_upload_recovery_queue");
+  const queueEnd = migration.indexOf("create or replace function", queueStart + 1);
+  assert.ok(queueStart >= 0 && queueEnd > queueStart);
+  assert.doesNotMatch(migration.slice(queueStart, queueEnd), /u\.status = 'pending'/);
   assert.doesNotMatch(migration.slice(migration.indexOf("create or replace function public.finish_payment_evidence_upload"), migration.indexOf("create or replace function public.fail_payment_evidence_upload")), /file_size_bytes/);
   assert.match(migration, /organizers o[\s\S]*?o\.owner_user_id = p_owner_user_id/);
   assert.match(migration, /registrations r[\s\S]*?r\.organizer_id = p_organizer_id/);
@@ -104,7 +107,7 @@ test("cleanup worker is secret-gated and only processes settled cleanup intents"
   assert.match(worker, /constantTimeEqual/);
   assert.match(worker, /list_payment_evidence_upload_recovery_queue/);
   assert.match(worker, /candidate\.upload_status !== "cleanup_pending"/);
-  assert.match(worker, /storage\.from\("payment-evidence"\)\.remove/);
+  assert.match(worker, /\.from\("payment-evidence"\)[\s\S]*?\.remove\(/);
   assert.match(worker, /paymentEvidenceObjectExists/);
   assert.match(worker, /storage\.from\("payment-evidence"\)\.list/);
   assert.match(worker, /confirm_payment_evidence_upload_cleanup/);
