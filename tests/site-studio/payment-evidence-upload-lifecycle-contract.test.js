@@ -68,7 +68,7 @@ test("account deletion blocks in-flight uploads and absorbs settled orphan paths
 
 test("registration creates durable intent before Storage upload and finalizes through RPC", () => {
   const intent = endpoint.indexOf('rpc("begin_payment_evidence_upload"');
-  const upload = endpoint.indexOf('.upload(path, imageBytes');
+  const upload = endpoint.indexOf('.upload(objectPath, imageBytes');
   const finish = endpoint.indexOf('rpc("finish_payment_evidence_upload"');
   assert.ok(intent >= 0 && upload > intent && finish > upload);
   assert.match(endpoint, /rpc\("fail_payment_evidence_upload"/);
@@ -82,7 +82,7 @@ test("cleanup schedule is low-frequency, single-flight, and has no push trigger"
   assert.match(workflow, /workflow_dispatch:/);
   assert.match(workflow, /group: payment-evidence-cleanup/);
   assert.match(workflow, /cancel-in-progress: false/);
-  assert.match(workflow, /timeout-minutes: 2/);
+  assert.match(workflow, /timeout-minutes: 3/);
   assert.match(workflow, /secrets\.SUPABASE_URL/);
   assert.match(workflow, /secrets\.SUPABASE_ANON_KEY/);
   assert.match(workflow, /secrets\.PAYMENT_EVIDENCE_CLEANUP_TOKEN/);
