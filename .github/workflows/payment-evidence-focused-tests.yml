@@ -33,6 +33,7 @@ on:
       - "supabase/functions/reconcile-site-publishing-order/index.ts"
       - "supabase/config.toml"
       - "tests/site-studio/payment-evidence-*.test.js"
+      - "tests/site-studio/account-deletion-completion-barrier-pglite.test.ts"
       - ".github/workflows/payment-evidence-cleanup.yml"
       - ".github/workflows/payment-evidence-focused-tests.yml"
   workflow_dispatch:
@@ -68,6 +69,7 @@ jobs:
           node --test
           tests/site-studio/payment-evidence-upload-lifecycle-contract.test.js
           tests/site-studio/payment-evidence-retry-contract.test.js
+        timeout-minutes: 5
       - name: Run account-deletion manifest receipt PGlite regression
         run: npx --yes deno@2.9.6 test --node-modules-dir=auto --allow-read tests/site-studio/account-deletion-completion-barrier-pglite.test.ts
         timeout-minutes: 5
