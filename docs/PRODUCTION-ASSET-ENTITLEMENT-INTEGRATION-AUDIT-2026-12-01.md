@@ -187,3 +187,10 @@ Extended the PostgreSQL 17 replay script with real parallel psql sessions agains
 Evidence: [Production baseline identity contracts #74](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681651484), source commit `be8fa21ef2de390961ce8b6a879595af72ee8164`. The same source commit passed [Site asset security contracts #93](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681651457) and [Payment-evidence contracts #105](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681651623).
 
 This is database-level concurrent reservation evidence only. The next concurrency work is account deletion/write lock serialization and the full public asset request path, including Storage metadata, byte download and failure handling.
+
+
+### Shared account write/deletion lock contract
+
+The PostgreSQL 17 harness also verifies lock-key consistency: an authenticated transaction calls `private.is_active_account_for_write()` and holds the transaction open; a second session attempts the documented `pg_advisory_xact_lock(hashtextextended(user_id::text, 0))` key and is blocked until the owner-write transaction commits. This validates the helper's lock compatibility, but it does not substitute for an implemented and tested deletion workflow.
+
+Successful source commit `2a7fd9403d5206da9477ec2aaedeb5116a4b5f1a` passed [Production baseline identity contracts](https://github.com/black-jee/bringmyweb-backup/actions/runs/46682026226), [Site asset security contracts](https://github.com/black-jee/bringmyweb-backup/actions/runs/46682026244) and [Payment-evidence contracts](https://github.com/black-jee/bringmyweb-backup/actions/runs/46682026232).
