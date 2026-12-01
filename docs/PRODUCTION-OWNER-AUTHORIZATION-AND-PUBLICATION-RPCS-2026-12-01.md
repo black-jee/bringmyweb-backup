@@ -9,6 +9,7 @@ Status: forward-only Production baseline candidate. Not a Supabase migration; no
 3. `003_site_studio_core.sql`
 4. `004_active_package_releases.sql`
 5. `005_owner_access_and_publication_rpcs.sql`
+6. `006_immutable_versions_and_unpublish.sql`
 
 ## Direct table access
 
@@ -40,7 +41,7 @@ All four functions use SECURITY DEFINER with an empty search path and schema-qua
 - The publication pointer is advanced in the same transaction as version creation.
 - The public RPC joins project, publication and version using project/owner/version identity and requires both publication and project status to be published.
 
-Direct UPDATE/DELETE privileges on versions are not granted. A separate immutability trigger and admin repair path should be added before Production activation.
+Direct UPDATE/DELETE privileges on versions are not granted. Module 006 adds a trigger that rejects snapshot UPDATE and direct DELETE, while permitting nested referential cascade deletion for the eventual account-deletion path. The nested-trigger cascade exception still requires PostgreSQL 17/Supabase Auth verification. No admin repair path is exposed to browser roles.
 
 ## Enquiries intentionally not open
 
@@ -65,7 +66,7 @@ Latest verified workflow on commit `6f000d520b7fa7ee2ceb2f593529cf1321cc99c9`:
 
 ## Remaining blockers before Production installation
 
-1. Add immutable-version protections and a narrowly controlled operator repair mechanism.
+1. Verify immutable-version cascade behavior and design a narrowly controlled operator repair mechanism.
 2. Build public enquiry submission with abuse and privacy controls.
 3. Build private Storage bucket/policy module and test migration creator roles/default ACLs.
 4. Build billing, one-time publishing payment and webhook evidence modules; keep checkout disabled.
