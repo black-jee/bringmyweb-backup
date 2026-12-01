@@ -148,10 +148,6 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     ]);
 
     const packageId = "tpl_dimw_universal_business_v1";
-    await db.query(
-      "insert into public.site_package_releases(package_id,package_version,schema_version,is_active) values ($1,'1.0.0',1,true)",
-      [packageId],
-    );
     const projectId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const draftId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     const versionId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
