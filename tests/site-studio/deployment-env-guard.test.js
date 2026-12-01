@@ -150,3 +150,50 @@ test("deployment environment guard blocks Render builds when required Supabase v
   assert.match(result.stderr, /missing required Render environment variable/);
   assert.match(result.stderr, /VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY/);
 });
+
+test("deployment environment guard rejects Production without a separate explicit project", () => {
+  const result = run({
+    VERCEL: "1",
+    VERCEL_ENV: "production",
+    VITE_SUPABASE_URL: "https://vctyqqzedytovfsayqae.supabase.co",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_value"
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL is required/);
+});
+
+test("deployment environment guard rejects Production configured to use Testing001", () => {
+  const result = run({
+    VERCEL: "1",
+    VERCEL_ENV: "production",
+    VITE_SUPABASE_URL: "https://vctyqqzedytovfsayqae.supabase.co",
+    VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL: "https://vctyqqzedytovfsayqae.supabase.co",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_value"
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Production must use a separate Supabase project/);
+});
+
+test("deployment environment guard accepts Production only when both URLs match a distinct project", () => {
+  const result = run({
+    VERCEL: "1",
+    VERCEL_ENV: "production",
+    VITE_SUPABASE_URL: "https://prodexample123.supabase.co",
+    VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL: "https://prodexample123.supabase.co",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_production_value"
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Vercel production configuration is present/);
+});
+
+test("deployment environment guard rejects Production URL mismatch", () => {
+  const result = run({
+    VERCEL: "1",
+    VERCEL_ENV: "production",
+    VITE_SUPABASE_URL: "https://vctyqqzedytovfsayqae.supabase.co",
+    VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL: "https://prodexample123.supabase.co",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_value"
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /must exactly match/);
+});
