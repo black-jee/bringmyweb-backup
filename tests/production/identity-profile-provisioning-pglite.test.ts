@@ -141,6 +141,18 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       (await db.query("select private.site_preview_publishing_release_ready() as ready")).rows[0],
       { ready: true },
     );
+    await db.exec("set role service_role");
+    assert.deepEqual(
+      (await db.query("select public.site_public_asset_delivery_is_enabled() as enabled")).rows[0],
+      { enabled: true },
+    );
+    await db.exec("reset role");
+    await db.exec("set role anon");
+    await assert.rejects(
+      db.query("select public.site_public_asset_delivery_is_enabled()"),
+      /permission denied/i,
+    );
+    await db.exec("reset role");
     await db.query(`
       update storage.buckets set public = true
        where id = 'site-studio-assets-private'
