@@ -31,6 +31,14 @@ Deno.test("account deletion barrier requires Auth absence and a manifest-bound S
       new URL("../../supabase/migrations/20261130094259_require_storage_cleanup_receipt_for_account_deletion.sql", import.meta.url),
     );
     await db.exec(barrierMigration);
+    // The earlier retry-safe account-deletion migration grants this RPC only
+    // to service_role. The barrier replacement preserves that existing ACL.
+    await db.exec(`
+      revoke all on function public.complete_account_deletion_storage(uuid)
+        from public, anon, authenticated;
+      grant execute on function public.complete_account_deletion_storage(uuid)
+        to service_role;
+    `);
     await db.exec(receiptMigration);
 
     const userId = "11111111-1111-4111-8111-111111111111";
