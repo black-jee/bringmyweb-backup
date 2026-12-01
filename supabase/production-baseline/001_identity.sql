@@ -23,8 +23,8 @@ alter table public.profiles enable row level security;
 alter table public.profiles force row level security;
 
 revoke all on table public.profiles from public, anon, authenticated;
-grant usage on schema public to authenticated;
-grant select on table public.profiles to authenticated;
+grant usage on schema public to authenticated, service_role;
+grant select on table public.profiles to authenticated, service_role;
 
 create policy "members read their own profile"
 on public.profiles
