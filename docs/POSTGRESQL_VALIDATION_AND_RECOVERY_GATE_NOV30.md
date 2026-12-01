@@ -195,3 +195,19 @@ Next gate: perform the remaining read-only review of live-vs-branch RPC/function
 - The failed run stopped before real Storage API recovery, multi-session race tests, runtime checks and the production build; those gates remain unverified on this head.
 - The fixture repair has not yet been executed by CI. Re-run the manual validation once on the repaired branch head before relying on the full-stack evidence. Avoid duplicate runs.
 - No Testing001 or Production database was modified; no Edge Function, payment, secret/configuration, hosting deployment or merge occurred. PR #2 remains draft/open/unmerged.
+
+
+## Follow-up full validation finding and second fixture correction — 1 Dec 2026
+
+- The repaired-head manual run [#46701673611](https://github.com/black-jee/bringmyweb-backup/actions/runs/46701673611) advanced past the original readiness-trigger failure. All 12 assertions in the account-deletion recovery test passed, but the test then correctly failed at the stricter completion RPC because it had not recorded a Storage cleanup receipt.
+- Root cause: the SQL recovery fixture deleted the Auth user and called the completion RPC without simulating removal of its two synthetic Storage objects or invoking `mark_account_deletion_storage_cleanup_complete`. The stricter migration requires a receipt bound to the exact persisted manifests; removing this requirement would weaken the account-deletion safety barrier and is not acceptable.
+- Commit `68b8fa984b04f4920a92497f7819f67093949fa9` updates the rollback-only SQL fixture to:
+  1. prove completion is rejected before a cleanup receipt exists;
+  2. remove only its two synthetic Storage rows inside the test transaction;
+  3. record the service-role receipt against the persisted manifests;
+  4. then resume and complete deletion.
+  The separate `scripts/test-storage-api-security.mjs` continues to verify actual HTTP Storage deletion, Auth removal and recovery through local Supabase APIs.
+- Commit `5652c155b7621f23defee24d6fef49e276a8e4ac` also makes the readiness fixture fail loudly if the state row is missing or the readiness predicate does not become true. A separate `site_studio_schema_installation_barrier.test.sql` contract test checks default-false behavior, both payment-order triggers, SECURITY DEFINER/empty-search-path properties, and denied direct invocation by application roles (commit `bf9a82ee8792953e0e7c4dce683f1d81e29c3ada`).
+- These newest SQL test changes have not yet been executed by CI. The full validation run on `9b9ffcc` predates the additional receipt fixture repair and the standalone barrier test; do not claim the full suite passes.
+- A duplicate manual dispatch was cancelled by the workflow concurrency guard; avoid repeat dispatches. Wait until the complete test fixture/source review is finished, then run the full manual workflow once on the final reviewed head.
+- Production and Testing001 remain unchanged. PR #2 remains draft/open/unmerged.
