@@ -1,0 +1,230 @@
+-- Assertions for scripts/test-production-baseline-postgres17.sh.
+-- Runs only against the ephemeral PostgreSQL 17 CI database.
+
+insert into auth.users(id, email, raw_user_meta_data)
+values (
+  '11111111-1111-4111-8111-111111111111',
+  'baseline-owner@example.invalid',
+  '{"display_name":"Baseline owner","platform_role":"owner"}'::jsonb
+);
+
+insert into public.site_projects(id, owner_user_id, name, slug, status)
+values (
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  '11111111-1111-4111-8111-111111111111',
+  'Replay fixture',
+  'replay-fixture-1234abcd',
+  'published'
+);
+
+insert into public.site_versions(
+  id, project_id, owner_user_id, version_number,
+  package_id, package_version, schema_version, document
+)
+values (
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  '11111111-1111-4111-8111-111111111111',
+  1,
+  'tpl_dimw_universal_business_v1', '1.0.0', 1,
+  '{"hero":{"imageAssetId":"ast_12345678"}}'::jsonb
+);
+
+insert into public.site_publications(project_id, version_id, owner_user_id, is_published)
+values (
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+  '11111111-1111-4111-8111-111111111111',
+  true
+);
+
+do $assertions$
+declare
+  v_count integer;
+  v_enabled boolean;
+  v_entitled boolean;
+  v_bucket storage.buckets%rowtype;
+begin
+  select count(*) into v_count
+    from public.profiles
+   where id = '11111111-1111-4111-8111-111111111111'
+     and display_name = 'Baseline owner'
+     and platform_role = 'member';
+  if v_count <> 1 then
+    raise exception 'auth_profile_provisioning_or_role_isolation_failed';
+  end if;
+
+  select * into v_bucket from storage.buckets
+   where id = 'site-studio-assets-private';
+  if not found
+     or v_bucket.public is distinct from false
+     or v_bucket.file_size_limit is distinct from 3145728
+     or v_bucket.allowed_mime_types is distinct from
+       array['image/jpeg','image/png','image/webp','image/avif']::text[] then
+    raise exception 'private_storage_bucket_configuration_failed';
+  end if;
+
+  if exists (select 1 from storage.buckets where id = 'site-studio-assets') then
+    raise exception 'legacy_public_bucket_must_not_be_created';
+  end if;
+
+  if (select public_enforcement_enabled or private_asset_delivery_enabled or preview_publishing_enabled
+        from private.site_asset_release_settings where singleton) then
+    raise exception 'release_switches_must_default_off';
+  end if;
+
+  select public.site_public_asset_delivery_is_enabled() into v_enabled;
+  if v_enabled is distinct from false then
+    raise exception 'public_asset_delivery_must_default_off';
+  end if;
+
+  select public.site_project_has_public_entitlement(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  ) into v_entitled;
+  if v_entitled is distinct from true then
+    raise exception 'structurally_published_project_should_pass_when_enforcement_is_disabled';
+  end if;
+
+  update private.site_asset_release_settings
+     set public_enforcement_enabled = true
+   where singleton = true;
+
+  select public.site_project_has_public_entitlement(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  ) into v_entitled;
+  if v_entitled is distinct from false then
+    raise exception 'missing_billing_row_must_fail_when_enforcement_is_enabled';
+  end if;
+
+  insert into public.site_billing_accounts(
+    project_id, owner_user_id, billing_status, first_published_at, trial_ends_at
+  )
+  values (
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+    '11111111-1111-4111-8111-111111111111',
+    'trialing', statement_timestamp(), statement_timestamp() + interval '24 hours'
+  );
+
+  select public.site_project_has_public_entitlement(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  ) into v_entitled;
+  if v_entitled is distinct from true then
+    raise exception 'valid_24_hour_trial_should_pass';
+  end if;
+
+  update public.site_billing_accounts
+     set first_published_at = statement_timestamp() - interval '48 hours',
+         trial_ends_at = statement_timestamp() - interval '24 hours'
+   where project_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+  select public.site_project_has_public_entitlement(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  ) into v_entitled;
+  if v_entitled is distinct from false then
+    raise exception 'expired_trial_must_fail';
+  end if;
+
+  update public.site_billing_accounts
+     set billing_status = 'active',
+         first_published_at = null,
+         trial_ends_at = null,
+         last_payment_at = statement_timestamp(),
+         billing_period_start = statement_timestamp(),
+         billing_period_end = statement_timestamp() + interval '30 days',
+         razorpay_order_id = 'order_replay_fixture',
+         razorpay_payment_id = 'pay_replay_fixture'
+   where project_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+  select public.site_project_has_public_entitlement(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  ) into v_entitled;
+  if v_entitled is distinct from true then
+    raise exception 'valid_paid_period_and_payment_evidence_should_pass';
+  end if;
+
+  update public.site_billing_accounts
+     set razorpay_payment_id = null
+   where project_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+  select public.site_project_has_public_entitlement(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  ) into v_entitled;
+  if v_entitled is distinct from false then
+    raise exception 'missing_payment_evidence_must_fail';
+  end if;
+
+  update public.site_billing_accounts
+     set billing_status = 'grace',
+         first_published_at = statement_timestamp(),
+         trial_ends_at = statement_timestamp() + interval '24 hours',
+         razorpay_payment_id = 'pay_replay_fixture',
+         grace_ends_at = statement_timestamp() + interval '3 days'
+   where project_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+  select public.site_project_has_public_entitlement(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  ) into v_entitled;
+  if v_entitled is distinct from true then
+    raise exception 'valid_grace_period_should_pass';
+  end if;
+
+  update public.site_billing_accounts
+     set billing_status = 'paused'
+   where project_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+  select public.site_project_has_public_entitlement(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+  ) into v_entitled;
+  if v_entitled is distinct from false then
+    raise exception 'paused_billing_must_fail';
+  end if;
+
+  if has_function_privilege('anon', 'public.site_project_has_public_entitlement(uuid)', 'execute')
+     or has_function_privilege('authenticated', 'public.site_project_has_public_entitlement(uuid)', 'execute')
+     or not has_function_privilege('service_role', 'public.site_project_has_public_entitlement(uuid)', 'execute') then
+    raise exception 'public_entitlement_rpc_acl_must_be_service_role_only';
+  end if;
+
+  if has_function_privilege('anon', 'public.site_public_asset_delivery_is_enabled()', 'execute')
+     or has_function_privilege('authenticated', 'public.site_public_asset_delivery_is_enabled()', 'execute')
+     or not has_function_privilege('service_role', 'public.site_public_asset_delivery_is_enabled()', 'execute') then
+    raise exception 'asset_release_rpc_acl_must_be_service_role_only';
+  end if;
+
+  if has_table_privilege('anon', 'private.site_asset_release_settings', 'select')
+     or has_table_privilege('authenticated', 'private.site_asset_release_settings', 'select')
+     or has_table_privilege('service_role', 'private.site_asset_release_settings', 'select') then
+    raise exception 'release_settings_must_have_no_direct_role_grants';
+  end if;
+
+  if has_table_privilege('anon', 'public.site_billing_accounts', 'select')
+     or not has_table_privilege('authenticated', 'public.site_billing_accounts', 'select')
+     or has_table_privilege('authenticated', 'public.site_billing_accounts', 'insert')
+     or has_table_privilege('authenticated', 'public.site_billing_accounts', 'update')
+     or has_table_privilege('authenticated', 'public.site_billing_accounts', 'delete') then
+    raise exception 'billing_table_acl_must_be_owner_read_only';
+  end if;
+
+  if exists (
+    select 1
+      from pg_class as relation
+     where relation.oid in (
+       'public.profiles'::regclass,
+       'private.account_deletion_jobs'::regclass,
+       'public.site_projects'::regclass,
+       'public.site_drafts'::regclass,
+       'public.site_versions'::regclass,
+       'public.site_publications'::regclass,
+       'public.site_enquiries'::regclass,
+       'public.site_billing_accounts'::regclass,
+       'private.site_asset_release_settings'::regclass,
+       'private.site_public_asset_budget_windows'::regclass
+     )
+       and (not relation.relrowsecurity or not relation.relforcerowsecurity)
+  ) then
+    raise exception 'every_baseline_table_must_enable_and_force_rls';
+  end if;
+end;
+$assertions$;
+
+-- Explicitly prove the browser role cannot execute the service-only entitlement RPC.
