@@ -64,3 +64,26 @@ The Supabase documentation's Database Functions guide reiterates that SECURITY D
 - All release settings remain absent/off; no asset delivery can be released from this baseline.
 - No payment attempt or deployment was performed.
 - PR #2 remains draft/open/unmerged.
+
+
+## Follow-up implementation — module 010
+
+A separate fail-closed release-settings module has now been drafted as
+`supabase/production-baseline/010_private_asset_release_settings.sql`.
+
+- Creates a private singleton settings row with public enforcement, private asset delivery and Preview publishing all defaulting to false.
+- Verifies the exact `site-studio-assets-private` bucket ID, `public=false`, 3 MiB size limit and required image MIME allowlist.
+- Adds the exact service-role-only RPC contract already called by `site-public-asset/index.ts`: `public.site_public_asset_delivery_is_enabled()`.
+- Adds an internal Preview publishing readiness predicate that requires both private-asset and Preview-publishing switches plus the verified bucket.
+- Gives no table access or helper-function EXECUTE to browser roles or service_role; only the narrow public release-gate wrapper is executable by service_role.
+- The release gate is not a project entitlement predicate. It does not create or alias `site_project_has_preview_entitlement(uuid)`.
+
+The Production PGlite contract test now loads module 010 and checks default-off behavior, browser ACL denial, service-role wrapper access, successful readiness only after the settings are explicitly toggled in the isolated test database, and fail-closed behavior when the bucket is made public.
+
+**Not yet executed:** the updated PGlite test has been committed but no CI/manual workflow has been dispatched for it. The module has not been replayed against a real disposable PostgreSQL 17/Supabase stack or applied to Testing001/Production.
+
+## Remaining entitlement contract decision
+
+The historical public entitlement predicate is distinct from Preview publishing readiness. It depends on `site_billing_accounts` and the public-enforcement setting; Preview publishing readiness only verifies the release switches and private bucket. The current Edge Function's name `site_project_has_preview_entitlement` is therefore still unresolved. Do not implement it as a trivial alias to either predicate. First specify whether asset delivery is intended for public published sites, authenticated owner Preview, or both, and then define the correct owner/project/billing semantics.
+
+Production remains unchanged, and all release settings remain absent/off in the live database.
