@@ -10,7 +10,7 @@ This runbook describes the durable payment-screenshot upload path used by public
 - `recorded`: Storage upload completed and `finish_payment_evidence_upload` committed the `payment_evidence` row.
 - `cleanup_pending`: upload failed with a settled Storage response, or an organiser removed a recorded screenshot. The cleanup worker may remove the object and confirm the ledger transition.
 
-A thrown/transport-uncertain Storage upload or an uncertain finalize RPC deliberately leaves the intent `pending`. Do not call the failure RPC merely because a finalize response was lost: the finalize transaction may already have committed.
+If the begin-intent RPC response is lost, the endpoint calls `fail_payment_evidence_upload_before_storage` because Storage has not yet been invoked; this safely settles a possibly committed intent by its object path. A thrown/transport-uncertain Storage upload or an uncertain finalize RPC deliberately leaves the intent `pending`. Do not call the failure RPC merely because a finalize response was lost: the finalize transaction may already have committed. Settled upload failures remove the incomplete registration row while retaining the upload job until Storage cleanup is confirmed.
 
 ## Scheduled cleanup
 
@@ -34,7 +34,7 @@ To recover one:
 1. Find the upload ID from the private upload-intent ledger and confirm it is older than the migration's 30-minute threshold.
 2. Establish from request/worker telemetry or operator investigation that the Storage request has definitively finished and cannot still complete.
 3. In the GitHub Actions UI, manually dispatch **Payment evidence cleanup**, supply that upload ID, and explicitly check `confirm_no_request_in_flight`.
-4. The worker calls `resolve_abandoned_payment_evidence_upload`. The database rechecks age, state, and account-deletion coordination. It only moves the intent to `cleanup_pending`; after that step succeeds, the same workflow run invokes the ordinary cleanup worker to remove any object and confirm cleanup.
+4. The worker calls `resolve_abandoned_payment_evidence_upload`. The database rechecks age, state, and account-deletion coordination. It moves the intent to `cleanup_pending` and removes the incomplete registration row (the upload job retains the object path); after that step succeeds, the same workflow run invokes the ordinary cleanup worker to remove any object and confirm cleanup.
 
 Each ordinary worker run also returns up to 25 stale intent IDs and creation timestamps as `stale_pending_intents`. The scheduled workflow prints this bounded inventory in its run log so an operator can investigate and, only after verifying the request is no longer in flight, dispatch an explicit recovery. It does not expose object paths or owner IDs in the workflow response and never auto-resolves these intents.
 
