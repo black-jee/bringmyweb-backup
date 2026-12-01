@@ -19,6 +19,8 @@ test("Universal Business exposes the complete editable section set and typed fie
     if (section.stackModeOnly) continue;
     const fields = new Set(section.editor.map(field => field.path));
     for (const [key, propertySchema] of Object.entries(section.propsSchema.properties)) {
+      // Backend-enforced DIMW enquiry requirements remain in the document schema for legacy saved sites, but are intentionally not editor controls.
+      if (section.type === "enquiry_form" && ["nameRequired", "messageRequired"].includes(key)) continue;
       if (propertySchema.type === "object") {
         assert.ok([...fields].some(path => path.startsWith("props." + key + ".")), section.type + " is missing nested controls for " + key);
       } else {
