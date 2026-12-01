@@ -162,6 +162,11 @@ begin
   if v_revision is null then
     raise exception using errcode = '40001', message = 'draft revision conflict; reload before saving';
   end if;
+
+  update public.site_projects
+  set updated_at = pg_catalog.now()
+  where id = p_project_id and owner_user_id = v_user_id;
+
   return v_revision;
 end;
 $function$;
