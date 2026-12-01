@@ -211,3 +211,8 @@ Next gate: perform the remaining read-only review of live-vs-branch RPC/function
 - These newest SQL test changes have not yet been executed by CI. The full validation run on `9b9ffcc` predates the additional receipt fixture repair and the standalone barrier test; do not claim the full suite passes.
 - A duplicate manual dispatch was cancelled by the workflow concurrency guard; avoid repeat dispatches. Wait until the complete test fixture/source review is finished, then run the full manual workflow once on the final reviewed head.
 - Production and Testing001 remain unchanged. PR #2 remains draft/open/unmerged.
+
+
+- A second call-path audit found the same receipt requirement was missing from the actual local Storage API integration harness. The account-deletion Edge Function already records the receipt correctly, but `scripts/test-storage-api-security.mjs` removed both Storage objects and deleted Auth before calling completion without recording it.
+- Commit `248e83df985d21048a1ac4cc8b5b857a51498e04` fixes the harness: after the real Storage API deletes and Auth deletion, it calls `mark_account_deletion_storage_cleanup_complete`, checks the returned boolean, then resumes and completes the deletion job. This keeps the test aligned with the production Edge Function contract.
+- Latest reviewed source head: `248e83df985d21048a1ac4cc8b5b857a51498e04`. The manual full workflow has not yet been run on this head. No CI pass is claimed for the new SQL fixture or Storage API harness changes.
