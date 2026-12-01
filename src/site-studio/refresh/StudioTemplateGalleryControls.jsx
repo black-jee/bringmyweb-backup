@@ -1,6 +1,8 @@
 import React, { useState } from "react";
 import { TemplateOnDemandRequest } from "./TemplateOnDemandRequest.jsx";
 
+const TEMPLATE_ON_DEMAND_ENABLED = import.meta.env.VITE_SITE_TEMPLATE_ON_DEMAND_ENABLED === "true";
+
 export function StudioTemplateGalleryControls({ visibleCount, totalCount, templateCategories, templateTiers, packages, templateCategory, templateTier, onCategoryChange, onTierChange }) {
   const [requestOpen, setRequestOpen] = useState(false);
   return (
