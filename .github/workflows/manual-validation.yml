@@ -104,7 +104,7 @@ jobs:
           npx --yes supabase@3.4.0 migration up --include-all
         timeout-minutes: 25
 
-      - name: Verify exact repository migration ledger parity
+      - name: Verify repository migration version ledger parity
         id: ledger
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
@@ -168,7 +168,7 @@ jobs:
             echo "| PostgreSQL client setup | ${POSTGRES_CLIENT_OUTCOME:-not reached} |"
             echo "| Disposable local Supabase startup (prior migrations) | ${START_OUTCOME:-not reached} |"
             echo "| Guarded final migration with disposable readiness fixture | ${REPLAY_OUTCOME:-not reached} |"
-            echo "| Exact applied migration ledger parity | ${LEDGER_OUTCOME:-not reached} |"
+            echo "| Applied migration version ledger parity | ${LEDGER_OUTCOME:-not reached} |"
             echo "| pgTAP ACL/RLS/Storage/deletion recovery | ${PGTAP_OUTCOME:-not reached} |"
             echo "| Actual Storage API and account-deletion recovery | ${STORAGE_API_OUTCOME:-not reached} |"
             echo "| Real multi-session PostgreSQL races | ${CONCURRENCY_OUTCOME:-not reached} |"

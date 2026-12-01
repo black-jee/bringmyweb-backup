@@ -8,10 +8,8 @@ const migrationFiles = (await readdir("supabase/migrations"))
   .filter((name) => name.endsWith(".sql"))
   .sort((a, b) => a.localeCompare(b));
 const expectedVersions = migrationFiles.map((name) => name.slice(0, 14));
-const expectedCount = expectedVersions.length;
-
-if (expectedVersions.length !== expectedCount) {
-  throw new Error(`Expected the approved ${expectedCount}-migration inventory, found ${expectedVersions.length}.`);
+if (expectedVersions.length === 0) {
+  throw new Error("No repository migrations were found.");
 }
 if (new Set(expectedVersions).size !== expectedVersions.length) {
   throw new Error("Repository migration versions are not unique.");
@@ -41,4 +39,4 @@ if (missing.length || unexpected.length || duplicateApplied.length || appliedVer
   }, null, 2));
 }
 
-console.log(`Verified exact migration ledger parity: ${appliedVersions.length}/${expectedCount} unique versions applied.`);
+console.log(`Verified migration version ledger parity: ${appliedVersions.length}/${expectedCount} unique versions applied.`);

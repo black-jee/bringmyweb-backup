@@ -197,3 +197,27 @@ The current PostgreSQL 17 harness covers SQL replay, ACL/RLS assertions, billing
 - Earlier attempts failed because the disposable test did not replay the later upload-lifecycle migration and did not model the inherited RPC ACL. Those test-fixture assumptions were corrected; no database security assertion was weakened.
 - The PGlite test is still a disposable PostgreSQL-compatible test, not a substitute for real Supabase Auth/Storage integration. The full end-to-end account deletion flow against a disposable Supabase stack remains unverified.
 - Production remains untouched. No schema, Auth, Storage, secrets, Edge Functions, payments, deployments, or release flags were changed.
+
+
+## Full Testing001 ledger comparison — superseding inventory snapshot, 1 Dec 2026
+
+A fresh read-only comparison was run between the current PR branch migration filenames and the Testing001 migration ledger.
+
+| Measure | Current PR branch | Testing001 |
+|---|---:|---:|
+| SQL migration files / ledger rows | 125 | 131 |
+| Unique repository version prefixes | 125 | 131 |
+| Exact version + migration-name matches | 55 | 55 |
+| Same version but different name | 1 | 1 |
+| Repository-only version identities | 69 | — |
+| Testing001-only version identities | — | 75 |
+
+The single same-version name mismatch is version `20261124061010`: repository name `site_studio_universal_forms_privacy_acl`, Testing001 name `site_studio_unified_forms_privacy_acl`.
+
+The current branch has **no duplicate or malformed migration filename prefixes**. This supersedes the earlier duplicate-version count in the historical sections below; those collisions were resolved by subsequent source changes. It does not resolve the wider live/repository history divergence.
+
+These are version/name identity counts, not a claim that 75 SQL bodies are absent or that 69 repository migrations are safe to apply. Many migration names appear under different version prefixes. The current repository history and Testing001 history cannot be reconciled by renaming files mechanically. Do not run `supabase db push`, `migration repair`, or replay against Testing001 based on this count.
+
+The local full-validation workflow's ledger check verifies that the local Supabase-applied version set equals the repository version set after replay. It does not compare migration names or byte-for-byte SQL bodies. The workflow step and script output were renamed to say "migration version ledger parity" rather than "exact" parity. The actual migration replay, not that version-set check, is what tests whether the checked-in SQL executes.
+
+Production is a separate empty project and must not inherit Testing001's history. The clean Production candidate remains a separately reviewed baseline, not a replay of all 125 historical migrations.

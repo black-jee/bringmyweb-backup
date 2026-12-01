@@ -1018,3 +1018,12 @@ that the section 31 lock-order correction is already installed.
 No SQL, cron configuration, billing, publication, project, account, or payment
 state was changed. No CI, runtime concurrency test, deployment, or merge was
 performed.
+
+
+## Current migration inventory and ledger status — 1 Dec 2026
+
+A fresh recursive inventory of the current PR head found 125 SQL migrations, all with valid 14-digit prefixes and all 125 prefixes unique. The earlier four duplicate-version groups listed in this historical audit have since been resolved in the branch. Do not treat the old duplicate list as current.
+
+A read-only comparison with Testing001's 131-row migration ledger found 55 exact version/name matches, one same-version name mismatch (`20261124061010`), 69 repository-only version identities and 75 Testing001-only version identities. This is a broad historical identity divergence, not simply a small set of missing source files. Migration names often occur under different timestamps; automated timestamp renaming would risk replay order and duplicate application.
+
+The full-validation workflow remains manual-dispatch only. Its local replay and integration checks have not been run on the latest branch head. The current manual workflow's migration ledger check was clarified to assert version-set parity only; it does not claim name/body parity. Production and Testing001 were not modified during this comparison.
