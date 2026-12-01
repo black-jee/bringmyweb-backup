@@ -14,7 +14,7 @@ const releaseFlags = [
 ];
 
 function withFlags(overrides = {}) {
-  return Object.fromEntries(releaseFlags.map((name) => [name, "false"]).concat(Object.entries(overrides)));
+  return Object.fromEntries(releaseFlags.map((name) => [name, name === "VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY" ? "true" : "false"]).concat(Object.entries(overrides)));
 }
 
 function baseEnvironment(overrides = {}) {
@@ -125,7 +125,7 @@ test("deployment environment guard accepts explicit false flags without enabling
     VERCEL_ENV: "preview",
     VITE_SUPABASE_URL: "https://vctyqqzedytovfsayqae.supabase.co",
     VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_value",
-    ...Object.fromEntries(releaseFlags.map((name) => [name, "false"]))
+    ...Object.fromEntries(releaseFlags.map((name) => [name, name === "VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY" ? "true" : "false"]))
   });
   assert.equal(result.status, 0, result.stderr);
 });
@@ -197,3 +197,23 @@ test("deployment environment guard rejects Production URL mismatch", () => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /must exactly match/);
 });
+
+
+for (const platform of [
+  { name: "Vercel Preview", values: { VERCEL: "1", VERCEL_ENV: "preview" } },
+  { name: "Vercel Production", values: { VERCEL: "1", VERCEL_ENV: "production", VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL: "https://prodexample123.supabase.co" } },
+  { name: "Render Preview", values: { VERCEL: "0", RENDER: "true", VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: "preview" } },
+  { name: "Render Production", values: { VERCEL: "0", RENDER: "true", VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: "production", VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL: "https://prodexample123.supabase.co" } }
+]) {
+  test("deployment guard rejects " + platform.name + " when private asset delivery is false", () => {
+    const production = platform.name.endsWith("Production");
+    const result = run({
+      ...platform.values,
+      VITE_SUPABASE_URL: production ? "https://prodexample123.supabase.co" : "https://vctyqqzedytovfsayqae.supabase.co",
+      VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_test_value",
+      VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY: "false"
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY must be true/);
+  });
+}
