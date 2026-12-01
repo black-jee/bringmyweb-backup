@@ -132,6 +132,13 @@ as $function$
 declare
   v_inserted integer := 0;
 begin
+  if not coalesce((
+    select settings.public_enforcement_enabled
+      from private.site_asset_release_settings settings
+     where settings.singleton is true
+  ), false) then
+    return 0;
+  end if;
   if p_now is null or p_limit is null or p_limit not between 1 and 2000 then
     raise exception 'invalid_notification_batch' using errcode = '22023';
   end if;
@@ -296,6 +303,13 @@ as $function$
 declare
   v_paused integer := 0;
 begin
+  if not coalesce((
+    select settings.public_enforcement_enabled
+      from private.site_asset_release_settings settings
+     where settings.singleton is true
+  ), false) then
+    return 0;
+  end if;
   if p_now is null or p_limit is null or p_limit not between 1 and 2000 then
     raise exception 'invalid_expiry_batch' using errcode = '22023';
   end if;

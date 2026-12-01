@@ -164,6 +164,35 @@ begin
     'trialing', statement_timestamp(), statement_timestamp() + interval '24 hours'
   );
 
+  update private.site_asset_release_settings
+     set public_enforcement_enabled = false
+   where singleton = true;
+  select public.enqueue_site_entitlement_notifications(
+    (select trial_ends_at - interval '5 hours'
+       from public.site_billing_accounts
+      where project_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+    500
+  ) into v_count;
+  if v_count <> 0 then
+    raise exception 'notification_batch_must_remain_inert_before_public_enforcement_release';
+  end if;
+  select public.expire_site_publication_entitlements(
+    (select trial_ends_at + interval '1 second'
+       from public.site_billing_accounts
+      where project_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+    500
+  ) into v_count;
+  if v_count <> 0 or not exists (
+    select 1 from public.site_billing_accounts
+     where project_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+       and billing_status = 'trialing'
+  ) then
+    raise exception 'expiry_batch_must_remain_inert_before_public_enforcement_release';
+  end if;
+  update private.site_asset_release_settings
+     set public_enforcement_enabled = true
+   where singleton = true;
+
   select public.site_project_has_public_entitlement(
     'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
   ) into v_entitled;
