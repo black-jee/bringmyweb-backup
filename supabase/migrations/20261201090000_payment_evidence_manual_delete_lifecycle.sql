@@ -215,6 +215,36 @@ begin
        'anon',
        'public.mark_payment_evidence_upload_manually_deleted(uuid,text)',
        'EXECUTE'
+     )
+     or not has_function_privilege(
+       'service_role',
+       'public.fail_payment_evidence_upload_before_storage(uuid,text)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'authenticated',
+       'public.fail_payment_evidence_upload_before_storage(uuid,text)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'anon',
+       'public.fail_payment_evidence_upload_before_storage(uuid,text)',
+       'EXECUTE'
+     )
+     or not has_function_privilege(
+       'service_role',
+       'public.resolve_abandoned_payment_evidence_upload(uuid,boolean)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'authenticated',
+       'public.resolve_abandoned_payment_evidence_upload(uuid,boolean)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'anon',
+       'public.resolve_abandoned_payment_evidence_upload(uuid,boolean)',
+       'EXECUTE'
      ) then
     raise exception 'payment_evidence_manual_delete_lifecycle_acl_invalid';
   end if;
