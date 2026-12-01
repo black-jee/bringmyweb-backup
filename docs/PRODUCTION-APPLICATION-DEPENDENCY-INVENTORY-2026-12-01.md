@@ -102,7 +102,8 @@ Production rules:
 5. Trial activation remains disabled until its policy, abuse, and entitlement lifecycle checks pass.
 6. `VITE_SITE_TEST_PAYMENT_LANE_ENABLED=false` in Production, permanently for customer-facing Production.
 7. Production billing/payment remains disabled independently of frontend flags until server-side merchant, legal, tax and provider approvals are satisfied.
-8. Environment variables are not security controls by themselves. Every privileged write must be guarded in SQL/Edge Functions.
+8. Template-on-demand consultation currently depends on the legacy `consultation_requests` table and `request-consultation` Edge Function, neither of which belongs to the clean Site Studio Production baseline. Keep `VITE_SITE_TEMPLATE_ON_DEMAND_ENABLED=false` in Production until a dedicated privacy-reviewed Production table, owner inbox contract, rate limits, retention/deletion behavior, and Edge Function are added and tested. The gallery CTA, dashboard query, and owner inbox are feature-gated by this variable and default off.
+9. Environment variables are not security controls by themselves. Every privileged write must be guarded in SQL/Edge Functions.
 
 ## 5. Source-derived schema modules required by the application
 
