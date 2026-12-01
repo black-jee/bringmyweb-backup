@@ -169,3 +169,10 @@ The Production baseline installs only the private Site Studio asset bucket; it d
 The new PostgreSQL 17 contract test verifies the write barrier, private-asset manifest persistence, no-receipt rejection, manifest-tampering rejection, receipt-bound completion and recovery after Auth removal. Run [#46704149015](https://github.com/black-jee/bringmyweb-backup/actions/runs/46704149015) passed all 19 modules and the account-deletion contract test on commit `41bc3b55571a96ea9f3306a75a54e37131fc2a29`.
 
 This closes the schema/RPC presence gap, not the full release gate. The separate real local Supabase Storage API integration must pass on the latest branch head, and the Edge Function CORS origin list must be reconciled with the actual Production website domain before deployment. No Production operation has occurred.
+
+
+### Final module 019 contract pass — 1 Dec 2026
+
+The strengthened module 019 test now also proves the Auth-linked profile and owner project cascade away while the deletion job and its Storage manifest remain durable. Run [#46704579744](https://github.com/black-jee/bringmyweb-backup/actions/runs/46704579744) passed all 19 modules and the expanded account-deletion lifecycle test on commit `72fca66126b8333fd112b0922f6fa7bb10d61997`.
+
+The separate HTTP Storage API test harness now verifies the target objects are actually absent from `storage.objects` before it records the receipt. This last harness enhancement still requires the full manual Supabase workflow; it has not yet been claimed as passed.
