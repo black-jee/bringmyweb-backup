@@ -18,7 +18,7 @@ The repository workflow `.github/workflows/payment-evidence-cleanup.yml` invokes
 
 Required GitHub Actions repository secrets:
 
-- `SUPABASE_URL`: the intended Testing001/target project URL.
+- `SUPABASE_URL`: must be exactly `https://vctyqqzedytovfsayqae.supabase.co` (Testing001). The workflow rejects every other project URL, including Production/Primary.
 - `SUPABASE_ANON_KEY`: public anon key used only as the Edge Function gateway `apikey` header.
 - `PAYMENT_EVIDENCE_CLEANUP_TOKEN`: random secret with at least 32 characters, matching the worker's server-side Edge Function secret.
 
