@@ -9,6 +9,8 @@ on:
       - "src/site-studio/SiteStudioPublicApp.jsx"
       - "tests/site-studio/site-asset-urls.test.js"
       - "tests/site-studio/deployment-env-guard.test.js"
+      - "tests/site-studio/public-asset-edge-contract.test.js"
+      - "supabase/functions/site-public-asset/index.ts"
       - ".github/workflows/site-asset-security-tests.yml"
 
 permissions:
@@ -31,4 +33,4 @@ jobs:
         with:
           node-version: 24
       - name: Run focused security regression tests
-        run: node --test tests/site-studio/site-asset-urls.test.js tests/site-studio/deployment-env-guard.test.js
+        run: node --test tests/site-studio/site-asset-urls.test.js tests/site-studio/deployment-env-guard.test.js tests/site-studio/public-asset-edge-contract.test.js
