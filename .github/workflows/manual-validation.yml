@@ -134,6 +134,11 @@ jobs:
         run: npx --yes supabase@3.4.0 stop --no-backup
         timeout-minutes: 5
 
+      - name: Type-check changed Production Edge Functions
+        id: edge_typecheck
+        run: npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/delete-account/index.ts supabase/functions/site-form-retention-cleanup/index.ts
+        timeout-minutes: 5
+
       - name: Run all declared runtime checks and production build
         id: build
         run: npm run build
@@ -154,6 +159,7 @@ jobs:
           STORAGE_API_OUTCOME: ${{ steps.storage_api.outcome }}
           CONCURRENCY_OUTCOME: ${{ steps.concurrency_test.outcome }}
           STOP_OUTCOME: ${{ steps.stop.outcome }}
+          EDGE_TYPECHECK_OUTCOME: ${{ steps.edge_typecheck.outcome }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
         run: |
           {
@@ -173,6 +179,7 @@ jobs:
             echo "| Actual Storage API and account-deletion recovery | ${STORAGE_API_OUTCOME:-not reached} |"
             echo "| Real multi-session PostgreSQL races | ${CONCURRENCY_OUTCOME:-not reached} |"
             echo "| Disposable stack shutdown | ${STOP_OUTCOME:-not reached} |"
+            echo "| Changed Production Edge Function type-check | ${EDGE_TYPECHECK_OUTCOME:-not reached} |"
             echo "| Runtime checks and production build | ${BUILD_OUTCOME:-not reached} |"
             echo
             echo "Only the disposable local Supabase stack is migrated or tested. The readiness fixture is local-only. This workflow contains no remote migration, Edge Function deployment, website deployment or production command."
