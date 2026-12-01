@@ -217,3 +217,29 @@ for (const platform of [
     assert.match(result.stderr, /VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY must be true/);
   });
 }
+
+
+test("deployment environment guard rejects the QA Test Mode payment lane in Production", () => {
+  const result = run({
+    VERCEL: "1",
+    VERCEL_ENV: "production",
+    VITE_SUPABASE_URL: "https://prodexample123.supabase.co",
+    VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL: "https://prodexample123.supabase.co",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_production_value",
+    VITE_SITE_TEST_PAYMENT_LANE_ENABLED: "true"
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /VITE_SITE_TEST_PAYMENT_LANE_ENABLED must be false/);
+});
+
+test("deployment environment guard accepts Production when the QA Test Mode payment lane is explicitly disabled", () => {
+  const result = run({
+    VERCEL: "1",
+    VERCEL_ENV: "production",
+    VITE_SUPABASE_URL: "https://prodexample123.supabase.co",
+    VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL: "https://prodexample123.supabase.co",
+    VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_production_value",
+    VITE_SITE_TEST_PAYMENT_LANE_ENABLED: "false"
+  });
+  assert.equal(result.status, 0, result.stderr);
+});
