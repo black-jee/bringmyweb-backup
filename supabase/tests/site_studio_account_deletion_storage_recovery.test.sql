@@ -15,6 +15,14 @@ begin
          updated_at = statement_timestamp()
    where singleton = true;
 
+  if not found then
+    raise exception 'account_deletion_fixture_schema_state_missing';
+  end if;
+
+  if not private.site_studio_schema_installation_ready() then
+    raise exception 'account_deletion_fixture_schema_readiness_not_effective';
+  end if;
+
   insert into auth.users (
     id, aud, role, email, encrypted_password, email_confirmed_at,
     raw_app_meta_data, raw_user_meta_data, created_at, updated_at
