@@ -30,18 +30,18 @@ Module 012 also provides the public-safe availability hint and ensures the publi
 | Frontend RPC / table | Current source evidence | Clean-baseline status |
 |---|---|---|
 | `get_public_site_availability(text)` | Historical migration `20261128190836_site_studio_public_entitlement_enforcement.sql`; clean baseline module 012 | Covered by module 012 |
-| `submit_site_enquiry(...)` | `20261111022156_site_studio_public_enquiry_submission.sql` | Missing RPC; base enquiries table exists |
-| `submit_site_form(text,jsonb)` | `20261124055917_site_studio_unified_forms_privacy.sql` | Missing RPC and privacy/submission tables |
-| `site_form_submissions` | Frontend reads it in `SiteStudioWorkspace.jsx`; unified forms migration defines it | Missing table |
-| `list_public_site_reviews(text,integer)` | `20261125125535_site_studio_public_customer_reviews.sql`, later wrapper hardening migrations | Missing RPC and review tables |
-| `submit_site_review(...)` | Same review migration | Missing RPC and review/rate-limit tables |
-| `list_my_support_tickets(integer)` | `20261125171000_site_customer_support.sql` | Missing RPC and support tables |
-| `create_my_support_ticket(...)` | Same support migration | Missing RPC and support tables |
-| `get_my_site_entitlement_notifications(integer)` | `20261126104738_site_studio_entitlement_lifecycle.sql` | Missing RPC and notification tables |
-| `mark_my_site_entitlement_notification_read(bigint)` | Same entitlement migration | Missing RPC and notification tables |
-| `get_my_site_billing_statuses()` | `20261124091631_site_studio_billing_owner_list_rpc.sql` | Missing RPC; billing table exists |
-| `get_my_site_publishing_entitlement(uuid)` | `20261128190550_site_studio_account_trial_claim.sql` | Missing RPC |
-| `get_my_site_test_payment_transactions(uuid)` | `20261128064423_site_studio_test_payment_ledger.sql` | Missing RPC and Test Mode ledger objects; classify as Test Mode-only before Production inclusion |
+| `submit_site_enquiry(...)` | Historical source; clean baseline module 013 | Covered by module 013; public entitlement trigger enforced |
+| `submit_site_form(text,jsonb)` | Historical source; clean baseline module 013 | Covered by module 013; privacy snapshots included |
+| `site_form_submissions` | Frontend reads it in `SiteStudioWorkspace.jsx`; clean baseline module 013 | Covered by module 013 with forced RLS and column-only inbox status updates |
+| `list_public_site_reviews(text,integer)` | Historical source; clean baseline module 014 | Covered by module 014; public entitlement gated; moderation still missing |
+| `submit_site_review(...)` | Historical source; clean baseline module 014 | Covered by module 014; approved-review moderation not included |
+| `list_my_support_tickets(integer)` | Historical source; clean baseline module 015 | Covered by module 015; feature switch defaults OFF; operator inbox not included |
+| `create_my_support_ticket(...)` | Historical source; clean baseline module 015 | Covered by module 015; feature switch defaults OFF; operator inbox not included |
+| `get_my_site_entitlement_notifications(integer)` | Historical source; clean baseline module 016 | Read RPC covered; no notification producer/scheduler included |
+| `mark_my_site_entitlement_notification_read(bigint)` | Historical source; clean baseline module 016 | Read RPC covered; owner-scoped and idempotent |
+| `get_my_site_billing_statuses()` | Historical source; clean baseline module 016 | Covered by module 016; owner-scoped read only |
+| `get_my_site_publishing_entitlement(uuid)` | `20261128190550_site_studio_account_trial_claim.sql` | Not included: trial-claim FK uses ON DELETE RESTRICT and conflicts with current account-deletion flow; product/data-retention decision required |
+| `get_my_site_test_payment_transactions(uuid)` | `20261128064423_site_studio_test_payment_ledger.sql` | Intentionally excluded from Production; frontend now skips the RPC unless the sandbox lane flag is enabled |
 
 The frontend also reads `site_projects`, `site_drafts`, `site_enquiries`, and `site_form_submissions` from `SiteStudioWorkspace.jsx`, and the authenticated profile from `SiteStudioApp.jsx`. The first three core tables and profile are represented in the candidate; `site_form_submissions` is not.
 
@@ -65,7 +65,7 @@ This is a proposed work plan, not SQL already authored or tested:
 - **013 — Unified forms and privacy:** privacy draft/version snapshots, form submissions, rate limits, public submit RPC, owner inbox access and retention/deletion behavior.
 - **014 — Customer reviews:** review and rate-limit tables, public list/submit wrappers, moderation boundary and abuse controls.
 - **015 — Customer support:** support tickets, event history, internal notes, rate limits/settings, owner/customer access and platform support administration.
-- **016 — Owner entitlement and billing reads:** owner-only billing/entitlement RPCs and notification tables/reads; omit Test Mode transaction history unless the Production product decision explicitly requires a read-only audit view.
+- **016 — Owner billing and notification reads:** owner-only billing status and notification feed reads. The notification producer/scheduler is not included; the feature flag stays off.
 - **017 — Production payment checkout:** only after the real provider checkout/webhook/reconciliation design is approved and separately tested. The current clean baseline's billing records module is deliberately not a checkout implementation.
 
 ## Evidence and limits
@@ -97,3 +97,23 @@ Validation:
 - [Site asset security contracts #46689279150](https://github.com/black-jee/bringmyweb-backup/actions/runs/46689279150) passed, including the public-app entitlement-route regression assertion.
 
 Remaining frontend API gaps listed in this audit are not implemented by module 012 and still block calling the clean baseline a complete Production application schema.
+
+
+## Current baseline status after modules 013–016 — 1 Dec 2026
+
+The clean Production candidate now contains 16 modules. The remaining gaps are explicit:
+
+- `get_my_site_publishing_entitlement(uuid)` is not included. Its trusted source depends on `private.site_account_trial_claims`, whose owner FK is `ON DELETE RESTRICT`. The current account-deletion completion path does not remove that claim. Adding the table as-is would block Auth user deletion for accounts that claimed a trial. Do not change the FK to CASCADE or silently delete the claim until the trial-after-account-deletion policy is approved.
+- The UI now calls that entitlement RPC only when `VITE_SITE_TRIAL_ACTIVATION_ENABLED=true`; otherwise it reports publishing as not released and leaves the draft private.
+- Test Mode payment history is deliberately excluded from Production. `SiteStudioWorkspace.jsx` now skips `get_my_site_test_payment_transactions` entirely unless `VITE_SITE_TEST_PAYMENT_LANE_ENABLED=true`. Test Mode checkout remains disabled unless that sandbox flag is explicitly set.
+- Public review submission/listing is implemented, but no platform-owner AAL2 moderation API is included. Reviews remain pending until a separate moderator contract is designed.
+- Customer support submission/listing is implemented behind a database switch defaulting to `false`. Platform-owner AAL2 inbox, internal-note and status-management APIs are not included.
+- Owner notification reads are implemented, but no producer, cron schedule or external delivery is included. The frontend notification flag must remain off until a trusted producer is reviewed.
+- Production Razorpay checkout, webhook finalization, reconciliation and refund/chargeback handling are not implemented by modules 001–016. Module 009 is records-only.
+
+Latest validation:
+- [Production baseline identity contracts #46691540569](https://github.com/black-jee/bringmyweb-backup/actions/runs/46691540569) passed the full 16-module PostgreSQL 17 replay and Auth identity contract.
+- [Site asset security contracts #46692056662](https://github.com/black-jee/bringmyweb-backup/actions/runs/46692056662) passed, including the Production Test Mode RPC gate and unpublished trial-status RPC gate.
+- [Payment-evidence contracts #46687738119](https://github.com/black-jee/bringmyweb-backup/actions/runs/46687738119) passed the payment-evidence and account-deletion PGlite regression.
+
+The baseline is materially broader but is still not the complete application schema or launch-ready payment system.

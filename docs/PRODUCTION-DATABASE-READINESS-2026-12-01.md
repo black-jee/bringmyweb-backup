@@ -263,3 +263,21 @@ Evidence on source commit `19eaa3c28baa1afda3fab7b68f1e01d698ed0791`:
 - [Site asset security contracts #46689279150](https://github.com/black-jee/bringmyweb-backup/actions/runs/46689279150) — success, including the frontend public-vs-Preview RPC contract.
 
 This closes the public document/asset entitlement mismatch, but does not close the other frontend API gaps. Unified forms/privacy, reviews, support tickets, entitlement notifications, owner billing/entitlement reads, and production payment integration still require separate reviewed modules and tests. The 12-module baseline is still not the complete application schema and has not been installed on Production.
+
+
+## 16-module baseline and remaining launch blockers — 1 Dec 2026
+
+The clean Production candidate now contains 16 reviewed SQL modules, with a passing disposable PostgreSQL 17 replay on commit `2b3bb1b0049dbad8dbc98b08b4564c9230cb181d` ([run #46691540569](https://github.com/black-jee/bringmyweb-backup/actions/runs/46691540569)). The latest Site Studio frontend security checks also passed on commit `9b5d1ad81da63ac854c05cfb6fe5927e621a2a8a` ([run #46692056662](https://github.com/black-jee/bringmyweb-backup/actions/runs/46692056662)).
+
+Newly covered application contracts include public site read/availability, enquiries, unified forms/privacy snapshots, customer reviews, customer support customer APIs, owner billing status reads and notification reads. The public document RPC now uses the canonical public entitlement predicate; the public app no longer routes through the Preview entitlement RPC. Test Mode history RPC calls are skipped unless the sandbox feature flag is explicitly enabled, and trial entitlement reads are skipped until trial activation is released.
+
+Important remaining blockers:
+1. **Trial claim vs account deletion:** the historical trial-claim table uses `ON DELETE RESTRICT` on the Auth user and project. The current account-deletion orchestrator does not remove or otherwise resolve the claim. Do not install that table until a deliberate data-retention/reclaim policy is decided and tested.
+2. **Review moderation:** public review submit/list exists, but no platform-owner AAL2 moderation workflow is included.
+3. **Support operator workflow:** customer ticket APIs exist behind a database feature switch default-off; the platform-owner AAL2 inbox and response workflow are absent.
+4. **Notification production:** owner read/mark-read APIs exist, but no service producer/cron job is included; notifications remain disabled.
+5. **Production payments:** no real Production Razorpay checkout/webhook/finalizer/reconciliation module is included. Test Mode ledger/checkout is not part of Production baseline.
+6. **Testing001 migration identity divergence:** 131 live rows vs 125 repo files; 55 exact version/name matches, 1 same-version name mismatch, 69 repo-only and 75 live-only version identities. No remote repair or push.
+7. **Full real-Supabase validation:** the full manual-only Supabase/Auth/Storage integration workflow has not been dispatched. Connected GitHub actions do not expose a workflow-dispatch operation; no substitute push was used.
+
+Production remains empty and unchanged. No Production SQL, Auth, Storage, Edge Function, secret, payment, deployment or release activation has occurred.
