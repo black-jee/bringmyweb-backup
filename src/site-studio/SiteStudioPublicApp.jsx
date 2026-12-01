@@ -11,6 +11,7 @@ const deploymentEnvironment = typeof __VERCEL_ENV__ === "string" ? __VERCEL_ENV_
 const deploymentAccess = getSiteStudioDeploymentAccess({
   deploymentEnvironment,
   supabaseUrl: SUPABASE_URL,
+  productionSupabaseUrl: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL,
   productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true"
 });
 
