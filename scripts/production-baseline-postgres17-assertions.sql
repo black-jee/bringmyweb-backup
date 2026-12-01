@@ -247,6 +247,53 @@ begin
     raise exception 'billing_table_acl_must_be_owner_read_only';
   end if;
 
+  if not has_table_privilege('authenticated', 'public.site_form_submissions', 'select')
+     or has_table_privilege('anon', 'public.site_form_submissions', 'select')
+     or not has_table_privilege('authenticated', 'public.site_form_submissions', 'update')
+     or has_table_privilege('anon', 'public.site_privacy_draft_configs', 'select')
+     or not has_table_privilege('authenticated', 'public.site_privacy_draft_configs', 'select')
+     or not has_table_privilege('anon', 'public.site_privacy_config_versions', 'select')
+     or has_table_privilege('anon', 'private.site_form_rate_limits', 'select')
+     or has_table_privilege('authenticated', 'private.site_form_rate_limits', 'select')
+     or has_table_privilege('service_role', 'private.site_form_rate_limits', 'select') then
+    raise exception 'unified_form_table_acl_contract_invalid';
+  end if;
+
+  if not has_function_privilege('anon', 'public.submit_site_form(text,jsonb)', 'execute')
+     or not has_function_privilege('authenticated', 'public.submit_site_form(text,jsonb)', 'execute')
+     or not has_function_privilege('anon', 'public.submit_site_enquiry(text,text,text,text,text)', 'execute')
+     or not has_function_privilege('authenticated', 'public.submit_site_enquiry(text,text,text,text,text)', 'execute') then
+    raise exception 'public_form_submission_rpc_acl_invalid';
+  end if;
+
+  if not exists (
+    select 1 from pg_trigger
+     where tgname = 'site_form_submissions_entitlement_gate'
+       and not tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger
+     where tgname = 'site_enquiries_entitlement_gate'
+       and not tgisinternal
+  ) then
+    raise exception 'public_submission_entitlement_triggers_missing';
+  end if;
+
+  if not exists (
+    select 1 from pg_class
+     where oid = 'public.site_form_submissions'::regclass
+       and relrowsecurity and relforcerowsecurity
+  ) or not exists (
+    select 1 from pg_class
+     where oid = 'public.site_privacy_config_versions'::regclass
+       and relrowsecurity and relforcerowsecurity
+  ) or not exists (
+    select 1 from pg_class
+     where oid = 'private.site_form_rate_limits'::regclass
+       and relrowsecurity and relforcerowsecurity
+  ) then
+    raise exception 'unified_form_tables_must_force_rls';
+  end if;
+
   if exists (
     select 1
       from pg_class as relation
