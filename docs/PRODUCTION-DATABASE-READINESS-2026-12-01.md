@@ -316,3 +316,24 @@ Module `018_entitlement_lifecycle_operations.sql` adds the entitlement monitor a
 [Production baseline identity contracts #46695618095](https://github.com/black-jee/bringmyweb-backup/actions/runs/46695618095) passed the complete 18-module PostgreSQL 17 replay, including the release-off no-op and release-on expiry assertions.
 
 Current candidate modules: `001`–`018`. The Production database is still not ready for installation because the trial-claim/account-deletion conflict, real Supabase integration, scheduler, Production payment lifecycle and Testing001 migration identity divergence remain unresolved. Production has not been modified.
+
+
+## 19-module Production baseline: account deletion lifecycle — 1 Dec 2026
+
+Module `019_account_deletion_operations.sql` now completes the clean Production account-deletion backend contract required by the existing `delete-account` Edge Function:
+
+- Creates the durable deletion barrier using the same per-user advisory-lock key as authenticated owner writes.
+- Persists owner-scoped private Site Studio asset paths before Auth deletion.
+- Returns the exact saved manifests for post-Auth recovery rather than rebuilding them from cascaded project rows.
+- Records a service-role-only Storage cleanup receipt bound to both manifest arrays.
+- Clears the barrier only after Auth absence and a matching receipt are verified.
+- Restricts all five RPCs to `service_role`, with SECURITY DEFINER and empty search_path.
+
+Production baseline validation:
+- [Production baseline identity contracts #46704149015](https://github.com/black-jee/bringmyweb-backup/actions/runs/46704149015) passed on commit `41bc3b55571a96ea9f3306a75a54e37131fc2a29`.
+- All 19 candidate modules replayed on PostgreSQL 17.
+- The new disposable contract test verified write blocking, persisted private asset manifests, rejection before a receipt, rejection after manifest tampering, successful receipt, post-Auth recovery and final barrier removal.
+- Auth profile provisioning and role-isolation contracts also passed.
+- This is disposable PostgreSQL evidence only. Production remains empty and unchanged.
+
+Remaining Production blockers are unchanged: trial activation remains disabled pending the trial-claim/deletion retention policy; real Production Razorpay checkout/webhook/refund/reconciliation is not included; no scheduled entitlement notification/expiry invoker exists; Testing001 migration identity divergence remains unreconciled; and the full disposable Supabase/Auth/Storage integration workflow still needs a final passing run on the latest branch head.
