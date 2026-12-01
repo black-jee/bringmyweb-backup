@@ -176,3 +176,19 @@ This closes the schema/RPC presence gap, not the full release gate. The separate
 The strengthened module 019 test now also proves the Auth-linked profile and owner project cascade away while the deletion job and its Storage manifest remain durable. Run [#46704579744](https://github.com/black-jee/bringmyweb-backup/actions/runs/46704579744) passed all 19 modules and the expanded account-deletion lifecycle test on commit `72fca66126b8333fd112b0922f6fa7bb10d61997`.
 
 The separate HTTP Storage API test harness now verifies the target objects are actually absent from `storage.objects` before it records the receipt. This last harness enhancement still requires the full manual Supabase workflow; it has not yet been claimed as passed.
+
+
+## Module 020 closes public PII submission release gaps — 1 Dec 2026
+
+The 20-module candidate now gates public enquiries, customer reviews and unified forms at the database boundary. This was necessary because hiding a UI control alone would not prevent direct calls to the granted public RPCs.
+
+- Enquiries remain off: the current enquiry row has no privacy snapshot or expiry contract.
+- Reviews remain off: review author details lack a complete retention/deletion contract.
+- Forms remain off until a trusted scheduled retention cleanup invoker is installed and monitored.
+- Only `submitted_at` is accepted as a form retention anchor. Unsupported `closed_at` and `last_interaction_at` values are rejected rather than left pending indefinitely.
+- The bounded service-role-only purge RPC deletes only expired, non-pending form submissions and logs counts/cutoff without PII.
+- The public frontend callbacks are also withheld by default via `VITE_SITE_PUBLIC_ENQUIRIES_ENABLED` and `VITE_SITE_PUBLIC_FORMS_ENABLED`.
+
+Run [#46707755064](https://github.com/black-jee/bringmyweb-backup/actions/runs/46707755064) passed all 20 modules and the new privacy-release/retention contract on commit `347dc1e054aaf91d0e745f2252223c68f0bafff2`. Focused frontend security checks passed in [#46706657853](https://github.com/black-jee/bringmyweb-backup/actions/runs/46706657853).
+
+This is a safe release gate, not a claim that these submission features are ready to turn on. Enquiries/reviews still need privacy snapshots and retention; forms still need a scheduled cleanup invoker.
