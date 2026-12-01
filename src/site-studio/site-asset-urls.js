@@ -1,5 +1,12 @@
 import { collectSiteAssetIds } from "./site-asset-identifiers.js";
 
+export function assertPrivateSiteAssetDelivery(options = {}) {
+  const environment = options.deploymentEnvironment || "development";
+  if (["preview", "production"].includes(environment) && options.privateAssetDelivery !== true) {
+    throw new Error("Private website asset delivery is required in hosted Preview and Production.");
+  }
+}
+
 function publicUrls(client, projectId, assetIds, bucketName = "site-studio-assets") {
   const storage = client.storage.from(bucketName);
   return Object.fromEntries(assetIds.map((assetId) => [
@@ -20,7 +27,7 @@ async function signedUrls(client, projectId, assetIds, bucketName, expiresInSeco
   return result;
 }
 
-export async function resolveOwnerSiteAssetUrls(client, document, projectId, options = {}) {
+export async function resolveOwnerSiteAssetUrls(client, document, projectId, options = {}) {\n  assertPrivateSiteAssetDelivery(options);
   if (!projectId) return {};
   const assetIds = collectSiteAssetIds(document);
   if (!assetIds.length) return {};
@@ -41,7 +48,7 @@ export async function resolveOwnerSiteAssetUrls(client, document, projectId, opt
   return result;
 }
 
-export async function resolvePublicSiteAssetUrls(client, document, projectId, options = {}) {
+export async function resolvePublicSiteAssetUrls(client, document, projectId, options = {}) {\n  assertPrivateSiteAssetDelivery(options);
   if (!projectId) return {};
   const assetIds = collectSiteAssetIds(document);
   if (!assetIds.length) return {};
