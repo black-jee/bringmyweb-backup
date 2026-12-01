@@ -316,6 +316,56 @@ begin
     raise exception 'billing_table_acl_must_be_owner_read_only';
   end if;
 
+  if (select enabled from private.site_customer_support_settings where singleton) is distinct from false then
+    raise exception 'customer_support_feature_must_default_off';
+  end if;
+
+  if has_table_privilege('anon', 'private.site_customer_support_tickets', 'select')
+     or has_table_privilege('authenticated', 'private.site_customer_support_tickets', 'select')
+     or has_table_privilege('service_role', 'private.site_customer_support_tickets', 'select')
+     or has_table_privilege('anon', 'private.site_customer_support_internal_notes', 'select')
+     or has_table_privilege('authenticated', 'private.site_customer_support_internal_notes', 'select')
+     or has_table_privilege('service_role', 'private.site_customer_support_internal_notes', 'select')
+     or has_table_privilege('anon', 'private.site_customer_support_settings', 'select')
+     or has_table_privilege('authenticated', 'private.site_customer_support_settings', 'select')
+     or has_table_privilege('service_role', 'private.site_customer_support_settings', 'select') then
+    raise exception 'private_customer_support_tables_must_have_no_direct_role_grants';
+  end if;
+
+  if not has_function_privilege('authenticated', 'public.create_my_support_ticket(uuid,text,text,text)', 'execute')
+     or has_function_privilege('anon', 'public.create_my_support_ticket(uuid,text,text,text)', 'execute')
+     or not has_function_privilege('authenticated', 'public.list_my_support_tickets(integer)', 'execute')
+     or has_function_privilege('anon', 'public.list_my_support_tickets(integer)', 'execute') then
+    raise exception 'customer_support_rpc_acl_invalid';
+  end if;
+
+  if exists (
+    select 1 from pg_class
+     where oid in (
+       'private.site_customer_support_tickets'::regclass,
+       'private.site_customer_support_ticket_events'::regclass,
+       'private.site_customer_support_internal_notes'::regclass,
+       'private.site_customer_support_rate_limits'::regclass,
+       'private.site_customer_support_settings'::regclass
+     )
+       and (not relrowsecurity or not relforcerowsecurity)
+  ) then
+    raise exception 'all_private_customer_support_tables_must_force_rls';
+  end if;
+
+  perform set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+  begin
+    perform public.create_my_support_ticket(
+      null, 'other', 'Replay support fixture', 'This should remain disabled.'
+    );
+    raise exception 'customer_support_must_remain_disabled_by_default';
+  exception when sqlstate '55000' then
+    if sqlerrm <> 'support_feature_disabled' then
+      raise;
+    end if;
+  end;
+  perform set_config('request.jwt.claim.sub', '', true);
+
   if not has_table_privilege('authenticated', 'public.site_form_submissions', 'select')
      or has_table_privilege('anon', 'public.site_form_submissions', 'select')
      or not has_column_privilege('authenticated', 'public.site_form_submissions', 'status', 'update')
