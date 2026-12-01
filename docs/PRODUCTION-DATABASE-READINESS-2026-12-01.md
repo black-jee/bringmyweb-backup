@@ -19,7 +19,7 @@ This is a read-only readiness snapshot. Project metadata, migration history, tab
 | Supabase project | Exists and is `ACTIVE_HEALTHY` |
 | Region | Mumbai (`ap-south-1`) |
 | PostgreSQL | 17.12 |
-| Supabase migration history | 0 entries |
+| Supabase migration ledger | Relation not present; no migrations installed |
 | Application tables in `public` / `private` | 0 observed |
 | Storage buckets | 0 |
 | Auth users | 0 |
