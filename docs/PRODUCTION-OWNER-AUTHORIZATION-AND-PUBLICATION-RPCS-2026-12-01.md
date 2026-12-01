@@ -10,6 +10,7 @@ Status: forward-only Production baseline candidate. Not a Supabase migration; no
 4. `004_active_package_releases.sql`
 5. `005_owner_access_and_publication_rpcs.sql`
 6. `006_immutable_versions_and_unpublish.sql`
+7. `007_private_site_asset_storage.sql`
 
 ## Direct table access
 
@@ -68,7 +69,7 @@ Latest verified workflow on commit `6f000d520b7fa7ee2ceb2f593529cf1321cc99c9`:
 
 1. Verify immutable-version cascade behavior and design a narrowly controlled operator repair mechanism.
 2. Build public enquiry submission with abuse and privacy controls.
-3. Build private Storage bucket/policy module and test migration creator roles/default ACLs.
+3. Verify private Storage module in a real local Supabase Storage stack and test migration creator roles/default ACLs.
 4. Build billing, one-time publishing payment and webhook evidence modules; keep checkout disabled.
 5. Implement deletion orchestration and recovery receipts against the durable deletion barrier.
 6. Run a complete clean PostgreSQL 17 replay, catalog audit, Supabase Auth/Storage compatibility checks and end-to-end app contract tests.
