@@ -103,6 +103,18 @@ Deno.serve(async (req: Request) => {
       console.error("payment_evidence_storage_delete_failed");
       return reply(origin, 503, { error: "The screenshot could not be deleted from private storage. Your records have been kept." });
     }
+    const { data: lifecycleUpdated, error: lifecycleError } = await admin.rpc(
+      "mark_payment_evidence_upload_manually_deleted",
+      { p_owner_user_id: user.id, p_object_path: evidence.private_object_path },
+    );
+    if (lifecycleError || lifecycleUpdated !== true) {
+      // Keep the relational evidence row if the lifecycle ledger could not be
+      // reconciled. Account deletion may own the manifest, or this request may
+      // need a safe retry; never silently discard the durable cleanup record.
+      console.error("payment_evidence_lifecycle_delete_transition_failed");
+      return reply(origin, 503, { error: "The screenshot was removed, but its cleanup record could not be updated. Please retry or contact support." });
+    }
+
     const { error: deleteError } = await admin.from("payment_evidence")
       .delete().eq("id", evidence.id).eq("organizer_id", evidence.organizer_id);
     if (deleteError) {
