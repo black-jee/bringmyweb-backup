@@ -190,7 +190,7 @@ do $verify$
 begin
   if not exists (
     select 1 from private.site_public_submission_release_settings
-     where singleton = true and enquiries_enabled = false and forms_enabled = false
+     where singleton = true and enquiries_enabled = false and forms_enabled = false and reviews_enabled = false
   ) then
     raise exception 'public_submission_release_defaults_not_fail_closed';
   end if;
