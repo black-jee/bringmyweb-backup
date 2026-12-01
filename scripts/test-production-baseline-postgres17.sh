@@ -56,8 +56,7 @@ service_result=$($PSQL -qAt -c "set role service_role" -c "select public.site_pr
 
 
 echo "==> Stress-testing atomic request-budget reservations with 12 concurrent sessions"
-tmpdir="/tmp/production-baseline-pg17-$"
-mkdir -p "$tmpdir"
+tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/production-baseline-pg17.XXXXXX")
 trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
 
 i=1
