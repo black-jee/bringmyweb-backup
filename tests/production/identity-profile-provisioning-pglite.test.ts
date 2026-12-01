@@ -78,6 +78,11 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     );
     await db.exec(privateStorage);
 
+    const assetBudgets = await Deno.readTextFile(
+      new URL("../../supabase/production-baseline/008_public_asset_proxy_budgets.sql", import.meta.url),
+    );
+    await db.exec(assetBudgets);
+
     const firstUser = "11111111-1111-4111-8111-111111111111";
     const secondUser = "22222222-2222-4222-8222-222222222222";
     const longNameUser = "33333333-3333-4333-8333-333333333333";
@@ -226,6 +231,76 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       "select name from storage.objects where bucket_id='site-studio-assets-private'",
     );
     assert.deepEqual(afterDeniedMutations.rows, [{ name: ownAssetPath }]);
+    const budgetAcl = await db.query(`
+      select
+        has_table_privilege('anon','private.site_public_asset_budget_windows','select') as anon_read,
+        has_table_privilege('authenticated','private.site_public_asset_budget_windows','select') as member_read,
+        has_table_privilege('service_role','private.site_public_asset_budget_windows','select') as service_read,
+        has_function_privilege('anon','public.reserve_site_public_asset_request_budget(uuid,integer,integer)','execute') as anon_execute,
+        has_function_privilege('authenticated','public.reserve_site_public_asset_request_budget(uuid,integer,integer)','execute') as member_execute,
+        has_function_privilege('service_role','public.reserve_site_public_asset_request_budget(uuid,integer,integer)','execute') as service_execute
+    `);
+    assert.deepEqual(budgetAcl.rows[0], {
+      anon_read: false,
+      member_read: false,
+      service_read: false,
+      anon_execute: false,
+      member_execute: false,
+      service_execute: true,
+    });
+
+    await db.exec("set role service_role");
+    const budgetProjectA = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const budgetProjectB = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const budgetProjectC = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const firstRequest = await db.query(
+      "select public.reserve_site_public_asset_request_budget($1::uuid,1,2) as reserved",
+      [budgetProjectA],
+    );
+    assert.equal(firstRequest.rows[0].reserved, true);
+    const projectLimited = await db.query(
+      "select public.reserve_site_public_asset_request_budget($1::uuid,1,2) as reserved",
+      [budgetProjectA],
+    );
+    assert.equal(projectLimited.rows[0].reserved, false);
+    const secondProjectRequest = await db.query(
+      "select public.reserve_site_public_asset_request_budget($1::uuid,1,2) as reserved",
+      [budgetProjectB],
+    );
+    assert.equal(secondProjectRequest.rows[0].reserved, true);
+    const globalLimited = await db.query(
+      "select public.reserve_site_public_asset_request_budget($1::uuid,1,2) as reserved",
+      [budgetProjectC],
+    );
+    assert.equal(globalLimited.rows[0].reserved, false);
+
+    const firstBytes = await db.query(
+      "select public.reserve_site_public_asset_bytes($1::uuid,60,100,100) as reserved",
+      [budgetProjectA],
+    );
+    assert.equal(firstBytes.rows[0].reserved, true);
+    const byteLimited = await db.query(
+      "select public.reserve_site_public_asset_bytes($1::uuid,50,100,100) as reserved",
+      [budgetProjectA],
+    );
+    assert.equal(byteLimited.rows[0].reserved, false);
+    await assert.rejects(
+      db.query("select public.reserve_site_public_asset_bytes($1::uuid,5242881,10000000,10000000)", [budgetProjectA]),
+      /invalid_site_public_asset_byte_parameters/i,
+    );
+    await db.exec("reset role");
+
+    await db.exec("set role authenticated");
+    await assert.rejects(
+      db.query("select * from private.site_public_asset_budget_windows"),
+      /permission denied/i,
+    );
+    await assert.rejects(
+      db.query("select public.reserve_site_public_asset_request_budget($1::uuid,1,1)", [budgetProjectA]),
+      /permission denied/i,
+    );
+    await db.exec("reset role");
+
     const loadedDraft = await db.query(
       "select * from public.load_site_draft($1::uuid)",
       [created.rows[0].site_draft_id],
