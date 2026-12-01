@@ -12,6 +12,8 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       create table auth.users (
         id uuid primary key,
         email text,
+        banned_until timestamptz,
+        raw_app_meta_data jsonb not null default '{}'::jsonb,
         raw_user_meta_data jsonb not null default '{}'::jsonb
       );
       create function auth.uid()
@@ -25,9 +27,16 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     );
     await db.exec(baseline);
 
+    const accountState = await Deno.readTextFile(
+      new URL("../../supabase/production-baseline/002_account_state.sql", import.meta.url),
+    );
+    await db.exec(accountState);
+
     const firstUser = "11111111-1111-4111-8111-111111111111";
     const secondUser = "22222222-2222-4222-8222-222222222222";
     const longNameUser = "33333333-3333-4333-8333-333333333333";
+    const suspendedUser = "44444444-4444-4444-8444-444444444444";
+    const bannedUser = "55555555-5555-4555-8555-555555555555";
 
     await db.query(
       "insert into auth.users(id,email,raw_user_meta_data) values ($1::uuid,$2,$3::jsonb)",
@@ -45,6 +54,14 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     await db.query(
       "insert into auth.users(id,email,raw_user_meta_data) values ($1::uuid,$2,$3::jsonb)",
       [longNameUser, "long@example.com", JSON.stringify({ display_name: "X".repeat(120) })],
+    );
+    await db.query(
+      "insert into auth.users(id,email,raw_app_meta_data) values ($1::uuid,$2,$3::jsonb)",
+      [suspendedUser, "suspended@example.com", JSON.stringify({ account_suspended: true })],
+    );
+    await db.query(
+      "insert into auth.users(id,email,banned_until) values ($1::uuid,$2,now() + interval '1 day')",
+      [bannedUser, "banned@example.com"],
     );
 
     const profiles = await db.query(
@@ -79,6 +96,45 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     const ownProfile = await db.query("select id::text,display_name from public.profiles order by id");
     assert.deepEqual(ownProfile.rows, [{ id: firstUser, display_name: "Alice" }]);
     await db.exec("reset role");
+
+    const active = await db.query(`
+      select private.is_active_account() as active,
+             private.is_active_account_for_write() as writable
+    `);
+    assert.deepEqual(active.rows[0], { active: true, writable: true });
+
+    await db.query(
+      "insert into private.account_deletion_jobs(user_id,object_paths,site_asset_paths) values ($1::uuid,$2::text[],$3::text[])",
+      [firstUser, ["payment-evidence/a.pdf"], ["private/site/image.png"]],
+    );
+    const blocked = await db.query(
+      "select private.is_active_account() as active, private.is_active_account_for_write() as writable",
+    );
+    assert.deepEqual(blocked.rows[0], { active: false, writable: false });
+    await db.exec("reset role");
+
+    const stateRows = await db.query(`
+      select id::text, private.is_active_account() as active
+      from auth.users
+      where id = $1::uuid
+    `, [suspendedUser]);
+    assert.deepEqual(stateRows.rows[0], { id: suspendedUser, active: false });
+    const bannedRows = await db.query(`
+      select (banned_until is not null and banned_until > now()) as currently_banned
+      from auth.users where id = $1::uuid
+    `, [bannedUser]);
+    assert.deepEqual(bannedRows.rows[0], { currently_banned: true });
+
+    await db.query("delete from auth.users where id = $1::uuid", [firstUser]);
+    const durable = await db.query(
+      "select user_id::text,object_paths,site_asset_paths from private.account_deletion_jobs where user_id=$1::uuid",
+      [firstUser],
+    );
+    assert.deepEqual(durable.rows[0], {
+      user_id: firstUser,
+      object_paths: ["payment-evidence/a.pdf"],
+      site_asset_paths: ["private/site/image.png"],
+    });
 
     const rls = await db.query(
       "select relrowsecurity,relforcerowsecurity from pg_class where oid='public.profiles'::regclass",
