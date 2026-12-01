@@ -120,3 +120,18 @@ The PR sync triggered three focused GitHub Actions workflows on commit `262d96c9
 - Verify actual Supabase Storage metadata/permissions and the service-role-only Edge Function path on an isolated local Supabase stack.
 - Decide and test legacy-customer grandfathering before enabling `public_enforcement_enabled`.
 - Keep all live Production settings and schema untouched until the complete replay and release review pass.
+
+
+## Validation outcome after the first failing run — 1 Dec 2026
+
+The first run of the expanded Production PGlite contract failed because the new `paused` billing-state test supplied a SQL `$1` placeholder without binding the project UUID. This was a test-fixture defect, not a database-function failure. The missing parameter was added in commit `95bcc4491d165f37d042447fc4a00d195a020d9d`.
+
+The three focused workflows then completed successfully on that exact PR head:
+
+- [Production baseline identity contracts #65](https://github.com/black-jee/bringmyweb-backup/actions/runs/46679773492) — success. The expanded PGlite test loads modules 001–011 and exercises the entitlement state cases.
+- [Site asset security contracts #82](https://github.com/black-jee/bringmyweb-backup/actions/runs/46679772973) — success.
+- [Payment-evidence contracts #93](https://github.com/black-jee/bringmyweb-backup/actions/runs/46679773010) — success.
+
+The earlier Production baseline failures on commits `262d96c` and `9ec1e82` are retained as historical failed runs; they are superseded for this source state by the successful run above. This is focused PGlite and source/security workflow evidence only. It does not replace a disposable PostgreSQL 17/Supabase replay, actual Storage API integration test, two-session concurrency tests, or live catalog review.
+
+The Edge Function source now calls `site_project_has_public_entitlement` and has no legacy public-bucket fallback. Production remains unchanged, and all release switches remain off. No Edge Function deployment, database migration, payment, hosting deployment or merge occurred.
