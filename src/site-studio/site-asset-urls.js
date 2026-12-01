@@ -27,7 +27,8 @@ async function signedUrls(client, projectId, assetIds, bucketName, expiresInSeco
   return result;
 }
 
-export async function resolveOwnerSiteAssetUrls(client, document, projectId, options = {}) {\n  assertPrivateSiteAssetDelivery(options);
+export async function resolveOwnerSiteAssetUrls(client, document, projectId, options = {}) {
+  assertPrivateSiteAssetDelivery(options);
   if (!projectId) return {};
   const assetIds = collectSiteAssetIds(document);
   if (!assetIds.length) return {};
@@ -48,7 +49,8 @@ export async function resolveOwnerSiteAssetUrls(client, document, projectId, opt
   return result;
 }
 
-export async function resolvePublicSiteAssetUrls(client, document, projectId, options = {}) {\n  assertPrivateSiteAssetDelivery(options);
+export async function resolvePublicSiteAssetUrls(client, document, projectId, options = {}) {
+  assertPrivateSiteAssetDelivery(options);
   if (!projectId) return {};
   const assetIds = collectSiteAssetIds(document);
   if (!assetIds.length) return {};
