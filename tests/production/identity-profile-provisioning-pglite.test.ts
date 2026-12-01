@@ -347,6 +347,7 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       /permission denied/i,
     );
     await db.exec("reset role");
+    await db.exec(`select set_config('request.jwt.claim.sub','${longNameUser}',false)`);
 
     await assert.rejects(
       db.query(`insert into public.site_billing_accounts
