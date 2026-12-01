@@ -3,22 +3,26 @@ import assert from "node:assert/strict";
 import { getSiteStudioDeploymentAccess } from "../../src/site-studio/deployment-environment.js";
 
 const testingUrl = "https://vctyqqzedytovfsayqae.supabase.co";
+const productionUrl = "https://prodexample123.supabase.co";
 const legacyBackupUrl = "https://zkzgkovwktljfuuuhivk.supabase.co";
 
-test("Vercel Production uses Testing001 only and remains gated until all approved migrations are verified", () => {
-  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: testingUrl }), { allowed: false, status: "production-schema-pending" });
-  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: testingUrl, productionSchemaReady: true }), { allowed: true, status: "production" });
-  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: legacyBackupUrl, productionSchemaReady: true }), { allowed: false, status: "production-target-mismatch" });
-});
-
-test("Vercel Preview uses the same approved Testing001 project as Production", () => {
+test("Preview remains pinned to Testing001", () => {
   assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "preview", supabaseUrl: testingUrl }), { allowed: true, status: "preview" });
+  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "preview", supabaseUrl: productionUrl }), { allowed: false, status: "preview-target-mismatch" });
   assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "preview", supabaseUrl: legacyBackupUrl }), { allowed: false, status: "preview-target-mismatch" });
 });
 
-test("local development is allowed on Testing001 only and rejects the preserved legacy backup", () => {
+test("Production requires a distinct explicit project and remains gated until schema approval", () => {
+  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: testingUrl, productionSupabaseUrl: testingUrl, productionSchemaReady: true }), { allowed: false, status: "production-target-mismatch" });
+  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: productionUrl, productionSupabaseUrl: productionUrl }), { allowed: false, status: "production-schema-pending" });
+  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: productionUrl, productionSupabaseUrl: productionUrl, productionSchemaReady: true }), { allowed: true, status: "production" });
+  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: testingUrl, productionSupabaseUrl: productionUrl, productionSchemaReady: true }), { allowed: false, status: "production-target-mismatch" });
+  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: productionUrl, productionSchemaReady: true }), { allowed: false, status: "production-target-mismatch" });
+});
+
+test("local development is allowed on Testing001 only", () => {
   assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "development", supabaseUrl: testingUrl }), { allowed: true, status: "development" });
-  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "development", supabaseUrl: legacyBackupUrl }), { allowed: false, status: "unsupported-environment" });
+  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "development", supabaseUrl: productionUrl }), { allowed: false, status: "unsupported-environment" });
 });
 
 test("unknown deployment environments fail closed", () => {
@@ -47,7 +51,7 @@ test("project matching rejects lookalike hosts, URL paths, query strings, creden
       { allowed: false, status: "preview-target-mismatch" }
     );
     assert.deepEqual(
-      getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl, productionSchemaReady: true }),
+      getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl, productionSupabaseUrl: productionUrl, productionSchemaReady: true }),
       { allowed: false, status: "production-target-mismatch" }
     );
   }
