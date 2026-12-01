@@ -14,21 +14,17 @@ select n.nspname as schema_name,
        count(*) filter (where c.relkind in ('r','p')) as tables,
        count(*) filter (where c.relkind in ('v','m')) as views,
        count(*) filter (where c.relkind = 'S') as sequences,
-       count(*) filter (where c.relkind in ('f','p')) as routines_or_partitions
+       count(*) filter (where c.relkind = 'p') as partitioned_tables,
+       (select count(*) from pg_proc p where p.pronamespace = n.oid) as routines
 from pg_namespace n
 left join pg_class c on c.relnamespace = n.oid
 where n.nspname in ('public','private')
 group by n.nspname
 order by n.nspname;
 
--- 3. Migration ledger presence and count without assuming the ledger exists.
+-- 3. Migration ledger presence and exact count (Supabase project baseline).
 select to_regclass('supabase_migrations.schema_migrations') as migration_ledger_relation;
-select count(*) as migration_count
-from pg_catalog.pg_class c
-join pg_catalog.pg_namespace n on n.oid = c.relnamespace
-where n.nspname = 'supabase_migrations'
-  and c.relname = 'schema_migrations'
-  and c.relkind in ('r','p');
+select count(*) as migration_count from supabase_migrations.schema_migrations;
 
 -- 4. RLS posture of every application table.
 select n.nspname as schema_name,
