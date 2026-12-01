@@ -47,4 +47,49 @@ service_result=$($PSQL -qAt -c "set role service_role" -c "select public.site_pr
   exit 1
 }
 
-echo "PASS: all 11 clean-baseline modules replayed on PostgreSQL 17"
+
+echo "==> Stress-testing atomic request-budget reservations with 12 concurrent sessions"
+tmpdir="/tmp/production-baseline-pg17-$"
+mkdir -p "$tmpdir"
+trap 'rm -rf "$tmpdir"' EXIT HUP INT TERM
+
+i=1
+while [ "$i" -le 12 ]; do
+  (
+    psql -X -qAt -v ON_ERROR_STOP=1 \
+      -c "set role service_role" \
+      -c "select public.reserve_site_public_asset_request_budget('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',5,5);"
+  ) > "$tmpdir/request.$i" 2> "$tmpdir/request.$i.err" &
+  i=$((i + 1))
+done
+wait
+
+request_granted=$(grep -h -x 't' "$tmpdir"/request.* | wc -l | tr -d ' ')
+request_results=$(grep -h -E '^(t|f) "$tmpdir"/request.* | wc -l | tr -d ' ')
+[ "$request_granted" = "5" ] && [ "$request_results" = "12" ] || {
+  echo "ERROR: expected exactly 5 of 12 concurrent request reservations; granted=$request_granted results=$request_results" >&2
+  cat "$tmpdir"/request.*.err >&2
+  exit 1
+}
+
+echo "==> Stress-testing atomic byte-budget reservations with 8 concurrent sessions"
+i=1
+while [ "$i" -le 8 ]; do
+  (
+    psql -X -qAt -v ON_ERROR_STOP=1 \
+      -c "set role service_role" \
+      -c "select public.reserve_site_public_asset_bytes('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1048576,3145728,3145728);"
+  ) > "$tmpdir/bytes.$i" 2> "$tmpdir/bytes.$i.err" &
+  i=$((i + 1))
+done
+wait
+
+bytes_granted=$(grep -h -x 't' "$tmpdir"/bytes.* | wc -l | tr -d ' ')
+bytes_results=$(grep -h -E '^(t|f) "$tmpdir"/bytes.* | wc -l | tr -d ' ')
+[ "$bytes_granted" = "3" ] && [ "$bytes_results" = "8" ] || {
+  echo "ERROR: expected exactly 3 of 8 concurrent 1 MiB byte reservations; granted=$bytes_granted results=$bytes_results" >&2
+  cat "$tmpdir"/bytes.*.err >&2
+  exit 1
+}
+
+echo "PASS: all 11 modules replayed; PostgreSQL 17 catalog, ACL, entitlement and concurrent budget contracts passed"
