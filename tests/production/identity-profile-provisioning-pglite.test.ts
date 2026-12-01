@@ -151,6 +151,8 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     const projectId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const draftId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
     const versionId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const otherProjectId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    const otherVersionId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
     await db.query(
       "insert into public.site_projects(id,owner_user_id,name,slug) values ($1::uuid,$2::uuid,'Alice site','alice-site-1234abcd')",
       [projectId, secondUser],
@@ -171,18 +173,26 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       "insert into public.site_enquiries(project_id,version_id,owner_user_id,sender_name,sender_email,message) values ($1::uuid,$2::uuid,$3::uuid,'Visitor','visitor@example.com','Hello')",
       [projectId, versionId, secondUser],
     );
+    await db.query(
+      "insert into public.site_projects(id,owner_user_id,name,slug) values ($1::uuid,$2::uuid,'Second site','second-site-1234abcd')",
+      [otherProjectId, secondUser],
+    );
+    await db.query(
+      "insert into public.site_versions(id,project_id,owner_user_id,version_number,package_id,package_version,schema_version,document) values ($1::uuid,$2::uuid,$3::uuid,1,$4,'1.0.0',1,'{}'::jsonb)",
+      [otherVersionId, otherProjectId, secondUser, packageId],
+    );
 
     await assert.rejects(
       db.query(
         "insert into public.site_drafts(project_id,owner_user_id,package_id,package_version,schema_version,document) values ($1::uuid,$2::uuid,$3,'1.0.0',1,'{}'::jsonb)",
-        [projectId, firstUser, packageId],
+        [otherProjectId, firstUser, packageId],
       ),
       /foreign key/i,
     );
     await assert.rejects(
       db.query(
         "insert into public.site_publications(project_id,version_id,owner_user_id) values ($1::uuid,$2::uuid,$3::uuid)",
-        [projectId, versionId, firstUser],
+        [otherProjectId, otherVersionId, firstUser],
       ),
       /foreign key/i,
     );
