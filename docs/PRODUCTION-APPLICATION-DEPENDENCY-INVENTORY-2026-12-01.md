@@ -130,7 +130,7 @@ The existing `private.is_platform_owner_aal2()` delegates to `private.is_platfor
 
 The current owner setup Edge Function is preview-origin-specific and contains fixed identity details. It is not a safe reusable Production bootstrap. Production owner assignment must be done by a separately authorized one-time operation, not self-service signup or editable user metadata.
 
-## 7. Acceptance work before creating the first executable baseline
+## 8. Acceptance work before creating the first executable baseline
 
 - Resolve every listed frontend RPC/table/function to one canonical SQL definition and exact migration provenance.
 - Inventory all RLS policies and explicit grants for those objects.
