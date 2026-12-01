@@ -88,6 +88,78 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     );
     await db.exec(billingRecords);
 
+    const assetReleaseSettings = await Deno.readTextFile(
+      new URL("../../supabase/production-baseline/010_private_asset_release_settings.sql", import.meta.url),
+    );
+    await db.exec(assetReleaseSettings);
+
+    const releaseDefaults = await db.query(`
+      select public_enforcement_enabled, private_asset_delivery_enabled, preview_publishing_enabled
+      from private.site_asset_release_settings where singleton = true
+    `);
+    assert.deepEqual(releaseDefaults.rows[0], {
+      public_enforcement_enabled: false,
+      private_asset_delivery_enabled: false,
+      preview_publishing_enabled: false,
+    });
+    assert.deepEqual(
+      (await db.query("select public.site_public_asset_delivery_is_enabled() as enabled")).rows[0],
+      { enabled: false },
+    );
+    assert.deepEqual(
+      (await db.query("select private.site_preview_publishing_release_ready() as ready")).rows[0],
+      { ready: false },
+    );
+    const assetReleaseAcl = await db.query(`
+      select
+        has_table_privilege('anon','private.site_asset_release_settings','select') as anon_read,
+        has_table_privilege('authenticated','private.site_asset_release_settings','select') as member_read,
+        has_table_privilege('service_role','private.site_asset_release_settings','select') as service_read,
+        has_function_privilege('anon','public.site_public_asset_delivery_is_enabled()','execute') as anon_execute,
+        has_function_privilege('authenticated','public.site_public_asset_delivery_is_enabled()','execute') as member_execute,
+        has_function_privilege('service_role','public.site_public_asset_delivery_is_enabled()','execute') as service_execute
+    `);
+    assert.deepEqual(assetReleaseAcl.rows[0], {
+      anon_read: false,
+      member_read: false,
+      service_read: false,
+      anon_execute: false,
+      member_execute: false,
+      service_execute: true,
+    });
+    await db.query(`
+      update private.site_asset_release_settings
+         set private_asset_delivery_enabled = true,
+             preview_publishing_enabled = true
+       where singleton = true
+    `);
+    assert.deepEqual(
+      (await db.query("select public.site_public_asset_delivery_is_enabled() as enabled")).rows[0],
+      { enabled: true },
+    );
+    assert.deepEqual(
+      (await db.query("select private.site_preview_publishing_release_ready() as ready")).rows[0],
+      { ready: true },
+    );
+    await db.query(`
+      update storage.buckets set public = true
+       where id = 'site-studio-assets-private'
+    `);
+    assert.deepEqual(
+      (await db.query("select public.site_public_asset_delivery_is_enabled() as enabled")).rows[0],
+      { enabled: false },
+    );
+    await db.query(`
+      update storage.buckets
+         set public = false, file_size_limit = 3145728,
+             allowed_mime_types = array['image/jpeg','image/png','image/webp','image/avif']::text[]
+       where id = 'site-studio-assets-private'
+    `);
+    assert.deepEqual(
+      (await db.query("select public.site_public_asset_delivery_is_enabled() as enabled")).rows[0],
+      { enabled: true },
+    );
+
     const firstUser = "11111111-1111-4111-8111-111111111111";
     const secondUser = "22222222-2222-4222-8222-222222222222";
     const longNameUser = "33333333-3333-4333-8333-333333333333";
