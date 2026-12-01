@@ -18,6 +18,8 @@ test("owner dashboard keeps disabled Production support APIs dormant", async () 
   assert.match(app, /if \(!CUSTOMER_SUPPORT_ENABLED\) \{/);
   assert.match(app, /if \(CUSTOMER_SUPPORT_ENABLED\) \{/);
   assert.match(app, /CUSTOMER_SUPPORT_ENABLED \? <button[^\n]*Support inbox/);
+  assert.match(app, /CUSTOMER_SUPPORT_ENABLED \? <button[^\n]*Open support inbox/);
+  assert.match(app, /\) : CUSTOMER_SUPPORT_ENABLED \?\s*<section className="bhavishya-reports bhavishya-support-inbox"/);
   assert.match(app, /CUSTOMER_SUPPORT_ENABLED \? <button[^\n]*Customer Help &amp; Feedback/);
   assert.match(app, /\{CUSTOMER_SUPPORT_ENABLED \?\s*<section className="bhavishya-platform-feedback"/);
   assert.match(workspace, /if \(!CUSTOMER_SUPPORT_ENABLED\) \{/);
