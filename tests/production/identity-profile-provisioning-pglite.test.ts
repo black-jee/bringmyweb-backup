@@ -95,6 +95,11 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [firstUser]);
     const ownProfile = await db.query("select id::text,display_name from public.profiles order by id");
     assert.deepEqual(ownProfile.rows, [{ id: firstUser, display_name: "Alice" }]);
+    const active = await db.query(`
+      select private.is_active_account() as active,
+             private.is_active_account_for_write() as writable
+    `);
+    assert.deepEqual(active.rows[0], { active: true, writable: true });
     await db.exec("reset role");
 
     await db.query(
