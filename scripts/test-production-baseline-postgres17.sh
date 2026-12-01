@@ -32,7 +32,8 @@ for migration in \
   supabase/production-baseline/016_owner_billing_notification_reads.sql \
   supabase/production-baseline/017_platform_owner_aal2_operations.sql \
   supabase/production-baseline/018_entitlement_lifecycle_operations.sql \
-  supabase/production-baseline/019_account_deletion_operations.sql
+  supabase/production-baseline/019_account_deletion_operations.sql \
+  supabase/production-baseline/020_public_submission_privacy_release.sql
 do
   echo "==> Applying ${migration}"
   $PSQL -f "$migration"
@@ -42,6 +43,8 @@ echo "==> Running PostgreSQL 17 catalog, RLS, bucket, ACL and entitlement assert
 $PSQL -f scripts/production-baseline-postgres17-assertions.sql
 echo "==> Running account-deletion manifest, receipt and recovery contracts"
 $PSQL -f scripts/production-baseline-account-deletion-tests.sql
+echo "==> Running public submission privacy release and retention contracts"
+$PSQL -f scripts/production-baseline-public-submission-tests.sql
 
 echo "==> Verifying anon cannot execute the service-role-only public entitlement RPC"
 if $PSQL -At -c "set role anon; select public.site_project_has_public_entitlement('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');" >/tmp/anon-entitlement.out 2>/tmp/anon-entitlement.err; then
@@ -142,4 +145,4 @@ wait "$holder_pid"
   exit 1
 }
 
-echo "PASS: all 19 modules replayed; PostgreSQL 17 catalog, ACL, entitlement, budget concurrency and shared account-lock contracts passed"
+echo "PASS: all 20 modules replayed; PostgreSQL 17 catalog, ACL, entitlement, budget concurrency and shared account-lock contracts passed"
