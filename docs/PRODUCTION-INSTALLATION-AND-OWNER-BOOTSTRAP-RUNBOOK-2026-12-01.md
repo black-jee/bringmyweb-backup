@@ -168,3 +168,12 @@ Module `020_public_submission_privacy_release.sql` is now part of the validated 
 - [Production baseline identity contracts #46707755064](https://github.com/black-jee/bringmyweb-backup/actions/runs/46707755064) passed all 20 modules and the privacy release/retention contract on commit `347dc1e054aaf91d0e745f2252223c68f0bafff2`.
 - [Site asset security contracts #46706657853](https://github.com/black-jee/bringmyweb-backup/actions/runs/46706657853) passed the public enquiry/form frontend callback gates.
 - This does not replace the pending full local Supabase/Auth/Storage integration workflow.
+
+
+## Verified Production domain and account-deletion CORS — 1 Dec 2026
+
+The linked Vercel project reports `https://bringmyweb-backup.vercel.app` as a verified Production domain. The shared Site Studio/publishing CORS allowlist already included it. The account-deletion Edge Function had a separate stale list; it now uses the same shared `isAllowedSitePublishingOrigin` / `getSitePublishingCorsHeaders` helper, removing that mismatch and avoiding a second independently maintained allowlist.
+
+Focused validation [#46708483589](https://github.com/black-jee/bringmyweb-backup/actions/runs/46708483589) passed on commit `79e89ca166f0e9c03816e326460418629947e47d`, including the static account-deletion CORS contract and existing shared-origin tests.
+
+The Edge Function has not been deployed. After a separately approved deployment, still perform OPTIONS and authenticated POST smoke tests from the verified Production domain.
