@@ -138,6 +138,31 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       site_asset_paths: ["private/site/image.png"],
     });
 
+    const accountGrants = await db.query(`
+      select
+        has_table_privilege('anon','private.account_deletion_jobs','select') as anon_read_job,
+        has_table_privilege('authenticated','private.account_deletion_jobs','select') as member_read_job,
+        has_table_privilege('service_role','private.account_deletion_jobs','select') as service_read_job,
+        has_function_privilege('authenticated','private.is_active_account()','execute') as member_check_active,
+        has_function_privilege('authenticated','private.is_active_account_for_write()','execute') as member_check_write,
+        has_function_privilege('anon','private.is_active_account()','execute') as anon_check_active,
+        has_function_privilege('service_role','private.is_active_account()','execute') as service_check_active
+    `);
+    assert.deepEqual(accountGrants.rows[0], {
+      anon_read_job: false,
+      member_read_job: false,
+      service_read_job: false,
+      member_check_active: true,
+      member_check_write: true,
+      anon_check_active: false,
+      service_check_active: false,
+    });
+
+    const jobRls = await db.query(
+      "select relrowsecurity,relforcerowsecurity from pg_class where oid='private.account_deletion_jobs'::regclass",
+    );
+    assert.deepEqual(jobRls.rows[0], { relrowsecurity: true, relforcerowsecurity: true });
+
     const rls = await db.query(
       "select relrowsecurity,relforcerowsecurity from pg_class where oid='public.profiles'::regclass",
     );
