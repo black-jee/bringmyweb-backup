@@ -135,3 +135,19 @@ The three focused workflows then completed successfully on that exact PR head:
 The earlier Production baseline failures on commits `262d96c` and `9ec1e82` are retained as historical failed runs; they are superseded for this source state by the successful run above. This is focused PGlite and source/security workflow evidence only. It does not replace a disposable PostgreSQL 17/Supabase replay, actual Storage API integration test, two-session concurrency tests, or live catalog review.
 
 The Edge Function source now calls `site_project_has_public_entitlement` and has no legacy public-bucket fallback. Production remains unchanged, and all release switches remain off. No Edge Function deployment, database migration, payment, hosting deployment or merge occurred.
+
+
+## Edge Function contract regression added — 1 Dec 2026
+
+Added `tests/site-studio/public-asset-edge-contract.test.js` and wired it into the existing focused Site asset security workflow. The new checks enforce:
+- the public entitlement RPC name (and reject the obsolete Preview RPC);
+- private-bucket-only access (and reject the legacy public-bucket fallback);
+- release/entitlement checks before request-budget reservation and Storage access;
+- published-document asset membership and object-size checks before download.
+
+The expanded focused workflow completed successfully on commit `677ec1a2f88a56e1adab66920e65d260c3f83868`:
+- [Site asset security contracts #84](https://github.com/black-jee/bringmyweb-backup/actions/runs/46680019811) — success.
+- [Production baseline identity contracts #67](https://github.com/black-jee/bringmyweb-backup/actions/runs/46680020821) — success.
+- [Payment-evidence contracts #95](https://github.com/black-jee/bringmyweb-backup/actions/runs/46680020699) — success.
+
+All three runs reference the same code commit. The following documentation-only update does not alter tested code. These remain focused checks; they do not establish real Supabase Storage API behavior, PostgreSQL 17 replay, concurrency safety or Production readiness.
