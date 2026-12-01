@@ -256,3 +256,8 @@ Next gate: perform the remaining read-only review of live-vs-branch RPC/function
 ## Account-deletion CORS source correction — 1 Dec 2026
 
 The account-deletion Edge Function previously maintained a separate stale origin list and did not allow the verified Production Vercel domain. It now uses the shared Site Studio/publishing CORS helper. Focused run [#46708483589](https://github.com/black-jee/bringmyweb-backup/actions/runs/46708483589) passed the account-deletion CORS contract and shared-origin tests. No deployment occurred; live browser preflight/POST validation remains pending.
+
+
+## Protected form-retention worker prepared — 1 Dec 2026
+
+The server-to-server `site-form-retention-cleanup` Edge Function source is now present. It requires a dedicated high-entropy token, rejects browser-origin requests, uses the service-role client and invokes the bounded 500-row purge RPC only. Static security contracts passed in [#46708921781](https://github.com/black-jee/bringmyweb-backup/actions/runs/46708921781); the payment-evidence/deletion focused workflow [#46708922031](https://github.com/black-jee/bringmyweb-backup/actions/runs/46708922031) also passed. Deno type-checking is added to the final manual validation workflow but has not yet run on this head. No secret, deployment or scheduler was configured; forms remain disabled.
