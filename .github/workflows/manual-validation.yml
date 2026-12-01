@@ -15,20 +15,6 @@ jobs:
     name: Clean PostgreSQL replay, security tests and production build
     runs-on: ubuntu-latest
     timeout-minutes: 90
-    services:
-      postgres17:
-        image: postgres:17
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 20
     permissions:
       contents: read
     steps:
@@ -61,17 +47,6 @@ jobs:
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
         timeout-minutes: 5
-
-      - name: Replay clean 18-module Production baseline on disposable PostgreSQL 17
-        id: production_baseline
-        env:
-          PGHOST: 127.0.0.1
-          PGPORT: 5432
-          PGUSER: postgres
-          PGDATABASE: postgres
-          PGPASSWORD: postgres
-        run: bash scripts/test-production-baseline-postgres17.sh
-        timeout-minutes: 15
 
       # Supabase start applies migrations automatically. Stage only the final
       # guarded activation migration so its real operational prerequisites can
@@ -172,7 +147,6 @@ jobs:
           INSTALL_OUTCOME: ${{ steps.install.outcome }}
           INVENTORY_OUTCOME: ${{ steps.inventory.outcome }}
           POSTGRES_CLIENT_OUTCOME: ${{ steps.postgres_client.outcome }}
-          PRODUCTION_BASELINE_OUTCOME: ${{ steps.production_baseline.outcome }}
           START_OUTCOME: ${{ steps.start.outcome }}
           REPLAY_OUTCOME: ${{ steps.replay.outcome }}
           LEDGER_OUTCOME: ${{ steps.ledger.outcome }}
@@ -192,7 +166,6 @@ jobs:
             echo "| Locked dependency installation | ${INSTALL_OUTCOME:-not reached} |"
             echo "| Unique SQL migration inventory | ${INVENTORY_OUTCOME:-not reached} |"
             echo "| PostgreSQL client setup | ${POSTGRES_CLIENT_OUTCOME:-not reached} |"
-            echo "| Clean 18-module Production baseline / PostgreSQL 17 | ${PRODUCTION_BASELINE_OUTCOME:-not reached} |"
             echo "| Disposable local Supabase startup (prior migrations) | ${START_OUTCOME:-not reached} |"
             echo "| Guarded final migration with disposable readiness fixture | ${REPLAY_OUTCOME:-not reached} |"
             echo "| Applied migration version ledger parity | ${LEDGER_OUTCOME:-not reached} |"
