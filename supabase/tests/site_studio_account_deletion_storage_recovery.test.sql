@@ -148,9 +148,9 @@ select is(
   'both Storage manifests are durably stored before Auth deletion'
 );
 
--- Storage objects are removed by the trusted Edge Function through the Storage API.
--- This SQL contract test deliberately does not DELETE storage.objects directly;
--- the separate Storage API integration test covers object removal before Auth deletion.
+-- Auth deletion is separate from Storage cleanup. The SQL fixture simulates
+-- successful removal of its two synthetic objects and records the exact-manifest
+-- receipt; the separate Storage API integration test verifies real HTTP deletes.
 delete from auth.users where id='a7f6b8b2-4f9b-4d72-a4df-3d7b1c9e61a1';
 
 select ok(not exists(
@@ -200,6 +200,35 @@ select ok(exists(
   where singleton=true and enabled=true
     and fixture_owner_user_id is null and fixture_project_id is null
 ), 'paired Test Mode fixture pointers are detached while the lane enabled flag is preserved');
+
+select throws_ok(
+  $select public.complete_account_deletion_storage('a7f6b8b2-4f9b-4d72-a4df-3d7b1c9e61a1')$,
+  '55000',
+  'Storage cleanup is not confirmed for the current manifests',
+  'completion refuses to clear the deletion barrier without a cleanup receipt'
+);
+
+delete from storage.objects
+ where (bucket_id = 'site-studio-assets'
+        and name = 'b8e7c9c3-5a0c-4e83-b5e0-4e8c2d0f72b2/public.webp')
+    or (bucket_id = 'site-studio-assets-private'
+        and name = 'b8e7c9c3-5a0c-4e83-b5e0-4e8c2d0f72b2/private.webp');
+
+select is(
+  (select count(*) from storage.objects
+    where (bucket_id = 'site-studio-assets'
+           and name = 'b8e7c9c3-5a0c-4e83-b5e0-4e8c2d0f72b2/public.webp')
+       or (bucket_id = 'site-studio-assets-private'
+           and name = 'b8e7c9c3-5a0c-4e83-b5e0-4e8c2d0f72b2/private.webp')),
+  0::bigint,
+  'both synthetic Storage objects are removed before the cleanup receipt is recorded'
+);
+
+select is(
+  public.mark_account_deletion_storage_cleanup_complete('a7f6b8b2-4f9b-4d72-a4df-3d7b1c9e61a1'),
+  true,
+  'service-role cleanup receipt is recorded for the persisted manifests'
+);
 
 select is(
   public.resume_account_deletion_storage('a7f6b8b2-4f9b-4d72-a4df-3d7b1c9e61a1')->'site_asset_paths',
