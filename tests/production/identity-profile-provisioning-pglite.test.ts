@@ -47,6 +47,11 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     );
     await db.exec(ownerAccess);
 
+    const immutableVersions = await Deno.readTextFile(
+      new URL("../../supabase/production-baseline/006_immutable_versions_and_unpublish.sql", import.meta.url),
+    );
+    await db.exec(immutableVersions);
+
     const firstUser = "11111111-1111-4111-8111-111111111111";
     const secondUser = "22222222-2222-4222-8222-222222222222";
     const longNameUser = "33333333-3333-4333-8333-333333333333";
@@ -180,6 +185,34 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       [created.rows[0].project_id],
     );
     assert.equal(published.rows[0].version_number, 1);
+    const publishedVersionId = published.rows[0].version_id;
+    await assert.rejects(
+      db.query("update public.site_versions set document='{}'::jsonb where id=$1::uuid", [publishedVersionId]),
+      /versions are immutable/i,
+    );
+    await assert.rejects(
+      db.query("delete from public.site_versions where id=$1::uuid", [publishedVersionId]),
+      /cannot be deleted directly/i,
+    );
+
+    const republished = await db.query(
+      "select * from public.publish_site_draft($1::uuid)",
+      [created.rows[0].project_id],
+    );
+    assert.equal(republished.rows[0].version_number, 2);
+    assert.notEqual(republished.rows[0].version_id, publishedVersionId);
+    const historyCount = await db.query(
+      "select count(*)::int as count from public.site_versions where project_id=$1::uuid",
+      [created.rows[0].project_id],
+    );
+    assert.equal(historyCount.rows[0].count, 2);
+
+    const unpublished = await db.query(
+      "select public.unpublish_site_project($1::uuid) as changed",
+      [created.rows[0].project_id],
+    );
+    assert.equal(unpublished.rows[0].changed, true);
+
     await assert.rejects(
       db.query("insert into public.site_projects(owner_user_id,name,slug) values ($1::uuid,'Direct','direct-1234abcd')", [longNameUser]),
       /permission denied/i,
@@ -191,12 +224,8 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       "select project_name,project_slug,document,version_number from public.get_published_site_by_slug($1)",
       ["rpc-site-1234abcd"],
     );
-    assert.deepEqual(publicSite.rows, [{
-      project_name: "RPC Site",
-      project_slug: "rpc-site-1234abcd",
-      document: { hero: "Updated" },
-      version_number: 1,
-    }]);
+    assert.deepEqual(publicSite.rows, []);
+
     await assert.rejects(
       db.query("select * from public.site_projects"),
       /permission denied/i,
