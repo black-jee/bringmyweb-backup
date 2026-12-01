@@ -23,6 +23,12 @@ try {
   process.exit(1);
 }
 
+if (["preview", "production"].includes(deploymentEnvironment)
+  && process.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY?.trim().toLowerCase() !== "true") {
+  console.error("[deployment-env] Refusing hosted " + deploymentEnvironment + " build: VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY must be true.");
+  process.exit(1);
+}
+
 const required = ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY"];
 const missing = required.filter((name) => !process.env[name]?.trim());
 
