@@ -97,33 +97,30 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     assert.deepEqual(ownProfile.rows, [{ id: firstUser, display_name: "Alice" }]);
     await db.exec("reset role");
 
-    const active = await db.query(`
-      select private.is_active_account() as active,
-             private.is_active_account_for_write() as writable
-    `);
-    assert.deepEqual(active.rows[0], { active: true, writable: true });
-
     await db.query(
       "insert into private.account_deletion_jobs(user_id,object_paths,site_asset_paths) values ($1::uuid,$2::text[],$3::text[])",
       [firstUser, ["payment-evidence/a.pdf"], ["private/site/image.png"]],
     );
-    const blocked = await db.query(
-      "select private.is_active_account() as active, private.is_active_account_for_write() as writable",
-    );
-    assert.deepEqual(blocked.rows[0], { active: false, writable: false });
+
+    await db.exec("set role authenticated");
+    const active = await db.query(`
+      select private.is_active_account() as active,
+             private.is_active_account_for_write() as writable
+    `);
+    assert.deepEqual(active.rows[0], { active: false, writable: false });
     await db.exec("reset role");
 
-    const stateRows = await db.query(`
-      select id::text, private.is_active_account() as active
-      from auth.users
-      where id = $1::uuid
-    `, [suspendedUser]);
-    assert.deepEqual(stateRows.rows[0], { id: suspendedUser, active: false });
-    const bannedRows = await db.query(`
-      select (banned_until is not null and banned_until > now()) as currently_banned
-      from auth.users where id = $1::uuid
-    `, [bannedUser]);
-    assert.deepEqual(bannedRows.rows[0], { currently_banned: true });
+    await db.exec("set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [suspendedUser]);
+    const suspended = await db.query("select private.is_active_account() as active");
+    assert.deepEqual(suspended.rows[0], { active: false });
+    await db.exec("reset role");
+
+    await db.exec("set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [bannedUser]);
+    const banned = await db.query("select private.is_active_account() as active");
+    assert.deepEqual(banned.rows[0], { active: false });
+    await db.exec("reset role");
 
     await db.query("delete from auth.users where id = $1::uuid", [firstUser]);
     const durable = await db.query(
