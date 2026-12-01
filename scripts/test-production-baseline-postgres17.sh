@@ -41,7 +41,7 @@ fi
 grep -qi "permission denied" /tmp/anon-entitlement.err
 
 echo "==> Verifying service_role can execute the same RPC"
-service_result=$($PSQL -At -c "set role service_role; select public.site_project_has_public_entitlement('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');")
+service_result=$($PSQL -qAt -c "set role service_role" -c "select public.site_project_has_public_entitlement('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');")
 [ "$service_result" = "f" ] || {
   echo "ERROR: expected service_role call to succeed and return false for paused fixture; got: $service_result" >&2
   exit 1
