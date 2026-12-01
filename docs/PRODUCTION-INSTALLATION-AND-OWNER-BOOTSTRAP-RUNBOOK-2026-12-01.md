@@ -13,7 +13,7 @@ Status: preparation only. This document does not authorize or perform a Producti
 
 ## Validated clean baseline candidate
 
-The current candidate contains 19 ordered SQL modules under `supabase/production-baseline/`:
+The current candidate contains 20 ordered SQL modules under `supabase/production-baseline/`:
 
 1. `001_identity.sql`
 2. `002_account_state.sql`
@@ -41,7 +41,7 @@ These are candidate SQL modules, not files in the Supabase migration ledger. The
 ### Disposable validation evidence
 
 - [Production baseline identity contracts #46704579744](https://github.com/black-jee/bringmyweb-backup/actions/runs/46704579744) passed on 1 Dec 2026.
-- All 19 modules replayed on PostgreSQL 17.
+- All 20 modules replayed on PostgreSQL 17.
 - Auth profile provisioning and role-isolation tests passed.
 - The account-deletion contract passed: per-user write barrier, private-asset manifest persistence, Auth/profile/project cascade, durable manifest survival, rejection without a receipt, rejection after manifest tampering, receipt-bound completion, and retry recovery.
 - This validates a disposable PostgreSQL candidate only. It is not a Production installation or a full local Supabase/Auth/Storage API pass.
@@ -58,14 +58,14 @@ Before converting these modules into a Production-specific migration set:
 - Confirm the Production owner identity and complete the one-time bootstrap below.
 - Keep trial activation, Test Mode payments, Template-on-Demand, support operations, entitlement notifications and public billing enforcement disabled until their separate release criteria are satisfied.
 - Keep public enquiries and customer reviews disabled until privacy snapshots and retention/deletion policies are implemented. Keep unified forms disabled until the bounded retention purge is invoked by a trusted, monitored scheduler. Database release switches and frontend flags both default off; do not enable them as part of baseline installation.
-- Leave `VITE_SITE_PUBLIC_ENQUIRIES_ENABLED` and `VITE_SITE_PUBLIC_FORMS_ENABLED` unset/false. The public UI callbacks are withheld unless explicitly enabled, and the database independently rejects submissions while the release switches are off.
-- Production Razorpay checkout/webhook/refund/reconciliation is not part of this 19-module candidate. Do not accept customer payments until merchant authority, legal/tax treatment, credentials, webhook verification, refunds, reconciliation and support procedures are reviewed and tested.
+- Leave `VITE_SITE_PUBLIC_ENQUIRIES_ENABLED`, `VITE_SITE_PUBLIC_FORMS_ENABLED` and `VITE_SITE_PUBLIC_REVIEWS_ENABLED` unset/false. The public UI callbacks are withheld unless explicitly enabled, and the database independently rejects submissions while the release switches are off.
+- Production Razorpay checkout/webhook/refund/reconciliation is not part of this 20-module candidate. Do not accept customer payments until merchant authority, legal/tax treatment, credentials, webhook verification, refunds, reconciliation and support procedures are reviewed and tested.
 - No scheduler is installed for entitlement notifications/expiry. Keep automatic lifecycle actions disabled until a trusted service-role invoker and monitoring/retry policy are reviewed.
 - Keep `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY=false` until the complete Production schema, security catalog, Storage configuration, Edge Function contracts and owner bootstrap are independently verified.
 
 ## Installation packaging requirement
 
-Do not apply the 19 files as ad-hoc SQL in a browser session. Before approval, prepare a Production-only, versioned migration package with:
+Do not apply the 20 files as ad-hoc SQL in a browser session. Before approval, prepare a Production-only, versioned migration package with:
 
 - immutable module ordering and checksums;
 - a clean disposable Supabase replay using the exact packaged migrations;
@@ -161,3 +161,10 @@ Module `020_public_submission_privacy_release.sql` is now part of the validated 
 - `purge_expired_site_form_submissions` is service-role-only, bounded to 1,000 rows per call, uses `FOR UPDATE SKIP LOCKED`, excludes pending retention anchors, and records a PII-free batch audit.
 - The frontend independently withholds enquiry/form callbacks unless their Vite flags are explicitly true. The database remains the authoritative gate.
 - No scheduler or release switch was enabled. These paths remain unavailable in Production until their separate privacy and operations gates pass.
+
+
+### Latest 20-module validation evidence
+
+- [Production baseline identity contracts #46707755064](https://github.com/black-jee/bringmyweb-backup/actions/runs/46707755064) passed all 20 modules and the privacy release/retention contract on commit `347dc1e054aaf91d0e745f2252223c68f0bafff2`.
+- [Site asset security contracts #46706657853](https://github.com/black-jee/bringmyweb-backup/actions/runs/46706657853) passed the public enquiry/form frontend callback gates.
+- This does not replace the pending full local Supabase/Auth/Storage integration workflow.
