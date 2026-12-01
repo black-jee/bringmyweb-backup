@@ -65,7 +65,7 @@ done
 wait
 
 request_granted=$(grep -h -x 't' "$tmpdir"/request.* | wc -l | tr -d ' ')
-request_results=$(grep -h -E '^(t|f)$' "$tmpdir"/request.* | wc -l | tr -d ' ')
+request_results=$(grep -h -E '^(t|f)' "$tmpdir"/request.* | wc -l | tr -d ' ')
 [ "$request_granted" = "5" ] && [ "$request_results" = "12" ] || {
   echo "ERROR: expected exactly 5 of 12 concurrent request reservations; granted=$request_granted results=$request_results" >&2
   cat "$tmpdir"/request.*.err >&2
@@ -85,7 +85,7 @@ done
 wait
 
 bytes_granted=$(grep -h -x 't' "$tmpdir"/bytes.* | wc -l | tr -d ' ')
-bytes_results=$(grep -h -E '^(t|f)$' "$tmpdir"/bytes.* | wc -l | tr -d ' ')
+bytes_results=$(grep -h -E '^(t|f)' "$tmpdir"/bytes.* | wc -l | tr -d ' ')
 [ "$bytes_granted" = "3" ] && [ "$bytes_results" = "8" ] || {
   echo "ERROR: expected exactly 3 of 8 concurrent 1 MiB byte reservations; granted=$bytes_granted results=$bytes_results" >&2
   cat "$tmpdir"/bytes.*.err >&2
@@ -107,7 +107,7 @@ lock_user="11111111-1111-4111-8111-111111111111"
 holder_pid=$!
 
 attempt=0
-while ! grep -q '^t "$tmpdir/account-lock-holder.out"; do
+while ! grep -q '^t' "$tmpdir/account-lock-holder.out"; do
   attempt=$((attempt + 1))
   if [ "$attempt" -ge 30 ]; then
     echo "ERROR: account-write helper did not acquire its lock in time" >&2
@@ -127,7 +127,7 @@ lock_end=$(date +%s)
 lock_elapsed=$((lock_end - lock_start))
 wait "$holder_pid"
 
-[ "$lock_elapsed" -ge 1 ] && grep -q '^1 "$tmpdir/deletion-lock-waiter.out" || {
+[ "$lock_elapsed" -ge 1 ] && grep -q '^1' "$tmpdir/deletion-lock-waiter.out" || {
   echo "ERROR: shared deletion/write lock was not serialized; elapsed_seconds=$lock_elapsed" >&2
   cat "$tmpdir/account-lock-holder.err" "$tmpdir/deletion-lock-waiter.err" >&2
   exit 1
