@@ -19,7 +19,7 @@ select n.nspname as schema_name,
 from pg_namespace n
 left join pg_class c on c.relnamespace = n.oid
 where n.nspname in ('public','private')
-group by n.nspname
+group by n.oid,n.nspname
 order by n.nspname;
 
 -- 3. Migration ledger presence and exact count (Supabase project baseline).
