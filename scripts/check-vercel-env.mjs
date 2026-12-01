@@ -66,6 +66,12 @@ if (deploymentEnvironment === "preview" && supabaseUrl.hostname !== testing001Ho
   process.exit(1);
 }
 
+if (deploymentEnvironment === "production"
+  && process.env.VITE_SITE_TEST_PAYMENT_LANE_ENABLED?.trim().toLowerCase() !== "false") {
+  console.error("[deployment-env] Refusing Production build: VITE_SITE_TEST_PAYMENT_LANE_ENABLED must be false; Test Mode payment flows are QA-only.");
+  process.exit(1);
+}
+
 if (deploymentEnvironment === "production") {
   const productionUrlValue = process.env.VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL?.trim();
   if (!productionUrlValue) {
