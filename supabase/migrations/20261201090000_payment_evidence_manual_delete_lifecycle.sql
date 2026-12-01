@@ -66,6 +66,76 @@ revoke all on function public.mark_payment_evidence_upload_manually_deleted(uuid
 grant execute on function public.mark_payment_evidence_upload_manually_deleted(uuid, text)
   to service_role;
 
+-- A manually confirmed abandoned intent cannot be finalized: no Storage request
+-- remains in flight and the intent is still pending. Remove its incomplete
+-- registration row while retaining the upload job/path for Storage cleanup.
+create or replace function public.resolve_abandoned_payment_evidence_upload(
+  p_upload_id uuid,
+  p_confirm_no_request_in_flight boolean
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_owner_user_id uuid;
+  v_registration_id uuid;
+begin
+  if (select auth.jwt() ->> 'role') is distinct from 'service_role' then
+    raise exception 'service role required' using errcode = '42501';
+  end if;
+  if p_confirm_no_request_in_flight is distinct from true then
+    raise exception 'explicit no-request-in-flight confirmation is required'
+      using errcode = '42501';
+  end if;
+
+  select job.owner_user_id into v_owner_user_id
+    from private.payment_evidence_upload_jobs job
+   where job.id = p_upload_id
+     and job.status = 'pending'
+     and job.created_at <= pg_catalog.statement_timestamp() - interval '30 minutes';
+  if not found then
+    raise exception 'upload is not eligible for abandoned-intent recovery'
+      using errcode = '55000';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(v_owner_user_id::text, 0)
+  );
+
+  if exists (
+    select 1 from private.account_deletion_jobs job
+     where job.user_id = v_owner_user_id
+  ) then
+    raise exception 'account deletion is already prepared; preserve its manifest'
+      using errcode = '55000';
+  end if;
+
+  update private.payment_evidence_upload_jobs
+     set status = 'cleanup_pending',
+         failure_code = 'operator_confirmed_abandoned',
+         updated_at = pg_catalog.statement_timestamp()
+   where id = p_upload_id
+     and status = 'pending'
+     and created_at <= pg_catalog.statement_timestamp() - interval '30 minutes'
+  returning registration_id into v_registration_id;
+  if not found then
+    return false;
+  end if;
+
+  delete from public.registrations registration
+   where registration.id = v_registration_id
+     and not exists (
+       select 1 from public.payment_evidence evidence
+        where evidence.registration_id = registration.id
+     );
+
+  return true;
+end;
+$function$;
+
+
 do $verify$
 begin
   if not has_function_privilege(
