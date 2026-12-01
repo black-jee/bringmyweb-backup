@@ -48,6 +48,11 @@ insert into private.site_entitlement_notifications(
   'Test notification', 'Private owner notification fixture.', 'automatic'
 );
 
+-- Enable only for the synthetic review fixtures; restore the fail-closed default immediately after.
+update private.site_public_submission_release_settings
+   set reviews_enabled = true, updated_at = statement_timestamp()
+ where singleton = true;
+
 insert into private.site_customer_reviews(
   project_id, owner_user_id, site_slug_snapshot, author_name, author_email,
   rating, review_text, status, moderated_at, moderated_by
@@ -70,6 +75,10 @@ insert into private.site_customer_reviews(
   'Pending visitor', 'pending@example.invalid',
   4, 'A review awaiting moderation.', 'pending'
 );
+
+update private.site_public_submission_release_settings
+   set reviews_enabled = false, updated_at = statement_timestamp()
+ where singleton = true;
 
 do $assertions$
 declare
