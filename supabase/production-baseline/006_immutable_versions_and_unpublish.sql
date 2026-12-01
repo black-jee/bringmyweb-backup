@@ -31,7 +31,7 @@ create trigger site_versions_immutable
 before update or delete on public.site_versions
 for each row execute function private.protect_site_version_snapshot();
 
-create or replace function public.unpublish_site_project(p_project_id uuid)
+create or replace function public.unpublish_site(p_project_id uuid)
 returns boolean
 language plpgsql
 volatile
@@ -75,10 +75,10 @@ begin
 end;
 $function$;
 
-revoke all on function public.unpublish_site_project(uuid) from public, anon, authenticated, service_role;
-grant execute on function public.unpublish_site_project(uuid) to authenticated;
+revoke all on function public.unpublish_site(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.unpublish_site(uuid) to authenticated;
 
-comment on function public.unpublish_site_project(uuid) is
+comment on function public.unpublish_site(uuid) is
   'Owner-only unpublish operation. Retains immutable version history and draft for later republishing.';
 
 commit;
