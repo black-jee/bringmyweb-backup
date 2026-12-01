@@ -31,6 +31,11 @@ begin
     ('d1d1d1d1-1111-4111-8111-111111111111','b1b1b1b1-1111-4111-8111-111111111111','c1c1c1c1-1111-4111-8111-111111111111','a1a1a1a1-1111-4111-8111-111111111111','contact','1.0.0','1.0.0','{}'::jsonb,repeat('a',32)),
     ('d2d2d2d2-2222-4222-8222-222222222222','b2b2b2b2-2222-4222-8222-222222222222','c2c2c2c2-2222-4222-8222-222222222222','a2a2a2a2-2222-4222-8222-222222222222','contact','1.0.0','1.0.0','{}'::jsonb,repeat('b',32));
 
+  -- These rows model already accepted historical submissions. The test is
+  -- scoped to retention deletion, so bypass the separate live-publication
+  -- admission gate only while constructing rollback-only fixtures.
+  alter table public.site_form_submissions disable trigger site_form_submissions_entitlement_gate;
+
   insert into public.site_form_submissions(
     id, project_id, site_version_id, owner_user_id, privacy_config_version_id,
     form_id, form_version, form_title_snapshot, answers_snapshot, summary_snapshot,
@@ -62,12 +67,12 @@ set local request.jwt.claim.role = 'service_role';
 set local request.jwt.claims = '{"role":"service_role"}';
 
 select throws_ok(
-  $select public.purge_expired_site_form_submissions('2026-12-01T00:00:00Z',0)$,
+  $public.purge_expired_site_form_submissions('2026-12-01T00:00:00Z',0)$,
   '22023', 'p_limit must be between 1 and 500',
   'zero-sized batches are rejected'
 );
 select throws_ok(
-  $select public.purge_expired_site_form_submissions('2026-12-01T00:00:00Z',501)$,
+  $public.purge_expired_site_form_submissions('2026-12-01T00:00:00Z',501)$,
   '22023', 'p_limit must be between 1 and 500',
   'oversized batches are rejected'
 );
