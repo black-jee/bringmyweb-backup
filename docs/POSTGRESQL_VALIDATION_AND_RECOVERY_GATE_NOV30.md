@@ -184,3 +184,14 @@ The earlier "not yet run" statements above are historical snapshots and are supe
 - Testing001 and Production remain unchanged. No Edge Function or website deployment occurred. PR #2 remains draft/open/unmerged.
 
 Next gate: perform the remaining read-only review of live-vs-branch RPC/function/Edge Function parity and migration-name divergence. Any new validation, live migration, Edge Function deployment or website deployment requires separate explicit approval.
+
+
+## Latest manual validation attempt and fixture repair — 1 Dec 2026
+
+- Full manual validation run [#46700639840](https://github.com/black-jee/bringmyweb-backup/actions/runs/46700639840) ran on PR head `c42202c77f49f195756fbcc66a9432881b8884b6` and failed in the pgTAP stage.
+- The disposable local Supabase stack started successfully; all 125 migration versions replayed and the applied-ledger parity check reported 125/125 unique versions applied.
+- The pgTAP failure was isolated to `site_studio_account_deletion_storage_recovery.test.sql`: its fixture inserted pre-existing paid Test Mode and publishing orders while the new independent `site_studio_schema_installation_state.ready` barrier correctly remained false. The trigger rejected the fixture with `site_studio_schema_not_ready`. This is a test-fixture setup defect, not evidence that the live/Production readiness barrier should be weakened.
+- Commit `d3091f204cb5d3013efb8d4c7d6394c27df4a54c` repairs the rollback-only pgTAP fixture by marking schema installation ready only inside its own transaction, with an explicit fixture reference. The test rolls back, so the marker does not persist. The migration's default-false behavior and Production gate are unchanged.
+- The failed run stopped before real Storage API recovery, multi-session race tests, runtime checks and the production build; those gates remain unverified on this head.
+- The fixture repair has not yet been executed by CI. Re-run the manual validation once on the repaired branch head before relying on the full-stack evidence. Avoid duplicate runs.
+- No Testing001 or Production database was modified; no Edge Function, payment, secret/configuration, hosting deployment or merge occurred. PR #2 remains draft/open/unmerged.
