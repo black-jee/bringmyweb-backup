@@ -33,10 +33,10 @@ Module 012 also provides the public-safe availability hint and ensures the publi
 | `submit_site_enquiry(...)` | Historical source; clean baseline module 013 | Covered by module 013; public entitlement trigger enforced |
 | `submit_site_form(text,jsonb)` | Historical source; clean baseline module 013 | Covered by module 013; privacy snapshots included |
 | `site_form_submissions` | Frontend reads it in `SiteStudioWorkspace.jsx`; clean baseline module 013 | Covered by module 013 with forced RLS and column-only inbox status updates |
-| `list_public_site_reviews(text,integer)` | Historical source; clean baseline module 014 | Covered by module 014; public entitlement gated; moderation still missing |
-| `submit_site_review(...)` | Historical source; clean baseline module 014 | Covered by module 014; approved-review moderation not included |
-| `list_my_support_tickets(integer)` | Historical source; clean baseline module 015 | Covered by module 015; feature switch defaults OFF; operator inbox not included |
-| `create_my_support_ticket(...)` | Historical source; clean baseline module 015 | Covered by module 015; feature switch defaults OFF; operator inbox not included |
+| `list_public_site_reviews(text,integer)` | Historical source; clean baseline modules 014/017 | Covered by module 014; public entitlement gated; owner moderation in module 017 |
+| `submit_site_review(...)` | Historical source; clean baseline modules 014/017 | Covered by module 014; AAL2 owner moderation in module 017 |
+| `list_my_support_tickets(integer)` | Historical source; clean baseline modules 015/017 | Covered by module 015; feature switch defaults OFF; AAL2 operator inbox in module 017 |
+| `create_my_support_ticket(...)` | Historical source; clean baseline modules 015/017 | Covered by module 015; feature switch defaults OFF; AAL2 operator inbox in module 017 |
 | `get_my_site_entitlement_notifications(integer)` | Historical source; clean baseline module 016 | Read RPC covered; no notification producer/scheduler included |
 | `mark_my_site_entitlement_notification_read(bigint)` | Historical source; clean baseline module 016 | Read RPC covered; owner-scoped and idempotent |
 | `get_my_site_billing_statuses()` | Historical source; clean baseline module 016 | Covered by module 016; owner-scoped read only |
@@ -101,7 +101,7 @@ Remaining frontend API gaps listed in this audit are not implemented by module 0
 
 ## Current baseline status after modules 013–016 — 1 Dec 2026
 
-The clean Production candidate now contains 16 modules. The remaining gaps are explicit:
+The clean Production candidate now contains 17 modules. The remaining gaps are explicit:
 
 - `get_my_site_publishing_entitlement(uuid)` is not included. Its trusted source depends on `private.site_account_trial_claims`, whose owner FK is `ON DELETE RESTRICT`. The current account-deletion completion path does not remove that claim. Adding the table as-is would block Auth user deletion for accounts that claimed a trial. Do not change the FK to CASCADE or silently delete the claim until the trial-after-account-deletion policy is approved.
 - The UI now calls that entitlement RPC only when `VITE_SITE_TRIAL_ACTIVATION_ENABLED=true`; otherwise it reports publishing as not released and leaves the draft private.
@@ -117,3 +117,19 @@ Latest validation:
 - [Payment-evidence contracts #46687738119](https://github.com/black-jee/bringmyweb-backup/actions/runs/46687738119) passed the payment-evidence and account-deletion PGlite regression.
 
 The baseline is materially broader but is still not the complete application schema or launch-ready payment system.
+
+
+## Module 017: platform-owner AAL2 operator controls — 1 Dec 2026
+
+Module `017_platform_owner_aal2_operations.sql` adds:
+- A private platform-owner helper requiring a server-controlled `profiles.platform_role='owner'`, a JWT `aal='aal2'`, and an active account.
+- AAL2-gated review listing and moderation.
+- AAL2-gated support inbox, ticket detail, internal notes and status transitions.
+- No user-metadata path to grant platform-owner privileges; profile role remains server-controlled.
+- Support operations remain disabled until the module 015 support feature switch is explicitly enabled.
+
+The disposable PostgreSQL 17 harness now includes an `auth.jwt()` test stub and verifies that AAL1 is denied, AAL2 plus the owner profile is accepted, review moderation succeeds only for the AAL2 owner, and the support operator workflow can list, read, note and transition tickets.
+
+[Production baseline identity contracts #46693022660](https://github.com/black-jee/bringmyweb-backup/actions/runs/46693022660) passed the Auth identity contract and full 17-module PostgreSQL 17 replay.
+
+Remaining API gaps: `get_my_site_publishing_entitlement(uuid)` remains intentionally excluded because the historical trial-claim table's `ON DELETE RESTRICT` conflicts with the current account-deletion flow. Notification producer/scheduling and Production checkout are also not included.

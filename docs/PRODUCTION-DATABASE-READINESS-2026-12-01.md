@@ -281,3 +281,24 @@ Important remaining blockers:
 7. **Full real-Supabase validation:** the full manual-only Supabase/Auth/Storage integration workflow has not been dispatched. Connected GitHub actions do not expose a workflow-dispatch operation; no substitute push was used.
 
 Production remains empty and unchanged. No Production SQL, Auth, Storage, Edge Function, secret, payment, deployment or release activation has occurred.
+
+
+## 17-module Production baseline and AAL2 operator validation — 1 Dec 2026
+
+Module `017_platform_owner_aal2_operations.sql` now adds the platform-owner operator contract. Authorization requires all of:
+- `profiles.platform_role = 'owner'` (server-controlled; user-editable metadata cannot assign it);
+- JWT `aal = 'aal2'`;
+- an active account.
+
+It enables owner AAL2 review moderation and support operator workflows. The PostgreSQL 17 harness proves AAL1 denial, AAL2 owner acceptance, review moderation and support inbox operations. Support remains disabled by default.
+
+[Production baseline identity contracts #46693022660](https://github.com/black-jee/bringmyweb-backup/actions/runs/46693022660) passed both the Auth identity contract and the full 17-module PostgreSQL 17 replay.
+
+Current clean baseline modules: `001`–`017`. It is still not launch-ready:
+- Trial claim/account deletion conflict is unresolved; the owner trial-eligibility RPC remains gated off.
+- Entitlement notifications have read/mark-read APIs but no producer/scheduler.
+- Production Razorpay checkout/webhook/reconciliation is not implemented; Test Mode is explicitly gated out of Production.
+- Testing001 migration identity divergence remains; do not repair remote history or push migrations.
+- Full disposable Supabase/Auth/Storage integration workflow remains manual-only and has not been dispatched.
+
+No Production schema, Auth, Storage, Edge Function, secret, payment, deployment or release switch was changed.
