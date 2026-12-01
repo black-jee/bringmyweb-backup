@@ -186,3 +186,14 @@ The current PostgreSQL 17 harness covers SQL replay, ACL/RLS assertions, billing
 - The workflow-trigger-only follow-up commit `9d2a65c03d57f64d6acdbd2f8071b48a36fd4881` also passed all three focused workflows. The workflows now run on PR open/reopen and on relevant pushes to this branch, rather than rerunning all three on every PR synchronize event.
 - The full local Supabase migration replay / real Storage API / multi-session workflow remains manual-dispatch only and has not been run on the latest head. The earlier successful full-stack run on `600713bb55f044e96afe528b4ff4928be0c55a93` predates 176 later commits; it is not evidence for the current branch head.
 - Production remains empty, isolated and unchanged. No Production schema installation, Auth/Storage configuration, Edge Function deployment, secret change, payment, website deployment or release activation occurred.
+
+
+## Account-deletion lifecycle regression checkpoint — 1 Dec 2026
+
+- The account-deletion barrier PGlite test now replays the durable payment-evidence upload lifecycle migration after the Storage receipt migration. This models the actual dependency: the final completion RPC only removes upload-intent rows once the manifest-bound Storage receipt is verified.
+- The disposable fixture explicitly recreates the service-role-only ACL inherited from the earlier retry-safe account-deletion migration. The forward barrier migration preserves that ACL; the test must not model a newly created function with PostgreSQL's default PUBLIC EXECUTE grant.
+- The test verifies that a recorded payment-evidence upload path is folded into the deletion manifest, that Auth presence blocks receipt/completion, that a changed manifest invalidates the receipt, that successful completion clears both the deletion barrier and the upload lifecycle row, and that repeated completion is idempotent.
+- CI run [#46686490731](https://github.com/black-jee/bringmyweb-backup/actions/runs/46686490731) passed: the two focused Node payment-evidence regression tests and the account-deletion manifest-receipt PGlite regression both succeeded.
+- Earlier attempts failed because the disposable test did not replay the later upload-lifecycle migration and did not model the inherited RPC ACL. Those test-fixture assumptions were corrected; no database security assertion was weakened.
+- The PGlite test is still a disposable PostgreSQL-compatible test, not a substitute for real Supabase Auth/Storage integration. The full end-to-end account deletion flow against a disposable Supabase stack remains unverified.
+- Production remains untouched. No schema, Auth, Storage, secrets, Edge Functions, payments, deployments, or release flags were changed.
