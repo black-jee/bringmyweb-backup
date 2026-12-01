@@ -38,6 +38,18 @@ values (
   true
 );
 
+insert into private.site_customer_reviews(
+  project_id, owner_user_id, site_slug_snapshot, author_name, author_email,
+  rating, review_text, status, moderated_at, moderated_by
+) values (
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  '11111111-1111-4111-8111-111111111111',
+  'replay-fixture-1234abcd',
+  'Approved visitor', 'visitor@example.invalid',
+  5, 'A useful public review fixture.', 'approved',
+  statement_timestamp(), '11111111-1111-4111-8111-111111111111'
+);
+
 do $assertions$
 declare
   v_count integer;
@@ -90,6 +102,11 @@ begin
   if v_count <> 1 then
     raise exception 'published_site_rpc_should_return_structural_publication_when_enforcement_is_disabled';
   end if;
+  select count(*) into v_count
+    from public.list_public_site_reviews('replay-fixture-1234abcd', 20);
+  if v_count <> 1 then
+    raise exception 'public_review_list_should_show_approved_reviews_when_enforcement_is_disabled';
+  end if;
   if public.get_public_site_availability('replay-fixture-1234abcd') is distinct from 'unavailable' then
     raise exception 'public_availability_hint_must_not_claim_expiry_while_enforcement_is_disabled';
   end if;
@@ -110,6 +127,11 @@ begin
   if v_count <> 0 then
     raise exception 'public_site_rpc_must_deny_missing_billing_when_enforcement_is_enabled';
   end if;
+  select count(*) into v_count
+    from public.list_public_site_reviews('replay-fixture-1234abcd', 20);
+  if v_count <> 0 then
+    raise exception 'public_reviews_must_deny_missing_billing_when_enforcement_is_enabled';
+  end if;
 
   insert into public.site_billing_accounts(
     project_id, owner_user_id, billing_status, first_published_at, trial_ends_at
@@ -125,6 +147,11 @@ begin
   ) into v_entitled;
   if v_entitled is distinct from true then
     raise exception 'valid_24_hour_trial_should_pass';
+  end if;
+  select count(*) into v_count
+    from public.list_public_site_reviews('replay-fixture-1234abcd', 20);
+  if v_count <> 1 then
+    raise exception 'public_reviews_should_be_visible_for_valid_trial';
   end if;
 
   update public.site_billing_accounts
@@ -143,6 +170,11 @@ begin
     from public.get_published_site('replay-fixture-1234abcd');
   if v_count <> 0 then
     raise exception 'public_site_rpc_must_deny_expired_trial';
+  end if;
+  select count(*) into v_count
+    from public.list_public_site_reviews('replay-fixture-1234abcd', 20);
+  if v_count <> 0 then
+    raise exception 'public_reviews_must_deny_expired_trial';
   end if;
   if public.get_public_site_availability('replay-fixture-1234abcd') is distinct from 'expired' then
     raise exception 'public_availability_hint_must_report_expired_trial';
@@ -207,6 +239,43 @@ begin
     from public.get_published_site('replay-fixture-1234abcd');
   if v_count <> 0 then
     raise exception 'public_site_rpc_must_deny_paused_billing';
+  end if;
+
+  if has_table_privilege('anon', 'private.site_customer_reviews', 'select')
+     or has_table_privilege('authenticated', 'private.site_customer_reviews', 'select')
+     or has_table_privilege('service_role', 'private.site_customer_reviews', 'select')
+     or has_table_privilege('anon', 'private.site_customer_review_rate_limits', 'select')
+     or has_table_privilege('authenticated', 'private.site_customer_review_rate_limits', 'select')
+     or has_table_privilege('service_role', 'private.site_customer_review_rate_limits', 'select') then
+    raise exception 'private_review_tables_must_have_no_direct_role_grants';
+  end if;
+
+  if not has_function_privilege('anon', 'public.submit_site_review(text,text,text,integer,text)', 'execute')
+     or not has_function_privilege('authenticated', 'public.submit_site_review(text,text,text,integer,text)', 'execute')
+     or not has_function_privilege('anon', 'public.list_public_site_reviews(text,integer)', 'execute')
+     or not has_function_privilege('authenticated', 'public.list_public_site_reviews(text,integer)', 'execute')
+     or has_function_privilege('service_role', 'public.list_public_site_reviews(text,integer)', 'execute') then
+    raise exception 'public_review_rpc_acl_invalid';
+  end if;
+
+  if not exists (
+    select 1 from pg_trigger
+     where tgname = 'site_customer_reviews_entitlement_gate'
+       and not tgisinternal
+  ) then
+    raise exception 'public_review_entitlement_trigger_missing';
+  end if;
+
+  if not exists (
+    select 1 from pg_class
+     where oid = 'private.site_customer_reviews'::regclass
+       and relrowsecurity and relforcerowsecurity
+  ) or not exists (
+    select 1 from pg_class
+     where oid = 'private.site_customer_review_rate_limits'::regclass
+       and relrowsecurity and relforcerowsecurity
+  ) then
+    raise exception 'private_review_tables_must_force_rls';
   end if;
 
   if not has_function_privilege('anon', 'public.get_published_site(text)', 'execute')

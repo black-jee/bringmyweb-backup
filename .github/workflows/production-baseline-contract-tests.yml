@@ -63,7 +63,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
-      - name: Replay all 13 modules and assert PostgreSQL catalog/security contracts
+      - name: Replay all 14 modules and assert PostgreSQL catalog/security contracts
         env:
           PGHOST: 127.0.0.1
           PGPORT: "5432"
