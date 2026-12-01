@@ -249,7 +249,9 @@ begin
 
   if not has_table_privilege('authenticated', 'public.site_form_submissions', 'select')
      or has_table_privilege('anon', 'public.site_form_submissions', 'select')
-     or not has_table_privilege('authenticated', 'public.site_form_submissions', 'update')
+     or not has_column_privilege('authenticated', 'public.site_form_submissions', 'status', 'update')
+     or has_column_privilege('authenticated', 'public.site_form_submissions', 'answers_snapshot', 'update')
+     or has_column_privilege('authenticated', 'public.site_form_submissions', 'consent_choices', 'update')
      or has_table_privilege('anon', 'public.site_privacy_draft_configs', 'select')
      or not has_table_privilege('authenticated', 'public.site_privacy_draft_configs', 'select')
      or not has_table_privilege('anon', 'public.site_privacy_config_versions', 'select')
