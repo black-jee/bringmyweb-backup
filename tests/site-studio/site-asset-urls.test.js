@@ -62,3 +62,18 @@ test("owner private previews sign legacy-bucket objects instead of exposing publ
   }), { [assetId]: "https://legacy.test/signed/" + projectId + "/" + assetId });
   assert.deepEqual(requestedBuckets, ["site-studio-assets-private", "site-studio-assets"]);
 });
+
+
+test("hosted owner resolver rejects public delivery before touching Storage", async () => {
+  let publicCalls = 0;
+  const client = { storage: { from: () => ({ getPublicUrl: () => { publicCalls++; return { data: { publicUrl: "https://public.test/file" } }; } }) } };
+  await assert.rejects(resolveOwnerSiteAssetUrls(client, document, projectId, { deploymentEnvironment: "preview", privateAssetDelivery: false }), /required in hosted Preview and Production/);
+  assert.equal(publicCalls, 0);
+});
+
+test("hosted public resolver rejects public delivery before touching Storage", async () => {
+  let publicCalls = 0;
+  const client = { storage: { from: () => ({ getPublicUrl: () => { publicCalls++; return { data: { publicUrl: "https://public.test/file" } }; } }) } };
+  await assert.rejects(resolvePublicSiteAssetUrls(client, document, projectId, { deploymentEnvironment: "production", privateAssetDelivery: false }), /required in hosted Preview and Production/);
+  assert.equal(publicCalls, 0);
+});
