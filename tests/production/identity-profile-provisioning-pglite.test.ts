@@ -184,8 +184,8 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     await db.exec("set role authenticated");
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [longNameUser]);
     const created = await db.query(
-      "select * from public.create_site_project($1,$2,$3,$4,$5,$6::jsonb)",
-      ["RPC Site", "rpc-site-1234abcd", "tpl_dimw_universal_business_v1", "1.0.0", 1, JSON.stringify({ hero: "Welcome" })],
+      "select * from public.create_site_draft($1,$2,$3,$4,$5::jsonb)",
+      ["RPC Site", "tpl_dimw_universal_business_v1", "1.0.0", 1, JSON.stringify({ hero: "Welcome" })],
     );
     assert.equal(created.rows.length, 1);
     assert.equal(created.rows[0].revision, 1);
@@ -225,22 +225,28 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     );
     assert.deepEqual(afterDeniedMutations.rows, [{ name: ownAssetPath }]);
 
+    const loadedDraft = await db.query(
+      "select * from public.load_site_draft($1::uuid)",
+      [created.rows[0].site_draft_id],
+    );
+    assert.equal(loadedDraft.rows.length, 1);
+    assert.equal(loadedDraft.rows[0].revision, 1);
     const nextRevision = await db.query(
-      "select public.save_site_draft($1::uuid,1,$2::jsonb) as revision",
-      [created.rows[0].project_id, JSON.stringify({ hero: "Updated" })],
+      "select public.save_site_draft($1::uuid,1,$2,$3,$4,$5::jsonb) as revision",
+      [created.rows[0].site_draft_id, "tpl_dimw_universal_business_v1", "1.0.0", 1, JSON.stringify({ hero: "Updated" })],
     );
     assert.equal(nextRevision.rows[0].revision, 2);
     await assert.rejects(
       db.query(
-        "select public.save_site_draft($1::uuid,1,$2::jsonb)",
-        [created.rows[0].project_id, JSON.stringify({ hero: "Stale write" })],
+        "select public.save_site_draft($1::uuid,1,$2,$3,$4,$5::jsonb)",
+        [created.rows[0].site_draft_id, "tpl_dimw_universal_business_v1", "1.0.0", 1, JSON.stringify({ hero: "Stale write" })],
       ),
       /revision conflict/i,
     );
 
     const published = await db.query(
-      "select * from public.publish_site_draft($1::uuid)",
-      [created.rows[0].project_id],
+      "select * from public.publish_site_version($1::uuid,2)",
+      [created.rows[0].site_draft_id],
     );
     assert.equal(published.rows[0].version_number, 1);
     const publishedVersionId = published.rows[0].version_id;
@@ -259,8 +265,8 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     await db.exec("set role authenticated");
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [longNameUser]);
     const republished = await db.query(
-      "select * from public.publish_site_draft($1::uuid)",
-      [created.rows[0].project_id],
+      "select * from public.publish_site_version($1::uuid,2)",
+      [created.rows[0].site_draft_id],
     );
     assert.equal(republished.rows[0].version_number, 2);
     assert.notEqual(republished.rows[0].version_id, publishedVersionId);
@@ -271,7 +277,7 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     assert.equal(historyCount.rows[0].count, 2);
 
     const unpublished = await db.query(
-      "select public.unpublish_site_project($1::uuid) as changed",
+      "select public.unpublish_site($1::uuid) as changed",
       [created.rows[0].project_id],
     );
     assert.equal(unpublished.rows[0].changed, true);
@@ -284,8 +290,8 @@ Deno.test("Production identity baseline provisions least-privilege member profil
 
     await db.exec("set role anon");
     const publicSite = await db.query(
-      "select project_name,project_slug,document,version_number from public.get_published_site_by_slug($1)",
-      ["rpc-site-1234abcd"],
+      "select project_id::text,project_name,document,published_at from public.get_published_site($1)",
+      [published.rows[0].slug],
     );
     assert.deepEqual(publicSite.rows, []);
     const anonStorageRead = await db.query(
