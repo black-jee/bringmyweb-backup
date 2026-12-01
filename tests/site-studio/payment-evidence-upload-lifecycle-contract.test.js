@@ -130,6 +130,21 @@ test("manual organiser deletion transitions recorded uploads into the cleanup qu
   assert.match(manualDeleteMigration, /revoke all on function public\.resolve_abandoned_payment_evidence_upload\(uuid, boolean\)[\s\S]*?from public, anon, authenticated/i);
   assert.match(manualDeleteMigration, /grant execute on function public\.resolve_abandoned_payment_evidence_upload\(uuid, boolean\)[\s\S]*?to service_role/i);
   assert.match(manualDeleteMigration, /payment_evidence_manual_delete_lifecycle_acl_invalid/);
+  for (const [name, signature] of [
+    ["mark_payment_evidence_upload_manually_deleted", "uuid, text"],
+    ["fail_payment_evidence_upload_before_storage", "uuid, text"],
+    ["resolve_abandoned_payment_evidence_upload", "uuid, boolean"],
+  ]) {
+    const start = manualDeleteMigration.indexOf(`create or replace function public.${name}`);
+    assert.ok(start >= 0, `missing ${name}`);
+    const next = manualDeleteMigration.indexOf("create or replace function", start + 1);
+    const body = manualDeleteMigration.slice(start, next < 0 ? manualDeleteMigration.length : next);
+    assert.match(body, /security definer/i, `${name} must be SECURITY DEFINER`);
+    assert.match(body, /set search_path = ''/i, `${name} must pin an empty search_path`);
+    assert.match(body, /auth\.jwt\(\) ->> 'role'[\s\S]*?service_role/i, `${name} must reject non-service callers`);
+    assert.match(manualDeleteMigration, new RegExp(`revoke all on function public\\.${name}\\(${signature.replace(/ /g, "\\s*")}\\)[\\s\\S]*?from public, anon, authenticated`, "i"));
+    assert.match(manualDeleteMigration, new RegExp(`grant execute on function public\\.${name}\\(${signature.replace(/ /g, "\\s*")}\\)[\\s\\S]*?to service_role`, "i"));
+  }
   assert.match(manualDeleteMigration, /fail_payment_evidence_upload_before_storage/);
   assert.match(manualDeleteMigration, /delete from public\.registrations/);
   assert.ok(deleteEndpoint.indexOf('storage.from("payment-evidence").remove') <
