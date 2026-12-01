@@ -8,6 +8,9 @@ test("template gallery offers a guided Template on Demand request", async () => 
   const gallery = await read("src/site-studio/refresh/StudioTemplateGalleryControls.jsx");
   const form = await read("src/site-studio/refresh/TemplateOnDemandRequest.jsx");
   const styles = await read("src/site-studio/refresh/template-on-demand.css");
+  assert.match(gallery, /VITE_SITE_TEMPLATE_ON_DEMAND_ENABLED === "true"/);
+  assert.match(gallery, /TEMPLATE_ON_DEMAND_ENABLED \? <section className="tod-gallery-cta"/);
+  assert.match(gallery, /TEMPLATE_ON_DEMAND_ENABLED && requestOpen/);
   assert.match(gallery, /Can’t find the right template/);
   assert.match(gallery, /Request a custom template/);
   assert.match(form, /free 30-minute consultation/);
@@ -65,6 +68,9 @@ test("BHAVISHYA owner dashboard receives and manages private template requests",
   assert.match(app, /dashboardView === "template-requests"/);
   assert.match(app, /notificationCounts\.templateRequests/);
   assert.match(app, /Open template requests/);
+  assert.match(app, /VITE_SITE_TEMPLATE_ON_DEMAND_ENABLED === "true"/);
+  assert.match(app, /if \(TEMPLATE_ON_DEMAND_ENABLED\) \{/);
+  assert.match(app, /dashboardView === "template-requests" && TEMPLATE_ON_DEMAND_ENABLED/);
   assert.match(app, /request_kind", "template-on-demand"/);
   assert.match(panel, /consultation_requests/);
   assert.match(panel, /Manual confirmation/);
