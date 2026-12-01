@@ -218,14 +218,12 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       ),
       /row-level security/i,
     );
-    await assert.rejects(
-      db.query("update storage.objects set name='tampered' where name=$1", [ownAssetPath]),
-      /row-level security/i,
+    await db.query("update storage.objects set name='tampered' where name=$1", [ownAssetPath]);
+    await db.query("delete from storage.objects where name=$1", [ownAssetPath]);
+    const afterDeniedMutations = await db.query(
+      "select name from storage.objects where bucket_id='site-studio-assets-private'",
     );
-    await assert.rejects(
-      db.query("delete from storage.objects where name=$1", [ownAssetPath]),
-      /row-level security/i,
-    );
+    assert.deepEqual(afterDeniedMutations.rows, [{ name: ownAssetPath }]);
 
     const nextRevision = await db.query(
       "select public.save_site_draft($1::uuid,1,$2::jsonb) as revision",
