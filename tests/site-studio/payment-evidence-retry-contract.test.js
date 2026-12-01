@@ -17,6 +17,7 @@ const handlers = await Promise.all([
 
 test("publishing payment evidence is private and has no direct client or service-role table grants", () => {
   assert.ok(publishingMigration.includes("create table private.site_publishing_payment_evidence"));
+  assert.ok(publishingMigration.includes("alter table private.site_publishing_payment_evidence enable row level security"));
   assert.ok(publishingMigration.includes("revoke all on table private.site_publishing_payment_evidence"));
   assert.ok(publishingMigration.includes("from public, anon, authenticated, service_role"));
 });

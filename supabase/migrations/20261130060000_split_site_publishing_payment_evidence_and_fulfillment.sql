@@ -40,6 +40,10 @@ create table private.site_publishing_payment_evidence (
     )
 );
 
+-- Private schema isolation is not a substitute for RLS; keep this evidence
+-- table protected even if a future API exposure or grant is introduced.
+alter table private.site_publishing_payment_evidence enable row level security;
+
 create index site_publishing_payment_evidence_order_idx
   on private.site_publishing_payment_evidence(order_id, received_at desc);
 create index site_publishing_payment_evidence_payment_idx
