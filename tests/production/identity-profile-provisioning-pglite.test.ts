@@ -386,6 +386,30 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       enquiries_rls: true,
     });
 
+    // Simulate the final Auth deletion only after the durable manifest exists.
+    // Cascading project/version deletion must pass the immutable trigger while the
+    // Storage object itself remains for the service-role cleanup/recovery phase.
+    await db.query(
+      "insert into private.account_deletion_jobs(user_id,object_paths,site_asset_paths) values ($1::uuid,'{}'::text[],$2::text[])",
+      [longNameUser, [ownAssetPath]],
+    );
+    await db.query("delete from auth.users where id = $1::uuid", [longNameUser]);
+    const cascadedVersions = await db.query(
+      "select count(*)::int as count from public.site_versions where owner_user_id=$1::uuid",
+      [longNameUser],
+    );
+    assert.equal(cascadedVersions.rows[0].count, 0);
+    const retainedAsset = await db.query(
+      "select name from storage.objects where name=$1",
+      [ownAssetPath],
+    );
+    assert.deepEqual(retainedAsset.rows, [{ name: ownAssetPath }]);
+    const deletionManifest = await db.query(
+      "select site_asset_paths from private.account_deletion_jobs where user_id=$1::uuid",
+      [longNameUser],
+    );
+    assert.deepEqual(deletionManifest.rows[0].site_asset_paths, [ownAssetPath]);
+
     await db.query("delete from auth.users where id = $1::uuid", [firstUser]);
     const durable = await db.query(
       "select user_id::text,object_paths,site_asset_paths from private.account_deletion_jobs where user_id=$1::uuid",
