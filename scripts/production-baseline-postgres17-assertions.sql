@@ -60,11 +60,23 @@ insert into private.site_customer_reviews(
   statement_timestamp(), '11111111-1111-4111-8111-111111111111'
 );
 
+insert into private.site_customer_reviews(
+  project_id, owner_user_id, site_slug_snapshot, author_name, author_email,
+  rating, review_text, status
+) values (
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  '11111111-1111-4111-8111-111111111111',
+  'replay-fixture-1234abcd',
+  'Pending visitor', 'pending@example.invalid',
+  4, 'A review awaiting moderation.', 'pending'
+);
+
 do $assertions$
 declare
   v_count integer;
   v_enabled boolean;
   v_entitled boolean;
+  v_ticket_id uuid;
   v_bucket storage.buckets%rowtype;
 begin
   select count(*) into v_count
@@ -277,6 +289,85 @@ begin
   if v_count <> 0 then
     raise exception 'public_site_rpc_must_deny_paused_billing';
   end if;
+
+  if not has_function_privilege('authenticated', 'public.list_site_customer_reviews(text,integer)', 'execute')
+     or has_function_privilege('anon', 'public.list_site_customer_reviews(text,integer)', 'execute')
+     or not has_function_privilege('authenticated', 'public.moderate_site_customer_review(uuid,text)', 'execute')
+     or has_function_privilege('anon', 'public.moderate_site_customer_review(uuid,text)', 'execute')
+     or not has_function_privilege('authenticated', 'public.list_site_customer_support_tickets(text,integer,timestamptz)', 'execute')
+     or has_function_privilege('anon', 'public.list_site_customer_support_tickets(text,integer,timestamptz)', 'execute')
+     or not has_function_privilege('authenticated', 'public.get_site_customer_support_ticket(uuid)', 'execute')
+     or has_function_privilege('anon', 'public.get_site_customer_support_ticket(uuid)', 'execute')
+     or not has_function_privilege('authenticated', 'public.list_site_customer_support_internal_notes(uuid)', 'execute')
+     or has_function_privilege('anon', 'public.list_site_customer_support_internal_notes(uuid)', 'execute')
+     or not has_function_privilege('authenticated', 'public.add_site_customer_support_internal_note(uuid,text)', 'execute')
+     or has_function_privilege('anon', 'public.add_site_customer_support_internal_note(uuid,text)', 'execute')
+     or not has_function_privilege('authenticated', 'public.update_site_customer_support_ticket_status(uuid,text)', 'execute')
+     or has_function_privilege('anon', 'public.update_site_customer_support_ticket_status(uuid,text)', 'execute')
+     or not has_function_privilege('authenticated', 'private.is_platform_owner_aal2()', 'execute')
+     or has_function_privilege('anon', 'private.is_platform_owner_aal2()', 'execute') then
+    raise exception 'platform_owner_aal2_operator_rpc_acl_invalid';
+  end if;
+
+  perform set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+  update public.profiles set platform_role = 'owner'
+   where id = '11111111-1111-4111-8111-111111111111';
+  perform set_config('request.jwt.claims', '{"aal":"aal1"}', true);
+  if private.is_platform_owner_aal2() then
+    raise exception 'aal1_must_not_be_platform_owner';
+  end if;
+
+  begin
+    perform public.moderate_site_customer_review(
+      (select id from private.site_customer_reviews where author_email='pending@example.invalid'),
+      'approved'
+    );
+    raise exception 'aal1_review_moderation_must_be_denied';
+  exception when sqlstate '42501' then
+    null;
+  end;
+
+  perform set_config('request.jwt.claims', '{"aal":"aal2"}', true);
+  if not private.is_platform_owner_aal2() then
+    raise exception 'owner_aal2_claim_should_authorize_platform_owner';
+  end if;
+
+  if not public.moderate_site_customer_review(
+       (select id from private.site_customer_reviews where author_email='pending@example.invalid'),
+       'approved'
+     ) then
+    raise exception 'owner_aal2_should_moderate_review';
+  end if;
+
+  update private.site_customer_support_settings set enabled = true where singleton;
+  perform public.create_my_support_ticket(null, 'other', 'Replay support ticket', 'Support ticket for the isolated baseline.');
+  select ticket_id into v_ticket_id
+    from public.list_site_customer_support_tickets(null, 50, null)
+   limit 1;
+  if v_ticket_id is null then
+    raise exception 'owner_aal2_support_inbox_should_list_ticket';
+  end if;
+  if not exists (select 1 from public.get_site_customer_support_ticket(v_ticket_id)) then
+    raise exception 'owner_aal2_should_read_support_ticket';
+  end if;
+  perform public.add_site_customer_support_internal_note(v_ticket_id, 'Private operator note fixture.');
+  select count(*) into v_count from public.list_site_customer_support_internal_notes(v_ticket_id);
+  if v_count <> 1 then
+    raise exception 'owner_aal2_should_read_internal_support_note';
+  end if;
+  perform public.update_site_customer_support_ticket_status(v_ticket_id, 'in_progress');
+  if not exists (
+    select 1 from private.site_customer_support_tickets
+     where id = v_ticket_id and status = 'in_progress'
+  ) then
+    raise exception 'owner_aal2_should_update_support_ticket_status';
+  end if;
+
+  update private.site_customer_support_settings set enabled = false where singleton;
+  update public.profiles set platform_role = 'member'
+   where id = '11111111-1111-4111-8111-111111111111';
+  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claim.sub', '', true);
 
   if has_table_privilege('anon', 'private.site_entitlement_notifications', 'select')
      or has_table_privilege('authenticated', 'private.site_entitlement_notifications', 'select')
