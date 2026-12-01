@@ -16,9 +16,6 @@ Deno.test("account deletion barrier requires Auth absence and a manifest-bound S
         object_paths text[] not null default '{}',
         site_asset_paths text[] not null default '{}'
       );
-      create table private.payment_evidence_upload_jobs(
-        owner_user_id uuid not null
-      );
       create function auth.role() returns text
         language sql stable
         as $$ select current_setting('request.jwt.claim.role', true) $$;
@@ -30,6 +27,9 @@ Deno.test("account deletion barrier requires Auth absence and a manifest-bound S
     const receiptMigration = await Deno.readTextFile(
       new URL("../../supabase/migrations/20261130094259_require_storage_cleanup_receipt_for_account_deletion.sql", import.meta.url),
     );
+    const uploadLifecycleMigration = await Deno.readTextFile(
+      new URL("../../supabase/migrations/20261130094305_durable_payment_evidence_upload_lifecycle.sql", import.meta.url),
+    );
     await db.exec(barrierMigration);
     // The earlier retry-safe account-deletion migration grants this RPC only
     // to service_role. The barrier replacement preserves that existing ACL.
@@ -40,17 +40,26 @@ Deno.test("account deletion barrier requires Auth absence and a manifest-bound S
         to service_role;
     `);
     await db.exec(receiptMigration);
+    await db.exec(uploadLifecycleMigration);
 
     const userId = "11111111-1111-4111-8111-111111111111";
     await db.query("insert into auth.users(id) values ($1::uuid)", [userId]);
     await db.query(
-      "insert into private.account_deletion_jobs(user_id, object_paths, site_asset_paths) values ($1::uuid, ARRAY['evidence/a'], ARRAY['private:project/a'])",
+      `insert into private.payment_evidence_upload_jobs(
+         owner_user_id, organizer_id, registration_id, object_path, file_size_bytes, status
+       ) values ($1::uuid, '22222222-2222-4222-8222-222222222222'::uuid,
+         '33333333-3333-4333-8333-333333333333'::uuid, 'evidence/upload-intent.jpg', 1024, 'recorded')`,
       [userId],
     );
     await db.query(
-      "insert into private.payment_evidence_upload_jobs(owner_user_id) values ($1::uuid)",
+      "insert into private.account_deletion_jobs(user_id, object_paths, site_asset_paths) values ($1::uuid, ARRAY['evidence/a'], ARRAY['private:project/a'])",
       [userId],
     );
+    const capturedPaths = (await db.query(
+      "select object_paths from private.account_deletion_jobs where user_id=$1::uuid",
+      [userId],
+    )).rows[0].object_paths;
+    assert.deepEqual(capturedPaths.sort(), ["evidence/a", "evidence/upload-intent.jpg"]);
 
     await db.query("select set_config('request.jwt.claim.role', 'authenticated', false)");
     await assert.rejects(
