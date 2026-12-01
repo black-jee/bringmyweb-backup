@@ -8,9 +8,9 @@ This runbook describes the durable payment-screenshot upload path used by public
 
 - `pending`: durable intent committed before Storage I/O. Account deletion must wait while this state exists.
 - `recorded`: Storage upload completed and `finish_payment_evidence_upload` committed the `payment_evidence` row.
-- `cleanup_pending`: upload failed with a settled Storage response, or an organiser removed a recorded screenshot. The cleanup worker may remove the object and confirm the ledger transition.
+- `cleanup_pending`: Storage returned a settled upload failure, a begin-intent response was uncertain but the endpoint confirmed Storage was never called, or an organiser removed a recorded screenshot. The cleanup worker checks for and removes any object before confirming the ledger transition.
 
-If the begin-intent RPC response is lost, the endpoint calls `fail_payment_evidence_upload_before_storage` because Storage has not yet been invoked; this safely settles a possibly committed intent by its object path. A thrown/transport-uncertain Storage upload or an uncertain finalize RPC deliberately leaves the intent `pending`. Do not call the failure RPC merely because a finalize response was lost: the finalize transaction may already have committed. Settled upload failures remove the incomplete registration row while retaining the upload job until Storage cleanup is confirmed.
+If the begin-intent RPC response is lost, the endpoint calls `fail_payment_evidence_upload_before_storage` because Storage has not yet been invoked; this safely settles a possibly committed intent by its object path. A thrown/transport-uncertain Storage upload or an uncertain finalize RPC deliberately leaves the intent `pending`. Do not call the failure RPC merely because a finalize response was lost: the finalize transaction may already have committed. If the begin-intent RPC itself returns an uncertain error, `fail_payment_evidence_upload_before_storage` takes the same owner lock and only settles the intent because the endpoint has not yet issued any Storage request; it also removes the incomplete registration row. Settled upload failures remove the incomplete registration row while retaining the upload job until Storage cleanup is confirmed.
 
 ## Scheduled cleanup
 
