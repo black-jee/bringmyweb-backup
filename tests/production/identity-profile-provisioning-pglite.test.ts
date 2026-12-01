@@ -9,6 +9,24 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       create role authenticated;
       create role service_role bypassrls;
       create schema auth;
+      create schema storage;
+      create table storage.buckets (
+        id text primary key,
+        name text not null,
+        public boolean not null,
+        file_size_limit bigint,
+        allowed_mime_types text[]
+      );
+      create table storage.objects (
+        id uuid primary key default gen_random_uuid(),
+        bucket_id text not null,
+        name text not null,
+        owner_id text
+      );
+      alter table storage.objects enable row level security;
+      alter table storage.objects force row level security;
+      grant usage on schema storage to anon, authenticated;
+      grant select, insert, update, delete on storage.objects to anon, authenticated;
       create table auth.users (
         id uuid primary key,
         email text,
@@ -51,6 +69,11 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       new URL("../../supabase/production-baseline/006_immutable_versions_and_unpublish.sql", import.meta.url),
     );
     await db.exec(immutableVersions);
+
+    const privateStorage = await Deno.readTextFile(
+      new URL("../../supabase/production-baseline/007_private_site_asset_storage.sql", import.meta.url),
+    );
+    await db.exec(privateStorage);
 
     const firstUser = "11111111-1111-4111-8111-111111111111";
     const secondUser = "22222222-2222-4222-8222-222222222222";
@@ -167,6 +190,41 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     assert.equal(created.rows.length, 1);
     assert.equal(created.rows[0].revision, 1);
 
+    const bucket = await db.query(
+      "select id,public,file_size_limit,allowed_mime_types from storage.buckets where id='site-studio-assets-private'",
+    );
+    assert.deepEqual(bucket.rows[0], {
+      id: "site-studio-assets-private",
+      public: false,
+      file_size_limit: 3145728,
+      allowed_mime_types: ["image/jpeg", "image/png", "image/webp", "image/avif"],
+    });
+
+    const ownAssetPath = created.rows[0].project_id + "/ast_12345678";
+    await db.query(
+      "insert into storage.objects(bucket_id,name,owner_id) values ('site-studio-assets-private',$1,$2)",
+      [ownAssetPath, longNameUser],
+    );
+    const ownAssetRead = await db.query(
+      "select name from storage.objects where bucket_id='site-studio-assets-private'",
+    );
+    assert.deepEqual(ownAssetRead.rows, [{ name: ownAssetPath }]);
+    await assert.rejects(
+      db.query(
+        "insert into storage.objects(bucket_id,name,owner_id) values ('site-studio-assets-private',$1,$2)",
+        [created.rows[0].project_id + "/ast_crossowner1", secondUser],
+      ),
+      /row-level security/i,
+    );
+    await assert.rejects(
+      db.query("update storage.objects set name='tampered' where name=$1", [ownAssetPath]),
+      /row-level security/i,
+    );
+    await assert.rejects(
+      db.query("delete from storage.objects where name=$1", [ownAssetPath]),
+      /row-level security/i,
+    );
+
     const nextRevision = await db.query(
       "select public.save_site_draft($1::uuid,1,$2::jsonb) as revision",
       [created.rows[0].project_id, JSON.stringify({ hero: "Updated" })],
@@ -230,6 +288,16 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       ["rpc-site-1234abcd"],
     );
     assert.deepEqual(publicSite.rows, []);
+    const anonStorageRead = await db.query(
+      "select name from storage.objects where bucket_id='site-studio-assets-private'",
+    );
+    assert.deepEqual(anonStorageRead.rows, []);
+    await assert.rejects(
+      db.query(
+        "insert into storage.objects(bucket_id,name,owner_id) values ('site-studio-assets-private','00000000-0000-4000-8000-000000000000/ast_anonymous1',null)",
+      ),
+      /row-level security/i,
+    );
 
     await assert.rejects(
       db.query("select * from public.site_projects"),
@@ -243,6 +311,13 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       "select id::text from public.site_projects where slug='rpc-site-1234abcd'",
     );
     assert.deepEqual(otherOwnerRows.rows, []);
+    await assert.rejects(
+      db.query(
+        "insert into storage.objects(bucket_id,name,owner_id) values ('site-studio-assets-private',$1,$2)",
+        [created.rows[0].project_id + "/ast_crossownr2", secondUser],
+      ),
+      /row-level security/i,
+    );
     await db.exec("reset role");
 
     const packageId = "tpl_dimw_universal_business_v1";
