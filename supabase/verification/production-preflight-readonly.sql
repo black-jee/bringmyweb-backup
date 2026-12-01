@@ -22,9 +22,9 @@ where n.nspname in ('public','private')
 group by n.oid,n.nspname
 order by n.nspname;
 
--- 3. Migration ledger presence and exact count (Supabase project baseline).
+-- 3. Migration ledger presence. NULL is expected before the first migration.
+-- If this relation exists, inspect it separately with SELECT count(*) FROM ... .
 select to_regclass('supabase_migrations.schema_migrations') as migration_ledger_relation;
-select count(*) as migration_count from supabase_migrations.schema_migrations;
 
 -- 4. RLS posture of every application table.
 select n.nspname as schema_name,
