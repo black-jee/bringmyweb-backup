@@ -117,5 +117,5 @@ test("DIMW native name and message are always required and editor cannot disable
   const form = MANIFEST.sections.find(section => section.type === "enquiry_form");
   assert.match(source, /name="name"[^>]*required/);
   assert.match(source, /name="message"[^>]*required/);
-  assert.doesNotMatch(form.editor.map(field => field.id), /name_required|message_required/);
+  assert.doesNotMatch(form.editor.map(field => field.id).join(" "), /name_required|message_required/);
 });
