@@ -251,3 +251,8 @@ Next gate: perform the remaining read-only review of live-vs-branch RPC/function
 - The existing review visibility/moderation assertions temporarily enabled the review release switch for synthetic fixtures, then restored it to false before the privacy-gate tests.
 - The focused Site Studio security workflow [#46706657853](https://github.com/black-jee/bringmyweb-backup/actions/runs/46706657853) passed the public enquiry/form frontend callback gates.
 - No scheduled cleanup invoker was created, and no public submission switch was enabled. These features remain disabled until the outstanding privacy/operations work is completed.
+
+
+## Account-deletion CORS source correction — 1 Dec 2026
+
+The account-deletion Edge Function previously maintained a separate stale origin list and did not allow the verified Production Vercel domain. It now uses the shared Site Studio/publishing CORS helper. Focused run [#46708483589](https://github.com/black-jee/bringmyweb-backup/actions/runs/46708483589) passed the account-deletion CORS contract and shared-origin tests. No deployment occurred; live browser preflight/POST validation remains pending.
