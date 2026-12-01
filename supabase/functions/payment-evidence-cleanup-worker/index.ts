@@ -67,6 +67,26 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  // Stale pending intents are never swept automatically. An operator must
+  // explicitly attest that the Storage request is no longer in flight.
+  const recoveryUploadId = req.headers.get("x-payment-evidence-upload-recovery-id") ?? "";
+  if (recoveryUploadId) {
+    const confirmedNoRequestInFlight = req.headers.get("x-confirm-no-request-in-flight") === "true";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(recoveryUploadId) ||
+        !confirmedNoRequestInFlight) {
+      return json(400, { error: "A valid upload ID and explicit no-request-in-flight confirmation are required." });
+    }
+    const { data: resolved, error: resolveError } = await admin.rpc(
+      "resolve_abandoned_payment_evidence_upload",
+      { p_upload_id: recoveryUploadId, p_confirm_no_request_in_flight: true },
+    );
+    if (resolveError || resolved !== true) {
+      console.error("payment_evidence_stale_intent_resolution_failed");
+      return json(409, { error: "The upload intent could not be safely resolved. Check its age and account-deletion state." });
+    }
+    return json(200, { ok: true, resolved_upload_id: recoveryUploadId });
+  }
+
   try {
     const { data, error } = await admin.rpc("list_payment_evidence_upload_recovery_queue", {
       p_limit: 25,
