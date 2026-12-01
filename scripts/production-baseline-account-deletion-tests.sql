@@ -155,8 +155,8 @@ declare
   v_manifest jsonb;
 begin
   v_manifest := public.resume_account_deletion_storage('a1111111-1111-4111-8111-111111111111');
-  if v_manifest -> 'payment_evidence_paths' <> '[]'::jsonb
-     or v_manifest -> 'site_asset_paths' <> to_jsonb(array[
+  if v_manifest -> 'payment_evidence_paths' is distinct from '[]'::jsonb
+     or v_manifest -> 'site_asset_paths' is distinct from to_jsonb(array[
        'private:b2222222-2222-4222-8222-222222222222/ast_abcdefgh'
      ]::text[]) then
     raise exception 'account_deletion_resume_manifest_mismatch: %', v_manifest;

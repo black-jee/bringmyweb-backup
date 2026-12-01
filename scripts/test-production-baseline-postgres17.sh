@@ -40,7 +40,9 @@ done
 
 echo "==> Running PostgreSQL 17 catalog, RLS, bucket, ACL and entitlement assertions"
 $PSQL -f scripts/production-baseline-postgres17-assertions.sql
-\necho "==> Running account-deletion manifest, receipt and recovery contracts"\n$PSQL -f scripts/production-baseline-account-deletion-tests.sql\n
+echo "==> Running account-deletion manifest, receipt and recovery contracts"
+$PSQL -f scripts/production-baseline-account-deletion-tests.sql
+
 echo "==> Verifying anon cannot execute the service-role-only public entitlement RPC"
 if $PSQL -At -c "set role anon; select public.site_project_has_public_entitlement('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');" >/tmp/anon-entitlement.out 2>/tmp/anon-entitlement.err; then
   echo "ERROR: anon unexpectedly executed public entitlement RPC" >&2

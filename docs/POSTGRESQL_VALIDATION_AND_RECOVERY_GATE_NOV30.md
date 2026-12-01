@@ -216,3 +216,10 @@ Next gate: perform the remaining read-only review of live-vs-branch RPC/function
 - A second call-path audit found the same receipt requirement was missing from the actual local Storage API integration harness. The account-deletion Edge Function already records the receipt correctly, but `scripts/test-storage-api-security.mjs` removed both Storage objects and deleted Auth before calling completion without recording it.
 - Commit `248e83df985d21048a1ac4cc8b5b857a51498e04` fixes the harness: after the real Storage API deletes and Auth deletion, it calls `mark_account_deletion_storage_cleanup_complete`, checks the returned boolean, then resumes and completes the deletion job. This keeps the test aligned with the production Edge Function contract.
 - Latest reviewed source head: `248e83df985d21048a1ac4cc8b5b857a51498e04`. The manual full workflow has not yet been run on this head. No CI pass is claimed for the new SQL fixture or Storage API harness changes.
+
+
+## PostgreSQL 17 run of the new Production account-deletion module — 1 Dec 2026
+
+- Run [#46703428780](https://github.com/black-jee/bringmyweb-backup/actions/runs/46703428780) successfully applied all 19 candidate modules, including module 019, and passed the catalog/security assertion script. The separate account-deletion contract script was not reached because its shell runner insertion contained literal escaped newline characters and attempted to execute `necho`.
+- This is a harness formatting defect, not a SQL module failure. The runner is corrected to use actual line breaks. The module's receipt consistency constraint is also tightened to reject a non-null completion timestamp with a NULL digest, and the JSON manifest test uses NULL-safe comparisons.
+- The run did **not** validate the new account-deletion contract script. The corrected replay must pass before module 019 is treated as validated.
