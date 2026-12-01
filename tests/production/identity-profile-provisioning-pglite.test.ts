@@ -336,6 +336,7 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       [billingProject],
     );
     assert.equal(ownerBilling.rows.length,1);
+    await db.exec(`select set_config('request.jwt.claim.sub','${secondUser}',false)`);
     const otherBilling = await db.query(
       "select project_id from public.site_billing_accounts where project_id=$1",
       [billingProject],
