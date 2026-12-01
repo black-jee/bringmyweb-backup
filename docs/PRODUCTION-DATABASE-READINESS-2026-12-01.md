@@ -234,3 +234,15 @@ The migration now explicitly revokes execution from `PUBLIC`, `anon`, and `authe
 - These are source-contract and PGlite regression results. They do not establish that the 1 Dec migration has been applied to Testing001 or Production, or that the full migration replay/real Supabase stack passes.
 
 The migration-ledger verification script also had a stale variable reference after its wording was corrected. It now reports expected/applied version counts from the actual repository list. The full local Supabase validation workflow remains manual-only and has not been dispatched.
+
+
+## Current validation and source review checkpoint — 1 Dec 2026, later pass
+
+- The branch has 125 SQL migration files with 125 unique, well-formed version prefixes. The earlier duplicate-prefix blocker is resolved in current source.
+- The full Testing001 history comparison remains divergent: 131 live rows, 125 repository files, 55 exact version/name matches, one same-version name mismatch, 69 repository-only version identities and 75 live-only identities. These counts do not prove missing SQL bodies; do not reconcile by timestamp renaming or remote migration repair.
+- The manual full-validation workflow is manual-dispatch only. The connected GitHub integration exposes no workflow-dispatch operation, so it has not been started. Its runtime tests and full disposable Supabase/Storage API replay remain unverified on the current branch.
+- Source review found a missing explicit revoke/grant boundary for the redefined `resolve_abandoned_payment_evidence_upload(uuid, boolean)` function in the 1 Dec manual-evidence-deletion migration. The migration now explicitly revokes from `PUBLIC`, `anon`, and `authenticated`, then grants only `service_role`. This makes the migration's own ACL verification independent of inherited ACL state.
+- The payment-evidence upload lifecycle contract test now verifies SECURITY DEFINER, empty search_path, service-role JWT checks and explicit revoke/grant statements for all three manual evidence cleanup RPCs.
+- [Payment-evidence contracts #46687738119](https://github.com/black-jee/bringmyweb-backup/actions/runs/46687738119) passed on source commit `1f311e2bbb0ef6dc2bc38e26457601a459315eeb`, including the strengthened SQL-source contract assertions and account-deletion receipt PGlite regression.
+- The migration-ledger verification script's stale `expectedCount` reference was corrected. The check and workflow summary now accurately say migration *version* ledger parity; they do not claim to compare names or SQL body hashes.
+- No Testing001 or Production database writes, remote migration repair, Auth/Storage changes, Edge Function deployment, secret/config change, payment or website deployment occurred.
