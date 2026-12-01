@@ -7,7 +7,9 @@ begin;
 
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
-grant usage on schema private to service_role;
+-- Authenticated policies and narrowly granted helper calls need schema visibility.
+-- This does not expose private through PostgREST; only explicitly granted functions are callable.
+grant usage on schema private to authenticated, service_role;
 
 create table public.profiles (
   id uuid primary key references auth.users(id) on delete cascade,
