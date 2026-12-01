@@ -67,6 +67,7 @@ const formatTestPaymentDate = (value) => { if (!value) return "Not recorded"; co
 const SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED = import.meta.env.VITE_SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED === "true";
 // Test Mode is a separately gated sandbox lane. It must not depend on the live publishing entitlement rollout.
 const SITE_TEST_PAYMENT_LANE_ENABLED = import.meta.env.VITE_SITE_TEST_PAYMENT_LANE_ENABLED === "true";
+const CUSTOMER_SUPPORT_ENABLED = import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true";
 const RAZORPAY_CHECKOUT_SCRIPT_URL = "https://checkout.razorpay.com/v1/checkout.js";
 let razorpayCheckoutScriptPromise = null;
 function loadRazorpayCheckout() {
@@ -363,6 +364,12 @@ function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut }) {
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
+    if (!CUSTOMER_SUPPORT_ENABLED) {
+      setLoading(false);
+      setTickets([]);
+      setError("");
+      return undefined;
+    }
     let active = true;
     setLoading(true);
     supabase.rpc("list_my_support_tickets", { p_limit: 20 }).then(({ data, error: requestError }) => {
@@ -382,7 +389,7 @@ function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut }) {
 
   const submitTicket = async (event) => {
     event.preventDefault();
-    if (busy) return;
+    if (!CUSTOMER_SUPPORT_ENABLED || busy) return;
     const isReview = submissionKind === "review";
     const minimumLength = isReview ? 8 : 5;
     if (message.trim().length < minimumLength) {
@@ -1652,7 +1659,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     </div>
   </main>;
 
-  if (screen === "help") return <SiteCustomerSupportPage user={user} sites={sites} onNavigate={setScreen} onSignOut={onSignOut}/>;
+  if (screen === "help") return CUSTOMER_SUPPORT_ENABLED
+    ? <SiteCustomerSupportPage user={user} sites={sites} onNavigate={setScreen} onSignOut={onSignOut}/>
+    : <StudioRefreshShell className="studio-support-page" activeScreen="sites" breadcrumb="Help & Feedback" onNavigate={setScreen} onSignOut={onSignOut}><section className="studio-dashboard studio-support-dashboard"><span className="studio-kicker">HELP & FEEDBACK</span><h1>Support is not available yet</h1><p className="studio-support-intro">Customer support submissions are not enabled in this environment. Your account and website data are unaffected.</p><button className="studio-primary" type="button" onClick={() => setScreen("sites")}>Back to my websites</button></section></StudioRefreshShell>;
 
   if (screen === "profile") return <StudioRefreshShell className="studio-profile-page" activeScreen="profile" breadcrumb="Profile & security" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     <section className="studio-dashboard studio-profile">
