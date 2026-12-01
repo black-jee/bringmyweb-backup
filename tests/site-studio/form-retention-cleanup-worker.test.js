@@ -31,6 +31,7 @@ const migration = await readFile(
 test("database retention RPC is bounded, deletion-serialized, and preserves manual anchors", () => {
   assert.match(migration, /auth\.role\(\).*service_role/s);
   assert.match(migration, /p_limit < 1 or p_limit > 500/i);
+  assert.match(migration, /limit p_limit/i);
   assert.match(migration, /pg_advisory_xact_lock/i);
   assert.match(migration, /hashtextextended\(v_owner_id::text, 0\)/i);
   assert.match(migration, /private\.account_deletion_jobs/i);
