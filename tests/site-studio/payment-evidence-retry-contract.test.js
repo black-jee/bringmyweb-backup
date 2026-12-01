@@ -6,7 +6,7 @@ const root = new URL("../../", import.meta.url);
 const read = (path) => readFile(new URL(path, root), "utf8");
 
 const helper = await read("supabase/functions/_shared/razorpay-webhook-core.js");
-const migration = await read("supabase/migrations/20261130120000_payment_evidence_retry_compatibility.sql");
+const migration = await read("supabase/migrations/20261130094250_payment_evidence_retry_compatibility.sql");
 const publishingMigration = await read("supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql");
 const handlers = await Promise.all([
   read("supabase/functions/verify-site-test-payment/index.ts"),
