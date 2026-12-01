@@ -47,6 +47,7 @@ on:
       - "supabase/functions/_shared/site-publishing-cors.js"
       - "tests/site-studio/account-deletion-cors.test.js"
       - "tests/site-studio/form-retention-cleanup-worker.test.js"
+      - "tests/site-studio/customer-support-production-gate.test.js"
       - "tests/site-studio/publishing-cors.test.js"
       - ".github/workflows/site-asset-security-tests.yml"
 
