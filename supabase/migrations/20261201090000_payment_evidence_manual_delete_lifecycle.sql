@@ -199,6 +199,14 @@ end;
 $function$;
 
 
+-- PostgreSQL grants EXECUTE to PUBLIC on newly created functions by default.
+-- Explicitly remove that default before the ACL verification below.
+revoke all on function public.resolve_abandoned_payment_evidence_upload(uuid, boolean)
+  from public, anon, authenticated;
+grant execute on function public.resolve_abandoned_payment_evidence_upload(uuid, boolean)
+  to service_role;
+
+
 do $verify$
 begin
   if not has_function_privilege(

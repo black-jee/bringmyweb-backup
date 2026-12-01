@@ -127,6 +127,8 @@ test("manual organiser deletion transitions recorded uploads into the cleanup qu
   assert.match(manualDeleteMigration, /account_deletion_jobs/);
   assert.match(manualDeleteMigration, /status = 'cleanup_pending'/);
   assert.match(manualDeleteMigration, /grant execute[\s\S]*?to service_role/i);
+  assert.match(manualDeleteMigration, /revoke all on function public\.resolve_abandoned_payment_evidence_upload\(uuid, boolean\)[\s\S]*?from public, anon, authenticated/i);
+  assert.match(manualDeleteMigration, /grant execute on function public\.resolve_abandoned_payment_evidence_upload\(uuid, boolean\)[\s\S]*?to service_role/i);
   assert.match(manualDeleteMigration, /payment_evidence_manual_delete_lifecycle_acl_invalid/);
   assert.match(manualDeleteMigration, /fail_payment_evidence_upload_before_storage/);
   assert.match(manualDeleteMigration, /delete from public\.registrations/);

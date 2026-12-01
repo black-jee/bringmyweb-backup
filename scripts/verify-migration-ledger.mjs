@@ -31,7 +31,7 @@ const duplicateApplied = appliedVersions.filter((version, index) => appliedVersi
 
 if (missing.length || unexpected.length || duplicateApplied.length || appliedVersions.length !== expectedVersions.length) {
   throw new Error(JSON.stringify({
-    expectedCount,
+    expectedCount: expectedVersions.length,
     appliedCount: appliedVersions.length,
     missing,
     unexpected,
@@ -39,4 +39,4 @@ if (missing.length || unexpected.length || duplicateApplied.length || appliedVer
   }, null, 2));
 }
 
-console.log(`Verified migration version ledger parity: ${appliedVersions.length}/${expectedCount} unique versions applied.`);
+console.log(`Verified migration version ledger parity: ${appliedVersions.length}/${expectedVersions.length} unique versions applied.`);
