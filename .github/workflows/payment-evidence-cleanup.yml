@@ -1,0 +1,47 @@
+name: Payment evidence cleanup
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: payment-evidence-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Validate required secrets
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          PAYMENT_EVIDENCE_CLEANUP_TOKEN: ${{ secrets.PAYMENT_EVIDENCE_CLEANUP_TOKEN }}
+        run: |
+          test -n "$SUPABASE_URL"
+          test -n "$SUPABASE_ANON_KEY"
+          test "${#PAYMENT_EVIDENCE_CLEANUP_TOKEN}" -ge 32
+          case "$SUPABASE_URL" in
+            https://*.supabase.co) ;;
+            *) echo "SUPABASE_URL must be a hosted Supabase project URL"; exit 1 ;;
+          esac
+
+      - name: Invoke bounded cleanup worker
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          PAYMENT_EVIDENCE_CLEANUP_TOKEN: ${{ secrets.PAYMENT_EVIDENCE_CLEANUP_TOKEN }}
+        run: |
+          response="$(curl --fail --silent --show-error --max-time 100 \
+            --request POST "${SUPABASE_URL%/}/functions/v1/payment-evidence-cleanup-worker" \
+            --header "apikey: $SUPABASE_ANON_KEY" \
+            --header "x-payment-evidence-cleanup-token: $PAYMENT_EVIDENCE_CLEANUP_TOKEN" \
+            --header "content-type: application/json" \
+            --data '{}')"
+          printf '%s\n' "$response"
+          printf '%s' "$response" | jq --exit-status '.ok == true'
