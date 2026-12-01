@@ -204,14 +204,11 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       allowed_mime_types: ["image/jpeg", "image/png", "image/webp", "image/avif"],
     });
     await db.exec("set role authenticated");
-
-    console.log("STORAGE_TEST_1_BEFORE_UPLOAD");
     const ownAssetPath = created.rows[0].project_id + "/ast_12345678";
     await db.query(
       "insert into storage.objects(bucket_id,name,owner_id) values ('site-studio-assets-private',$1,$2)",
       [ownAssetPath, longNameUser],
     );
-    console.log("STORAGE_TEST_2_AFTER_UPLOAD");
     const ownAssetRead = await db.query(
       "select name from storage.objects where bucket_id='site-studio-assets-private'",
     );
@@ -229,16 +226,12 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       "select name from storage.objects where bucket_id='site-studio-assets-private'",
     );
     assert.deepEqual(afterDeniedMutations.rows, [{ name: ownAssetPath }]);
-
-    console.log("STORAGE_TEST_3_AFTER_STORAGE_POLICY_TESTS");
     const loadedDraft = await db.query(
       "select * from public.load_site_draft($1::uuid)",
       [created.rows[0].site_draft_id],
     );
-    console.log("STORAGE_TEST_4_AFTER_LOAD_DRAFT");
     assert.equal(loadedDraft.rows.length, 1);
     assert.equal(loadedDraft.rows[0].revision, 1);
-    console.log("STORAGE_TEST_5_BEFORE_SAVE_DRAFT");
     const nextRevision = await db.query(
       "select public.save_site_draft($1::uuid,1,$2,$3,$4,$5::jsonb) as revision",
       [created.rows[0].site_draft_id, "tpl_dimw_universal_business_v1", "1.0.0", 1, JSON.stringify({ hero: "Updated" })],
@@ -251,8 +244,6 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       ),
       /revision conflict/i,
     );
-
-    console.log("STORAGE_TEST_6_BEFORE_PUBLISH");
     const published = await db.query(
       "select * from public.publish_site_version($1::uuid,2)",
       [created.rows[0].site_draft_id],
@@ -298,8 +289,6 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     await db.exec("reset role");
 
     await db.exec("set role anon");
-    console.log("STORAGE_TEST_4_BEFORE_PUBLIC_CALL");
-    console.log("STORAGE_TEST_7_BEFORE_PUBLIC_CALL");
     const publicSite = await db.query(
       "select project_id::text,project_name,document,published_at from public.get_published_site($1)",
       [published.rows[0].slug],
@@ -410,7 +399,6 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       "insert into private.account_deletion_jobs(user_id,object_paths,site_asset_paths) values ($1::uuid,'{}'::text[],$2::text[])",
       [longNameUser, [ownAssetPath]],
     );
-    console.log("STORAGE_TEST_5_BEFORE_AUTH_DELETE");
     await db.query("delete from auth.users where id = $1::uuid", [longNameUser]);
     const cascadedVersions = await db.query(
       "select count(*)::int as count from public.site_versions where owner_user_id=$1::uuid",
@@ -427,8 +415,6 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       [longNameUser],
     );
     assert.deepEqual(deletionManifest.rows[0].site_asset_paths, [ownAssetPath]);
-
-    console.log("STORAGE_TEST_6_BEFORE_SECOND_AUTH_DELETE");
     await db.query("delete from auth.users where id = $1::uuid", [firstUser]);
     const durable = await db.query(
       "select user_id::text,object_paths,site_asset_paths from private.account_deletion_jobs where user_id=$1::uuid",
