@@ -28,27 +28,59 @@ const missing = required.filter((name) => !process.env[name]?.trim());
 
 if (missing.length) {
   console.error("[deployment-env] Refusing to build: missing required " + platform + " environment variable(s): " + missing.join(", "));
-  console.error("[deployment-env] Configure these in the " + platform + " Environment settings. Preview must use the Testing001 project; do not copy Production values into Preview.");
   process.exit(1);
+}
+
+function parseSupabaseUrl(value, variableName) {
+  let parsed;
+  try {
+    parsed = new URL(value);
+  } catch {
+    throw new Error(variableName + " must be a valid absolute URL.");
+  }
+  if (parsed.protocol !== "https:" || !parsed.hostname.endsWith(".supabase.co")
+    || parsed.port || parsed.username || parsed.password || parsed.pathname !== "/"
+    || parsed.search || parsed.hash) {
+    throw new Error(variableName + " must be a canonical HTTPS Supabase project URL.");
+  }
+  return parsed;
 }
 
 let supabaseUrl;
 try {
-  supabaseUrl = new URL(process.env.VITE_SUPABASE_URL);
-} catch {
-  console.error("[deployment-env] VITE_SUPABASE_URL must be a valid absolute URL.");
-  process.exit(1);
-}
-
-if (supabaseUrl.protocol !== "https:" || !supabaseUrl.hostname.endsWith(".supabase.co")) {
-  console.error("[deployment-env] VITE_SUPABASE_URL must use an HTTPS Supabase project URL.");
+  supabaseUrl = parseSupabaseUrl(process.env.VITE_SUPABASE_URL, "VITE_SUPABASE_URL");
+} catch (error) {
+  console.error("[deployment-env] Refusing to build: " + error.message);
   process.exit(1);
 }
 
 const testing001Host = "vctyqqzedytovfsayqae.supabase.co";
-if (deploymentEnvironment !== "development" && supabaseUrl.hostname !== testing001Host) {
-  console.error("[deployment-env] " + deploymentEnvironment + " builds must target the approved Testing001 Supabase project.");
+if (deploymentEnvironment === "preview" && supabaseUrl.hostname !== testing001Host) {
+  console.error("[deployment-env] Preview builds must target the approved Testing001 Supabase project.");
   process.exit(1);
+}
+
+if (deploymentEnvironment === "production") {
+  const productionUrlValue = process.env.VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL?.trim();
+  if (!productionUrlValue) {
+    console.error("[deployment-env] Refusing Production build: VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL is required.");
+    process.exit(1);
+  }
+  let productionUrl;
+  try {
+    productionUrl = parseSupabaseUrl(productionUrlValue, "VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL");
+  } catch (error) {
+    console.error("[deployment-env] Refusing Production build: " + error.message);
+    process.exit(1);
+  }
+  if (productionUrl.hostname === testing001Host) {
+    console.error("[deployment-env] Production must use a separate Supabase project; Testing001 is Preview-only.");
+    process.exit(1);
+  }
+  if (supabaseUrl.origin !== productionUrl.origin) {
+    console.error("[deployment-env] Production VITE_SUPABASE_URL must exactly match VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL.");
+    process.exit(1);
+  }
 }
 
 const booleanFlags = [
