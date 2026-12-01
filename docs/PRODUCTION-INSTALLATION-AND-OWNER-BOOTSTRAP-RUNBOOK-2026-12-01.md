@@ -34,6 +34,7 @@ The current candidate contains 19 ordered SQL modules under `supabase/production
 17. `017_platform_owner_aal2_operations.sql`
 18. `018_entitlement_lifecycle_operations.sql`
 19. `019_account_deletion_operations.sql`
+20. `020_public_submission_privacy_release.sql`
 
 These are candidate SQL modules, not files in the Supabase migration ledger. They must not be mixed with the legacy `supabase/migrations/` history or pushed remotely by accident.
 
@@ -56,6 +57,8 @@ Before converting these modules into a Production-specific migration set:
 - Verify Production website domain and reconcile every Edge Function CORS allowlist before deployment.
 - Confirm the Production owner identity and complete the one-time bootstrap below.
 - Keep trial activation, Test Mode payments, Template-on-Demand, support operations, entitlement notifications and public billing enforcement disabled until their separate release criteria are satisfied.
+- Keep public enquiries and customer reviews disabled until privacy snapshots and retention/deletion policies are implemented. Keep unified forms disabled until the bounded retention purge is invoked by a trusted, monitored scheduler. Database release switches and frontend flags both default off; do not enable them as part of baseline installation.
+- Leave `VITE_SITE_PUBLIC_ENQUIRIES_ENABLED` and `VITE_SITE_PUBLIC_FORMS_ENABLED` unset/false. The public UI callbacks are withheld unless explicitly enabled, and the database independently rejects submissions while the release switches are off.
 - Production Razorpay checkout/webhook/refund/reconciliation is not part of this 19-module candidate. Do not accept customer payments until merchant authority, legal/tax treatment, credentials, webhook verification, refunds, reconciliation and support procedures are reviewed and tested.
 - No scheduler is installed for entitlement notifications/expiry. Keep automatic lifecycle actions disabled until a trusted service-role invoker and monitoring/retry policy are reviewed.
 - Keep `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY=false` until the complete Production schema, security catalog, Storage configuration, Edge Function contracts and owner bootstrap are independently verified.
@@ -146,3 +149,15 @@ Do not create additional owners through self-service signup or editable metadata
 - No Production Storage bucket or object has been created or copied.
 - No Edge Function, secret, payment configuration, scheduler, website deployment or release flag has been changed.
 - PR #2 remains draft/open/unmerged.
+
+
+## Public submission privacy gate — module 020
+
+Module `020_public_submission_privacy_release.sql` is now part of the validated 20-module candidate.
+
+- Public enquiries and customer reviews default off because their current data model does not yet provide a complete privacy snapshot and retention lifecycle.
+- Unified form submissions default off until a trusted scheduled invoker is installed for the bounded expiry cleanup RPC.
+- Form retention policies are restricted to `submitted_at`; `closed_at` and `last_interaction_at` are rejected until their lifecycle events exist.
+- `purge_expired_site_form_submissions` is service-role-only, bounded to 1,000 rows per call, uses `FOR UPDATE SKIP LOCKED`, excludes pending retention anchors, and records a PII-free batch audit.
+- The frontend independently withholds enquiry/form callbacks unless their Vite flags are explicitly true. The database remains the authoritative gate.
+- No scheduler or release switch was enabled. These paths remain unavailable in Production until their separate privacy and operations gates pass.
