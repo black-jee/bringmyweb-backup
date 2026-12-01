@@ -5,6 +5,8 @@ on:
     paths:
       - "supabase/production-baseline/**"
       - "tests/production/**"
+      - "scripts/production-baseline-postgres17-*.sql"
+      - "scripts/test-production-baseline-postgres17.sh"
       - ".github/workflows/production-baseline-contract-tests.yml"
 
 permissions:
