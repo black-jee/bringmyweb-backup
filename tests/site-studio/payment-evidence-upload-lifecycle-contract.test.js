@@ -103,7 +103,11 @@ test("cleanup worker is secret-gated and only processes settled cleanup intents"
   assert.match(worker, /storage\.from\("payment-evidence"\)\.list/);
   assert.match(worker, /confirm_payment_evidence_upload_cleanup/);
   assert.match(worker, /defer_payment_evidence_upload_cleanup/);
-  assert.doesNotMatch(worker, /resolve_abandoned_payment_evidence_upload/);
+  assert.match(worker, /resolve_abandoned_payment_evidence_upload/);
+  assert.match(worker, /x-confirm-no-request-in-flight/);
+  assert.match(worker, /confirmedNoRequestInFlight/);
+  assert.match(workflow, /confirm_no_request_in_flight:[\\s\\S]*?type: boolean[\\s\\S]*?default: false/);
+  assert.match(workflow, /recovery_upload_id:[\\s\\S]*?type: string/);
 });
 
 test("manual organiser deletion transitions recorded uploads into the cleanup queue", () => {
