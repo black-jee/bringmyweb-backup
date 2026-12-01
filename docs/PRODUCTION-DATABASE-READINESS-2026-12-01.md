@@ -377,3 +377,16 @@ No Edge Function was deployed and no Supabase secret/configuration was changed. 
 ### Form-retention worker prepared, not activated — 1 Dec 2026
 
 A server-to-server Edge Function source now exists at `supabase/functions/site-form-retention-cleanup/index.ts`. It rejects browser Origin headers, requires a dedicated 32+ character secret, uses constant-time comparison, and invokes only the bounded 500-row cleanup RPC. The secret, deployment and schedule have not been configured. Forms remain disabled in both the database and frontend until a trusted scheduled invocation is installed and observed. The manual validation workflow includes Deno type-checking for this worker and the account-deletion function.
+
+
+
+## Production preparation refresh — 2 Dec 2026
+
+- The clean Production candidate remains the separate 20-module package under `supabase/production-baseline/`; it is not the historical migration chain.
+- Added `docs/PRODUCTION-BASELINE-MANIFEST-2026-12-02.md`, recording the exact 20-module order, Git blob IDs and file sizes from source tree commit `874a200351344011b0a560be3105ee12ce1e3dd3`. The manifest is an immutable review aid, not installation authorization.
+- The seven migration files previously described as missing from the working PR branch were rechecked against trusted branch `fix/launch-critical-safety-20261130`. All seven already exist on the working branch and their Git blob IDs match the trusted source byte-for-byte. No migration source was reconstructed or altered.
+- The historical migration inventory on the current working branch contains 126 SQL files with unique 14-digit version prefixes. This historical chain remains distinct from the 20-module clean Production baseline and must not be replayed into the empty Production project.
+- Fixed malformed pgTAP `throws_ok` SQL strings in `site_form_submission_retention_purge.test.sql` and `site_studio_account_deletion_storage_recovery.test.sql`. The assertions now contain complete `$$select public.<function>(...)$$` SQL expressions. The latest failed full workflow (#46724333129) ran before these corrections and is not validation of them.
+- The corrected full manual validation has **not** been dispatched. No claim is made that the pgTAP suites, real Supabase Storage API checks, multi-session race tests, Edge Function typechecks or production build pass on the current head.
+- PR #2 remains open, draft and unmerged. Production remains empty and untouched; no SQL, Auth, Storage, Edge Function, secret, scheduler, payment, deployment or release-switch change was performed.
+- Next gate: inspect the final branch diff and corrected test source, then run the one full manual validation. Only after that succeeds should the exact clean-baseline installation package and operational checklist be presented for separate Production approval.
