@@ -162,3 +162,15 @@ The PostgreSQL 17 harness now also launches concurrent sessions against the serv
 The successful run is [Production baseline identity contracts #74](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681651484), source commit `be8fa21ef2de390961ce8b6a879595af72ee8164`. Its PostgreSQL 17 replay job passed along with the existing PGlite job. The same commit passed [Site asset security contracts #93](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681651457) and [Payment-evidence contracts #105](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681651623).
 
 An intermediate run of the added concurrency harness failed due to shell quoting in the result-count expression; that harness defect was corrected, and the successful run above executes both concurrent request and byte-budget tests. This verifies the budget RPC row-lock behavior under this PostgreSQL 17 test harness. It does not test concurrent account-deletion/write serialization or the Edge Function's end-to-end HTTP behavior.
+
+
+### Account write/deletion advisory-lock contract
+
+The PostgreSQL 17 harness now starts an authenticated transaction that calls `private.is_active_account_for_write()` and holds the transaction open. A second session then attempts to acquire the documented shared key, `pg_advisory_xact_lock(hashtextextended(user_id::text, 0))`; it blocks until the first transaction releases its lock. This verifies that the account-write helper and the documented deletion-preparation lock key serialize as designed. It does **not** prove that an end-to-end deletion orchestrator exists or that Storage/Auth cleanup recovery is complete.
+
+Successful evidence on source commit `2a7fd9403d5206da9477ec2aaedeb5116a4b5f1a`:
+- [Production baseline identity contracts](https://github.com/black-jee/bringmyweb-backup/actions/runs/46682026226) — success; PGlite plus PostgreSQL 17 replay, concurrent request/byte budget checks and advisory-lock serialization.
+- [Site asset security contracts](https://github.com/black-jee/bringmyweb-backup/actions/runs/46682026244) — success.
+- [Payment-evidence contracts](https://github.com/black-jee/bringmyweb-backup/actions/runs/46682026232) — success.
+
+The current PostgreSQL 17 harness covers SQL replay, ACL/RLS assertions, billing entitlement states, concurrent budget reservation limits and the shared account-write/deletion lock key. Remaining gaps include actual Supabase Storage HTTP/API semantics, true deletion orchestration and recovery, and full Edge Function end-to-end requests.
