@@ -13,8 +13,9 @@ This module is ordered after identity, account state, Site Studio core, approved
 5. `005_owner_access_and_publication_rpcs.sql`
 6. `006_immutable_versions_and_unpublish.sql`
 7. `007_private_site_asset_storage.sql`
+8. `008_public_asset_proxy_budgets.sql`
 
-The Storage policies depend on the active-account helpers and owner-scoped `site_projects` rows.
+The Storage policies depend on the active-account helpers and owner-scoped `site_projects` rows. Module 008 adds service-role-only per-project/global request and byte reservations used by the public asset proxy.
 
 ## Why this is a separate module
 
@@ -54,7 +55,7 @@ The SELECT policy is required for owner preview and signed-URL creation in priva
 
 The current Edge Function expects additional database contracts that have not yet been reconstructed into this baseline:
 
-- `site_public_asset_delivery_is_enabled()`
+- `site_public_asset_delivery_is_enabled()` — historical migration `20261128192904` checks the legacy bucket ID `site-studio-assets`, not the clean Production private bucket `site-studio-assets-private`. Do not copy that function verbatim: the clean baseline version must check the private bucket and the new singleton release setting.
 - `site_project_has_preview_entitlement(uuid)`
 - `reserve_site_public_asset_request_budget(...)`
 - `reserve_site_public_asset_bytes(...)`
@@ -77,6 +78,12 @@ The isolated PGlite contract passed on commit `635dfa7d9381c0c18496f4fcdd38a85cf
 
 This test does not replace a real local Supabase Storage API test. Before Production installation, run the existing `scripts/test-storage-api-security.mjs` against an isolated disposable Supabase stack and verify actual signed URL creation, Storage ownership assignment, upload MIME/size enforcement and service-role cleanup.
 
+## Public asset proxy budgets
+
+Module `008_public_asset_proxy_budgets.sql` creates private fixed 60-second counters keyed by global scope and project UUID. It provides atomic request-count and reserved-byte reservations, with a fixed global-then-project row-lock order and a stale-window check after lock waits. Limits are supplied by the Edge Function but bounded by SQL validation; each byte reservation is capped at 5 MiB. A bounded 48-hour cleanup RPC is available but is not scheduled.
+
+The counter table has RLS enabled and forced, with no direct table privileges for anon, authenticated or service_role. Only service_role can execute the three SECURITY DEFINER RPCs. The isolated PGlite contract verifies per-project and global request ceilings, byte ceilings, input bounds, and denial of direct table/RPC access to browser roles. It passed on commit `00718fca645116c5408b00f4bc1fa77544952f43` together with the identity, site asset security and payment-evidence workflows.
+
 ## Current evidence and limitations
 
 - The module is based on the current branch's Site Studio bucket/path contract and Storage API behavior documented by Supabase.
@@ -94,7 +101,7 @@ This test does not replace a real local Supabase Storage API test. Before Produc
 ## Remaining blockers
 
 1. Verify this module in a real local Supabase Storage stack with the exact Supabase Storage version.
-2. Complete the clean-baseline entitlement/release settings and public asset budget RPCs.
+2. Complete clean-baseline entitlement/release settings and preview-entitlement RPCs. The public asset budget RPCs are now drafted in module 008, but still require real Supabase Storage/Edge Function integration testing.
 3. Audit the public Edge Function's query fields and service-role access against the clean baseline.
 4. Add two-session concurrency tests for asset upload versus account deletion and publication.
 5. Add storage cleanup receipts/retries and prove the Auth deletion path.
