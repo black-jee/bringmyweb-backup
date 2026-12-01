@@ -337,3 +337,10 @@ Production baseline validation:
 - This is disposable PostgreSQL evidence only. Production remains empty and unchanged.
 
 Remaining Production blockers are unchanged: trial activation remains disabled pending the trial-claim/deletion retention policy; real Production Razorpay checkout/webhook/refund/reconciliation is not included; no scheduled entitlement notification/expiry invoker exists; Testing001 migration identity divergence remains unreconciled; and the full disposable Supabase/Auth/Storage integration workflow still needs a final passing run on the latest branch head.
+
+
+### Follow-up validation: Auth/project cascade and receipt integrity — 1 Dec 2026
+
+The account-deletion test was strengthened to assert that Auth deletion removes the profile and owner project while the deletion job and exact private-asset manifest survive the cascade. The final PostgreSQL 17 run [#46704579744](https://github.com/black-jee/bringmyweb-backup/actions/runs/46704579744) passed both jobs on commit `72fca66126b8333fd112b0922f6fa7bb10d61997`. Its log confirms the account-deletion contract passed, including receipt-required completion, tamper rejection, retry recovery and barrier removal.
+
+The real local Storage API harness was subsequently strengthened to query `storage.objects` after the HTTP deletes and fail if either manifest object remains. That latest harness change is not covered by run #46704579744; it remains part of the pending full manual validation.
