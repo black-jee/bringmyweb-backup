@@ -6,6 +6,7 @@ on:
       - "scripts/check-vercel-env.mjs"
       - "src/site-studio/site-asset-urls.js"
       - "src/site-studio/SiteStudioWorkspace.jsx"
+      - "tests/site-studio/test-payment-lane-production-gate.test.js"
       - "src/site-studio/SiteStudioPublicApp.jsx"
       - "tests/site-studio/site-asset-urls.test.js"
       - "tests/site-studio/deployment-env-guard.test.js"
@@ -19,6 +20,7 @@ on:
       - "scripts/check-vercel-env.mjs"
       - "src/site-studio/site-asset-urls.js"
       - "src/site-studio/SiteStudioWorkspace.jsx"
+      - "tests/site-studio/test-payment-lane-production-gate.test.js"
       - "src/site-studio/SiteStudioPublicApp.jsx"
       - "tests/site-studio/site-asset-urls.test.js"
       - "tests/site-studio/deployment-env-guard.test.js"
@@ -47,4 +49,4 @@ jobs:
         with:
           node-version: 24
       - name: Run focused security regression tests
-        run: node --test tests/site-studio/site-asset-urls.test.js tests/site-studio/deployment-env-guard.test.js tests/site-studio/public-asset-edge-contract.test.js tests/site-studio/public-entitlement-enforcement-contract.test.js
+        run: node --test tests/site-studio/site-asset-urls.test.js tests/site-studio/deployment-env-guard.test.js tests/site-studio/public-asset-edge-contract.test.js tests/site-studio/public-entitlement-enforcement-contract.test.js tests/site-studio/test-payment-lane-production-gate.test.js

@@ -683,7 +683,19 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const billingByProject = useMemo(() => new Map(billingAccounts.map((account) => [account.project_id, account])), [billingAccounts]);
 
   const loadTestPaymentTransactions = useCallback(async () => {
-    if (!activeDraft?.projectId) return;
+    // The Test Mode ledger is not part of the Production baseline. Do not call
+    // its RPC unless the separately gated sandbox lane is explicitly enabled.
+    if (!SITE_TEST_PAYMENT_LANE_ENABLED) {
+      setTestPaymentTransactions([]);
+      setBlockedPlanOrder(null);
+      setTestPaymentError("");
+      setTestPaymentLoading(false);
+      return;
+    }
+    if (!activeDraft?.projectId) {
+      setTestPaymentLoading(false);
+      return;
+    }
     setTestPaymentLoading(true);
     setTestPaymentError("");
     try {
