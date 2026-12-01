@@ -178,3 +178,12 @@ The same source commit also passed:
 This raises confidence in PostgreSQL 17 compatibility and the tested catalog/ACL/entitlement logic. It does not establish real Supabase Storage API behavior, production default ACLs, Data API exposure, Edge Function runtime/deployment, concurrent budget reservations or deletion/write lock behavior. Do not treat this as a Production readiness sign-off.
 
 Production and Testing001 remain unchanged by this work. All switches in the candidate baseline remain default-off; no Edge Function deployment, payment, migration application or release activation occurred.
+
+
+### Atomic budget concurrency checks
+
+Extended the PostgreSQL 17 replay script with real parallel psql sessions against the budget RPCs. In the successful run, 12 concurrent request reservations with a limit of 5 produced exactly 5 grants, and 8 concurrent 1 MiB byte reservations against a 3 MiB ceiling produced exactly 3 grants.
+
+Evidence: [Production baseline identity contracts #74](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681651484), source commit `be8fa21ef2de390961ce8b6a879595af72ee8164`. The same source commit passed [Site asset security contracts #93](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681651457) and [Payment-evidence contracts #105](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681651623).
+
+This is database-level concurrent reservation evidence only. The next concurrency work is account deletion/write lock serialization and the full public asset request path, including Storage metadata, byte download and failure handling.
