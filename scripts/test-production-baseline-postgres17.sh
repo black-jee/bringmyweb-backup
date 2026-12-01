@@ -92,4 +92,45 @@ bytes_results=$(grep -h -E '^(t|f)$' "$tmpdir"/bytes.* | wc -l | tr -d ' ')
   exit 1
 }
 
-echo "PASS: all 11 modules replayed; PostgreSQL 17 catalog, ACL, entitlement and concurrent budget contracts passed"
+
+echo "==> Verifying account-write helper serializes against the shared deletion advisory-lock key"
+lock_user="11111111-1111-4111-8111-111111111111"
+(
+  psql -X -qAt -v ON_ERROR_STOP=1 \
+    -c "begin" \
+    -c "set role authenticated" \
+    -c "select set_config('request.jwt.claim.sub','$lock_user',false)" \
+    -c "select private.is_active_account_for_write()" \
+    -c "select pg_sleep(2)" \
+    -c "commit"
+) > "$tmpdir/account-lock-holder.out" 2> "$tmpdir/account-lock-holder.err" &
+holder_pid=$!
+
+attempt=0
+while ! grep -q '^t "$tmpdir/account-lock-holder.out"; do
+  attempt=$((attempt + 1))
+  if [ "$attempt" -ge 30 ]; then
+    echo "ERROR: account-write helper did not acquire its lock in time" >&2
+    cat "$tmpdir/account-lock-holder.err" >&2
+    exit 1
+  fi
+  sleep 0.1
+done
+
+lock_start=$(date +%s)
+psql -X -qAt -v ON_ERROR_STOP=1 \
+  -c "begin" \
+  -c "select pg_advisory_xact_lock(hashtextextended('$lock_user',0))" \
+  -c "select 1" \
+  -c "commit" > "$tmpdir/deletion-lock-waiter.out" 2> "$tmpdir/deletion-lock-waiter.err"
+lock_end=$(date +%s)
+lock_elapsed=$((lock_end - lock_start))
+wait "$holder_pid"
+
+[ "$lock_elapsed" -ge 1 ] && grep -q '^1 "$tmpdir/deletion-lock-waiter.out" || {
+  echo "ERROR: shared deletion/write lock was not serialized; elapsed_seconds=$lock_elapsed" >&2
+  cat "$tmpdir/account-lock-holder.err" "$tmpdir/deletion-lock-waiter.err" >&2
+  exit 1
+}
+
+echo "PASS: all 11 modules replayed; PostgreSQL 17 catalog, ACL, entitlement, budget concurrency and shared account-lock contracts passed"
