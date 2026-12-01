@@ -235,8 +235,10 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       "select * from public.load_site_draft($1::uuid)",
       [created.rows[0].site_draft_id],
     );
+    console.log("STORAGE_TEST_4_AFTER_LOAD_DRAFT");
     assert.equal(loadedDraft.rows.length, 1);
     assert.equal(loadedDraft.rows[0].revision, 1);
+    console.log("STORAGE_TEST_5_BEFORE_SAVE_DRAFT");
     const nextRevision = await db.query(
       "select public.save_site_draft($1::uuid,1,$2,$3,$4,$5::jsonb) as revision",
       [created.rows[0].site_draft_id, "tpl_dimw_universal_business_v1", "1.0.0", 1, JSON.stringify({ hero: "Updated" })],
@@ -250,6 +252,7 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       /revision conflict/i,
     );
 
+    console.log("STORAGE_TEST_6_BEFORE_PUBLISH");
     const published = await db.query(
       "select * from public.publish_site_version($1::uuid,2)",
       [created.rows[0].site_draft_id],
@@ -296,6 +299,7 @@ Deno.test("Production identity baseline provisions least-privilege member profil
 
     await db.exec("set role anon");
     console.log("STORAGE_TEST_4_BEFORE_PUBLIC_CALL");
+    console.log("STORAGE_TEST_7_BEFORE_PUBLIC_CALL");
     const publicSite = await db.query(
       "select project_id::text,project_name,document,published_at from public.get_published_site($1)",
       [published.rows[0].slug],
