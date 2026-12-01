@@ -2,7 +2,7 @@ name: Payment evidence cleanup
 
 on:
   schedule:
-    - cron: "17 * * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
     inputs:
       recovery_upload_id:
