@@ -44,7 +44,9 @@ begin
     ('e1e1e1e1-1111-4111-8111-111111111111','b1b1b1b1-1111-4111-8111-111111111111','c1c1c1c1-1111-4111-8111-111111111111','a1a1a1a1-1111-4111-8111-111111111111','d1d1d1d1-1111-4111-8111-111111111111','contact','1.0.0','Expired eligible','[]'::jsonb,'{}'::jsonb,'{}'::jsonb,'retention-expired-01','2026-11-01T00:00:00Z'::timestamptz,'2026-11-20T00:00:00Z'::timestamptz,false),
     ('e2e2e2e2-2222-4222-8222-222222222222','b1b1b1b1-1111-4111-8111-111111111111','c1c1c1c1-1111-4111-8111-111111111111','a1a1a1a1-1111-4111-8111-111111111111','d1d1d1d1-1111-4111-8111-111111111111','contact','1.0.0','Future expiry','[]'::jsonb,'{}'::jsonb,'{}'::jsonb,'retention-future-0001','2026-11-30T00:00:00Z'::timestamptz,'2026-12-11T00:00:00Z'::timestamptz,false),
     ('e3e3e3e3-3333-4333-8333-333333333333','b1b1b1b1-1111-4111-8111-111111111111','c1c1c1c1-1111-4111-8111-111111111111','a1a1a1a1-1111-4111-8111-111111111111','d1d1d1d1-1111-4111-8111-111111111111','contact','1.0.0','Manual anchor pending','[]'::jsonb,'{}'::jsonb,'{}'::jsonb,'retention-pending-01','2026-11-01T00:00:00Z'::timestamptz,null,true),
-    ('e4e4e4e4-4444-4444-8444-444444444444','a2a2a2a2-2222-4222-8222-222222222222','c2c2c2c2-2222-4222-8222-222222222222','a2a2a2a2-2222-4222-8222-222222222222','d2d2d2d2-2222-4222-8222-222222222222','contact','1.0.0','Deletion-locked owner','[]'::jsonb,'{}'::jsonb,'{}'::jsonb,'retention-deletion-01','2026-11-01T00:00:00Z'::timestamptz,'2026-11-20T00:00:00Z'::timestamptz,false);
+    ('e4e4e4e4-4444-4444-8444-444444444444','b2b2b2b2-2222-4222-8222-222222222222','c2c2c2c2-2222-4222-8222-222222222222','a2a2a2a2-2222-4222-8222-222222222222','d2d2d2d2-2222-4222-8222-222222222222','contact','1.0.0','Deletion-locked owner','[]'::jsonb,'{}'::jsonb,'{}'::jsonb,'retention-deletion-01','2026-11-01T00:00:00Z'::timestamptz,'2026-11-20T00:00:00Z'::timestamptz,false);
+
+  alter table public.site_form_submissions enable trigger site_form_submissions_entitlement_gate;
 
   insert into private.account_deletion_jobs(user_id)
   values ('a2a2a2a2-2222-4222-8222-222222222222');
@@ -67,12 +69,12 @@ set local request.jwt.claim.role = 'service_role';
 set local request.jwt.claims = '{"role":"service_role"}';
 
 select throws_ok(
-  $public.purge_expired_site_form_submissions('2026-12-01T00:00:00Z',0)$,
+  $$public.purge_expired_site_form_submissions('2026-12-01T00:00:00Z',0)$$,
   '22023', 'p_limit must be between 1 and 500',
   'zero-sized batches are rejected'
 );
 select throws_ok(
-  $public.purge_expired_site_form_submissions('2026-12-01T00:00:00Z',501)$,
+  $$public.purge_expired_site_form_submissions('2026-12-01T00:00:00Z',501)$$,
   '22023', 'p_limit must be between 1 and 500',
   'oversized batches are rejected'
 );
