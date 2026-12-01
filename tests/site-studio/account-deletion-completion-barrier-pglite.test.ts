@@ -16,6 +16,9 @@ Deno.test("account deletion barrier requires Auth absence and a manifest-bound S
         object_paths text[] not null default '{}',
         site_asset_paths text[] not null default '{}'
       );
+      create table private.payment_evidence_upload_jobs(
+        owner_user_id uuid not null
+      );
       create function auth.role() returns text
         language sql stable
         as $$ select current_setting('request.jwt.claim.role', true) $$;
@@ -34,6 +37,10 @@ Deno.test("account deletion barrier requires Auth absence and a manifest-bound S
     await db.query("insert into auth.users(id) values ($1::uuid)", [userId]);
     await db.query(
       "insert into private.account_deletion_jobs(user_id, object_paths, site_asset_paths) values ($1::uuid, ARRAY['evidence/a'], ARRAY['private:project/a'])",
+      [userId],
+    );
+    await db.query(
+      "insert into private.payment_evidence_upload_jobs(owner_user_id) values ($1::uuid)",
       [userId],
     );
 
@@ -100,6 +107,11 @@ Deno.test("account deletion barrier requires Auth absence and a manifest-bound S
     assert.equal(
       (await db.query("select count(*)::int as count from private.account_deletion_jobs where user_id=$1::uuid", [userId])).rows[0].count,
       0,
+    );
+    assert.equal(
+      (await db.query("select count(*)::int as count from private.payment_evidence_upload_jobs where owner_user_id=$1::uuid", [userId])).rows[0].count,
+      0,
+      "account deletion clears pending payment-evidence upload lifecycle rows only after the Storage receipt is verified",
     );
   } finally {
     await db.close();
