@@ -31,7 +31,13 @@ begin
     where submission.expires_at is not null
       and submission.expires_at <= v_now
       and submission.retention_anchor_pending = false
+      and not exists (
+        select 1
+        from private.account_deletion_jobs as pending_deletion
+        where pending_deletion.user_id = submission.owner_user_id
+      )
     order by submission.owner_user_id
+    limit p_limit
   loop
     exit when v_total >= p_limit;
 
