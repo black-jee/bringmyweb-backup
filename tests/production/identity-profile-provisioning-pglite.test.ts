@@ -186,6 +186,9 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     );
     assert.equal(published.rows[0].version_number, 1);
     const publishedVersionId = published.rows[0].version_id;
+    await db.exec("reset role");
+    // Exercise the trigger itself as the database owner; authenticated callers
+    // are stopped earlier by the absence of direct UPDATE/DELETE grants.
     await assert.rejects(
       db.query("update public.site_versions set document='{}'::jsonb where id=$1::uuid", [publishedVersionId]),
       /versions are immutable/i,
@@ -195,6 +198,8 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       /cannot be deleted directly/i,
     );
 
+    await db.exec("set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [longNameUser]);
     const republished = await db.query(
       "select * from public.publish_site_draft($1::uuid)",
       [created.rows[0].project_id],
