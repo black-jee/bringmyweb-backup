@@ -151,3 +151,30 @@ The expanded focused workflow completed successfully on commit `677ec1a2f88a56e1
 - [Payment-evidence contracts #95](https://github.com/black-jee/bringmyweb-backup/actions/runs/46680020699) — success.
 
 All three runs reference the same code commit. The following documentation-only update does not alter tested code. These remain focused checks; they do not establish real Supabase Storage API behavior, PostgreSQL 17 replay, concurrency safety or Production readiness.
+
+
+## PostgreSQL 17 replay and entitlement validation — 1 Dec 2026
+
+Added a disposable PostgreSQL 17.12 replay harness and successfully replayed modules 001–011 in dependency order. The harness uses minimal test-only Auth/Storage catalog stubs; it does not connect to Supabase Production or Testing001.
+
+The PostgreSQL assertions verified:
+- Auth insert creates a profile with `member` role even when user-editable metadata says `owner`.
+- The private asset bucket is private, capped at 3 MiB, and restricted to JPEG/PNG/WebP/AVIF.
+- The legacy public bucket is not created by the clean baseline.
+- All release switches default off and the Edge Function release gate reports false by default.
+- A structurally valid published project passes while public billing enforcement is off.
+- Missing billing rows fail when enforcement is enabled.
+- Valid unexpired 24-hour trial, paid one-time order/payment evidence and valid grace states pass.
+- Expired trial, missing payment evidence and paused billing fail.
+- Public entitlement and asset-release RPCs are executable only by `service_role`.
+- Release settings have no direct role grants; billing is owner-read-only; all candidate baseline application tables have RLS enabled and forced.
+
+The first replay's SQL modules and assertions all succeeded; the shell's final output comparison failed because `psql` included a `SET` command status line. The harness was corrected with quiet/tuples-only output. The successful rerun is recorded in [Production baseline identity contracts #71](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681074176) on PR source commit `fab30adae3013d9bec674c2648ccd7631e54fef9`.
+
+The same source commit also passed:
+- [Site asset security contracts #90](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681074180)
+- [Payment-evidence contracts #100](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681073648)
+
+This raises confidence in PostgreSQL 17 compatibility and the tested catalog/ACL/entitlement logic. It does not establish real Supabase Storage API behavior, production default ACLs, Data API exposure, Edge Function runtime/deployment, concurrent budget reservations or deletion/write lock behavior. Do not treat this as a Production readiness sign-off.
+
+Production and Testing001 remain unchanged by this work. All switches in the candidate baseline remain default-off; no Edge Function deployment, payment, migration application or release activation occurred.
