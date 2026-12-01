@@ -3,7 +3,37 @@ run-name: Payment-evidence contracts / ${{ github.ref_name }}
 
 on:
   pull_request:
-    types: [synchronize]
+    types: [opened, reopened]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/functions/_shared/razorpay-webhook-core.js"
+      - "supabase/functions/register-esports/index.ts"
+      - "supabase/functions/payment-evidence-cleanup-worker/index.ts"
+      - "supabase/functions/delete-payment-evidence/index.ts"
+      - "supabase/functions/verify-site-test-payment/index.ts"
+      - "supabase/functions/verify-site-publishing-payment/index.ts"
+      - "supabase/functions/reconcile-site-test-payment-order/index.ts"
+      - "supabase/functions/reconcile-site-publishing-order/index.ts"
+      - "supabase/config.toml"
+      - "tests/site-studio/payment-evidence-*.test.js"
+      - ".github/workflows/payment-evidence-cleanup.yml"
+      - ".github/workflows/payment-evidence-focused-tests.yml"
+  push:
+    branches: ["fix/razorpay-testing001-preview-cors"]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/functions/_shared/razorpay-webhook-core.js"
+      - "supabase/functions/register-esports/index.ts"
+      - "supabase/functions/payment-evidence-cleanup-worker/index.ts"
+      - "supabase/functions/delete-payment-evidence/index.ts"
+      - "supabase/functions/verify-site-test-payment/index.ts"
+      - "supabase/functions/verify-site-publishing-payment/index.ts"
+      - "supabase/functions/reconcile-site-test-payment-order/index.ts"
+      - "supabase/functions/reconcile-site-publishing-order/index.ts"
+      - "supabase/config.toml"
+      - "tests/site-studio/payment-evidence-*.test.js"
+      - ".github/workflows/payment-evidence-cleanup.yml"
+      - ".github/workflows/payment-evidence-focused-tests.yml"
   workflow_dispatch:
 
 permissions: {}

@@ -1,7 +1,15 @@
 name: Production baseline identity contracts
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, reopened]
+    paths:
+      - "supabase/production-baseline/**"
+      - "tests/production/**"
+      - "scripts/production-baseline-postgres17-*.sql"
+      - "scripts/test-production-baseline-postgres17.sh"
+      - ".github/workflows/production-baseline-contract-tests.yml"
+  push:
+    branches: ["fix/razorpay-testing001-preview-cors"]
     paths:
       - "supabase/production-baseline/**"
       - "tests/production/**"

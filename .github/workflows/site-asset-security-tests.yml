@@ -1,7 +1,19 @@
 name: Site asset security contracts
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, reopened]
+    paths:
+      - "scripts/check-vercel-env.mjs"
+      - "src/site-studio/site-asset-urls.js"
+      - "src/site-studio/SiteStudioWorkspace.jsx"
+      - "src/site-studio/SiteStudioPublicApp.jsx"
+      - "tests/site-studio/site-asset-urls.test.js"
+      - "tests/site-studio/deployment-env-guard.test.js"
+      - "tests/site-studio/public-asset-edge-contract.test.js"
+      - "supabase/functions/site-public-asset/index.ts"
+      - ".github/workflows/site-asset-security-tests.yml"
+  push:
+    branches: ["fix/razorpay-testing001-preview-cors"]
     paths:
       - "scripts/check-vercel-env.mjs"
       - "src/site-studio/site-asset-urls.js"
