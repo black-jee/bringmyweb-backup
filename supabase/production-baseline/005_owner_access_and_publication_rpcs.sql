@@ -73,6 +73,7 @@ declare
   v_user_id uuid := auth.uid();
   v_project_id uuid;
   v_draft_id uuid;
+  v_revision bigint;
 begin
   if v_user_id is null or not coalesce(private.is_active_account_for_write(), false) then
     raise exception using errcode = '42501', message = 'active account required';
@@ -107,10 +108,11 @@ begin
   values (
     v_project_id, v_user_id, p_package_id, p_package_version, p_schema_version, p_document
   )
-  returning id, public.site_drafts.revision into v_draft_id, revision;
+  returning id, site_drafts.revision into v_draft_id, v_revision;
 
   project_id := v_project_id;
   draft_id := v_draft_id;
+  revision := v_revision;
   return next;
 end;
 $function$;
