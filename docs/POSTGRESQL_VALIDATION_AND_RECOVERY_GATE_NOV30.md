@@ -233,3 +233,11 @@ Next gate: perform the remaining read-only review of live-vs-branch RPC/function
 - The prior module-019 replay failure was caused by a malformed regex string literal (the closing quote was lost while preparing a source replacement), not by the JWT role expression. The module was rewritten cleanly, and the full replay passed.
 - The earlier runner formatting issue was also corrected; the account-deletion SQL contract script now executes as part of the same PostgreSQL 17 replay.
 - This evidence validates the clean Production candidate on disposable PostgreSQL only. It does not validate the legacy full Supabase/Auth/Storage integration workflow, remote Testing001 parity, Production deployment, or Production schema installation.
+
+
+## Expanded account-deletion cascade contract pass — 1 Dec 2026
+
+- Run [#46704579744](https://github.com/black-jee/bringmyweb-backup/actions/runs/46704579744) passed both the Auth profile/role-isolation job and the PostgreSQL 17 replay on commit `72fca66126b8333fd112b0922f6fa7bb10d61997`.
+- The 19-module replay and dedicated account-deletion contract passed. The latter now additionally verifies that Auth deletion cascades the profile and owner project while the no-FK deletion job and exact private-asset manifest survive.
+- The run log explicitly reports: `PASS: Production account deletion serializes writes, persists private asset manifests, requires Auth absence and a manifest-bound Storage receipt, and resumes idempotently`.
+- Follow-up commit `0bc4bfa98f6d8ed6e2d2029bbd9a7c5718e4434f` strengthens the separate local Storage API harness by checking the deleted objects are absent from `storage.objects` before recording the receipt. This change is not covered by run #46704579744 and awaits the full manual workflow.
