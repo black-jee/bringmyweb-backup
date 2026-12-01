@@ -290,6 +290,19 @@ begin
     raise exception 'public_site_rpc_must_deny_paused_billing';
   end if;
 
+  if not has_function_privilege('authenticated', 'public.admin_list_site_entitlement_monitor(text)', 'execute')
+     or has_function_privilege('anon', 'public.admin_list_site_entitlement_monitor(text)', 'execute')
+     or not has_function_privilege('authenticated', 'public.admin_send_site_expiry_reminder(uuid)', 'execute')
+     or has_function_privilege('anon', 'public.admin_send_site_expiry_reminder(uuid)', 'execute')
+     or not has_function_privilege('service_role', 'public.enqueue_site_entitlement_notifications(timestamptz,integer)', 'execute')
+     or has_function_privilege('anon', 'public.enqueue_site_entitlement_notifications(timestamptz,integer)', 'execute')
+     or has_function_privilege('authenticated', 'public.enqueue_site_entitlement_notifications(timestamptz,integer)', 'execute')
+     or not has_function_privilege('service_role', 'public.expire_site_publication_entitlements(timestamptz,integer)', 'execute')
+     or has_function_privilege('anon', 'public.expire_site_publication_entitlements(timestamptz,integer)', 'execute')
+     or has_function_privilege('authenticated', 'public.expire_site_publication_entitlements(timestamptz,integer)', 'execute') then
+    raise exception 'entitlement_lifecycle_rpc_acl_invalid';
+  end if;
+
   if not has_function_privilege('authenticated', 'public.list_site_customer_reviews(text,integer)', 'execute')
      or has_function_privilege('anon', 'public.list_site_customer_reviews(text,integer)', 'execute')
      or not has_function_privilege('authenticated', 'public.moderate_site_customer_review(uuid,text)', 'execute')
@@ -361,6 +374,60 @@ begin
      where id = v_ticket_id and status = 'in_progress'
   ) then
     raise exception 'owner_aal2_should_update_support_ticket_status';
+  end if;
+
+  -- AAL1 cannot send manual reminders or inspect private entitlement monitoring.
+  perform set_config('request.jwt.claims', '{"aal":"aal1"}', true);
+  begin
+    perform public.admin_send_site_expiry_reminder('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+    raise exception 'aal1_manual_expiry_reminder_must_be_denied';
+  exception when sqlstate '42501' then
+    null;
+  end;
+
+  perform set_config('request.jwt.claims', '{"aal":"aal2"}', true);
+  if not public.admin_send_site_expiry_reminder('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa') then
+    raise exception 'aal2_owner_should_create_manual_expiry_reminder';
+  end if;
+  select count(*) into v_count
+    from public.admin_list_site_entitlement_monitor('all');
+  if v_count <> 1 then
+    raise exception 'aal2_owner_should_read_entitlement_monitor';
+  end if;
+
+  select public.enqueue_site_entitlement_notifications(
+    (select trial_ends_at - interval '5 hours'
+       from public.site_billing_accounts
+      where project_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+    500
+  ) into v_count;
+  if v_count <> 1 then
+    raise exception 'service_role_notification_batch_should_enqueue_six_hour_milestone';
+  end if;
+
+  select public.expire_site_publication_entitlements(
+    (select trial_ends_at + interval '1 second'
+       from public.site_billing_accounts
+      where project_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
+    500
+  ) into v_count;
+  if v_count <> 1 then
+    raise exception 'service_role_expiry_batch_should_pause_one_expired_trial';
+  end if;
+  if not exists (
+    select 1 from public.site_billing_accounts
+     where project_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+       and billing_status = 'paused'
+  ) or not exists (
+    select 1 from public.site_projects
+     where id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+       and status = 'draft'
+  ) or exists (
+    select 1 from public.site_publications
+     where project_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+       and is_published is true
+  ) then
+    raise exception 'expiry_batch_must_pause_and_unpublish_without_deleting_content';
   end if;
 
   update private.site_customer_support_settings set enabled = false where singleton;
