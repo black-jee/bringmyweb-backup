@@ -14,7 +14,7 @@ A thrown/transport-uncertain Storage upload or an uncertain finalize RPC deliber
 
 ## Scheduled cleanup
 
-The repository workflow `.github/workflows/payment-evidence-cleanup.yml` invokes the worker hourly at minute 17 and supports manual dispatch. It has no push or pull-request trigger and serializes runs using a GitHub Actions concurrency group.
+The repository workflow `.github/workflows/payment-evidence-cleanup.yml` invokes the worker every six hours at minute 17 and supports manual dispatch. It has no push or pull-request trigger and serializes runs using a GitHub Actions concurrency group.
 
 Required GitHub Actions repository secrets:
 
