@@ -111,3 +111,42 @@ The detailed blocker register is maintained in `docs/SITE_STUDIO_MIGRATION_RELEA
 6. Prepare the isolated Production connection path. The current connected account list exposes Primary and Testing001, but no dedicated Production connector identity has been confirmed; do not use Primary as a substitute.
 
 Production remains provisioned, empty, isolated, and intentionally not launch-ready.
+
+
+## Clean baseline candidate — modules 001–011 (1 Dec 2026)
+
+A separate, provenance-labelled clean Production baseline candidate now exists under `supabase/production-baseline/`. It contains 11 ordered modules covering identity/profile provisioning, account-state/deletion barrier, Site Studio relational core, active package releases, owner RPCs, immutable versions, private asset Storage, public asset budgets, billing records, fail-closed release settings and public-site asset entitlement.
+
+These files remain candidate SQL, not entries in `supabase/migrations/`. They have not been applied to Production or Testing001.
+
+### PostgreSQL 17 replay evidence
+
+Added a disposable PostgreSQL 17 CI replay harness:
+
+- `scripts/production-baseline-postgres17-bootstrap.sql` creates isolated mock Auth and Storage catalogs and the three API roles.
+- `scripts/test-production-baseline-postgres17.sh` replays modules 001–011 in order and runs the assertions.
+- `scripts/production-baseline-postgres17-assertions.sql` checks Auth profile role isolation, private bucket configuration, absence of the legacy public bucket, default-off release flags, public entitlement state behavior, function/table ACLs, and forced RLS on the baseline tables.
+- The harness runs against an ephemeral PostgreSQL 17.12 service container in GitHub Actions. It does not connect to either Supabase project.
+
+Successful evidence on PR source commit `fab30adae3013d9bec674c2648ccd7631e54fef9`:
+
+- [Production baseline identity contracts #71](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681074176) — success; both the existing PGlite contract and the new PostgreSQL 17 replay job passed.
+- [Site asset security contracts #90](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681074180) — success.
+- [Payment-evidence contracts #100](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681073648) — success.
+
+The first PostgreSQL 17 attempt applied all 11 modules and passed the SQL catalog/security assertions but failed the shell's final service-role output comparison because `psql` printed the `SET` command tag. The harness was corrected to use quiet/tuples-only output, and the complete rerun passed. This is recorded as a harness correction, not a SQL migration failure.
+
+### Evidence limits and remaining blockers
+
+The PostgreSQL 17 harness uses minimal Auth/Storage catalog stubs. It proves PostgreSQL 17 syntax/replay and the listed catalog/ACL/entitlement contracts; it does not prove equivalence with the Supabase-managed Auth/Storage implementation, Data API exposure settings, actual Storage HTTP behavior, Edge Function deployment/runtime, service-role key configuration, concurrent request behavior, or default ACL state on the target Supabase project.
+
+Still required before Production installation:
+
+1. A local/isolated Supabase stack test with real Auth and Storage services, including private object upload/read, service-role proxy download, MIME/size enforcement and cleanup.
+2. Two-session concurrency tests for account deletion/write serialization and request/byte budget reservations.
+3. A full dependency and frontend/Edge Function RPC inventory across the historical migration set.
+4. A reviewed ordered migration manifest, default-privilege audit and Supabase advisor review.
+5. Explicit legacy billing/grandfathering policy before enabling public billing enforcement.
+6. A separately reviewed owner bootstrap, account deletion orchestration and recovery process.
+
+Production remains empty and unchanged. The readiness flag remains false. No schema, Storage, Auth, Edge Function, secret, payment or deployment operation was performed on Production.
