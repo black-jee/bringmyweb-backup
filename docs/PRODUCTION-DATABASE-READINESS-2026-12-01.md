@@ -372,3 +372,8 @@ No scheduler was installed and no release switch was enabled. These public submi
 The verified Production website domain is `https://bringmyweb-backup.vercel.app`. The account-deletion Edge Function's local legacy allowlist was inconsistent with the shared payment/publishing CORS policy and excluded the Production domain. It now imports the shared allowlist helper, which already includes the verified domain and the project's approved preview origins. Focused workflow [#46708483589](https://github.com/black-jee/bringmyweb-backup/actions/runs/46708483589) passed.
 
 No Edge Function was deployed and no Supabase secret/configuration was changed. Production CORS still needs a live OPTIONS/authenticated POST smoke test after deployment.
+
+
+### Form-retention worker prepared, not activated — 1 Dec 2026
+
+A server-to-server Edge Function source now exists at `supabase/functions/site-form-retention-cleanup/index.ts`. It rejects browser Origin headers, requires a dedicated 32+ character secret, uses constant-time comparison, and invokes only the bounded 500-row cleanup RPC. The secret, deployment and schedule have not been configured. Forms remain disabled in both the database and frontend until a trusted scheduled invocation is installed and observed. The manual validation workflow includes Deno type-checking for this worker and the account-deletion function.
