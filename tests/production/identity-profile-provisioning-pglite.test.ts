@@ -42,6 +42,11 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     );
     await db.exec(activePackages);
 
+    const ownerAccess = await Deno.readTextFile(
+      new URL("../../supabase/production-baseline/005_owner_access_and_publication_rpcs.sql", import.meta.url),
+    );
+    await db.exec(ownerAccess);
+
     const firstUser = "11111111-1111-4111-8111-111111111111";
     const secondUser = "22222222-2222-4222-8222-222222222222";
     const longNameUser = "33333333-3333-4333-8333-333333333333";
@@ -146,6 +151,65 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       { package_id: "tpl_dimw_universal_business_v1", package_version: "1.0.0", schema_version: 1, is_active: true },
       { package_id: "tpl_leadflow_digital_agency_v1", package_version: "1.0.0", schema_version: 1, is_active: true },
     ]);
+
+    // Owner RPCs run as an authenticated caller, but table DML remains unavailable.
+    await db.exec("set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [longNameUser]);
+    const created = await db.query(
+      "select * from public.create_site_project($1,$2,$3,$4,$5,$6::jsonb)",
+      ["RPC Site", "rpc-site-1234abcd", "tpl_dimw_universal_business_v1", "1.0.0", 1, JSON.stringify({ hero: "Welcome" })],
+    );
+    assert.equal(created.rows.length, 1);
+    assert.equal(created.rows[0].revision, 1);
+
+    const nextRevision = await db.query(
+      "select public.save_site_draft($1::uuid,1,$2::jsonb) as revision",
+      [created.rows[0].project_id, JSON.stringify({ hero: "Updated" })],
+    );
+    assert.equal(nextRevision.rows[0].revision, 2);
+    await assert.rejects(
+      db.query(
+        "select public.save_site_draft($1::uuid,1,$2::jsonb)",
+        [created.rows[0].project_id, JSON.stringify({ hero: "Stale write" })],
+      ),
+      /revision conflict/i,
+    );
+
+    const published = await db.query(
+      "select * from public.publish_site_draft($1::uuid)",
+      [created.rows[0].project_id],
+    );
+    assert.equal(published.rows[0].version_number, 1);
+    await assert.rejects(
+      db.query("insert into public.site_projects(owner_user_id,name,slug) values ($1::uuid,'Direct','direct-1234abcd')", [longNameUser]),
+      /permission denied/i,
+    );
+    await db.exec("reset role");
+
+    await db.exec("set role anon");
+    const publicSite = await db.query(
+      "select project_name,project_slug,document,version_number from public.get_published_site_by_slug($1)",
+      ["rpc-site-1234abcd"],
+    );
+    assert.deepEqual(publicSite.rows, [{
+      project_name: "RPC Site",
+      project_slug: "rpc-site-1234abcd",
+      document: { hero: "Updated" },
+      version_number: 1,
+    }]);
+    await assert.rejects(
+      db.query("select * from public.site_projects"),
+      /permission denied/i,
+    );
+    await db.exec("reset role");
+
+    await db.exec("set role authenticated");
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [secondUser]);
+    const otherOwnerRows = await db.query(
+      "select id::text from public.site_projects where slug='rpc-site-1234abcd'",
+    );
+    assert.deepEqual(otherOwnerRows.rows, []);
+    await db.exec("reset role");
 
     const packageId = "tpl_dimw_universal_business_v1";
     const projectId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
