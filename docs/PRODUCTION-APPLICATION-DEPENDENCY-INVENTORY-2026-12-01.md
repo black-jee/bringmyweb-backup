@@ -145,3 +145,22 @@ The current owner setup Edge Function is preview-origin-specific and contains fi
 - Keep Production empty until all checks pass.
 
 No Production DDL or configuration changes were made while preparing this inventory.
+
+
+## 9. Updated clean Production baseline and privacy release decision — 1 Dec 2026
+
+The source-derived candidate described above has since been consolidated into 20 ordered SQL modules under `supabase/production-baseline/`, validated on disposable PostgreSQL 17 by [run #46707755064](https://github.com/black-jee/bringmyweb-backup/actions/runs/46707755064). The current candidate includes:
+
+- identity/account state and Site Studio core;
+- active package registry, owner/publication RPCs, immutable versions and private asset storage;
+- public asset/site entitlement and read contracts;
+- unified forms/privacy snapshots, customer reviews, support and owner notification/billing reads;
+- AAL2 owner operations and entitlement lifecycle operations;
+- durable account deletion with a manifest-bound Storage cleanup receipt;
+- fail-closed public submission release settings and form-retention cleanup.
+
+Privacy release settings default off for enquiries, reviews and forms. Enquiries and reviews remain disabled because their current records do not yet have complete privacy snapshots and retention/deletion contracts. Forms remain disabled until a trusted scheduled invoker is installed for the bounded `purge_expired_site_form_submissions` RPC. Form retention accepts only `submitted_at`; unsupported anchors are rejected. The public UI also withholds enquiry/form callbacks unless `VITE_SITE_PUBLIC_ENQUIRIES_ENABLED` and `VITE_SITE_PUBLIC_FORMS_ENABLED` are explicitly true.
+
+The earlier module-020 dependency item "database schema installation state and catalog-based readiness verifier" remains a release-process requirement, not a claim that the current candidate has been installed. The frontend Production readiness flag must stay false until the packaged schema, catalog, Storage, Edge Function and owner checks have been independently verified.
+
+The 20-module replay does not close the remaining launch blockers: no scheduled entitlement/retention invoker, no Production Razorpay checkout/webhook/refund/reconciliation, no trial activation, no Production owner bootstrap, Testing001 migration identity divergence, unresolved Production CORS domain verification, and no final full local Supabase/Auth/Storage integration pass on the latest branch head.
