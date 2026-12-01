@@ -198,9 +198,15 @@ Deno.serve(async (req: Request) => {
       p_file_size_bytes: imageBytes.byteLength,
     });
     if (intentError || typeof uploadId !== "string") {
-      // Storage has not been called yet. Deleting this incomplete registration
-      // is safe even if the intent RPC committed before its response was lost:
-      // the durable upload job independently retains its object path.
+      // Storage has not been called yet. Settle a possibly committed intent by
+      // its deterministic path before removing the incomplete registration.
+      const { data: settledBeforeStorage, error: settleError } = await admin.rpc(
+        "fail_payment_evidence_upload_before_storage",
+        { p_owner_user_id: organizerOwnerId, p_object_path: objectPath },
+      );
+      if (settleError || settledBeforeStorage !== true) {
+        console.error("payment_evidence_upload_intent_still_pending");
+      }
       const { error: registrationCleanupError } = await admin.from("registrations")
         .delete().eq("id", registration.id);
       if (registrationCleanupError) console.error("registration_cleanup_after_intent_failure_failed");
