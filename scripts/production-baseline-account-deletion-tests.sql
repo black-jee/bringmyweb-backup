@@ -61,6 +61,30 @@ begin
   ) then
     raise exception 'durable_account_deletion_manifest_or_initial_receipt_state_invalid';
   end if;
+
+  if exists (
+    select 1
+      from pg_constraint constraint_row
+     where constraint_row.conrelid = 'private.account_deletion_jobs'::regclass
+       and constraint_row.contype = 'f'
+       and constraint_row.confrelid = 'auth.users'::regclass
+  ) then
+    raise exception 'deletion_job_must_not_have_auth_foreign_key';
+  end if;
+
+  if exists (
+    select 1
+      from pg_constraint constraint_row
+      join pg_attribute attribute_row
+        on attribute_row.attrelid = constraint_row.conrelid
+       and attribute_row.attnum = any(constraint_row.conkey)
+     where constraint_row.contype = 'f'
+       and constraint_row.confrelid = 'auth.users'::regclass
+       and attribute_row.attname = 'owner_user_id'
+       and constraint_row.confdeltype <> 'c'
+  ) then
+    raise exception 'owner_personal_data_must_cascade_on_auth_deletion';
+  end if;
 end;
 $barrier$;
 
