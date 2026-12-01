@@ -81,6 +81,8 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       { id: firstUser, display_name: "Alice", platform_role: "member" },
       { id: secondUser, display_name: "Bob Builder", platform_role: "member" },
       { id: longNameUser, display_name: "X".repeat(80), platform_role: "member" },
+      { id: suspendedUser, display_name: "suspended", platform_role: "member" },
+      { id: bannedUser, display_name: "banned", platform_role: "member" },
     ]);
 
     const grants = await db.query(`
