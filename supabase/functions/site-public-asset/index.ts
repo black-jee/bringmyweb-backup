@@ -7,7 +7,6 @@ import { matchesAllowedImageSignature } from "../_shared/site-asset-content.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ASSET_ID = /^ast_[A-Za-z0-9_-]{8,80}$/;
 const PRIVATE_ASSET_BUCKET = "site-studio-assets-private";
-const LEGACY_PUBLIC_ASSET_BUCKET = "site-studio-assets";
 const PROJECT_REQUEST_LIMIT_PER_MINUTE = 120;
 const GLOBAL_REQUEST_LIMIT_PER_MINUTE = 1200;
 const PROJECT_BYTE_LIMIT_PER_MINUTE = 60 * 1024 * 1024;
@@ -57,9 +56,10 @@ Deno.serve(async (req: Request) => {
     return reply(503, "asset_delivery_not_released");
   }
 
-  // The Preview entitlement predicate is checked before the budget and all Storage work.
+  // This endpoint serves assets referenced by published public sites. It must
+  // use the canonical public-site billing predicate, not an owner Preview check.
   const { data: entitled, error: entitlementError } = await admin.rpc(
-    "site_project_has_preview_entitlement",
+    "site_project_has_public_entitlement",
     { p_project_id: projectId },
   );
   if (entitlementError || entitled !== true) return reply(404, "site_not_available");
@@ -112,18 +112,13 @@ Deno.serve(async (req: Request) => {
   // Check server-side object metadata before downloading bytes. The bucket's
   // 3 MiB served-object cap is a second guard; this preflight also rejects legacy
   // oversized objects before they consume proxy memory/egress.
-  // New Preview uploads live in the private bucket. Fall back to the legacy
-  // public bucket only for older assets that predate the Preview-only boundary.
-  let assetBucket = PRIVATE_ASSET_BUCKET;
-  let { data: assetInfo, error: assetInfoError } = await admin.storage
+  // Production serves only the private bucket. There is deliberately no
+  // legacy public-bucket fallback in the clean baseline.
+  const assetBucket = PRIVATE_ASSET_BUCKET;
+  const { data: assetInfo, error: assetInfoError } = await admin.storage
     .from(PRIVATE_ASSET_BUCKET)
     .info(assetPath);
-  if (assetInfoError || assetInfo === null) {
-    const legacyAsset = await admin.storage.from(LEGACY_PUBLIC_ASSET_BUCKET).info(assetPath);
-    if (legacyAsset.error || legacyAsset.data === null) return reply(404, "site_asset_not_available");
-    assetBucket = LEGACY_PUBLIC_ASSET_BUCKET;
-    assetInfo = legacyAsset.data;
-  }
+  if (assetInfoError || assetInfo === null) return reply(404, "site_asset_not_available");
   const assetSize = assetInfo.size;
   if (
     typeof assetSize !== "number" ||
@@ -134,8 +129,8 @@ Deno.serve(async (req: Request) => {
     return reply(404, "site_asset_not_available");
   }
 
-  // Reserve the legacy bucket's full 5 MiB ceiling before download. The proxy still
-  // serves only objects up to 3 MiB; over-reservation protects against metadata races.
+  // Reserve the bounded maximum before download; the object is still checked
+  // against its metadata size and the 3 MiB private-bucket cap after download.
   const { data: bytesReserved, error: byteBudgetError } = await admin.rpc(
     "reserve_site_public_asset_bytes",
     {
