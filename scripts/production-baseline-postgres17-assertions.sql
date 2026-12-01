@@ -421,6 +421,18 @@ begin
     raise exception 'owner_aal2_should_update_support_ticket_status';
   end if;
 
+  -- Restore a valid 24-hour trial after the deliberate entitlement-state matrix.
+  update public.site_billing_accounts
+     set billing_status = 'trialing',
+         first_published_at = statement_timestamp(),
+         trial_ends_at = statement_timestamp() + interval '24 hours',
+         billing_period_end = null,
+         grace_ends_at = null,
+         billing_plan_id = null,
+         razorpay_subscription_id = null,
+         last_payment_at = null
+   where project_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
   -- AAL1 cannot send manual reminders or inspect private entitlement monitoring.
   perform set_config('request.jwt.claims', '{"aal":"aal1"}', true);
   begin
