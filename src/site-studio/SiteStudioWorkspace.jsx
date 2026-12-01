@@ -1,4 +1,4 @@
-import { resolveOwnerSiteAssetUrls, resolvePublicSiteAssetUrls } from "./site-asset-urls.js";
+import { assertPrivateSiteAssetDelivery, resolveOwnerSiteAssetUrls, resolvePublicSiteAssetUrls } from "./site-asset-urls.js";
 import { StudioLoadingSkeleton, StudioLoadingState } from "./StudioLoadingSkeleton.jsx";
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { StudioRefreshShell } from "./refresh/StudioRefreshShell.jsx";
@@ -29,6 +29,7 @@ const AdvancedVisualEditor = lazy(() => import("./advanced-editor/AdvancedVisual
 const ProfessionalEditorWorkspace = lazy(() => import("./professional-editor/ProfessionalEditorWorkspace.jsx"));
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
+const SITE_STUDIO_DEPLOYMENT_ENVIRONMENT = typeof __VERCEL_ENV__ === "string" ? __VERCEL_ENV__ : "development";
 const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
 const LEGACY_ASSET_BUCKET = "site-studio-assets";
 const PRIVATE_ASSET_BUCKET = "site-studio-assets-private";
@@ -56,7 +57,7 @@ function withWorkspaceRequestTimeout(request, label, timeoutMs = 15000) {
   ]).finally(() => window.clearTimeout(timeoutId));
 }
 const EMPTY_PREVIEW_ASSET_URLS = Object.freeze({});
-const resolveSiteAssetUrls = (document, projectId) => resolveOwnerSiteAssetUrls(supabase, document, projectId, { privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, bucketName: ASSET_BUCKET });
+const resolveSiteAssetUrls = (document, projectId) => resolveOwnerSiteAssetUrls(supabase, document, projectId, { deploymentEnvironment: SITE_STUDIO_DEPLOYMENT_ENVIRONMENT, privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, bucketName: ASSET_BUCKET });
 const adapter = createSupabaseDraftAdapter(supabase);
 const activeTemplatePackages = SITE_STUDIO_TEMPLATE_REGISTRY.list();
 // Imported Website remains registered for existing drafts, but is not offered as a new starter.
@@ -1065,6 +1066,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   };
 
   const uploadImage = async (file) => {
+    assertPrivateSiteAssetDelivery({ deploymentEnvironment: SITE_STUDIO_DEPLOYMENT_ENVIRONMENT, privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED });
     if (!activeDraft?.projectId) throw new Error("Open a website before uploading images.");
     const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/avif"];
     if (!file || !allowedTypes.includes(file.type)) throw new Error("Choose a JPG, PNG, WebP or AVIF image.");
