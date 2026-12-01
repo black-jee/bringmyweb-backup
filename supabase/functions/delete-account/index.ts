@@ -2,6 +2,10 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { readBodyLimited } from "../_shared/request-body.ts";
 import { completeAccountDeletion } from "../_shared/account-deletion.ts";
+import {
+  getSitePublishingCorsHeaders,
+  isAllowedSitePublishingOrigin,
+} from "../_shared/site-publishing-cors.js";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -9,23 +13,13 @@ const admin = createClient(supabaseUrl, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
 
-// Keep the existing production origin while allowing the currently deployed Render site.
-const allowedOrigins = [
-  "https://bringmyweb-backup.onrender.com",
-  "https://company-001.vercel.app",
-];
-
 function response(origin: string, status: number, body: Record<string, unknown>) {
-  const originAllowed = !origin || allowedOrigins.includes(origin);
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json",
       "Cache-Control": "no-store",
-      "Access-Control-Allow-Origin": originAllowed ? (origin || allowedOrigins[0]) : allowedOrigins[0],
-      "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
-      "Vary": "Origin",
+      ...getSitePublishingCorsHeaders(origin),
     },
   });
 }
@@ -44,7 +38,7 @@ Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") ?? "";
   if (req.method === "OPTIONS") return response(origin, 200, { ok: true });
   if (req.method !== "POST") return response(origin, 405, { error: "Use POST for account deletion." });
-  if (origin && !allowedOrigins.includes(origin)) {
+  if (origin && !isAllowedSitePublishingOrigin(origin)) {
     return response(origin, 403, { error: "This website origin is not allowed." });
   }
 
