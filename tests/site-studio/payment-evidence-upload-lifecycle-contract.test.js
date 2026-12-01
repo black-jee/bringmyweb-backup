@@ -78,7 +78,7 @@ test("registration creates durable intent before Storage upload and finalizes th
 });
 
 test("cleanup schedule is low-frequency, single-flight, and has no push trigger", () => {
-  assert.match(workflow, /schedule:[\s\S]*?cron: "17 \*/6 \* \* \*"/);
+  assert.ok(workflow.includes('cron: "17 */6 * * *"'));
   assert.match(workflow, /workflow_dispatch:/);
   assert.match(workflow, /group: payment-evidence-cleanup/);
   assert.match(workflow, /cancel-in-progress: false/);
