@@ -86,6 +86,40 @@ delete from storage.objects
 delete from auth.users
  where id = 'a1111111-1111-4111-8111-111111111111';
 
+do $auth_cascade$
+begin
+  if exists (
+    select 1 from auth.users
+     where id = 'a1111111-1111-4111-8111-111111111111'
+  ) then
+    raise exception 'Auth identity remained after deletion';
+  end if;
+  if exists (
+    select 1 from public.profiles
+     where id = 'a1111111-1111-4111-8111-111111111111'
+  ) then
+    raise exception 'Auth-linked profile remained after deletion';
+  end if;
+  if exists (
+    select 1 from public.site_projects
+     where id = 'b2222222-2222-4222-8222-222222222222'
+  ) then
+    raise exception 'owner project remained after Auth cascade';
+  end if;
+  if not exists (
+    select 1 from private.account_deletion_jobs
+     where user_id = 'a1111111-1111-4111-8111-111111111111'
+       and site_asset_paths = array[
+         'private:b2222222-2222-4222-8222-222222222222/ast_abcdefgh'
+       ]::text[]
+       and storage_cleanup_completed_at is null
+       and storage_cleanup_manifest_md5 is null
+  ) then
+    raise exception 'deletion manifest did not survive Auth/project cascade';
+  end if;
+end;
+$auth_cascade$;
+
 set local role service_role;
 set local request.jwt.claim.role = 'service_role';
 set local request.jwt.claims = '{"role":"service_role"}';
