@@ -65,11 +65,11 @@ $function$;
 revoke all on function private.guard_site_public_submission_release()
   from public, anon, authenticated, service_role;
 
-create trigger site_enquiries_release_gate
+create trigger site_enquiries_00_release_gate
 before insert on public.site_enquiries
 for each row execute function private.guard_site_public_submission_release();
 
-create trigger site_form_submissions_release_gate
+create trigger site_form_submissions_00_release_gate
 before insert on public.site_form_submissions
 for each row execute function private.guard_site_public_submission_release();
 
@@ -186,11 +186,11 @@ begin
   if not exists (
     select 1 from pg_trigger
      where tgrelid = 'public.site_enquiries'::regclass
-       and tgname = 'site_enquiries_release_gate' and not tgisinternal
+       and tgname = 'site_enquiries_00_release_gate' and not tgisinternal
   ) or not exists (
     select 1 from pg_trigger
      where tgrelid = 'public.site_form_submissions'::regclass
-       and tgname = 'site_form_submissions_release_gate' and not tgisinternal
+       and tgname = 'site_form_submissions_00_release_gate' and not tgisinternal
   ) or not exists (
     select 1 from pg_trigger
      where tgrelid = 'public.site_privacy_draft_configs'::regclass
