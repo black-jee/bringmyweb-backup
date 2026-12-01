@@ -107,6 +107,8 @@ test("cleanup worker is secret-gated and only processes settled cleanup intents"
   assert.match(worker, /confirm_payment_evidence_upload_cleanup/);
   assert.match(worker, /defer_payment_evidence_upload_cleanup/);
   assert.match(worker, /resolve_abandoned_payment_evidence_upload/);
+  assert.match(worker, /list_stale_payment_evidence_upload_intents/);
+  assert.match(worker, /stale_pending_intents/);
   assert.match(worker, /x-confirm-no-request-in-flight/);
   assert.match(worker, /confirmedNoRequestInFlight/);
   assert.match(workflow, /confirm_no_request_in_flight:[\s\S]*?type: boolean[\s\S]*?default: false/);
