@@ -9,6 +9,9 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       create role authenticated;
       create role service_role bypassrls;
       create schema auth;
+      -- Supabase-managed auth schema is available to API roles; model that
+      -- platform grant in the isolated PostgreSQL contract harness.
+      grant usage on schema auth to anon, authenticated, service_role;
       create schema storage;
       create table storage.buckets (
         id text primary key,
