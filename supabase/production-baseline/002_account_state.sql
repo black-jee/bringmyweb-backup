@@ -5,7 +5,8 @@
 begin;
 
 create table private.account_deletion_jobs (
-  user_id uuid primary key references auth.users(id) on delete cascade,
+  -- Intentionally no Auth FK: the barrier and Storage manifest must survive Auth deletion.
+  user_id uuid primary key,
   object_paths text[] not null default '{}'::text[],
   site_asset_paths text[] not null default '{}'::text[],
   created_at timestamptz not null default pg_catalog.now(),
