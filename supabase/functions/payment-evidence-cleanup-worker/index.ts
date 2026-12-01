@@ -67,6 +67,7 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  try {
   // Stale pending intents are never swept automatically. An operator must
   // explicitly attest that the Storage request is no longer in flight.
   const recoveryUploadId = req.headers.get("x-payment-evidence-upload-recovery-id") ?? "";
@@ -87,7 +88,6 @@ Deno.serve(async (req: Request) => {
     return json(200, { ok: true, resolved_upload_id: recoveryUploadId });
   }
 
-  try {
     const { data, error } = await admin.rpc("list_payment_evidence_upload_recovery_queue", {
       p_limit: 25,
     });
@@ -181,12 +181,25 @@ Deno.serve(async (req: Request) => {
       else deferred++;
     }
 
+    const { data: staleIntents, error: staleIntentError } = await admin.rpc(
+      "list_stale_payment_evidence_upload_intents",
+      { p_limit: 25 },
+    );
+    if (staleIntentError || !Array.isArray(staleIntents)) {
+      console.error("payment_evidence_stale_intent_inventory_failed");
+      return json(503, { error: "Cleanup completed, but stale upload intents could not be inventoried." });
+    }
+
     return json(200, {
       ok: failed === 0,
       scanned: data.length,
       removed,
       deferred_to_account_deletion: deferred,
       failed,
+      stale_pending_intents: staleIntents.map((intent: { upload_id: string; created_at: string }) => ({
+        upload_id: intent.upload_id,
+        created_at: intent.created_at,
+      })),
     });
   } catch {
     console.error("payment_evidence_cleanup_worker_failed");
