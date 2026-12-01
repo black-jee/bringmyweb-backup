@@ -32,7 +32,7 @@ const rendererLoaders = {
   tpl_imported_website_v1: () => import("./renderer/ImportedWebsiteRenderer.jsx")
 };
 
-const resolveSiteAssetUrls = (document, projectId) => resolvePublicSiteAssetUrls(publicSupabase, document, projectId, { privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, supabaseUrl: SUPABASE_URL });
+const resolveSiteAssetUrls = (document, projectId) => resolvePublicSiteAssetUrls(publicSupabase, document, projectId, { deploymentEnvironment, privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, supabaseUrl: SUPABASE_URL });
 
 function preloadPublicHeroImage(record, packageId, assetUrls = {}) {
   const heroSection = Array.isArray(record?.document?.sections)
