@@ -83,6 +83,11 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     );
     await db.exec(assetBudgets);
 
+    const billingRecords = await Deno.readTextFile(
+      new URL("../../supabase/production-baseline/009_billing_entitlement_records.sql", import.meta.url),
+    );
+    await db.exec(billingRecords);
+
     const firstUser = "11111111-1111-4111-8111-111111111111";
     const secondUser = "22222222-2222-4222-8222-222222222222";
     const longNameUser = "33333333-3333-4333-8333-333333333333";
@@ -300,6 +305,62 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       /permission denied/i,
     );
     await db.exec("reset role");
+
+    const billingAcl = await db.query(`
+      select
+        has_table_privilege('anon','public.site_billing_accounts','select') as anon_read,
+        has_table_privilege('authenticated','public.site_billing_accounts','select') as member_read,
+        has_table_privilege('authenticated','public.site_billing_accounts','insert') as member_insert,
+        has_table_privilege('authenticated','public.site_billing_accounts','update') as member_update,
+        has_table_privilege('authenticated','public.site_billing_accounts','delete') as member_delete
+    `);
+    assert.deepEqual(billingAcl.rows[0], {
+      anon_read: false,
+      member_read: true,
+      member_insert: false,
+      member_update: false,
+      member_delete: false,
+    });
+
+    const billingProject = created.rows[0].project_id;
+    await db.query(
+      `insert into public.site_billing_accounts
+        (project_id,owner_user_id,billing_status,first_published_at,trial_ends_at)
+       values ($1,$2,'trialing',now(),now()+interval '24 hours')`,
+      [billingProject,longNameUser],
+    );
+    await db.exec("set role authenticated");
+    await db.exec(`select set_config('request.jwt.claim.sub','${longNameUser}',false)`);
+    const ownerBilling = await db.query(
+      "select project_id,billing_status from public.site_billing_accounts where project_id=$1",
+      [billingProject],
+    );
+    assert.equal(ownerBilling.rows.length,1);
+    const otherBilling = await db.query(
+      "select project_id from public.site_billing_accounts where project_id=$1",
+      [billingProject],
+    );
+    assert.deepEqual(otherBilling.rows,[]);
+    await assert.rejects(
+      db.query("update public.site_billing_accounts set billing_status='paused' where project_id=$1",[billingProject]),
+      /permission denied/i,
+    );
+    await db.exec("reset role");
+
+    await assert.rejects(
+      db.query(`insert into public.site_billing_accounts
+        (project_id,owner_user_id,billing_status,first_published_at,trial_ends_at)
+       values ($1,$2,'trialing',now(),now()+interval '23 hours')`,
+       [created.rows[0].project_id,secondUser]),
+      /violates foreign key|violates check constraint/i,
+    );
+    await assert.rejects(
+      db.query(`insert into public.site_billing_accounts
+        (project_id,owner_user_id,billing_status,amount_minor,billing_period_start,billing_period_end)
+       values ($1,$2,'active',70000,now(),now()+interval '90 days')`,
+       [created.rows[0].project_id,secondUser]),
+      /violates foreign key|duplicate key|violates check constraint/i,
+    );
 
     const loadedDraft = await db.query(
       "select * from public.load_site_draft($1::uuid)",
