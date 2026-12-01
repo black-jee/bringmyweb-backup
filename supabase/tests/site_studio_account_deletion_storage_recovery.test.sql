@@ -5,6 +5,16 @@ select no_plan();
 
 do $setup$
 begin
+  -- This rollback-only disposable fixture must seed already-paid orders.
+  -- Satisfy the independent fail-closed creation barrier only inside this
+  -- test transaction; this is not a Production readiness procedure.
+  update private.site_studio_schema_installation_state
+     set ready = true,
+         verified_at = statement_timestamp(),
+         verification_reference = 'rollback-only pgTAP recovery fixture',
+         updated_at = statement_timestamp()
+   where singleton = true;
+
   insert into auth.users (
     id, aud, role, email, encrypted_password, email_confirmed_at,
     raw_app_meta_data, raw_user_meta_data, created_at, updated_at
