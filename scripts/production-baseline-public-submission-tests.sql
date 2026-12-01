@@ -105,7 +105,7 @@ values (
   'e5555555-5555-4555-8555-555555555555',
   'Form retention fixture',
   'form-retention-fixture-12345678',
-  'draft'
+  'published'
 );
 
 insert into public.site_versions(
@@ -116,6 +116,14 @@ insert into public.site_versions(
   'f6666666-6666-4666-8666-666666666666',
   'e5555555-5555-4555-8555-555555555555',
   1, 'tpl_dimw_universal_business_v1', '1.0.0', 1, '{"sections":[]}'::jsonb
+);
+
+insert into public.site_publications(project_id, version_id, owner_user_id, is_published)
+values (
+  'f6666666-6666-4666-8666-666666666666',
+  '07777777-7777-4777-8777-777777777777',
+  'e5555555-5555-4555-8555-555555555555',
+  true
 );
 
 insert into public.site_privacy_config_versions(
@@ -134,6 +142,26 @@ insert into public.site_privacy_config_versions(
 update private.site_public_submission_release_settings
    set forms_enabled = true, updated_at = statement_timestamp()
  where singleton = true;
+
+do $enquiry_still_off$
+begin
+  begin
+    insert into public.site_enquiries(
+      project_id, version_id, owner_user_id,
+      sender_name, sender_email, sender_phone, message
+    ) values (
+      'f6666666-6666-4666-8666-666666666666',
+      '07777777-7777-4777-8777-777777777777',
+      'e5555555-5555-4555-8555-555555555555',
+      'Visitor', 'visitor@example.invalid', null, 'Enquiry remains disabled'
+    );
+    raise exception 'enquiry_insert_unexpectedly_succeeded_when_forms_only_enabled';
+  exception
+    when sqlstate '55000' then
+      if sqlerrm <> 'site_enquiries_not_released' then raise; end if;
+  end;
+end;
+$enquiry_still_off$;
 
 insert into public.site_form_submissions(
   project_id, site_version_id, owner_user_id, privacy_config_version_id,
