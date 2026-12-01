@@ -28,7 +28,8 @@ for migration in \
   supabase/production-baseline/012_public_site_read_entitlement.sql \
   supabase/production-baseline/013_unified_forms_privacy.sql \
   supabase/production-baseline/014_public_customer_reviews.sql \
-  supabase/production-baseline/015_customer_support.sql
+  supabase/production-baseline/015_customer_support.sql \
+  supabase/production-baseline/016_owner_billing_notification_reads.sql
 do
   echo "==> Applying ${migration}"
   $PSQL -f "$migration"
@@ -137,4 +138,4 @@ wait "$holder_pid"
   exit 1
 }
 
-echo "PASS: all 15 modules replayed; PostgreSQL 17 catalog, ACL, entitlement, budget concurrency and shared account-lock contracts passed"
+echo "PASS: all 16 modules replayed; PostgreSQL 17 catalog, ACL, entitlement, budget concurrency and shared account-lock contracts passed"

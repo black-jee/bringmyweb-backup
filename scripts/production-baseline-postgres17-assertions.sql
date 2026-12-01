@@ -38,6 +38,16 @@ values (
   true
 );
 
+insert into private.site_entitlement_notifications(
+  owner_user_id, project_id, event_key, entitlement_expires_at,
+  title, message, source
+) values (
+  '11111111-1111-4111-8111-111111111111',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'trial_6h', statement_timestamp() + interval '6 hours',
+  'Test notification', 'Private owner notification fixture.', 'automatic'
+);
+
 insert into private.site_customer_reviews(
   project_id, owner_user_id, site_slug_snapshot, author_name, author_email,
   rating, review_text, status, moderated_at, moderated_by
@@ -148,6 +158,33 @@ begin
   if v_entitled is distinct from true then
     raise exception 'valid_24_hour_trial_should_pass';
   end if;
+
+  perform set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+  select count(*) into v_count from public.get_my_site_billing_statuses();
+  if v_count <> 1 then
+    raise exception 'owner_billing_status_rpc_should_return_only_owner_rows';
+  end if;
+  select count(*) into v_count from public.get_my_site_entitlement_notifications(30);
+  if v_count <> 1 then
+    raise exception 'owner_notification_feed_should_return_unread_owner_rows';
+  end if;
+  if public.mark_my_site_entitlement_notification_read(
+       (select id from private.site_entitlement_notifications
+         where owner_user_id = '11111111-1111-4111-8111-111111111111')
+     ) is distinct from true then
+    raise exception 'owner_notification_mark_read_should_update_own_row';
+  end if;
+  if public.mark_my_site_entitlement_notification_read(
+       (select id from private.site_entitlement_notifications
+         where owner_user_id = '11111111-1111-4111-8111-111111111111')
+     ) is distinct from false then
+    raise exception 'owner_notification_mark_read_should_be_idempotent';
+  end if;
+  select count(*) into v_count from public.get_my_site_entitlement_notifications(30);
+  if v_count <> 0 then
+    raise exception 'read_notifications_should_not_remain_in_unread_feed';
+  end if;
+  perform set_config('request.jwt.claim.sub', '', true);
   select count(*) into v_count
     from public.list_public_site_reviews('replay-fixture-1234abcd', 20);
   if v_count <> 1 then
@@ -239,6 +276,26 @@ begin
     from public.get_published_site('replay-fixture-1234abcd');
   if v_count <> 0 then
     raise exception 'public_site_rpc_must_deny_paused_billing';
+  end if;
+
+  if has_table_privilege('anon', 'private.site_entitlement_notifications', 'select')
+     or has_table_privilege('authenticated', 'private.site_entitlement_notifications', 'select')
+     or has_table_privilege('service_role', 'private.site_entitlement_notifications', 'select')
+     or not has_function_privilege('authenticated', 'public.get_my_site_billing_statuses()', 'execute')
+     or has_function_privilege('anon', 'public.get_my_site_billing_statuses()', 'execute')
+     or not has_function_privilege('authenticated', 'public.get_my_site_entitlement_notifications(integer)', 'execute')
+     or has_function_privilege('anon', 'public.get_my_site_entitlement_notifications(integer)', 'execute')
+     or not has_function_privilege('authenticated', 'public.mark_my_site_entitlement_notification_read(bigint)', 'execute')
+     or has_function_privilege('anon', 'public.mark_my_site_entitlement_notification_read(bigint)', 'execute') then
+    raise exception 'owner_billing_and_notification_read_acl_invalid';
+  end if;
+
+  if not exists (
+    select 1 from pg_class
+     where oid = 'private.site_entitlement_notifications'::regclass
+       and relrowsecurity and relforcerowsecurity
+  ) then
+    raise exception 'owner_notification_table_must_force_rls';
   end if;
 
   if has_table_privilege('anon', 'private.site_customer_reviews', 'select')
