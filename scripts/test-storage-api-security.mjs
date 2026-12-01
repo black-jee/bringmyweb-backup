@@ -190,6 +190,16 @@ try {
 
   await removeObject("site-studio-assets", pathPublicA);
   await removeObject("site-studio-assets-private", pathPrivateA);
+
+  const remainingDeletionObjects = runSql(
+    "select count(*) from storage.objects where " +
+    "(bucket_id='site-studio-assets' and name='" + pathPublicA + "') or " +
+    "(bucket_id='site-studio-assets-private' and name='" + pathPrivateA + "')"
+  );
+  if (remainingDeletionObjects !== "0") {
+    throw new Error("Storage API returned success but deletion objects remain (" + remainingDeletionObjects + ").");
+  }
+
   await deleteAuthUser(userA);
 
   // Bind confirmed Storage API deletion to the exact persisted manifests before
