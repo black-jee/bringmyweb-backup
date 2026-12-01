@@ -241,3 +241,13 @@ Next gate: perform the remaining read-only review of live-vs-branch RPC/function
 - The 19-module replay and dedicated account-deletion contract passed. The latter now additionally verifies that Auth deletion cascades the profile and owner project while the no-FK deletion job and exact private-asset manifest survive.
 - The run log explicitly reports: `PASS: Production account deletion serializes writes, persists private asset manifests, requires Auth absence and a manifest-bound Storage receipt, and resumes idempotently`.
 - Follow-up commit `0bc4bfa98f6d8ed6e2d2029bbd9a7c5718e4434f` strengthens the separate local Storage API harness by checking the deleted objects are absent from `storage.objects` before recording the receipt. This change is not covered by run #46704579744 and awaits the full manual workflow.
+
+
+## 20-module privacy submission release and retention pass — 1 Dec 2026
+
+- Run [#46707755064](https://github.com/black-jee/bringmyweb-backup/actions/runs/46707755064) passed on commit `347dc1e054aaf91d0e745f2252223c68f0bafff2`.
+- All 20 candidate modules replayed on PostgreSQL 17; the Auth profile/role-isolation job also passed.
+- The privacy contract test proved enquiries, reviews and forms default to disabled; unsupported form retention anchors are rejected; the bounded purge deletes an expired submission while preserving a pending anchor; and the cleanup audit stores only cutoff/limit/count metadata.
+- The existing review visibility/moderation assertions temporarily enabled the review release switch for synthetic fixtures, then restored it to false before the privacy-gate tests.
+- The focused Site Studio security workflow [#46706657853](https://github.com/black-jee/bringmyweb-backup/actions/runs/46706657853) passed the public enquiry/form frontend callback gates.
+- No scheduled cleanup invoker was created, and no public submission switch was enabled. These features remain disabled until the outstanding privacy/operations work is completed.
