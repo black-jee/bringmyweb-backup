@@ -302,3 +302,17 @@ Current clean baseline modules: `001`–`017`. It is still not launch-ready:
 - Full disposable Supabase/Auth/Storage integration workflow remains manual-only and has not been dispatched.
 
 No Production schema, Auth, Storage, Edge Function, secret, payment, deployment or release switch was changed.
+
+
+## 18-module entitlement lifecycle checkpoint — 1 Dec 2026
+
+Module `018_entitlement_lifecycle_operations.sql` adds the entitlement monitor and expiry/notification batch RPCs. It is deliberately fail-closed:
+- Manual expiry reminders and the entitlement monitor require platform-owner AAL2.
+- Automatic notification enqueue and publication expiry are service-role-only.
+- Both batch RPCs are inert unless `public_enforcement_enabled=true`.
+- Expiry changes billing to paused, unpublishes the public publication and returns the project to draft without deleting project/version content.
+- No `pg_cron` schedule or scheduled Edge Function is installed, so the batch functions are not running automatically.
+
+[Production baseline identity contracts #46695618095](https://github.com/black-jee/bringmyweb-backup/actions/runs/46695618095) passed the complete 18-module PostgreSQL 17 replay, including the release-off no-op and release-on expiry assertions.
+
+Current candidate modules: `001`–`018`. The Production database is still not ready for installation because the trial-claim/account-deletion conflict, real Supabase integration, scheduler, Production payment lifecycle and Testing001 migration identity divergence remain unresolved. Production has not been modified.

@@ -101,7 +101,7 @@ Remaining frontend API gaps listed in this audit are not implemented by module 0
 
 ## Current baseline status after modules 013–016 — 1 Dec 2026
 
-The clean Production candidate now contains 17 modules. The remaining gaps are explicit:
+The clean Production candidate now contains 18 modules. The remaining gaps are explicit:
 
 - `get_my_site_publishing_entitlement(uuid)` is not included. Its trusted source depends on `private.site_account_trial_claims`, whose owner FK is `ON DELETE RESTRICT`. The current account-deletion completion path does not remove that claim. Adding the table as-is would block Auth user deletion for accounts that claimed a trial. Do not change the FK to CASCADE or silently delete the claim until the trial-after-account-deletion policy is approved.
 - The UI now calls that entitlement RPC only when `VITE_SITE_TRIAL_ACTIVATION_ENABLED=true`; otherwise it reports publishing as not released and leaves the draft private.
@@ -133,3 +133,22 @@ The disposable PostgreSQL 17 harness now includes an `auth.jwt()` test stub and 
 [Production baseline identity contracts #46693022660](https://github.com/black-jee/bringmyweb-backup/actions/runs/46693022660) passed the Auth identity contract and full 17-module PostgreSQL 17 replay.
 
 Remaining API gaps: `get_my_site_publishing_entitlement(uuid)` remains intentionally excluded because the historical trial-claim table's `ON DELETE RESTRICT` conflicts with the current account-deletion flow. Notification producer/scheduling and Production checkout are also not included.
+
+
+## Module 018: entitlement notification and expiry lifecycle operations — 1 Dec 2026
+
+Module `018_entitlement_lifecycle_operations.sql` adds:
+- AAL2-only owner entitlement monitor and manual expiry reminder.
+- Service-role-only bounded batch RPCs for automatic notification enqueue and expiry/unpublish.
+- Both batch RPCs return zero and make no changes while `private.site_asset_release_settings.public_enforcement_enabled=false`.
+- When the public enforcement release switch is on, the expiry batch pauses expired billing, unpublishes the public publication and returns the project to draft; saved project/version content is retained.
+- No `pg_cron` schedule or Edge Function scheduler is installed. The service-role batch RPCs are not invoked automatically yet.
+
+The PostgreSQL 17 replay verifies the default-off release gate, AAL1 denial/AAL2 approval for manual reminders, service-role-only batch ACLs, a 6-hour trial reminder, and expiry behavior without deleting content.
+
+[Production baseline identity contracts #46695618095](https://github.com/black-jee/bringmyweb-backup/actions/runs/46695618095) passed the full 18-module replay and identity contract.
+
+Remaining:
+- `get_my_site_publishing_entitlement(uuid)` is still gated off pending the trial-claim/account-deletion policy decision.
+- Automatic notification and expiry operations need a separately reviewed scheduled service-role invoker.
+- Production Razorpay checkout/webhook/finalizer/reconciliation remains out of scope and disabled.
