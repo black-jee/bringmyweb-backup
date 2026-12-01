@@ -17,7 +17,7 @@ create table public.site_projects (
   id uuid primary key default gen_random_uuid(),
   owner_user_id uuid not null references auth.users(id) on delete cascade,
   name text not null check (char_length(name) between 1 and 80),
-  slug text not null unique check (slug ~ '^[a-z0-9]+(?:-[a-z0-9]+)*-[a-f0-9]{8}$'),
+  slug text not null unique check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*-[a-f0-9]{8}$'),
   status text not null default 'draft' check (status in ('draft','published','archived')),
   created_at timestamptz not null default pg_catalog.now(),
   updated_at timestamptz not null default pg_catalog.now(),
