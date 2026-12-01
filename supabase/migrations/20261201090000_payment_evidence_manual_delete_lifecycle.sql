@@ -66,4 +66,26 @@ revoke all on function public.mark_payment_evidence_upload_manually_deleted(uuid
 grant execute on function public.mark_payment_evidence_upload_manually_deleted(uuid, text)
   to service_role;
 
+do $verify$
+begin
+  if not has_function_privilege(
+       'service_role',
+       'public.mark_payment_evidence_upload_manually_deleted(uuid,text)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'authenticated',
+       'public.mark_payment_evidence_upload_manually_deleted(uuid,text)',
+       'EXECUTE'
+     )
+     or has_function_privilege(
+       'anon',
+       'public.mark_payment_evidence_upload_manually_deleted(uuid,text)',
+       'EXECUTE'
+     ) then
+    raise exception 'payment_evidence_manual_delete_lifecycle_acl_invalid';
+  end if;
+end;
+$verify$;
+
 commit;
