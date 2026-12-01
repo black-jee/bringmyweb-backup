@@ -189,25 +189,55 @@ Deno.serve(async (req: Request) => {
   }
 
   if (imageBytes && imageType) {
-    const path = `${event.organizer_id}/${registration.id}/${crypto.randomUUID()}.${imageType.ext}`;
-    const { error: uploadError } = await admin.storage.from("payment-evidence")
-      .upload(path, imageBytes, { contentType: imageType.type, upsert: false });
-    if (uploadError) {
-      await admin.from("registrations").delete().eq("id", registration.id);
-      console.error("evidence_upload_failed");
-      return reply(origin, 503, { error: "We could not store the screenshot. Please try again." });
-    }
-    const { error: evidenceError } = await admin.from("payment_evidence").insert({
-      registration_id: registration.id,
-      organizer_id: event.organizer_id,
-      private_object_path: path,
-      review_status: "pending",
+    const objectPath = `${event.organizer_id}/${registration.id}/${crypto.randomUUID()}.${imageType.ext}`;
+    const { data: uploadId, error: intentError } = await admin.rpc("begin_payment_evidence_upload", {
+      p_owner_user_id: organizerOwnerId,
+      p_organizer_id: event.organizer_id,
+      p_registration_id: registration.id,
+      p_object_path: objectPath,
+      p_file_size_bytes: imageBytes.byteLength,
     });
-    if (evidenceError) {
-      await admin.storage.from("payment-evidence").remove([path]);
-      await admin.from("registrations").delete().eq("id", registration.id);
-      console.error("evidence_record_failed");
-      return reply(origin, 503, { error: "We could not finish the registration. Please try again." });
+    if (intentError || typeof uploadId !== "string") {
+      // The RPC response itself may be uncertain. Do not delete the registration:
+      // a committed intent must remain visible to account-deletion safeguards.
+      console.error("payment_evidence_upload_intent_failed");
+      return reply(origin, 503, { error: "We could not prepare secure screenshot storage. Please contact the organiser before retrying." });
+    }
+
+    let uploadError: unknown = null;
+    try {
+      const result = await admin.storage.from("payment-evidence")
+        .upload(objectPath, imageBytes, { contentType: imageType.type, upsert: false });
+      uploadError = result.error;
+    } catch {
+      // A thrown transport error does not prove whether Storage accepted the
+      // request. Keep the intent pending for controlled stale-intent recovery.
+      console.error("payment_evidence_upload_outcome_unknown");
+      return reply(origin, 503, { error: "Screenshot storage status is being checked. Please do not submit another registration yet." });
+    }
+
+    if (uploadError) {
+      const { error: failError } = await admin.rpc("fail_payment_evidence_upload", {
+        p_upload_id: uploadId,
+        p_failure_code: "storage_upload_failed",
+      });
+      if (failError) console.error("payment_evidence_upload_intent_still_pending");
+      console.error("evidence_upload_failed");
+      return reply(origin, 503, { error: "We could not store the screenshot. Please contact the organiser before retrying." });
+    }
+
+    // A successful upload followed by an uncertain finalize response must
+    // never be converted into cleanup_pending: the first RPC may have committed.
+    const firstFinish = await admin.rpc("finish_payment_evidence_upload", { p_upload_id: uploadId });
+    if (firstFinish.error) {
+      const retryFinish = await admin.rpc("finish_payment_evidence_upload", { p_upload_id: uploadId });
+      if (retryFinish.error || retryFinish.data !== true) {
+        console.error("payment_evidence_upload_outcome_unknown");
+        return reply(origin, 503, { error: "Your screenshot was stored, but registration confirmation is pending. Please do not upload it again." });
+      }
+    } else if (firstFinish.data !== true) {
+      console.error("payment_evidence_upload_finalize_rejected");
+      return reply(origin, 503, { error: "We could not confirm your screenshot. Please contact the organiser before retrying." });
     }
   }
 
