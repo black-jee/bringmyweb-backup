@@ -66,6 +66,66 @@ revoke all on function public.mark_payment_evidence_upload_manually_deleted(uuid
 grant execute on function public.mark_payment_evidence_upload_manually_deleted(uuid, text)
   to service_role;
 
+
+-- The caller invokes this only after begin-intent returned an error and before
+-- it has ever called Storage. No upload request can still be in flight.
+create or replace function public.fail_payment_evidence_upload_before_storage(
+  p_owner_user_id uuid,
+  p_object_path text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_status text;
+begin
+  if (select auth.jwt() ->> 'role') is distinct from 'service_role' then
+    raise exception 'service role required' using errcode = '42501';
+  end if;
+  if p_owner_user_id is null or p_object_path is null or p_object_path = '' then
+    raise exception 'owner and object path are required' using errcode = '22004';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_owner_user_id::text, 0)
+  );
+
+  if exists (
+    select 1 from private.account_deletion_jobs job
+     where job.user_id = p_owner_user_id
+  ) then
+    return false;
+  end if;
+
+  update private.payment_evidence_upload_jobs
+     set status = 'cleanup_pending',
+         failure_code = 'intent_failed_before_storage',
+         updated_at = pg_catalog.statement_timestamp()
+   where owner_user_id = p_owner_user_id
+     and object_path = p_object_path
+     and status = 'pending';
+
+  if found then
+    return true;
+  end if;
+
+  select job.status into v_status
+    from private.payment_evidence_upload_jobs job
+   where job.owner_user_id = p_owner_user_id
+     and job.object_path = p_object_path;
+
+  -- No intent was committed, so there is no object or ledger entry to clean.
+  return not found;
+end;
+$function$;
+
+revoke all on function public.fail_payment_evidence_upload_before_storage(uuid, text)
+  from public, anon, authenticated;
+grant execute on function public.fail_payment_evidence_upload_before_storage(uuid, text)
+  to service_role;
+
 -- A manually confirmed abandoned intent cannot be finalized: no Storage request
 -- remains in flight and the intent is still pending. Remove its incomplete
 -- registration row while retaining the upload job/path for Storage cleanup.
