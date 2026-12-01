@@ -87,3 +87,36 @@ The Production PGlite contract test now loads module 010 and checks default-off 
 The historical public entitlement predicate is distinct from Preview publishing readiness. It depends on `site_billing_accounts` and the public-enforcement setting; Preview publishing readiness only verifies the release switches and private bucket. The current Edge Function's name `site_project_has_preview_entitlement` is therefore still unresolved. Do not implement it as a trivial alias to either predicate. First specify whether asset delivery is intended for public published sites, authenticated owner Preview, or both, and then define the correct owner/project/billing semantics.
 
 Production remains unchanged, and all release settings remain absent/off in the live database.
+
+
+## Follow-up implementation — modules 011 and Edge Function alignment
+
+The endpoint's actual behavior is now classified correctly: `site-public-asset` is a public published-site asset proxy. It is not an authenticated owner Preview endpoint. The historical Preview name was therefore misleading for this route.
+
+Added `supabase/production-baseline/011_public_site_asset_entitlement.sql`:
+
+- Implements the source-backed public entitlement behavior against the clean baseline's `site_billing_accounts` and singleton release settings.
+- Requires a published project and a publication/version pair bound to the same project and owner.
+- Preserves the historical behavior while the billing-enforcement switch is off, but still requires structurally valid publication.
+- When enforcement is enabled, supports only valid unexpired 24-hour trial, paid one-time order/payment evidence with a future billing period, valid grace evidence/deadline, and the explicit `legacy_review` exception.
+- Missing billing rows and authorization-required, paused, cancelled, completed or unknown states fail closed.
+- Grants function execution only to `service_role`; it is not a browser-facing RLS helper and does not grant owner Preview access.
+
+Updated `supabase/functions/site-public-asset/index.ts`:
+
+- Replaces the nonexistent `site_project_has_preview_entitlement` RPC with `site_project_has_public_entitlement`.
+- Removes fallback to the legacy public bucket `site-studio-assets`. Clean Production serves only `site-studio-assets-private`.
+- Keeps entitlement evaluation before budget reservations and Storage reads.
+
+Extended the Production PGlite test to load module 011 and exercise the service-role-only ACL plus trial expiry, active payment evidence, missing payment evidence, grace and paused-state behavior.
+
+The PR sync triggered three focused GitHub Actions workflows on commit `262d96c9019ec35cd7c1aebcf003beb08d06ca8c`: Production baseline identity contracts, Site asset security contracts, and Payment-evidence contracts. Their initial state was in progress; no success is claimed until final conclusions are fetched.
+
+## Remaining checks
+
+- Inspect the three workflow results and logs; fix any failures.
+- Run the complete baseline replay on disposable PostgreSQL 17, not a live project.
+- Add an integration test proving the Edge Function calls the new RPC and never accesses the legacy bucket.
+- Verify actual Supabase Storage metadata/permissions and the service-role-only Edge Function path on an isolated local Supabase stack.
+- Decide and test legacy-customer grandfathering before enabling `public_enforcement_enabled`.
+- Keep all live Production settings and schema untouched until the complete replay and release review pass.
