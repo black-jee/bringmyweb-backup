@@ -6,6 +6,7 @@ on:
       - "supabase/production-baseline/**"
       - "tests/production/**"
       - "scripts/production-baseline-postgres17-*.sql"
+      - "scripts/production-baseline-account-deletion-tests.sql"
       - "scripts/test-production-baseline-postgres17.sh"
       - ".github/workflows/production-baseline-contract-tests.yml"
   push:
@@ -63,7 +64,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes postgresql-client
-      - name: Replay all 18 modules and assert PostgreSQL catalog/security contracts
+      - name: Replay all 19 modules and assert PostgreSQL catalog/security contracts
         env:
           PGHOST: 127.0.0.1
           PGPORT: "5432"
