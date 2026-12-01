@@ -152,3 +152,20 @@ Remaining:
 - `get_my_site_publishing_entitlement(uuid)` is still gated off pending the trial-claim/account-deletion policy decision.
 - Automatic notification and expiry operations need a separately reviewed scheduled service-role invoker.
 - Production Razorpay checkout/webhook/finalizer/reconciliation remains out of scope and disabled.
+
+
+## Module 019 closes the clean-baseline account-deletion RPC gap — 1 Dec 2026
+
+The earlier 18-module status above is superseded for the current candidate. Module `019_account_deletion_operations.sql` now supplies the five service-role-only RPCs used by the existing `delete-account` Edge Function:
+
+- `prepare_account_deletion(uuid)`
+- `prepare_site_asset_deletion(uuid)`
+- `resume_account_deletion_storage(uuid)`
+- `mark_account_deletion_storage_cleanup_complete(uuid)`
+- `complete_account_deletion_storage(uuid)`
+
+The Production baseline installs only the private Site Studio asset bucket; it does not include the legacy public asset bucket or a Production payment-evidence bucket. Accordingly, the Production payment-evidence manifest is empty, while private Site Studio objects are inventoried by owner metadata and project path. The existing Edge Function safely skips empty Storage removal batches.
+
+The new PostgreSQL 17 contract test verifies the write barrier, private-asset manifest persistence, no-receipt rejection, manifest-tampering rejection, receipt-bound completion and recovery after Auth removal. Run [#46704149015](https://github.com/black-jee/bringmyweb-backup/actions/runs/46704149015) passed all 19 modules and the account-deletion contract test on commit `41bc3b55571a96ea9f3306a75a54e37131fc2a29`.
+
+This closes the schema/RPC presence gap, not the full release gate. The separate real local Supabase Storage API integration must pass on the latest branch head, and the Edge Function CORS origin list must be reconciled with the actual Production website domain before deployment. No Production operation has occurred.
