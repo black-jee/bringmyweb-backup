@@ -76,6 +76,7 @@ test("registration creates durable intent before Storage upload and finalizes th
   assert.match(endpoint, /payment_evidence_upload_outcome_unknown/);
   assert.match(endpoint, /const firstFinish[\s\S]*?const retryFinish/);
   assert.match(endpoint, /registrationCleanupError/);
+  assert.match(endpoint, /fail_payment_evidence_upload_before_storage/);
   assert.doesNotMatch(endpoint, /from\("payment_evidence"\)\.insert/);
 });
 
@@ -122,6 +123,8 @@ test("manual organiser deletion transitions recorded uploads into the cleanup qu
   assert.match(manualDeleteMigration, /status = 'cleanup_pending'/);
   assert.match(manualDeleteMigration, /grant execute[\s\S]*?to service_role/i);
   assert.match(manualDeleteMigration, /payment_evidence_manual_delete_lifecycle_acl_invalid/);
+  assert.match(manualDeleteMigration, /fail_payment_evidence_upload_before_storage/);
+  assert.match(manualDeleteMigration, /delete from public\\.registrations/);
   assert.ok(deleteEndpoint.indexOf('storage.from("payment-evidence").remove') <
     deleteEndpoint.indexOf('mark_payment_evidence_upload_manually_deleted'));
   assert.ok(deleteEndpoint.indexOf('mark_payment_evidence_upload_manually_deleted') <
