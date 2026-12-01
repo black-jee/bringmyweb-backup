@@ -246,3 +246,20 @@ The migration-ledger verification script also had a stale variable reference aft
 - [Payment-evidence contracts #46687738119](https://github.com/black-jee/bringmyweb-backup/actions/runs/46687738119) passed on source commit `1f311e2bbb0ef6dc2bc38e26457601a459315eeb`, including the strengthened SQL-source contract assertions and account-deletion receipt PGlite regression.
 - The migration-ledger verification script's stale `expectedCount` reference was corrected. The check and workflow summary now accurately say migration *version* ledger parity; they do not claim to compare names or SQL body hashes.
 - No Testing001 or Production database writes, remote migration repair, Auth/Storage changes, Edge Function deployment, secret/config change, payment or website deployment occurred.
+
+
+## Clean baseline expanded to 12 modules — 1 Dec 2026
+
+Module `012_public_site_read_entitlement.sql` now follows modules 001–011. It aligns the public document RPC and public availability hint with the canonical public entitlement predicate, and keeps the Preview entitlement helper separate from public-site access. The public frontend no longer calls `get_preview_published_site` for public rendering.
+
+The disposable PostgreSQL 17 harness now replays all 12 modules and asserts that:
+- a structurally published project is readable while public billing enforcement is disabled;
+- missing billing, expired trial and paused billing deny public document reads once enforcement is enabled;
+- the availability hint exposes only the generic expired/unavailable result;
+- public read RPCs are executable by anon/authenticated and the canonical entitlement predicate remains service-role-only.
+
+Evidence on source commit `19eaa3c28baa1afda3fab7b68f1e01d698ed0791`:
+- [Production baseline identity contracts #46689278554](https://github.com/black-jee/bringmyweb-backup/actions/runs/46689278554) — success, including the 12-module PostgreSQL 17 replay.
+- [Site asset security contracts #46689279150](https://github.com/black-jee/bringmyweb-backup/actions/runs/46689279150) — success, including the frontend public-vs-Preview RPC contract.
+
+This closes the public document/asset entitlement mismatch, but does not close the other frontend API gaps. Unified forms/privacy, reviews, support tickets, entitlement notifications, owner billing/entitlement reads, and production payment integration still require separate reviewed modules and tests. The 12-module baseline is still not the complete application schema and has not been installed on Production.
