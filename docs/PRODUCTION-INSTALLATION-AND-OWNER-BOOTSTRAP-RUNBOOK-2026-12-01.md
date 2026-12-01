@@ -189,3 +189,8 @@ The repository now includes `supabase/functions/site-form-retention-cleanup/inde
 - No Cron/HTTP schedule has been installed.
 - Keep `forms_enabled=false` and `VITE_SITE_PUBLIC_FORMS_ENABLED` unset/false until the worker is deployed, a trusted schedule is configured at the approved retention cadence, and a real scheduled invocation is observed and audited.
 - The final manual validation workflow now type-checks both `delete-account` and `site-form-retention-cleanup` with Deno before the production build.
+
+
+### Customer support UI release gate
+
+The clean Production database creates customer support RPCs with `private.site_customer_support_settings.enabled=false`. The owner dashboard must not call these RPCs or present the support inbox while the database setting is false. The frontend additionally requires `VITE_SITE_CUSTOMER_SUPPORT_ENABLED=true`; leave it unset/false until the support privacy, operator, and end-to-end acceptance review is complete. Enabling the frontend flag alone is not sufficient; the database setting remains authoritative.
