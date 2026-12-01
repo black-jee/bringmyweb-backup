@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const migration = await readFile(
-  new URL("../../supabase/migrations/20261130150000_durable_payment_evidence_upload_lifecycle.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261130094305_durable_payment_evidence_upload_lifecycle.sql", import.meta.url),
   "utf8"
 );
 const endpoint = await readFile(
@@ -20,6 +20,14 @@ const config = await readFile(
 );
 const workflow = await readFile(
   new URL("../../.github/workflows/payment-evidence-cleanup.yml", import.meta.url),
+  "utf8"
+);
+const manualDeleteMigration = await readFile(
+  new URL("../../supabase/migrations/20261201090000_payment_evidence_manual_delete_lifecycle.sql", import.meta.url),
+  "utf8"
+);
+const deleteEndpoint = await readFile(
+  new URL("../../supabase/functions/delete-payment-evidence/index.ts", import.meta.url),
   "utf8"
 );
 
@@ -96,4 +104,16 @@ test("cleanup worker is secret-gated and only processes settled cleanup intents"
   assert.match(worker, /confirm_payment_evidence_upload_cleanup/);
   assert.match(worker, /defer_payment_evidence_upload_cleanup/);
   assert.doesNotMatch(worker, /resolve_abandoned_payment_evidence_upload/);
+});
+
+test("manual organiser deletion transitions recorded uploads into the cleanup queue", () => {
+  assert.match(manualDeleteMigration, /mark_payment_evidence_upload_manually_deleted/);
+  assert.match(manualDeleteMigration, /pg_advisory_xact_lock/);
+  assert.match(manualDeleteMigration, /account_deletion_jobs/);
+  assert.match(manualDeleteMigration, /status = 'cleanup_pending'/);
+  assert.match(manualDeleteMigration, /grant execute[\\s\\S]*?to service_role/i);
+  assert.ok(deleteEndpoint.indexOf('storage.from("payment-evidence").remove') <
+    deleteEndpoint.indexOf('mark_payment_evidence_upload_manually_deleted'));
+  assert.ok(deleteEndpoint.indexOf('mark_payment_evidence_upload_manually_deleted') <
+    deleteEndpoint.indexOf('.delete().eq("id", evidence.id)'));
 });
