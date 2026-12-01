@@ -130,3 +130,24 @@ test("manual organiser deletion transitions recorded uploads into the cleanup qu
   assert.ok(deleteEndpoint.indexOf('mark_payment_evidence_upload_manually_deleted') <
     deleteEndpoint.indexOf('.delete().eq("id", evidence.id)'));
 });
+
+test("upload lifecycle serializes every state transition with account deletion", () => {
+  const lock = /pg_advisory_xact_lock\([\s\S]*?hashtextextended\([^)]*owner_user_id::text, 0\)/;
+  for (const functionName of [
+    "begin_payment_evidence_upload",
+    "finish_payment_evidence_upload",
+    "fail_payment_evidence_upload",
+    "resolve_abandoned_payment_evidence_upload",
+    "confirm_payment_evidence_upload_cleanup",
+  ]) {
+    const start = migration.indexOf(`create or replace function public.${functionName}`);
+    assert.ok(start >= 0, `missing ${functionName}`);
+    const next = migration.indexOf("create or replace function", start + 1);
+    const body = migration.slice(start, next < 0 ? migration.length : next);
+    assert.match(body, lock, `${functionName} must share the per-owner advisory lock`);
+  }
+  assert.match(migration, /before insert on private\.account_deletion_jobs/);
+  assert.match(manualDeleteMigration, /pg_advisory_xact_lock\([\s\S]*?hashtextextended\(p_owner_user_id::text, 0\)/);
+  assert.match(manualDeleteMigration, /fail_payment_evidence_upload_before_storage/);
+  assert.match(manualDeleteMigration, /delete from public\.registrations/);
+});
