@@ -65,7 +65,7 @@ done
 wait
 
 request_granted=$(grep -h -x 't' "$tmpdir"/request.* | wc -l | tr -d ' ')
-request_results=$(grep -h -E '^(t|f) "$tmpdir"/request.* | wc -l | tr -d ' ')
+request_results=$(grep -h -E '^(t|f)$' "$tmpdir"/request.* | wc -l | tr -d ' ')
 [ "$request_granted" = "5" ] && [ "$request_results" = "12" ] || {
   echo "ERROR: expected exactly 5 of 12 concurrent request reservations; granted=$request_granted results=$request_results" >&2
   cat "$tmpdir"/request.*.err >&2
@@ -85,7 +85,7 @@ done
 wait
 
 bytes_granted=$(grep -h -x 't' "$tmpdir"/bytes.* | wc -l | tr -d ' ')
-bytes_results=$(grep -h -E '^(t|f) "$tmpdir"/bytes.* | wc -l | tr -d ' ')
+bytes_results=$(grep -h -E '^(t|f)$' "$tmpdir"/bytes.* | wc -l | tr -d ' ')
 [ "$bytes_granted" = "3" ] && [ "$bytes_results" = "8" ] || {
   echo "ERROR: expected exactly 3 of 8 concurrent 1 MiB byte reservations; granted=$bytes_granted results=$bytes_results" >&2
   cat "$tmpdir"/bytes.*.err >&2
