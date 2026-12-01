@@ -1,0 +1,148 @@
+# Production installation and first-owner bootstrap runbook
+
+Status: preparation only. This document does not authorize or perform a Production change.
+
+## Target and safety boundary
+
+- Dedicated Production Supabase project: `bringmyweb-production`
+- Project ref: `gttcbcmwibafbvkebhhh`
+- URL: `https://gttcbcmwibafbvkebhhh.supabase.co`
+- Region: Mumbai (`ap-south-1`)
+- Last read-only inspection: project healthy and empty; no application tables, views, functions, triggers, policies, Storage buckets/objects, Auth users, or migration ledger were present.
+- Production has not been modified. Do not run `supabase db push`, apply SQL, create Auth users, create buckets, deploy Edge Functions, change secrets, configure payment, or deploy the website without a separate explicit approval for the reviewed installation plan.
+
+## Validated clean baseline candidate
+
+The current candidate contains 19 ordered SQL modules under `supabase/production-baseline/`:
+
+1. `001_identity.sql`
+2. `002_account_state.sql`
+3. `003_site_studio_core.sql`
+4. `004_active_package_releases.sql`
+5. `005_owner_access_and_publication_rpcs.sql`
+6. `006_immutable_versions_and_unpublish.sql`
+7. `007_private_site_asset_storage.sql`
+8. `008_public_asset_proxy_budgets.sql`
+9. `009_billing_entitlement_records.sql`
+10. `010_private_asset_release_settings.sql`
+11. `011_public_site_asset_entitlement.sql`
+12. `012_public_site_read_entitlement.sql`
+13. `013_unified_forms_privacy.sql`
+14. `014_public_customer_reviews.sql`
+15. `015_customer_support.sql`
+16. `016_owner_billing_notification_reads.sql`
+17. `017_platform_owner_aal2_operations.sql`
+18. `018_entitlement_lifecycle_operations.sql`
+19. `019_account_deletion_operations.sql`
+
+These are candidate SQL modules, not files in the Supabase migration ledger. They must not be mixed with the legacy `supabase/migrations/` history or pushed remotely by accident.
+
+### Disposable validation evidence
+
+- [Production baseline identity contracts #46704579744](https://github.com/black-jee/bringmyweb-backup/actions/runs/46704579744) passed on 1 Dec 2026.
+- All 19 modules replayed on PostgreSQL 17.
+- Auth profile provisioning and role-isolation tests passed.
+- The account-deletion contract passed: per-user write barrier, private-asset manifest persistence, Auth/profile/project cascade, durable manifest survival, rejection without a receipt, rejection after manifest tampering, receipt-bound completion, and retry recovery.
+- This validates a disposable PostgreSQL candidate only. It is not a Production installation or a full local Supabase/Auth/Storage API pass.
+
+## Required pre-install gates
+
+Before converting these modules into a Production-specific migration set:
+
+- Finish the full manual local Supabase workflow on the final reviewed branch head. It must pass the 125-migration legacy replay, ledger parity, all pgTAP suites, real Storage API authorization/deletion recovery, multi-session PostgreSQL races, runtime checks and production build.
+- Review the final local Supabase/Auth/Storage results; do not infer them from the PostgreSQL 17 baseline run.
+- Reconcile the Testing001 migration identity divergence separately. Do not rewrite Testing001 history or infer migration identity from similar filenames.
+- Confirm the canonical active package registry and seed only the approved active packages.
+- Verify Production website domain and reconcile every Edge Function CORS allowlist before deployment.
+- Confirm the Production owner identity and complete the one-time bootstrap below.
+- Keep trial activation, Test Mode payments, Template-on-Demand, support operations, entitlement notifications and public billing enforcement disabled until their separate release criteria are satisfied.
+- Production Razorpay checkout/webhook/refund/reconciliation is not part of this 19-module candidate. Do not accept customer payments until merchant authority, legal/tax treatment, credentials, webhook verification, refunds, reconciliation and support procedures are reviewed and tested.
+- No scheduler is installed for entitlement notifications/expiry. Keep automatic lifecycle actions disabled until a trusted service-role invoker and monitoring/retry policy are reviewed.
+- Keep `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY=false` until the complete Production schema, security catalog, Storage configuration, Edge Function contracts and owner bootstrap are independently verified.
+
+## Installation packaging requirement
+
+Do not apply the 19 files as ad-hoc SQL in a browser session. Before approval, prepare a Production-only, versioned migration package with:
+
+- immutable module ordering and checksums;
+- a clean disposable Supabase replay using the exact packaged migrations;
+- an inventory of every object created, every grant/policy and every Storage bucket;
+- a tested recovery/rollback plan for a partially applied migration sequence;
+- a final diff against the empty Production catalog.
+
+The legacy migration directory must remain untouched by this packaging step. Do not mark remote migration history as repaired based on the clean baseline package.
+
+## First-owner bootstrap (manual privileged operation only)
+
+The unsafe preview-specific `bhavishya-owner-initial-setup` Edge Function must not be deployed unchanged. It contains preview-specific origin/identity assumptions.
+
+After the approved Production schema is installed:
+
+1. Create the intended first owner through the approved Auth signup/invitation process.
+2. Verify the exact email address out-of-band and ensure Auth reports `email_confirmed_at` as non-null.
+3. Retrieve the Auth user UUID from the Production Auth dashboard. Never infer or reuse a Testing001 UUID.
+4. Confirm the corresponding `public.profiles` row exists and currently has `platform_role='member'`. If it is missing, stop and investigate profile provisioning; do not silently insert a replacement profile.
+5. A project administrator may then execute the following template in the Production SQL Editor, replacing both placeholders with the verified values. This template is not to be executed until the user separately approves the owner identity.
+
+```sql
+begin;
+
+lock table public.profiles in share row exclusive mode;
+
+do $bootstrap$
+declare
+  v_user_id uuid := '<VERIFIED_PRODUCTION_AUTH_USER_UUID>';
+  v_expected_email text := lower('<VERIFIED_OWNER_EMAIL>');
+begin
+  if exists (
+    select 1 from public.profiles where platform_role = 'owner'
+  ) then
+    raise exception 'a Production platform owner already exists; stop and use the reviewed owner-management process';
+  end if;
+
+  if not exists (
+    select 1
+      from auth.users account
+     where account.id = v_user_id
+       and lower(account.email) = v_expected_email
+       and account.email_confirmed_at is not null
+  ) then
+    raise exception 'verified Production Auth identity not found';
+  end if;
+
+  update public.profiles
+     set platform_role = 'owner',
+         updated_at = statement_timestamp()
+   where id = v_user_id
+     and platform_role = 'member';
+
+  if not found then
+    raise exception 'expected member profile was not updated; stop';
+  end if;
+end;
+$bootstrap$;
+
+commit;
+```
+
+After the transaction, verify exactly one intended owner exists, confirm the role was not set through user metadata, enroll the owner in MFA, and verify the operator APIs reject AAL1 and accept only AAL2.
+
+Do not create additional owners through self-service signup or editable metadata. Additional owner assignments require a separate privileged review.
+
+## Post-install release order
+
+1. Verify schema/catalog, table ownership, RLS and FORCE RLS, default privileges, explicit grants, SECURITY DEFINER search paths, trigger inventory and foreign-key deletion behavior.
+2. Verify the private bucket configuration and owner-scoped Storage policies. Confirm there is no unintended public bucket.
+3. Verify account deletion with real Storage API deletes, Auth deletion, persisted-manifest resume and manifest-bound receipt.
+4. Verify public website resolution, private asset proxy and CORS from the actual Production domain.
+5. Bootstrap and MFA-enroll the first owner; test AAL2 operator actions.
+6. Keep incomplete feature flags off. Only enable each release switch after its own end-to-end acceptance evidence.
+7. Set `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY=true` only after all prior checks pass. Then perform a controlled website deployment and smoke test.
+
+## Explicitly excluded from this runbook
+
+- No Production SQL or schema installation has been performed.
+- No Production Auth user or owner has been created.
+- No Production Storage bucket or object has been created or copied.
+- No Edge Function, secret, payment configuration, scheduler, website deployment or release flag has been changed.
+- PR #2 remains draft/open/unmerged.
