@@ -190,6 +190,7 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     assert.equal(created.rows.length, 1);
     assert.equal(created.rows[0].revision, 1);
 
+    await db.exec("reset role");
     const bucket = await db.query(
       "select id,public,file_size_limit,allowed_mime_types from storage.buckets where id='site-studio-assets-private'",
     );
@@ -199,6 +200,7 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       file_size_limit: 3145728,
       allowed_mime_types: ["image/jpeg", "image/png", "image/webp", "image/avif"],
     });
+    await db.exec("set role authenticated");
 
     const ownAssetPath = created.rows[0].project_id + "/ast_12345678";
     await db.query(
