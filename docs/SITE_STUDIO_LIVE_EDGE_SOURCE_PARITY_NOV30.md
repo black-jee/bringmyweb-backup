@@ -114,3 +114,49 @@ The live `add_platform_finance_fk_indexes` entry (`20261130094742`) has an older
 **Release blocker:** source migration coverage is incomplete for already-installed live changes, and at least two checked-in migration bodies are superseded by later live definitions. Reconstruct the missing migration bodies from trusted source/repository history or explicitly document them as unavailable; never invent SQL or replay an older body to make the ledger appear aligned. A clean disposable replay of the current branch does not prove it can reproduce the current Testing001 schema.
 
 No live write, migration, Edge Function deployment, payment, secret/config change, build, CI dispatch, hosting deployment, or merge was performed for this reconciliation.
+
+
+## Authoritative Testing001 migration-source reconciliation — 1 Dec 2026
+
+This section supersedes the earlier "seven source files missing" finding above. The seven files were recovered from trusted repository history and are present in the current PR branch. A read-only comparison was performed against the exact SQL stored in Testing001's `supabase_migrations.schema_migrations.statements[1]` for the 21-entry ledger slice from `20261130093043` through `20261130094824`.
+
+### Source body results
+
+- The seven previously missing source files are present in the PR branch under the exact live ledger version/name:
+  - `20261130093043_site_studio_payment_creation_schema_barrier.sql`
+  - `20261130094238_restore_publication_project_lock_protocol.sql`
+  - `20261130094250_payment_evidence_retry_compatibility.sql`
+  - `20261130094254_account_deletion_operator_recovery.sql`
+  - `20261130094259_require_storage_cleanup_receipt_for_account_deletion.sql`
+  - `20261130094305_durable_payment_evidence_upload_lifecycle.sql`
+  - `20261130094824_cover_site_studio_foreign_key_indexes.sql`
+- Two source bodies were corrected from the trusted installed statements:
+  - The Test Mode evidence-split migration now preserves the original strict payload-hash comparison. The later, separately recorded retry-compatibility migration applies the webhook-only exception for API snapshot retries.
+  - The publishing evidence-split migration now explicitly enables RLS on `private.site_publishing_payment_evidence`, matching the installed migration body and live catalog.
+- After those corrections, 20 of the 21 live migration statements match the checked-in source text byte-for-byte. The remaining foreign-key-index migration differs only in leading comments/formatting; the executable SQL statements match.
+- Live catalog inspection confirms RLS is enabled on `private.site_publishing_payment_evidence`, `private.site_test_payment_webhook_events`, and `private.payment_evidence_upload_jobs`. It is not FORCE RLS. Anon, authenticated and service_role have no direct table privileges on those three private evidence tables; trusted SECURITY DEFINER RPCs are the intended access path.
+
+### Remaining migration-version mapping blocker
+
+The 21 migration names and SQL bodies are now reconciled, but 14 checked-in migration filename prefixes still differ from the version recorded in Testing001. The source body is not missing; the local version identity is different.
+
+| Current branch filename prefix | Testing001 ledger version | Migration |
+|---|---|---|
+| `20261129200000` | `20261130093929` | `site_studio_account_deletion_private_assets` |
+| `20261129210000` | `20261130094041` | `site_studio_version_asset_delete_guard` |
+| `20261129220000` | `20261130094122` | `site_test_payment_canonical_finalizer` |
+| `20261129230000` | `20261130094127` | `site_form_submission_account_deletion_write_guard` |
+| `20261130010000` | `20261130094132` | `site_studio_owner_scoped_project_rename` |
+| `20261130020000` | `20261130094137` | `harden_account_deletion_completion_barrier` |
+| `20261130030000` | `20261130094142` | `split_test_payment_webhook_evidence_and_fulfillment` |
+| `20261130040000` | `20261130094147` | `serialize_site_trial_claim_with_account_deletion` |
+| `20261130050000` | `20261130094153` | `preserve_site_payment_history_on_account_deletion` |
+| `20261130060000` | `20261130094212` | `split_site_publishing_payment_evidence_and_fulfillment` |
+| `20261130070000` | `20261130094223` | `site_publication_conflict_constraint` |
+| `20261130090000` | `20261130094228` | `website_problem_reports_backend` |
+| `20261130100000` | `20261130094233` | `restore_publish_active_account_write_guard` |
+| `20261113120000` | `20261130094742` | `add_platform_finance_fk_indexes` |
+
+The other seven entries in this slice already have matching filename prefixes and ledger versions. Do not run `supabase db push`, reapply these migrations, or mark remote history repaired based on name-only matches. Before any future Testing001 migration operation, the 14 version identities must be remapped safely, every test/script/document reference to the old filenames must be updated, and the full disposable replay must pass. The wider historical ledger still has older divergence outside this 21-entry slice.
+
+No live SQL, migration, Storage, Auth, Edge Function, payment, secret, deployment or Production operation was performed during this reconciliation.

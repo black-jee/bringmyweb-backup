@@ -174,3 +174,15 @@ Successful evidence on source commit `2a7fd9403d5206da9477ec2aaedeb5116a4b5f1a`:
 - [Payment-evidence contracts](https://github.com/black-jee/bringmyweb-backup/actions/runs/46682026232) — success.
 
 The current PostgreSQL 17 harness covers SQL replay, ACL/RLS assertions, billing entitlement states, concurrent budget reservation limits and the shared account-write/deletion lock key. Remaining gaps include actual Supabase Storage HTTP/API semantics, true deletion orchestration and recovery, and full Edge Function end-to-end requests.
+
+
+## Latest source reconciliation and validation checkpoint — 1 Dec 2026
+
+- Current PR head: `9d2a65c03d57f64d6acdbd2f8071b48a36fd4881`. PR #2 remains open, draft and unmerged.
+- Seven previously reported missing migration files are present in the branch from trusted history. The 21-entry Testing001 ledger slice was checked against stored migration statements: 20 source bodies now match byte-for-byte; one differs only by comments/formatting with identical executable SQL.
+- Two source corrections restored the Test Mode migration's original strict digest condition and added the RLS enablement block to the publishing evidence migration. The latter now reproduces the live private-table RLS state on clean replay.
+- Fourteen of the 21 migration files still have local filename prefixes that differ from Testing001's recorded versions. The mapping and no-reapply restriction are documented in `docs/SITE_STUDIO_LIVE_EDGE_SOURCE_PARITY_NOV30.md`. Do not use `supabase db push` against Testing001 until version identities and all dependent references are reconciled.
+- On code commit `5cf5f8b342641a3d9df029c8f2e3a573c3e8673a`, the payment-evidence workflow passed 12/12 Node regression assertions, the Production baseline workflow passed Auth identity tests and all 11 modules on disposable PostgreSQL 17, and the Site asset security workflow passed.
+- The workflow-trigger-only follow-up commit `9d2a65c03d57f64d6acdbd2f8071b48a36fd4881` also passed all three focused workflows. The workflows now run on PR open/reopen and on relevant pushes to this branch, rather than rerunning all three on every PR synchronize event.
+- The full local Supabase migration replay / real Storage API / multi-session workflow remains manual-dispatch only and has not been run on the latest head. The earlier successful full-stack run on `600713bb55f044e96afe528b4ff4928be0c55a93` predates 176 later commits; it is not evidence for the current branch head.
+- Production remains empty, isolated and unchanged. No Production schema installation, Auth/Storage configuration, Edge Function deployment, secret change, payment, website deployment or release activation occurred.
