@@ -10,6 +10,7 @@ on:
       - "tests/site-studio/site-asset-urls.test.js"
       - "tests/site-studio/deployment-env-guard.test.js"
       - "tests/site-studio/public-asset-edge-contract.test.js"
+      - "tests/site-studio/public-entitlement-enforcement-contract.test.js"
       - "supabase/functions/site-public-asset/index.ts"
       - ".github/workflows/site-asset-security-tests.yml"
   push:
@@ -22,6 +23,7 @@ on:
       - "tests/site-studio/site-asset-urls.test.js"
       - "tests/site-studio/deployment-env-guard.test.js"
       - "tests/site-studio/public-asset-edge-contract.test.js"
+      - "tests/site-studio/public-entitlement-enforcement-contract.test.js"
       - "supabase/functions/site-public-asset/index.ts"
       - ".github/workflows/site-asset-security-tests.yml"
 
@@ -45,4 +47,4 @@ jobs:
         with:
           node-version: 24
       - name: Run focused security regression tests
-        run: node --test tests/site-studio/site-asset-urls.test.js tests/site-studio/deployment-env-guard.test.js tests/site-studio/public-asset-edge-contract.test.js
+        run: node --test tests/site-studio/site-asset-urls.test.js tests/site-studio/deployment-env-guard.test.js tests/site-studio/public-asset-edge-contract.test.js tests/site-studio/public-entitlement-enforcement-contract.test.js

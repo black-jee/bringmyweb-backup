@@ -24,7 +24,8 @@ for migration in \
   supabase/production-baseline/008_public_asset_proxy_budgets.sql \
   supabase/production-baseline/009_billing_entitlement_records.sql \
   supabase/production-baseline/010_private_asset_release_settings.sql \
-  supabase/production-baseline/011_public_site_asset_entitlement.sql
+  supabase/production-baseline/011_public_site_asset_entitlement.sql \
+  supabase/production-baseline/012_public_site_read_entitlement.sql
 do
   echo "==> Applying ${migration}"
   $PSQL -f "$migration"
@@ -133,4 +134,4 @@ wait "$holder_pid"
   exit 1
 }
 
-echo "PASS: all 11 modules replayed; PostgreSQL 17 catalog, ACL, entitlement, budget concurrency and shared account-lock contracts passed"
+echo "PASS: all 12 modules replayed; PostgreSQL 17 catalog, ACL, entitlement, budget concurrency and shared account-lock contracts passed"

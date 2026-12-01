@@ -17,7 +17,6 @@ const deploymentAccess = getSiteStudioDeploymentAccess({
 
 const PUBLIC_SITE_LOAD_TIMEOUT_MS = 15000;
 const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
-const PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED = import.meta.env.VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED === "true";
 const PUBLIC_REVIEWS_ENABLED = import.meta.env.VITE_SITE_PUBLIC_REVIEWS_ENABLED === "true";
 
 const rendererLoaders = {
@@ -85,7 +84,7 @@ export default function SiteStudioPublicApp() {
     setPublicReviews([]);
     const load = async () => {
       const { data, error: requestError } = await publicSupabase
-        .rpc(PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED ? "get_preview_published_site" : "get_published_site", { p_slug: slug })
+        .rpc("get_published_site", { p_slug: slug })
         .abortSignal(controller.signal);
       if (requestError) throw requestError;
       if (!data?.length) throw new Error("This website is not published or is unavailable.");

@@ -85,6 +85,15 @@ begin
     raise exception 'structurally_published_project_should_pass_when_enforcement_is_disabled';
   end if;
 
+  select count(*) into v_count
+    from public.get_published_site('replay-fixture-1234abcd');
+  if v_count <> 1 then
+    raise exception 'published_site_rpc_should_return_structural_publication_when_enforcement_is_disabled';
+  end if;
+  if public.get_public_site_availability('replay-fixture-1234abcd') is distinct from 'unavailable' then
+    raise exception 'public_availability_hint_must_not_claim_expiry_while_enforcement_is_disabled';
+  end if;
+
   update private.site_asset_release_settings
      set public_enforcement_enabled = true
    where singleton = true;
@@ -94,6 +103,12 @@ begin
   ) into v_entitled;
   if v_entitled is distinct from false then
     raise exception 'missing_billing_row_must_fail_when_enforcement_is_enabled';
+  end if;
+
+  select count(*) into v_count
+    from public.get_published_site('replay-fixture-1234abcd');
+  if v_count <> 0 then
+    raise exception 'public_site_rpc_must_deny_missing_billing_when_enforcement_is_enabled';
   end if;
 
   insert into public.site_billing_accounts(
@@ -122,6 +137,15 @@ begin
   ) into v_entitled;
   if v_entitled is distinct from false then
     raise exception 'expired_trial_must_fail';
+  end if;
+
+  select count(*) into v_count
+    from public.get_published_site('replay-fixture-1234abcd');
+  if v_count <> 0 then
+    raise exception 'public_site_rpc_must_deny_expired_trial';
+  end if;
+  if public.get_public_site_availability('replay-fixture-1234abcd') is distinct from 'expired' then
+    raise exception 'public_availability_hint_must_report_expired_trial';
   end if;
 
   update public.site_billing_accounts
@@ -177,6 +201,24 @@ begin
   ) into v_entitled;
   if v_entitled is distinct from false then
     raise exception 'paused_billing_must_fail';
+  end if;
+
+  select count(*) into v_count
+    from public.get_published_site('replay-fixture-1234abcd');
+  if v_count <> 0 then
+    raise exception 'public_site_rpc_must_deny_paused_billing';
+  end if;
+
+  if not has_function_privilege('anon', 'public.get_published_site(text)', 'execute')
+     or not has_function_privilege('authenticated', 'public.get_published_site(text)', 'execute')
+     or has_function_privilege('service_role', 'public.get_published_site(text)', 'execute') then
+    raise exception 'published_site_rpc_acl_must_be_public_anon_and_authenticated_only';
+  end if;
+
+  if not has_function_privilege('anon', 'public.get_public_site_availability(text)', 'execute')
+     or not has_function_privilege('authenticated', 'public.get_public_site_availability(text)', 'execute')
+     or has_function_privilege('service_role', 'public.get_public_site_availability(text)', 'execute') then
+    raise exception 'public_availability_rpc_acl_must_be_anon_and_authenticated_only';
   end if;
 
   if has_function_privilege('anon', 'public.site_project_has_public_entitlement(uuid)', 'execute')

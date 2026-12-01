@@ -38,6 +38,10 @@ const trialClaim = await readFile(
   new URL("../../supabase/validation/site_studio_account_trial_claim_proposal.sql", import.meta.url),
   "utf8"
 );
+const publicApp = await readFile(
+  new URL("../../src/site-studio/SiteStudioPublicApp.jsx", import.meta.url),
+  "utf8"
+);
 const trialPublicationTrigger = await readFile(
   new URL("../../supabase/validation/site_studio_selected_site_trial_publication_integration_proposal.sql", import.meta.url),
   "utf8"
@@ -221,4 +225,9 @@ test("public entitlement proposal preserves the installed five-column published-
   assert.match(proposal, /create or replace function public\.get_published_site\(p_slug text\)/i);
   assert.match(proposal, fiveColumnShape);
   assert.doesNotMatch(proposal, /drop function public\.get_published_site\(text\)/i);
+});
+
+test("public site rendering uses the public entitlement RPC, never the owner Preview entitlement", () => {
+  assert.match(publicApp, /\.rpc\("get_published_site", \{ p_slug: slug \}\)/);
+  assert.doesNotMatch(publicApp, /get_preview_published_site/);
 });
