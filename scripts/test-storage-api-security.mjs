@@ -192,6 +192,11 @@ try {
   await removeObject("site-studio-assets-private", pathPrivateA);
   await deleteAuthUser(userA);
 
+  // Bind confirmed Storage API deletion to the exact persisted manifests before
+  // the completion RPC is allowed to clear the durable account-deletion barrier.
+  const receipt = runServiceSql("select public.mark_account_deletion_storage_cleanup_complete('" + userA.id + "')");
+  if (receipt !== "t") throw new Error("Storage cleanup receipt returned " + receipt + ", expected true.");
+
   const resumedRaw = runServiceSql("select public.resume_account_deletion_storage('" + userA.id + "')::text");
   const resumed = JSON.parse(resumedRaw);
   if (!resumed.site_asset_paths || !resumed.site_asset_paths.includes(pathPublicA) ||
