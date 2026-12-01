@@ -2527,18 +2527,6 @@
           "path": "props.showPhone",
           "control": "toggle",
           "label": "Show phone field"
-        },
-        {
-          "id": "name_required",
-          "path": "props.nameRequired",
-          "control": "toggle",
-          "label": "Require name"
-        },
-        {
-          "id": "message_required",
-          "path": "props.messageRequired",
-          "control": "toggle",
-          "label": "Require message"
         }
       ]
     },

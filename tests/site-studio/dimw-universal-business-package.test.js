@@ -5,6 +5,7 @@ import { validatePackageManifest, validateSiteDocument } from "../../src/site-st
 import MANIFEST from "../../src/site-studio/packages/dimw-universal-business/schema.json" with { type: "json" };
 import DEFAULT_DOCUMENT from "../../src/site-studio/packages/dimw-universal-business/default-data.json" with { type: "json" };
 import { createUniversalSimpleEditingManifest } from "../../src/site-studio/editor/simple-editor-manifest-adapter.js";
+import { buildDimwEnquiryPayload, getDimwEnquiryContactVisibility } from "../../src/site-studio/packages/dimw-universal-business/enquiry-submission.js";
 
 test("DIMW Universal Business schema and starter document pass the shared validators", () => {
   assert.deepEqual(validatePackageManifest(MANIFEST), []);
@@ -74,4 +75,47 @@ test("Stack-only carousel section is excluded from existing Easy Editing control
   assert.ok(MANIFEST.sections.some(section => section.type === "carousel" && section.stackModeOnly === true));
   assert.ok(!adapted.sections.some(section => section.type === "carousel"));
   assert.ok(!adapted.simpleEditing.sections.some(section => section.sectionType === "carousel"));
+});
+
+test("native DIMW enquiry payload maps to the exact existing RPC contract", () => {
+  assert.deepEqual(buildDimwEnquiryPayload({
+    name: "  Ada Lovelace  ",
+    email: " ada@example.com ",
+    phone: " +91 98765 43210 ",
+    message: "  Please contact me.  "
+  }), {
+    sender_name: "Ada Lovelace",
+    sender_email: "ada@example.com",
+    sender_phone: "+91 98765 43210",
+    message: "Please contact me."
+  });
+});
+
+test("native DIMW enquiry requires name, message and at least one contact method", () => {
+  assert.throws(() => buildDimwEnquiryPayload({ name: "", email: "a@example.com", message: "Hello" }), /name/i);
+  assert.throws(() => buildDimwEnquiryPayload({ name: "Ada", email: "a@example.com", message: "" }), /message/i);
+  assert.throws(() => buildDimwEnquiryPayload({ name: "Ada", email: "", phone: "", message: "Hello" }), /email address or phone number/i);
+  assert.deepEqual(buildDimwEnquiryPayload({ name: "Ada", phone: "1234567", message: "Hello" }), {
+    sender_name: "Ada", sender_email: "", sender_phone: "1234567", message: "Hello"
+  });
+});
+
+test("legacy DIMW form settings cannot hide every contact method", () => {
+  assert.deepEqual(getDimwEnquiryContactVisibility({ showEmail: false, showPhone: false }), {
+    showEmail: true, showPhone: false
+  });
+  assert.deepEqual(getDimwEnquiryContactVisibility({ showEmail: false, showPhone: true }), {
+    showEmail: false, showPhone: true
+  });
+  assert.deepEqual(getDimwEnquiryContactVisibility({ showEmail: true, showPhone: false }), {
+    showEmail: true, showPhone: false
+  });
+});
+
+test("DIMW native name and message are always required and editor cannot disable them", async () => {
+  const source = await readFile(new URL("../../src/site-studio/packages/dimw-universal-business/Template.jsx", import.meta.url), "utf8");
+  const form = MANIFEST.sections.find(section => section.type === "enquiry_form");
+  assert.match(source, /name="name"[^>]*required/);
+  assert.match(source, /name="message"[^>]*required/);
+  assert.doesNotMatch(form.editor.map(field => field.id), /name_required|message_required/);
 });

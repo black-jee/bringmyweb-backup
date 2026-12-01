@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import UniversalFormSection from "../../forms/UniversalFormSection.jsx";
 import { validateEnquiryContact } from "../../renderer/enquiry-validation.js";
+import { buildDimwEnquiryPayload, getDimwEnquiryContactVisibility } from "./enquiry-submission.js";
 import "./styles.css";
 
 const bind = (path, id) => ({
@@ -181,16 +182,18 @@ function Contact({section}) {
 }
 function Enquiry({section,preview,onSubmitEnquiry}) {
  const p=section.props||{};
+ const contactVisibility=getDimwEnquiryContactVisibility(p);
  const [busy,setBusy]=useState(false),[success,setSuccess]=useState(""),[error,setError]=useState("");
  const submit=async(event)=>{
   event.preventDefault();
   if(preview||typeof onSubmitEnquiry!=="function") return;
   const form=event.currentTarget, data=new FormData(form);
-  const payload={name:String(data.get("name")||""),email:String(data.get("email")||""),phone:String(data.get("phone")||""),message:String(data.get("message")||"")};
-  if(p.nameRequired && !payload.name.trim()){setError("Please enter your name.");return;}
-  if(p.messageRequired && !payload.message.trim()){setError("Please enter a message.");return;}
-  const validation=validateEnquiryContact(payload);
+  const formValues={name:String(data.get("name")||""),email:String(data.get("email")||""),phone:String(data.get("phone")||""),message:String(data.get("message")||"")};
+  const validation=validateEnquiryContact(formValues);
   if(validation){setError(validation);return;}
+  let payload;
+  try{payload=buildDimwEnquiryPayload(formValues);}
+  catch(validationError){setError(validationError.message);return;}
   setBusy(true);setError("");setSuccess("");
   try{await onSubmitEnquiry(payload);form.reset();setSuccess(p.successMessage||"Thank you. Your enquiry has been received.");}
   catch{setError("We couldn't send your enquiry just now. Please try again.");}
@@ -203,10 +206,10 @@ function Enquiry({section,preview,onSubmitEnquiry}) {
    <div className="dimw-form-intro"><span className="dimw-eyebrow">LET'S CONNECT</span><h2 {...bind("props.title")}>{p.title}</h2><p {...bind("props.description")}>{p.description}</p></div>
    <form onSubmit={submit}>
     <span hidden {...bind("props.formStyle")} /><span hidden {...bind("props.showEmail")} /><span hidden {...bind("props.showPhone")} /><span hidden {...bind("props.nameRequired")} /><span hidden {...bind("props.messageRequired")} />
-    <label><span {...bind("props.nameLabel")}>{p.nameLabel}</span><input name="name" type="text" autoComplete="name" placeholder={p.namePlaceholder} required={Boolean(p.nameRequired)} maxLength={100} disabled={unavailable||busy} {...bind("props.namePlaceholder")}/></label>
-    {p.showEmail ? <label><span {...bind("props.emailLabel")}>{p.emailLabel}</span><input name="email" type="email" autoComplete="email" placeholder={p.emailPlaceholder} maxLength={254} disabled={unavailable||busy} {...bind("props.emailPlaceholder")}/></label> : null}
-    {p.showPhone ? <label><span {...bind("props.phoneLabel")}>{p.phoneLabel}</span><input name="phone" type="tel" autoComplete="tel" placeholder={p.phonePlaceholder} maxLength={30} disabled={unavailable||busy} {...bind("props.phonePlaceholder")}/></label> : null}
-    <label className="dimw-form-message"><span {...bind("props.messageLabel")}>{p.messageLabel}</span><textarea name="message" rows={4} placeholder={p.messagePlaceholder} required={Boolean(p.messageRequired)} maxLength={4000} disabled={unavailable||busy} {...bind("props.messagePlaceholder")}/></label>
+    <label><span {...bind("props.nameLabel")}>{p.nameLabel}</span><input name="name" type="text" autoComplete="name" placeholder={p.namePlaceholder} required maxLength={100} disabled={unavailable||busy} {...bind("props.namePlaceholder")}/></label>
+    {contactVisibility.showEmail ? <label><span {...bind("props.emailLabel")}>{p.emailLabel}</span><input name="email" type="email" autoComplete="email" placeholder={p.emailPlaceholder} maxLength={254} disabled={unavailable||busy} {...bind("props.emailPlaceholder")}/></label> : null}
+    {contactVisibility.showPhone ? <label><span {...bind("props.phoneLabel")}>{p.phoneLabel}</span><input name="phone" type="tel" autoComplete="tel" placeholder={p.phonePlaceholder} maxLength={30} disabled={unavailable||busy} {...bind("props.phonePlaceholder")}/></label> : null}
+    <label className="dimw-form-message"><span {...bind("props.messageLabel")}>{p.messageLabel}</span><textarea name="message" rows={4} placeholder={p.messagePlaceholder} required maxLength={4000} disabled={unavailable||busy} {...bind("props.messagePlaceholder")}/></label>
     <button className="dimw-button" type="submit" disabled={unavailable||busy} {...bind("props.submitButtonLabel")}>{busy?"Sending…":p.submitButtonLabel}</button>
     {preview ? <p className="dimw-form-note">Enquiries are sent securely from the published website.</p> : null}
     {unavailable&&!preview ? <p className="dimw-form-note">Enquiry delivery is not configured for this page yet.</p> : null}
