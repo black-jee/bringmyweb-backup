@@ -50,7 +50,7 @@ test("deployment environment guard blocks Vercel builds when required values are
   assert.match(result.stderr, /VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY/);
 });
 
-test("deployment environment guard accepts complete Vercel Preview configuration with disabled release flags", () => {
+test("deployment environment guard accepts complete Vercel Preview configuration with private asset delivery enabled", () => {
   const result = run({
     VERCEL: "1",
     VERCEL_ENV: "preview",
@@ -119,7 +119,7 @@ test("deployment environment guard rejects missing explicit release flag values"
   assert.match(result.stderr, /VITE_SITE_TRIAL_ACTIVATION_ENABLED/);
 });
 
-test("deployment environment guard accepts explicit false flags without enabling features", () => {
+test("deployment environment guard accepts explicit false non-asset flags without enabling those features", () => {
   const result = run({
     VERCEL: "1",
     VERCEL_ENV: "preview",
