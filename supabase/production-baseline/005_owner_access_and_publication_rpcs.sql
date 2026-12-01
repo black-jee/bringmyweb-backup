@@ -291,7 +291,7 @@ begin
     project_id, version_id, owner_user_id, is_published, published_at, updated_at
   )
   values (v_project_id, v_version_id, v_user_id, true, v_published_at, v_published_at)
-  on conflict (project_id) do update
+  on conflict on constraint site_publications_pkey do update
   set version_id = excluded.version_id,
       is_published = true,
       published_at = excluded.published_at,
