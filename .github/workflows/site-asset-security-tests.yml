@@ -8,6 +8,9 @@ on:
       - "src/site-studio/SiteStudioWorkspace.jsx"
       - "tests/site-studio/test-payment-lane-production-gate.test.js"
       - "src/site-studio/SiteStudioPublicApp.jsx"
+      - "src/site-studio/refresh/StudioTemplateGalleryControls.jsx"
+      - "src/site-studio/BhavishyaDashboardApp.jsx"
+      - "tests/site-studio/template-on-demand.test.js"
       - "tests/site-studio/site-asset-urls.test.js"
       - "tests/site-studio/deployment-env-guard.test.js"
       - "tests/site-studio/public-asset-edge-contract.test.js"
@@ -22,6 +25,9 @@ on:
       - "src/site-studio/SiteStudioWorkspace.jsx"
       - "tests/site-studio/test-payment-lane-production-gate.test.js"
       - "src/site-studio/SiteStudioPublicApp.jsx"
+      - "src/site-studio/refresh/StudioTemplateGalleryControls.jsx"
+      - "src/site-studio/BhavishyaDashboardApp.jsx"
+      - "tests/site-studio/template-on-demand.test.js"
       - "tests/site-studio/site-asset-urls.test.js"
       - "tests/site-studio/deployment-env-guard.test.js"
       - "tests/site-studio/public-asset-edge-contract.test.js"
@@ -49,4 +55,4 @@ jobs:
         with:
           node-version: 24
       - name: Run focused security regression tests
-        run: node --test tests/site-studio/site-asset-urls.test.js tests/site-studio/deployment-env-guard.test.js tests/site-studio/public-asset-edge-contract.test.js tests/site-studio/public-entitlement-enforcement-contract.test.js tests/site-studio/test-payment-lane-production-gate.test.js
+        run: node --test tests/site-studio/site-asset-urls.test.js tests/site-studio/deployment-env-guard.test.js tests/site-studio/public-asset-edge-contract.test.js tests/site-studio/public-entitlement-enforcement-contract.test.js tests/site-studio/test-payment-lane-production-gate.test.js tests/site-studio/template-on-demand.test.js
