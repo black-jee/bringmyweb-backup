@@ -32,8 +32,8 @@ export function StudioTemplateGalleryControls({ visibleCount, totalCount, templa
           return <button key={tier} type="button" className={templateTier === tier ? "is-active" : ""} aria-pressed={templateTier === tier} onClick={() => onTierChange(tier)}><span>{label}</span><small>{count}</small></button>;
         })}
       </div>
-      <section className="tod-gallery-cta" aria-label="Request a custom template"><div><h3>Can’t find the right template?</h3><p>Tell us what you need and request a free 30-minute consultation. We’ll confirm a suitable time with you.</p></div><button type="button" onClick={() => setRequestOpen(true)}>Request a custom template</button></section>
-      {requestOpen ? <TemplateOnDemandRequest onClose={() => setRequestOpen(false)} /> : null}
+      {TEMPLATE_ON_DEMAND_ENABLED ? <section className="tod-gallery-cta" aria-label="Request a custom template"><div><h3>Can’t find the right template?</h3><p>Tell us what you need and request a free 30-minute consultation. We’ll confirm a suitable time with you.</p></div><button type="button" onClick={() => setRequestOpen(true)}>Request a custom template</button></section> : null}
+      {TEMPLATE_ON_DEMAND_ENABLED && requestOpen ? <TemplateOnDemandRequest onClose={() => setRequestOpen(false)} /> : null}
     </>
   );
 }
