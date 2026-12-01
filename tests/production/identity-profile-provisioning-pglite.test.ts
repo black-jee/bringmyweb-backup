@@ -588,7 +588,7 @@ Deno.test("Production identity baseline provisions least-privilege member profil
       update public.site_billing_accounts
          set billing_status = 'paused'
        where project_id = $1::uuid
-    `);
+    `, [created.rows[0].project_id]);
     assert.deepEqual(
       (await db.query(
         "select public.site_project_has_public_entitlement($1::uuid) as entitled",
