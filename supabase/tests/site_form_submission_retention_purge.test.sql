@@ -69,12 +69,12 @@ set local request.jwt.claim.role = 'service_role';
 set local request.jwt.claims = '{"role":"service_role"}';
 
 select throws_ok(
-  $$public.purge_expired_site_form_submissions('2026-12-01T00:00:00Z',0)$$,
+  $select public.purge_expired_site_form_submissions('2026-12-01T00:00:00Z',0)$$,
   '22023', 'p_limit must be between 1 and 500',
   'zero-sized batches are rejected'
 );
 select throws_ok(
-  $$public.purge_expired_site_form_submissions('2026-12-01T00:00:00Z',501)$$,
+  $select public.purge_expired_site_form_submissions('2026-12-01T00:00:00Z',501)$$,
   '22023', 'p_limit must be between 1 and 500',
   'oversized batches are rejected'
 );
