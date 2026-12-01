@@ -2383,12 +2383,6 @@
           },
           "showPhone": {
             "type": "boolean"
-          },
-          "nameRequired": {
-            "type": "boolean"
-          },
-          "messageRequired": {
-            "type": "boolean"
           }
         },
         "required": [
@@ -2406,9 +2400,7 @@
           "phonePlaceholder",
           "messagePlaceholder",
           "showEmail",
-          "showPhone",
-          "nameRequired",
-          "messageRequired"
+          "showPhone"
         ]
       },
       "defaultProps": {
@@ -2426,9 +2418,7 @@
         "phonePlaceholder": "+91",
         "messagePlaceholder": "Write your message here...",
         "showEmail": true,
-        "showPhone": true,
-        "nameRequired": true,
-        "messageRequired": true
+        "showPhone": true
       },
       "editor": [
         {
