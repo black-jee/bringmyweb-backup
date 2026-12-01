@@ -344,3 +344,24 @@ Remaining Production blockers are unchanged: trial activation remains disabled p
 The account-deletion test was strengthened to assert that Auth deletion removes the profile and owner project while the deletion job and exact private-asset manifest survive the cascade. The final PostgreSQL 17 run [#46704579744](https://github.com/black-jee/bringmyweb-backup/actions/runs/46704579744) passed both jobs on commit `72fca66126b8333fd112b0922f6fa7bb10d61997`. Its log confirms the account-deletion contract passed, including receipt-required completion, tamper rejection, retry recovery and barrier removal.
 
 The real local Storage API harness was subsequently strengthened to query `storage.objects` after the HTTP deletes and fail if either manifest object remains. That latest harness change is not covered by run #46704579744; it remains part of the pending full manual validation.
+
+
+## 20-module Production baseline: public submission privacy gates — 1 Dec 2026
+
+Module `020_public_submission_privacy_release.sql` adds fail-closed database release controls for the three public PII submission paths:
+
+- Enquiries default disabled because the current enquiry record has no privacy snapshot or expiry lifecycle.
+- Customer reviews default disabled because the current review record has no complete privacy/retention contract.
+- Unified forms default disabled until the bounded expiry cleanup is called by a trusted, monitored scheduler.
+- Form privacy configuration now rejects `closed_at` and `last_interaction_at` anchors; only the implemented `submitted_at` anchor is accepted.
+- The service-role-only `purge_expired_site_form_submissions` RPC deletes bounded batches of expired, non-pending submissions using `FOR UPDATE SKIP LOCKED` and writes a PII-free cleanup audit record.
+- The public UI separately withholds enquiry and form callbacks unless `VITE_SITE_PUBLIC_ENQUIRIES_ENABLED` and `VITE_SITE_PUBLIC_FORMS_ENABLED` are explicitly true. Database triggers remain authoritative and fail closed even if a client bypasses the UI.
+
+Validation:
+- [Production baseline identity contracts #46707755064](https://github.com/black-jee/bringmyweb-backup/actions/runs/46707755064) passed on commit `347dc1e054aaf91d0e745f2252223c68f0bafff2`.
+- All 20 modules replayed on PostgreSQL 17.
+- The assertions suite verified review fixtures only while the test switch was temporarily enabled, then restored the disabled default.
+- The public submission contract verified default-off gates for enquiries/forms/reviews, rejection of unsupported retention anchors, bounded expiry deletion, preservation of pending anchors and PII-free audit logging.
+- The focused Site Studio security workflow [#46706657853](https://github.com/black-jee/bringmyweb-backup/actions/runs/46706657853) passed the frontend callback release-gate tests.
+
+No scheduler was installed and no release switch was enabled. These public submission features remain intentionally unavailable until their privacy/retention and operations gates are complete. Production remains empty and unchanged.
