@@ -7,7 +7,7 @@ const migration = await readFile(
   "utf8"
 );
 const receiptMigration = await readFile(
-  new URL("../../supabase/migrations/20261130140000_require_storage_cleanup_receipt_for_account_deletion.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261130094259_require_storage_cleanup_receipt_for_account_deletion.sql", import.meta.url),
   "utf8"
 );
 const worker = await readFile(

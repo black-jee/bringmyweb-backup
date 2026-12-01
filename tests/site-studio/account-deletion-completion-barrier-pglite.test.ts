@@ -25,7 +25,7 @@ Deno.test("account deletion barrier requires Auth absence and a manifest-bound S
       new URL("../../supabase/migrations/20261130020000_harden_account_deletion_completion_barrier.sql", import.meta.url),
     );
     const receiptMigration = await Deno.readTextFile(
-      new URL("../../supabase/migrations/20261130140000_require_storage_cleanup_receipt_for_account_deletion.sql", import.meta.url),
+      new URL("../../supabase/migrations/20261130094259_require_storage_cleanup_receipt_for_account_deletion.sql", import.meta.url),
     );
     await db.exec(barrierMigration);
     await db.exec(receiptMigration);
