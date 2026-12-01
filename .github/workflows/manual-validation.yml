@@ -116,6 +116,11 @@ jobs:
         run: npx --yes supabase@3.4.0 test db --local
         timeout-minutes: 15
 
+      - name: Run form-retention worker and SQL-contract tests
+        id: form_retention_contract
+        run: node --test tests/site-studio/form-retention-cleanup-worker.test.js
+        timeout-minutes: 2
+
       - name: Exercise real Storage API authorization and deletion recovery
         id: storage_api
         run: node scripts/test-storage-api-security.mjs
@@ -156,6 +161,7 @@ jobs:
           REPLAY_OUTCOME: ${{ steps.replay.outcome }}
           LEDGER_OUTCOME: ${{ steps.ledger.outcome }}
           PGTAP_OUTCOME: ${{ steps.pgtap.outcome }}
+          FORM_RETENTION_CONTRACT_OUTCOME: ${{ steps.form_retention_contract.outcome }}
           STORAGE_API_OUTCOME: ${{ steps.storage_api.outcome }}
           CONCURRENCY_OUTCOME: ${{ steps.concurrency_test.outcome }}
           STOP_OUTCOME: ${{ steps.stop.outcome }}
@@ -176,6 +182,7 @@ jobs:
             echo "| Guarded final migration with disposable readiness fixture | ${REPLAY_OUTCOME:-not reached} |"
             echo "| Applied migration version ledger parity | ${LEDGER_OUTCOME:-not reached} |"
             echo "| pgTAP ACL/RLS/Storage/deletion recovery | ${PGTAP_OUTCOME:-not reached} |"
+            echo "| Form-retention worker and SQL contract | ${FORM_RETENTION_CONTRACT_OUTCOME:-not reached} |"
             echo "| Actual Storage API and account-deletion recovery | ${STORAGE_API_OUTCOME:-not reached} |"
             echo "| Real multi-session PostgreSQL races | ${CONCURRENCY_OUTCOME:-not reached} |"
             echo "| Disposable stack shutdown | ${STOP_OUTCOME:-not reached} |"
