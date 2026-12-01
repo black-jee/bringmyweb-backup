@@ -93,6 +93,23 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     );
     await db.exec(assetReleaseSettings);
 
+    const publicAssetEntitlement = await Deno.readTextFile(
+      new URL("../../supabase/production-baseline/011_public_site_asset_entitlement.sql", import.meta.url),
+    );
+    await db.exec(publicAssetEntitlement);
+
+    const entitlementAcl = await db.query(`
+      select
+        has_function_privilege('anon','public.site_project_has_public_entitlement(uuid)','execute') as anon_execute,
+        has_function_privilege('authenticated','public.site_project_has_public_entitlement(uuid)','execute') as member_execute,
+        has_function_privilege('service_role','public.site_project_has_public_entitlement(uuid)','execute') as service_execute
+    `);
+    assert.deepEqual(entitlementAcl.rows[0], {
+      anon_execute: false,
+      member_execute: false,
+      service_execute: true,
+    });
+
     const releaseDefaults = await db.query(`
       select public_enforcement_enabled, private_asset_delivery_enabled, preview_publishing_enabled
       from private.site_asset_release_settings where singleton = true
@@ -472,6 +489,126 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     );
     assert.equal(published.rows[0].version_number, 1);
     const publishedVersionId = published.rows[0].version_id;
+
+    // Public asset delivery uses the public-site entitlement predicate. First
+    // verify structural publication while billing enforcement is still disabled.
+    assert.deepEqual(
+      (await db.query(
+        "select public.site_project_has_public_entitlement($1::uuid) as entitled",
+        [created.rows[0].project_id],
+      )).rows[0],
+      { entitled: true },
+    );
+    await db.query(`
+      update private.site_asset_release_settings
+         set public_enforcement_enabled = true
+       where singleton = true
+    `);
+    assert.deepEqual(
+      (await db.query(
+        "select public.site_project_has_public_entitlement($1::uuid) as entitled",
+        [created.rows[0].project_id],
+      )).rows[0],
+      { entitled: true },
+    );
+
+    // A trial must be exactly 24 hours and still unexpired.
+    await db.query(`
+      update public.site_billing_accounts
+         set first_published_at = now() - interval '48 hours',
+             trial_ends_at = now() - interval '24 hours'
+       where project_id = $1::uuid
+    `, [created.rows[0].project_id]);
+    assert.deepEqual(
+      (await db.query(
+        "select public.site_project_has_public_entitlement($1::uuid) as entitled",
+        [created.rows[0].project_id],
+      )).rows[0],
+      { entitled: false },
+    );
+
+    // Restore a valid trial, then exercise paid and grace evidence requirements.
+    await db.query(`
+      update public.site_billing_accounts
+         set first_published_at = now(),
+             trial_ends_at = now() + interval '24 hours'
+       where project_id = $1::uuid
+    `, [created.rows[0].project_id]);
+    assert.deepEqual(
+      (await db.query(
+        "select public.site_project_has_public_entitlement($1::uuid) as entitled",
+        [created.rows[0].project_id],
+      )).rows[0],
+      { entitled: true },
+    );
+    await db.query(`
+      update public.site_billing_accounts
+         set billing_status = 'active',
+             last_payment_at = now(),
+             billing_period_start = now(),
+             billing_period_end = now() + interval '30 days',
+             razorpay_order_id = 'order_entitlement_test',
+             razorpay_payment_id = 'pay_entitlement_test'
+       where project_id = $1::uuid
+    `, [created.rows[0].project_id]);
+    assert.deepEqual(
+      (await db.query(
+        "select public.site_project_has_public_entitlement($1::uuid) as entitled",
+        [created.rows[0].project_id],
+      )).rows[0],
+      { entitled: true },
+    );
+    await db.query(`
+      update public.site_billing_accounts
+         set razorpay_payment_id = null
+       where project_id = $1::uuid
+    `, [created.rows[0].project_id]);
+    assert.deepEqual(
+      (await db.query(
+        "select public.site_project_has_public_entitlement($1::uuid) as entitled",
+        [created.rows[0].project_id],
+      )).rows[0],
+      { entitled: false },
+    );
+    await db.query(`
+      update public.site_billing_accounts
+         set billing_status = 'grace',
+             razorpay_payment_id = 'pay_entitlement_test',
+             grace_ends_at = now() + interval '3 days'
+       where project_id = $1::uuid
+    `);
+    assert.deepEqual(
+      (await db.query(
+        "select public.site_project_has_public_entitlement($1::uuid) as entitled",
+        [created.rows[0].project_id],
+      )).rows[0],
+      { entitled: true },
+    );
+    await db.query(`
+      update public.site_billing_accounts
+         set billing_status = 'paused'
+       where project_id = $1::uuid
+    `);
+    assert.deepEqual(
+      (await db.query(
+        "select public.site_project_has_public_entitlement($1::uuid) as entitled",
+        [created.rows[0].project_id],
+      )).rows[0],
+      { entitled: false },
+    );
+    await db.query(`
+      update public.site_billing_accounts
+         set billing_status = 'trialing',
+             first_published_at = now(),
+             trial_ends_at = now() + interval '24 hours',
+             last_payment_at = null,
+             billing_period_start = null,
+             billing_period_end = null,
+             grace_ends_at = null,
+             razorpay_order_id = null,
+             razorpay_payment_id = null
+       where project_id = $1::uuid
+    `, [created.rows[0].project_id]);
     await db.exec("reset role");
     // Exercise the trigger itself as the database owner; authenticated callers
     // are stopped earlier by the absence of direct UPDATE/DELETE grants.
