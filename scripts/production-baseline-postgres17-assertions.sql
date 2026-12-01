@@ -167,13 +167,6 @@ begin
   update private.site_asset_release_settings
      set public_enforcement_enabled = false
    where singleton = true;
-  raise notice 'release %, billing %, first %, trial %, equality %, p_now %',
-    (select public_enforcement_enabled from private.site_asset_release_settings where singleton),
-    (select billing_status from public.site_billing_accounts where project_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
-    (select first_published_at from public.site_billing_accounts where project_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
-    (select trial_ends_at from public.site_billing_accounts where project_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
-    (select trial_ends_at = first_published_at + interval '24 hours' from public.site_billing_accounts where project_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
-    (select trial_ends_at - interval '5 hours' from public.site_billing_accounts where project_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
   if not exists (
     select 1 from public.site_billing_accounts
      where project_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
@@ -183,6 +176,13 @@ begin
   ) then
     raise exception 'trial_notification_fixture_not_eligible';
   end if;
+  -- Restore a valid 24-hour trial after the deliberate paused-state checks.
+  update public.site_billing_accounts
+     set billing_status = 'trialing',
+         first_published_at = statement_timestamp(),
+         trial_ends_at = statement_timestamp() + interval '24 hours'
+   where project_id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
   select public.enqueue_site_entitlement_notifications(
     (select trial_ends_at - interval '5 hours'
        from public.site_billing_accounts
@@ -440,13 +440,6 @@ begin
     raise exception 'aal2_owner_should_read_entitlement_monitor';
   end if;
 
-  raise notice 'before automatic enqueue: release %, status %, first %, trial %, equality %, p_now %',
-    (select public_enforcement_enabled from private.site_asset_release_settings where singleton),
-    (select billing_status from public.site_billing_accounts where project_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
-    (select first_published_at from public.site_billing_accounts where project_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
-    (select trial_ends_at from public.site_billing_accounts where project_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
-    (select trial_ends_at = first_published_at + interval '24 hours' from public.site_billing_accounts where project_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
-    (select trial_ends_at - interval '5 hours' from public.site_billing_accounts where project_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
   select public.enqueue_site_entitlement_notifications(
     (select trial_ends_at - interval '5 hours'
        from public.site_billing_accounts
