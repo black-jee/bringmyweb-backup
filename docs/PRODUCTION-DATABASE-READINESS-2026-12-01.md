@@ -221,3 +221,16 @@ These are version/name identity counts, not a claim that 75 SQL bodies are absen
 The local full-validation workflow's ledger check verifies that the local Supabase-applied version set equals the repository version set after replay. It does not compare migration names or byte-for-byte SQL bodies. The workflow step and script output were renamed to say "migration version ledger parity" rather than "exact" parity. The actual migration replay, not that version-set check, is what tests whether the checked-in SQL executes.
 
 Production is a separate empty project and must not inherit Testing001's history. The clean Production candidate remains a separately reviewed baseline, not a replay of all 125 historical migrations.
+
+
+## Manual evidence deletion RPC ACL correction — 1 Dec 2026
+
+A source review of `20261201090000_payment_evidence_manual_delete_lifecycle.sql` found that the newly replaced `resolve_abandoned_payment_evidence_upload(uuid, boolean)` RPC relied on the ACL inherited from its earlier migration definition. Although the earlier migration had granted service-role-only execution, the replacement migration did not restate the revoke/grant boundary. The final ACL assertion would therefore have depended on prior history and was not self-contained.
+
+The migration now explicitly revokes execution from `PUBLIC`, `anon`, and `authenticated`, then grants execution to `service_role`. The focused Node contract test now checks SECURITY DEFINER, empty search_path, service-role claim checks, and explicit revoke/grant statements for all three manual-deletion lifecycle RPCs.
+
+- [Payment-evidence contracts #46687561576](https://github.com/black-jee/bringmyweb-backup/actions/runs/46687561576) passed after the SQL ACL correction and initial regression assertion.
+- [Payment-evidence contracts #46687738119](https://github.com/black-jee/bringmyweb-backup/actions/runs/46687738119) passed after strengthening assertions for all three RPCs.
+- These are source-contract and PGlite regression results. They do not establish that the 1 Dec migration has been applied to Testing001 or Production, or that the full migration replay/real Supabase stack passes.
+
+The migration-ledger verification script also had a stale variable reference after its wording was corrected. It now reports expected/applied version counts from the actual repository list. The full local Supabase validation workflow remains manual-only and has not been dispatched.
