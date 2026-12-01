@@ -32,6 +32,11 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     );
     await db.exec(accountState);
 
+    const siteCore = await Deno.readTextFile(
+      new URL("../../supabase/production-baseline/003_site_studio_core.sql", import.meta.url),
+    );
+    await db.exec(siteCore);
+
     const firstUser = "11111111-1111-4111-8111-111111111111";
     const secondUser = "22222222-2222-4222-8222-222222222222";
     const longNameUser = "33333333-3333-4333-8333-333333333333";
@@ -126,6 +131,66 @@ Deno.test("Production identity baseline provisions least-privilege member profil
     const banned = await db.query("select private.is_active_account() as active");
     assert.deepEqual(banned.rows[0], { active: false });
     await db.exec("reset role");
+
+    const packageId = "tpl_dimw_universal_business_v1";
+    await db.query(
+      "insert into public.site_package_releases(package_id,package_version,schema_version,is_active) values ($1,'1.0.0',1,true)",
+      [packageId],
+    );
+    const projectId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const draftId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const versionId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    await db.query(
+      "insert into public.site_projects(id,owner_user_id,name,slug) values ($1::uuid,$2::uuid,'Alice site','alice-site-1234abcd')",
+      [projectId, secondUser],
+    );
+    await db.query(
+      "insert into public.site_drafts(id,project_id,owner_user_id,package_id,package_version,schema_version,document) values ($1::uuid,$2::uuid,$3::uuid,$4,'1.0.0',1,'{}'::jsonb)",
+      [draftId, projectId, secondUser, packageId],
+    );
+    await db.query(
+      "insert into public.site_versions(id,project_id,owner_user_id,version_number,package_id,package_version,schema_version,document) values ($1::uuid,$2::uuid,$3::uuid,1,$4,'1.0.0',1,'{}'::jsonb)",
+      [versionId, projectId, secondUser, packageId],
+    );
+    await db.query(
+      "insert into public.site_publications(project_id,version_id,owner_user_id) values ($1::uuid,$2::uuid,$3::uuid)",
+      [projectId, versionId, secondUser],
+    );
+    await db.query(
+      "insert into public.site_enquiries(project_id,version_id,owner_user_id,sender_name,sender_email,message) values ($1::uuid,$2::uuid,$3::uuid,'Visitor','visitor@example.com','Hello')",
+      [projectId, versionId, secondUser],
+    );
+
+    await assert.rejects(
+      db.query(
+        "insert into public.site_drafts(project_id,owner_user_id,package_id,package_version,schema_version,document) values ($1::uuid,$2::uuid,$3,'1.0.0',1,'{}'::jsonb)",
+        [projectId, firstUser, packageId],
+      ),
+      /foreign key/i,
+    );
+    await assert.rejects(
+      db.query(
+        "insert into public.site_publications(project_id,version_id,owner_user_id) values ($1::uuid,$2::uuid,$3::uuid)",
+        [projectId, versionId, firstUser],
+      ),
+      /foreign key/i,
+    );
+
+    const coreSecurity = await db.query(`
+      select
+        has_table_privilege('anon','public.site_projects','select') as anon_read,
+        has_table_privilege('authenticated','public.site_projects','select') as member_read,
+        has_table_privilege('service_role','public.site_projects','select') as service_read,
+        (select relrowsecurity and relforcerowsecurity from pg_class where oid='public.site_projects'::regclass) as projects_rls,
+        (select relrowsecurity and relforcerowsecurity from pg_class where oid='public.site_enquiries'::regclass) as enquiries_rls
+    `);
+    assert.deepEqual(coreSecurity.rows[0], {
+      anon_read: false,
+      member_read: false,
+      service_read: false,
+      projects_rls: true,
+      enquiries_rls: true,
+    });
 
     await db.query("delete from auth.users where id = $1::uuid", [firstUser]);
     const durable = await db.query(
