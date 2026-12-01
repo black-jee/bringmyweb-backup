@@ -177,3 +177,15 @@ The linked Vercel project reports `https://bringmyweb-backup.vercel.app` as a ve
 Focused validation [#46708483589](https://github.com/black-jee/bringmyweb-backup/actions/runs/46708483589) passed on commit `79e89ca166f0e9c03816e326460418629947e47d`, including the static account-deletion CORS contract and existing shared-origin tests.
 
 The Edge Function has not been deployed. After a separately approved deployment, still perform OPTIONS and authenticated POST smoke tests from the verified Production domain.
+
+
+### Scheduled form-retention worker source
+
+The repository now includes `supabase/functions/site-form-retention-cleanup/index.ts`. It is server-to-server only, rejects browser Origin headers, requires a dedicated high-entropy `SITE_FORM_RETENTION_CLEANUP_TOKEN`, compares the token in constant time, uses the service-role client, and calls only the bounded 500-row purge RPC. It returns aggregate counts only and does not expose submission data.
+
+- The function is configured with `verify_jwt = false` because it authenticates with its dedicated secret; do not remove that secret check.
+- The secret has not been created or configured in Supabase.
+- The function has not been deployed.
+- No Cron/HTTP schedule has been installed.
+- Keep `forms_enabled=false` and `VITE_SITE_PUBLIC_FORMS_ENABLED` unset/false until the worker is deployed, a trusted schedule is configured at the approved retention cadence, and a real scheduled invocation is observed and audited.
+- The final manual validation workflow now type-checks both `delete-account` and `site-form-retention-cleanup` with Deno before the production build.
