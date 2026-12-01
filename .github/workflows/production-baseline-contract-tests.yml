@@ -1,0 +1,30 @@
+name: Production baseline identity contracts
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "supabase/production-baseline/**"
+      - "tests/production/**"
+      - ".github/workflows/production-baseline-contract-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-baseline-contracts-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  identity-contract:
+    name: Auth profile provisioning and role isolation
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out PR source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Execute isolated PostgreSQL identity contract
+        run: npx --yes deno@2.9.6 test --node-modules-dir=auto --allow-read tests/production/identity-profile-provisioning-pglite.test.ts
