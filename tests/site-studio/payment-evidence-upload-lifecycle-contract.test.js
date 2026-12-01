@@ -74,6 +74,8 @@ test("registration creates durable intent before Storage upload and finalizes th
   assert.match(endpoint, /rpc\("fail_payment_evidence_upload"/);
   assert.match(endpoint, /payment_evidence_upload_intent_still_pending/);
   assert.match(endpoint, /payment_evidence_upload_outcome_unknown/);
+  assert.match(endpoint, /const firstFinish[\s\S]*?const retryFinish/);
+  assert.match(endpoint, /registrationCleanupError/);
   assert.doesNotMatch(endpoint, /from\("payment_evidence"\)\.insert/);
 });
 
@@ -87,6 +89,7 @@ test("cleanup schedule is low-frequency, single-flight, and has no push trigger"
   assert.match(workflow, /secrets\.SUPABASE_ANON_KEY/);
   assert.match(workflow, /secrets\.PAYMENT_EVIDENCE_CLEANUP_TOKEN/);
   assert.match(workflow, /apikey: \$SUPABASE_ANON_KEY/);
+  assert.doesNotMatch(workflow, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.doesNotMatch(workflow, /^  push:/m);
   assert.doesNotMatch(workflow, /^  pull_request:/m);
 });
