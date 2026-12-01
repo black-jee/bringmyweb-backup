@@ -45,6 +45,7 @@ export default function SiteStudioApp() {
   const deploymentAccess = getSiteStudioDeploymentAccess({
     deploymentEnvironment,
     supabaseUrl: SUPABASE_URL,
+    productionSupabaseUrl: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL,
     productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true"
   });
   const canOpenSiteStudio = deploymentAccess.allowed;
