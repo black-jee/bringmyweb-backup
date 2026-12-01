@@ -150,3 +150,15 @@ Still required before Production installation:
 6. A separately reviewed owner bootstrap, account deletion orchestration and recovery process.
 
 Production remains empty and unchanged. The readiness flag remains false. No schema, Storage, Auth, Edge Function, secret, payment or deployment operation was performed on Production.
+
+
+### Concurrent budget reservation evidence
+
+The PostgreSQL 17 harness now also launches concurrent sessions against the service-role-only budget RPCs:
+
+- 12 simultaneous request reservations with project and global ceilings of 5; exactly 5 were granted.
+- 8 simultaneous 1 MiB byte reservations with project and global ceilings of 3 MiB; exactly 3 were granted.
+
+The successful run is [Production baseline identity contracts #74](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681651484), source commit `be8fa21ef2de390961ce8b6a879595af72ee8164`. Its PostgreSQL 17 replay job passed along with the existing PGlite job. The same commit passed [Site asset security contracts #93](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681651457) and [Payment-evidence contracts #105](https://github.com/black-jee/bringmyweb-backup/actions/runs/46681651623).
+
+An intermediate run of the added concurrency harness failed due to shell quoting in the result-count expression; that harness defect was corrected, and the successful run above executes both concurrent request and byte-budget tests. This verifies the budget RPC row-lock behavior under this PostgreSQL 17 test harness. It does not test concurrent account-deletion/write serialization or the Edge Function's end-to-end HTTP behavior.
