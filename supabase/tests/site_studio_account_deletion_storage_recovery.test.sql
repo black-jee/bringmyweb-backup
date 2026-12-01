@@ -202,7 +202,7 @@ select ok(exists(
 ), 'paired Test Mode fixture pointers are detached while the lane enabled flag is preserved');
 
 select throws_ok(
-  $public.complete_account_deletion_storage('a7f6b8b2-4f9b-4d72-a4df-3d7b1c9e61a1')$,
+  $$public.complete_account_deletion_storage('a7f6b8b2-4f9b-4d72-a4df-3d7b1c9e61a1')$$,
   '55000',
   'Storage cleanup is not confirmed for the current manifests',
   'completion refuses to clear the deletion barrier without a cleanup receipt'
