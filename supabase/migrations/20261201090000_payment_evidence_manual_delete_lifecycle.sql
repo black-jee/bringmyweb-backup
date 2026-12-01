@@ -117,7 +117,10 @@ begin
      and job.object_path = p_object_path;
 
   -- No intent was committed, so there is no object or ledger entry to clean.
-  return not found;
+  if not found then
+    return true;
+  end if;
+  return v_status = 'cleanup_pending';
 end;
 $function$;
 
