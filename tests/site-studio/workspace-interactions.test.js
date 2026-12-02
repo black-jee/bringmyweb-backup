@@ -360,7 +360,7 @@ test("template gallery exposes interactive palette previews before template sele
 
 
 test("editor previews resolve every camel-case and snake-case uploaded asset ID, including imported tree assets", () => {
-  assert.match(workspace, /import \{[^}]*resolveOwnerSiteAssetUrls,\s*resolvePublicSiteAssetUrls[^}]*\} from "\.\/site-asset-urls\.js"/);
+  assert.match(workspace, /import \{[^}]*resolveOwnerSiteAssetUrls[^}]*resolvePublicSiteAssetUrls[^}]*\} from "\.\/site-asset-urls\.js"/);
   assert.match(workspace, /resolveOwnerSiteAssetUrls\(supabase, document, projectId/);
 });
 
