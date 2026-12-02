@@ -50,7 +50,7 @@ These are candidate SQL modules, not files in the Supabase migration ledger. The
 
 Before converting these modules into a Production-specific migration set:
 
-- Finish the full manual local Supabase workflow on the final reviewed branch head. It must pass the 125-migration legacy replay, ledger parity, all pgTAP suites, real Storage API authorization/deletion recovery, multi-session PostgreSQL races, runtime checks and production build.
+- Finish the full manual local Supabase workflow on the final reviewed branch head. It must pass the 126-migration legacy replay, ledger parity, all pgTAP suites, real Storage API authorization/deletion recovery, multi-session PostgreSQL races, runtime checks and production build.
 - Review the final local Supabase/Auth/Storage results; do not infer them from the PostgreSQL 17 baseline run.
 - Reconcile the Testing001 migration identity divergence separately. Do not rewrite Testing001 history or infer migration identity from similar filenames.
 - Confirm the canonical active package registry and seed only the approved active packages.
@@ -194,3 +194,10 @@ The repository now includes `supabase/functions/site-form-retention-cleanup/inde
 ### Customer support UI release gate
 
 The clean Production database creates customer support RPCs with `private.site_customer_support_settings.enabled=false`. The owner dashboard must not call these RPCs or present the support inbox while the database setting is false. The frontend additionally requires `VITE_SITE_CUSTOMER_SUPPORT_ENABLED=true`; leave it unset/false until the support privacy, operator, and end-to-end acceptance review is complete. Enabling the frontend flag alone is not sufficient; the database setting remains authoritative.
+
+
+## Full-validation failure diagnosis — 2 Dec 2026
+
+The latest inspected full manual run before the current branch correction was run #46726512732 on old commit `95eda592d3d3cdbbd2641bf0bdd6b8f431263b99`. Migration replay and ledger parity both passed (126/126). pgTAP then failed because `supabase/tests/site_studio_account_deletion_storage_recovery.test.sql` directly deleted rows from `storage.objects`; Supabase Storage's `storage.protect_delete()` trigger rejected that operation. The remaining validation steps were skipped as a consequence.
+
+The correction is present in the frozen SQL-tree commit `65f4b7e44304dbe1e89db58e1da48b5625f5d203`: the SQL test no longer directly deletes from `storage.objects`; it models the trusted cleanup receipt, while `scripts/test-storage-api-security.mjs` performs the actual object removal through the Storage HTTP API and verifies persisted state. This is a source-level correction only until the full manual workflow passes on the final branch head. Do not rerun the obsolete failed run; dispatch the corrected workflow once on the final reviewed head.
