@@ -138,7 +138,7 @@ test("BHAVISHYA customer reviews inbox is reachable from navigation and overview
   assert.match(app, /dashboardView === "reviews"/);
   assert.match(app, /aria-pressed=\{dashboardView === "reviews"\}/);
   assert.match(app, />Reviews</);
-  assert.match(app, /setDashboardView\("reviews"\); setSupportStatusFilter\("all"\); void loadCustomerReviews\(\); void loadSupportTickets\("all"\)/);
+  assert.match(app, /setNotificationOpen\(false\); setSupportStatusFilter\("all"\); setDashboardView\("reviews"\); void loadSupportTickets\("all"\); void loadCustomerReviews\(\)/);
   assert.match(app, /Customer Reviews/);
   assert.match(app, /statusFilter === "all" \? "all" : statusFilter/);
   assert.match(app, /list_site_customer_reviews/);
