@@ -6,7 +6,6 @@ import TemplateRequestsPanel from "./TemplateRequestsPanel.jsx";
 import { summarizeSiteEntitlements } from "./bhavishya-dashboard-summary.js";
 
 const TEMPLATE_ON_DEMAND_ENABLED = import.meta.env.VITE_SITE_TEMPLATE_ON_DEMAND_ENABLED === "true";
-const CUSTOMER_SUPPORT_ENABLED = import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true";
 
 const ALLOWED_OWNER_EMAIL = "bhavishya@auth.bhavishyacodz.invalid";
 const LEGACY_OWNER_EMAIL = "bhavishyanamdeo23@gmail.com";
@@ -331,13 +330,6 @@ export default function BhavishyaDashboardApp() {
   };
 
   const loadSupportTickets = async (statusFilter = supportStatusFilter) => {
-    if (!CUSTOMER_SUPPORT_ENABLED) {
-      setSupportTickets([]);
-      setSupportTicket(null);
-      setSupportNotes([]);
-      setSupportError("");
-      return;
-    }
     setSupportBusy(true);
     setSupportError("");
     try {
@@ -356,7 +348,7 @@ export default function BhavishyaDashboardApp() {
   };
 
   const openSupportTicket = async (ticketId) => {
-    if (!CUSTOMER_SUPPORT_ENABLED || !ticketId) return;
+    if (!ticketId) return;
     setSupportBusy(true);
     setSupportError("");
     try {
@@ -376,7 +368,7 @@ export default function BhavishyaDashboardApp() {
   };
 
   const updateSupportStatus = async (nextStatus) => {
-    if (!CUSTOMER_SUPPORT_ENABLED || !supportTicket || supportBusy) return;
+    if (!supportTicket || supportBusy) return;
     setSupportBusy(true);
     setSupportError("");
     try {
@@ -396,7 +388,7 @@ export default function BhavishyaDashboardApp() {
 
   const addSupportInternalNote = async (event) => {
     event.preventDefault();
-    if (!CUSTOMER_SUPPORT_ENABLED || !supportTicket || !supportNoteDraft.trim() || supportBusy) return;
+    if (!supportTicket || !supportNoteDraft.trim() || supportBusy) return;
     setSupportBusy(true);
     setSupportError("");
     try {
@@ -426,9 +418,7 @@ export default function BhavishyaDashboardApp() {
       setNotificationLoading(true);
       setNotificationError("");
       const requests = [];
-      if (CUSTOMER_SUPPORT_ENABLED) {
-        requests.push(supabase.rpc("list_site_customer_support_tickets", { p_status: null, p_limit: 100, p_before: null }));
-      } else requests.push(Promise.resolve({ data: [], error: null }));
+      requests.push(supabase.rpc("list_site_customer_support_tickets", { p_status: null, p_limit: 100, p_before: null }));
       if (import.meta.env.VITE_SITE_PUBLIC_REVIEWS_ENABLED === "true") {
         requests.push(supabase.rpc("list_site_customer_reviews", { p_status: "pending", p_limit: 100 }));
       } else requests.push(Promise.resolve({ data: [], error: null }));
@@ -518,7 +508,7 @@ export default function BhavishyaDashboardApp() {
       </div>
     </header>
     {notificationMessage ? <p className="bhavishya-notification-toast" role="status">{notificationMessage}</p> : null}
-    {notificationOpen ? <section className="bhavishya-notification-panel" aria-label="Dashboard notifications"><div className="bhavishya-notification-heading"><div><span className="bhavishya-kicker">LIVE WORKSPACE ACTIVITY</span><strong>Notifications</strong><small>New submissions are checked automatically every 30 seconds.</small></div><div className="bhavishya-notification-heading-actions"><button type="button" className="bhavishya-secondary" onClick={() => setNotificationRefresh(value => value + 1)} disabled={notificationLoading}>{notificationLoading ? "Checking…" : "Refresh"}</button><button type="button" className="bhavishya-notification-close" aria-label="Close notifications" onClick={() => setNotificationOpen(false)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div></div><div className="bhavishya-notification-summary"><span><strong>{notificationCounts.feedback}</strong><small>Open Help feedback</small></span><span><strong>{notificationCounts.reviews}</strong><small>Pending site reviews</small></span>{TEMPLATE_ON_DEMAND_ENABLED ? <span><strong>{notificationCounts.templateRequests}</strong><small>New template requests</small></span> : null}</div>{notificationError ? <p className="bhavishya-notification-error" role="alert">{notificationError}</p> : null}{notificationLoading && !notificationItems.length ? <p className="bhavishya-notification-empty">Checking for recent activity…</p> : notificationItems.length ? <ul className="bhavishya-notification-list">{notificationItems.map(item => <li key={item.id}><span className={"bhavishya-notification-kind is-" + item.kind}>{item.kind === "feedback" ? "Help" : item.kind === "template" ? "Template" : "Review"}</span><div><strong>{item.title}</strong><small>{item.detail} · {item.status.replaceAll("_", " ")}</small><time dateTime={item.createdAt}>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Recently received"}</time></div></li>)}</ul> : <p className="bhavishya-notification-empty">No recent submissions yet. New customer activity will appear here.</p>}<div className="bhavishya-notification-actions"><button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setSupportStatusFilter("all"); setDashboardView("reviews"); if (CUSTOMER_SUPPORT_ENABLED) void loadSupportTickets("all"); void loadCustomerReviews(); }}>Open reviews</button>{CUSTOMER_SUPPORT_ENABLED ? <button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setDashboardView("support"); void loadSupportTickets("new"); }}>Open support inbox</button> : null}{TEMPLATE_ON_DEMAND_ENABLED ? <button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setDashboardView("template-requests"); }}>Open template requests</button> : null}</div></section> : null}
+    {notificationOpen ? <section className="bhavishya-notification-panel" aria-label="Dashboard notifications"><div className="bhavishya-notification-heading"><div><span className="bhavishya-kicker">LIVE WORKSPACE ACTIVITY</span><strong>Notifications</strong><small>New submissions are checked automatically every 30 seconds.</small></div><div className="bhavishya-notification-heading-actions"><button type="button" className="bhavishya-secondary" onClick={() => setNotificationRefresh(value => value + 1)} disabled={notificationLoading}>{notificationLoading ? "Checking…" : "Refresh"}</button><button type="button" className="bhavishya-notification-close" aria-label="Close notifications" onClick={() => setNotificationOpen(false)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div></div><div className="bhavishya-notification-summary"><span><strong>{notificationCounts.feedback}</strong><small>Open Help feedback</small></span><span><strong>{notificationCounts.reviews}</strong><small>Pending site reviews</small></span>{TEMPLATE_ON_DEMAND_ENABLED ? <span><strong>{notificationCounts.templateRequests}</strong><small>New template requests</small></span> : null}</div>{notificationError ? <p className="bhavishya-notification-error" role="alert">{notificationError}</p> : null}{notificationLoading && !notificationItems.length ? <p className="bhavishya-notification-empty">Checking for recent activity…</p> : notificationItems.length ? <ul className="bhavishya-notification-list">{notificationItems.map(item => <li key={item.id}><span className={"bhavishya-notification-kind is-" + item.kind}>{item.kind === "feedback" ? "Help" : item.kind === "template" ? "Template" : "Review"}</span><div><strong>{item.title}</strong><small>{item.detail} · {item.status.replaceAll("_", " ")}</small><time dateTime={item.createdAt}>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Recently received"}</time></div></li>)}</ul> : <p className="bhavishya-notification-empty">No recent submissions yet. New customer activity will appear here.</p>}<div className="bhavishya-notification-actions"><button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setSupportStatusFilter("all"); setDashboardView("reviews"); void loadSupportTickets("all"); void loadCustomerReviews(); }}>Open reviews</button>{CUSTOMER_SUPPORT_ENABLED ? <button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setDashboardView("support"); void loadSupportTickets("new"); }}>Open support inbox</button> : null}{TEMPLATE_ON_DEMAND_ENABLED ? <button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setDashboardView("template-requests"); }}>Open template requests</button> : null}</div></section> : null}
     {passwordSetupNotice ? <p className="bhavishya-success" role="status">{passwordSetupNotice}</p> : null}
     {passwordSetupOpen ? <section className="bhavishya-password-setup" aria-labelledby="bhavishya-password-setup-title">
       <div><p className="bhavishya-kicker">ACCOUNT SECURITY</p><h2 id="bhavishya-password-setup-title">Set your dashboard password</h2><p>Choose a password now. You can then sign in with username <strong>bhavishya</strong> instead of using Google.</p></div>
@@ -537,7 +527,7 @@ export default function BhavishyaDashboardApp() {
       <button className={dashboardView === "reports" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "reports"} onClick={() => setDashboardView("reports")}>Reports</button>
       <button className={dashboardView === "subscriptions" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "subscriptions"} onClick={() => setDashboardView("subscriptions")}>Subscriptions</button>
       <button className={dashboardView === "reviews" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "reviews"} onClick={() => { setDashboardView("reviews"); setSupportStatusFilter("all"); void loadCustomerReviews(); if (CUSTOMER_SUPPORT_ENABLED) void loadSupportTickets("all"); }}>Reviews</button>
-      {CUSTOMER_SUPPORT_ENABLED ? <button className={dashboardView === "support" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "support"} onClick={() => { setDashboardView("support"); void loadSupportTickets(); }}>Support inbox</button> : null}
+      <button className={dashboardView === "support" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "support"} onClick={() => { setDashboardView("support"); void loadSupportTickets(); }}>Support inbox</button>
       {TEMPLATE_ON_DEMAND_ENABLED ? <button className={dashboardView === "template-requests" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "template-requests"} onClick={() => setDashboardView("template-requests")}>Template requests</button> : null}
     </nav>
     {dashboardView === "overview" ? (
@@ -565,7 +555,7 @@ export default function BhavishyaDashboardApp() {
           {TEMPLATE_ON_DEMAND_ENABLED ? <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => setDashboardView("template-requests")}><span className="bhavishya-tile-icon">▤</span><span className="bhavishya-tile-copy"><strong>Template on Demand</strong><small>Custom-template requests, free consultation preferences and progress</small></span><span className="bhavishya-tile-status">Open inbox</span></button> : null}
           <article className="bhavishya-module-tile"><span className="bhavishya-tile-icon">◇</span><span className="bhavishya-tile-copy"><strong>Billing</strong><small>Plans and subscription operations</small></span><span className="bhavishya-tile-status">Paused</span></article>
           <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => { setDashboardView("reviews"); setSupportStatusFilter("all"); void loadCustomerReviews(); if (CUSTOMER_SUPPORT_ENABLED) void loadSupportTickets("all"); }}><span className="bhavishya-tile-icon">♡</span><span className="bhavishya-tile-copy"><strong>Customer Reviews</strong><small>Read ratings and moderate submitted reviews</small></span><span className="bhavishya-tile-status">Open inbox</span></button>
-          {CUSTOMER_SUPPORT_ENABLED ? <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => { setDashboardView("support"); void loadSupportTickets(); }}><span className="bhavishya-tile-icon">♡</span><span className="bhavishya-tile-copy"><strong>Customer Help &amp; Feedback</strong><small>Private customer support tickets and internal notes</small></span><span className="bhavishya-tile-status">Open inbox</span></button> : null}
+          <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => { setDashboardView("support"); void loadSupportTickets(); }}><span className="bhavishya-tile-icon">♡</span><span className="bhavishya-tile-copy"><strong>Customer Help &amp; Feedback</strong><small>Private customer support tickets and internal notes</small></span><span className="bhavishya-tile-status">Open inbox</span></button>
           <article className="bhavishya-module-tile"><span className="bhavishya-tile-icon">⌁</span><span className="bhavishya-tile-copy"><strong>System health</strong><small>Preview deployment and service status</small></span><span className="bhavishya-tile-status">Planned</span></article>
           <article className="bhavishya-module-tile"><span className="bhavishya-tile-icon">⚙</span><span className="bhavishya-tile-copy"><strong>Settings & security</strong><small>Owner access and platform preferences</small></span><span className="bhavishya-tile-status">Planned</span></article>
         </div>
@@ -580,7 +570,7 @@ export default function BhavishyaDashboardApp() {
       <section className="bhavishya-reports bhavishya-review-inbox" aria-labelledby="bhavishya-reviews-title">
         <button className="bhavishya-back" type="button" onClick={() => setDashboardView("overview")}>← Back to overview</button>
         <div className="bhavishya-reports-heading"><div><p className="bhavishya-kicker">CUSTOMER TRUST</p><h1 id="bhavishya-reviews-title">Reviews &amp; Feedback</h1><p>New reviews stay private until you approve them. Only approved reviews appear on published websites.</p></div><span className="bhavishya-preview-label">OWNER MODERATION</span></div>
-        {CUSTOMER_SUPPORT_ENABLED ?         <section className="bhavishya-platform-feedback" aria-label="Help-page feedback submissions"><div className="bhavishya-section-heading"><div><p className="bhavishya-kicker">PLATFORM FEEDBACK</p><h2>Help-page reviews &amp; messages</h2></div><span>{supportTickets.filter(ticket => ticket.category === "general_feedback").length} submission(s)</span></div><p>Ratings and feedback sent through the website Help page appear here. These are separate from reviews left on individual published websites.</p>{supportError ? <p className="bhavishya-error" role="alert">{supportError}</p> : null}{supportTickets.filter(ticket => ticket.category === "general_feedback").length ? <div className="bhavishya-support-list">{supportTickets.filter(ticket => ticket.category === "general_feedback").map(ticket => <button type="button" key={ticket.ticket_id} className={supportTicket?.ticket_id === ticket.ticket_id ? "is-selected" : ""} onClick={() => void openSupportTicket(ticket.ticket_id)}><strong>{ticket.subject}</strong><span>{ticket.customer_email}</span><small>{ticket.status.replaceAll("_", " ")} · {new Date(ticket.created_at).toLocaleString()}</small></button>)}</div> : <p>No Help-page feedback submissions found.</p>}{supportTicket?.category === "general_feedback" ? <article className="bhavishya-review-card"><strong>{supportTicket.subject}</strong><small>{supportTicket.customer_email} · {new Date(supportTicket.created_at).toLocaleString()}</small><p>{supportTicket.message}</p></article> : null}</section> : <div className="bhavishya-report-empty"><h2>Help feedback is not activated</h2><p>The private support inbox remains unavailable until its database setting and Production feature flag are explicitly enabled.</p></div>}
+        <section className="bhavishya-platform-feedback" aria-label="Help-page feedback submissions"><div className="bhavishya-section-heading"><div><p className="bhavishya-kicker">PLATFORM FEEDBACK</p><h2>Help-page reviews &amp; messages</h2></div><span>{supportTickets.filter(ticket => ticket.category === "general_feedback").length} submission(s)</span></div><p>Ratings and feedback sent through the website Help page appear here. These are separate from reviews left on individual published websites.</p>{supportError ? <p className="bhavishya-error" role="alert">{supportError}</p> : null}{supportTickets.filter(ticket => ticket.category === "general_feedback").length ? <div className="bhavishya-support-list">{supportTickets.filter(ticket => ticket.category === "general_feedback").map(ticket => <button type="button" key={ticket.ticket_id} className={supportTicket?.ticket_id === ticket.ticket_id ? "is-selected" : ""} onClick={() => void openSupportTicket(ticket.ticket_id)}><strong>{ticket.subject}</strong><span>{ticket.customer_email}</span><small>{ticket.status.replaceAll("_", " ")} · {new Date(ticket.created_at).toLocaleString()}</small></button>)}</div> : <p>No Help-page feedback submissions found.</p>}{supportTicket?.category === "general_feedback" ? <article className="bhavishya-review-card"><strong>{supportTicket.subject}</strong><small>{supportTicket.customer_email} · {new Date(supportTicket.created_at).toLocaleString()}</small><p>{supportTicket.message}</p></article> : null}</section>
         {import.meta.env.VITE_SITE_PUBLIC_REVIEWS_ENABLED !== "true" ? <div className="bhavishya-report-empty"><h2>Review moderation is not activated</h2><p>The review interface is ready in Preview source. The isolated SQL proposal must be reviewed and approved before customer submissions or moderation can go live.</p></div> : <>
           <div className="bhavishya-support-toolbar"><label>Review status<select value={reviewStatusFilter} onChange={event => {setReviewStatusFilter(event.target.value);void loadCustomerReviews(event.target.value);}}><option value="pending">Pending approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="all">All reviews</option></select></label><button type="button" className="bhavishya-secondary" disabled={reviewBusy} onClick={() => void loadCustomerReviews()}>Refresh reviews</button></div>
           {reviewError ? <p className="bhavishya-error" role="alert">{reviewError}</p> : null}
@@ -605,7 +595,7 @@ export default function BhavishyaDashboardApp() {
           <ul><li>Website not loading</li><li>Broken link or button</li><li>Display or layout issue</li><li>Form or enquiry issue</li><li>Something else</li></ul>
         </div>
       </section>
-    ) : CUSTOMER_SUPPORT_ENABLED ? (
+    ) : (
       <section className="bhavishya-reports bhavishya-support-inbox" aria-labelledby="bhavishya-support-title">
         <button className="bhavishya-back" type="button" onClick={() => { setSupportTicket(null); setDashboardView("overview"); }}>← Back to overview</button>
         <div className="bhavishya-reports-heading"><div><p className="bhavishya-kicker">PRIVATE CUSTOMER SUPPORT</p><h1 id="bhavishya-support-title">Customer Help &amp; Feedback</h1><p>Customer messages and private team notes. Access is checked again by each server action.</p></div><span className="bhavishya-preview-label">OWNER ONLY</span></div>
