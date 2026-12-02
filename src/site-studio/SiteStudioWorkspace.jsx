@@ -31,6 +31,7 @@ const ProfessionalEditorWorkspace = lazy(() => import("./professional-editor/Pro
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const SITE_STUDIO_DEPLOYMENT_ENVIRONMENT = typeof __VERCEL_ENV__ === "string" ? __VERCEL_ENV__ : "development";
 const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
+const CUSTOMER_SUPPORT_ENABLED = import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true";
 const LEGACY_ASSET_BUCKET = "site-studio-assets";
 const PRIVATE_ASSET_BUCKET = "site-studio-assets-private";
 const ASSET_BUCKET = PRIVATE_ASSET_DELIVERY_ENABLED ? PRIVATE_ASSET_BUCKET : LEGACY_ASSET_BUCKET;
@@ -1652,7 +1653,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     </div>
   </main>;
 
-  if (screen === "help") return <SiteCustomerSupportPage user={user} sites={sites} onNavigate={setScreen} onSignOut={onSignOut}/>;
+  if (screen === "help") return CUSTOMER_SUPPORT_ENABLED
+    ? <SiteCustomerSupportPage user={user} sites={sites} onNavigate={setScreen} onSignOut={onSignOut}/>
+    : <StudioRefreshShell className="studio-help-disabled" activeScreen="sites" breadcrumb="My workspace" onNavigate={setScreen} onSignOut={onSignOut}><section className="studio-empty" role="status"><h1>Help &amp; Feedback is not activated</h1><p>Customer support remains unavailable until its Production release gates are approved.</p></section></StudioRefreshShell>;
 
   if (screen === "profile") return <StudioRefreshShell className="studio-profile-page" activeScreen="profile" breadcrumb="Profile & security" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     <section className="studio-dashboard studio-profile">
