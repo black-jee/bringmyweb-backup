@@ -638,16 +638,6 @@
         "path": "props.showPhone"
       },
       {
-        "sectionType": "enquiry_form",
-        "fieldId": "name_required",
-        "path": "props.nameRequired"
-      },
-      {
-        "sectionType": "enquiry_form",
-        "fieldId": "message_required",
-        "path": "props.messageRequired"
-      },
-      {
         "sectionType": "footer",
         "fieldId": "tagline",
         "path": "props.tagline"
