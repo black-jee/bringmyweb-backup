@@ -16,7 +16,9 @@ test("webhook evidence migration has one complete transaction boundary", () => {
   assert.match(migration, /p_provider_order_id !~ '\^order_\[A-Za-z0-9_\-\]\{1,120\}\$'/);
   assert.match(migration, /p_provider_payment_id !~ '\^pay_\[A-Za-z0-9_\-\]\{1,120\}\$'/);
   assert.match(migration, /p_payload_sha256 !~ '\^\[0-9a-f\]\{64\}\$'/);
-  assert.match(migration, /p_verification_source = 'webhook'[\s\S]*?v_event\.payload_sha256 is distinct from p_payload_sha256/);
+  assert.match(migration, /verification_source text not null default 'webhook'/);
+  assert.match(migration, /v_event\.payload_sha256 is distinct from p_payload_sha256/);
+  assert.match(migration, /v_event\.verification_source is distinct from p_verification_source/);
 });
 
 test("evidence ingestion is independent of account-active and deletion-job gates", () => {
