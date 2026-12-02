@@ -1,0 +1,61 @@
+# Production pre-installation snapshot — 2 Dec 2026
+
+Status: read-only snapshot only. No Production database or Supabase configuration writes were performed during this check.
+
+## Target
+
+- Project: `bringmyweb-production`
+- Project ref: `gttcbcmwibafbvkebhhh`
+- URL: `https://gttcbcmwibafbvkebhhh.supabase.co`
+- Region: Mumbai (`ap-south-1`)
+- PostgreSQL: 17.12
+- Supabase status: `ACTIVE_HEALTHY`
+- Snapshot check time: 2 Dec 2026, approximately 07:23 IST
+
+## Application catalog and data baseline
+
+| Read-only check | Result |
+|---|---:|
+| Application relations in `public` / `private` | 0 |
+| Application functions in `public` / `private` | 0 |
+| Application triggers in `public` / `private` | 0 |
+| Application RLS policies in `public` / `private` | 0 |
+| Storage buckets | 0 |
+| Auth users | 0 |
+| Supabase application migration ledger | Absent |
+| Deployed Production Edge Functions | 0 |
+
+Security, performance and health advisor queries returned no lints at the time of this check.
+
+The platform-managed Auth and Storage schemas exist; that is not evidence that the BringMyWeb application schema is installed.
+
+## Application connection safety
+
+Vercel project: `bringmyweb-backup`.
+
+- Production `VITE_SUPABASE_URL` now targets `gttcbcmwibafbvkebhhh`.
+- Production `VITE_SUPABASE_PUBLISHABLE_KEY` is configured from the Production project's publishable key.
+- Preview for `fix/razorpay-testing001-preview-cors` and Development remain pointed at Testing001 (`vctyqqzedytovfsayqae`); the environments are separated from Production.
+- Production `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY=false`.
+- Production `VITE_SITE_TRIAL_ACTIVATION_ENABLED=false`.
+- Production `VITE_SITE_TEST_PAYMENT_LANE_ENABLED=false`.
+- No website deployment was triggered. The latest Vercel deployment inspected was canceled and the project reported `live=false`.
+
+No service-role key was added to Vercel client-side variables. Public publishable keys are not service-role secrets.
+
+## Installation and backup gates
+
+- This is a logical read-only pre-installation snapshot of project metadata and catalog counts. A provider-supported backup/PITR snapshot was **not** created: the connected Supabase operations do not expose a backup/snapshot creation action. Obtain/confirm a provider-supported restore point before applying SQL; do not describe this read-only check as a restorable backup.
+- The frozen candidate SQL package is documented in `PRODUCTION-BASELINE-MANIFEST-2026-12-02.md`, with 20 ordered module paths, Git blob IDs and sizes.
+- Prior disposable PostgreSQL 17 replay evidence exists for all 20 modules on commit `347dc1e054aaf91d0e745f2252223c68f0bafff2`.
+- The corrected full manual Supabase/Auth/Storage validation has not passed on the current source head. The latest full manual run failed on older commit `95eda592d3d3cdbbd2641bf0bdd6b8f431263b99`; the corrected workflow has not been dispatched on the latest branch head.
+- Exact Production SQL approval is still required. No SQL, Auth provider, Storage bucket, Edge Function, Supabase secret, scheduler, payment setting or schema-readiness release was changed on Production.
+
+## Required next gates
+
+1. Run the corrected full manual validation on the latest branch head and review every job.
+2. Complete the real local Supabase Auth/Storage integration and account-deletion recovery tests.
+3. Prepare the Production-only versioned installation wrapper and tested partial-install recovery plan from the exact 20 modules.
+4. Obtain a provider-supported Production restore point.
+5. Present the exact final SQL package and operational plan for explicit approval.
+6. Only then install and independently verify Production.
