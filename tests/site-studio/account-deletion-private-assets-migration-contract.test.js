@@ -14,6 +14,10 @@ const worker = await readFile(
   new URL("../../supabase/functions/_shared/account-deletion.ts", import.meta.url),
   "utf8"
 );
+const sharedCors = await readFile(
+  new URL("../../supabase/functions/_shared/site-publishing-cors.js", import.meta.url),
+  "utf8"
+);
 
 test("account deletion manifest includes legacy and private Site Studio bucket paths", () => {
   assert.match(migration, /bucket_id = 'site-studio-assets'/);
@@ -43,10 +47,13 @@ const endpoint = await readFile(
   "utf8"
 );
 
-test("account deletion endpoint allows the active Render origin without dropping the legacy origin", () => {
-  assert.match(endpoint, /https:\/\/bringmyweb-backup\.onrender\.com/);
-  assert.match(endpoint, /https:\/\/company-001\.vercel\.app/);
-  assert.match(endpoint, /if \(origin && !allowedOrigins\.includes\(origin\)\)/);
+test("account deletion delegates origin checks to the shared verified deployment allowlist", () => {
+  assert.match(endpoint, /site-publishing-cors\.js/);
+  assert.match(endpoint, /isAllowedSitePublishingOrigin\(origin\)/);
+  assert.match(endpoint, /getSitePublishingCorsHeaders\(origin\)/);
+  assert.match(sharedCors, /https:\/\/bringmyweb-backup\.onrender\.com/);
+  assert.match(sharedCors, /https:\/\/bringmyweb-backup\.vercel\.app/);
+  assert.doesNotMatch(endpoint, /company-001\.vercel\.app/);
 });
 
 test("account deletion endpoint retains strict bearer token parsing", () => {
