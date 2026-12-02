@@ -1,6 +1,9 @@
 {
   "minimumDependencyAge": {
     "age": "PT24H",
-    "exclude": ["npm:@babel/traverse"]
+    "exclude": [
+      "npm:@babel/traverse",
+      "npm:@babel/code-frame"
+    ]
   }
 }
