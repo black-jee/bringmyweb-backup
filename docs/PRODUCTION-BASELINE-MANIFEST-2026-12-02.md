@@ -4,7 +4,7 @@ Status: candidate package manifest only; **not an installation authorization**.
 
 - Repository: `black-jee/bringmyweb-backup`
 - Source branch: `fix/razorpay-testing001-preview-cors`
-- Source tree commit inspected: `874a200351344011b0a560be3105ee12ce1e3dd3`
+- Frozen SQL tree commit: `65f4b7e44304dbe1e89db58e1da48b5625f5d203`
 - Target project: `bringmyweb-production` (`gttcbcmwibafbvkebhhh`)
 - Target region: Mumbai (`ap-south-1`)
 - Package: 20 ordered SQL modules under `supabase/production-baseline/`
@@ -57,3 +57,13 @@ Status: candidate package manifest only; **not an installation authorization**.
 ## Validation evidence limitation
 
 The 20-module candidate has prior disposable PostgreSQL 17 replay evidence recorded in `docs/PRODUCTION-DATABASE-READINESS-2026-12-01.md` and `docs/PRODUCTION-INSTALLATION-AND-OWNER-BOOTSTRAP-RUNBOOK-2026-12-01.md`. That evidence is tied to the commits and runs named there. It does not establish that this exact tree has passed the full real-Supabase/Auth/Storage validation workflow. The corrected full workflow must pass on the final reviewed branch head before Production installation.
+
+
+## Freeze review — 2 Dec 2026
+
+- The exact 20 SQL paths, ordered file sizes, and Git blob IDs above were rechecked against frozen SQL tree commit `65f4b7e44304dbe1e89db58e1da48b5625f5d203`.
+- The 20 SQL modules are unchanged from the previously inspected tree; the later branch changes are documentation/readiness updates and the Storage recovery test correction, not baseline SQL edits.
+- A static scan found no `DROP SCHEMA`, `DROP DATABASE`, or `DROP TABLE` statements in the 20 modules. The modules do contain intentional data-deletion operations in bounded/privacy/account-lifecycle RPCs; those require the disposable integration and recovery tests described in the runbook.
+- Prior disposable PostgreSQL 17 evidence replays all 20 modules on commit `347dc1e054aaf91d0e745f2252223c68f0bafff2`. It does not prove the exact current branch head has passed the full real-Supabase/Auth/Storage manual validation.
+- The latest full manual validation failure ran on older commit `95eda592d3d3cdbbd2641bf0bdd6b8f431263b99`. The Storage recovery test correction is committed on the frozen SQL tree, but the corrected full workflow has not yet run on that commit.
+- Therefore this is a **frozen candidate SQL package for review**, not an installation authorization and not yet cleared for Production application. Do not apply it until the corrected full validation succeeds and the owner explicitly approves this exact package.
