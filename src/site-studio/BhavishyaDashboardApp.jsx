@@ -632,10 +632,6 @@ export default function BhavishyaDashboardApp() {
           </div>
         </>
       </section>
-    ) : (
-      <section className="bhavishya-reports bhavishya-support-inbox" aria-label="Support unavailable">
-        <div className="bhavishya-report-empty"><h2>Customer support is not activated</h2><p>The private support inbox remains unavailable until its database setting and Production feature flag are explicitly enabled.</p></div>
-      </section>
     )}
     <footer className="bhavishya-footer">BHAVISHYA · PRIVATE ACCESS</footer>
   </main>;
