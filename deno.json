@@ -3,7 +3,8 @@
     "age": "PT24H",
     "exclude": [
       "npm:@babel/traverse",
-      "npm:@babel/code-frame"
+      "npm:@babel/code-frame",
+      "npm:@babel/helper-validator-identifier"
     ]
   }
 }
