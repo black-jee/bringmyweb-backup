@@ -184,7 +184,7 @@ test("public asset abuse budget proposal uses shared atomic per-project and glob
     "both reservation RPCs must reject stale windows after lock waits",
   );
   assert.match(abuseBudget, /before Preview entitlement has been confirmed/i);
-  assert.match(abuseBudget, /site_project_has_public_entitlement first/i);
+  assert.match(abuseBudget, /site_project_has_preview_entitlement first/i);
   assert.match(abuseBudget, /never download/i);
   assert.doesNotMatch(abuseBudget, /x-forwarded-for|cf-connecting-ip|client_ip/i);
 });
