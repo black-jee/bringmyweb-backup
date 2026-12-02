@@ -2,6 +2,12 @@
 set -euo pipefail
 
 : "${DATABASE_URL:?DATABASE_URL must point to the disposable local PostgreSQL database}"
+# This test mutates fixtures and the readiness marker. Refuse every non-local
+# connection string so it cannot accidentally run against Testing001/Production.
+case "$DATABASE_URL" in
+  postgresql://postgres:postgres@127.0.0.1:54322/postgres|postgresql://postgres:postgres@localhost:54322/postgres) ;;
+  *) echo "Refusing non-local DATABASE_URL; use the disposable Supabase database on 127.0.0.1:54322." >&2; exit 2 ;;
+esac
 command -v psql >/dev/null
 psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "select 1" >/dev/null
 
