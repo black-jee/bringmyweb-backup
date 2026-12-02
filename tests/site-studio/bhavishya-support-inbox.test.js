@@ -26,7 +26,7 @@ test("BHAVISHYA customer support inbox uses authenticated password-only owner RP
   assert.match(app, /list_site_customer_support_internal_notes/);
   assert.match(app, /add_site_customer_support_internal_note/);
   assert.match(app, /update_site_customer_support_ticket_status/);
-  assert.match(app, /Customer Help & Feedback/);
+  assert.match(app, /Customer Help &amp; Feedback/);
   assert.match(app, /OWNER ONLY/);
   assert.match(app, /Internal notes \(BHAVISHYA only\)/);
   assert.match(app, /setStatus\("owner"\)/);
