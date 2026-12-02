@@ -31,8 +31,11 @@ test("resume helper requires the durable server-side manifest and never deletes 
   assert.match(resume, /resume_account_deletion_storage/);
   assert.match(resume, /payment_evidence_paths/);
   assert.match(resume, /site_asset_paths/);
-  assert.match(resume, /payment-evidence/);
-  assert.match(resume, /site-studio-assets-private/);
+  assert.match(resume, /paymentEvidencePaths/);
+  assert.match(resume, /siteAssetPaths/);
+  assert.match(resume, /removeDeletionStorageManifests/);
+  assert.match(helper, /from\("payment-evidence"\)\.remove/);
+  assert.match(helper, /from\("site-studio-assets-private"\)\.remove/);
   assert.match(resume, /mark_account_deletion_storage_cleanup_complete/);
   assert.match(resume, /complete_account_deletion_storage/);
   assert.doesNotMatch(resume, /deleteUser|prepare_account_deletion/);
