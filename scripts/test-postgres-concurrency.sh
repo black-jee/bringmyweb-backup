@@ -117,6 +117,26 @@ insert into auth.users (
 );
 SQL
 
+# This script runs only against the disposable local Supabase database. The
+# payment-order INSERT below is guarded by the independent schema-installation
+# readiness marker, so model a verified installation in this isolated fixture
+# rather than weakening or bypassing the production guard.
+psql "$DATABASE_URL" -Xq -v ON_ERROR_STOP=1 <<'SQL'
+update private.site_studio_schema_installation_state
+   set ready = true,
+       verified_at = statement_timestamp(),
+       verification_reference = 'disposable-postgres-concurrency-test-fixture',
+       updated_at = statement_timestamp()
+ where singleton = true;
+do $fixture$
+begin
+  if not coalesce((select private.site_studio_schema_installation_ready()), false) then
+    raise exception 'disposable_schema_installation_fixture_not_ready';
+  end if;
+end
+$fixture$;
+SQL
+
 project_id_race="$(cat /proc/sys/kernel/random/uuid)"
 order_id_race="$(cat /proc/sys/kernel/random/uuid)"
 client_request_id_race="$(cat /proc/sys/kernel/random/uuid)"
