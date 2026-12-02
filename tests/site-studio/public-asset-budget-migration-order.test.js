@@ -19,12 +19,15 @@ const legacyBudgetMigration = await readFile(
   "utf8",
 );
 
-test("public asset proxy serves at most 3 MiB but reserves the full 5 MiB legacy bucket ceiling", () => {
+test("public asset proxy serves only private 3 MiB objects while conservatively reserving 5 MiB", () => {
   assert.match(edge, /MAX_SITE_PUBLIC_ASSET_BYTES/);
   assert.match(budget, /MAX_SITE_PUBLIC_ASSET_BYTES\s*=\s*3\s*\*\s*1024\s*\*\s*1024/);
   assert.match(budget, /MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES\s*=\s*5\s*\*\s*1024\s*\*\s*1024/);
   assert.match(edge, /p_bytes:\s*MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES/);
-  assert.match(edge, /from\(PRIVATE_ASSET_BUCKET\)[\s\S]*from\(LEGACY_PUBLIC_ASSET_BUCKET\)/);
+  assert.match(edge, /const PRIVATE_ASSET_BUCKET = "site-studio-assets-private"/);
+  assert.match(edge, /from\(PRIVATE_ASSET_BUCKET\)\s*\.info/);
+  assert.match(edge, /from\(assetBucket\)\s*\.download/);
+  assert.doesNotMatch(edge, /LEGACY_PUBLIC_ASSET_BUCKET/);
   assert.match(budgetMigration, /p_bytes\s*>\s*5242880/);
 });
 
