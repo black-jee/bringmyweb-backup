@@ -7,6 +7,7 @@ const authEntry = readFileSync("src/site-studio/SiteStudioApp.jsx", "utf8");
 const workspace = readFileSync("src/site-studio/SiteStudioWorkspace.jsx", "utf8");
 const app = authEntry + "\n" + workspace;
 const publicApp = readFileSync("src/site-studio/SiteStudioPublicApp.jsx", "utf8");
+const publicEntitlementMigration = readFileSync("supabase/migrations/20261128190836_site_studio_public_entitlement_enforcement.sql", "utf8");
 const auth = readFileSync("src/site-studio/auth/SiteStudioAuthExperience.jsx", "utf8");
 const entry = readFileSync("src/main.jsx", "utf8");
 const renderer = readFileSync("src/site-studio/renderer/SereneStudioRenderer.jsx", "utf8");
@@ -75,16 +76,18 @@ test("editor uses the revision-checked draft service and routes Publish through 
 });
 
 test("dedicated public site application selects the correct entitlement-aware published Site Studio RPC", () => {
-  assert.ok(publicApp.includes('get_preview_published_site'));
-  assert.ok(publicApp.includes('get_published_site'));
-  assert.ok(publicApp.includes('PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED ? "get_preview_published_site" : "get_published_site"'));
+  assert.ok(publicApp.includes('rpc("get_published_site"'));
+  assert.ok(!publicApp.includes("get_preview_published_site"));
+  assert.match(publicEntitlementMigration, /create or replace function public\.site_project_has_public_entitlement/);
+  assert.match(publicEntitlementMigration, /and public\.site_project_has_public_entitlement\(project\.id\)/);
   assert.ok(publicApp.includes('window.location.pathname'));
   assert.ok(publicApp.includes("publicSupabase"));
 });
 
 test("published Site Studio pages enable the validated public enquiry flow", () => {
   assert.ok(publicApp.includes('rpc("submit_site_enquiry"'));
-  assert.ok(publicApp.includes('preview={false} onSubmitEnquiry={submitEnquiry}'));
+  assert.ok(publicApp.includes('preview={false} onSubmitEnquiry={PUBLIC_ENQUIRIES_ENABLED ? submitEnquiry : undefined}'));
+  assert.ok(publicApp.includes('if (!PUBLIC_ENQUIRIES_ENABLED) throw new Error("Enquiries are not currently available.")'));
   assert.ok(renderer.includes("onSubmitEnquiry(payload)"));
 });
 
