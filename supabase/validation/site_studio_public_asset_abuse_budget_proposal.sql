@@ -12,10 +12,10 @@
 -- for that, or this design must be replaced with a tested sliding-window algorithm.
 --
 -- Important ordering constraint: do not reserve a request against the global budget
--- before Preview entitlement has been confirmed. Otherwise arbitrary, non-existent
--- project UUIDs could consume the global budget and create counter rows. The Edge
--- handler must call site_project_has_preview_entitlement first; only an entitled
--- project may reserve its request budget. Reserve before subsequent project,
+-- before public publishing entitlement has been confirmed. Otherwise arbitrary,
+-- non-existent project UUIDs could consume the global budget and create counter
+-- rows. The Edge handler must call site_project_has_public_entitlement first; only
+-- an entitled project may reserve its request budget. Reserve before subsequent project,
 -- publication, version, and Storage work.
 
 create schema if not exists private;
