@@ -1543,7 +1543,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         throw publishError || new Error("The server has not confirmed publishing yet. Your payment evidence remains preserved; do not pay again.");
       }
       setProductionPublicationPending(null);
-      try { window.localStorage.removeItem("bringmyweb:production-payment-pending:" + activeDraft.projectId); } catch { /* best-effort pending marker cleanup */ }
+      try {
+        window.localStorage.removeItem("bringmyweb:production-payment-pending:" + activeDraft.projectId);
+        if (pending?.planId) window.localStorage.removeItem("bringmyweb:publishing-order:" + activeDraft.projectId + ":" + pending.planId);
+      } catch { /* best-effort pending marker cleanup */ }
       await loadSites();
       setPublishedUrl(window.location.origin + "/site/" + row.slug);
       setActiveDraft({ ...activeDraft, siteStatus: "published" });
