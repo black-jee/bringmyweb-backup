@@ -29,7 +29,6 @@ class AppErrorBoundary extends Component {
 }
 
 const root = createRoot(document.getElementById("root"));
-const isMarketingHomeRoute = window.location.pathname === "/";
 const isPublishedSiteRoute = /^\/site\/[^/]+\/?$/.test(window.location.pathname);
 const isBhavishyaDashboardRoute = /^\/bhavishya\/?$/.test(window.location.pathname);
 if (isBhavishyaDashboardRoute) {
@@ -60,11 +59,9 @@ if (isPublishedSiteRoute) {
 
 // Published websites use a dedicated entry chunk. The authenticated dashboard,
 // template registry and visual editors are not downloaded by public visitors.
-const appModule = (isMarketingHomeRoute
-  ? import("./site-studio/BringMyWebLanding.jsx")
-  : isPublishedSiteRoute
-    ? import("./site-studio/SiteStudioPublicApp.jsx")
-    : isBhavishyaDashboardRoute
+const appModule = (isPublishedSiteRoute
+  ? import("./site-studio/SiteStudioPublicApp.jsx")
+  : isBhavishyaDashboardRoute
     ? Promise.all([
         import("./site-studio/bhavishya-dashboard.css"),
         import("./site-studio/BhavishyaDashboardApp.jsx")
