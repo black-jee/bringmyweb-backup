@@ -1,0 +1,55 @@
+name: Production owner bootstrap focused tests
+run-name: Owner bootstrap contracts / ${{ github.ref_name }}
+
+on:
+  push:
+    branches: ["fix/razorpay-testing001-preview-cors"]
+    paths:
+      - "supabase/migrations/20261203120000_production_owner_bootstrap_aal2.sql"
+      - "supabase/functions/production-owner-bootstrap/**"
+      - "src/site-studio/SiteStudioApp.jsx"
+      - "src/site-studio/auth/SiteStudioAuthExperience.jsx"
+      - "src/site-studio/auth/site-studio-access.js"
+      - "tests/site-studio/auth-experience-contract.test.js"
+      - ".github/workflows/production-owner-bootstrap-focused-tests.yml"
+  pull_request:
+    types: [opened, reopened, synchronize]
+    paths:
+      - "supabase/migrations/20261203120000_production_owner_bootstrap_aal2.sql"
+      - "supabase/functions/production-owner-bootstrap/**"
+      - "src/site-studio/SiteStudioApp.jsx"
+      - "src/site-studio/auth/SiteStudioAuthExperience.jsx"
+      - "src/site-studio/auth/site-studio-access.js"
+      - "tests/site-studio/auth-experience-contract.test.js"
+      - ".github/workflows/production-owner-bootstrap-focused-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-owner-bootstrap-focused-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  owner-bootstrap:
+    name: Owner bootstrap Deno and Node contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out exact branch or PR source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Run owner bootstrap Deno contract tests
+        run: npx --yes deno@2.9.6 test --node-modules-dir=auto --allow-read supabase/functions/production-owner-bootstrap/index_test.ts
+        timeout-minutes: 5
+      - name: Type-check Production owner bootstrap Edge Function
+        run: npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/production-owner-bootstrap/index.ts
+        timeout-minutes: 5
+      - name: Run owner authentication UI contract tests
+        run: node --test tests/site-studio/auth-experience-contract.test.js
+        timeout-minutes: 2
