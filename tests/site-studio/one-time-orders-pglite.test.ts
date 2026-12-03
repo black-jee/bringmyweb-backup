@@ -160,7 +160,7 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     assert.equal(retry.order_id, first.order_id, "same client intent must reuse the same order");
     await assert.rejects(
       () => createOrder("publish_1_month", requestA),
-      /publishing_order_plan_change_blocked/,
+      /publishing_request_id_plan_conflict/,
     );
 
     const claimed = await db.query(
