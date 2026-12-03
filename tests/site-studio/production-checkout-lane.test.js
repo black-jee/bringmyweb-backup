@@ -185,3 +185,11 @@ test("Definite provider rejection can fail a claimed request, but ambiguous outc
   assert.doesNotMatch(failureRpc, /status in \\([^)]*provider_unknown/);
   assert.match(failureRpc, /grant execute[\\s\\S]*to service_role/i);
 });
+
+test("Customer can resume an unclaimed order without retrying an in-flight provider request", () => {
+  assert.match(customerRecovery, /context\.order_status === "pending"[\s\S]*?payment: "order_creation_pending", resumable: true/);
+  assert.match(customerRecovery, /context\.order_status === "requesting"[\s\S]*?payment: "request_in_progress", resumable: false/);
+  assert.match(workspace, /recovery\?\.payment === "order_creation_pending" && recovery\?\.resumable === true/);
+  assert.match(workspace, /Keep the original clientRequestId in localStorage/);
+  assert.match(workspace, /This same order; no duplicate order or payment will be created/);
+});
