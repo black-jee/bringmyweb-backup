@@ -196,8 +196,8 @@ test("Production entitlement expiry worker shares the owner lock before billing 
   assert.ok(orderRowLock > finalizerProjectLock && billingMutation > orderRowLock, "payment finalizer must serialize before billing mutation");
   assert.ok(paymentEvidenceMigration.includes("revoke all on function public.complete_site_publishing_order(text,text,integer,text)\n  from public, anon, authenticated;"));
   assert.ok(paymentEvidenceMigration.includes("grant execute on function public.complete_site_publishing_order(text,text,integer,text)\n  to service_role;"));
-  assert.ok(paymentEvidenceMigration.includes(") from public, anon, authenticated;"));
-  assert.ok(paymentEvidenceMigration.includes(") to service_role;"));
+  assert.ok(paymentEvidenceMigration.includes("revoke all on function public.record_site_publishing_payment_evidence(\\n  text,text,text,integer,text,timestamptz,text,text\\n) from public, anon, authenticated;"));
+  assert.ok(paymentEvidenceMigration.includes("grant execute on function public.record_site_publishing_payment_evidence(\\n  text,text,text,integer,text,timestamptz,text,text\\n) to service_role;"));
   assert.ok(paymentEvidenceMigration.includes("revoke all on function public.fulfill_site_publishing_payment_evidence(text)\n  from public, anon, authenticated;"));
   assert.ok(paymentEvidenceMigration.includes("grant execute on function public.fulfill_site_publishing_payment_evidence(text)\n  to service_role;"));
 });
