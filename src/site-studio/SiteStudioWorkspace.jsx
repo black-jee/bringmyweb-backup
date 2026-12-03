@@ -30,9 +30,10 @@ const ProfessionalEditorWorkspace = lazy(() => import("./professional-editor/Pro
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const ASSET_BUCKET = "site-studio-assets";
-const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
-// Uploads stay disabled until the private bucket and public delivery proxy are both released.
-const PRIVATE_ASSET_UPLOADS_RELEASED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_UPLOADS_RELEASED === "true";
+const PRIVATE_ASSET_BUCKET_RELEASED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_BUCKET_RELEASED === "true";
+const PRIVATE_ASSET_DELIVERY_ENABLED = PRIVATE_ASSET_BUCKET_RELEASED && import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
+// Uploads stay disabled until the private bucket, public delivery proxy and upload path are all released.
+const PRIVATE_ASSET_UPLOADS_RELEASED = PRIVATE_ASSET_BUCKET_RELEASED && import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_UPLOADS_RELEASED === "true";
 const MAX_ASSET_UPLOAD_BYTES = PRIVATE_ASSET_DELIVERY_ENABLED ? 3 * 1024 * 1024 : 5 * 1024 * 1024;
 
 // A stalled draft lookup must never leave the workspace's busy state active forever.
