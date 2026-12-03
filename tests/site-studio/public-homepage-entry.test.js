@@ -3,32 +3,26 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const entry = readFileSync(new URL("../../src/main.jsx", import.meta.url), "utf8");
-const landing = readFileSync(new URL("../../src/site-studio/BringMyWebLanding.jsx", import.meta.url), "utf8");
-const styles = readFileSync(new URL("../../src/site-studio/bringmyweb-landing.css", import.meta.url), "utf8");
-const html = readFileSync(new URL("../../index.html", import.meta.url), "utf8");
+const authApp = readFileSync(new URL("../../src/site-studio/SiteStudioApp.jsx", import.meta.url), "utf8");
 
-test("public root loads the lightweight landing entry instead of the authenticated workspace", () => {
-  assert.match(entry, /const isMarketingHomeRoute = window\.location\.pathname === "\/"/);
-  assert.match(entry, /isMarketingHomeRoute\s*\? import\("\.\/site-studio\/BringMyWebLanding\.jsx"\)/);
+test("public root opens the customer signup experience directly", () => {
+  assert.doesNotMatch(entry, /isMarketingHomeRoute|BringMyWebLanding/);
   assert.match(entry, /: import\("\.\/site-studio\/SiteStudioApp\.jsx"\)/);
-  assert.doesNotMatch(entry, /from ["']\.\/services\/supabase/);
+  assert.match(authApp, /if \(isPublicHomeRoute\) return <SiteStudioAuthExperience mode="signup"/);
 });
 
-test("landing page provides working sign-up and login routes and in-page navigation", () => {
-  assert.match(landing, /href="\/signup"/);
-  assert.match(landing, /href="\/login"/);
-  assert.match(landing, /href="#how-it-works"/);
-  assert.match(landing, /id="how-it-works"/);
-  assert.match(landing, /id="features"/);
+test("customer signup and login routes remain handled by the authentication experience", () => {
+  assert.match(authApp, /const isAuthRoute = \["\/login", "\/signup", "\/forgot-password", "\/reset-password"\]/);
+  assert.match(authApp, /<SiteStudioAuthExperience mode=\{authMode\}/);
 });
 
-test("public landing page has a responsive layout and no third-party font import", () => {
-  assert.match(styles, /@media\(max-width:600px\)/);
-  assert.match(styles, /@media\(max-width:900px\)/);
-  assert.doesNotMatch(styles, /@import\s+url\(/);
+test("published websites and the deferred Bhavishya dashboard retain separate entry points", () => {
+  assert.match(entry, /isPublishedSiteRoute\s*\? import\("\.\/site-studio\/SiteStudioPublicApp\.jsx"\)/);
+  assert.match(entry, /isBhavishyaDashboardRoute/);
+  assert.match(entry, /import\("\.\/site-studio\/BhavishyaDashboardApp\.jsx"\)/);
 });
 
-test("document metadata uses the Bring My Web public brand", () => {
-  assert.match(html, /<title>Bring My Web/);
-  assert.match(html, /name="description" content="Bring My Web/);
+test("customer dashboard and templates are not imported from the public root entry", () => {
+  assert.doesNotMatch(entry, /SiteStudioWorkspace|SITE_STUDIO_TEMPLATE_REGISTRY/);
+  assert.match(authApp, /import\("\.\/SiteStudioWorkspace\.jsx"\)/);
 });
