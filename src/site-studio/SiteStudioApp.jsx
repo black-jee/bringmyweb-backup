@@ -219,8 +219,8 @@ export default function SiteStudioApp() {
     const productionPending = deploymentAccess.status === "production-schema-pending";
     const title = productionPending ? "Production Site Studio setup pending" : "Site Studio is safely paused";
     const message = productionPending
-      ? "This Production deployment is correctly connected to TESTING 001, but the required Site Studio database schema has not yet been approved and installed. No Site Studio account data will be opened or written until that setup is complete."
-      : "This deployment is not connected to its permitted Supabase project. Both Production and Preview must use TESTING 001. Local development remains paused. The former Production Supabase project is retained as backup only. No Site Studio account data will be opened or written here.";
+      ? "This Production deployment is connected to the separate Production Supabase project, but the required Site Studio database schema has not yet been approved and installed. No Site Studio account data will be opened or written until that setup is complete."
+      : "This deployment is not connected to its permitted Supabase project. Preview and local development must use Testing001; Production must use its separate Production Supabase project. This deployment is paused because its database target does not match the permitted environment. No Site Studio account data will be opened or written here.";
     return <main className="studio-state studio-status-page studio-deployment-status"><section className="studio-status-card" role="alert"><h1>{title}</h1><p>{message}</p></section></main>;
   }
   if (isPublicRoute) return <Suspense fallback={<StudioLoadingState title="Loading your website" description="Preparing the published website and its content…" variant="public"/>}><LazySiteStudioPublicPage slug={slug}/></Suspense>;
