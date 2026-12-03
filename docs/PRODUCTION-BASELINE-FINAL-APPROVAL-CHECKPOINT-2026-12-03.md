@@ -69,3 +69,14 @@ After the restorable Production backup is confirmed and the final gates are revi
 A generic “continue” is not this approval. Until that exact approval is given after the backup gate, **do not execute Production SQL or make Production changes**.
 
 PR #2 remains open, draft and unmerged.
+
+
+## Installer preflight hardening follow-up — 3 Dec 2026
+
+A source review found that the original clean-catalog preflight did not reject pre-existing custom types/domains, and did not reject an unexpected `private` schema when the installer ledger was absent. The installer has been hardened to reject both conditions before creating its ledger or applying modules. The candidate-specific local integration driver now contains disposable sentinel tests for both rejection paths.
+
+- Installer change commit: `725a65daa0d85164887305ef45da4bc0868d4bbc`
+- Integration-driver change commit: `8e7b4a30b536b6e36b4f8d30041a8e0adba969d6`
+- These changes have **not yet been run** in the disposable local Supabase workflow. The earlier successful run #3 validates the prior installer version only.
+- The SQL package and its 20 file hashes are unchanged.
+- No Production or Testing001 writes were made. No workflow was dispatched. Production remains blocked pending validation of these latest changes and the explicit installation approval process.
