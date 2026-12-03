@@ -51,8 +51,7 @@ test("public publication RPC checks paid entitlement before any publication writ
   assert.ok(ownerGuard >= 0 && projectLock > ownerGuard && paidCheck > projectLock);
   assert.ok(versionInsert > paidCheck && publicationInsert > paidCheck);
   assert.match(publish, /v_published_at := pg_catalog\.clock_timestamp\(\)/);
-  assert.ok(publish.indexOf("v_published_at := pg_catalog.clock_timestamp()") > projectLock);
-  assert.ok(publish.indexOf("v_published_at := pg_catalog.clock_timestamp()") < paidCheck);
+  assert.ok(publish.indexOf("v_published_at := pg_catalog.clock_timestamp()") > paidCheck, "publication timestamp must not predate paid authorization");
   assert.match(publish, /draft\.owner_user_id = v_user_id/);
   assert.match(publish, /project\.owner_user_id = v_user_id/);
   assert.match(publish, /draft\.revision <> p_expected_revision/);
