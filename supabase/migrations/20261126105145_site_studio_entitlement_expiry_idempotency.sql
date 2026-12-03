@@ -1,3 +1,8 @@
+-- HISTORICAL TESTING001 MIGRATION — DO NOT INSTALL UNCHANGED IN PRODUCTION.
+-- It replaces expiry logic without the Production owner/project mutex protocol
+-- and directly manipulates cron jobs. Use the corrected worker and separately
+-- reviewed schedule proposals documented in STRICT_PAID_PUBLICATION_GATE_VALIDATION.md.
+
 -- Make the entitlement expiry worker fully idempotent after the first pause.
 -- A previously paused row is revisited only if it is still publicly published
 -- or its project has not yet been returned to draft.
