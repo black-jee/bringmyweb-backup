@@ -130,3 +130,16 @@ Also assert function ACLs: authenticated can execute the public RPC; anon cannot
 
 
 A boundary review found that separate clock reads for the paid predicate and `published_at` could disagree if a short paid period expired between them. The proposal now captures one timestamp after the owner/project locks, passes it as `p_checked_at` to the private predicate, and stores that same value as `published_at`. The source-contract test asserts the timestamp is captured after locks and before the predicate call, and that the same variable is passed through. This is a static source correction only; SQL and tests remain unexecuted.
+
+
+## Legacy subscription mutation paths — Production exclusion
+
+A final repository-path audit inspected the legacy subscription grace-expiry and Razorpay subscription-webhook routines alongside the new one-time payment evidence/finalization routines.
+
+- `public.expire_site_billing_grace_periods(p_now)` is SECURITY DEFINER and updates `public.site_billing_accounts` rows in grace state without acquiring the shared owner advisory write lock. Its historical scheduler migration is labelled Testing001-only. It must not be added to the new Production package or scheduled against the new Production project.
+- `public.process_razorpay_webhook_event(p_event_id)` is SECURITY DEFINER and locks its webhook event and billing row, but does not acquire the shared owner advisory lock before changing the billing row. Its legacy Edge Function is Test Mode-only in the current source. It must not be enabled as a Production subscription webhook or run alongside the new one-time publishing checkout.
+- The new one-time payment evidence path uses owner -> project -> provider-payment/order -> evidence locking, persists capture evidence independently, and marks evidence processed only after the entitlement finalizer succeeds. This is the path the strict publication predicate and checkout classifier now rely on.
+
+These legacy functions must not be silently deleted from an existing test environment because the legacy Test Mode webhook may depend on them. If that environment remains in use, either retrofit the same owner lock and validate the complete caller/cron lifecycle, or retire the legacy Edge Function, webhook configuration, and scheduled job together. No such retrofit or retirement is included in this proposal.
+
+Production package acceptance must include a catalog check proving the legacy subscription scheduler/function is absent or disabled, plus an audit of all SECURITY DEFINER functions that can mutate `site_billing_accounts`. This is a release exclusion/verification requirement, not a claim that the historical Testing001-only paths were fixed.
