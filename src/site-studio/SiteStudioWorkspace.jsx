@@ -697,7 +697,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   useEffect(() => {
     if (!IS_PRODUCTION_DEPLOYMENT || !activeDraft?.projectId || !activeDraft?.draftId) return;
     try {
-      const raw = window.sessionStorage.getItem("bringmyweb:production-payment-pending:" + activeDraft.projectId);
+      const raw = window.localStorage.getItem("bringmyweb:production-payment-pending:" + activeDraft.projectId);
       if (!raw) return;
       const pending = JSON.parse(raw);
       if (pending?.projectId === activeDraft.projectId && pending?.draftId === activeDraft.draftId && ["verification", "fulfillment", "publish"].includes(pending.phase)) {
@@ -1246,10 +1246,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       const requestStorageKey = "bringmyweb:publishing-order:" + activeDraft.projectId + ":" + plan.id;
       let clientRequestId = "";
       try {
-        clientRequestId = window.sessionStorage.getItem(requestStorageKey) || "";
+        clientRequestId = window.localStorage.getItem(requestStorageKey) || "";
         if (!clientRequestId) {
           clientRequestId = crypto.randomUUID();
-          window.sessionStorage.setItem(requestStorageKey, clientRequestId);
+          window.localStorage.setItem(requestStorageKey, clientRequestId);
         }
       } catch {
         clientRequestId = crypto.randomUUID();
@@ -1305,6 +1305,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (!order || order.mode !== "test" || typeof order.keyId !== "string" || !order.keyId.startsWith("rzp_test_") || !order.orderId || !order.orderRecordId || !Number.isSafeInteger(order.amount) || order.amount !== plan.amountPaise || order.currency !== "INR") {
         throw new Error("The server returned an invalid or non-Test-Mode checkout order. Checkout was stopped for safety.");
       }
+      if (productionCheckout) {
+        const recoveryMarker = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, orderRecordId: order.orderRecordId, planId: plan.id, phase: "created" };
+        try { window.localStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(recoveryMarker)); } catch { /* recovery remains best-effort if storage is unavailable */ }
+      }
       const Razorpay = await loadRazorpayCheckout();
       const checkout = new Razorpay({
         key: order.keyId,
@@ -1322,9 +1326,15 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             // entitlement untouched and return control to the plan screen.
             setCheckoutBusy(false);
             setError("");
-            setNotice("Checkout closed. No new plan was activated. Your existing website access is unchanged.");
+            if (productionCheckout) {
+              const pendingOrder = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, orderRecordId: order.orderRecordId, planId: plan.id, phase: "created" };
+              setProductionPublicationPending(pendingOrder);
+              try { window.localStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(pendingOrder)); } catch { /* best-effort recovery marker */ }
+              setNotice("Checkout closed. No payment was confirmed. Your existing order is saved; check its status or resume the same order. Do not create another payment.");
+            } else {
+              setNotice("Checkout closed. No new plan was activated. Your existing website access is unchanged.");
+            }
             setScreen("publish-plans");
-            // Refresh the owner's existing order so it can be resumed immediately.
             if (!productionCheckout) void loadTestPaymentTransactions();
           },
         },
@@ -1341,17 +1351,17 @@ function SiteStudioWorkspace({ user, onSignOut }) {
 
             if (productionCheckout) {
               if (!verificationError && verification?.payment === "captured_publication_pending" && verification?.evidenceRecorded === true) {
-                const pendingPayment = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, orderRecordId: order.orderRecordId, paymentId: payment?.razorpay_payment_id, signature: payment?.razorpay_signature, planId: plan.id, phase: "fulfillment" };
+                const pendingPayment = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, orderRecordId: order.orderRecordId, planId: plan.id, phase: "fulfillment" };
                 setProductionPublicationPending(pendingPayment);
-                try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(pendingPayment)); } catch { /* best-effort recovery marker */ }
+                try { window.localStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(pendingPayment)); } catch { /* best-effort recovery marker */ }
                 setNotice("Payment capture is confirmed and safely recorded. Server fulfillment is pending. Do not pay again; use Check payment status to retry verification.");
                 setScreen("publish-plans");
                 return;
               }
               if (verificationError || verification?.ok !== true) {
-                const pendingPayment = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, orderRecordId: order.orderRecordId, paymentId: payment?.razorpay_payment_id, signature: payment?.razorpay_signature, planId: plan.id, phase: "verification" };
+                const pendingPayment = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, orderRecordId: order.orderRecordId, planId: plan.id, phase: "verification" };
                 setProductionPublicationPending(pendingPayment);
-                try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(pendingPayment)); } catch { /* best-effort recovery marker */ }
+                try { window.localStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(pendingPayment)); } catch { /* best-effort recovery marker */ }
                 setNotice("Payment is not yet confirmed. Do not pay again; use Check payment status to safely re-verify the existing payment.");
                 setScreen("publish-plans");
                 return;
@@ -1362,15 +1372,15 @@ function SiteStudioWorkspace({ user, onSignOut }) {
               });
               const publication = Array.isArray(publicationRows) ? publicationRows[0] : publicationRows;
               if (publicationError || !publication?.project_id || publication.project_id !== activeDraft.projectId || typeof publication.slug !== "string") {
-                const pendingPublication = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, orderRecordId: order.orderRecordId, paymentId: payment?.razorpay_payment_id, signature: payment?.razorpay_signature, planId: plan.id, phase: "publish" };
+                const pendingPublication = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, orderRecordId: order.orderRecordId, planId: plan.id, phase: "publish" };
                 setProductionPublicationPending(pendingPublication);
-                try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(pendingPublication)); } catch { /* best-effort recovery marker */ }
+                try { window.localStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(pendingPublication)); } catch { /* best-effort recovery marker */ }
                 setNotice("Payment was verified, but publishing is still pending. Your payment evidence is preserved. Do not pay again; use Retry publishing below.");
                 setScreen("publish-plans");
                 return;
               }
               setProductionPublicationPending(null);
-              try { window.sessionStorage.removeItem("bringmyweb:production-payment-pending:" + activeDraft.projectId); } catch { /* best-effort pending marker cleanup */ }
+              try { window.localStorage.removeItem("bringmyweb:production-payment-pending:" + activeDraft.projectId); } catch { /* best-effort pending marker cleanup */ }
               try { window.sessionStorage.removeItem(requestStorageKey); } catch { /* best-effort request cleanup */ }
               await loadSites();
               setPublishedUrl(window.location.origin + "/site/" + publication.slug);
@@ -1420,9 +1430,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             setScreen("sites");
           } catch (reason) {
             if (productionCheckout) {
-              const pendingPayment = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, orderRecordId: order.orderRecordId, paymentId: payment?.razorpay_payment_id, signature: payment?.razorpay_signature, planId: plan.id, phase: "verification" };
+              const pendingPayment = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, orderRecordId: order.orderRecordId, planId: plan.id, phase: "verification" };
               setProductionPublicationPending(pendingPayment);
-              try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(pendingPayment)); } catch { /* best-effort recovery marker */ }
+              try { window.localStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(pendingPayment)); } catch { /* best-effort recovery marker */ }
               setNotice("Payment status needs confirmation. Your existing order is preserved. Do not pay again; use Check payment status to re-verify.");
               setError(reason?.message || "Payment verification is temporarily unavailable.");
               setScreen("publish-plans");
@@ -1467,18 +1477,24 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     setBusy(true);
     setError("");
     try {
-      if (pending && ["verification", "fulfillment"].includes(pending.phase)) {
+      if (pending && ["created", "verification", "fulfillment"].includes(pending.phase)) {
         if (!pending.orderRecordId) {
           throw new Error("The saved order reference is missing. Do not pay again; support must locate the existing order.");
         }
         const { data: recovery, error: recoveryError } = await supabase.functions.invoke("reconcile-my-site-publishing-order", {
           body: { orderRecordId: pending.orderRecordId },
         });
+        if (!recoveryError && recovery?.payment === "awaiting_payment") {
+          setProductionPublicationPending(null);
+          try { window.localStorage.removeItem("bringmyweb:production-payment-pending:" + activeDraft.projectId); } catch { /* best-effort pending marker cleanup */ }
+          setNotice("This same order is still unpaid. Choose its plan again to resume the existing Razorpay order; no second order will be created.");
+          return;
+        }
         if (recoveryError || recovery?.payment !== "verified") {
           const nextPhase = recovery?.payment === "captured_publication_pending" ? "fulfillment" : "verification";
           const nextPending = { ...pending, phase: nextPhase };
           setProductionPublicationPending(nextPending);
-          try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(nextPending)); } catch { /* best-effort recovery marker */ }
+          try { window.localStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(nextPending)); } catch { /* best-effort recovery marker */ }
           const message = recovery?.payment === "manual_review"
             ? "Your existing payment needs a secure review. Do not pay again; support will review the same order."
             : recovery?.payment === "awaiting_payment"
@@ -1498,11 +1514,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (publishError || !row?.project_id || row.project_id !== activeDraft.projectId || typeof row.slug !== "string") {
         const nextPending = { ...(pending || { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision }), phase: "publish" };
         setProductionPublicationPending(nextPending);
-        try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(nextPending)); } catch { /* best-effort recovery marker */ }
+        try { window.localStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(nextPending)); } catch { /* best-effort recovery marker */ }
         throw publishError || new Error("The server has not confirmed publishing yet. Your payment evidence remains preserved; do not pay again.");
       }
       setProductionPublicationPending(null);
-      try { window.sessionStorage.removeItem("bringmyweb:production-payment-pending:" + activeDraft.projectId); } catch { /* best-effort pending marker cleanup */ }
+      try { window.localStorage.removeItem("bringmyweb:production-payment-pending:" + activeDraft.projectId); } catch { /* best-effort pending marker cleanup */ }
       await loadSites();
       setPublishedUrl(window.location.origin + "/site/" + row.slug);
       setActiveDraft({ ...activeDraft, siteStatus: "published" });
