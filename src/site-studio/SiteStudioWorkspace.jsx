@@ -700,7 +700,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       const raw = window.sessionStorage.getItem("bringmyweb:production-payment-pending:" + activeDraft.projectId);
       if (!raw) return;
       const pending = JSON.parse(raw);
-      if (pending?.projectId === activeDraft.projectId && pending?.draftId === activeDraft.draftId && ["fulfillment", "publish"].includes(pending.phase)) {
+      if (pending?.projectId === activeDraft.projectId && pending?.draftId === activeDraft.draftId && ["verification", "fulfillment", "publish"].includes(pending.phase)) {
         setProductionPublicationPending(pending);
       }
     } catch { /* corrupted session recovery metadata is ignored safely */ }
@@ -1341,15 +1341,18 @@ function SiteStudioWorkspace({ user, onSignOut }) {
 
             if (productionCheckout) {
               if (!verificationError && verification?.payment === "captured_publication_pending" && verification?.evidenceRecorded === true) {
-                const pendingPayment = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, phase: "fulfillment" };
+                const pendingPayment = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, orderRecordId: order.orderRecordId, paymentId: payment?.razorpay_payment_id, signature: payment?.razorpay_signature, planId: plan.id, phase: "fulfillment" };
                 setProductionPublicationPending(pendingPayment);
                 try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(pendingPayment)); } catch { /* best-effort recovery marker */ }
-                setNotice("Payment capture is confirmed and safely recorded. Server fulfillment is pending. Do not pay again; wait for secure reconciliation.");
+                setNotice("Payment capture is confirmed and safely recorded. Server fulfillment is pending. Do not pay again; use Check payment status to retry verification.");
                 setScreen("publish-plans");
                 return;
               }
               if (verificationError || verification?.ok !== true) {
-                setNotice("Payment is not yet confirmed. Do not pay again; your existing order must be checked before another attempt.");
+                const pendingPayment = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, orderRecordId: order.orderRecordId, paymentId: payment?.razorpay_payment_id, signature: payment?.razorpay_signature, planId: plan.id, phase: "verification" };
+                setProductionPublicationPending(pendingPayment);
+                try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(pendingPayment)); } catch { /* best-effort recovery marker */ }
+                setNotice("Payment is not yet confirmed. Do not pay again; use Check payment status to safely re-verify the existing payment.");
                 setScreen("publish-plans");
                 return;
               }
@@ -1359,7 +1362,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
               });
               const publication = Array.isArray(publicationRows) ? publicationRows[0] : publicationRows;
               if (publicationError || !publication?.project_id || publication.project_id !== activeDraft.projectId || typeof publication.slug !== "string") {
-                const pendingPublication = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, phase: "publish" };
+                const pendingPublication = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, orderRecordId: order.orderRecordId, paymentId: payment?.razorpay_payment_id, signature: payment?.razorpay_signature, planId: plan.id, phase: "publish" };
                 setProductionPublicationPending(pendingPublication);
                 try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(pendingPublication)); } catch { /* best-effort recovery marker */ }
                 setNotice("Payment was verified, but publishing is still pending. Your payment evidence is preserved. Do not pay again; use Retry publishing below.");
@@ -1449,17 +1452,43 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const retryProductionPublication = async () => {
     if (!IS_PRODUCTION_DEPLOYMENT || !activeDraft?.projectId || !activeDraft?.draftId || busy) return;
     const pendingMatches = productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId;
+    const pending = pendingMatches ? productionPublicationPending : null;
     const hasPaidAccess = billingByProject.get(activeDraft.projectId)?.billing_status === "active";
-    if (!pendingMatches && !hasPaidAccess) return;
+    if (!pending && !hasPaidAccess) return;
     setBusy(true);
     setError("");
     try {
+      if (pending && ["verification", "fulfillment"].includes(pending.phase)) {
+        if (!pending.orderRecordId || !pending.paymentId || !pending.signature) {
+          throw new Error("The saved payment verification details are incomplete. Do not pay again; support must reconcile the existing order.");
+        }
+        const { data: verification, error: verificationError } = await supabase.functions.invoke("verify-site-publishing-payment", {
+          body: { orderRecordId: pending.orderRecordId, paymentId: pending.paymentId, signature: pending.signature },
+        });
+        if (!verificationError && verification?.payment === "captured_publication_pending" && verification?.evidenceRecorded === true) {
+          const nextPending = { ...pending, phase: "fulfillment" };
+          setProductionPublicationPending(nextPending);
+          try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(nextPending)); } catch { /* best-effort recovery marker */ }
+          setNotice("Payment capture is safely recorded. Server fulfillment is still pending. Do not pay again; check again later.");
+          return;
+        }
+        if (verificationError || verification?.ok !== true) {
+          const nextPending = { ...pending, phase: "verification" };
+          setProductionPublicationPending(nextPending);
+          try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(nextPending)); } catch { /* best-effort recovery marker */ }
+          setNotice("Razorpay has not confirmed final payment yet. Your existing order is preserved. Do not pay again; check again later.");
+          return;
+        }
+      }
       const { data, error: publishError } = await supabase.rpc("publish_site_version", {
-        p_site_draft_id: activeDraft.draftId,
-        p_expected_revision: activeDraft.revision,
+        p_site_draft_id: pending?.draftId || activeDraft.draftId,
+        p_expected_revision: pending?.revision ?? activeDraft.revision,
       });
       const row = Array.isArray(data) ? data[0] : data;
       if (publishError || !row?.project_id || row.project_id !== activeDraft.projectId || typeof row.slug !== "string") {
+        const nextPending = { ...(pending || { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision }), phase: "publish" };
+        setProductionPublicationPending(nextPending);
+        try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(nextPending)); } catch { /* best-effort recovery marker */ }
         throw publishError || new Error("The server has not confirmed publishing yet. Your payment evidence remains preserved; do not pay again.");
       }
       setProductionPublicationPending(null);
@@ -1470,7 +1499,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       setNotice("Your paid publishing access is confirmed. The website is now public.");
       setScreen("sites");
     } catch (reason) {
-      setError(reason?.message || "Publishing is still pending. Your payment remains recorded; do not pay again.");
+      setError(reason?.message || "Payment verification or publishing is still pending. Your payment remains recorded; do not pay again.");
     } finally {
       setBusy(false);
     }
@@ -1586,7 +1615,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       </div>
       {error && <div className="studio-alert" role="alert">{error}</div>}
       {billingError && IS_PRODUCTION_DEPLOYMENT && <div className="studio-alert" role="alert">We could not verify existing Production billing access. Checkout is disabled until this check succeeds.</div>}
-      {IS_PRODUCTION_DEPLOYMENT && activeDraft && productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && productionPublicationPending.phase === "fulfillment" && <div className="studio-billing-notice" role="status"><strong>Payment captured · Server confirmation pending</strong><span>Your payment evidence is safely recorded. Do not make another payment. The secure server-side fulfillment step must finish before publishing can be retried.</span></div>}
+      {IS_PRODUCTION_DEPLOYMENT && activeDraft && productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && ["verification", "fulfillment"].includes(productionPublicationPending.phase) && <div className="studio-billing-notice" role="status"><strong>Payment status · Confirmation pending</strong><span>Your existing payment is being checked with Razorpay and the secure server. Do not make another payment.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy}>{busy ? "Checking payment…" : "Check payment status"}</button></div>}
       {IS_PRODUCTION_DEPLOYMENT && activeDraft && ((productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && productionPublicationPending.phase === "publish") || billingByProject.get(activeDraft.projectId)?.billing_status === "active") && <div className="studio-billing-notice" role="status"><strong>Paid publishing access · Continue publishing</strong><span>Your payment entitlement is active. Do not make another payment while publishing is being completed.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy || billingLoading}>{busy ? "Retrying publish…" : billingLoading ? "Checking paid access…" : "Retry publishing"}</button></div>}
       {testPaymentError && <div className="studio-alert" role="alert">{testPaymentError}<button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()} disabled={testPaymentLoading}>{testPaymentLoading ? "Checking…" : "Retry order check"}</button></div>}
       {blockedPlanOrder && <div className="studio-billing-notice" role="status">
