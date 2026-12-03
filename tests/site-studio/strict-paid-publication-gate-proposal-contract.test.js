@@ -20,7 +20,7 @@ function routine(source, signature, nextSignature) {
   const start = source.indexOf(signature);
   assert.ok(start >= 0, `missing SQL routine: ${signature}`);
   const functionEnd = source.indexOf("$function$;", start);
-  const dollarEnd = source.indexOf("$;", start);
+  const dollarEnd = source.indexOf(String.fromCharCode(36, 36) + ";", start);
   const end = nextSignature
     ? source.indexOf(nextSignature, start)
     : [functionEnd, dollarEnd].filter((position) => position > start).sort((a, b) => a - b)[0] ?? -1;
