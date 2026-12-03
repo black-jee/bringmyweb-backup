@@ -480,3 +480,8 @@ The definite-rejection helper now transitions only `requesting → failed`. A `p
 ## Customer retry after a confirmed provider rejection (2026-12-03)
 
 The create-order Edge Function now returns the exact `payment_order_not_retryable` terminal code after its failure RPC confirms the `requesting → failed` transition. The workspace already handles that code by retiring the failed local idempotency key and explaining that a fresh explicit attempt is safe. This avoids an unnecessary second click caused by the previous response-code mismatch. Source-contract coverage updated; not runtime-tested.
+
+
+## Completed publish recovery clears stale checkout intent (2026-12-03)
+
+When a customer retries publication after payment entitlement has already been granted, the workspace now clears both the pending recovery marker and the plan-specific client idempotency key after the publish RPC confirms success. This prevents a completed paid order reference from lingering into a later checkout attempt. Source-contract coverage added; not runtime-tested.
