@@ -296,7 +296,7 @@ test("account deletion retains Site Studio payment history while gating unresolv
 
   // The old RESTRICT-FK removal proposal is superseded: it retained raw
   // customer UUIDs after deletion. Use the one-way SET NULL proposal instead.
-  assert.match(orderHistoryRetentionMigration, /PROPOSAL ONLY/i);
+  assert.match(orderHistoryRetentionMigration, /SUPERSEDED[\s\S]*do not apply/i);
   assert.match(orderAnonymizationProposal, /alter column project_id drop not null/i);
   assert.match(orderAnonymizationProposal, /alter column owner_user_id drop not null/i);
   assert.match(orderAnonymizationProposal, /foreign key \(project_id\) references public\.site_projects\(id\) on delete set null/i);
