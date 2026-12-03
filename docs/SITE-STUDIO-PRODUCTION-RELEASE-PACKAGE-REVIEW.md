@@ -1,0 +1,144 @@
+# Site Studio Production release package review
+
+**Status:** source-only readiness inventory; not an executable migration bundle.  
+**Reviewed branch:** `feat/public-template-gallery` at `0710bc3f3a83904f11c8436cb1049c63780280c1`.  
+**Production project:** `bringmyweb-production` (`gttcbcmwibafbvkebhhh`).  
+**Testing project:** Testing001 (`vctyqqzedytovfsayqae`).  
+**Scope:** documentation and source inspection only. No hosted database, Storage, Auth, Edge Function, secret, release flag, or deployment was changed.
+
+## Executive decision
+
+**Do not install or activate the publishing package yet.** The repository has working source for parts of the payment flow, but the account-wide trial claim, first-publication integration, publish-RPC entitlement guard, public entitlement enforcement, and private asset delivery are still stored as proposals under `supabase/validation/`. The public asset proxy is hard-disabled, and public asset delivery still lacks a distributed abuse-control design.
+
+The timestamped payment migrations listed below are repository source. Their presence in Git is not evidence that they are installed in Production. Confirm each migration against the Production migration ledger and actual schema before proposing any installation.
+
+## 1. Repository components: keep these categories separate
+
+### A. Timestamped migration source — inspect and reconcile against Production
+
+Billing foundation and lifecycle:
+- `20261124091448_site_studio_billing_trial_foundation.sql`
+- `20261124091631_site_studio_billing_owner_list_rpc.sql`
+- `20261124092716_site_billing_razorpay_webhook_ledger.sql`
+- `20261124093931_expire_site_billing_grace_periods.sql`
+- `20261124094756_schedule_site_billing_grace_expiry.sql`
+- `20261124102548_site_billing_agreement_audit_foundation.sql`
+- `20261124102615_site_billing_agreement_immutable.sql`
+- `20261124121500_preserve_expired_billing_grace_state.sql`
+- `20261126104738_site_studio_entitlement_lifecycle.sql`
+- `20261126105145_site_studio_entitlement_expiry_idempotency.sql`
+- `20261126110925_harden_entitlement_admin_access.sql`
+
+Test-payment and publication source:
+- `20261128115000_site_test_payment_paid_order_reconciliation.sql`
+- `20261128123000_site_test_payment_lane_multi_owner.sql`
+- `20261128160000_site_test_payment_order_retry_reuse.sql`
+- `20261128170000_site_test_payment_verified_publication.sql`
+- `20261128180000_repair_verified_paid_test_order_publication.sql`
+- `20261128201500_site_test_payment_active_account_guard.sql`
+
+These must not be blindly replayed. Build a per-file matrix of Production ledger presence, exact source-body match, referenced objects/functions, grants, and actual schema effects. In particular, preserve the existing expiry worker contract from `20261126105145_site_studio_entitlement_expiry_idempotency.sql`; a proposal must not replace its function with an incompatible return type or break its scheduled caller.
+
+### B. Proposal-only SQL — not approved for installation
+
+- `supabase/validation/site_studio_account_trial_claim_proposal.sql`
+  - Private, owner-keyed unique claim; one immutable 24-hour claim bound to one project.
+  - Depends on the existing active-account write guard and billing foundation.
+  - Includes the owner-scoped read-only entitlement status routine.
+- `supabase/validation/site_studio_selected_site_trial_publication_integration_proposal.sql`
+  - Connects first publication to the immutable account claim and billing row.
+  - Handles initial publication and false-to-true transitions; must not reset a trial on later updates.
+- `supabase/validation/site_studio_publish_rpc_entitlement_guard_proposal.sql`
+  - Guards republish/resume in the private publish implementation.
+  - Must be reconciled with the exact deployed function signature/body before any replacement.
+- `supabase/validation/site_studio_public_entitlement_enforcement_proposal.sql`
+  - Adds a disabled-by-default public entitlement predicate and public read/submission guards.
+  - Preserves legacy-review access pending an explicit reconciliation/grandfathering decision.
+  - Must not be activated before every public route and asset path is covered.
+- `supabase/validation/site_studio_private_asset_delivery_proposal.sql`
+  - Proposal for private object storage and secure asset delivery.
+  - Must be reconciled with the live bucket name and all current frontend URL paths before use.
+
+Proposal tests under `supabase/tests/site_studio/` and `tests/site-studio/` are source evidence only until executed against a disposable PostgreSQL/Supabase environment. No test result is implied by this document.
+
+## 2. Required release sequence
+
+### Gate 0 — Production snapshot and identity
+1. Take and retain a fresh Production pre-installation snapshot.
+2. Read the Production migration ledger and inspect actual schema, functions, triggers, grants, RLS policies, Auth configuration, Storage buckets/objects, Edge Function inventory, and scheduled jobs.
+3. Confirm the Production project reference is `gttcbcmwibafbvkebhhh`; never substitute Testing001.
+4. Record existing owner, billing, publication, and payment rows without changing them.
+5. Produce a per-migration comparison: exact match, applied-but-source-missing, repo-only, or same-version/different-body. Stop on unexplained drift.
+
+### Gate 1 — Reconciliation policy
+1. Identify existing billing/publication rows that do not fit the new one-trial-per-account policy.
+2. Decide explicitly which legacy customers/sites are grandfathered and how malformed or duplicate trial rows are handled.
+3. Do not mass-grant trials, delete payment history, reset accounts, or automatically unpublish legacy sites.
+4. Confirm account deletion and active-account write guards remain compatible with all new functions.
+
+### Gate 2 — Database package review on disposable PostgreSQL
+1. Build an ordered, dependency-complete migration candidate from the timestamped source and the proposal SQL.
+2. Reconcile the trial claim, publication trigger, publish RPC, public entitlement predicate, and expiry worker as one coherent contract.
+3. Verify exact function signatures, trigger timing, lock order, idempotency, RLS, grants/revokes, and transaction boundaries.
+4. Run SQL tests and real multi-session concurrency tests on a disposable database only.
+5. Verify trial claim races for two different projects under one owner: exactly one project wins; retries for that project do not extend the 24-hour window.
+6. Verify a second site, expired trial, paused site, and unpaid resume are denied while a separately paid site remains isolated.
+
+### Gate 3 — Public delivery and asset security
+1. Keep public entitlement enforcement disabled until all public page, version, form, enquiry, review, and asset routes consult the same entitlement decision.
+2. Resolve the current bucket-name mismatch: the editor currently references `site-studio-assets`, while one architecture contract describes `site-assets`.
+3. Keep draft assets private; public delivery must expose only assets referenced by the currently published version.
+4. Validate authenticated owner preview URL signing/refresh and public proxy delivery together.
+5. Design and verify a shared/distributed rate limiter, trusted client-IP source, per-IP and per-project quotas, global egress ceiling, monitoring, alerting, and safe failure behavior. Do not use process-local counters or trust arbitrary forwarding headers.
+6. Keep the current `site-public-asset` release gate closed until these checks pass.
+
+### Gate 4 — Test payment lane
+1. Confirm Razorpay remains in Test Mode and that order creation, provider capture verification, webhook signature verification, replay/idempotency, reconciliation, and atomic publication all use the same order ledger.
+2. Confirm the required secrets and release flags by name and expected owner; do not print or copy secret values into Git or this document.
+3. Test duplicate webhook delivery, delayed webhook, client return before webhook, captured-but-unreconciled order, failed/cancelled payment, and retry after reconciliation.
+4. Ensure no entitlement is granted on order creation alone. Only a server-verified captured payment for the selected project may create the paid entitlement.
+5. Keep real payment collection and Production checkout disabled until the authorized merchant representative, legal/business details, and explicit release approvals are confirmed.
+
+### Gate 5 — Auth, Storage, Edge Functions, application
+1. Configure Production Auth redirects and email delivery only after the Production origin is finalized.
+2. Configure private Storage policies and asset delivery as a single coordinated release; do not change bucket visibility independently.
+3. Deploy only the reviewed Edge Functions, with required secrets present and least-privilege access.
+4. Connect the app to the new Production project only after the schema and function contract are installed and independently verified.
+5. Run browser end-to-end tests for public visitor, new signup/email confirmation, existing login, owner isolation, create/edit/save, upload/preview, trial publication/expiry, paid publication, republish, and account deletion.
+6. Enable customer-facing Production access only after the release gates pass.
+
+## 3. Current known blockers
+
+- Trial claim and first-publication integration are proposal-only.
+- The publish RPC entitlement guard is proposal-only.
+- Public entitlement/expiry enforcement is proposal-only and depends on legacy-row reconciliation.
+- Private asset delivery is proposal-only; the public proxy remains hard-disabled.
+- The storage bucket naming contract is inconsistent across source/docs.
+- The public asset proxy lacks a distributed rate limiter, quotas, egress ceiling, and alerting pipeline.
+- Payment Edge Functions and timestamped migrations require Production ledger/schema reconciliation; source presence is not deployment proof.
+- Existing Test Mode webhook history previously showed delivery failures; the webhook secret/configuration and end-to-end reconciliation must be independently verified before enabling checkout.
+- A successful code review or source-contract test does not establish successful live publication.
+
+## 4. Explicit non-actions
+
+This review did not:
+- execute SQL or migrations on Production or Testing001;
+- alter Auth users, email/SMTP settings, Storage buckets or objects;
+- deploy or invoke Edge Functions;
+- set secrets, environment variables, feature flags, cron jobs, or webhook settings;
+- run CI, Actions, builds, browser tests, or payment tests;
+- enable public publishing, trial activation, or checkout;
+- merge or deploy the application.
+
+## 5. Approval checkpoint
+
+Before any hosted change, present a separate approval packet containing:
+1. the exact ordered SQL files and full contents;
+2. the Production pre-installation snapshot identifier;
+3. the migration-ledger/schema-diff report;
+4. the legacy billing/publication reconciliation plan;
+5. the exact functions, triggers, policies, grants, buckets, and scheduled jobs affected;
+6. rollback/restore steps and the independent verification queries;
+7. a clear list of actions that remain disabled after installation.
+
+**No SQL in this document is approved for execution.** Production installation, secret changes, Edge Function deployment, release-flag activation, and customer-facing launch each require their own explicit approval.
