@@ -304,3 +304,29 @@ The source review supports the following intended transaction boundary, but the 
 9. Perform disposable replay, role/ACL inspection, concurrency/deadlock tests and rollback tests before a separately approved Production snapshot and installation.
 
 This matrix is a design target, not SQL and not a claim that the current source meets it.
+
+### M. Publish RPC and frontend caller contract (source review; no runtime verification)
+
+**Owner publish RPC proposal**
+- `site_studio_publish_rpc_entitlement_guard_proposal.sql` replaces `private.publish_site_version_internal(uuid, bigint)`. It requires `auth.uid()`, an active account, an owner-bound draft, matching parent project ownership, and the expected draft revision.
+- It locks the draft and existing billing row, checks current trial/paid/grace or explicitly grandfathered `legacy_review` state, creates a new immutable site version, UPSERTs the publication row, and marks the project published.
+- A project with no billing row is allowed to proceed only if it has no publication row; the AFTER INSERT publication trigger is expected to create the first trial claim. An existing unpublished publication row cannot silently receive a new trial.
+- The proposal does not itself add a payment-ledger join. Its paid entitlement predicate checks billing timestamps and non-null Razorpay references, so it must consume the same ledger-backed paid-entitlement validator as the publication trigger rather than duplicate weaker checks.
+- Locking gap to resolve: this function locks draft and billing rows but does not visibly lock the parent project row or establish a shared owner/project serialization point with the payment finalizer. The payment finalizer locks payment order, then project, then draft. A single documented lock order is required across both paths; do not assume current locking avoids deadlocks or double-entitlement races.
+- The proposal file replaces the private implementation only. The final package must separately verify the existing public wrapper's signature, execution grants, caller identity propagation, and whether any other callers can reach the private function. Do not infer the wrapper contract from this proposal alone.
+
+**Observed frontend caller behavior**
+- The owner Publish Plans screen calls `get_my_site_publishing_entitlement({p_project_id})` for display. It treats RPC failure or an unknown status as unavailable; this is a fail-closed UI hint, not authorization.
+- The visible payment checkout path invokes `create-site-test-payment-order`, opens Razorpay only when the response is explicitly Test Mode with an INR amount matching the selected plan, and then invokes `verify-site-test-payment`. The UI reports publication success only when the server returns `ok === true` and `published === true`; otherwise it tells the user not to retry while reconciliation is pending.
+- This checkout path does not call the owner publish RPC. Paid publication is performed by the server-side finalizer after independent payment verification. Keep this separation: never let a browser-supplied payment ID or a successful client callback invoke an owner publish path as proof of payment.
+- The owner-facing unpublish action calls `unpublish_site({p_project_id})` and requires a literal `true` response. Its server implementation, grant list, project-owner lock and expiry interaction still need source-level confirmation in the final package.
+- Creating a template calls `create_site_draft`; it does not publish. The selected-template/signup continuation must therefore remain a private draft workflow until the owner explicitly publishes through the protected path.
+
+**UI/backend contract gaps to close**
+1. Make the status RPC and publish RPC use one canonical entitlement predicate, while keeping the status RPC read-only and owner-scoped.
+2. Return stable, safe error codes for expired, legacy-review, reconciliation-required, inactive-account, revision-conflict and unavailable states; ensure UI never interprets a transport failure as eligible.
+3. Ensure publish is idempotent for an already-current publication, but a true-to-true version change cannot silently create a new trial or bypass expiry.
+4. Ensure unpublish and scheduled expiry serialize with payment finalization and do not delete drafts, versions, assets or submissions.
+5. Audit every direct table/RPC caller, including admin tooling and Edge Functions; UI checks are never the security boundary.
+
+These are source-derived contracts and open verification items. No tests, database calls, migrations, or runtime behavior were exercised.
