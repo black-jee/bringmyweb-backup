@@ -406,3 +406,8 @@ PR #9 changes both modules to prefer the explicit Vite environment setting and f
 
 
 Follow-up: the same Render environment mismatch also existed in `SiteStudioPublicApp.jsx`, the separate entry used by `/site/:slug` published websites. PR #9 now reads the explicit Vite deployment environment there as well, and the public-entry contract test checks all three customer-facing app surfaces: authentication gate, workspace, and published-site renderer. Without this third change, the dashboard could open while published customer websites remained fail-closed on Render.
+
+
+## Customer signup role provisioning (read-only Production check, 2026-12-03)
+
+A read-only Production catalog inspection confirmed the `auth.users` insert trigger `on_auth_user_created_provision_site_studio_profile` calls `private.provision_site_studio_profile()`. The function treats user metadata only as display text and inserts `platform_role = 'member'`; it does not grant the platform-owner role based on signup metadata. This matches the customer-first requirement: ordinary new customers should enter their own member-scoped Site Studio workspace and should not depend on the deferred Bhavishya dashboard or owner bootstrap. No user records were queried or changed.
