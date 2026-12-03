@@ -1,3 +1,9 @@
+-- HISTORICAL TESTING001 MIGRATION — DO NOT INSTALL UNCHANGED IN PRODUCTION.
+-- Its expiry worker uses the pre-shared-lock implementation and its scheduling
+-- block assumes pg_cron already exists. Production uses the reviewed corrected
+-- worker proposal 20261204160000_serialized_expiry_and_unpublish_writer_protocol.sql
+-- followed by the separate schedule proposal 20261204190000_schedule_site_publication_expiry.sql.
+
 -- Site Studio entitlement lifecycle: private in-app reminders and timed auto-pause.
 -- Applied only to the isolated Testing001 project during preview validation.
 -- Does not reset trial timestamps, assign trials, or modify legacy_review rows.
