@@ -320,3 +320,25 @@ Required disposable PostgreSQL concurrency matrix:
 
 These are acceptance tests, not claims of completed execution. The SQL remains a
 proposal until exact-baseline replay and the two-session PostgreSQL matrix pass.
+
+### Read-only Production isolation configuration check — 2026-12-04
+
+A read-only catalog query against Production project `gttcbcmwibafbvkebhhh`
+returned:
+
+- The inspected database session reports `transaction_isolation = read committed`
+  and `default_transaction_isolation = read committed`.
+- `authenticator` has no explicit transaction-isolation override in
+  `pg_db_role_setting`; its role settings contain only preload libraries,
+  statement timeout, and lock timeout.
+- `anon` and `authenticated` likewise have no explicit transaction-isolation
+  override; their role settings contain only statement timeouts.
+- `service_role` has no role-specific settings in the inspected catalog.
+
+This confirms the database default and the absence of a role-level isolation
+override for the API login/roles. It does **not** prove the isolation level of
+an actual PostgREST request if the API layer or a caller changes it per
+transaction. Keep the proposal's fail-closed guard and verify the deployed
+PostgREST request context with an isolated diagnostic RPC/API integration test
+before installation. No Production schema, role setting, or API configuration
+was changed.
