@@ -21,23 +21,23 @@ test("public submission triggers take owner then project mutex before entitlemen
     const postLockGate = body.indexOf("site_project_has_public_entitlement_at");
     assert.ok(ownerLookup >= 0 && ownerLock > ownerLookup);
     assert.ok(projectLock > ownerLock && postLockGate > projectLock);
-    assert.match(body, /clock_timestamp\\(\\)/);
-    assert.match(body, /current_setting\\('transaction_isolation'\\) <> 'read committed'/i);
+    assert.match(body, /clock_timestamp\(\)/);
+    assert.match(body, /current_setting\('transaction_isolation'\) <> 'read committed'/i);
     assert.match(body, /site_submission_requires_read_committed/);
-    assert.match(body, /publication\\.owner_user_id = project\\.owner_user_id/);
-    assert.match(body, /project\\.owner_user_id = v_owner_user_id/);
-    assert.match(body, /project\\.owner_user_id = new\\.owner_user_id/);
+    assert.match(body, /publication\.owner_user_id = project\.owner_user_id/);
+    assert.match(body, /project\.owner_user_id = v_owner_user_id/);
+    assert.match(body, /project\.owner_user_id = new\.owner_user_id/);
     assert.match(body, /set search_path = ''/i);
   }
 });
 
 test("timestamp-aware predicate preserves the canonical published-site state policy", () => {
-  assert.match(proposal, /private\\.site_asset_release_settings/i);
-  assert.match(proposal, /settings\\.singleton is true/i);
-  assert.match(proposal, /if not coalesce\\(v_enabled, false\\) then return true/i);
-  assert.match(proposal, /project\\.status is distinct from 'published'/i);
-  assert.match(proposal, /publication\\.is_published is true/i);
-  assert.match(proposal, /version\\.owner_user_id = v_project_owner/i);
+  assert.match(proposal, /private\.site_asset_release_settings/i);
+  assert.match(proposal, /settings\.singleton is true/i);
+  assert.match(proposal, /if not coalesce\(v_enabled, false\) then return true/i);
+  assert.match(proposal, /project\.status is distinct from 'published'/i);
+  assert.match(proposal, /publication\.is_published is true/i);
+  assert.match(proposal, /version\.owner_user_id = v_project_owner/i);
   assert.match(proposal, /v_status = 'legacy_review' then return true/i);
 
   // The only positive entitlement branches are the source-backed trial,
@@ -54,16 +54,16 @@ test("timestamp-aware predicate preserves the canonical published-site state pol
   assert.match(proposal, /v_order_id is not null/i);
   assert.match(proposal, /v_payment_id is not null/i);
   assert.match(proposal, /v_last_payment_at is not null/i);
-  assert.match(proposal, /return false;\\s*end;\\s*\\$function\\$/i);
-  assert.match(proposal, /language sql\\s+volatile/i);
-  assert.match(proposal, /statement_timestamp\\(\\)/);
-  assert.match(proposal, /clock_timestamp\\(\\)/);
-  assert.match(proposal, /revoke all on function private\\.site_project_has_public_entitlement_at\\(uuid, timestamptz\\)[\\s\\S]*from public, anon, authenticated, service_role/i);
+  assert.match(proposal, /return false;\s*end;\s*\$function\$/i);
+  assert.match(proposal, /language sql\s+volatile/i);
+  assert.match(proposal, /statement_timestamp\(\)/);
+  assert.match(proposal, /clock_timestamp\(\)/);
+  assert.match(proposal, /revoke all on function private\.site_project_has_public_entitlement_at\(uuid, timestamptz\)[\s\S]*from public, anon, authenticated, service_role/i);
 });
 
 test("existing insert triggers are retained and release switches are not enabled", () => {
   assert.doesNotMatch(proposal, /drop trigger/i);
-  assert.doesNotMatch(proposal, /update private\\.site_asset_release_settings/i);
+  assert.doesNotMatch(proposal, /update private\.site_asset_release_settings/i);
   assert.match(proposal, /Existing triggers are intentionally retained/i);
   assert.match(proposal, /submission-release switches are untouched/i);
 });
