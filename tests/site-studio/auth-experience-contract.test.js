@@ -73,7 +73,7 @@ test("password reset UI waits for Supabase recovery session restoration", () => 
 
 test("authenticated workspace code preloads in parallel with access verification", () => {
   assert.match(app, /Start downloading the authenticated workspace while Supabase restores the[\s\S]*?session and verifies the account role/);
-  assert.match(app, /if \(!canOpenSiteStudio \|\| isPublicRoute \|\| isAuthRoute \|\| passwordRecovery\) return/);
+  assert.match(app, /if \(!canOpenSiteStudio \|\| isPublicRoute \|\| isPublicHomeRoute \|\| isAuthRoute \|\| passwordRecovery\) return/);
   assert.match(app, /void loadWorkspaceModule\(\)\.catch\(\(\) => \{\}\)/);
   assert.ok(app.indexOf("Start downloading the authenticated workspace") < app.indexOf("supabase.auth.getSession()"));
 });

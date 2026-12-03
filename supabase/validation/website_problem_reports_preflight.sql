@@ -43,9 +43,9 @@ with checks as (
     'Confirms exact columns used by the draft intake lookup'
   union all
   select
-    'owner AAL2 helper exists',
+    'legacy platform-owner helper exists',
     to_regprocedure('private.is_platform_owner_aal2()') is not null,
-    'Required owner authorization helper'
+    'Required owner-role authorization helper; the legacy function name does not require AAL2'
   union all
   select
     'active account helper exists',

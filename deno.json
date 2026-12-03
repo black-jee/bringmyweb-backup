@@ -1,0 +1,8 @@
+{
+  "minimumDependencyAge": {
+    "age": "PT24H",
+    "exclude": [
+      "npm:@babel/*"
+    ]
+  }
+}

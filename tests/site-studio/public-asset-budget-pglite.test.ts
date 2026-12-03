@@ -87,12 +87,12 @@ Deno.test("public asset budget proposal executes and enforces shared request and
       "a global byte denial must not partially increment either byte counter");
 
     assert.equal(
-      await reserveBytes(projectC, 3 * 1024 * 1024, 4 * 1024 * 1024, 4 * 1024 * 1024),
+      await reserveBytes(projectC, 5 * 1024 * 1024, 6 * 1024 * 1024, 6 * 1024 * 1024),
       true,
-      "the exact configured 3 MiB maximum must be reservable",
+      "the exact configured 5 MiB bucket maximum must be reservable",
     );
     await assert.rejects(
-      () => reserveBytes(projectA, 3 * 1024 * 1024 + 1, 10_000_000, 10_000_000),
+      () => reserveBytes(projectA, 5 * 1024 * 1024 + 1, 10_000_000, 10_000_000),
       /invalid_site_public_asset_byte_parameters/,
     );
     await assert.rejects(

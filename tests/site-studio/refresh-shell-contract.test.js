@@ -9,7 +9,7 @@ const workspacePath = new URL("../../src/site-studio/SiteStudioWorkspace.jsx", i
 test("My Sites and Template Gallery use the separate refresh shell", async () => {
   const workspace = await readFile(workspacePath, "utf8");
   assert.match(workspace, /import \{ StudioRefreshShell \} from "\.\/refresh\/StudioRefreshShell\.jsx"/);
-  assert.equal((workspace.match(/<StudioRefreshShell/g) || []).length, 8);
+  assert.equal((workspace.match(/<StudioRefreshShell/g) || []).length, 9);
   assert.match(workspace, /activeScreen="sites"/);
   assert.match(workspace, /activeScreen="templates"/);
   assert.match(workspace, /activeScreen="profile"/);

@@ -120,6 +120,8 @@ revoke all on private.platform_problem_report_rate_limits from public, anon, aut
 
 -- This private guard deliberately evaluates the caller's own JWT. Never invoke it through a
 -- service-role session and assume that auth.uid() represents the browser owner.
+-- The legacy helper name is retained for compatibility; the approved owner model is password-only,
+-- with authorization based on the trusted platform-owner role and active-account state.
 create or replace function private.require_platform_problem_report_owner()
 returns void
 language plpgsql

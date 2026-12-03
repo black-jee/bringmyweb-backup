@@ -1,5 +1,6 @@
 import { assertEquals } from "jsr:@std/assert@1.0.14";
 import { collectReferencedAssetIds } from "../_shared/site-public-assets.ts";
+import { budgetReservationStatus, MAX_SITE_PUBLIC_ASSET_BYTES, MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES } from "../_shared/site-public-asset-budget.ts";
 
 Deno.test("collects only valid asset IDs referenced by the current document", () => {
   const ids = collectReferencedAssetIds({
@@ -33,4 +34,17 @@ Deno.test("does not interpret ordinary URLs, non-asset strings or unrelated keys
     nested: [{ href: "ast_0123456789abcdef0123456789abcdef" }],
   });
   assertEquals([...ids], []);
+});
+
+Deno.test("asset budget reservations distinguish success, exhaustion, and RPC failure", () => {
+  assertEquals(budgetReservationStatus(true, null), "reserved");
+  assertEquals(budgetReservationStatus(false, null), "limited");
+  assertEquals(budgetReservationStatus(null, new Error("rpc unavailable")), "unavailable");
+  assertEquals(budgetReservationStatus(null, null), "unavailable");
+});
+
+Deno.test("asset byte reservation matches the private Storage bucket maximum", () => {
+  assertEquals(MAX_SITE_PUBLIC_ASSET_BYTES, 3 * 1024 * 1024);
+  assertEquals(MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES, 5 * 1024 * 1024);
+  assertEquals(MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES > MAX_SITE_PUBLIC_ASSET_BYTES, true);
 });

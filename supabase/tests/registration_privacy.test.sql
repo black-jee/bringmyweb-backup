@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(92);
+select plan(93);
 
 -- Entirely synthetic fixture data. This suite runs only against the local Supabase
 -- Production-ledger-aligned migrations are replayed before this suite in CI.
@@ -403,15 +403,27 @@ select throws_ok(
   '42501', 'platform owner accounts are protected',
   'Deletion preparation refuses to remove the platform owner'
 );
-select is(
-  public.complete_account_deletion_storage('10000000-0000-4000-8000-000000000002'::uuid),
-  true,
-  'Service-side Storage completion acknowledgement clears the deletion job'
+-- Auth identities are owned by Supabase Auth and must be deleted through
+-- the Auth Admin API, not by granting service_role direct access to auth.users.
+-- The real Auth Admin API + Storage deletion + recovery path is exercised by
+-- scripts/test-storage-api-security.mjs after this transactional pgTAP suite.
+set local role service_role;
+select set_config('request.jwt.claim.role', 'service_role', true);
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+select ok(
+  not has_table_privilege('service_role', 'auth.users', 'DELETE'),
+  'Service role cannot bypass the Auth Admin API with direct auth.users deletion'
 );
+select throws_ok(
+  $stmt$select public.complete_account_deletion_storage('10000000-0000-4000-8000-000000000002'::uuid)$stmt$,
+  '55000', 'Auth identity still exists; deletion barrier retained',
+  'Storage completion refuses to clear the deletion job while the Auth identity exists'
+);
+reset role;
 select is(
-  public.complete_account_deletion_storage('10000000-0000-4000-8000-000000000002'::uuid),
-  false,
-  'Repeating Storage completion confirms the temporary deletion job was already purged'
+  (select count(*)::integer from private.account_deletion_jobs where user_id = '10000000-0000-4000-8000-000000000002'::uuid),
+  1,
+  'The durable deletion job remains available until Auth deletion is confirmed'
 );
 
 -- Production-only plan, finance and storage-quota migrations are tracked locally.

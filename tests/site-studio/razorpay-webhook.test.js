@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { createHash, createHmac } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import {
+  canonicalRazorpayPaymentEvidence,
   parseRazorpayWebhookEnvelope,
+  razorpayPaymentEvidenceHash,
   sha256Hex,
   verifyRazorpayWebhookSignature,
 } from "../../supabase/functions/_shared/razorpay-webhook-core.js";
@@ -36,6 +38,45 @@ test("Razorpay HMAC verifies the exact raw bytes", async () => {
   assert.equal(await sha256Hex(bytes), createHash("sha256").update(bytes).digest("hex"));
   const changed = new TextEncoder().encode(JSON.stringify({ ...validPayload, event: "subscription.cancelled" }));
   assert.equal(await verifyRazorpayWebhookSignature(changed, sign(bytes, secret), secret), false);
+});
+
+
+test("captured payment evidence hash is canonical and ignores mutable provider metadata", async () => {
+  const payment = {
+    id: "pay_evidence_123",
+    order_id: "order_evidence_123",
+    amount: 70000,
+    currency: "INR",
+    status: "captured",
+    captured: true,
+    created_at: 1795900000,
+    fee: 1234,
+    tax: 222,
+    acquirer_data: { bank_transaction_id: "mutable" },
+  };
+  const canonical = {
+    id: payment.id,
+    order_id: payment.order_id,
+    amount: payment.amount,
+    currency: payment.currency,
+    status: payment.status,
+    captured: payment.captured,
+    created_at: payment.created_at,
+  };
+  assert.equal(canonicalRazorpayPaymentEvidence(payment), JSON.stringify(canonical));
+  assert.equal(
+    await razorpayPaymentEvidenceHash(payment),
+    createHash("sha256").update(JSON.stringify(canonical)).digest("hex"),
+  );
+  assert.equal(
+    await razorpayPaymentEvidenceHash({ ...payment, fee: 9999, acquirer_data: { bank_transaction_id: "changed" } }),
+    await razorpayPaymentEvidenceHash(payment),
+  );
+  assert.notEqual(
+    await razorpayPaymentEvidenceHash({ ...payment, amount: 71000 }),
+    await razorpayPaymentEvidenceHash(payment),
+  );
+  assert.throws(() => canonicalRazorpayPaymentEvidence({ ...payment, captured: false }), /invalid_captured_payment_evidence/);
 });
 
 test("Razorpay HMAC rejects missing secrets and malformed signatures", async () => {

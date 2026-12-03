@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { readBodyLimited } from "../_shared/request-body.ts";
-import { verifyRazorpayCheckoutSignature } from "../_shared/razorpay-webhook-core.js";
+import { razorpayPaymentEvidenceHash, verifyRazorpayCheckoutSignature } from "../_shared/razorpay-webhook-core.js";
 import { requestRazorpayApi } from "../_shared/razorpay-provider-core.js";
 import { getSitePublishingCorsHeaders, isAllowedSitePublishingOrigin } from "../_shared/site-publishing-cors.js";
 
@@ -149,24 +149,60 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
-  const { data, error } = await admin.rpc("complete_site_publishing_order", {
-    p_provider_order_id: context.provider_order_id,
-    p_provider_payment_id: paymentId,
-    p_amount_minor: context.amount_minor,
-    p_currency: context.currency,
-  });
-  if (error) {
-    console.error("razorpay_checkout_payment_finalize_failed", {
-      code: typeof error.code === "string" ? error.code.slice(0, 16) : "unknown",
+  const providerCreatedAt = providerPayment.created_at;
+  if (!Number.isSafeInteger(providerCreatedAt) || (providerCreatedAt as number) <= 0) {
+    return reply(origin, 503, { error: "payment_provider_evidence_incomplete" });
+  }
+  const providerEventDate = new Date((providerCreatedAt as number) * 1000);
+  if (!Number.isFinite(providerEventDate.getTime())) {
+    return reply(origin, 503, { error: "payment_provider_evidence_incomplete" });
+  }
+
+  // Commit provider-API-confirmed capture evidence before attempting entitlement
+  // fulfillment. The evidence write intentionally survives deletion-pending.
+  const evidenceHash = await razorpayPaymentEvidenceHash(providerPayment);
+  const { data: evidenceRows, error: evidenceError } = await admin.rpc(
+    "record_site_publishing_payment_evidence",
+    {
+      p_event_id: `c_${paymentId}`,
+      p_provider_order_id: context.provider_order_id,
+      p_provider_payment_id: paymentId,
+      p_amount_minor: context.amount_minor,
+      p_currency: context.currency,
+      p_event_created_at: providerEventDate.toISOString(),
+      p_payload_sha256: evidenceHash,
+      p_verification_source: "checkout_api",
+    },
+  );
+  const evidence = Array.isArray(evidenceRows) ? evidenceRows[0] : evidenceRows;
+  if (evidenceError || !evidence || evidence.recorded !== true) {
+    console.error("razorpay_checkout_payment_evidence_failed", {
+      code: typeof evidenceError?.code === "string" ? evidenceError.code.slice(0, 16) : "unknown",
     });
-    return reply(origin, error.code === "23514" ? 409 : 503, {
-      error: error.code === "23514" ? "payment_order_conflict" : "publishing_payment_finalize_unavailable",
+    return reply(origin, 503, { error: "publishing_payment_evidence_unavailable" });
+  }
+
+  const { data: fulfillmentRows, error: fulfillmentError } = await admin.rpc(
+    "fulfill_site_publishing_payment_evidence",
+    { p_event_id: `c_${paymentId}` },
+  );
+  if (fulfillmentError) {
+    // A captured payment is already durable. Never send the customer back to
+    // checkout or imply that another payment is needed while fulfillment is pending.
+    console.error("razorpay_checkout_payment_fulfillment_pending", {
+      code: typeof fulfillmentError.code === "string" ? fulfillmentError.code.slice(0, 16) : "unknown",
+    });
+    return reply(origin, 202, {
+      ok: true,
+      evidenceRecorded: true,
+      payment: "captured_publication_pending",
+      retryable: true,
     });
   }
 
-  const result = Array.isArray(data) ? data[0] : data;
+  const result = Array.isArray(fulfillmentRows) ? fulfillmentRows[0] : fulfillmentRows;
   if (!result || typeof result.applied !== "boolean") {
-    return reply(origin, 503, { error: "publishing_payment_finalize_unavailable" });
+    return reply(origin, 503, { error: "publishing_payment_fulfillment_unavailable" });
   }
   return reply(origin, 200, {
     ok: true,

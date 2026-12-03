@@ -1,0 +1,75 @@
+name: Payment evidence and deletion barrier regression tests
+run-name: Payment-evidence contracts / ${{ github.ref_name }}
+
+on:
+  pull_request:
+    types: [opened, reopened]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/functions/_shared/razorpay-webhook-core.js"
+      - "supabase/functions/register-esports/index.ts"
+      - "supabase/functions/payment-evidence-cleanup-worker/index.ts"
+      - "supabase/functions/delete-payment-evidence/index.ts"
+      - "supabase/functions/verify-site-test-payment/index.ts"
+      - "supabase/functions/verify-site-publishing-payment/index.ts"
+      - "supabase/functions/reconcile-site-test-payment-order/index.ts"
+      - "supabase/functions/reconcile-site-publishing-order/index.ts"
+      - "supabase/config.toml"
+      - "tests/site-studio/payment-evidence-*.test.js"
+      - "tests/site-studio/account-deletion-completion-barrier-pglite.test.ts"
+      - ".github/workflows/payment-evidence-cleanup.yml"
+      - ".github/workflows/payment-evidence-focused-tests.yml"
+  push:
+    branches: ["fix/razorpay-testing001-preview-cors"]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/functions/_shared/razorpay-webhook-core.js"
+      - "supabase/functions/register-esports/index.ts"
+      - "supabase/functions/payment-evidence-cleanup-worker/index.ts"
+      - "supabase/functions/delete-payment-evidence/index.ts"
+      - "supabase/functions/verify-site-test-payment/index.ts"
+      - "supabase/functions/verify-site-publishing-payment/index.ts"
+      - "supabase/functions/reconcile-site-test-payment-order/index.ts"
+      - "supabase/functions/reconcile-site-publishing-order/index.ts"
+      - "supabase/config.toml"
+      - "tests/site-studio/payment-evidence-*.test.js"
+      - "tests/site-studio/account-deletion-completion-barrier-pglite.test.ts"
+      - ".github/workflows/payment-evidence-cleanup.yml"
+      - ".github/workflows/payment-evidence-focused-tests.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: payment-evidence-contract-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  focused-contract-tests:
+    name: Payment evidence and account-deletion regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out PR source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+        timeout-minutes: 5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+        timeout-minutes: 3
+
+      - name: Run only the approved payment-evidence regression tests
+        run: >-
+          node --test
+          tests/site-studio/payment-evidence-upload-lifecycle-contract.test.js
+          tests/site-studio/payment-evidence-retry-contract.test.js
+        timeout-minutes: 5
+      - name: Run account-deletion manifest receipt PGlite regression
+        run: npx --yes deno@2.9.6 test --node-modules-dir=auto --allow-read tests/site-studio/account-deletion-completion-barrier-pglite.test.ts
+        timeout-minutes: 5

@@ -62,7 +62,7 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
   const payloadSha256 = await sha256Hex(rawBody);
-  const { data, error } = await admin.rpc("complete_site_publishing_order_from_webhook", {
+  const { data: evidenceRows, error: evidenceError } = await admin.rpc("record_site_publishing_payment_evidence", {
     p_event_id: event.eventId,
     p_provider_order_id: event.orderId,
     p_provider_payment_id: event.paymentId,
@@ -70,26 +70,54 @@ Deno.serve(async (req: Request) => {
     p_currency: event.currency,
     p_event_created_at: event.eventCreatedAt,
     p_payload_sha256: payloadSha256,
+    p_verification_source: "webhook",
   });
 
-  if (error) {
-    // Keep unknown orders and temporary database failures retryable. Do not
-    // acknowledge a captured payment until the entitlement update commits.
-    console.error("razorpay_order_webhook_finalize_failed", {
-      code: typeof error.code === "string" ? error.code.slice(0, 16) : "unknown",
+  const evidence = Array.isArray(evidenceRows) ? evidenceRows[0] : evidenceRows;
+  if (evidenceError || !evidence || evidence.recorded !== true) {
+    console.error("razorpay_order_webhook_evidence_failed", {
+      code: typeof evidenceError?.code === "string" ? evidenceError.code.slice(0, 16) : "unknown",
     });
-    return json(503, { error: "publishing_payment_finalize_unavailable" });
+    return json(503, { error: "publishing_payment_evidence_unavailable" });
   }
 
-  const result = Array.isArray(data) ? data[0] : data;
+  // Evidence is committed in the previous RPC transaction. If account
+  // deletion/suspension blocks fulfillment, acknowledge the provider event
+  // without losing the captured payment record.
+  const { data: fulfillmentRows, error: fulfillmentError } = await admin.rpc(
+    "fulfill_site_publishing_payment_evidence",
+    { p_event_id: event.eventId },
+  );
+  if (fulfillmentError) {
+    if (
+      fulfillmentError.code === "42501" &&
+      typeof fulfillmentError.message === "string" &&
+      fulfillmentError.message.includes("account_unavailable")
+    ) {
+      return json(200, {
+        ok: true,
+        evidenceRecorded: true,
+        fulfillmentPending: true,
+        eventId: event.eventId,
+      });
+    }
+    console.error("razorpay_order_webhook_fulfillment_failed", {
+      code: typeof fulfillmentError.code === "string" ? fulfillmentError.code.slice(0, 16) : "unknown",
+    });
+    return json(503, {
+      error: "publishing_payment_fulfillment_unavailable",
+      evidenceRecorded: true,
+    });
+  }
+
+  const result = Array.isArray(fulfillmentRows) ? fulfillmentRows[0] : fulfillmentRows;
   if (!result || typeof result.applied !== "boolean") {
-    return json(503, { error: "publishing_payment_finalize_unavailable" });
+    return json(503, { error: "publishing_payment_fulfillment_unavailable" });
   }
 
-  // A duplicate order.paid delivery returns applied=false and is safely acked.
   return json(200, {
     ok: true,
-    duplicateEvent: result.duplicate_event === true,
+    duplicateEvent: evidence.duplicate_event === true,
     alreadyFinalized: result.applied === false,
     eventId: event.eventId,
   });

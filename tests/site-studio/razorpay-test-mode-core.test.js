@@ -112,7 +112,7 @@ test("reconciliation requires exactly one captured payment for the exact order a
   const expected = { orderId, amountPaise: 70000, currency: "INR" };
   const payment = {
     id: paymentId, order_id: orderId, status: "captured",
-    captured: true, amount: 70000, currency: "INR",
+    captured: true, amount: 70000, currency: "INR", created_at: 1764450000,
   };
   const parsed = parseRazorpayCapturedPaymentCollection({ items: [payment] }, expected);
   assert.equal(parsed.paymentId, paymentId);

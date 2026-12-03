@@ -1,0 +1,194 @@
+name: Manual validation
+run-name: Manual validation / ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: manual-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Clean PostgreSQL replay, security tests and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        timeout-minutes: 5
+
+      - name: Set up Node.js
+        id: node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+          cache: npm
+        timeout-minutes: 5
+
+      - name: Install locked dependencies
+        id: install
+        run: npm ci --no-audit --no-fund
+        timeout-minutes: 15
+
+      - name: Check migration inventory
+        id: inventory
+        run: node scripts/check-migration-inventory.mjs
+        timeout-minutes: 2
+
+      - name: Install PostgreSQL client
+        id: postgres_client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+        timeout-minutes: 5
+
+      # Supabase start applies migrations automatically. Stage only the final
+      # guarded activation migration so its real operational prerequisites can
+      # be verified and enabled in this disposable database before it is run.
+      - name: Start disposable Supabase stack before guarded activation
+        id: start
+        run: |
+          migration="supabase/migrations/20261128205310_enable_site_public_entitlement_enforcement.sql"
+          staged="${RUNNER_TEMP}/20261128205310_enable_site_public_entitlement_enforcement.sql"
+          test -f "$migration"
+          test ! -e "$staged"
+          mv "$migration" "$staged"
+          if npx --yes supabase@3.4.0 start --exclude studio,edge-runtime,logflare,vector,mailpit; then
+            echo "All preceding migrations applied; guarded activation is staged for the next step."
+          else
+            mv "$staged" "$migration"
+            exit 1
+          fi
+        timeout-minutes: 15
+
+      - name: Verify disposable asset prerequisites and replay final migration
+        id: replay
+        run: |
+          migration="supabase/migrations/20261128205310_enable_site_public_entitlement_enforcement.sql"
+          staged="${RUNNER_TEMP}/20261128205310_enable_site_public_entitlement_enforcement.sql"
+          test -f "$staged"
+          test ! -e "$migration"
+          mv "$staged" "$migration"
+          psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres" -v ON_ERROR_STOP=1 <<'SQL'
+          do $fixture$
+          begin
+            if not exists (
+              select 1
+                from storage.buckets
+               where id = 'site-studio-assets-private'
+                 and public = false
+                 and file_size_limit = 3145728
+                 and allowed_mime_types @> array['image/jpeg','image/png','image/webp','image/avif']::text[]
+            ) then
+              raise exception 'disposable_preview_private_bucket_prerequisite_failed';
+            end if;
+
+            update private.site_billing_enforcement_settings
+               set private_asset_delivery_enabled = true,
+                   preview_publishing_enabled = true,
+                   updated_at = statement_timestamp()
+             where singleton = true;
+
+            if not found then
+              raise exception 'disposable_site_billing_settings_row_missing';
+            end if;
+          end
+          $fixture$;
+          SQL
+          npx --yes supabase@3.4.0 migration up --include-all
+        timeout-minutes: 25
+
+      - name: Verify repository migration version ledger parity
+        id: ledger
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: node scripts/verify-migration-ledger.mjs
+        timeout-minutes: 2
+
+      - name: Run database ACL, RLS, Storage and recovery pgTAP suites
+        id: pgtap
+        run: npx --yes supabase@3.4.0 test db --local
+        timeout-minutes: 15
+
+      - name: Run form-retention worker and SQL-contract tests
+        id: form_retention_contract
+        run: node --test tests/site-studio/form-retention-cleanup-worker.test.js
+        timeout-minutes: 2
+
+      - name: Exercise real Storage API authorization and deletion recovery
+        id: storage_api
+        run: node scripts/test-storage-api-security.mjs
+        timeout-minutes: 10
+
+      - name: Run real multi-session PostgreSQL race tests
+        id: concurrency_test
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: bash scripts/test-postgres-concurrency.sh
+        timeout-minutes: 5
+
+      - name: Stop disposable Supabase stack
+        id: stop
+        if: always()
+        run: npx --yes supabase@3.4.0 stop --no-backup
+        timeout-minutes: 5
+
+      - name: Type-check changed Production Edge Functions
+        id: edge_typecheck
+        run: npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/delete-account/index.ts supabase/functions/site-form-retention-cleanup/index.ts
+        timeout-minutes: 5
+
+      - name: Run all declared runtime checks and production build
+        id: build
+        run: npm run build
+        timeout-minutes: 35
+
+      - name: Write complete validation ledger
+        if: always()
+        env:
+          CHECKOUT_OUTCOME: ${{ steps.checkout.outcome }}
+          NODE_OUTCOME: ${{ steps.node.outcome }}
+          INSTALL_OUTCOME: ${{ steps.install.outcome }}
+          INVENTORY_OUTCOME: ${{ steps.inventory.outcome }}
+          POSTGRES_CLIENT_OUTCOME: ${{ steps.postgres_client.outcome }}
+          START_OUTCOME: ${{ steps.start.outcome }}
+          REPLAY_OUTCOME: ${{ steps.replay.outcome }}
+          LEDGER_OUTCOME: ${{ steps.ledger.outcome }}
+          PGTAP_OUTCOME: ${{ steps.pgtap.outcome }}
+          FORM_RETENTION_CONTRACT_OUTCOME: ${{ steps.form_retention_contract.outcome }}
+          STORAGE_API_OUTCOME: ${{ steps.storage_api.outcome }}
+          CONCURRENCY_OUTCOME: ${{ steps.concurrency_test.outcome }}
+          STOP_OUTCOME: ${{ steps.stop.outcome }}
+          EDGE_TYPECHECK_OUTCOME: ${{ steps.edge_typecheck.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+        run: |
+          {
+            echo "## Manual validation ledger"
+            echo
+            echo "| Gate | Result |"
+            echo "|---|---|"
+            echo "| Checkout | ${CHECKOUT_OUTCOME:-not reached} |"
+            echo "| Node.js setup | ${NODE_OUTCOME:-not reached} |"
+            echo "| Locked dependency installation | ${INSTALL_OUTCOME:-not reached} |"
+            echo "| Unique SQL migration inventory | ${INVENTORY_OUTCOME:-not reached} |"
+            echo "| PostgreSQL client setup | ${POSTGRES_CLIENT_OUTCOME:-not reached} |"
+            echo "| Disposable local Supabase startup (prior migrations) | ${START_OUTCOME:-not reached} |"
+            echo "| Guarded final migration with disposable readiness fixture | ${REPLAY_OUTCOME:-not reached} |"
+            echo "| Applied migration version ledger parity | ${LEDGER_OUTCOME:-not reached} |"
+            echo "| pgTAP ACL/RLS/Storage/deletion recovery | ${PGTAP_OUTCOME:-not reached} |"
+            echo "| Form-retention worker and SQL contract | ${FORM_RETENTION_CONTRACT_OUTCOME:-not reached} |"
+            echo "| Actual Storage API and account-deletion recovery | ${STORAGE_API_OUTCOME:-not reached} |"
+            echo "| Real multi-session PostgreSQL races | ${CONCURRENCY_OUTCOME:-not reached} |"
+            echo "| Disposable stack shutdown | ${STOP_OUTCOME:-not reached} |"
+            echo "| Changed Production Edge Function type-check | ${EDGE_TYPECHECK_OUTCOME:-not reached} |"
+            echo "| Runtime checks and production build | ${BUILD_OUTCOME:-not reached} |"
+            echo
+            echo "Only the disposable local Supabase stack is migrated or tested. The readiness fixture is local-only. This workflow contains no remote migration, Edge Function deployment, website deployment or production command."
+          } >> "$GITHUB_STEP_SUMMARY"
+        timeout-minutes: 5

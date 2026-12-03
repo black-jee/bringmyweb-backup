@@ -638,16 +638,6 @@
         "path": "props.showPhone"
       },
       {
-        "sectionType": "enquiry_form",
-        "fieldId": "name_required",
-        "path": "props.nameRequired"
-      },
-      {
-        "sectionType": "enquiry_form",
-        "fieldId": "message_required",
-        "path": "props.messageRequired"
-      },
-      {
         "sectionType": "footer",
         "fieldId": "tagline",
         "path": "props.tagline"
@@ -2527,18 +2517,6 @@
           "path": "props.showPhone",
           "control": "toggle",
           "label": "Show phone field"
-        },
-        {
-          "id": "name_required",
-          "path": "props.nameRequired",
-          "control": "toggle",
-          "label": "Require name"
-        },
-        {
-          "id": "message_required",
-          "path": "props.messageRequired",
-          "control": "toggle",
-          "label": "Require message"
         }
       ]
     },

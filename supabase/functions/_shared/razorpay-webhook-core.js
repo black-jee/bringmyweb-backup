@@ -19,6 +19,36 @@ export async function sha256Hex(bytes) {
   return toHex(new Uint8Array(digest));
 }
 
+/**
+ * Hash only the immutable identity and capture fields of a Razorpay payment.
+ * Provider snapshots can gain mutable settlement/refund metadata after
+ * capture; those fields must not turn an idempotent retry into an event-ID
+ * collision. Property order is explicit so the digest is deterministic.
+ */
+export function canonicalRazorpayPaymentEvidence(payment) {
+  if (!payment || typeof payment !== "object" || Array.isArray(payment)) {
+    throw new TypeError("invalid_captured_payment_evidence");
+  }
+  const { id, order_id, amount, currency, status, captured, created_at } = payment;
+  if (
+    typeof id !== "string" || !/^pay_[A-Za-z0-9_-]{1,120}$/.test(id) ||
+    typeof order_id !== "string" || !/^order_[A-Za-z0-9_-]{1,120}$/.test(order_id) ||
+    !Number.isSafeInteger(amount) || amount <= 0 ||
+    currency !== "INR" ||
+    status !== "captured" ||
+    captured !== true ||
+    !Number.isSafeInteger(created_at) || created_at <= 0 ||
+    created_at > 8640000000000
+  ) {
+    throw new TypeError("invalid_captured_payment_evidence");
+  }
+  return JSON.stringify({ id, order_id, amount, currency, status, captured, created_at });
+}
+
+export async function razorpayPaymentEvidenceHash(payment) {
+  return sha256Hex(encoder.encode(canonicalRazorpayPaymentEvidence(payment)));
+}
+
 export async function verifyRazorpayWebhookSignature(rawBodyBytes, signature, secret) {
   if (!(rawBodyBytes instanceof Uint8Array) || typeof secret !== "string" || secret.length === 0) return false;
   if (typeof signature !== "string" || !/^[a-f0-9]{64}$/i.test(signature)) return false;

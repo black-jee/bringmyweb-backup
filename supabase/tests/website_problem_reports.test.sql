@@ -161,20 +161,27 @@ on conflict (user_id) do update set object_paths = excluded.object_paths;
 set local role authenticated;
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000024', true);
+select set_config('request.jwt.claim', '{"sub":"10000000-0000-4000-8000-000000000024","role":"authenticated","aal":"aal2"}', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000024","role":"authenticated","aal":"aal2"}', true);
 select throws_ok(
   $$select * from public.list_platform_problem_reports(null, null, 25, null)$$,
   '42501', 'Owner access required', 'organizer is denied'
 );
 
+-- BHAVISHYA's approved owner model is password-only. The legacy helper
+-- name is retained for policy compatibility and does not imply an AAL2 requirement.
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000023', true);
+select set_config('request.jwt.claim', '{"sub":"10000000-0000-4000-8000-000000000023","role":"authenticated","aal":"aal1"}', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000023","role":"authenticated","aal":"aal1"}', true);
-select throws_ok(
-  $$select * from public.list_platform_problem_reports(null, null, 25, null)$$,
-  '42501', 'Owner access required', 'AAL1 owner is denied'
+select is(private.is_platform_owner_aal2(), true, 'AAL1 owner is authorized under the password-only owner policy');
+select is(
+  (select count(*) from public.list_platform_problem_reports(null, null, 25, null)),
+  0::bigint,
+  'AAL1 owner can list reports under the password-only owner policy'
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000025', true);
+select set_config('request.jwt.claim', '{"sub":"10000000-0000-4000-8000-000000000025","role":"authenticated","aal":"aal2"}', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000025","role":"authenticated","aal":"aal2"}', true);
 select throws_ok(
   $$select * from public.list_platform_problem_reports(null, null, 25, null)$$,
@@ -182,6 +189,7 @@ select throws_ok(
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000026', true);
+select set_config('request.jwt.claim', '{"sub":"10000000-0000-4000-8000-000000000026","role":"authenticated","aal":"aal2"}', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000026","role":"authenticated","aal":"aal2"}', true);
 select throws_ok(
   $$select * from public.list_platform_problem_reports(null, null, 25, null)$$,
@@ -189,7 +197,9 @@ select throws_ok(
 );
 
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000023', true);
+select set_config('request.jwt.claim', '{"sub":"10000000-0000-4000-8000-000000000023","role":"authenticated","aal":"aal2"}', true);
 select set_config('request.jwt.claims', '{"sub":"10000000-0000-4000-8000-000000000023","role":"authenticated","aal":"aal2"}', true);
+select is(private.is_platform_owner_aal2(), true, 'AAL2 owner JWT is elevated');
 select is(
   (select count(*) from public.list_platform_problem_reports(null, null, 25, null)),
   0::bigint,

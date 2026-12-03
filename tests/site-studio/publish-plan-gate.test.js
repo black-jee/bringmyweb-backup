@@ -9,13 +9,19 @@ const workspace = await readFile(
 
 test("every editor Publish callback is routed through the shared plan-selection gate", () => {
   const publishStart = workspace.indexOf("const publish = async (savedDraft) =>");
-  const publishEnd = workspace.indexOf("const renameSite =", publishStart);
+  const publishEnd = workspace.indexOf("const startTrialActivation =", publishStart);
   assert.ok(publishStart >= 0 && publishEnd > publishStart, "shared publish handler exists");
   const handler = workspace.slice(publishStart, publishEnd);
   assert.match(handler, /setScreen\("publish-plans"\)/);
   assert.doesNotMatch(handler, /supabase\.rpc\("publish_site_version"/);
+  const trialStart = workspace.indexOf("const startTrialActivation =");
+  const trialEnd = workspace.indexOf("const startPaidCheckout =", trialStart);
+  const trialHandler = workspace.slice(trialStart, trialEnd);
+  assert.match(trialHandler, /supabase\.rpc\("publish_site_version"/);
   assert.match(workspace, /if \(screen === "publish-plans" && activeDraft\)/);
-  assert.match(workspace, /disabled\s*>\{trialEntitlement\.status === "active"/);
+  assert.match(workspace, /onClick=\{\(\) => void startTrialActivation\(\)\}/);
+  assert.match(workspace, /trialEntitlement\.status !== "eligible"/);
+  assert.match(workspace, /!SITE_TRIAL_ACTIVATION_ENABLED/);
   assert.match(workspace, /create-site-test-payment-order/);
   assert.match(workspace, /verify-site-test-payment/);
   assert.match(workspace, /Pay securely in Test Mode/);
@@ -65,9 +71,14 @@ test("publish chooser displays server-verified trial eligibility states and rema
   assert.match(workspace, /Trial active/);
   assert.match(workspace, /Trial expired/);
   assert.match(workspace, /Trial unavailable/);
-  assert.match(workspace, /disabled\s*>\{trialEntitlement\.status === "active"/);
-  assert.match(workspace, /Trial activation not enabled in Preview/);
-  assert.match(workspace, /Trial activation and paid checkout are not available in this Preview yet/);
+  assert.match(workspace, /onClick=\{\(\) => void startTrialActivation\(\)\}/);
+  assert.match(workspace, /trialEntitlement\.status !== "eligible"/);
+  assert.match(workspace, /!SITE_TRIAL_ACTIVATION_ENABLED/);
+  assert.match(workspace, /Trial activation not released yet/);
+  assert.match(workspace, /site_publishing_entitlements_not_released/);
+  assert.match(workspace, /VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED/);
+  assert.match(workspace, /VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY/);
+  assert.match(workspace, /Trial activation, checkout and automatic expiry enforcement are not available in this Preview yet/);
 });
 
 test("Razorpay checkout and verification require Test Mode and every release approval", async () => {

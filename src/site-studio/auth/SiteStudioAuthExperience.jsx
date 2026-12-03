@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, Sparkles } from "lucide-react";
 import { supabase } from "../../services/supabase/client.js";
 import { AUTH_RETURN_TO_KEY, getSiteStudioReturnToFromSearch } from "./auth-routing.js";
@@ -38,7 +38,7 @@ function PasswordToggle({ visible, onClick, label }) {
   );
 }
 
-export default function SiteStudioAuthExperience({ mode = "signin", notice = "", recoverySession = false }) {
+export default function SiteStudioAuthExperience({ mode = "signin", notice = "", recoverySession = false, productionOwnerAuth = false, ownerMfaUser = null }) {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -48,6 +48,9 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [ownerMfa, setOwnerMfa] = useState(null);
+  const [ownerCode, setOwnerCode] = useState("");
+  const ownerMfaStartRef = useRef(null);
   const returnTo = useMemo(
     () => getSiteStudioReturnToFromSearch(window.location.search, window.location.origin),
     []
@@ -62,6 +65,92 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
   }, [returnTo]);
 
   const authHref = (path) => path + "?next=" + encodeURIComponent(returnTo);
+
+  const beginOwnerMfa = async (user) => {
+    if (!productionOwnerAuth || user?.email?.trim().toLowerCase() !== "bhavishyanamdeo23@gmail.com") return false;
+
+    // React Strict Mode can replay mount effects. Keep one in-flight MFA
+    // bootstrap per mounted auth experience so two enroll() calls cannot race
+    // and collide on Supabase's unique friendly-name constraint.
+    if (ownerMfaStartRef.current) return ownerMfaStartRef.current;
+    const startPromise = (async () => {
+      const { data: factors, error: factorError } = await supabase.auth.mfa.listFactors();
+      if (factorError) throw factorError;
+      const verified = factors?.totp?.find((factor) => factor.status === "verified");
+      if (verified) {
+        const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verified.id });
+        if (challengeError) throw challengeError;
+        setOwnerMfa({ factorId: verified.id, challengeId: challenge.id });
+        setSuccess("Enter the current code from your authenticator app to continue.");
+        return true;
+      }
+
+      // Unverified TOTP factors cannot authenticate. Clear interrupted TOTP
+      // enrollments for this signed-in owner, regardless of an older display
+      // name, but never remove a verified factor.
+      const interruptedEnrollments = (factors?.totp || []).filter(
+        (factor) => factor.status === "unverified"
+      );
+      for (const factor of interruptedEnrollments) {
+        const { error: unenrollError } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
+        if (unenrollError) throw unenrollError;
+      }
+
+      let enrollment;
+      let { data, error: enrollError } = await supabase.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: "BringMyWeb Production owner"
+      });
+      if (enrollError && /already exists|duplicate|friendly name/i.test(enrollError.message || "")) {
+        // Supabase may still see a name collision after a prior interrupted
+        // enrollment was removed. Retry once with a unique label; this does
+        // not alter or bypass MFA verification.
+        ({ data, error: enrollError } = await supabase.auth.mfa.enroll({
+          factorType: "totp",
+          friendlyName: `BringMyWeb Production owner recovery ${Date.now()}`
+        }));
+      }
+      if (enrollError) throw enrollError;
+      enrollment = data;
+      setOwnerMfa({ factorId: enrollment.id, challengeId: null, qrCode: enrollment.totp?.qr_code || "", secret: enrollment.totp?.secret || "" });
+      setSuccess("Scan the QR code with an authenticator app, then enter its six-digit code.");
+      return true;
+    })();
+    ownerMfaStartRef.current = startPromise;
+    try {
+      return await startPromise;
+    } finally {
+      if (ownerMfaStartRef.current === startPromise) ownerMfaStartRef.current = null;
+    }
+  };
+
+  const verifyOwnerMfa = async (event) => {
+    event.preventDefault();
+    if (!ownerMfa || !/^\d{6}$/.test(ownerCode.trim())) { setError("Enter the six-digit authenticator code."); return; }
+    setBusy(true);
+    setError("");
+    try {
+      let challengeId = ownerMfa.challengeId;
+      if (!challengeId) {
+        const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: ownerMfa.factorId });
+        if (challengeError) throw challengeError;
+        challengeId = challenge.id;
+      }
+      const { error: verifyError } = await supabase.auth.mfa.verify({ factorId: ownerMfa.factorId, challengeId, code: ownerCode.trim() });
+      if (verifyError) throw verifyError;
+      const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError || assurance?.currentLevel !== "aal2") throw new Error("Authenticator verification did not establish AAL2. Please try again.");
+      // SiteStudioApp handles the single atomic bootstrap attempt after the
+      // refreshed AAL2 session is observed by the central access resolver.
+      window.location.assign(returnTo);
+    } catch (reason) {
+      setError(reason?.message || "Authenticator verification failed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  useEffect(() => { if (productionOwnerAuth && ownerMfaUser) { beginOwnerMfa(ownerMfaUser).catch((reason) => setError(reason?.message || "Production owner authenticator setup could not be started.")); } }, [productionOwnerAuth, ownerMfaUser?.id]);
+
   const isSignup = mode === "signup";
   const isForgot = mode === "forgot";
   const isReset = mode === "reset";
@@ -130,7 +219,9 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
         if (!data.session) {
           setSuccess("Your account has been created. Check your email to confirm it, then sign in here.");
         } else {
-          setSuccess("Your account is ready. Opening Site Studio…");
+          // A successful signup already has an authenticated session. Leave the
+          // public signup page and continue to the requested customer workspace.
+          window.location.assign(returnTo);
         }
         return;
       }
@@ -140,6 +231,7 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
         password
       });
       if (signinError) throw signinError;
+      window.location.assign(returnTo);
     } catch (reason) {
       setError(reason?.message || "We couldn't complete that request. Please try again.");
     } finally {
@@ -207,7 +299,21 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
             </>
           ) : null}
 
-          {isReset && !recoverySession ? (
+          {ownerMfa ? (
+            <form className="studio-auth-form" onSubmit={verifyOwnerMfa} aria-busy={busy}>
+              <div className="studio-auth-message success" role="status">Production owner access requires authenticator verification (AAL2).</div>
+              {ownerMfa.qrCode ? (
+                <div className="studio-auth-message">
+                  <p>Scan this QR code with your authenticator app.</p>
+                  <img src={ownerMfa.qrCode} alt="Authenticator enrollment QR code" style={{ display: "block", maxWidth: "220px", margin: "12px auto" }}/>
+                  <p>Manual setup key: <strong>{ownerMfa.secret}</strong></p>
+                </div>
+              ) : null}
+              <AuthField id="owner-authenticator-code" label="AUTHENTICATOR CODE" value={ownerCode} onChange={event => setOwnerCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit code" autoComplete="one-time-code" minLength={6} maxLength={6} inputMode="numeric" disabled={busy}/>
+              {error ? <div className="studio-auth-message error" role="alert">{error}</div> : null}
+              <button className="studio-auth-submit" type="submit" disabled={busy || ownerCode.length !== 6}>{busy ? "Verifying…" : "Verify and continue"} <ArrowRight size={17} aria-hidden="true"/></button>
+            </form>
+          ) : isReset && !recoverySession ? (
             <div className="studio-auth-message error" role="alert">
               This password reset link is invalid or has expired. Request a new link to continue.
               <a href={authHref("/forgot-password")}>Request another reset link <ArrowRight size={15}/></a>

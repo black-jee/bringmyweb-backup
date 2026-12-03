@@ -1,0 +1,76 @@
+name: Site asset security contracts
+on:
+  pull_request:
+    types: [opened, reopened]
+    paths:
+      - "scripts/check-vercel-env.mjs"
+      - "src/site-studio/site-asset-urls.js"
+      - "src/site-studio/SiteStudioWorkspace.jsx"
+      - "tests/site-studio/test-payment-lane-production-gate.test.js"
+      - "src/site-studio/SiteStudioPublicApp.jsx"
+      - "src/site-studio/refresh/StudioTemplateGalleryControls.jsx"
+      - "src/site-studio/BhavishyaDashboardApp.jsx"
+      - "tests/site-studio/template-on-demand.test.js"
+      - "tests/site-studio/site-asset-urls.test.js"
+      - "tests/site-studio/deployment-env-guard.test.js"
+      - "tests/site-studio/public-asset-edge-contract.test.js"
+      - "tests/site-studio/public-entitlement-enforcement-contract.test.js"
+      - "tests/site-studio/public-submission-release-gates.test.js"
+      - "supabase/functions/site-public-asset/index.ts"
+      - "supabase/functions/delete-account/index.ts"
+      - "supabase/functions/site-form-retention-cleanup/index.ts"
+      - "supabase/functions/_shared/site-publishing-cors.js"
+      - "tests/site-studio/account-deletion-cors.test.js"
+      - "tests/site-studio/form-retention-cleanup-worker.test.js"
+      - "tests/site-studio/customer-support-production-gate.test.js"
+      - "tests/site-studio/publishing-cors.test.js"
+      - ".github/workflows/site-asset-security-tests.yml"
+  push:
+    branches: ["fix/razorpay-testing001-preview-cors"]
+    paths:
+      - "scripts/check-vercel-env.mjs"
+      - "src/site-studio/site-asset-urls.js"
+      - "src/site-studio/SiteStudioWorkspace.jsx"
+      - "tests/site-studio/test-payment-lane-production-gate.test.js"
+      - "src/site-studio/SiteStudioPublicApp.jsx"
+      - "src/site-studio/refresh/StudioTemplateGalleryControls.jsx"
+      - "src/site-studio/BhavishyaDashboardApp.jsx"
+      - "tests/site-studio/template-on-demand.test.js"
+      - "tests/site-studio/site-asset-urls.test.js"
+      - "tests/site-studio/deployment-env-guard.test.js"
+      - "tests/site-studio/public-asset-edge-contract.test.js"
+      - "tests/site-studio/public-entitlement-enforcement-contract.test.js"
+      - "tests/site-studio/public-submission-release-gates.test.js"
+      - "supabase/functions/site-public-asset/index.ts"
+      - "supabase/functions/delete-account/index.ts"
+      - "supabase/functions/site-form-retention-cleanup/index.ts"
+      - "supabase/functions/_shared/site-publishing-cors.js"
+      - "tests/site-studio/account-deletion-cors.test.js"
+      - "tests/site-studio/form-retention-cleanup-worker.test.js"
+      - "tests/site-studio/customer-support-production-gate.test.js"
+      - "tests/site-studio/publishing-cors.test.js"
+      - ".github/workflows/site-asset-security-tests.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-asset-security-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  focused-tests:
+    name: Focused asset delivery and deployment guard tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out PR source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - name: Compile owner dashboard JSX before running tests
+        run: npx --yes esbuild@0.25.12 src/site-studio/BhavishyaDashboardApp.jsx --loader:.jsx=jsx --format=esm --outfile="${RUNNER_TEMP}/BhavishyaDashboardApp.syntax.js"
+      - name: Run focused security regression tests
+        run: node --test tests/site-studio/site-asset-urls.test.js tests/site-studio/deployment-env-guard.test.js tests/site-studio/public-asset-edge-contract.test.js tests/site-studio/public-entitlement-enforcement-contract.test.js tests/site-studio/test-payment-lane-production-gate.test.js tests/site-studio/public-submission-release-gates.test.js tests/site-studio/template-on-demand.test.js tests/site-studio/account-deletion-cors.test.js tests/site-studio/publishing-cors.test.js tests/site-studio/form-retention-cleanup-worker.test.js tests/site-studio/customer-support-production-gate.test.js

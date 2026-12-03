@@ -46,3 +46,34 @@ test("private asset resolvers fail closed on signing errors", async () => {
   const publicClient = {};
   await assert.rejects(resolvePublicSiteAssetUrls(publicClient, document, projectId, { privateAssetDelivery: true }), /Public asset delivery URL is not configured/);
 });
+
+test("owner private previews sign legacy-bucket objects instead of exposing public URLs", async () => {
+  const requestedBuckets = [];
+  const client = { storage: { from: (bucket) => {
+    requestedBuckets.push(bucket);
+    return { createSignedUrls: async (paths) => bucket === "site-studio-assets-private"
+      ? { data: [{ path: paths[0], signedUrl: null, error: { message: "Object not found" } }], error: null }
+      : { data: [{ path: paths[0], signedUrl: "https://legacy.test/signed/" + paths[0], error: null }], error: null }
+    };
+  } } };
+  assert.deepEqual(await resolveOwnerSiteAssetUrls(client, document, projectId, {
+    privateAssetDelivery: true,
+    bucketName: "site-studio-assets-private"
+  }), { [assetId]: "https://legacy.test/signed/" + projectId + "/" + assetId });
+  assert.deepEqual(requestedBuckets, ["site-studio-assets-private", "site-studio-assets"]);
+});
+
+
+test("hosted owner resolver rejects public delivery before touching Storage", async () => {
+  let publicCalls = 0;
+  const client = { storage: { from: () => ({ getPublicUrl: () => { publicCalls++; return { data: { publicUrl: "https://public.test/file" } }; } }) } };
+  await assert.rejects(resolveOwnerSiteAssetUrls(client, document, projectId, { deploymentEnvironment: "preview", privateAssetDelivery: false }), /required in hosted Preview and Production/);
+  assert.equal(publicCalls, 0);
+});
+
+test("hosted public resolver rejects public delivery before touching Storage", async () => {
+  let publicCalls = 0;
+  const client = { storage: { from: () => ({ getPublicUrl: () => { publicCalls++; return { data: { publicUrl: "https://public.test/file" } }; } }) } };
+  await assert.rejects(resolvePublicSiteAssetUrls(client, document, projectId, { deploymentEnvironment: "production", privateAssetDelivery: false }), /required in hosted Preview and Production/);
+  assert.equal(publicCalls, 0);
+});

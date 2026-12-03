@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import { ArrowRight, CreditCard, LayoutDashboard, LifeBuoy, LogOut, Moon, Settings, Sparkles, Sun } from "lucide-react";
 import "./studio-refresh-shell.css";
 
+const CUSTOMER_SUPPORT_ENABLED = import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true";
+
 const NAV_ITEMS = [
   { id: "sites", label: "My Sites", Icon: LayoutDashboard },
   { id: "templates", label: "Templates", Icon: Sparkles },
@@ -14,7 +16,7 @@ export function StudioRefreshShell({ activeScreen="sites", breadcrumb, onNavigat
     <aside className="studio-refresh-sidebar" aria-label="Site Studio navigation">
       <a className="studio-refresh-brand" href="/" aria-label="Company-001 home" title="Company-001"><Sparkles size={19}/></a>
       <nav className="studio-refresh-nav" aria-label="Workspace navigation">
-        {NAV_ITEMS.map(({id,label,Icon})=><button key={id} type="button" className={activeScreen===id?"is-active":""} aria-current={activeScreen===id?"page":undefined} aria-label={label} title={label} onClick={()=>onNavigate?.(id)}><Icon size={19}/><span>{label}</span></button>)}
+        {NAV_ITEMS.filter(({id}) => id !== "help" || CUSTOMER_SUPPORT_ENABLED).map(({id,label,Icon})=><button key={id} type="button" className={activeScreen===id?"is-active":""} aria-current={activeScreen===id?"page":undefined} aria-label={label} title={label} onClick={()=>onNavigate?.(id)}><Icon size={19}/><span>{label}</span></button>)}
       </nav>
       <div className="studio-refresh-sidebar-bottom" aria-label="Account actions">
         <button type="button" className={activeScreen==="profile"?"is-active":""} aria-current={activeScreen==="profile"?"page":undefined} onClick={()=>onNavigate?.("profile")} aria-label="Profile and security" title="Profile & security"><Settings size={18}/><span>Profile &amp; security</span></button>

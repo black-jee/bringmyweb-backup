@@ -28,6 +28,10 @@ enable_signup = true
 enabled = true
 file_size_limit = "3MiB"
 
+# Supabase CLI v3 uses local_smtp; CI excludes Mailpit to avoid runner port collisions.
+[local_smtp]
+enabled = true
+
 [edge_runtime]
 enabled = false
 
@@ -65,4 +69,13 @@ verify_jwt = true
 verify_jwt = false
 
 [functions.reconcile-site-test-payment-order]
+verify_jwt = true
+
+[functions.payment-evidence-cleanup-worker]
+verify_jwt = false
+
+[functions.site-form-retention-cleanup]
+verify_jwt = false
+
+[functions.production-owner-bootstrap]
 verify_jwt = true

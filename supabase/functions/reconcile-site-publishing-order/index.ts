@@ -5,6 +5,7 @@ import {
   parseRazorpayCapturedPaymentCollection,
   parseRazorpayReceiptOrderCollection,
 } from "../_shared/razorpay-reconciliation-core.js";
+import { razorpayPaymentEvidenceHash } from "../_shared/razorpay-webhook-core.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -197,20 +198,58 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  const { data: finalRows, error: finalError } = await admin.rpc(
-    "complete_site_publishing_order",
+  const reconciliationEventId = `r_${payment.paymentId}`;
+  const paymentEvidenceHash = await razorpayPaymentEvidenceHash({
+    id: payment.paymentId,
+    order_id: payment.orderId,
+    amount: payment.amountPaise,
+    currency: payment.currency,
+    status: "captured",
+    captured: true,
+    created_at: payment.createdAt,
+  });
+  const { data: evidenceRows, error: evidenceError } = await admin.rpc(
+    "record_site_publishing_payment_evidence",
     {
+      p_event_id: reconciliationEventId,
       p_provider_order_id: payment.orderId,
       p_provider_payment_id: payment.paymentId,
       p_amount_minor: payment.amountPaise,
       p_currency: payment.currency,
+      p_event_created_at: new Date(payment.createdAt * 1000).toISOString(),
+      p_payload_sha256: paymentEvidenceHash,
+      p_verification_source: "reconciliation_api",
     },
+  );
+  const evidence = Array.isArray(evidenceRows) ? evidenceRows[0] : evidenceRows;
+  if (evidenceError || !evidence || evidence.recorded !== true) {
+    console.error("publishing_order_reconciliation_evidence_failed", {
+      code: typeof evidenceError?.code === "string" ? evidenceError.code.slice(0, 16) : "unknown",
+    });
+    return json(503, { error: "provider_payment_evidence_unavailable" });
+  }
+
+  const { data: finalRows, error: finalError } = await admin.rpc(
+    "fulfill_site_publishing_payment_evidence",
+    { p_event_id: reconciliationEventId },
   );
   const final = Array.isArray(finalRows) ? finalRows[0] : finalRows;
   if (finalError || !final || typeof final.applied !== "boolean") {
-    console.error("publishing_order_reconciliation_finalize_failed", {
+    console.error("publishing_order_reconciliation_fulfillment_pending", {
       code: typeof finalError?.code === "string" ? finalError.code.slice(0, 16) : "unknown",
     });
-    return json(503, { error: "reconciliation_finalize_unavailable" });
+    return json(202, {
+      ok: true,
+      reconciled: true,
+      payment: "captured_publication_pending",
+      evidenceRecorded: true,
+      published: false,
+      retryable: true,
+    });
   }
-  return json(200, { ok: true, reconciled: true, payment: "verified", duplicate: !final.applied });});
+  return json(200, {
+    ok: true,
+    reconciled: true,
+    payment: "verified",
+    duplicate: !final.applied,
+  });});

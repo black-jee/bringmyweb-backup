@@ -130,6 +130,7 @@ test("Easy Editing is bundled with the workspace instead of waiting for a deferr
 
 test("authentication entry defers the template workspace until a signed-in user is ready", () => {
   assert.match(authEntry, /import\("\.\/SiteStudioWorkspace\.jsx"\)/);
+  assert.match(authEntry, /if \(isPublicHomeRoute\) return <SiteStudioAuthExperience mode="signup"/);
   assert.match(authEntry, /<LazySiteStudioWorkspace user=\{user\}/);
   assert.doesNotMatch(authEntry, /SITE_STUDIO_TEMPLATE_REGISTRY|createSupabaseDraftAdapter/);
   assert.match(workspace, /SITE_STUDIO_TEMPLATE_REGISTRY\.list\(\)/);
@@ -299,7 +300,8 @@ test("Smart Showcase supports touch swipe, accessible section pagination and saf
 
 test("My Sites Rename updates only the current owner's website name and preserves its public slug", () => {
   assert.match(workspace, /const renameSite = async \(site\)/);
-  assert.match(workspace, /\.from\("site_projects"\)[\s\S]*?\.update\(\{ name \}\)[\s\S]*?\.eq\("id", site\.id\)[\s\S]*?\.eq\("owner_user_id", user\.id\)/);
+  assert.match(workspace, /supabase\.rpc\("rename_site_project",\s*\{\s*p_project_id: site\.id,\s*p_name: name,?\s*\}\s*\)/);
+  assert.doesNotMatch(workspace, /\.from\("site_projects"\)[\s\S]*?\.update\(\{ name \}\)/);
   assert.match(workspace, /Website renamed\. Its public link and saved content are unchanged\./);
   assert.match(workspace, /setSites\(\(current\) => current\.map/);
   assert.match(workspace, /onRename=\{renameSite\}/);
@@ -359,7 +361,7 @@ test("template gallery exposes interactive palette previews before template sele
 
 
 test("editor previews resolve every camel-case and snake-case uploaded asset ID, including imported tree assets", () => {
-  assert.match(workspace, /import \{ resolveOwnerSiteAssetUrls, resolvePublicSiteAssetUrls \} from "\.\/site-asset-urls\.js"/);
+  assert.match(workspace, /import \{[^}]*resolveOwnerSiteAssetUrls[^}]*resolvePublicSiteAssetUrls[^}]*\} from "\.\/site-asset-urls\.js"/);
   assert.match(workspace, /resolveOwnerSiteAssetUrls\(supabase, document, projectId/);
 });
 
@@ -457,7 +459,7 @@ test("site-specific refresh shows a restoration state instead of flashing My Sit
 });
 
 test("authenticated workspace preconnect is optional and cannot block sign-in", () => {
-  assert.match(authEntry, /if \(!canOpenSiteStudio \|\| isPublicRoute \|\| !SUPABASE_URL\) return;/);
+  assert.ok(authEntry.includes("if (!canResolveAuth || isPublicRoute || isPublicHomeRoute || !SUPABASE_URL) return;"));
   assert.match(authEntry, /link\.rel = "preconnect"/);
   assert.match(authEntry, /link\.crossOrigin = "anonymous"/);
 });

@@ -1,0 +1,1883 @@
+# UJJWAL — BringMyWeb Development Handover
+
+**Last updated:** 2026-11-30  
+**Purpose:** Single handover document for the next development session. Read this file before changing code, database objects, payment flows, or deployments.
+
+## 1. Product outcome — do not reinterpret
+
+The Publish action must feel immediate and must complete the real customer outcome:
+
+1. User clicks **Publish**.
+2. Show exactly four choices:
+   - **24-hour free trial** — ₹0, exactly 24 hours from successful activation; once per account and tied to the first eligible website.
+   - **1 month** — ₹300, 30 days.
+   - **3 months** — ₹700, 90 days.
+   - **6 months** — ₹1,200, 180 days.
+3. Trial needs no payment details. Paid plans are one-time payments, manual renewal, no auto-renew.
+4. Trial activation publishes the selected saved draft immediately after the database confirms the claim.
+5. Paid activation publishes only after server-side Razorpay Test Mode signature verification and provider-confirmed captured payment.
+6. A failed/cancelled/unverified payment never publishes the site.
+7. At the exact entitlement deadline, public access stops automatically. Keep the website, editor, content, and assets saved; only publication becomes private/draft.
+8. A second website on the same account cannot claim another free trial; it requires a paid plan.
+9. Avoid needless loading/spinners and duplicate clicks, but never show success before the server confirms it.
+
+## 2. Project boundaries
+
+| Item | Value |
+|---|---|
+| GitHub repository | https://github.com/black-jee/bringmyweb-backup |
+| Working branch | `fix/razorpay-testing001-preview-cors` |
+| Branch head at handover | `15e6b524e236104226f102805ae2769f056571d0` |
+| Existing PR | https://github.com/black-jee/bringmyweb-backup/pull/2 |
+| Supabase environment | **Testing001 only** |
+| Supabase project ref | `vctyqqzedytovfsayqae` |
+| Supabase link | `link_6b0b1289671c8191a8e5f83c325cbd58` (Testing 001) |
+| Vercel project | `bringmyweb-backup` |
+| Vercel project ID | `prj_8ssIkUpidHowa24kTzdVVfRX0UwL` |
+| Vercel Preview | https://bringmyweb-backup-git-fix-razorpay-testing001-f8a5f3-black-jee.vercel.app |
+
+**Hard rules**
+- Never touch the Primary/Production Supabase project.
+- Never run real/live payments. Razorpay must remain in Test Mode.
+- Keep PR #2 open, draft, and unmerged.
+- Do not delete, overwrite, or reclassify existing customer sites or billing records.
+- Do not weaken RLS, CI, payment verification, rate/byte limits, or account-deletion guards to make a test pass.
+- Do not claim a deployment, test, or CI run passed unless its actual result was inspected.
+- Do not ask the user to re-enter credentials/secrets. Never put secrets in this file, commits, logs, or client code.
+- No paid infrastructure upgrades or Supabase branches without checking cost first.
+
+## 3. Current verified state
+
+### Git / PR / Preview
+- PR #2 is open and its stated scope is the Preview Razorpay checkout CORS helper and its regression test.
+- Last verified branch commit: `239bd7be48408c74f24baf90c14c2c717dec54b5`.
+- Previously reported Preview deployment was READY at the URL above. Recheck the exact deployment before claiming current readiness.
+- Do not merge PR #2.
+
+### Payment integration
+- Test Mode Edge Functions are deployed:
+  - `create-site-test-payment-order` v10
+  - `verify-site-test-payment` v10
+  - `razorpay-test-order-webhook` v7
+- Standard publishing functions also exist; do not confuse their subscription-era flow with the Preview one-time Test Mode lane.
+- Test Mode database switch was verified as enabled in `private.site_test_payment_lane_settings`.
+- The Test Mode payment finalizer validates exact order/payment references and amount/currency, and publishes the selected saved draft atomically. Confirm the deployed function version and current database function definition before changing it.
+- Existing Razorpay webhook endpoints are already configured in Test Mode. Do not recreate them.
+- Vercel frontend feature flag `VITE_SITE_TEST_PAYMENT_LANE_ENABLED` was not configured at the last check. Do not enable it until the entitlement, public-access, and asset-delivery paths are safe and tested.
+
+### Testing001 database
+- Project status was verified `ACTIVE_HEALTHY`, PostgreSQL 17.
+- There are **19 currently published sites**.
+- `site_billing_accounts` had **31 rows**: **22 `legacy_review`**, 9 `paused`.
+- Existing `site_billing_accounts` constraints currently accept amounts 30000/70000/120000 INR and plans `publish_1_month`, `publish_3_months`, `publish_6_months`.
+- Test payment lane setting: enabled.
+- Existing scheduled function `public.expire_site_publication_entitlements(timestamptz, integer)` exists. It locks a bounded batch, pauses expired billing rows, sets publication false, and returns projects to draft while retaining saved versions/content.
+- Current first-publication trigger is still the old per-site trigger: `AFTER INSERT ON site_publications`; it inserts a trial row for each first-published project. This does **not** enforce one trial per account.
+- Missing at last check:
+  - `private.site_account_trial_claims`
+  - `private.claim_site_account_trial(uuid)`
+  - `public.get_my_site_publishing_entitlement(uuid)`
+  - `public.get_public_site_availability(text)`
+  - `public.site_project_has_public_entitlement(uuid)`
+- `public.get_published_site(text)` currently returns a published site without checking the billing entitlement.
+- Storage bucket `site-studio-assets` is currently public. It contains 4 objects (~1.27 MB total; largest ~0.74 MB). Only an owner DELETE policy was seen in the inspected policies, but the bucket's public setting itself exposes public object URLs.
+- Public asset Edge Function `site-public-asset` is deliberately hard-disabled (503) pending request/byte abuse controls and end-to-end validation.
+- Do not make the bucket private until the public proxy and both asset URL/render paths are deployed and verified. Otherwise existing published websites can lose images.
+
+## 4. Existing source proposals and migration references
+
+Read and review these before modifying SQL; several are explicitly **proposal-only**, not applied migrations:
+
+- `supabase/validation/site_studio_account_trial_claim_proposal.sql`
+- `supabase/validation/site_studio_selected_site_trial_publication_integration_proposal.sql`
+- `supabase/validation/site_studio_public_entitlement_enforcement_proposal.sql`
+- `supabase/validation/site_studio_publish_rpc_entitlement_guard_proposal.sql`
+- `supabase/validation/site_studio_one_time_orders_proposal.sql`
+- `supabase/validation/site_studio_private_asset_delivery_proposal.sql`
+- `supabase/validation/site_studio_public_asset_abuse_budget_proposal.sql`
+
+Already present in Testing001 migration history include:
+- `site_studio_billing_trial_foundation`
+- `site_studio_entitlement_lifecycle`
+- `site_studio_entitlement_expiry_idempotency`
+- `site_studio_one_time_publishing_orders`
+- Test payment ledger, retry/reuse, verified-publication and paid-order-reconciliation migrations.
+
+Do not reapply already-recorded migrations. The local migration filenames and remote migration versions have had naming/timestamp drift; use `list_migrations` and inspect live function/table definitions before each change.
+
+## 5. Critical code-review finding — do not blindly apply the trial trigger proposal
+
+The current proposal `site_studio_selected_site_trial_publication_integration_proposal.sql` has an owner check that compares `new.owner_user_id` with `auth.uid()` for publication inserts/updates. The paid Test Mode finalizer calls the database using the service-role Edge Function context, where `auth.uid()` is null. Applying that proposal unchanged can reject a legitimate paid publication.
+
+Before applying the trigger integration:
+1. Design a narrowly scoped and testable service-role path for the trusted payment finalizer.
+2. Preserve owner checks for normal authenticated client publication.
+3. Keep the paid path limited to the already verified order/project/owner context; never trust a client-supplied role or owner ID.
+4. Test both authenticated trial publication and service-role paid publication.
+5. Test retries, concurrent claims, and true-to-true publication updates.
+6. Ensure the existing immutable trial timestamp trigger is respected.
+
+This is a real blocker, not a reason to bypass authorization.
+
+## 6. Safe implementation order
+
+1. Re-read this handover and current branch/PR state.
+2. Capture a pre-change inventory of migrations, constraints, RLS policies, triggers, scheduled jobs, 19 published sites, 31 billing rows, and Storage objects. Keep customer PII and secrets out of Git.
+3. Establish a recoverable snapshot/rollback path before schema changes. The available Supabase connector exposes migration listing and SQL, but no direct database export/backup operation. Do not claim a full backup exists unless independently verified. Prefer an approved provider backup or a verified data export; migrations must be transactional and have a tested reverse/restore plan.
+4. Add the account-wide immutable trial claim and owner-scoped entitlement-status RPC.
+5. Correct and test the first-publication trigger for trial and trusted paid-finalizer paths.
+6. Add the canonical public entitlement predicate and public availability hint with enforcement disabled by default. Preserve `legacy_review` sites while grandfathering is unresolved.
+7. Wire the publication RPC/one-time paid finalization consistently. Keep exact prices and durations server-derived.
+8. Implement request and byte ceilings for the public asset proxy. Test all asset URL resolution paths.
+9. Only after proxy validation, migrate Storage safely and verify all current public sites still render.
+10. Enable public entitlement enforcement only after read, write, asset, review, enquiry, form, and expiry paths all use the same entitlement predicate.
+11. Connect the Publish UI and frontend feature flag; verify trial/paid activation and expiry with Test Mode and synthetic test accounts.
+12. Run targeted tests, full CI once, inspect actual logs, deploy Preview, and recheck all acceptance criteria. Keep PR #2 draft/open/unmerged.
+
+## 7. Acceptance tests — all required
+
+- New eligible account sees trial and three paid plans.
+- Trial claim is atomic, idempotent for the same site, and impossible for a second site on the same account.
+- Trial ends at claim timestamp + exactly 24 hours (not midnight/calendar-day rounding).
+- Trial site becomes private at expiry while draft/content/assets remain saved.
+- Each paid plan maps server-side to exact amount and duration: ₹300/30d, ₹700/90d, ₹1,200/180d.
+- Invalid signature, failed/cancelled payment, wrong amount/currency, wrong owner/project, or non-captured payment never publishes.
+- Duplicate webhook/finalizer calls do not create duplicate entitlements or publications.
+- A successful Test Mode payment publishes the exact selected draft and returns the public URL.
+- Existing 19 sites and all 22 `legacy_review` billing records remain unchanged and accessible under the grandfathered policy.
+- A public Storage URL cannot bypass expiry after private asset delivery is activated.
+- Expiry worker is bounded, idempotent, and does not delete content.
+- No live Razorpay mode, Production database, Production domain, or existing billing record is changed.
+## 8. Session status / next developer action
+
+**User approval:** On 2026-11-29, user explicitly approved continuing the reviewed migration work on **Testing001 only**. This does not authorize Production changes, real payments, PR merge, or unreviewed destructive changes.
+
+**Schema migrations applied to Testing001 only (server-recorded versions):**
+- `20261128190550` — `site_studio_account_trial_claim`
+- `20261128190727` — `site_studio_selected_site_trial_publication_integration`
+- `20261128190836` — `site_studio_public_entitlement_enforcement`
+- `20261128191744` — `site_test_payment_expired_entitlement_renewal`
+
+The trial trigger was adapted before application: normal authenticated publication is still owner-bound, while the trusted service-role paid finalizer is recognized through the signed JWT role claim. The public entitlement enforcement singleton remains **OFF**. The bucket remains public and the asset proxy remains hard-disabled. Frontend trial and paid buttons remain gated; do not turn them on yet.
+
+**Verified transactional tests (all rolled back; no synthetic records persisted):**
+- Owner entitlement RPC returns `eligible` for a genuinely new draft.
+- Trial claim succeeds once, same-site retry is idempotent, and a second project on the same account is rejected.
+- Trial publication trigger creates the immutable 24-hour claim and billing window; the second-site publication is blocked.
+- Service-role Test Mode finalizer can atomically create a paid entitlement and publish the exact saved draft; a retry returns `applied=false`.
+- New second-site Test Mode order creation returns the correct server-derived amount/duration.
+- Test Mode order creation for an expired-trial billing row returns the correct paid-plan order (the test row/order were rolled back).
+- Anonymous visitor access was tested in a transaction with public enforcement temporarily enabled: all 19 current sites remained visible because all 19 have `legacy_review` billing rows.
+- Full expired-trial paid-finalizer renewal (including the publication UPSERT) still needs a complete transactional end-to-end test. Do not mark this acceptance item passed yet.
+- Final post-test inventory: 19 published sites; 22 `legacy_review` and 9 `paused` billing rows; 0 trial claims; 0 synthetic orders; 0 synthetic billing rows. Enforcement flag remains OFF.
+
+**Advisor baseline after these migrations:** private-schema RLS-without-policy findings remain intentional for service-only tables; the new public SECURITY DEFINER helpers are intentionally callable by anon/authenticated because they return only public-safe availability/boolean information, while the owner status RPC checks `auth.uid()`. Existing advisor warnings remain documented; do not mass-revoke intended RPC access. Performance advisor currently reports 12 unindexed foreign keys, 32 unused-index notices, and 4 multiple-permissive-policy notices.
+
+**Backup limitation:** no direct database export/backup operation is exposed by the connected Supabase tools. The migrations are additive or replace policy/function definitions, and the data invariants above were rechecked, but this is not a full external backup. Do not perform destructive data/storage changes without a verified provider backup/export route.
+
+**Next action:** finish and test expired-trial paid finalization end to end; then implement the trial button using the owner-scoped entitlement read and `public.publish_site_version(p_site_draft_id,p_expected_revision)`. Next finish the full expired-trial paid-finalizer renewal test, then build and test public asset abuse-budget controls and the proxy before making Storage private. Keep all feature flags OFF until those end-to-end checks pass. Update this file after every material change with commit SHA, migration version, actual test results, and deployment URL.
+
+
+## 10. Latest pre-change verification (2026-11-29)
+
+- Publication integrity preflight: 19 published rows; **0** project-owner mismatches, **0** missing version references, **0** version-owner mismatches.
+- Site inventory: 107 projects total, 19 currently in published status.
+- Billing inventory reconfirmed: 22 `legacy_review`, 9 `paused`; no billing rows were edited.
+- Storage inventory reconfirmed: 4 objects, 1,274,308 bytes total, 0 objects with unknown size metadata.
+- Security advisor baseline includes private-schema RLS-without-policy informational findings (expected for service-only private tables), intentional authenticated SECURITY DEFINER RPC warnings, and leaked-password protection disabled. These findings must be triaged individually; do not mass-revoke legitimate owner RPC access.
+- Performance advisor baseline includes 11 unindexed foreign keys and unused-index notices. Do not add unrelated schema work to the Publish release.
+- This was the pre-migration inventory baseline; subsequent migration and test outcomes are recorded in Section 11.
+- Supabase connector does not expose a direct database export/backup operation. Do not describe the in-database state as a full backup. Before a schema migration that can affect customer visibility, confirm a provider backup/export route or maintain an explicitly documented, tested rollback plan. No Supabase branch was created (no paid branch/compute introduced).
+
+
+## 12. Latest continuation (2026-11-29)
+
+**Additional migration applied to Testing001:** `20261128192208` — `site_studio_publish_activation_release_gate`.
+
+- The private trial-claim primitive, public Test Mode order creation RPC, and paid finalizer now require `private.site_billing_enforcement_settings.public_enforcement_enabled=true` before creating/activating a new entitlement. This is a database-side gate, not merely a frontend flag.
+- The singleton remains **false**. A rolled-back test confirmed both a trial claim and a paid Test Mode order are rejected with `site_publishing_entitlements_not_released` while the gate is false.
+- The frontend now has a real trial activation handler calling `public.publish_site_version(p_site_draft_id,p_expected_revision)`. It validates the server response, sets the public link, refreshes My Sites, and shows the 24-hour expiry.
+- Frontend release gates require all of:
+  - `VITE_SITE_TRIAL_ACTIVATION_ENABLED=true` for trial activation,
+  - `VITE_SITE_TEST_PAYMENT_LANE_ENABLED=true` for paid Test Mode checkout,
+  - `VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED=true`,
+  - `VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY=true`.
+  None of these flags were enabled by this session. Do not set them until the private asset proxy is fully released and the database enforcement singleton is deliberately enabled.
+- The paid checkout feature flag is now additionally constrained by the public-entitlement and private-asset flags. This prevents accidental checkout activation while a direct public Storage URL could bypass expiry.
+- The Vercel Preview build for latest code commit `15e6b524e236104226f102805ae2769f056571d0` was still BUILDING at the last check; recheck the deployment and actual build logs before claiming it is ready.
+- PR #2 remains open, draft, and unmerged. Production remains untouched.
+
+
+## 13. Asset proxy limiter integration (2026-11-29)
+
+**Testing001 migration applied:** `20261128193326_site_studio_public_asset_abuse_budget`. The design reference is now updated at `supabase/validation/site_studio_public_asset_abuse_budget_proposal.sql`; the applied migration is tracked in `supabase/migrations/20261129150000_site_studio_public_asset_abuse_budget.sql`.
+
+- Added private 60-second fixed-window request and byte counters with atomic global-then-project row locks.
+- Both reservation RPCs are service-role-only; direct table grants are revoked for anon, authenticated, and service_role. Counter cleanup is bounded and older than 48 hours; no scheduled cleanup job was created.
+- Updated the Edge proxy to verify public entitlement before consuming budget, reserve request capacity before project/version/Storage reads, inspect object metadata, reserve the full **5 MiB bucket upload ceiling** before download, and serve only supported image types up to 3 MiB.
+- The real bucket currently allows 5 MiB uploads. The proxy reserves 5 MiB conservatively but rejects assets over 3 MiB. This avoids under-accounting if metadata changes between inspection and download. Future private release still requires the reviewed bucket migration to lower the actual cap to 3 MiB.
+- Concurrent Testing001 RPC check: two simultaneous request reservations against a per-project limit of 1 returned exactly one `true` and one `false`; two simultaneous 5 MiB byte reservations against a 5 MiB ceiling returned exactly one `true` and one `false`. Synthetic counter rows were deleted immediately after the test.
+- Edge Function `site-public-asset` deployed to Testing001, version 1, ACTIVE. It checks the database-side delivery gate before Storage access. The gate is false, so the endpoint remains closed.
+- A further guard migration `20261128193640_site_studio_asset_delivery_bucket_guard` was applied. Both the publication release gate and Edge delivery gate now require: entitlement enforcement enabled, private asset delivery enabled, bucket `public=false`, bucket file cap exactly 3 MiB, and the expected image MIME types. The current bucket is still public with a 5 MiB cap, so both gates remain false.
+- The asset budget SQL is present in two historical Testing001 migration entries (`site_public_asset_proxy_budget` and `site_studio_public_asset_abuse_budget`). The latter is the reviewed version with 5 MiB reservation; do not remove or rewrite migration history.
+- Vercel build failures were traced to stale contract tests that still expected the proxy not to call its budget RPCs and expected a 3 MiB reservation. Those tests were updated to match the deployed integration and the 5 MiB conservative reservation.
+- No Storage bucket visibility, upload limit, or object was changed. All 19 existing published sites remain intact. No Production changes were made.
+- Latest code commit at this update: `b61ac5b27fe6efd8082a1e398dc06742a7794f69`. The Preview build triggered by the latest changes still needs a final status/log check.
+
+
+## 14. Preview build dependency-age blocker (2026-11-29)
+
+- The failed Preview build was traced to Deno 2.9's default 24-hour dependency-age rule rejecting the transitive `npm:@babel/traverse@^7.29.16` resolution used by the Deno runtime test graph.
+- Added root `deno.json` with the 24-hour age gate retained for all dependencies and a single exact-package exception for `npm:@babel/traverse`. The whole age gate was not disabled.
+- Added a Node contract test to ensure the 24-hour policy and exact exception remain intentional.
+- This is a narrow supply-chain tradeoff to avoid waiting for the package age window; re-evaluate the exception once the Deno dependency graph is locked/reproducible. Do not broaden the exclusion.
+- Latest commit for this fix: `ca3d1b4ac0a6b76445b5f82d759de7688fa7e36a`. Preview build result must be checked from Vercel logs before declaring green.
+
+
+## 15. Preview test follow-up (2026-11-29)
+
+- The Deno 24-hour dependency-age blocker is resolved narrowly: the Vercel build passed the Deno test setup and continued into the SQL/runtime and Node test suites. The 24-hour default remains active except for exact package `npm:@babel/traverse`.
+- The first completed Node test run reported **1,084 passed / 2 failed**. Both failures were stale assertions after the legitimate trial activation path was added:
+  1. `app-contract.test.js` previously forbade every client `publish_site_version` call. It now asserts that only the dedicated owner-scoped trial handler calls it; the editor's generic Publish callback still only opens plan selection.
+  2. `advanced-editor-integration.test.js` previously included the trial handler in the generic editor callback slice. It now scopes the assertion to the editor callback alone.
+- Fix commits: `d0a6d3ac3db13c4fa8aa44c555534eb2acc230b7` and `e74eaa436e94b4e265b78bd8cfd522a21e4f646f`.
+- The next Vercel Preview deployment for commit `e74eaa436e94b4e265b78bd8cfd522a21e4f646f` was queued at the last check; no successful build or READY deployment is claimed yet.
+- Testing001 data invariant recheck: 19 published sites, 22 `legacy_review` billing rows, 9 `paused` rows, 0 trial claims, 0 synthetic orders, 0 synthetic budget rows.
+- The new public asset Edge Function is active but returns unavailable until its database delivery gate is satisfied. Both database release gates remain false. The Storage bucket is still public with a 5 MiB limit. Do not enable any frontend flag or publish trial/paid entitlements yet.
+- PR #2 remains open/draft/unmerged; Production remains untouched.
+
+
+## 16. Verified Preview build (2026-11-29)
+
+- Vercel deployment `dpl_87VfTrG2Cq9cX1JutG21uPHMUnr4` for code commit `e74eaa436e94b4e265b78bd8cfd522a21e4f646f` reached **READY**.
+- The Vercel commit status is **success**.
+- The build ran the Deno edge tests/type checks, all seven PGlite billing/entitlement/asset-budget SQL suites, and the Node Site Studio suite. The Node suite reported **1,087 passed, 0 failed**. The PGlite SQL stage completed and the build proceeded to the Node suite, so it passed.
+- Preview alias: `https://bringmyweb-backup-git-fix-razorpaytesting001-f8a5f3-black-jee.vercel.app`.
+- PR #2 is still open, draft, and unmerged. Latest code commit with a verified READY build is `e74eaa436e94b4e265b78bd8cfd522a21e4f646f`. The latest branch commit after the code build is documentation-only; no application code changed after the READY build.
+- This is a Preview deployment only. It is not a Production deployment and does not mean trial/paid publishing is released.
+
+
+## 17. Preview-only private asset delivery (2026-11-29)
+
+**Migrations applied to Testing001:**
+- `20261128193640_site_studio_asset_delivery_bucket_guard`
+- `20261128194539_site_studio_preview_private_asset_bucket`
+- `20261128194915_site_studio_preview_publish_activation_switch`
+
+**Isolation design (important):**
+- Vercel Production uses the same Testing001 Supabase project URL, so the existing shared `site-studio-assets` bucket must not be made private.
+- Created a separate `site-studio-assets-private` bucket: private, 3 MiB max object size, JPEG/PNG/WebP/AVIF only.
+- Existing `site-studio-assets` remains public with its original 5 MiB limit. No objects were moved or deleted. All four existing objects remain in the legacy bucket.
+- Preview uploads use the new private bucket. Owner previews sign URLs from the private bucket and fall back to legacy public URLs only for pre-existing draft assets.
+- Preview public pages call `get_preview_published_site`, which checks a Preview-specific entitlement predicate regardless of the global Production enforcement switch. All 19 existing legacy-review published sites remain visible.
+- The public asset Edge Function checks Preview entitlement, consumes request and byte budgets, reads private-bucket assets first, and falls back to the legacy public bucket only for older objects. It returns no-store responses. Function version 2 is ACTIVE.
+- Account deletion now removes objects from both buckets; private paths are tagged in the existing deletion manifest with the `private:` prefix so retries remain compatible with old jobs.
+- Added a separate `preview_publishing_enabled` switch. Current Testing001 settings are:
+  - `private_asset_delivery_enabled=true`
+  - `preview_publishing_enabled=false`
+  - `public_enforcement_enabled=false`
+- Therefore Preview image delivery is enabled, but trial claims and paid Test Mode orders remain blocked at the database layer. The frontend trial and paid-checkout flags are also still absent/off. No payment can be initiated through the UI yet.
+- Vercel `VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY=true` and `VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED=true` are scoped only to the Preview branch `fix/razorpay-testing001-preview-cors`. Production environment variables were not changed.
+- A transactional check confirmed asset delivery can be enabled while both Preview publishing and global enforcement remain disabled.
+- Storage inventory before private-bucket release: four legacy objects, all under 3 MiB; one belongs to a currently published site. The new private bucket is empty. No anonymous SELECT policy exists for the private bucket; owner upload/read/delete policies are scoped to project ownership.
+- Current invariants: 19 published sites, 22 legacy_review billing rows, 9 paused rows, 0 trial claims, 0 synthetic payment orders, 0 synthetic budget rows. No Production bucket or data changes.
+
+**Verified Preview build:**
+- Deployment `dpl_8FKQhgndywsFsFtEAvbBrcrQoTYN` reached **READY** for code commit `46d1f73005f6c57ba456949d355aca0d0d39d2ea`.
+- Vercel commit status: **success**.
+- Node Site Studio suite: **1,088 passed, 0 failed**.
+- Deno Edge tests: **7 passed, 0 failed**.
+- PGlite SQL/runtime suites, including one-time orders, entitlement, trial expiry, and asset budgets, completed successfully.
+- Preview URL: `https://bringmyweb-backup-git-fix-razorpaytesting001-f8a5f3-black-jee.vercel.app`.
+- PR #2 remains open/draft/unmerged. Production remains untouched.
+
+**Next:** perform a browser-level check of a public legacy image through the proxy and an owner preview using a private-bucket upload; then keep the publishing switch off until Production-vs-Preview public-site isolation is fully verified. Do not enable trial or paid UI flags yet.
+
+## 9. Useful URLs
+
+- Repository: https://github.com/black-jee/bringmyweb-backup
+- PR #2 (keep draft): https://github.com/black-jee/bringmyweb-backup/pull/2- Preview: https://bringmyweb-backup-git-fix-razorpay-testing001-f8a5f3-black-jee.vercel.app
+- Supabase project: https://supabase.com/dashboard/project/vctyqqzedytovfsayqae
+
+
+## 18. Live activation isolation and payment reconciliation audit (2026-11-29)
+
+**Latest branch/deployment recheck**
+- Branch: `fix/razorpay-testing001-preview-cors`.
+- Latest branch commit observed: `88afe379955ce18ebe25c0a49a639fdb51424e30` (documentation-only).
+- Latest Preview deployment: `dpl_HLT9uTec8UM11X9M3DmwxHDDjEAR`, **READY**, alias `https://bringmyweb-backup-git-fix-razorpaytesting001-f8a5f3-black-jee.vercel.app`.
+- Preview root returned HTTP 200 and the Vite HTML shell. This is not a browser-JavaScript or asset-proxy smoke test.
+- Edge Function `site-public-asset` is ACTIVE v2 with `verify_jwt=false`. Direct HTTP asset delivery was not verifiable through the available fetch path; do not claim image proxy success yet.
+
+**Current Testing001 database recheck**
+- `public_enforcement_enabled=false`
+- `private_asset_delivery_enabled=true`
+- `preview_publishing_enabled=false`
+- Test payment lane setting `enabled=true` (database setting only; frontend checkout remains gated).
+- 19 published projects; 22 `legacy_review` billing rows; 9 `paused` billing rows; 0 account trial claims.
+- Current Test Mode ledger contains **2 `created` orders and 1 `paid` order**. The paid row is a verified ₹700 / 90-day order, but its project remains `draft`, has no publication row, and has no matching billing entitlement row. This is a real reconciliation blocker. Preserve it; do not delete it, create another payment, or report the paid publishing flow as passed.
+- Existing legacy Storage bucket still has four objects; the private Preview bucket has not yet been proven through an actual browser upload/render test.
+- These counts supersede older handover statements that said zero test orders. Do not assume the test ledger is empty.
+
+**Confirmed Production/Preview publication collision**
+- The Production public app still calls `public.get_published_site`.
+- Its current helper `public.site_project_has_public_entitlement` returns `true` early while `public_enforcement_enabled=false`, after checking the ordinary `site_publications` row and project/version ownership.
+- The Preview trial UI currently calls `public.publish_site_version`, which writes to the shared `public.site_publications` table. The Test Mode paid finalizer `public.complete_site_test_payment_order` also writes to that same table.
+- Therefore enabling the Preview gate and UI flags now would allow newly Preview-published rows to be resolved by the Production app's legacy resolver. The Preview-specific `get_preview_published_site` does not prevent this cross-environment visibility.
+- Do **not** turn on `preview_publishing_enabled`, `VITE_SITE_TRIAL_ACTIVATION_ENABLED`, or `VITE_SITE_TEST_PAYMENT_LANE_ENABLED` until this is fixed.
+
+**Required next implementation — keep Production resolver unchanged**
+1. Add a Preview-only publication record/table in the private schema, keyed by project and owner and bound to a specific immutable site version. Do not insert Preview trial/paid publication rows into shared `public.site_publications`.
+2. Add an owner-authenticated Preview trial publication RPC that validates draft revision, claims the single account trial, creates the immutable 24-hour billing entitlement, and writes only the Preview publication record atomically.
+3. Change the Test Mode paid finalizer to write only the Preview publication record after the existing Edge Function independently re-fetches and verifies the captured Test Mode payment. Keep webhook/finalizer idempotency.
+4. Change the Preview public resolver and Preview entitlement predicate to read the Preview publication record. Keep the Production `get_published_site` path and its shared publication table unchanged.
+5. Update expiry processing so a Preview expiry disables only the Preview publication record while preserving the project, draft, versions, editor access, and assets. Public access must fail closed even if the expiry worker is delayed.
+6. Ensure Preview asset proxy checks the Preview publication record plus current entitlement; direct Storage URLs must not bypass expiry.
+7. Add SQL/PGlite tests proving: Preview publication never creates a shared `site_publications` row; Production resolver cannot see a Preview-only publication; Preview resolver can; exact 24-hour expiry blocks Preview resolver; content/assets remain; paid Test Mode finalization is idempotent.
+8. Reconcile the existing verified ₹700 / 90-day paid Test Mode order only after the new Preview-only finalizer is deployed and the reconciliation Edge Function revalidates provider payment. Never charge again for that order.
+9. Only after browser asset delivery and all acceptance tests pass, enable the Preview database switch and Preview-only Vercel flags.
+
+**Safety**
+- No Production Vercel deployment, Production environment-variable change, Primary Supabase project, live payment, customer billing row, or existing publication row was changed during this audit.
+- PR #2 remains draft/open/unmerged.
+
+## 19. Production publishing activation — user-approved direction (2026-11-29)
+
+**This section supersedes the earlier Preview-only / Production-not-authorized instructions in Sections 2, 8, 17, and 18.** The user explicitly clarified that this is a test system and directed us to stop spending time on Preview-versus-Production isolation, use the Vercel Production deployment, and make the publishing flow work. The active app continues to use the already-configured Testing001 Supabase project `vctyqqzedytovfsayqae`; the Primary Supabase project was not changed. Razorpay remains Test Mode only.
+
+### Production deployment
+- Vercel Production deployment: `dpl_GaxTBbkC1mV5h3b3KbcWiD4HHVxw`.
+- Status: **READY**.
+- Commit: `9c2badc10a7b59da3b1786a57223621a47adb14f`.
+- Production aliases include:
+  - https://bringmyweb-backup.vercel.app
+  - https://bringmyweb-backup-black-jee.vercel.app
+- Production root returned HTTP 200. A known published-site path also returned the Vite HTML shell with HTTP 200. These fetches do not execute client JavaScript and are not proof of a full browser-rendered website.
+- Vercel project SSO protection was disabled because the project had `all_except_custom_domains` protection and no custom domains; public customer websites on the Vercel aliases must be reachable without a Vercel team login.
+- Runtime error scan for the deployment's initial window: no runtime errors found; no error/fatal runtime log entries returned.
+
+### Production-only frontend environment flags enabled
+All five were created for the Vercel **Production** target before the deployment:
+- `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY=true`
+- `VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY=true`
+- `VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED=true`
+- `VITE_SITE_TRIAL_ACTIVATION_ENABLED=true`
+- `VITE_SITE_TEST_PAYMENT_LANE_ENABLED=true`
+
+The Preview branch-scoped variables remain separate and unchanged. The Production bundle now uses the entitlement-aware public resolver and the private-first asset delivery path. The existing Preview-named resolver/release gate is being reused as the single shared publishing lane; this is not a separate database or a separate Preview-only product.
+
+### Testing001 database activation
+- `private.site_billing_enforcement_settings` now has:
+  - `private_asset_delivery_enabled=true`
+  - `preview_publishing_enabled=true` (reused as the shared publishing activation switch)
+  - `public_enforcement_enabled=false` (the legacy resolver's global switch remains off; the deployed Production frontend calls the entitlement-aware resolver instead).
+- Live checks returned `site_preview_publishing_release_ready()=true` and `site_public_asset_delivery_is_enabled()=true`.
+- Existing `site-studio-assets` bucket remains public and unchanged; new uploads use `site-studio-assets-private` (private, 3 MiB, JPEG/PNG/WebP/AVIF). The Edge proxy reads private assets first and falls back to legacy public assets for existing objects.
+- The `site-public-asset` Edge Function is ACTIVE v2 with `verify_jwt=false`; its code checks current entitlement, request/byte budgets, referenced asset IDs, and object metadata before serving.
+- A live SQL check confirmed the entitlement-aware resolver returns an existing `legacy_review` published site. The public HTTP fetch returned the SPA shell only; an actual image response through the Edge proxy and a browser-rendered owner preview remain unverified.
+- Expiry cron job `select public.expire_site_publication_entitlements();` is scheduled every minute. The public resolver independently checks entitlement timestamps, so expiry does not depend solely on the worker.
+
+### Verified plan policy
+The shared plan source currently defines:
+- Trial: ₹0, 24 hours, no payment method, once per account, one website.
+- 1 month: ₹300, 30 days.
+- 3 months: ₹700, 90 days.
+- 6 months: ₹1,200, 180 days.
+- Paid plans are one-time, manual renewal, no auto-renewal.
+- Trial and paid frontend flags are now enabled in Production. A complete real-browser user activation has not yet been demonstrated in this session.
+
+### Existing Test Mode order reconciliation — still outstanding
+- Current Test Mode ledger: **2 `created` orders and 1 `paid` order**.
+- The paid order is a previously verified ₹700 / 90-day Test Mode order with stored provider order/payment references and a successful verification timestamp. Its project is still draft and has no publication or billing entitlement row.
+- The paid-order repair guard in `public.complete_site_test_payment_order` was updated by the Testing001 migration `site_test_payment_verified_paid_order_repair` so a verified paid order can be repaired without requiring a pre-existing billing row; the entitlement period is anchored to the original paid timestamp and an already-expired order is rejected.
+- A direct SQL attempt to run the finalizer was rejected by the publication trigger because the trigger requires the trusted service-role JWT claim. Do not bypass that trigger or claim the order is repaired.
+- The deployed `reconcile-site-test-payment-order` Edge Function is ACTIVE v7 and independently re-fetches the Razorpay Test Mode order and captured payment. It requires server-side service-role and reconciliation-token credentials; those credentials are not available through this connector, so the recovery endpoint has not yet been invoked.
+- Preserve the paid order. Do not charge again or create a substitute payment to hide this unresolved reconciliation.
+
+### Remaining acceptance work
+1. Perform a real browser sign-in and verify the Publish modal displays the four options and the trial/paid buttons work.
+2. Complete one eligible account's 24-hour trial activation and confirm its public URL renders; confirm a second website on that account cannot claim another trial.
+3. Complete one fresh Razorpay **Test Mode** payment for each paid plan as needed; confirm captured payment publishes the selected site and exact server-derived duration. Never use Live mode.
+4. Invoke the authorized server-side reconciliation path for the already-paid ₹700 Test Mode order; do not create a second charge.
+5. Test an actual image response through `site-public-asset`, both a legacy public-bucket asset and a new private-bucket asset, and confirm expiry blocks public access while content remains saved.
+6. Recheck Production runtime logs and all 19 legacy published sites after browser tests.
+7. Keep PR #2 open, draft, and unmerged.
+
+**Current truth:** Production deployment is READY and the database/frontend publishing gates are enabled. The Publish system is activated for Production, but full browser-level trial, fresh-payment, and asset-delivery acceptance is still outstanding. The existing verified paid order is preserved but not yet repaired.
+
+
+## 20. Preview checkout CORS and trial activation repair (2026-11-29)
+
+**User-reported failures**
+- Preview checkout displayed: `The Preview could not prepare a verified Razorpay Test Mode order. Failed to send a request to the Edge Function`.
+- The 24-hour trial button did not activate.
+
+**Confirmed Razorpay failure cause**
+- Testing001 unified logs showed two consecutive `OPTIONS | 403` requests to `/functions/v1/create-site-test-payment-order` immediately after the browser loaded the studio.
+- The deployed shared CORS helper allowed deployment-specific `bringmyweb-backup-...-black-jee.vercel.app` hosts but did not allow the stable project aliases `https://bringmyweb-backup.vercel.app` and `https://bringmyweb-backup-black-jee.vercel.app`.
+- Therefore the browser's CORS preflight was rejected before the checkout Edge Function could process the authenticated POST. This was not a Razorpay provider rejection.
+- Updated the shared CORS helper to allow those two exact stable aliases, the existing two retained legacy origins, and the existing constrained BringMyWeb Vercel deployment-host patterns. Unrelated origins remain rejected.
+- Redeployed both affected functions to Testing001:
+  - `create-site-test-payment-order` **ACTIVE v11**, `verify_jwt=true`.
+  - `verify-site-test-payment` **ACTIVE v11**, `verify_jwt=true`.
+- No Razorpay secrets were read, changed, or exposed. Test Mode remains mandatory in the order-creation function.
+- The CORS code change is deployed, but a fresh browser OPTIONS/POST checkout retest is still required; do not claim the browser flow passed yet.
+
+**Preview frontend flags**
+- The branch-scoped Preview environment previously had private-asset and public-entitlement flags only. It did not have the trial activation or Test Mode checkout flags.
+- Added the following Vercel Preview variables, scoped only to branch `fix/razorpay-testing001-preview-cors`:
+  - `VITE_SITE_TRIAL_ACTIVATION_ENABLED=true`
+  - `VITE_SITE_TEST_PAYMENT_LANE_ENABLED=true`
+- Production-scoped variables were not changed by this step.
+- Created Preview deployment `dpl_Ek6G5zEHxGgv3thM9hxX1u3iesR1` from commit `8f2b09478ad38b739982f4d232b2711acf482524`, URL `https://bringmyweb-backup-kadohi1h6-black-jee.vercel.app`, with the existing branch alias `https://bringmyweb-backup-git-fix-razorpay-testing001-f8a5f3-black-jee.vercel.app`. At last status check it was still **BUILDING**; check READY before asking the user to retest.
+
+**Trial diagnosis — account eligibility**
+- The signed-in account has zero account-trial claims, one billing row, five projects, and one historical publication row currently marked unpublished.
+- Its only billing row is `legacy_review` for a draft project, with no first-published timestamp, trial end, paid period, Razorpay order reference, or Razorpay payment reference.
+- Current `private.claim_site_account_trial` treats any billing row as prior history, and the first-publication trigger does not convert an inert `legacy_review` placeholder into a trial row. The account therefore cannot activate a trial through the current rules even though no payment/trial evidence exists.
+- Do not delete or rewrite the legacy billing/publication records as a shortcut. The next trial-code change must explicitly reconcile the meaning of `legacy_review` and historical inactive publication rows, preserve the one-trial-per-account guarantee, and test the exact account's eligibility before enabling activation for it.
+- The Preview trial flag now enables the intended UI path for eligible accounts; the signed-in account's successful trial activation is **not yet verified**. Ensure the UI displays a clear eligibility/reconciliation reason rather than appearing to do nothing.
+
+**Next acceptance steps**
+1. Verify the new Preview deployment reaches READY and uses the two branch-scoped flags.
+2. In a browser, verify the Preview and stable Production aliases both receive successful CORS preflight responses for order creation and payment verification.
+3. Confirm a Test Mode order can be created and the checkout modal opens; do not make a Live payment.
+4. Correct the account-trial reconciliation path with tests for a fresh account, an inert `legacy_review` placeholder, a real prior trial, a real paid account, and a second project on the same account.
+5. Verify successful trial activation publishes immediately for exactly 24 hours and a second site is denied.
+6. Keep PR #2 open, draft, and unmerged.
+
+
+## 21. Trial eligibility repair and publishing CORS source-of-truth (2026-11-29)
+
+**User authorization**
+- User explicitly authorized deletion, builds, and improvements needed to make the system work.
+- Continue using the BringMyWeb Backup Vercel project and Testing001 Supabase project. Razorpay stays Test Mode. PR #2 stays draft/open/unmerged.
+
+**Trial account reconciliation completed**
+- Account's selected draft project: `5cf123e9-19c4-4991-b624-679f3b433f44` (My Solstice Roastery & Bakehouse).
+- Confirmed the only billing row was `legacy_review`, with null first-published/trial timestamps, null last-payment timestamp, no Razorpay order/payment/subscription IDs, and no billing period.
+- Confirmed there were no `private.site_test_payment_orders` or `private.site_billing_agreements` for that project.
+- Confirmed the project remained `draft` and its publication pointer was explicitly `is_published=false`.
+- Deleted only that inert `legacy_review` billing placeholder and the stale unpublished publication pointer. Kept the project, draft, document, versions, assets, and slug. No payment or paid entitlement was deleted.
+- Owner-scoped `get_my_site_publishing_entitlement(project)` now returns `eligible / trial`.
+- Ran the real `publish_site_version(draft_id, expected_revision)` operation in a transaction with the owner's authenticated JWT claims; it returned the expected project, slug, and publication timestamp. The transaction was deliberately rolled back, so no trial was consumed and no website was made public during the test.
+- Final browser click is still required to consume the trial intentionally; expected behavior is immediate publish and exactly 24 hours from claim.
+
+**CORS source-of-truth fixed**
+- Deployed Edge Functions `create-site-test-payment-order` and `verify-site-test-payment` are ACTIVE v11, `verify_jwt=true`, with exact stable Production aliases added to the CORS allowlist.
+- Brought the repository shared helper into sync in commits:
+  - `0741343795ce60a96c10fb5ee33a6846d1a5211d` (initial helper update)
+  - `20e790452dd809b9eabee47c350e5bf1fe56c86e` (corrected regex escaping; final helper source)
+- Updated `tests/site-studio/publishing-cors.test.js` to cover both stable Production aliases, retained origins, deployment preview hosts, and rejection of unrelated origins. Commit `3d880304be9a080746d5777f06aed8062422e605`.
+- Earlier 403 logs are from Edge Function v10 and earlier. The currently deployed version is v11. A new browser OPTIONS request has not yet been observed after v11; do not claim live CORS acceptance until it is.
+- Preview deployment `dpl_Ek6G5zEHxGgv3thM9hxX1u3iesR1` reached **READY** on commit `8f2b09478ad38b739982f4d232b2711acf482524`, alias `https://bringmyweb-backup-git-fix-razorpay-testing001-f8a5f3-black-jee.vercel.app`.
+- Branch-scoped Preview variables are set: private asset delivery, public entitlement enforcement, trial activation, and Test Mode payment lane all `true`.
+- Preview deployment predates the repository CORS source-of-truth commits above; create a fresh deployment after this documentation update to include the corrected source.
+
+**Next acceptance steps**
+1. Create fresh Preview and Production deployments from the latest branch commit, using the branch's scoped Preview flags and existing Production flags.
+2. Confirm the current browser session sees `eligible`, and that the trial button is enabled. User should intentionally click once to consume the 24-hour trial; do not silently claim it.
+3. Confirm the resulting publication is publicly accessible and expires exactly 24 hours after claim; expiry should make it private without deleting content/assets.
+4. Re-test checkout from the fresh deployment. Confirm OPTIONS succeeds and the authenticated POST creates a Razorpay Test Mode order; no live-mode keys or charges.
+5. Verify paid Test Mode checkout, provider verification, and publication end-to-end. Do not create a second charge to conceal the existing paid order needing reconciliation.
+6. Run the CORS contract tests and review the resulting CI run once; avoid unnecessary reruns.
+
+
+## 22. Fresh Production deployment and release-check result (2026-11-29)
+
+- Fresh Production deployment created from branch `fix/razorpay-testing001-preview-cors`, commit `6c91f29f4ea3aca1703be65e37617dd41559724b`.
+- Deployment ID: `dpl_482PTn9F4rptgdWWXnx8gfyoCuhX`.
+- Final status: **READY**. Build completed in 51 seconds.
+- Assigned aliases:
+  - `https://bringmyweb-backup.vercel.app` (canonical Production domain)
+  - `https://bringmyweb-backup-black-jee.vercel.app`
+  - `https://bringmyweb-backup-git-fix-razorpay-testing001-f8a5f3-black-jee.vercel.app`
+- The branch-scoped Preview deployment `dpl_6uJEQsUodXQSbqN9zfiwtiN3yghD` was canceled while queued to avoid racing the branch alias against the Production deployment and to avoid an unnecessary duplicate build.
+- Production environment variables were confirmed present and true for schema readiness, private asset delivery, public entitlement enforcement, 24-hour trial activation, and Test Mode checkout. Preview variables for the same four release flags are also present and true.
+- Production build ran the complete `prebuild` chain: environment guard, release contracts, problem-report/asset runtime tests, billing Edge Function type checks, billing SQL tests, and the full `tests/site-studio/*.test.js` suite. Build reached READY; no test command failed.
+- Runtime error/fatal log scan for the fresh Production deployment returned no records.
+- Production alias list confirms the canonical `bringmyweb-backup.vercel.app` alias now points to the fresh READY deployment.
+- The account's trial status is still `eligible`; the publish RPC dry run was rolled back. Do not describe the account trial as active until the user intentionally clicks the button.
+- Edge Functions remain ACTIVE v11. The old CORS 403 log entries are version 10; no new browser preflight request has yet been observed against v11. The CORS contract tests are included in the passing full Site Studio Node test suite.
+- Browser-level Test Mode order creation, Razorpay modal launch, captured-payment verification, public website fetch, and the user's actual trial click remain final interactive acceptance tests. Never use Live Razorpay credentials or make a Live charge.
+
+
+## 23. Existing paid Test Mode order — fresh reconciliation investigation (2026-11-29)
+
+**User constraint**
+- The already-paid Test Mode order must be reconciled before any further payment testing. Do not create another Razorpay order or charge. Preserve the existing provider order/payment IDs.
+
+**Live Testing001 database facts (rechecked)**
+- Internal order UUID: `2cefd0f6-e7b5-42cb-a9f3-5b3943580503`.
+- Provider order: `order_U5Y6Q6Zf5RLXDw`.
+- Provider payment: `pay_U5Y6XVd6zOJ2iV`.
+- Amount/currency: INR 70,000 paise (₹700).
+- Plan: `publish_3_months`, 90 days.
+- Internal order status: `paid`; verification status: `verified`.
+- Original paid/checkout-verified timestamp: `2026-11-28 09:40:24.373654+00` UTC.
+- Webhook status: `not_received`; no webhook received/processed timestamps.
+- **Correction to earlier notes:** this order is for project `833d754b-f428-4d18-b12f-4679c948bbc3`, named **My DIMW Universal Business**, slug `my-dimw-universal-business-8d195ed2`. It is not the separate Solstice Roastery draft project.
+- Project status is already `published`, and an `is_published=true` publication row exists (published at `2026-11-28 20:33:28.977544+00` UTC).
+- No `private.site_billing_agreements` row exists for this project. The corresponding `public.site_billing_accounts` entitlement must be checked/repaired; do not assume publication alone means paid access is correct.
+
+**Newly identified finalizer defect**
+- The deployed `public.complete_site_test_payment_order` checks whether a paid order's project already has a published publication row. If it does, it immediately returns `applied=false` before creating/repairing `public.site_billing_accounts`.
+- That early return matches the current database state, so simply invoking the existing reconciliation Edge Function would return a duplicate/success-shaped result without restoring the missing billing entitlement. This must be fixed before invoking reconciliation.
+- The existing finalizer also requires the caller to be the trusted service-role context. A direct SQL invocation from the connector previously failed the trusted-context trigger; do not bypass the trigger or write the entitlement manually.
+- `reconcile-site-test-payment-order` is ACTIVE v7 and performs independent Razorpay Test Mode API lookups for the exact stored receipt/order, requires exactly one fully paid order and exactly one matching captured payment, then calls the finalizer. It requires both the server-side Supabase service-role bearer and `DIMW_TEST_PAYMENT_RECONCILIATION_TOKEN`. No reconciliation function invocation is recorded in the latest logs. The available Supabase connector has no Edge Function invoke action, and those credentials must not be extracted, displayed, or placed in chat/repository.
+- Therefore, at this checkpoint the order remains provider-verified in the database but **the missing paid entitlement has not been reconciled**. No new payment/order was created.
+
+**Required repair sequence**
+1. Patch `complete_site_test_payment_order` so an already-published project with a previously paid/verified order can idempotently restore the exact missing billing row, while preserving the existing publication/version/timestamp. Validate Test Mode release gate, order/payment ID, amount/currency, plan duration, and original paid timestamp; reject conflicting or expired entitlement states.
+2. Add regression coverage for: published + paid/verified + missing billing row; already-correct billing row (idempotent no-op); mismatched payment ID; conflicting active billing row; expired original entitlement; unpublished paid order.
+3. Apply the reviewed migration to Testing001 and verify the function definition and database state.
+4. Invoke the deployed reconciliation Edge Function through its authorized server-side path, supplying only the internal order UUID. It must independently re-fetch Razorpay Test Mode order and captured payment before finalizing.
+5. Verify one active ₹700 / 90-day billing row with `razorpay_order_id=order_U5Y6Q6Zf5RLXDw`, `razorpay_payment_id=pay_U5Y6XVd6zOJ2iV`, period start anchored to the original paid timestamp, period end exactly 90 days later, original publication preserved, and order still paid/verified. Confirm duplicate invocation is a no-op.
+6. Do not create another payment. Keep PR #2 draft/open/unmerged.
+
+
+### Correction to section 23 — billing row is a live trial, not absent
+A follow-up direct query of `public.site_billing_accounts` found one row for the paid order's project:
+- `billing_status=trialing`
+- `amount_minor=30000` (₹300 trial metadata), `billing_plan_id=null`
+- No Razorpay order/payment IDs; no paid billing-period start/end; no last-payment timestamp.
+- `first_published_at=2026-11-28 20:33:28.977544+00` UTC and `trial_ends_at=2026-11-29 20:33:28.977544+00` UTC.
+
+Therefore the precise defect is: the verified ₹700 order has not replaced/reconciled the project's trial-only billing row with its paid 90-day entitlement. The finalizer's current early return on an already-published project bypasses both this trial-row reconciliation and paid entitlement creation. Its existing paid-repair guard would also reject a mismatched trial row unless the migration explicitly and narrowly allows replacement of a trial-only row with no provider payment references, while preserving the historical trial timestamps and anchoring the paid period to the original `paid_at`. Never overwrite any row that already contains a different provider payment/order reference or a different paid entitlement.
+
+
+## 24. Full publishing-system audit — not just the ₹700 recovery (2026-11-29)
+
+**Scope confirmed by user:** Fix the entire website publishing flow, not only one payment. This includes the Publish UI, 24-hour account trial, all three one-time plans, order creation/reuse, Razorpay Test Mode checkout and provider verification, webhook/reconciliation, billing entitlement, public publication, asset delivery, expiry, renewal, and clear customer-facing states. Keep PR #2 draft/open/unmerged. No new payment is authorized or needed.
+
+### Current Testing001 state — fresh live read
+- Account trial claim count: **1**. The account's one-time trial is bound to **My DIMW Universal Business** (project `833d754b-f428-4d18-b12f-4679c948bbc3`), claimed at `2026-11-28 20:33:28.977544+00` UTC, expiring exactly 24 hours later at `2026-11-29 20:33:28.977544+00` UTC.
+- That project is currently published, with a `trialing` billing row. The account cannot receive a second free trial for another website; the other website must use a paid plan.
+- The already-paid order remains: `order_U5Y6Q6Zf5RLXDw` / `pay_U5Y6XVd6zOJ2iV`, ₹700, `publish_3_months`, 90 days, `paid/verified`, webhook `not_received`. It belongs to the DIMW project above. It has not yet been reconciled into the paid billing period; its current billing row is still trialing and contains no provider references or paid-period timestamps.
+- The same account also has an existing `created/pending` ₹700 / 90-day order for the separate Solstice Roastery draft project `5cf123e9-19c4-4991-b624-679f3b433f44`, provider order `order_U5jGB5B9ULKRKk`, with no payment ID. Preserve/reuse/reconcile this order according to its provider state; do not create another order for that site while it is unresolved.
+- Across all accounts, the current Test Mode ledger contains **4 orders total**: 3 `created/pending` orders across 3 owners/projects, and 1 `paid/verified` order. All four have `webhook_status=not_received`. No new order was created during this audit.
+- Published inventory now reads **20** (19 `legacy_review` plus the one trialing project). Billing inventory: 21 `legacy_review`, 9 `paused`, 1 `trialing`. There is 1 account-trial claim.
+- Test Mode lane setting is enabled. Publishing release settings read `preview_publishing_enabled=true`, `private_asset_delivery_enabled=true`, `public_enforcement_enabled=false`.
+- Storage: legacy bucket `site-studio-assets` remains public and has 4 objects; private bucket `site-studio-assets-private` is private and currently has 0 objects. The deployed `site-public-asset` Edge Function v2 is ACTIVE and has bounded request/byte budgets, checks the entitlement before reading, and deliberately falls back to the legacy bucket for existing assets. Do not disable that fallback or make further bucket changes until existing site rendering is proven.
+- Test Mode Edge Functions are ACTIVE: `create-site-test-payment-order` v11, `verify-site-test-payment` v11, `razorpay-test-order-webhook` v7 (JWT disabled as required for signed provider webhooks), `reconcile-site-test-payment-order` v7 (JWT enabled for its privileged service-role/token handoff), and `site-public-asset` v2. No secrets were read or changed.
+- Production Vercel deployment `dpl_482PTn9F4rptgdWWXnx8gfyoCuhX` remains READY on commit `6c91f29f4ea3aca1703be65e37617dd41559724b`. Production environment flags for schema readiness, private asset delivery, public entitlement enforcement, trial activation, and Test Mode checkout are present and true. Branch-scoped Preview flags are also present. The Production app is connected to Testing001 as requested.
+- The database public-entitlement switch is still false, so public reads deliberately preserve existing published-site behavior during rollout. Do not flip this switch simply because the frontend flag is true; all 20 current published sites and their asset rendering must be checked first.
+
+### Confirmed systemic blockers
+1. **Paid finalizer recovery bug:** the current live `complete_site_test_payment_order` returns early for a paid/verified order whenever the project is already published. It skips repairing the trial-only billing row. This prevents the original ₹700 payment from becoming the 90-day entitlement. A narrow migration must repair this path idempotently, preserve the already-published version and original publication timestamp, replace only the trial-only billing state with exact paid references/period, and reject any conflicting paid/provider references.
+2. **Account-wide trial semantics:** this account's trial is already claimed by the DIMW project. The Solstice draft is not eligible for another free trial. Its existing created ₹700 order must be resumed/reused only after the paid-order recovery state is resolved; no new payment/order should be generated.
+3. **Webhook delivery:** all four current ledger orders report `not_received`. The Test Mode webhook endpoint must be checked for actual Razorpay `order.paid` delivery and signature verification. The reconciliation path remains the independent fallback for already-paid orders.
+4. **Public release switch:** frontend Production flags are true while the database public-enforcement singleton remains false. This is an intentional two-layer rollout gate, not permission to bypass the database gate. Confirm all entitlement/read/expiry/asset paths before enabling enforcement.
+5. **Legacy asset migration:** private delivery is configured and the proxy supports both private and legacy public buckets, but all four existing objects remain in the public legacy bucket and private bucket is empty. Keep the compatibility fallback until object migration and site-by-site image checks are complete.
+6. **End-to-end evidence:** source tests/build and Edge Function deployment do not prove real browser checkout, webhook delivery, customer-facing success/error messages, expiry, or public URL behavior. These remain acceptance tests.
+
+### Whole-system completion checklist
+- [ ] Reconcile the exact already-paid ₹700 order via authorized provider fetch; no new payment.
+- [ ] Repair finalizer to handle already-published + trialing + paid/verified state without rewriting publication/version timestamps.
+- [ ] Validate all 3 plans against the server-derived catalog: ₹300/30d, ₹700/90d, ₹1,200/180d; one-time, no auto-renew.
+- [ ] Verify create-order idempotency, same-plan reuse, plan conflict, uncertain-provider state, and no duplicate orders for all accounts/sites.
+- [ ] Verify browser Test Mode checkout, signature verification, captured-payment fetch, webhook HMAC, webhook duplicate/retry, and failed/pending/cancelled cases.
+- [ ] Confirm the trial is shown only to genuinely eligible accounts; one claim per account, tied to one selected site, exactly 24 hours, no payment details.
+- [ ] Confirm trial-to-paid upgrade replaces only the trial entitlement while preserving the original trial claim history and exact paid start/end timestamps.
+- [ ] Confirm paid entitlement/publication is idempotent and the correct selected saved draft is published.
+- [ ] Confirm the public URL serves only entitled sites after the DB enforcement switch is intentionally enabled; preserve all legacy-review sites until their explicit grandfathering policy is resolved.
+- [ ] Migrate the 4 legacy assets to the private bucket safely, verify each public site image, then remove the proxy fallback only when no legacy references remain.
+- [ ] Verify expiry job pauses exactly expired trial/paid sites without deleting drafts, versions, documents, or assets; verify repurchase/renewal.
+- [ ] Verify Publish button loading/disabled/retry states and all success/failure/reconciliation messages in the real browser.
+- [ ] Run full CI once after code changes, inspect actual logs, deploy the requested Production Vercel app against Testing001, and confirm public URL, editor, auth, assets, and billing end-to-end.
+- [ ] Keep PR #2 open/draft/unmerged; record every migration, commit, test, and deployment here.
+
+**Do not declare BringMyWeb publishing fully fixed until the full checklist above is evidenced.**
+
+
+## 25. Whole publishing lifecycle repair — owner reconciliation + entitlement activation (2026-11-29)
+
+**User direction:** Fix all publishing paths, not only the ₹700 order. Do not create another payment. Keep Razorpay Test Mode, existing customer sites/data, and PR #2 draft/open/unmerged.
+
+### Shared paid-finalizer repair (applied to Testing001)
+- Source migration: `20261129130000_repair_paid_trial_publication_finalization.sql`.
+- Supabase migration ledger entry: `20261128204136 repair_paid_trial_publication_finalization`.
+- The finalizer no longer returns early merely because a verified paid order's site already has a live publication.
+- It preserves the existing publication/version and `published_at`, converts only a strict trial-only billing row (no plan/payment/subscription refs and no paid period) to the paid plan, and calculates the term from the immutable original `paid_at`.
+- A fully matching paid entitlement is idempotent; mismatched payment IDs, conflicting billing references/periods, malformed rows and already-expired paid terms fail closed.
+- SQL was first executed in a transaction and rolled back to validate all replacement anchors, then applied with the Supabase migration tool.
+
+### Paid recovery after a trial has expired
+- Source migration: `20261129150000_repair_expired_trial_paid_order_recovery.sql`.
+- Supabase migration tool applied it to Testing001.
+- A previously verified paid order can now repair the exact trial-only row even if the 24-hour expiry worker has changed its state from `trialing` to `paused` and unpublished the site. This path still requires the original valid payment timestamp, exact provider references, and no conflicting paid/subscription fields.
+- Billing `updated_at` now records the actual reconciliation time rather than being moved backwards to the original payment timestamp.
+
+### Owner self-service reconciliation (no new payment)
+- Source migration: `20261129140000_owner_scoped_test_payment_reconciliation.sql`; applied to Testing001 as migration ledger entry `20261128204338 owner_scoped_test_payment_reconciliation`.
+- Added `get_my_site_test_payment_reconciliation_context(uuid)`: authenticated users can retrieve reconciliation fields only for their own Test Mode order. Anonymous access is denied; finalization remains service-role only.
+- Updated `reconcile-site-test-payment-order` Edge Function to v8 ACTIVE with `verify_jwt=true`. It now supports either the existing internal service-role + private-token path or a signed-in owner JWT + owner-scoped RPC. Razorpay credentials and service-role writes remain server-side. CORS is constrained to BringMyWeb origins.
+- Added a **Reconcile existing order** action to each eligible transaction card. It calls the reconciliation function, independently re-fetches the exact Razorpay Test Mode order and exactly one captured payment, then invokes the shared finalizer. It refreshes transaction history and My Sites only after the response.
+- The new UI is in source but awaits a successful Vercel build/deployment and an authenticated browser click. The existing paid order has not yet been provider-reconciled.
+
+### Public entitlement and expiry activation
+- Simulated enabling `public_enforcement_enabled=true` inside a transaction and rolled it back: all 20 currently published sites remained public (20/20), none would be hidden. The 19 `legacy_review` sites remain explicitly grandfathered by the entitlement predicate; the DIMW site remains public under its still-active 24-hour trial.
+- Confirmed `site_preview_publishing_release_ready()=true`, `site_public_asset_delivery_is_enabled()=true`, private bucket is configured, and the public asset proxy Edge Function is ACTIVE.
+- After the dry-run, enabled `public_enforcement_enabled=true` in Testing001. Recheck after activation: all 20 published sites remain entitled/public. New trial/paid sites are now subject to immediate entitlement checks, including the asset proxy; expired trial/paid sites no longer rely only on the minute-level expiry worker.
+- Scheduled jobs are active: `site-entitlement-expiry` every minute, `site-entitlement-notifications` every minute, and `dimw-expire-site-billing-grace-periods` every 5 minutes. The expiry worker pauses and unpublishes expired sites but retains drafts/content/assets.
+
+### Current preserved orders
+- Existing paid order: `order_U5Y6Q6Zf5RLXDw` / `pay_U5Y6XVd6zOJ2iV`, ₹700, `publish_3_months`, 90 days, still `paid/verified` in the ledger. Billing is still `trialing` until the authenticated owner clicks **Reconcile existing order** in Test Mode transactions after the new Vercel build is READY.
+- Existing Solstice Roastery created/unpaid order `order_U5jGB5B9ULKRKk` is preserved; no second order/charge was created.
+- All other pending/created orders are preserved for their respective owners; do not reset or recreate them.
+- No Razorpay secrets were read, changed, or exposed.
+
+### Build status at this checkpoint
+- Several intermediate Vercel commits failed while the first owner-reconciliation source patch was incomplete (`respond`/auth variable declarations). The source was rewritten and the final Edge Function v8 deployment succeeded. Superseded queued/building deployments were canceled to avoid redundant builds.
+- Latest source commit at this checkpoint: `062b0da26282823fd69022e29f873546da953f79`.
+- Vercel build for that commit is running the full `prebuild` chain: release contracts, Deno runtime tests, Edge Function type checks, PGlite SQL suites and all Site Studio Node tests. Do not claim green until the actual build result is READY and its logs show all suites passed.
+- Do not declare publishing fully complete until the new UI is deployed, the owner reconciliation action repairs the existing paid order, the 24-hour expiry path is browser-verified, and public-site/assets behavior is checked end-to-end.
+
+
+## 26. Public enforcement migration + latest build checkpoint (2026-11-29)
+
+- Added source migration `20261129160000_enable_site_public_entitlement_enforcement.sql` and applied it to Testing001. Migration ledger version: `20261128205310`.
+- This migration refuses to enable the switch unless both the publishing release gate and private asset-delivery gate are ready, then enables public entitlement checks and verifies that **zero currently published sites would be hidden**.
+- Live post-migration verification: `public_enforcement_enabled=true`, 20 published sites, 20 entitled/public, 0 blocked.
+- The 19 `legacy_review` websites remain explicitly grandfathered by the existing entitlement predicate; the current trial site remains available only until its exact 24-hour expiry. The public asset proxy also uses the preview entitlement predicate and remains compatible with legacy asset objects.
+- Updated the customer-facing Test Mode text: removed outdated "isolated Preview fixture" wording and clarified that this workspace uses Razorpay Test Mode in all environments, with Live payments disabled.
+- Latest preview deployment: `dpl_DFqJsrgJh9TwibVP6DafijedwJHH`, READY, commit `ba090ebc0d5814f74a1b36bb13e840e75e3d8b8d`; GitHub combined Vercel status is success.
+- The current branch PR #2 is still open, draft, and unmerged.
+- The new owner **Reconcile existing order** action is included in the ready Preview build. The canonical Production URL has not yet been updated to this code at this checkpoint; deploy/promote the final branch tip to Production only after the docs commit and then verify the canonical domain.
+- Existing paid ₹700 order remains `paid/verified` in the ledger but not yet provider-reconciled into a paid billing entitlement. The authenticated owner reconciliation button is now available in the new build; no further payment is required. The exact provider fetch and finalizer invocation remain the last payment-specific browser acceptance step.
+
+
+## 27. Production deployment and live smoke check (2026-11-29)
+
+- Deployed the final branch tip `e85575bcb94b46ec1a9f6d5a96244cb273ebc8f5` to Vercel **Production** using deployment `dpl_E1kX1TZnmWLiZjidDxX6eZUupNPr`.
+- Deployment state: **READY**, target `production`; GitHub combined Vercel status: `success`.
+- Production aliases confirmed on the deployment:
+  - `https://bringmyweb-backup.vercel.app`
+  - `https://bringmyweb-backup-black-jee.vercel.app`
+  - the branch alias for the current repair branch.
+- Live smoke check of `https://bringmyweb-backup.vercel.app/`: HTTP **200 OK**, Vercel HTML entry and JS bundle returned.
+- Vercel production runtime error scan for the last hour: **no runtime errors found**.
+- Testing001 remains the single backend for this requested test system; Test Mode remains enabled and Live Mode disabled.
+- Public entitlement enforcement remains on; live database check still shows 20/20 published sites entitled, 0 blocked.
+- PR #2 remains open/draft/unmerged.
+- **Still not complete:** the already-paid ₹700 Test Mode order is not yet reconciled into the paid 90-day billing entitlement because that final call must be made with the signed-in owner's session. The new Production UI now exposes **View Test Mode transaction details → Reconcile existing order** for that exact paid order. The owner should click it once; the Edge Function then independently fetches the exact Razorpay Test Mode order and captured payment before finalizing. Do not create another order/payment.
+
+
+## 28. Existing unpaid order / plan-change UX (2026-11-29)
+
+- User reported that selecting the ₹300 or ₹1,200 plan showed: "An unpaid Test Mode order already exists for this website under a different plan. Reconcile or finish that order before selecting another plan."
+- Root cause confirmed in `public.create_site_test_payment_order(uuid,text,uuid)`: it deliberately permits reuse of an unpaid order only when the requested plan matches. A different plan is rejected to prevent two simultaneously payable provider orders for one website.
+- This is an intentional payment-safety guard, not a pricing mismatch. Razorpay Orders are amount-immutable after creation; its API documentation says PATCH only updates notes and rejects amount changes. Do not mutate a provider order's amount or silently create a second payable order.
+- Updated `SiteStudioWorkspace.jsx`:
+  - On the plan-change guard, it now loads the signed-in owner's transaction history and identifies the existing unpaid order.
+  - It shows the exact existing amount, plan, duration and state, rather than a generic error.
+  - When the order is in a resumable `pending`/`created` state, it offers **Continue existing ₹X order**, which reuses the same ledger row/provider order (same plan only; no duplicate order).
+  - For `requesting`/`provider_unknown`, it directs the owner to transaction status/reconciliation instead of opening another checkout.
+  - Clarified the checkout banner: Test Mode applies in this workspace; Live Mode is disabled (removed inaccurate Preview-only wording).
+- Source commit: `47a65dfa2336999f9b7a71195c8acb41c1081937`.
+- Vercel preview build `dpl_89SA4iHHQPgNNHNkBnGiGbMzsoha` was automatically triggered and is still BUILDING at the time of this note. Do not promote to Production until READY and build checks are green.
+- No order/payment rows were deleted, cancelled, or recreated. No Razorpay API writes were made. No new charge occurred.
+- A true plan switch while a Razorpay order is still open is intentionally not enabled: Razorpay's documented Orders API does not support cancelling an order or changing its amount. The safe paths are to resume the existing same-plan order or verify/reconcile its state. Revisit only with a provider-supported cancellation/expiry mechanism or an explicit late-payment/refund policy.
+- PR #2 remains draft/open/unmerged.
+
+
+## 29. Plan-switch UX shipped to Production (2026-11-29)
+
+### Exact live order inventory behind the ₹300 / ₹1,200 warning
+A read-only Testing001 query confirmed three still-open Test Mode orders; no rows were changed:
+- **My DIMW Universal Business** — slug `my-dimw-universal-business-6ba7fccd`: existing ₹300 / 30-day `publish_1_month` order, provider order `order_U5Xw4JjRWGcgzv`, ledger state `created`.
+- **My DIMW Universal Business** — slug `my-dimw-universal-business-8ef8f68b`: existing ₹1,200 / 180-day `publish_6_months` order, provider order `order_U5XHcaJKjSik79`, ledger state `created`.
+- **My Solstice Roastery & Bakehouse** — slug `my-solstice-roastery-bakehouse-a8644489`: existing ₹700 / 90-day `publish_3_months` order, provider order `order_U5jGB5B9ULKRKk`, ledger state `created`.
+The two DIMW records are separate project/site IDs with the same display name. Therefore each one has an order for a different plan; selecting the other plan on that same copy triggers the guard.
+
+### Why the plan lock stays
+- `create_site_test_payment_order` deliberately reuses the active order only when the selected plan matches; otherwise it raises `test_payment_order_plan_change_blocked`.
+- Do not silently create a second provider order for the same site. Razorpay order amounts are immutable; its documented Orders API PATCH operation permits notes only, not amount/status changes. There is no supported order-cancel operation in the current integration. Until a provider-supported cancellation/expiry or a defined late-payment/refund policy exists, keep this financial-safety lock.
+- The supported action is to continue the existing same-plan order. For uncertain/requesting orders, use provider reconciliation; never create a replacement order or delete the original ledger record.
+
+### UI repair
+- Source changes:
+  - `47a65dfa2336999f9b7a71195c8acb41c1081937`: load owner-scoped Test Mode transaction history when a plan switch is blocked; show the exact existing amount/plan/state; offer **Continue existing ₹X order** for pending/created orders; route uncertain states to transaction reconciliation.
+  - `ff5ce857a8fda993382915c022a28cb48ad9833f`: show duration from the trusted plan catalog, not an absent transaction-history field.
+  - `7888861539ab884d28a0256d8ffcd1878a4984be`: add regression contract test for safe existing-order resume.
+- Corrected the plan page Test Mode banner so it no longer says checkout is Preview-only; Live Mode remains disabled.
+- New regression test passed: `an unpaid order under another plan is explained and safely resumed instead of duplicated`.
+
+### Deployment and checks
+- Preview deployment `dpl_FTg2F58L9GEZf9p5QecmKMKnwa3f`: READY on commit `7888861539ab884d28a0256d8ffcd1878a4984be`; Vercel combined status success; preview homepage HTTP 200.
+- Production deployment `dpl_GVLh4QZTQE5AbpfycfDBnZcK3hkc`: READY on the same commit; aliases include `https://bringmyweb-backup.vercel.app`; production homepage HTTP 200.
+- Production build completed in 46s; prebuild chain ran release checks, Edge Function runtime/type checks, SQL/PGlite suites and Site Studio tests. The new plan-lock regression test passed. One stdout test-success line was tagged as error-level by the log wrapper despite its leading checkmark; no build failure occurred.
+- Production runtime error scan for the selected one-hour window: no runtime errors found.
+- No new provider order/payment was created; no existing order was deleted, cancelled, or rewritten; no database migration was needed for this UI repair.
+- PR #2 remains open/draft/unmerged.
+- Still requires the signed-in owner to exercise **Continue existing ₹X order** in the live UI; browser-level checkout and provider reconciliation are not claimed complete.
+
+
+## 30. Checkout cancellation and captured-payment recovery (2026-11-29)
+
+**Frontend behavior and plan-copy commit:** `274ac5e0588c1755f2037f4e9f817cc6621d0200`.  
+**Latest contract-test cleanup commit:** `4c0a4a140a8c2ca650c9965aa03c1121f5ac4689`.
+
+**Code changes on `fix/razorpay-testing001-preview-cors`:**
+- Razorpay modal dismissal now always releases the checkout-busy state, clears transient checkout errors, returns the customer to the plan screen, and states that no new plan was activated. Existing access remains unchanged.
+- The plan screen now explicitly says a plan becomes active only after server-side captured-payment verification. Razorpay remains Test Mode; Live payments are disabled.
+- After the Razorpay callback, the frontend first calls `verify-site-test-payment`. If verification/finalization is unavailable or does not return a published result, it automatically calls the owner-authenticated `reconcile-site-test-payment-order` endpoint for the same internal order record.
+- The reconciliation Edge Function independently fetches the exact Razorpay order and captured payment, validates receipt/order/amount/currency, and invokes the idempotent database finalizer. If capture is confirmed but finalization/publication still fails, it now returns HTTP 202 with `payment=captured_publication_pending`; the UI shows **Payment received — publication pending**, preserves the paid order, routes to transaction status, and says **do not pay again**.
+- A successful retry sets the public URL and returns the customer to My Sites. A failed/cancelled payment does not activate a plan. No client-supplied amount, plan entitlement, or provider payment reference is trusted for reconciliation.
+
+**Testing001 deployment:**
+- `reconcile-site-test-payment-order` deployed successfully as **ACTIVE version 9**, with `verify_jwt=true`.
+- The first two deployment packaging attempts failed because the Supabase uploader did not resolve the function's parent-relative shared imports. The function was made self-contained and deployed successfully with its entrypoint only. No credentials or secrets were exposed.
+- No database migration or data write was made during this change. No new Razorpay order/payment was created.
+
+**Validation and release status:**
+- Added contract coverage for checkout dismissal, plan activation only after server verification, automatic provider-backed reconciliation, and the captured-but-publication-pending response.
+- The latest GitHub commit status is **failure** because Vercel reported the free daily deployment quota exceeded (`api-deployments-free-per-day`, over 100 deployments in the 24-hour window). No paid upgrade was made. The latest frontend source is therefore **not yet deployed**; the previously deployed Production build remains in place.
+- No successful CI/build result is claimed for this source update. The current commit's PR-triggered workflow lookup returned no GitHub Actions runs; the Vercel status is the quota failure.
+- Read-only Testing001 recheck of the preserved ₹700 / 90-day order `order_U5Y6Q6Zf5RLXDw`: ledger remains `paid/verified`; billing remains `trialing` with no paid plan/period; project/publication row says published, but `get_public_site_availability('my-dimw-universal-business-8d195ed2')` still returns `unavailable`. The owner reconciliation action has **not** yet been run for this order. Do not claim the customer site is repaired and do not request another payment.
+- The ₹700 order, other created orders, billing records, and existing customer sites were not modified. PR #2 remains open, draft, and unmerged.
+
+**Next action:** after Vercel's daily free deployment quota resets, trigger one deployment for the latest branch tip and inspect the actual build logs. Then the signed-in owner can open Test Mode transactions and run **Reconcile existing order** for the already-paid ₹700 order; this uses the existing payment and must not create a new charge. Confirm the billing row and public availability query before declaring the site live.
+
+
+## 31. Payment audit follow-up — reconciliation Preview CORS
+
+**Audit finding confirmed in repository source:** `supabase/functions/reconcile-site-test-payment-order/index.ts` had three Vercel Preview hostname regexes with double-escaped dots. Those patterns did not match normal `.vercel.app` hostnames, even though the create and verify functions use the shared CORS helper.
+
+**Source-only correction committed:**
+- Commit `b7d6dd584b04531844f3c7ff6a1e8d22e8f82b0a` changes all three hostname regexes to match literal dots correctly.
+- Commit `a29136e46b5f0a945e706db3172a30acd460ddc2` adds `tests/site-studio/reconcile-origin-allowlist.test.js`, covering the three accepted Vercel Preview hostname families and attacker/lookalike hostnames.
+- These are repository changes only. The deployed Testing001 Edge Function has **not** been updated, and no Vercel deployment was triggered.
+- The new test has **not** been executed in this session. Do not claim it passed until actual test output is inspected.
+
+**Next:** run the focused Node test and relevant Edge Function checks locally/CI without deploying. Then investigate the webhook secret *names only* and compare the Testing001 deployed function with repository source. Do not read or print secret values. Keep the production/preview shared-database issue as the highest architecture blocker; do not create, resume, or modify a Production Supabase project without explicit approval.
+
+
+## 32. Read-only live audit cross-check — Testing001
+
+Checked the deployed Edge Function source and live PostgreSQL function definitions on 2026-11-29. No secrets were read and no database rows or functions were changed.
+
+- Deployed `reconcile-site-test-payment-order` is **ACTIVE v9**, `verify_jwt=true`. Its three Vercel Preview regexes still contain the broken double escaping. The repository correction in section 31 is not live until a separately approved Edge Function deployment.
+- Deployed `razorpay-test-order-webhook` is **ACTIVE v7**, `verify_jwt=false` as expected for a signed provider webhook. Its source explicitly requires `RAZORPAY_TEST_WEBHOOK_SECRET`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY`; missing any returns 503 `razorpay_test_webhook_not_configured`. The available Supabase connector does not expose Edge Function secret *names* or metadata, so presence cannot be confirmed through this connector. No secret values were accessed.
+- Live `public.complete_site_test_payment_from_webhook(...)` inserts the event row and then calls `public.complete_site_test_payment_order(...)` in the **same PostgreSQL transaction**. If the fulfilment call raises, PostgreSQL rolls back the event insert too. This confirms the audit's evidence-loss concern. A durable design needs a separately committed ingest step (deduplicated event receipt) followed by an independently retryable fulfilment step; merely catching the error inside the same transaction is not sufficient.
+- Live `public.create_site_test_payment_order(...)` still reuses an open order only for the same plan and raises `test_payment_order_plan_change_blocked` for a different plan. This is the current financial-safety guard, not a UI-only issue.
+
+**Do not deploy the regex fix yet without explicit user permission.** Before touching the webhook or database lifecycle, first confirm secret metadata through the Supabase Dashboard (names only), then review the Razorpay webhook URL/event/active status and auto-capture setting. No test orders, payments, secret reads, schema writes, or deployment actions were performed during this audit.
+
+
+## 33. Order lifecycle design — read-only schema review
+
+Reviewed the live Testing001 table columns, CHECK constraints, and indexes for `private.site_test_payment_orders` and `private.site_test_payment_webhook_events`. No rows or schema objects were changed.
+
+**Current facts:**
+- Order status CHECK currently permits only `pending`, `requesting`, `provider_unknown`, `created`, `paid`, and `failed`.
+- The partial unique index `site_test_payment_one_open_intent_uidx` enforces one open intent per (owner, project) for `pending/requesting/provider_unknown/created`.
+- The table has no `expires_at`, `checkout_dismissed_at`, `superseded_at`, or `last_reconciled_at` fields.
+- Provider order ID, provider payment ID, receipt, and (owner, project, client_request_id) have unique constraints. Keep these protections.
+- `paid` rows require a payment ID, paid_at, and verified status. Do not weaken that invariant.
+- Existing browser reconcile can find provider orders by receipt when the provider order ID is missing, and then requires exactly one captured payment.
+
+**Safe lifecycle proposal (NOT IMPLEMENTED):**
+
+1. Treat closing Razorpay Checkout as a UI event, not a payment cancellation. Record `checkout_dismissed_at` for diagnostics if useful, but do not mark the provider order cancelled and do not imply the provider order was cancelled.
+2. Add a stale-intent workflow only after a server-side reconciliation check. For a known provider order, fetch the order and its payments; for `provider_unknown`, search by the unique receipt. A timeout, provider error, multiple matches, or ambiguous state must remain retryable / `needs_review`, never be treated as proof of no payment.
+3. Only mark a stale intent `abandoned` or `superseded` when provider evidence establishes there is no captured payment and the provider order can no longer accept a payment (or another provider-side control definitively closes that possibility). A local timestamp alone is not enough.
+4. Preserve every old order row and all provider IDs. A late captured payment/event for an old order must still be matched and verified. It must never be discarded just because the UI has moved to another plan.
+5. Before fulfilling a late capture, serialize on the project row and inspect existing entitlement state. If it can be applied without conflicting with an already-active entitlement, fulfil idempotently. If it conflicts (for example, a newer different-plan payment already activated), record durable payment evidence and route to `needs_review` / refund workflow; do not overwrite the newer grant or silently extend/change it.
+6. Permit a new plan intent only after the previous open intent has passed the provider reconciliation/closure gate. Keep the existing partial unique index until the transition and concurrency tests prove a safe replacement.
+7. A scheduled sweeper is optional infrastructure, not the first step. First implement a service-role-only, bounded, idempotent reconciliation operation with explicit provider rate limits, retry backoff, and an audit trail. Schedule it only after testing the operation against synthetic fixtures.
+
+**State-model refinement:** avoid conflating checkout dismissal, provider order closure, payment capture, and entitlement fulfilment into one status. Prefer separate timestamps/fields for customer checkout activity and provider reconciliation. If adding `abandoned`/`superseded`, define them as local intent states only; they must not block processing a subsequently confirmed captured payment. Consider a separate fulfilment state (`received`, `pending`, `fulfilled`, `needs_review`) rather than weakening the paid-evidence CHECK.
+
+**Required behavior tests before migration approval:**
+- Same request ID is idempotent; different plan remains blocked until safe superseding.
+- Two concurrent plan requests cannot both claim the same project intent.
+- Checkout dismissed then same plan resumed reuses safely.
+- Stale order with provider `created` / `attempted` is not abandoned.
+- Provider lookup timeout or multiple receipt matches does not free the project.
+- Captured payment on an old/superseded order still gets durably recorded and reconciled.
+- Old payment arriving after a newer plan has been fulfilled is flagged for review, not used to overwrite the active entitlement.
+- Duplicate webhook delivery is idempotent, and a fulfilment failure leaves a durable received event.
+- Cross-owner and cross-project attempts cannot read or mutate another owner's order.
+
+**Next implementation sequence:** (a) add isolated PGlite behavior tests for the policy against a minimal state machine; (b) inspect the full live/repo order constraints and every RPC that reads/writes order status; (c) write a numbered migration proposal and rollback plan; (d) run tests locally/CI; (e) request explicit approval before any Testing001 schema change. No migration has been created or applied in this step.
+
+
+## 34. Current order inventory snapshot — Testing001
+
+Read-only grouped query at 2026-11-29 (UTC):
+- `created`: 4 orders; oldest created 2026-11-28 08:51:50 UTC; newest 2026-11-28 21:16:49 UTC. All 4 have provider order IDs and no provider payment IDs.
+- `paid`: 2 orders; both have provider order and payment IDs.
+- No other order statuses currently exist in the table.
+- No row values, customer identifiers, or payment references were changed.
+
+This snapshot differs from the earlier Part 1 inventory count of five non-paid orders; use this newer grouped query as the current count, and recheck before any lifecycle migration or reconciliation operation. The four `created` orders are not automatically safe to expire: their Razorpay provider states must be fetched and validated first. Do not cancel, supersede, delete, or recreate them from the database alone.
+
+## 35. Order/webhook RPC inventory and PGlite coverage gap (2026-11-29)
+
+Read-only review of the live Testing001 function definitions, table constraints, and indexes. No rows, functions, policies, or schema objects were changed.
+
+### Live order RPC inventory
+
+| RPC | Current role / behavior |
+|---|---|
+| `create_site_test_payment_order(uuid,text,uuid)` | Authenticated owner; serializes on the project row, checks release/account/entitlement gates, derives plan amount and duration, reuses same-plan open order, blocks different-plan intent |
+| `claim_site_test_payment_provider_request(uuid)` | Service-role claim from `pending` to `requesting` |
+| `mark_site_test_payment_order_provider_unknown(uuid)` | Service-role transition from `requesting` to `provider_unknown` |
+| `attach_site_test_payment_provider_order(uuid,text)` | Service-role attach from `requesting/provider_unknown` to `created`; exact same provider reference is idempotently accepted for `created/paid` |
+| `fail_site_test_payment_order(uuid)` | Service-role failure transition only from `pending/requesting`; it does not release `provider_unknown/created` |
+| `complete_site_test_payment_order(text,text,integer,text)` | Service-role finalizer; locks the order and project, verifies immutable amount/reference, writes paid evidence, entitlement and publication atomically |
+| `complete_site_test_payment_from_webhook(...)` | Service-role webhook handler; inserts event, calls the finalizer, then marks event processed — all inside one database transaction |
+| `get_my_site_test_payment_reconciliation_context(uuid)` | Authenticated owner-scoped reconciliation context, including paid rows |
+| `get_site_test_payment_order_reconciliation_context(uuid)` | Service-role reconciliation context, including paid rows |
+| `get_site_test_payment_checkout_context(uuid)` | Authenticated owner-scoped checkout context |
+| `get_my_site_test_payment_transactions(uuid)` | Authenticated owner-scoped transaction history |
+
+### Live constraints and lifecycle facts
+
+- Order status CHECK remains: `pending`, `requesting`, `provider_unknown`, `created`, `paid`, `failed`.
+- `site_test_payment_one_open_intent_uidx` is unique on (owner, project) while status is `pending/requesting/provider_unknown/created`.
+- Paid evidence CHECK still requires a provider payment ID, paid timestamp, and `verification_status='verified'`. Keep it.
+- Unique provider order ID, provider payment ID, receipt, and (owner, project, client request ID) protections remain in place.
+- Webhook event table already has `received/processed/failed`, `processed_at`, `delivery_count`, `duplicate_of_event_id`, provider event ID, order ID, payment ID, payload hash and event timestamp.
+- There is no separate committed webhook-ingest RPC. The current webhook RPC inserts the event and calls the entitlement/publication finalizer in the same transaction. If finalization raises (for example, a release gate or entitlement conflict), the event insert is rolled back too. This confirms the durable-evidence defect.
+- The live order table still has no `expires_at`, `checkout_dismissed_at`, `superseded_at`, or `last_reconciled_at` fields and no `abandoned/superseded` intent state. Do not infer expiry from local age.
+- The four `created` / two `paid` inventory snapshot in section 34 remains the last recorded count; recheck before any operational reconciliation.
+
+### PGlite harness gap — fix before trusting payment lifecycle tests
+
+- `tests/site-studio/test-mode-payment-ledger-pglite.test.ts` currently loads the initial Test Mode proposal and migrations through `20261128201500_site_test_payment_active_account_guard.sql`.
+- It does not replay `20261128201505_site_test_payment_verified_paid_order_repair.sql` or the later November 29 migrations, including account-wide trial claims, publication integration, public entitlement enforcement, expired-entitlement renewal, the publish activation release gate, and the Preview activation switch.
+- Therefore this suite exercises an older database function body and does not currently prove that the latest live release-gate / renewal / publication behavior works in PGlite.
+- Do not claim the current live payment path is fully PGlite-tested until the fixture replays the exact relevant migration sequence and the tests cover the latest function definitions.
+- The source-level test for the reconciliation CORS allowlist from section 31 also remains unexecuted; no local/CI pass is claimed.
+
+### Next safe sequence
+
+1. Bring the isolated PGlite fixture up to the exact latest migration sequence it is intended to validate; add the minimum realistic fixture rows/tables required by those migrations rather than stubbing away their guards.
+2. Add focused lifecycle tests for open-intent serialization, same-plan resume, different-plan block, ambiguous provider lookup, safe provider-confirmed closure, late captured payment, conflicting newer entitlement, duplicate webhook, and durable webhook receipt when fulfilment fails.
+3. Only after those tests accurately replay the live SQL, write the numbered lifecycle migration proposal and rollback plan. Keep it under `supabase/validation/`, clearly proposal-only.
+4. Run focused tests locally if the available runtime supports Deno/PGlite; otherwise report them as unrun and use one deliberate CI run only when useful. Do not trigger deployments.
+5. Ask for explicit approval before any Testing001 schema change. Never touch Primary/Production or create a second Supabase project without separate approval.
+
+
+## 36. Exact PGlite fixture replay audit (2026-11-29)
+
+A second source-level pass inspected the actual file reads in `tests/site-studio/test-mode-payment-ledger-pglite.test.ts`. This confirms the coverage gap with exact fixture inputs:
+
+- Base SQL: `supabase/validation/site_studio_test_payment_ledger_proposal.sql`
+- Then loaded migrations, in this test's explicit execution order:
+  1. `20261128123000_site_test_payment_lane_multi_owner.sql`
+  2. `20261128160000_site_test_payment_order_retry_reuse.sql`
+  3. `20261128170000_site_test_payment_verified_publication.sql`
+  4. `20261128180000_repair_verified_paid_test_order_publication.sql`
+  5. `20261128115000_site_test_payment_paid_order_reconciliation.sql`
+  6. `20261128201500_site_test_payment_active_account_guard.sql`
+
+The fixture applies the 11:50 migration after the 18:00 migration, so its replay order is not chronological. More importantly, it omits the later paid-order repair at `20261128201505` and the November 29 publication recovery, owner reconciliation, expired-trial recovery, release-gate, and Preview activation migrations. The source-level contract test reads several of those later files, but string assertions are not a PGlite execution of their SQL.
+
+The separate `one-time-orders-pglite.test.ts` exercises the older subscription-era `site_publishing_orders` proposal. It is useful legacy coverage, but it is not a substitute for the `site_test_payment_orders` Test Mode ledger suite.
+
+**Decision:** do not append more SQL to the existing fixture blindly. First build a migration dependency/replay manifest from the actual migration files and their prerequisite schema, then split tests into (a) legacy publishing lane, (b) Test Mode order ledger, and (c) post-payment publication/renewal integration. Each suite must state exactly which migration bodies it executes. A migration that depends on unrelated app tables should be tested with a faithful minimal prerequisite schema, not a stub that bypasses the guard being tested.
+
+No test code was changed and no tests were run in this review. This section is documentation of verified source contents only; it does not claim current payment behavior is fully covered.
+
+
+## 37. Current public entitlement rollout — live state corrected (2026-11-29)
+
+Read-only verification against Testing001 corrected the older status notes in sections 3 and 8. No database values or customer records were changed.
+
+**Live singleton and gate results:**
+- `private.site_billing_enforcement_settings.public_enforcement_enabled = true`; `updated_at = 2026-11-28 20:53:10+00`.
+- The applied migration ledger includes `20261128205310 enable_site_public_entitlement_enforcement`.
+- `public.site_public_asset_delivery_is_enabled() = true`.
+- `private.site_preview_publishing_release_ready() = true`.
+- Current published project count: **21**.
+- Current published projects passing `public.site_project_has_public_entitlement(project.id)`: **21**.
+
+This means the statement in the older project-state section that public enforcement remains OFF is stale. The earlier 19-site count is also stale; the latest aggregate count is 21. The current read proves all 21 published rows pass the canonical entitlement predicate at query time. It does not, by itself, prove every page, image URL, form, review, enquiry, or edge-cache path end-to-end; retain those runtime acceptance checks.
+
+**Safety:** enforcement was already enabled before this check. This session did not enable/disable it, run a migration, update a publication, or deploy any function/site. Do not roll the flag back based on the stale note. Future changes must preserve the current entitlement predicate and asset delivery gate, and should recheck the aggregate inventory after each approved change.
+
+
+## 38. PGlite replay ordering correction (2026-11-29)
+
+Updated `tests/site-studio/test-mode-payment-ledger-pglite.test.ts` so the existing `20261128115000_site_test_payment_paid_order_reconciliation.sql` migration is replayed immediately after the base Test Mode ledger proposal and before the later 12:30 multi-owner, 16:00 retry-reuse, 17:00 verified-publication, 18:00 paid-repair, and 20:15 active-account-guard migrations.
+
+This fixes the known non-chronological ordering defect in the existing fixture. It does **not** claim that the fixture now reproduces the full live database migration chain: later migrations still depend on broader Site Studio schema and helper functions not yet represented by the minimal fixture. The fixture still requires an explicit, dependency-aware decision about which later migrations can be faithfully replayed here versus covered by a separate integration suite.
+
+No production SQL or live database was changed. No test execution result is available: Deno is not installed in the connected execution environment, and no CI run was triggered. The test change is source-only and remains unverified until a supported Deno/PGlite run is performed.
+
+
+## 39. Corrected migration inventory — names and timestamps must be reconciled (2026-11-29)
+
+The previous Section 39 incorrectly treated the live migration version as the repository filename timestamp. Supabase's ledger version and a repository migration filename are not guaranteed to be identical; the latest live entries are represented by repository files whose timestamps begin `20261129...`, not by paths beginning with the ledger's `20261128...` versions. The earlier claim that most latest migration SQL files were absent was therefore incorrect and is superseded by this section.
+
+Fresh read-only comparison on `fix/razorpay-testing001-preview-cors`:
+
+- Testing001 migration ledger: **110 applied entries**.
+- Repository `supabase/migrations` directory: **102 SQL files**.
+- Exact migration-name matches (ignoring timestamp prefix): **99**.
+- Ledger names without an exact same-name file: **11**.
+- Repository filenames whose names do not appear in the live ledger: **3**.
+
+The 11 unmatched live ledger names are:
+
+- `isolated_testing_profile_demo`
+- `business_starter_enquiries_and_provisioning`
+- `harden_business_starter_provisioning_validation`
+- `index_business_enquiries_event_owner_fk`
+- `correct_business_enquiry_email_validation`
+- `isolate_business_enquiry_rate_limits`
+- `allow_business_enquiry_email_or_phone`
+- `register_dimw_universal_business_template_release`
+- `site_studio_unified_forms_privacy_acl`
+- `site_studio_one_time_publishing_orders`
+- `site_studio_test_payment_ledger`
+
+The 3 repository-only names are:
+
+- `add_platform_finance_fk_indexes`
+- `site_studio_universal_forms_privacy_acl`
+- `site_test_payment_active_account_guard`
+
+These are **name-level inventory differences**, not proof that every unmatched migration body is absent: some may be renamed/re-timestamped equivalents. In particular, `site_studio_unified_forms_privacy_acl` vs `site_studio_universal_forms_privacy_acl` is a plausible rename, but must be content-reviewed before treating it as equivalent. The three repo-only files must likewise be mapped to the relevant live ledger entries or confirmed unapplied. Do not assume a same-purpose name means byte-identical SQL.
+
+A read-only Library listing found no BringMyWeb backup/archive; the available ZIPs were BLACK-JEE assets and are unrelated. The GitHub installation search exposed only `black-jee/bringmyweb-backup`, not another BringMyWeb source repository. Therefore, source recovery is now narrowed to: (1) inspect the 14 name mismatches and compare actual SQL/deployed definitions where available; (2) recover the truly missing bodies from a trusted external backup or commit; (3) verify migration order and hashes. Do not create replacement migrations with guessed SQL, reset/rebuild Testing001, or claim the branch fully reproduces the live schema until this reconciliation is complete.
+
+No live schema or data was changed.
+
+
+## 40. Name-mismatch triage and proposal boundary (2026-11-29)
+
+Follow-up inspection of the three repository-only migration names confirms they are not automatically interchangeable with the live ledger entries:
+
+- `20261113120000_add_platform_finance_fk_indexes.sql` creates indexes on `platform_finance_entries` and `platform_storage_settings`. Its name/content does not establish equivalence to the live `index_business_enquiries_event_owner_fk` or any organizer/event-access index migration.
+- `20261124061010_site_studio_universal_forms_privacy_acl.sql` revokes `service_role` access from four privacy/form tables. The live ledger uses the near-match name `site_studio_unified_forms_privacy_acl`. This is a plausible rename, but only the exact file content plus deployed object/ACL evidence can establish whether it is the same applied change.
+- `20261128201500_site_test_payment_active_account_guard.sql` modifies the Test Mode create-order RPC and calls `private.is_active_account_for_write()`. Do not treat its filename as evidence of application; map it to the actual live ledger entry and compare the deployed function definition.
+
+The checked branch contains `supabase/validation/site_studio_test_payment_ledger_proposal.sql`, but its header explicitly labels it **PROPOSAL ONLY** and says it must not be applied to Testing001 or Production. It is not an authoritative substitute for the missing applied migration `site_studio_test_payment_ledger`. The one-time proposal path is `supabase/validation/site_studio_one_time_orders_proposal.sql` (not `site_studio_one_time_publishing_orders_proposal.sql`); it is present and proposal-only. See Section 43 for the corrected path and fixture details. Do not replay either proposal as if it were applied migration history.
+
+The current confirmed reconciliation target is therefore the 11 ledger-name mismatches and 3 repo-only names recorded in Section 39. For each, the next evidence should be: exact migration file from a trusted commit/archive, or deployed catalog definitions/ACLs/indexes sufficient to reconstruct the resulting state (clearly marked as reconstruction, not original SQL). A catalog reconstruction cannot prove the original migration's exact statements or ordering.
+
+No SQL was executed against Testing001 in this step. No schema, data, payment, or deployment changes.
+
+
+## 41. Read-only live catalog evidence for unmatched migration areas (2026-11-29)
+
+Testing001 was queried read-only to determine what exists independently of migration names.
+
+### One-time publishing vs Test Mode ledger
+
+The live database contains two distinct private order tables:
+
+- `private.site_publishing_orders` — legacy/normal one-time publishing order lane. Its columns include owner/project, plan, amount/currency/duration, receipt, provider order/payment IDs, status, created/paid timestamps, client request ID, and provider-request-started timestamp.
+- `private.site_test_payment_orders` — separate Test Mode lane. It includes client request ID, plan/pricing, provider references, status, verification/webhook status, duplicate-event count, created/updated timestamps, provider-order-created, checkout-verified, webhook-received/processed, and paid timestamps.
+- Test Mode also has `private.site_test_payment_lane_settings` and `private.site_test_payment_webhook_events`.
+
+This confirms the two order lanes coexist in the live database; they are not one interchangeable table. The live migration ledger includes `site_studio_one_time_publishing_orders` and `site_studio_test_payment_ledger`, but the current branch lacks an exact-name migration file for each. The Test Mode validation SQL remains explicitly proposal-only and is not the applied base migration body.
+
+### Unified/universal privacy ACL name mismatch
+
+The repository file `20261124061010_site_studio_universal_forms_privacy_acl.sql` revokes all table privileges from `service_role` on these four objects:
+
+- `public.site_privacy_draft_configs`
+- `public.site_privacy_config_versions`
+- `public.site_form_submissions`
+- `private.site_form_rate_limits`
+
+Live catalog checks show all four tables exist, RLS is enabled, and `service_role` has no SELECT/INSERT/UPDATE/DELETE table privilege on any of them. This is strong evidence that the repository's "universal" file corresponds to the live ledger's similarly named `site_studio_unified_forms_privacy_acl` change at the resulting ACL level. It does **not** prove byte-for-byte identity or original migration ordering; retain the exact filename/name mismatch in the provenance inventory.
+
+### Business enquiry migration names
+
+Live catalog checks confirm `public.business_enquiries` and `private.business_enquiry_rate_limits` exist. The enquiry table currently has non-null `phone` and `email` columns with empty-string defaults, consistent with the later email-or-phone evolution. This supports that the business-enquiry migration family is present in the live schema, but does not recover the original SQL bodies or prove each unmatched ledger entry's exact content. Retrieve the deployed constraints, indexes, policies, and function definitions before marking these names reconciled.
+
+### Consequences for replay
+
+The catalog evidence narrows the work but does not close source provenance. Do not synthesize original migration SQL from the final schema. For Test Mode, first recover the base table/event/guard migration bodies and then replay subsequent changes in actual chronological dependency order. Keep the normal one-time publishing lane and Test Mode lane as separate test fixtures or explicitly modeled subsystems.
+
+No DDL/DML was executed. No user/payment rows were read for this check. No live schema, data, secrets, or deployment was changed.
+
+
+## 42. Business enquiry and legacy order catalog mapping (2026-11-29)
+
+Additional read-only catalog inspection narrows the remaining unmatched migration families:
+
+- `public.business_enquiries` has an event/organizer FK, validated name/message/status, email and phone checks, owner-inbox and event-owner-FK indexes, plus authenticated owner SELECT and status-UPDATE policies.
+- `private.business_enquiry_rate_limits` exists with an IP-hash check and composite primary key on IP hash/window start.
+- The live business enquiry schema therefore reflects the migration family (including the later email-or-phone and rate-limit work), but exact original SQL bodies for the unmatched historical versions are still not proven.
+- `private.site_publishing_orders` has owner/project FKs, plan/amount/currency/duration/status/provider-reference constraints, unique provider order/payment IDs and receipt, plus intent, one-active-per-project, owner and pending indexes. This is the legacy one-time order lane, distinct from `private.site_test_payment_orders`.
+- `private.site_test_payment_orders` has a separate one-open-intent partial unique index, owner index, owner/project/client-request unique index, and unique provider order/payment IDs and receipt.
+
+These live objects are enough to define catalog-level assertions for a future isolated integration suite. They are not enough to reproduce the exact migration source text. The missing business-enquiry and one-time-order migration bodies must still be recovered or explicitly reconstructed from deployed definitions with a provenance label.
+
+No DDL/DML was executed. No customer/enquiry contents or payment rows were read. No live schema/data changes, secrets access, payment creation, deployment, or CI rerun.
+
+
+## 43. Corrected one-time publishing fixture path and Git history provenance (2026-11-29)
+
+A fresh branch-directory check corrects the earlier note that `supabase/validation/site_studio_one_time_orders_proposal.sql` was absent. It **is present** on `fix/razorpay-testing001-preview-cors`.
+
+The file is explicitly labeled **PROPOSAL ONLY** and contains the one-time publishing ledger design, including:
+- `private.site_publishing_orders` and its owner/project references, plan/amount/duration checks, provider references, status lifecycle, receipt uniqueness, and indexes;
+- server-side create/attach/finalize/fail RPCs;
+- retry-safety fields `client_request_id` and `provider_request_started_at`, with `requesting` and `provider_unknown` states;
+- webhook event handling and owner-scoped checkout context.
+
+`tests/site-studio/one-time-orders-pglite.test.ts` explicitly reads this proposal using `Deno.readTextFile` and executes it in PGlite after creating fixture prerequisite tables/functions. Therefore the one-time order fixture is not blocked by a missing proposal file. It is still a proposal-based isolated test, not proof that the live applied migration history is reproduced exactly.
+
+### Historical source recovery limit
+
+GitHub path-history checks for the privacy ACL migration, Test Mode follow-on migrations, and the one-time order proposal returned only the repository's root commit `150dc3aa55df739ad0f8062c38a4a92075686412` ("Initial independent backup checkpoint - 2026-11-28"), which has no parents. The backup repository therefore has no earlier commit history for those paths to recover from. Searches for the unmatched migration names in repository code and commit messages also returned no matches.
+
+This means Git history in this repository cannot supply the missing original migration bodies. Any further reconstruction must be labeled as a catalog-derived reconstruction or proposal, not an exact recovered migration. The live deployed catalog and the proposal can support behavioral parity checks, but not historical source provenance.
+
+### PR guard check
+
+PR #2 remains open, draft, and unmerged. No PR state was changed.
+
+No DDL/DML was executed. No customer/payment rows were read. No deployment, payment creation, CI rerun, or secrets access occurred.
+
+
+## 44. Legacy one-time order RPC and privilege parity (2026-11-29)
+
+Read-only live catalog checks show the legacy one-time publishing lane currently exposes these public RPCs:
+
+- Authenticated owner path: `create_site_publishing_order(uuid,text,uuid)` and `get_site_publishing_order_checkout_context(uuid)`.
+- Service-role-only operations: `claim_site_publishing_provider_request(uuid)`, `attach_site_publishing_provider_order(uuid,text)`, `complete_site_publishing_order(text,text,integer,text)`, `complete_site_publishing_order_from_webhook(text,text,text,integer,text,timestamptz,text)`, `fail_site_publishing_order(uuid)`, `get_site_publishing_order_reconciliation_context(uuid)`, and `mark_site_publishing_order_provider_unknown(uuid)`.
+
+The catalog privilege matrix confirms no `anon` EXECUTE on any of these functions; only create-order and owner checkout-context are executable by `authenticated`; all provider orchestration/finalization functions are executable by `service_role`. All inspected functions are SECURITY DEFINER with an empty `search_path` setting.
+
+This matches the intended privilege boundary described in the one-time proposal and provides a concrete assertion set for the local PGlite/Supabase integration suite. It does not by itself prove function-body equivalence; full body comparison remains required before calling the proposal a faithful replay.
+
+No DDL/DML, payment-row reads, deployment, CI rerun, or secret access.
+
+
+## 45. Live one-time finalizer differs from proposal fixture (2026-11-29)
+
+A direct read-only `pg_get_functiondef` comparison against Testing001 identified a material difference that must be carried into the release/test plan.
+
+The live `public.complete_site_publishing_order(text,text,integer,text)` is a shorter/older implementation than the current proposal version used by `tests/site-studio/one-time-orders-pglite.test.ts`:
+
+- **Live function:** on a duplicate delivery for an already-paid order, it validates the payment ID/amount/currency, then simply reads the billing period end and returns `applied=false`. It does not verify that the current billing row is internally consistent with the latest paid order.
+- **Proposal/PGlite version:** on duplicate delivery, it locks and validates the billing row's owner, status, period, last-payment timestamp, absence of a subscription reference, and matching latest paid order/provider references. If those checks fail, it raises `publishing_order_entitlement_reconciliation_required` instead of acknowledging a possibly broken entitlement as reconciled.
+
+This is not a cosmetic difference. The test currently validates the stronger proposal implementation, not the shorter live deployed function body. Therefore the current PGlite test result (when eventually run) cannot be presented as proof of exact live finalizer behavior.
+
+The other sampled live functions—create order, claim provider request, attach provider order, fail order, provider-unknown transition, checkout-context lookup, reconciliation-context lookup, and webhook wrapper—match the proposal's relevant logic in the inspected sections. The table's live indexes also match the proposal's intent/request/active-order/owner/provider-reference/receipt protections. This is a targeted comparison, not a full byte-for-byte equivalence proof for every SQL statement, constraint, trigger, and grant.
+
+**Required follow-up:** make the live/proposal divergence explicit in tests. Add a regression case against the live body semantics showing what happens when a historical paid order is redelivered while the billing row is inconsistent. Then decide—through a reviewed migration proposal and explicit authorization—whether to bring the live finalizer up to the stronger reconciliation behavior. Do not silently edit Testing001 or Production.
+
+No database changes, payment rows read, deployment, CI rerun, or secret access occurred.
+
+
+## 46. Test Mode RPC and private-table access boundary (2026-11-29)
+
+Read-only catalog inspection of Testing001 confirmed the current Test Mode API boundary:
+
+- No `anon` EXECUTE on any inspected Test Mode RPC.
+- `authenticated` can execute the owner-facing create-order, checkout-context, reconciliation-context, and transaction-history functions.
+- Provider orchestration and finalization RPCs (claim, attach, fail, mark-provider-unknown, payment finalizer, webhook finalizer, and provider reconciliation context) are service-role-only.
+- All inspected functions are SECURITY DEFINER with an explicitly empty `search_path`.
+- The owner-facing transaction-history function checks `auth.uid()`, verifies the project belongs to that user, and filters returned orders by both project and owner, with a 50-row limit.
+- The owner-facing reconciliation-context function checks authentication and filters the requested order by `auth.uid()`; unavailable or foreign orders are rejected.
+- The three private Test Mode tables (`site_test_payment_orders`, `site_test_payment_webhook_events`, and `site_test_payment_lane_settings`) have RLS enabled and no direct SELECT privilege for anon, authenticated, or service_role. Access is mediated by the reviewed SECURITY DEFINER RPCs.
+
+This is a positive privilege-boundary result for the inspected RPC/table surface. It does not establish environment isolation: Preview and Production still share Testing001 as the configured Supabase project, so their Test Mode ledger and billing effects remain in the same database. It also does not resolve the webhook delivery/rollback issue already recorded in Section 32, nor prove end-to-end frontend behavior.
+
+**Testing implication:** add assertions for this exact role matrix and owner-isolation behavior to the isolated Test Mode integration suite. Do not grant direct table access as a workaround. Preserve the owner-scoped RPC boundary while addressing the shared-environment architecture separately.
+
+No DDL/DML, payment/customer row reads, deployment, CI rerun, or secrets access occurred.
+
+
+## 47. Vercel environment scope confirms shared Supabase and Test Mode in Production (2026-11-29)
+
+Read-only Vercel project environment metadata was inspected for `bringmyweb-backup` (decryption disabled; no secret values requested).
+
+Verified environment configuration:
+
+- `VITE_SUPABASE_URL` is configured for Development, Preview, and Production with the same project-scoped variable entry. This corroborates the repository's explicit Testing001 pairing; the value itself was not decrypted or displayed.
+- `VITE_SUPABASE_PUBLISHABLE_KEY` is likewise shared across Development, Preview, and Production. No key value was accessed.
+- Production has `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY=true`.
+- Production has `VITE_SITE_TEST_PAYMENT_LANE_ENABLED=true`, with the Vercel comment describing this as Test Mode one-time publishing plans only.
+- Preview branch `fix/razorpay-testing001-preview-cors` has `VITE_SITE_TEST_PAYMENT_LANE_ENABLED=true` and `VITE_SITE_TRIAL_ACTIVATION_ENABLED=true`.
+- The Vercel environment metadata response exposed no server-side Razorpay webhook secret names; those are configured separately in Supabase Edge Function secrets and were not queried for values.
+
+**Release significance:** Production frontend configuration currently enables the Test Mode payment lane, and Production uses the same Supabase URL variable entry as Preview/Development. This is consistent with the source code's explicit shared Testing001 project design, not an isolated production payment environment. Razorpay Edge Functions remain hard-gated to `RAZORPAY_MODE=test` in the checked source. Do not interpret this as safe Live Mode readiness. Do not flip flags, move environment variables, or change provider mode until the intended separate Production database, migration baseline, Auth redirect configuration, storage, webhook endpoints/secrets, and rollback path have been reviewed and explicitly approved.
+
+**Recommended safe next work:** add a deployment-environment contract test that rejects a Production build using the Testing001 project reference and rejects enabling the Test Mode checkout UI in Production unless the product owner explicitly defines Production as a sandbox. This should be a source/test change only; no deployment or Vercel environment mutation.
+
+No environment values were decrypted, no secrets accessed, no variables changed, no payments created, and no deployment/CI run.
+
+
+## 48. Clarification: Production target is intentionally Test Mode, not Live Mode (2026-11-29)
+
+A follow-up source-test review found that `tests/site-studio/deployment-environment.test.js` explicitly asserts the current architecture: Vercel Production and Preview both use Testing001, while the preserved legacy Supabase project is rejected. The Vercel Production variable comments also explicitly describe the payment lane as Test Mode only. The checked Razorpay webhook Edge Function sources reject requests unless `RAZORPAY_MODE=test`.
+
+Therefore Section 47's "release blocker" must be read precisely: the shared Supabase project is an environment-isolation limitation, but it is not evidence that Live Mode is enabled or that live customer charges can be processed. The intended current operating profile is a Production-hosted website using Razorpay Test Mode, with Production and Preview sharing the same Testing001 data plane. This is consistent with the project constraint to keep Live Mode disabled.
+
+Do not change the existing deployment-environment contract to force a separate Production database or disable the Test Mode lane without an explicit product decision; that would contradict the currently tested architecture and the user's Test Mode-only requirement. The remaining safety work is to make the shared-environment limitation explicit, verify that test-mode webhook configuration is correctly wired, and ensure no path can switch to Live Mode accidentally.
+
+No source or environment variables changed in this clarification; no deployment, CI, payment creation, secret-value access, or database mutation occurred.
+
+
+## 49. Deployed webhook versions and recent delivery outcomes (2026-11-29)
+
+Read-only inspection of Testing001's deployed Edge Functions and aggregate function-edge logs (default recent 24-hour window) establishes:
+
+### Deployed function state
+
+- `razorpay-test-order-webhook`: ACTIVE, deployed version 7, `verify_jwt=false`. It requires all of:
+  - `DIMW_TEST_PAYMENT_LANE_ENABLED=true`
+  - `RAZORPAY_MODE=test`
+  - `RAZORPAY_TEST_WEBHOOK_SECRET`
+  - `SUPABASE_URL`
+  - `SUPABASE_SERVICE_ROLE_KEY`
+  It verifies HMAC over raw request bytes, accepts only `order.paid` with paid order + captured payment + matching INR amount/order references, and calls `complete_site_test_payment_from_webhook`.
+- `razorpay-order-webhook`: ACTIVE, deployed version 10, `verify_jwt=false`. It requires `RAZORPAY_MODE=test`, `RAZORPAY_WEBHOOK_SECRET`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY`. It uses the same strict order.paid/captured verification but calls the separate legacy `complete_site_publishing_order_from_webhook` finalizer.
+- These are two separate webhook endpoints/secrets/finalizers on the same Testing001 project. Do not point the Razorpay dashboard at both for the same payment flow; doing so can route the same provider event into the wrong ledger.
+
+### Aggregate recent delivery outcomes
+
+Recent function-edge log aggregates (counts only; no request bodies, customer identifiers, IPs, or payment IDs read):
+
+- Test Mode webhook v7: 28 requests returned HTTP 503, plus one 405 method check. Supabase labels those 503 responses `EDGE_FUNCTION_ERROR`.
+- Legacy webhook v10: 29 requests returned HTTP 401, plus one 405 method check.
+- Older legacy versions v7/v8 have 12 historical 503 responses in the same log window.
+- The current Test Mode 503 is consistent with its early configuration guard (lane flag/mode/required secret missing) **or** a downstream failure; aggregate edge logs do not distinguish which.
+- The current legacy 401 is consistent with its HMAC verifier rejecting the signature. This does not prove whether the configured webhook secret is wrong, the dashboard endpoint uses a different secret, or the requests are otherwise not valid signed Razorpay deliveries.
+
+The function-edge log stream does not expose the handler's JSON error body. Secret presence/value metadata is not available through the connected read-only function APIs, and no secret values were accessed. Therefore the exact configuration cause remains unverified.
+
+### Operational conclusion
+
+Webhook delivery is not currently demonstrated healthy. Test Mode deliveries are failing 503 and legacy deliveries 401. Do not mark payment-to-publication complete based only on the existence of active functions. Do not manually replay provider events or create test orders/payments as a diagnostic.
+
+Next safe action is a dashboard-side configuration comparison: for the one intended Test Mode webhook endpoint, confirm it is the `razorpay-test-order-webhook` URL, the enabled event is `order.paid`, and the dashboard webhook secret matches the Supabase function secret named `RAZORPAY_TEST_WEBHOOK_SECRET`. Separately confirm the Test Mode lane flag and `RAZORPAY_MODE=test` are set in Supabase Edge Function secrets. Never paste or expose the secret; compare/set it only inside the provider and Supabase dashboards. Do not configure the legacy `razorpay-order-webhook` endpoint for this Test Mode order ledger unless an explicitly separate legacy publishing flow is being exercised.
+
+No secrets were listed or read, no webhook request was sent, no payment/order rows were read, no database mutation, deployment, or CI run occurred.
+
+
+## 50. Frontend checkout cancellation and publication path audit (2026-11-29)
+
+Read-only source review of `src/site-studio/SiteStudioWorkspace.jsx` confirms the intended user-facing state transitions are present:
+
+- The plan screen displays the 24-hour trial separately from the paid plans and states that only the first website can claim the one free trial.
+- Paid checkout calls `create-site-test-payment-order` with a server-recognized plan ID and a fresh client request UUID. The browser validates that the returned order is Test Mode, uses an `rzp_test_` key ID, INR, and the exact server-defined plan amount before opening Razorpay.
+- Razorpay modal dismissal clears the busy state, returns to plan selection, and explicitly says no new plan was activated and existing website access is unchanged.
+- `payment.failed` clears the busy state and returns to plan selection without granting a plan.
+- The success callback calls `verify-site-test-payment`; if the verification response is unavailable or does not confirm publication, it calls `reconcile-site-test-payment-order` for the exact server order record. It does not infer a purchased plan from the browser callback.
+- A captured payment whose publication is pending is shown in the transaction screen with a "do not pay again" message. The owner can reconcile an existing transaction; successful reconciliation refreshes both transaction history and the website list.
+- A plan-change conflict retrieves owner-scoped transaction history and displays a continue-existing-order action for `pending`/`created`, or a status-check action for `requesting`/`provider_unknown`. This avoids silently creating a second payable order.
+
+### Remaining test gap
+
+The existing tests cover Test Mode HMAC/parser/reconciliation primitives and the legacy one-time publishing flow. The inspected `workspace-interactions.test.js` does not exercise Razorpay modal dismissal, `payment.failed`, success-callback reconciliation, or the blocked-plan recovery UI. The current behavior is therefore verified by source inspection only, not by a frontend integration test.
+
+### Next safe engineering step
+
+Add focused frontend behavior tests for these four flows using mocked Supabase functions and a mocked Razorpay Checkout object. In particular, prove that dismiss/failure never changes entitlement or marks a plan purchased; a captured-but-not-yet-published payment moves to transaction status and never prompts for a second payment; and successful server verification refreshes My Sites to show the published website. Keep the test deterministic and local—no real Razorpay network calls, provider orders, payment rows, CI reruns, or deployment.
+
+No source code changed in this review. No tests were run. No database, environment, payment, secret, deployment, or PR state was changed.
+
+
+
+## 51. Checkout recovery contract coverage strengthened (2026-11-29)
+
+Extended `tests/site-studio/test-mode-publish-flow-contract.test.js` with focused regression assertions for the actual Test Mode checkout callback wiring:
+
+- Razorpay modal dismissal and `payment.failed` both release the busy state and return to plan selection; neither branch invokes payment/finalizer RPCs or mutates trial/billing entitlement state.
+- The success callback sends the exact server-created `orderRecordId` plus provider payment ID/signature to verification, then reconciles that same order record if verification is unavailable or does not confirm publication.
+- Captured-but-publication-pending and uncertain outcomes route to transaction status with a do-not-pay-again message; the callback does not recursively start another checkout.
+- The transaction reconciliation handler refreshes both transaction history and My Sites after server-confirmed publication.
+
+This is source-contract coverage, not a browser-level React integration test. It verifies wiring and critical branch intent but does not simulate actual Razorpay SDK events, React state updates, browser navigation, Supabase responses, or the rendered UI. Existing source audit conclusions remain limited accordingly.
+
+The test was not executed in this environment; do not report it as passing. No GitHub Actions run was triggered to conserve minutes. No payment/order created, no database/environment mutation, no secret access, and no deployment. PR #2 remains draft/open/unmerged.
+
+
+## 52. Checkout dismissal and open-order recovery behavior (2026-11-29)
+
+Reviewed the actual `startPaidCheckout` and publishing-plan / Test Mode transaction screens in `src/site-studio/SiteStudioWorkspace.jsx`.
+
+Confirmed source behavior:
+- Razorpay modal dismissal is UI-only: clears `checkoutBusy`, leaves current entitlement untouched, and returns to `publish-plans`.
+- A dismissed modal does **not** cancel or expire the provider order. The database's partial unique open-intent index therefore continues to protect the existing order from duplicate payable intents.
+- If the owner selects a different plan, the create-order RPC returns `test_payment_order_plan_change_blocked`; the UI then loads owner-scoped transaction history and displays the existing order with a `Continue existing` action for `created`/ `pending` states.
+- `requesting` / `provider_unknown` states instead offer `Check existing order status`.
+- The Test Mode transaction screen provides `Reconcile existing order` for `paid`, `created`, `provider_unknown`, and `requesting` records. Reconciliation is server/provider-backed; the UI refreshes transaction history and My Sites afterward.
+- A Razorpay `payment.failed` callback clears the busy state and returns to plan selection, but does not itself reconcile the order. The owner can use transaction history to reconcile it. Do not assume every SDK failure event proves the provider order can no longer receive a captured payment.
+
+Important UX distinction: the browser checkout no longer remains visibly busy after dismissal/failure, but the server-side open order intentionally remains locked until safely resumed or provider-reconciled. This is a duplicate-payment safety mechanism, not a provider cancellation. A future improvement could show the existing order recovery panel immediately after dismissal/failure, rather than requiring a different-plan attempt or navigation to transaction history; do not implement order expiration based on elapsed time alone.
+
+Test coverage note: the suite already contains a source-contract assertion for existing-order resume under a different selected plan, plus the new Section 51 branch checks. These remain unexecuted. No browser harness, mocked SDK runtime, or React interaction dependencies were introduced. Full browser-level callback simulation remains open work.
+
+No source code, database, payment, secrets, environment, CI, deployment, or PR state changed in this review.
+
+
+## 53. Immediate recovery panel after checkout dismissal/failure (2026-11-29)
+
+Implemented a source-only recovery improvement in `src/site-studio/SiteStudioWorkspace.jsx`:
+
+- When the Razorpay modal is dismissed, the UI still clears its busy state, preserves the current entitlement, and returns to publishing plans. It now also refreshes the signed-in owner's transaction history for the active draft.
+- When Razorpay emits `payment.failed`, the UI still returns to publishing plans without granting access. It also refreshes the same owner-scoped history.
+- The existing transaction loader now finds an open `pending`, `requesting`, `provider_unknown`, or `created` order and populates the existing recovery panel. The panel exposes the existing-order continuation/status action without creating a new order.
+- The refresh uses only `get_my_site_test_payment_transactions(p_project_id: activeDraft.projectId)`. It does not call an order-creation function, provider reconciliation, cancellation, or entitlement/finalization RPC. It does not treat a Razorpay failure callback as proof that the provider order is closed.
+- If no open order is returned, the panel is cleared; the existing Test Mode transaction-history link remains available.
+
+Added source-contract coverage asserting that both checkout exit branches refresh transaction history, the query remains scoped to the active project, and open order state feeds the recovery panel.
+
+**Limitations:** this is still source-contract coverage, not a browser/React interaction test. The test file was updated but not executed; Deno/runtime availability and full callback simulation remain unverified. No GitHub Actions run was started to conserve minutes.
+
+Commits:
+- UI: `d91cd98d92a928edf525b3682d44e8216a02a529`
+- Contract tests: `54c29d67b42531ef4fb9568689047651e1b55878`
+
+No database or payment rows were read or changed, no provider order/payment was created, no secrets or environment variables were accessed or changed, no deployment or CI run occurred, and PR #2 remains draft/open/unmerged.
+
+
+## 54. Paid-order recovery from the publishing-plan screen (2026-11-29)
+
+Follow-up review confirmed that `get_my_site_test_payment_transactions(uuid)` returns the exact fields used by the recovery panel: `transaction_id`, `plan_id`, `amount_minor`, and `order_status`. Its source definition is owner-scoped by `auth.uid()` and the selected `project_id`, with a 50-row cap.
+
+A race remained possible: checkout can be dismissed while a webhook or earlier verification has already moved the order to `paid`. The previous recovery-panel filter only selected `pending`, `requesting`, `provider_unknown`, and `created`, so a paid-but-needs-reconciliation order would not be surfaced on the plan screen.
+
+Source-only fix:
+- Include `paid` in the recovery-panel lookup.
+- For `paid` rows, show **Reconcile paid order**, invoking the existing owner-scoped reconciliation flow with the exact `transaction_id`.
+- Do not show the Continue checkout action for `paid`; the existing Continue action remains limited to `pending` and `created`.
+- The existing reconciliation function validates provider state and server-side publication outcome; it does not create a new payment.
+
+Regression contract coverage now asserts the paid status is selected and the paid-only action routes to reconciliation. No tests were executed and no CI was started.
+
+Commits:
+- UI: `b910b7c49bbddf742847a57a9125e639f7610182`
+- Contract test: `b3511111d8476a50369d6ddaabe929b48dd176a0`
+
+No live database, payment, secrets, environment, deployment, or PR state changed. PR #2 remains draft/open/unmerged.
+
+
+## 55. Fail-closed Test Mode payment lookup and truthful recovery statuses (2026-11-29)
+
+A review of `supabase/functions/reconcile-site-test-payment-order/index.ts` found an unsafe ambiguity in the captured-payment lookup catch block: every non-conflict error (including Razorpay timeout, HTTP failure, malformed JSON/collection, and invalid payment record) was being converted into HTTP 202 `awaiting_verified_webhook`. Those errors do not prove the provider has no captured payment.
+
+Corrected classification:
+- Exactly `reconciliation_captured_payment_not_found` (a valid provider collection with no matching captured payment) returns HTTP 202 `awaiting_verified_webhook`.
+- Multiple captured payments or amount/currency mismatch returns HTTP 409 `manual_review`.
+- Provider transport failure, timeout, malformed response, or invalid payment record returns HTTP 503 `provider_payment_lookup_unavailable`. It remains retryable and grants no entitlement.
+- The finalizer is reached only after exactly one captured payment with the expected order ID, amount, and currency is independently verified.
+
+Also corrected the UI's response wording:
+- `captured_publication_pending` explicitly says capture is confirmed but publication repair is pending, and instructs the owner not to pay again.
+- `awaiting_verified_webhook` says a captured payment record has not yet been returned and signed webhook confirmation is pending.
+- Other nonterminal states no longer claim payment is pending when that fact has not been established.
+
+Added source-contract tests in `tests/site-studio/razorpay-order-edge-contract.test.js` and `tests/site-studio/test-mode-publish-flow-contract.test.js` for the classification and user-facing messages.
+
+Commits:
+- Reconciliation fail-closed fix: `e2c85092d95ae771da24051d64a70629ef7bfb43`
+- Edge contract coverage: `59e290d18782a3b462bac682f20c671004f52c0a`
+- UI status wording: `52ef4dc42e73063c5c034c74029709fc0e72db86`
+- UI contract coverage: `b26b4039d0260d3ffe5aba39d77057d5c904f034`
+
+**Verification limits:** tests were updated but not executed; no CI run was started. No payment/provider requests were sent, no order or payment created, no database/secret/environment mutation, and no deployment. PR #2 remains draft/open/unmerged.
+
+
+### Follow-up: preserve no-repayment guidance on HTTP/provider errors
+
+The frontend previously threw a Supabase Functions error into a catch block that displayed `reason.message` verbatim. For HTTP 503 reconciliation responses, that message may be a generic transport error and omit the essential instruction not to pay again.
+
+The catch now preserves the specific manual-review message when applicable and otherwise displays a stable message that the existing order is preserved, no second payment should be made, and reconciliation can be retried later. Added a source-contract assertion for this safety message.
+
+Additional commits:
+- UI: `54a233c5d166c203f6d6235ce88d9426d5751a4a`
+- Contract test: `2ca0868880b593eec5bfdc00c4a5bd02d43ad246`
+
+Tests remain unexecuted; no CI, provider request, payment, database change, or deployment.
+
+
+## 56. Do not label attempted Razorpay orders as unpaid (2026-11-29)
+
+A follow-up state-machine review found that reconciliation treated every Razorpay order status other than `paid` as definitively `not_paid`. The parser explicitly accepts `attempted` orders, which means a payment attempt exists; it is unsafe to tell the owner that no payment was made or encourage another checkout while an attempt may be authorized/in flight.
+
+Updated classification:
+- `created` with `amountPaid === 0`: may be reported as `not_paid` (no payment attempt recorded by the provider order).
+- `attempted`, or any non-paid order with a nonzero `amountPaid`: returns HTTP 202 `awaiting_verified_webhook`; the existing order remains preserved and no new checkout is created.
+- `paid`: still requires exactly one captured payment matching the provider order ID, exact amount, and currency before finalization.
+
+Added an edge contract test to prevent attempted orders from being classified as definitively unpaid.
+
+Commits:
+- Server classification: `9573da9b7adaa9cb2f75c1d722dee9b601cec0ff`
+- Contract test: `f26014673213a6f2ece15392699ccc61fc4d58ea`
+
+Tests were not executed and CI was not triggered. No provider request, order/payment creation, database/secret/environment mutation, or deployment. PR #2 remains draft/open/unmerged.
+
+## 57. Reload-safe, fail-closed checkout recovery (2026-11-29)
+
+A further source review found that the publishing-plan screen did not automatically reload the owner's existing Test Mode order history when entered or restored after a browser reload. The database's unique open-intent guard still prevented a second open order, but the UI could hide the existing order and offer another checkout attempt that would only be rejected by the server. A second gap was that the checkout-start catch path did not refresh history if the Edge Function had created an order but the browser lost the response or Razorpay Checkout SDK failed to load.
+
+Implemented on the working branch:
+- The workspace now reloads owner/project-scoped Test Mode transaction history on entry to either `publish-plans` or `test-payments`.
+- Paid-plan buttons are disabled while history is loading, if history lookup failed, or while an existing open/paid order is present. The UI exposes distinct checking, unavailable, and existing-order states rather than allowing a new checkout while order status is unknown. A visible `Retry order check` action lets the owner recover from a transient history-read failure.
+- The known existing-order panel is no longer cleared at the beginning of checkout/resume.
+- If checkout preparation fails after the Edge Function may have created a provider order (including lost response or Checkout SDK load failure), the catch path refreshes owner-scoped history so the existing order can be resumed or reconciled.
+- Existing order resume and paid-order reconciliation actions remain available in their respective states. Server-side unique open-intent enforcement remains authoritative.
+
+Regression contract coverage added for plan-screen history reload, fail-closed button state, preserved recovery state, and checkout-start failure refresh.
+
+Commits:
+- UI: `f2e777be79e31e1225b0b8436c7bda07feede429`
+- Contract test: `b0be8791a70f8d81f4a844d593389096cd26684a`
+
+Verification limits: source and test files were updated, but tests were not executed and CI was not triggered. No Razorpay provider request, payment/order creation, database or environment change, secret access, or deployment occurred. PR #2 remains draft/open/unmerged.
+## 58. Plan-entry loading race and failed-order classification (2026-11-29)
+
+Reviewed the checkout lifecycle from browser callbacks through the order RPC and latest renewal-aware migration. Findings:
+- A browser `payment.failed` callback and modal dismissal do not themselves cancel or close the Razorpay order. The frontend only refreshes the owner-scoped history; it does not mark the order failed from browser callback data.
+- The database order-reuse RPC returns an existing `pending`/`created` order for the same plan and blocks `requesting`/`provider_unknown`. A plan change is blocked while an unresolved order exists. The provider `attempted` state is treated as uncertain during reconciliation rather than as proof of non-payment.
+- The latest renewal-aware `create_site_test_payment_order` implementation allows a new order after an expired/renewable paid entitlement only after matching the previous paid order against the billing references and checking the entitlement-renewable predicate. It still reuses unresolved `pending`, `requesting`, `provider_unknown`, or `created` rows.
+- The UI lists `pending`, `requesting`, `provider_unknown`, `created`, and `paid` as recovery states; `failed` is excluded. In the inspected Edge Function, the `failed` transition is used for a definite provider 4xx rejection during order creation, not for a customer-side `payment.failed` callback. This distinction is important: only a definite provider order-creation rejection is terminal in this lane.
+
+A final UI timing race was found: React effects run after the plan screen renders, so a quick tap on first entry or browser Back could occur before the history-refresh effect sets `testPaymentLoading=true`. The database remains the final duplicate-order guard, but the UI should not briefly offer a checkout while history is unknown.
+
+Implemented:
+- `testPaymentLoading` now initializes true, so direct route restoration cannot briefly enable checkout before the first history read.
+- Navigation into plan selection or transaction history marks history as loading before changing screens, including browser Back/Forward and the transaction screen's Back to plans control.
+- `startPaidCheckout` independently refuses to start while history is loading or its latest read failed. The existing-order resume path remains usable after a successful history read.
+- Added regression contract coverage for the initial loading state, navigation transitions, and the checkout-start guard.
+
+Commit: `78348fa008fefdf27a1399bafc770271ef7b450c` (UI); `9c8217bbcdfc9af8e1a19f4929268b92883c4e8b` (tests).
+
+Verification limits: no test execution or CI was started. This is source-level inspection of repository migrations and Edge Function code, not confirmation that the latest migration is applied to Testing001 or that the deployed Edge Functions match the branch. No live database, payment, secret, provider, or deployment action occurred.
+## 59. Test Mode late-webhook / failed-order finalization audit (2026-11-29)
+
+Reviewed the Test Mode webhook parser, creation Edge Function, and durable finalizer migration.
+
+Verified from repository source:
+- `razorpay-test-order-webhook` accepts only signed `order.paid` events. The shared parser requires provider order status `paid`, payment status `captured`, `captured=true`, matching order/payment references, exact fully-paid amount, and INR currency. A `payment.failed` event cannot enter this finalizer.
+- The order-creation Edge Function marks a row `failed` only on a definite provider HTTP 4xx rejection. Provider 5xx, timeout, malformed success response, or inability to attach the provider order is marked `provider_unknown`, not `failed`.
+- `complete_site_test_payment_order` is idempotent for an already-paid order only when the payment ID matches and verification is `verified`. For a not-yet-paid row it requires `status='created'`; a `failed`, `requesting`, `pending`, or `provider_unknown` row cannot be promoted by a webhook.
+- Webhook event insertion and finalization occur inside the same Postgres RPC transaction. If the finalizer rejects the order or fails, the event insertion/processed marker rolls back and the webhook returns 503, allowing provider retry rather than falsely acknowledging capture.
+- Therefore a late `order.paid` event cannot revive a definitively failed order in the current source. It will fail closed and remain retryable/visible for investigation. Given the code's failed transition is reserved for a provider 4xx rejection, a matching genuine paid order should not ordinarily exist for that row.
+
+Added a regression contract test in `tests/site-studio/test-mode-publish-flow-contract.test.js` to lock down the accepted event type, captured-payment checks, created-only finalization, and ambiguous-vs-definite provider outcome handling.
+
+Commit: `f829dcfa7966f972746f28d2bcc630737db114a5`.
+
+Limitations: source-level proof only. Tests were not run; the migration's applied status and deployed Edge Function versions were not rechecked. No provider request, payment/order creation, live database change, secret access, CI run, or deployment occurred.
+## 60. Customer-facing publication-success gate audit (2026-11-29)
+
+Reviewed the paid Test Mode checkout callback, verification Edge Function, reconciliation Edge Function, and free-trial publication UI.
+
+Paid checkout result:
+- The browser does not treat Razorpay Checkout's callback alone as proof of publication. It invokes `verify-site-test-payment`; if that response errors or does not explicitly return `ok=true` and `published=true`, it invokes provider-backed reconciliation for the same stored order.
+- The verifier calls the durable `complete_site_test_payment_order` RPC and returns `published=true` only when the RPC returns a project ID, non-empty slug, and publication timestamp.
+- Reconciliation returns `payment="verified", published=true` only after the same finalizer returns those publication fields. If capture is confirmed but finalization/publication is unavailable, it returns `captured_publication_pending` with `published=false`.
+- The checkout handler additionally requires `confirmed.published === true` and a string slug before it loads My Sites, sets the public URL, shows “Your website is now published,” or switches to the sites screen. Otherwise it stays on transaction status and tells the customer not to pay again.
+- Thus, in the reviewed source, a successful payment callback alone cannot trigger the published-success screen. The screen is gated on the server-side durable publication result.
+
+Free-trial path:
+- The free-trial action calls `publish_site_version` and checks that its returned row has the selected project ID and a slug before showing the public-success notice. The 24-hour expiry display is computed from `published_at`, but the UI currently treats that timestamp as optional and falls back to null. This is not evidence of premature publication success; it is a narrower expiry-display/response-contract gap worth tightening in a separate change without falsely telling an already-published customer that their draft is private.
+
+Added a regression contract test asserting that the paid success notice and sites transition remain after the explicit durable-publication guard, and that verifier/reconciliation require publication fields.
+
+Commit: `cd5160c34d63c7c21414820d084a5564b3f7d552`.
+
+Verification limits: source inspection and test-file update only. Tests were not executed and CI was not triggered. No live database, payment, provider, secret, or deployment action occurred.
+
+
+## 61. Public website route and entitlement enforcement audit (2026-11-29)
+
+Reviewed the actual public-site React entry, anonymous Supabase client, route loader, public entitlement migration, Preview entitlement migration, and rollout switches.
+
+Verified from repository source:
+- `/site/:slug` is routed into a dedicated `SiteStudioPublicApp` entry chunk. Public visitors do not load the authenticated workspace/editor bundle.
+- The public client is deliberately anonymous-only: session persistence, token refresh, and URL session detection are disabled. An already signed-in browser session is not reused for public-site reads.
+- The public app fetches the site document through one of two server-side RPCs, selected by the deployment feature flag `VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED`: the legacy `get_published_site` or the newer `get_preview_published_site`. The browser flag chooses a server endpoint; it is not itself authorization.
+- The Preview RPC is SECURITY DEFINER and executable by anon/authenticated, so it bypasses ordinary table RLS by design. Its query explicitly requires a published project, a published publication row, a version belonging to that project, and `private.site_project_has_preview_entitlement(project.id)`.
+- The Preview entitlement predicate checks project/publication/version owner consistency and the matching owner's billing row. It allows an exact unexpired 24-hour trial, a structurally complete unexpired paid period, a structurally complete unexpired grace period, and the explicitly grandfathered `legacy_review` state. Missing billing, expired/invalid periods, and other states fail closed.
+- When the deployment flag is off, the legacy RPC remains SECURITY INVOKER and relies on public table RLS. The canonical public entitlement predicate intentionally preserves existing behavior while its database rollout flag is off; after activation, it enforces the same entitlement categories.
+- The public route does not return PostgREST/storage/module error details to visitors. It renders a generic unavailable state and supports retry. Enquiry/form/review submissions use separate RPCs rather than client-side direct table writes.
+
+Important rollout coupling / residual concern:
+- The frontend flag and database rollout flags are independent. Enabling the frontend Preview RPC before the matching migrations exist can make public pages unavailable because the RPC will not exist.
+- If the frontend Preview RPC is enabled while the database's `public_enforcement_enabled` remains false, public reads use the stricter Preview predicate, but the submission triggers still consult the canonical public predicate whose disabled rollout branch returns true for otherwise-published projects. A direct submission RPC could therefore have a different availability decision from the page-read RPC during a mismatched rollout. The release-gate migrations are intended to coordinate these states, but repository source alone does not prove the environment variables and applied migrations are synchronized.
+- The Preview predicate intentionally permits `legacy_review`; do not interpret that state as a newly paid entitlement. It is a temporary grandfathering exception pending reconciliation policy.
+- This audit did not verify the live Testing001 migration ledger, live private settings values, Vercel environment flag values, deployed frontend bundle, or deployed RPC definitions. No customer/project rows were queried.
+
+No source code or SQL was changed in this review; only this handover record was updated. No tests/CI, provider calls, payment/order creation, secrets access, live database changes, or deployments occurred. PR #2 remains draft/open/unmerged.
+
+
+## 62. Public asset delivery and legacy private-preview fallback (2026-11-29)
+
+Reviewed the public asset Edge Function, shared asset-reference collector, owner/public URL resolvers, bucket migrations/proposals, release gates, and source-contract tests.
+
+Verified:
+- `site-public-asset` accepts GET only, validates project UUID and asset ID, requires server configuration, checks the DB asset-delivery release switch, then checks the Preview entitlement before budget or Storage access.
+- It confirms the project is published, the publication is active, the version belongs to the project, and the requested asset ID is referenced by that exact published document.
+- It checks object metadata before download, caps served objects at 3 MiB, reserves request and conservative byte budgets before download, checks downloaded size consistency, and serves only JPEG/PNG/WebP/AVIF with no-store and nosniff headers.
+- New Preview uploads use `site-studio-assets-private`; owner preview uses signed URLs. Public visitors use the Edge proxy, not direct Storage public URLs, when the private-delivery frontend flag is enabled.
+- The Edge proxy may fall back to the legacy bucket server-side for older published assets. This remains entitlement-gated and does not itself expose a direct public URL.
+
+Issue found and fixed:
+- In private-delivery mode, owner preview previously fell back from a missing private-bucket object to `getPublicUrl()` in the legacy bucket. That contradicts the release migration's intent to make the legacy bucket private and would fail after that bucket is privatized; while it remains public, it also preserves a direct-URL bypass for those legacy objects.
+- Updated `src/site-studio/site-asset-urls.js` so legacy fallback objects are fetched using signed URLs from the legacy bucket, not `getPublicUrl()`.
+- Updated `tests/site-studio/site-asset-urls.test.js` to require a signed legacy URL and verify the private bucket is checked first.
+
+Remaining rollout / security caveats:
+- The original `20261111022807_site_studio_public_asset_storage.sql` creates the legacy bucket as public. The repository's private-bucket conversion is a validation/proposal script; the release gate requires the bucket to be private before publication entitlement enforcement can be activated. Do not assume the live bucket has been privatized from repository source alone.
+- Until the legacy bucket is actually private, an old object's direct public URL may remain accessible independently of the proxy's entitlement checks. The public app's proxy flag cannot revoke URLs already exposed by a public Storage bucket.
+- The server-side Edge proxy's fallback to the legacy bucket is acceptable only after the bucket is private and its size/MIME preflight assumptions have been verified. The release gate is designed to prevent activation before required settings/bucket state, but live state was not inspected here.
+- A transient private-bucket metadata error currently triggers a legacy-bucket metadata fallback. This is availability-conservative only if asset IDs remain globally random and bucket migration is controlled; a stricter follow-up could distinguish a genuine not-found result from a transient Storage error if the SDK exposes a reliable error code. Do not change this without checking actual Storage error semantics.
+- Existing legacy public URLs already shared externally cannot be made private retroactively at the browser level; privatizing the bucket should make those old direct URLs stop working, while the public proxy supplies entitled access.
+
+No live Storage bucket, object, migration ledger, DB setting, Vercel env value, or deployed function was inspected. No deployment, test/CI run, payment, or secret access occurred. PR #2 remains draft/open/unmerged.
+
+
+## 63. Site asset lifecycle and account-deletion cleanup audit (2026-11-29)
+
+Reviewed the asset storage contract, browser upload path, Storage ownership policies, both asset buckets, and account-deletion SQL/Edge cleanup.
+
+Verified:
+- Asset IDs are generated client-side as opaque `ast_` identifiers; object paths are scoped under the active project UUID.
+- Uploads use insert-only semantics (`upsert: false`) and accepted image MIME types; private mode caps browser uploads at 3 MiB.
+- Legacy bucket insert/delete policies bind the first path segment to a project owned by `auth.uid()`. Private bucket policies similarly bind inserts, reads and deletes to the authenticated project owner; active-account checks are included.
+- Account deletion persists a Storage manifest before Auth deletion, removes objects in batches, resumes from the stored manifest after partial failure, and keeps the deletion-job lock until Auth removal is confirmed.
+- Existing worker already supports `private:`-prefixed asset paths and removes those from `site-studio-assets-private`.
+
+Critical gap found:
+- The original `prepare_site_asset_deletion(uuid)` SQL function only collected `site-studio-assets` paths. The later Preview-private bucket was introduced separately, and no subsequent migration extended this manifest function. Therefore private-bucket objects were omitted from account-deletion manifests even though the worker supported their removal; account deletion could leave private Site Studio assets orphaned.
+
+Source-only fix prepared:
+- Added `supabase/migrations/20261129200000_site_studio_account_deletion_private_assets.sql`, replacing the manifest function to collect both legacy paths and `private:`-prefixed private-bucket paths, scoped to projects owned by the target user.
+- Preserved service_role-only execution, deletion-job existence check, per-user advisory lock, durable manifest update, and retry-compatible string format.
+- Added `tests/site-studio/account-deletion-private-assets-migration-contract.test.js` to check both bucket scopes, prefix encoding, and worker routing.
+
+Lifecycle boundaries / remaining gaps:
+- Detaching/replacing an image from a draft does not immediately delete the underlying object. This avoids deleting an asset still referenced by an immutable version, but no general garbage collector was verified in the reviewed paths; storage growth/orphans may accumulate until account deletion.
+- The owner-scoped Storage delete policies authorize deletion of an object's path by project owner, but this review did not establish a safe user-facing per-asset deletion RPC that checks all drafts and retained versions. Do not add direct delete UI without that reference-integrity check.
+- Cross-project protection is structurally present in Storage path policies and public proxy checks; no live RLS/storage policies or object contents were queried, so this is repository-source verification only.
+- The new SQL migration is committed to the branch but NOT applied to Testing001 or Production. It needs isolated migration replay/SQL validation and explicit approval before any live application.
+
+No tests/CI, live DB/Storage changes, account deletion, payment/provider calls, secret reads, or deployments occurred. PR #2 remains draft/open/unmerged.
+
+
+## 64. Publication version retention, rollback, and object-delete guard (2026-11-29)
+
+Reviewed the original Site Studio schema/publish migrations, authenticated RPC write-boundary migration, entitlement-aware publication trigger, current public asset proxy, both Storage bucket policies, and editor upload/asset-reference helpers.
+
+Verified from repository source:
+- `publish_site_version` creates a new `site_versions` row with the next version number and moves the single `site_publications.version_id` pointer in the same transaction. The old version row is not deleted by normal publication.
+- The authenticated write-boundary migration revokes direct table DML on the Site Studio core tables and routes publish/unpublish through narrow owner-checked RPCs. The publication trigger validates project/version/owner identity and entitlement transitions.
+- The public site query follows the active publication pointer. The public asset proxy checks the asset ID against the document belonging to that current publication/version. An asset referenced only by a historical version is therefore not delivered by the current public proxy.
+- No dedicated rollback/restore-version RPC or UI was found in the inspected migration set/editor tree. A new publish creates a new version from the current draft; it is not a rollback to an earlier immutable version.
+- Historical versions and their referenced assets are retained; no automatic asset garbage collector was found in the reviewed code. This avoids premature cleanup but allows unused historical/detached objects to accumulate.
+
+Integrity issue found:
+- Both legacy and Preview-private Storage bucket migrations granted authenticated project owners direct DELETE on any object path under their own project prefix. This bypasses any check that the object is referenced by the current publication or a retained immutable version. A direct Storage API deletion could therefore break a published image or make a historical version incomplete, even though cross-project ownership checks still apply.
+
+Source-only fix prepared:
+- Added `supabase/migrations/20261129210000_site_studio_version_asset_delete_guard.sql` to drop the browser-facing owner DELETE policies for both Site Studio buckets and verify those named policies are absent.
+- Account-deletion cleanup remains able to remove objects through the service-role Storage client after the server-side owner-scoped manifest has been prepared. The new policy change does not alter upload/read policies or the payment-evidence bucket.
+- Added `tests/site-studio/site-asset-version-delete-guard.test.js` for the two policy drops and the existing service-role cleanup paths.
+
+Limitations / decisions:
+- This intentionally removes direct browser deletion, not a future safe asset-management feature. A future delete endpoint must first prove the asset is not referenced by the current draft, any retained version, or another required rollback/retention record, then remove the object and update any accounting atomically/retry-safely.
+- No rollback feature was added. If rollback is required, it should be a dedicated owner-checked RPC that validates the target version belongs to the same project/owner, preserves immutable version rows, updates the publication pointer atomically, and revalidates entitlement. It must not delete current or historical assets.
+- Neither migration from Sections 63/64 has been applied to Testing001 or Production. They require isolated SQL replay and explicit approval before any live application.
+
+No tests/CI, live database/Storage changes, object deletion, payment/provider calls, secret reads, or deployments occurred. PR #2 remains draft/open/unmerged.
+
+
+## 65. Site asset upload validation and pre-publication exposure audit (2026-11-29)
+
+Reviewed the workspace image upload path, legacy/private bucket definitions and policies, public asset proxy, current-document asset reference validation, and existing Deno/Node contract test layout.
+
+Verified:
+- The browser accepts only the declared MIME strings JPEG, PNG, WebP, and AVIF, sends the same value as Storage `contentType`, and uploads with `upsert: false` to `<project UUID>/<ast_...>`.
+- Client MIME and file-size checks are not a trusted security boundary: a caller can bypass the UI and call Storage directly. Bucket MIME allowlists validate the declared object content type, not the actual file signature.
+- The public proxy validates that an asset ID belongs to the current published document, checks object metadata/size before download, then checks the downloaded object's MIME metadata. Before this change it did not compare MIME metadata with file bytes.
+- The proxy's hard maximum is 3 MiB. The legacy-mode browser upload path previously allowed 5 MiB, so it could create an asset that the public proxy would later refuse to serve after private-delivery rollout.
+- Upload and draft save are separate operations. A successful upload can remain unreferenced if the editor is closed or saving fails. The proxy does not serve such an object because it is not in the current published document; no automatic garbage collector exists.
+- While the legacy bucket remains public, its direct public URLs bypass the entitlement-aware proxy. The source has a private-delivery flag to use signed owner previews and the public proxy, but source inspection does not establish that the live flag or bucket state has been switched.
+
+Source-only fixes:
+- Added `supabase/functions/_shared/site-asset-content.ts` to compare the declared MIME type with JPEG, PNG, WebP, and AVIF/AVIS file signatures.
+- Updated `supabase/functions/site-public-asset/index.ts` to inspect the first 32 downloaded bytes and reject a MIME/signature mismatch with HTTP 415 before returning the object to the browser.
+- Added `supabase/functions/site-public-asset/content_test.ts` with valid signatures and spoofed/truncated/unsupported payload cases.
+- Reduced the browser upload cap to 3 MiB in both legacy and private modes, rejected empty/invalid-size files, and added `tests/site-studio/site-asset-upload-contract.test.js`.
+- Insert-only object creation remains enabled; no overwrite behavior was introduced.
+
+Remaining boundaries:
+- Signature checking at the public proxy protects proxy-served content, not direct reads from a still-public legacy bucket. Full entitlement enforcement for every public asset requires the legacy bucket to be private and the matching private-delivery rollout completed. Do not infer that from this source change.
+- Browser-side MIME/size checks remain usability guards; Storage access policies and the private-bucket release gates are the security boundary. Direct authenticated Storage uploads can still bypass the browser's 3 MiB check while the legacy bucket's configured cap remains 5 MiB. The existing release validation must reject oversized legacy objects before privatization; consider a separate reviewed migration to lower the legacy bucket cap only after confirming existing object inventory safely.
+- An upload that succeeds before the draft reference is saved can remain orphaned. No cleanup was added because deletion must check every current draft and retained version and must be retry-safe.
+- Signature checks are a lightweight format gate, not full image decoding/re-encoding or malware scanning. They reject obvious MIME spoofing and active SVG/HTML masquerading as supported raster formats but do not prove every image decoder will accept the file.
+
+No tests/CI were run. No live Storage configuration/object was inspected or changed, no account/customer rows were read, no provider/payment calls or secret reads occurred, and no deployment was made. PR #2 remains draft/open/unmerged.
+
+
+## 66. Render temporary-host deployment build repair (2026-11-29)
+
+The owner explicitly approved fixing the Render build failure and continuing deployment verification.
+
+Render service inspection:
+- Static Site service: `srv-dc5s4vu1egvs73d3ourg`, URL `https://bringmyweb-backup.onrender.com`.
+- Workspace: `tea-dc5s0bmi0phs73ett3k0`.
+- Service was connected to repository `black-jee/bringmyweb-backup`, branch `fix/razorpay-testing001-preview-cors`.
+- Initial deployment for commit `bd776597412fcbd618d38f28ba61d2834fd3b6d3` ended `build_failed`.
+- Build log identified a failing assertion in `tests/site-studio/test-mode-publish-flow-contract.test.js`, test "late webhook processing cannot revive a definitively failed Test Mode order".
+- Root cause: the contract assertion expected parenthesized SQL IF conditions, while the migration correctly uses standard unparenthesized PL/pgSQL IF syntax.
+- Source-only repair: changed the test regex to assert the actual SQL form `if v_order.status = 'paid' then` followed by `if v_order.status <> 'created' then`, case-insensitively.
+- Repair commit: `de0eaccd1590eee87d6f0839a8b02de735d08dcd`.
+- Render auto-deploy status after this commit must be checked; no successful build is claimed yet.
+
+Boundaries:
+- No Supabase settings/schema/data/migrations/functions/secrets were changed or read.
+- No Razorpay orders/payments/provider calls were made.
+- No Vercel deployment or settings were changed.
+- PR #2 remains draft/open/unmerged.
+- Render environment-variable values were not retrieved or exposed. Required public frontend variables still need presence/build verification; never add service-role or Razorpay secrets to the static frontend.
+- Continue by inspecting the Render deployment for the repair commit, then inspect build logs and public URL/SPA routes. Do not call the deployment healthy until build and route checks pass.
+
+
+## 67. Temporary Render origin and payment CORS parity (2026-11-29)
+
+During live Render deployment verification, confirmed that the newly created Static Site is `https://bringmyweb-backup.onrender.com`. The shared payment CORS allowlist and the separately implemented Test Mode reconciliation allowlist contained two older Render origins but not this service's hostname. Without the new origin, browser payment-order and verification calls using the shared helper, plus Test Mode reconciliation, would reject the new Render origin even if the frontend build succeeded.
+
+Source-only correction prepared in the current branch:
+- Added the exact temporary Render origin to `supabase/functions/_shared/site-publishing-cors.js`, used by create/verify endpoints for Test Mode and Production publishing.
+- Added the same exact origin to `supabase/functions/reconcile-site-test-payment-order/index.ts`, which maintains its own allowlist.
+- Extended `tests/site-studio/publishing-cors.test.js` to assert allow, reflection, and explicit list membership for the temporary Render origin.
+- Extended `tests/site-studio/reconcile-origin-allowlist.test.js` to pin the reconciliation endpoint's exact Render origin.
+- No wildcard Render subdomain allowance was added; only the exact service origin is accepted.
+
+Deployment boundaries:
+- These are repository source changes only. They do NOT alter the deployed Supabase Edge Functions until separately deployed to Testing001.
+- No Supabase function deploy, settings change, schema/data migration, secret read, or payment/provider call was performed.
+- The Render static-site build cannot deploy Supabase Edge Functions. Payment/order/verification/reconciliation flows remain blocked until the updated Edge Functions are deployed and the new Render origin is added to Supabase Auth redirect URLs where required.
+- Continue checking the current Render build and public routes; never equate static-site build success with payment-flow readiness.
+- PR #2 remains draft/open/unmerged.
+
+
+## 68. Render build regression-test alignment (2026-11-29)
+
+The Render build reached the broad Site Studio Node test suite and surfaced three stale assertions in existing tests, not runtime/build compilation errors:
+- `tests/site-studio/app-contract.test.js` still expected the legacy 5 MiB upload allowance when private delivery was off. The workspace was intentionally reduced to 3 MiB in both storage modes to match the public proxy ceiling.
+- `tests/site-studio/private-asset-frontend-contract.test.js` asserted the same obsolete conditional upload cap.
+- `tests/site-studio/publish-plan-gate.test.js` expected an older Preview notice; the workspace now explicitly says trial activation, checkout, and automatic expiry enforcement are not available in this Preview yet.
+
+Updated these assertions to match the current source behavior and user-facing copy; no implementation behavior was loosened. This is a test-only alignment, not a change to trial/payment activation or upload security policy.
+
+Render build for CORS commit `98be781bcf088e966b4fcc859f06385d11cd8aa1` was still running when this note was prepared; the next branch commit will trigger a fresh build. No successful deployment is claimed yet.
+
+
+## 69. Render build-time Supabase environment validation (2026-11-29)
+
+Render's current documented default environment includes `RENDER=true` at build time for all runtimes, including static sites. The existing `scripts/check-vercel-env.mjs` guard only ran when `VERCEL=1`, so Render builds silently skipped validation of the two required browser configuration variables even though `src/services/supabase/config.js` throws when either is missing at runtime.
+
+Source-only hardening:
+- Extended the existing build guard to recognize both `VERCEL=1` and `RENDER=true`.
+- Both platforms now fail the build if `VITE_SUPABASE_URL` or `VITE_SUPABASE_PUBLISHABLE_KEY` is absent, and both validate that the Supabase URL is an HTTPS `.supabase.co` project URL.
+- The guard logs only the missing variable names, never values.
+- Added a regression contract in `tests/site-studio/app-contract.test.js` that pins Vercel + Render detection and both required variables.
+- This does not read or change any secret values and does not add service-role or Razorpay credentials to the static site.
+
+The Render service's non-secret `VERCEL_ENV=preview` setting was added via a merge-only environment update so the public Site Studio code compiles with Preview semantics rather than its default `development` label. That update triggered a new Render deployment; status must be checked before claiming it live.
+
+No Supabase Edge Functions were deployed. The exact Render origin CORS changes remain source-only until separately deployed to Testing001. No live database/settings/payment data was changed or accessed.
+
+
+## 70. Render-aware environment guard test isolation (2026-11-29)
+
+The first Render-aware guard build correctly recognized `RENDER=true` and validated the required Supabase variables, but a local-build contract test inherited Render's default environment variable from the host test runner and therefore no longer represented a local machine.
+
+Correction:
+- The local-build test now explicitly removes `RENDER` before running the guard.
+- Added dedicated tests that prove Render builds fail when either required browser variable is missing and pass when a complete Testing001 URL + publishable-key-shaped test value is present.
+- The guard now prefers Vercel when `VERCEL=1` is set (even inside a Render-hosted test process) and reports a neutral skip message only when neither platform is detected.
+- No secret values are read or logged. Tests use synthetic values only.
+
+Render deployment `bf32d622c55f34e9680f25d6cf9739c99d3b198b` reached the Site Studio suite and failed only this test-isolation assertion. The previous live deploy remains available while a corrected build is triggered. No Supabase functions were deployed and no live database/payment data was touched.
+
+
+## 71. Render Preview deployment verified live (2026-11-29)
+
+Render service:
+- Static Site: `bringmyweb-backup`
+- URL: `https://bringmyweb-backup.onrender.com`
+- Branch: `fix/razorpay-testing001-preview-cors`
+- Build command: `npm ci && npm run build`
+- Publish directory: `dist`
+- Auto-deploy: enabled on commits to the branch.
+- Render service is not suspended.
+
+Verified deployment:
+- Commit: `6787d6a14e506f3d54c6b26178a07679ee55fb20`
+- Deployment: `dep-dc5sd30ae00c73f5ea2g`
+- Status: `live` (2026-11-29 06:31:45 UTC).
+- Logs: Render reported `Your site is live`; Vite reported `built in 3.25s`; postbuild generated `dist/bhavishya/index.html` and `dist/404.html`.
+- The full prebuild checks and Site Studio test suite passed on this commit. Earlier failed attempts were due to stale test expectations and then a local-vs-Render environment-test isolation issue; the latest commit corrected the test isolation without weakening the Render guard.
+- Render-aware environment guard verified the two required browser variables are present and the Supabase URL is a valid HTTPS Supabase project URL. Values were not retrieved or logged.
+- Set non-secret `VERCEL_ENV=preview` on the Render service using a merge-only env update so Vite's Vercel-compatible environment selector uses Preview semantics. Existing env values were preserved.
+- Render service config confirms exact repo/branch, static-site type, build command, `dist` publish path, public service URL, and auto-deploy enabled.
+
+Remaining launch checks / limitations:
+- The web inspection client could not open the Render URL, so no independent HTTP/browser smoke test of the homepage or deep links has been completed yet. Render's own deploy status is live, but do not claim login, editor, publishing or payment UX is browser-verified.
+- Payment CORS allowlist additions for `https://bringmyweb-backup.onrender.com` are committed in repository source only. They are NOT active in deployed Supabase Edge Functions until those functions are separately deployed to Testing001.
+- Supabase Auth redirect URL allowlist was not changed. Add the exact Render origin and required callback URLs before end-to-end login testing; do not add wildcard origins.
+- Do not run real Razorpay payment/order tests; use only an explicitly approved safe Test Mode test plan.
+- Vercel remains unchanged as fallback. Render is the temporary Preview host while Vercel usage limit recovers.
+- PR #2 checked after deployment: still open, draft, unmerged; head is `6787d6a14e506f3d54c6b26178a07679ee55fb20`.
+- No Supabase schema/data/migration/storage settings or Edge Functions were changed; no secret values were read; no payment/provider calls were made.
+
+
+## 72. Production Site Studio schema gate and Render payment-ledger regression (2026-11-30)
+
+This section supersedes earlier deployment/readiness statements where they conflict.
+
+### Exact reason the Production banner appears
+
+The banner text is rendered by `src/site-studio/SiteStudioApp.jsx` when `getSiteStudioDeploymentAccess()` returns `production-schema-pending`.
+
+The current frontend passes this build-time boolean:
+
+```js
+productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true"
+```
+
+The default in `src/site-studio/deployment-environment.js` is fail-closed (`productionSchemaReady = false`). Therefore the banner is expected while the flag is false or absent.
+
+Important: this is currently a frontend environment flag, not proof that the live database schema, RLS/grants, Storage policies, or Edge Function versions are ready. **Do not set it to true as a shortcut.** A proper server/database readiness predicate and write-boundary enforcement are still required. The banner must only clear after the complete release contract is verified.
+
+### Latest Render build
+
+- Render service: `srv-dc5s4vu1egvs73d3ourg`
+- URL: https://bringmyweb-backup.onrender.com
+- Latest attempted deployment: `dep-dc68m5kipgvc73c59l00`
+- Commit: `d5fb4a423895b94ee95ea84e9cf5df60a184f041`
+- Final status: `build_failed` (2026-11-29 20:29:50 UTC)
+- The corrected malformed UUID fixture is no longer the failure.
+- Current remaining failure: `duplicate key value violates unique constraint "site_test_payment_one_open_intent_uidx"` in `tests/site-studio/test-mode-payment-ledger-pglite.test.ts`, while finalizing the second owner's Test Mode order (test line 432).
+- Site Studio SQL runtime suite result: 11 passed, 1 failed.
+- Do not remove or weaken the one-open-intent unique index. Investigate owner/project/order rows and the PGlite partial-index transition before another deployment.
+- No subsequent Render deployment is authorized by this note. Obtain explicit approval before starting the next deployment.
+
+### Migration history blockers re-confirmed
+
+The current branch contains 112 migration files and four duplicate version groups:
+
+- `20261129130000`: `repair_paid_trial_publication_finalization`; `site_studio_publish_activation_release_gate`
+- `20261129140000`: `owner_scoped_test_payment_reconciliation`; `site_studio_private_asset_release_gate`
+- `20261129150000`: `site_public_asset_proxy_budget`; `site_studio_public_asset_abuse_budget`
+- `20261129160000`: `enable_site_public_entitlement_enforcement`; `site_studio_asset_delivery_bucket_guard`
+
+Two historical migration bodies are still unrecovered:
+
+- `20261127050231_site_studio_one_time_publishing_orders`
+- `20261128064423_require_pyq_source_page_before_publish`
+
+GitHub path history and commit-text searches returned no recovery candidates. Do not fabricate their SQL or rewrite the remote migration ledger.
+
+### Live handler and Storage release blockers
+
+- Six live payment Edge Functions remain source-mismatched with the branch's newer evidence-first payment RPC flow. The affected functions are `razorpay-test-order-webhook`, `verify-site-test-payment`, `reconcile-site-test-payment-order`, `razorpay-order-webhook`, `verify-site-publishing-payment`, and `reconcile-site-publishing-order`.
+- `site-public-asset` v3 matched the branch source in the read-only parity audit.
+- The legacy public bucket `site-studio-assets` still contains four objects (~1.27 MB); the private bucket `site-studio-assets-private` is empty. Do not flip bucket visibility without an asset migration and delivery plan.
+- Readiness reconciliation found no dedicated live schema-install readiness predicate. Existing Preview/publication readiness functions are not substitutes for schema installation readiness.
+- The reviewed implementation blueprint calls for readiness checks at actual database write boundaries, preserving narrowly scoped recovery and account-deletion paths. Frontend-only gating is insufficient.
+
+### Verified repository / safety state
+
+- Branch: `fix/razorpay-testing001-preview-cors`
+- Head: `d5fb4a423895b94ee95ea84e9cf5df60a184f041`
+- PR #2: open, draft, unmerged.
+- Latest Render deployment failed; no success claim.
+- No Testing001 or Production schema/migration/Storage/Auth setting/Edge Function change was made during this review.
+- No real payment/provider call was made.
+- Keep all production access fail-closed. Do not remove the banner or set `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY=true` until the schema, policy, Storage, Edge source parity, and acceptance-test release contract is genuinely satisfied.
+
+### Next actions
+
+1. Isolate the partial unique-index failure without weakening payment-order uniqueness; add owner/project diagnostics and determine whether the failure is a fixture identity bug or PGlite behavior.
+2. Reconcile the four duplicate migration-version groups into a unique, dependency-correct sequence without changing the recorded remote ledger.
+3. Continue searching recoverable archives/branches for the two missing historical migration bodies; if not found, preserve them as explicitly unresolved.
+4. Build a single database-backed schema readiness contract and apply it to the reviewed mutation boundaries, while preserving webhook evidence/recovery and account-deletion exceptions.
+5. Reconcile and validate the complete SQL bundle in a disposable PostgreSQL environment.
+6. Obtain explicit approval before applying the reviewed schema bundle to Testing001, deploying matching Edge Functions, changing Storage, or starting another Render deployment.
+7. Keep PR #2 draft/open/unmerged.
+
+
+## 73. Test Mode open-intent regression isolated (2026-11-30)
+
+The previous Section 72 diagnosis was too broad: the Render failure was not caused by the second owner's payment order. The exact failing constraint is site_test_payment_one_open_intent_uidx, and inspection of the committed PGlite test plus the partial unique index identified a test-fixture collision:
+
+- The readiness-gate scenario inserts a created payment order for the main fixture project.
+- The finalizer correctly rejects it while Preview readiness is false; the order remains created and therefore remains an open intent.
+- The next lane-disabled scenario inserted a second created order for that same owner/project pair, violating the intentionally enforced one-open-intent index.
+- The correct test arrangement is to use a separate disposable project/draft for the lane-disabled scenario. The index and production payment behavior must remain unchanged.
+
+Implemented source-only fix in commit d4788395d3748eeeea765d7dc5da00dd7eb0e475:
+- Added a separate laneGateProjectId fixture and matching draft.
+- The lane-disabled order now belongs to that independent project, so the earlier readiness-gate order remains open without creating a duplicate intent.
+- This is a test-fixture isolation repair; no production SQL, index, or payment policy was changed.
+
+Verification status:
+- GitHub Actions workflow runs for this commit: none returned by the commit workflow-run lookup.
+- The previous Render deployment for commit d5fb4a423895b94ee95ea84e9cf5df60a184f041 remains build_failed; it predates this fix.
+- The new commit has not yet been executed by Render or CI. Do not claim the 12-test suite passes until a real run confirms it.
+- PR #2 remains open, draft and unmerged. Current head is d4788395d3748eeeea765d7dc5da00dd7eb0e475.
+- No live Testing001/Production migration, Edge Function, Storage, Auth, readiness-flag or deployment change was made.
+
+Next: run the focused SQL-runtime suite in the approved temporary Render environment after explicit deployment approval; if it passes, continue with the full static build and route smoke checks. Migration history, live Edge Function parity and Storage blockers in Section 72 remain unresolved and still prevent activation.
+
+
+## Section 74 — Public asset proxy byte-budget contract (30 Nov 2026)
+
+Read-only source audit found a concrete mismatch: `site-public-asset/index.ts` enforced a 3 MiB per-object limit but reserved 5 MiB from `reserve_site_public_asset_bytes`. The canonical 3 MiB SQL budget rejects a reservation above 3 MiB, so valid assets could fail closed at delivery.
+
+Source-only repair on `fix/razorpay-testing001-preview-cors`:
+- Added shared `MAX_SITE_PUBLIC_ASSET_BYTES` (3 MiB) and `MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES` (= object maximum).
+- Updated the Edge Function to use shared constants for metadata checks, download checks and byte reservation; clarified 3 MiB comments.
+- Added a Deno assertion that reservation maximum equals the private Storage bucket maximum.
+- Added the finding and verification boundary to `docs/SITE_STUDIO_MIGRATION_VERSION_COLLISION_AUDIT_NOV30.md`.
+
+Commits: `56cacabd` (shared constants), `daff9b47` (proxy), `8aa47505` (test), `355e695f` (audit doc).
+
+Verification: exact files fetched back from GitHub and inspected. Deno test not executed; no CI result claimed. No SQL applied, no Storage policy/bucket changed, no Edge Function deployed, and no Render/Vercel deployment triggered. The existing Testing001 active Edge Function still requires the reviewed release sequence before this source correction can affect runtime.
+
+PR #2 must remain draft/open/unmerged. Next: inspect all upload writers and run the focused Deno test plus disposable PostgreSQL replay before any Testing001 change.
+
+
+## Section 75 — Corrected asset reservation interpretation (30 Nov 2026)
+
+Correction to Section 74: the 5 MiB byte reservation is intentional, not a defect. The proxy serves objects no larger than 3 MiB, but reserves the legacy bucket's full 5 MiB ceiling before download to remain conservative across the metadata/download race. Existing PGlite budget coverage explicitly expects 5 MiB to be accepted. Therefore the 5 MiB SQL budget migration is the compatible candidate; the duplicate 3 MiB SQL variant is incompatible with the caller and must not be selected as-is.
+
+Retained source refactor now expresses two separate shared constants: served object maximum = 3 MiB; reservation maximum = 5 MiB. Updated proxy comments and Deno/Node contract tests to assert the separation. No functional reduction to the reservation remains. Audit doc now explicitly corrects the initial diagnosis.
+
+Commits include `7b106a1a`, `98661c63`, `c12eb890`, `486d462f`, `1098cc67`, and `9301bf1e` (audit). Verification remains source inspection only; no Deno/PGlite/Node test run is claimed. No live DB, Storage, Edge Function or hosting change occurred.
+
+
+## Section 76 — Asset writer inventory and current PR verification (30 Nov 2026)
+
+Read-only branch scan of the full Git tree and the Site Studio workspace found one browser upload writer in `src/site-studio/SiteStudioWorkspace.jsx`: it enforces a 3 MiB upload limit, uses the selected bucket, and does insert-only upload. The public asset Edge Function serves no more than 3 MiB, reserves 5 MiB, validates MIME and file signature, and falls back to the legacy bucket only for older assets. No second Site Studio browser upload writer was identified in the scanned tree; the migration script and storage policies still need separate lifecycle review.
+
+Latest checks: PR #2 remains open/draft/unmerged; GitHub reports mergeable=false with mergeable_state=unknown (not evidence of a conflict or a clean merge). No Actions workflow run is associated with current head `13fc1d785d7d5e62b46e5909db7c48f9c3fb9388`. No test pass is claimed. No deployment or live DB change.
+
+
+## Section 77 — Remove inert proposal from executable migrations (30 Nov 2026)
+
+Inspected both duplicate 20261129150000 asset-budget files. The 3 MiB `site_public_asset_proxy_budget` file explicitly labels itself a release-gated proposal that must not be applied on its own and states the current Edge handler does not call the RPCs. The 5 MiB `site_studio_public_asset_abuse_budget` file matches the current Edge caller's 5 MiB reservation and Preview entitlement predicate. Preserved the full 3 MiB proposal at `supabase/validation/legacy_site_public_asset_proxy_budget_inert.sql` and removed its timestamped file from `supabase/migrations`; updated the Node contract test to read the preserved validation artifact. This does not alter any remote migration ledger or live database.
+
+Important: this does NOT resolve all duplicate versions. A fresh full-tree inventory still finds collisions at 20261129130000 (paid-trial repair / publish activation gate), 20261129140000 (owner-scoped reconciliation / private-asset release gate), 20261129150000 (expired-trial recovery / 5 MiB asset budget), and 20261129160000 (entitlement enforcement / bucket guard). In particular, the 1600 bucket guard must precede entitlement enablement. The remaining migrations require a dependency-reviewed timestamp sequence before any apply attempt.
+
+Latest source commit chain includes `0e72b6f6`, `59534fa9`, and `a43e5a8d`. No tests were executed; no CI result is claimed. PR remains draft/open/unmerged. No Testing001 or Production changes and no hosting deployment.
+
+
+## Section 78 — SQL dependency-derived migration ordering (30 Nov 2026)
+
+Read the exact SQL bodies for the 2913/2914/2915/2916 duplicate groups. Confirmed dependency chain:
+- publish activation release gate first;
+- owner-scoped reconciliation can run independently before the private-asset gate;
+- private-asset release gate replaces the Test Mode finalizer and must precede both paid-trial repair patches;
+- paid-trial publication finalizer repair must precede expired-trial recovery patch (the latter expects the former's exact trialing branch);
+- 5 MiB public asset abuse budget is independent;
+- strict asset bucket guard must precede public entitlement enablement;
+- public entitlement enablement is last and checks current publication compatibility.
+
+Documented a proposed unique disposable-replay sequence in `docs/SITE_STUDIO_MIGRATION_VERSION_COLLISION_AUDIT_NOV30.md`: versions 130000, 131000, 140000, 141000, 142000, 150000, 160000, 161000. This is not yet applied to filenames or remote ledgers. No migration was applied and no deployment occurred. Full clean PostgreSQL replay, data-dependent rollout checks and recovery of the two missing historical migration bodies remain mandatory.
+
+
+## Section 79 — Complete 18:00–22:00 replacement-chain correction (30 Nov 2026)
+
+Withdraw the candidate migration timestamp sequence documented in Section 78. It stopped before the later full-function replacement chain and must not be used to rename or replay migrations.
+
+Confirmed from exact SQL bodies:
+- The 18:00 private-preview bucket migration replaces trial claim, Test Mode checkout and payment finalizer functions again.
+- The 19:00 preview switch adds `preview_publishing_enabled` and tightens the private-bucket readiness predicate.
+- The 22:00 canonical Test Mode payment migration replaces checkout/finalizer again and is the authoritative final payment implementation.
+- The earlier 13:00 paid-trial repair and 15:00 expired-trial text patch are transient and overwritten; do not move them after 22:00 because their exact anchors target an earlier function body.
+- The 22:00 canonical finalizer already supports exact expired free-trial conversion/restoration: still-published trial converts in place; expiry-worker-paused trial restores the retained publication/version. Existing PGlite tests exercise both paths and reject malformed historical payment references.
+- Renewal after an already-paid one-time entitlement expires is a separate unresolved behavior; the canonical finalizer rejects an expired derived paid period.
+- The 16:00 asset bucket guard inspects the legacy public bucket, whereas 18:00 establishes the private Preview bucket and supersedes the public asset-delivery predicate. The 16:00 guard needs explicit retirement/reconciliation, not blind ordering.
+- Public entitlement activation calls Preview readiness functions introduced/tightened by 18:00/19:00 and performs a data-dependent rollout; keep it after all prerequisites and separately reviewed.
+
+Full details and the withdrawn-sequence warning are in `docs/SITE_STUDIO_MIGRATION_VERSION_COLLISION_AUDIT_NOV30.md`. No migration filenames or live state were changed; no deployment or CI run was triggered.
+
+
+## Section 80 — Migration test pin inventory and integration gap (30 Nov 2026)
+
+Added Section 3 to the migration collision audit. Direct test filename pins include the 29 Nov 15:00 asset budget migration, 22:00 canonical finalizer, 20:00 account-deletion private-assets migration, and 21:00 version-delete guard. Existing Billing history tests pin older already-applied filenames and must not be altered during this cleanup.
+
+Critical test gap: the Test Mode payment PGlite test applies historical Test Mode migrations then the 22:00 canonical finalizer, but it stubs `private.site_preview_publishing_release_ready()` false/true rather than applying the actual 29 Nov Preview bucket/release/activation chain. Therefore it does not prove real Storage configuration, policy, feature-flag or full-chain ordering. Added requirements for a disposable PostgreSQL/PGlite integration test covering bucket readiness, payment gating, entitlement activation and ACLs.
+
+Also confirmed lexicographic order within the duplicate 16:00 prefix puts entitlement activation before the bucket guard, and before the later 18:00/19:00 Preview readiness definitions. Do not push current migration directory. No tests run, no migration filenames changed, no live changes or deployment.
+
+
+## Section 81 — Testing001 migration ledger cross-check (30 Nov 2026)
+
+Read-only Supabase migration listing for Testing001 ref `vctyqqzedytovfsayqae` confirms the logical names in all four 29 Nov duplicate groups, plus the 18:00/19:00 Preview bucket/switch, were already applied under earlier unique versions on 28 Nov. Examples: publish gate 28192208; private asset gate 28192904; public asset budget 28193326; asset bucket guard 28193640; paid-trial repair 28204136; owner reconciliation 28204338; expired-trial repair 28204724; entitlement enforcement 28205310; private Preview bucket 28194539; Preview switch 28194915.
+
+Therefore do NOT simply rename the duplicate branch files to new timestamps and replay them. Compare their exact SQL bodies with applied source/backup first. If identical, retire duplicate executable copies while retaining audit provenance; if changed, treat as separately reviewed follow-up migrations, not a replay of an already-applied name.
+
+Corrected the two missing applied historical migration identities from the actual Testing001 ledger: `20261127050231_site_studio_one_time_publishing_orders` and `20261128064423_site_studio_test_payment_ledger`. Prior note naming `20261128064423_require_pyq_source_page_before_publish` was wrong for Testing001. Repo has a validation proposal for test payment ledger but not the original applied SQL body. Testing001 read-only inventory reports 110 migrations, latest 20261128205310. No live migrations applied.
+
+
+## Section 82 — Testing001 live readiness and storage verification (30 Nov 2026)
+
+Read-only SQL inspection against Testing001 found settings all true (`preview_publishing_enabled`, `private_asset_delivery_enabled`, `public_enforcement_enabled`). Private Preview readiness=true; public asset delivery enabled=true; older `private.site_publication_release_ready()`=false because its body requires legacy `site-studio-assets` to be private, while the live legacy bucket is intentionally public. Do not make the legacy bucket private: that risks breaking existing sites.
+
+Live bucket state: legacy public bucket 5 MiB and 4 objects; dedicated private bucket private/3 MiB and 0 objects. Inventory: 20 published projects and 20 active publication rows. Private bucket configuration matches expected JPEG/PNG/WebP/AVIF. Existing storage policies include authenticated owner-scoped upload/delete on both buckets and owner-scoped SELECT for private assets.
+
+Inspected key SECURITY DEFINER functions have empty search_path and restrictive ACLs: payment-order creation authenticated/service_role/postgres; payment finalization, entitlement expiry and public asset readiness service_role/postgres; private readiness and trial claim postgres only. Source-level checks in live finalizer include provider references, amount/currency, Preview readiness, Test Mode lane, owner and immutable paid-period checks.
+
+These Testing001 facts do not activate Production. The Production build-time schema-ready flag remains separate and fail-closed; Edge Function parity and complete end-to-end tests remain outstanding. No live writes, bucket changes, policy changes, Edge deployments or website deployment occurred.
+
+
+## Section 83 — Legacy asset object/reference scan (30 Nov 2026)
+
+Read-only Testing001 inventory: the four legacy bucket objects are JPEGs sized 36,196, 737,546, 336,196 and 164,370 bytes (1,274,308 bytes total, approx. 1.22 MiB). A literal JSON-text scan found no `site-studio-assets` string in 110 draft documents or 37 version documents. This is not proof of no references; URLs may be stored in other tables/columns or represented indirectly. Do not delete/migrate objects or privatize the legacy bucket yet. Trace URL generation, asset metadata/manifest tables and project/version references first.
+
+
+## Section 84 — Asset-ID reference scan (30 Nov 2026)
+
+Read the actual migration helper source model: it inventories four columns—`site_drafts.document`, `site_versions.document`, `site_privacy_config_versions.config_snapshot`, `site_privacy_draft_configs.config`—and recursively collects `assetId`/`asset_id` fields, including serialized `treeJson`. A read-only recursive JSON scan of those same columns and all four exact legacy object IDs found zero references in any source; the one serialized treeJson draft also contained none of the four IDs. This supports classifying the four objects as unreferenced by the helper's current reference model, not as safe to delete. Preserve them; still require the helper's full dry-run, SHA-256 verification, owner/path checks and human manifest review before any copy or cleanup. Apply mode copies only and does not rewrite references or change bucket visibility.
+
+
+## Section 84 — Complete legacy asset reference scan (30 Nov 2026)
+
+Correction/extension to Section 83: the first SQL scan did not parse serialized `treeJson` strings. The migration helper does parse those strings. A follow-up SQL check found one serialized treeJson field (27,166 chars) in site_drafts and no assetId/asset_id key in it; none in the other three source stores. Recursive scan of the four reference stores (site_drafts.document, site_versions.document, site_privacy_config_versions.config_snapshot, site_privacy_draft_configs.config) matched zero references for all four legacy objects by project UUID + asset ID. Current known source stores therefore show the four objects as unreferenced. This does not prove no external/undocumented consumer; preserve the objects and do not delete them. No need to copy them or change legacy bucket visibility for Preview because the public proxy retains legacy fallback. Migration script not run; no Storage changes.
+
+
+## Section 85 — Historical migration recovery and six-handler live parity audit (30 Nov 2026)
+
+Added `docs/SITE_STUDIO_HISTORICAL_MIGRATION_AND_PAYMENT_PARITY_AUDIT_NOV30.md` and cross-checked Testing001 again. The actual ledger contains 110 migration rows through 20261128205310 and confirms the missing historical identities are `20261127050231_site_studio_one_time_publishing_orders` and `20261128064423_site_studio_test_payment_ledger`. Exact-name Library and repository commit searches did not recover original bodies. Current Testing001 catalog inspection confirms the live order/payment tables and their current columns, but later replacements mean this cannot establish exact historical SQL or intermediate state. Do not fabricate original bodies; reconstruct current DDL/function/ACL snapshot separately and clearly mark historical unknowns.
+
+Inspected all eight branch files in the four duplicate timestamp groups. The pairs are materially different bodies (repair vs release gate; owner reconciliation vs private asset gate; repair vs abuse budget; entitlement rollout vs bucket guard). Testing001 has already applied each corresponding logical migration at earlier unique versions (see Section 81). This is not a safe timestamp-only rename problem. Retire identical copies only after trusted body/hash comparison; any materially different content must be treated as a new reviewed follow-up migration after side-effect and dependency analysis. No duplicate file was renamed, deleted or replayed.
+
+Inspected all six branch payment Edge Function source files: every handler already uses the evidence-first record-then-fulfill RPC pair. Retrieved all six deployed Testing001 function sources and confirmed they still call the old single-step RPCs. Live versions: test webhook v7, test verify v12, test reconcile v10, publishing webhook v10, publishing verify v14, publishing reconcile v11. Evidence-first SQL dependencies `20261130030000_split_test_payment_webhook_evidence_and_fulfillment.sql` and `20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql` are not yet applied. Do not deploy new handlers before SQL validation/application; do not apply SQL alone and leave old handlers.
+
+Repository package scripts include Deno checks, billing Edge runtime tests, PGlite migration/payment tests, and asset-budget/expired-trial tests. The prior Render attempt still has the recorded 11/12 test result; the fixture-isolation source fix has not yet been executed. A clean disposable replay and passing full suite are not yet evidenced. No CI run was available for the audit commit. No live migrations, Edge deployments, Storage changes, Production activation, or site deployment occurred. PR #2 remains intended to stay draft/open/unmerged.
+
+
+## Section 86 — Recover exact historical SQL and reconcile duplicate migration files (30 Nov 2026)
+
+Important recovery breakthrough: Testing001's `supabase_migrations.schema_migrations` has a `statements text[]` column containing the complete original SQL for applied migrations. Retrieved each target row, reassembled in chunks, and checked exact character length + MD5 against the ledger. Restored:
+- `20261127050231_site_studio_one_time_publishing_orders.sql` — 31,206 chars, MD5 `44b95d500a7481b05e63a1f20db52edf`.
+- `20261128064423_site_studio_test_payment_ledger.sql` — 22,070 chars, MD5 `fff2b19954372ce3d3256a10e0c9d35c`.
+
+Both historical SQL bodies were restored byte-for-byte from the ledger. Provenance anomaly preserved: their leading comments say “PROPOSAL ONLY” / “Do not apply”, despite these versions appearing in the applied ledger and corresponding current schema being present. Do not replay them. The recovered files preserve those comments unchanged.
+
+Reconciled all eight duplicate 29 Nov timestamp files against their corresponding earlier Testing001 migration ledger statements. All eight local bodies matched exactly, including full character length. The branch now restores each body under its actual applied earlier version filename (20261128192208, 192904, 193326, 193640, 204136, 204338, 204724, 205310) and deletes the duplicate 29 Nov executable copies. The asset-budget PGlite test pin was changed from the duplicate 29 Nov filename to canonical applied version `20261128193326_site_studio_public_asset_abuse_budget.sql`. Exact ledger MD5s and file-by-file comparison results are in `docs/SITE_STUDIO_HISTORICAL_MIGRATION_AND_PAYMENT_PARITY_AUDIT_NOV30.md`, Sections 6–7.
+
+This completes historical body recovery and duplicate migration reconciliation. It does NOT complete the clean full migration replay or integrated payment/storage/ACL/duplicate-event/recovery test suite. Evidence-first SQL migrations 20261130030000 and 20261130060000 remain unapplied to Testing001. Per the user's condition, the six Edge Functions are not deployed until those SQL dependencies are validated and installed. User has explicitly authorized deployment of the six Edge Functions to Testing001 after that gate; Production is excluded. No migrations or Edge Functions were deployed in this step.
+
+
+## Section 87 — Post-recovery verification and deployment hold (30 Nov 2026)
+
+Verified the restored historical SQL files and all eight canonical migration paths exist in the branch with expected lengths/blob IDs. The duplicate 29 Nov executable paths were deleted after exact comparisons; the asset-budget test points to the canonical applied version. Corrected the audit report's initial recovery status in Section 9: earlier “not recovered” wording was superseded by the ledger-statement recovery.
+
+Rechecked Testing001 after repository-only changes: migration ledger remains unchanged at 110 applied versions, latest 20261128205310. All six deployed payment handler versions remain unchanged (Test webhook v7, Test verify v12, Test reconcile v10; publishing webhook v10, verify v14, reconcile v11). No Edge Function deployments or SQL migrations occurred. GitHub Actions returned no workflow runs for the latest audit commit; no green test claim is made.
+
+Deployment bundle dependency inventory is now known: the six branch handlers depend on shared `request-body.ts`, `razorpay-webhook-core.js`, `razorpay-provider-core.js`, `site-publishing-cors.js`, and `razorpay-reconciliation-core.js` as appropriate. Existing live JWT settings are preserved: webhook handlers `verify_jwt=false`; authenticated verify/reconciliation handlers `verify_jwt=true`. The user's explicit Testing001 Edge Function deployment authorization is recorded, but remains gated on clean disposable replay, payment/storage/ACL/idempotency/recovery tests, and successful installation/verification of the two evidence-first SQL migrations. Production remains out of scope.

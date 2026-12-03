@@ -1,3 +1,96 @@
+## Provider RPC caller/source trace — 29 November 2026
+
+- Source-only report: [SITE_STUDIO_PROVIDER_RPC_CALLER_TRACE_NOV29.md](../SITE_STUDIO_PROVIDER_RPC_CALLER_TRACE_NOV29.md).
+- Exact migration source confirmed for Test Mode `attach_site_test_payment_provider_order` and service-role-only internal reconciliation context: `20261128115000_site_test_payment_paid_order_reconciliation.sql`. The attachment routine preserves paid status and accepts only an identical provider-order reference for already-paid rows.
+- Current Edge caller map now explicitly records Test Mode and legacy publishing claim/fail/unknown/attach/finalize RPC call sites.
+- Exact source definitions for provider claim/fail/unknown helpers and legacy publishing equivalents remain unlocated in the focused migration set; do not infer behavior or modify callers until their authoritative source and live ACLs are reconciled.
+- Next: scan the full migration/bootstrap history for those definitions, inventory direct authenticated table and Storage writes, then design disposable PostgreSQL replay and multi-session race tests.
+- No live DB, SQL, Storage, provider/payment, Edge deployment, CI, Vercel/Render deployment, or merge operation occurred. Test Mode preserved. PR #2 remains draft/open/unmerged.
+
+---
+
+# Continuation checkpoint — RPC source trace supplement, 29 Nov 2026
+
+- Latest commit: `b2f7e5605edf76d601d7fd35c8fab9fac65f179a`.
+- New report: [SITE_STUDIO_RPC_SOURCE_TRACE_SUPPLEMENT_NOV29.md](../SITE_STUDIO_RPC_SOURCE_TRACE_SUPPLEMENT_NOV29.md).
+- Inspected exact source for owner-scoped Test Mode reconciliation context, expired-entitlement renewal predicate, and both same-prefix asset-budget migration variants.
+- Confirmed owner reconciliation context is read-only and owner/status scoped; asset request/byte reservation RPCs are service-role-only SECURITY DEFINER counter mutations; prune is bounded maintenance cleanup and should be evaluated as a narrow exemption.
+- Critical: duplicate 15:00 asset migrations disagree on byte reservation maximum (3 MiB vs 5 MiB). Current Edge contract reserves up to 5 MiB for legacy fallback but serves no object above 3 MiB. Preserve distinct limits and resolve migration order before any replay/application.
+- The 22:00 canonical payment migration supersedes renewal-capable 12:00 checkout/finalizer; expired paid one-time renewal remains unsupported in canonical source.
+- Still need exact historical source for provider claim/attach/fail/unknown helpers and internal reconciliation-context RPC, plus direct table/Storage writes.
+- No SQL/live DB changes, no deployment, no CI, no payment or Storage operation. Test Mode preserved. PR #2 remains draft/open/unmerged.
+
+---
+
+# Continuation checkpoint — database mutation-boundary review, 29 Nov 2026
+
+- Latest commit: `7608178a322eaf44e934306b23dc4235d4afd33f`.
+- New review: [SITE_STUDIO_DATABASE_MUTATION_BOUNDARY_REVIEW_NOV29.md](../SITE_STUDIO_DATABASE_MUTATION_BOUNDARY_REVIEW_NOV29.md).
+- Read canonical payment migration `20261129220000_site_test_payment_canonical_finalizer.sql` directly from branch.
+- Confirmed the canonical customer checkout, service-role payment finalizer, webhook finalizer wrapper, publish/unpublish routines and expiry worker have existing distinct controls (owner/auth, Preview release, Test Mode, deletion barrier, provider identity, advisory locks, and row-lock ordering) but no separate schema-installation readiness predicate.
+- Important: `site_preview_publishing_release_ready()` is not a schema readiness predicate. Test Mode must remain enabled. Do not block account deletion or security recovery paths indiscriminately.
+- The earlier RPC matrix contains the Edge caller mapping. Still need trace definitions/grants for provider-request claim/fail/unknown/attach helpers, reconciliation context RPCs, and legacy publishing equivalents before proposing implementation.
+- No source SQL/function changed, no DB mutation, no Edge deployment, no CI, no payment or Storage action, no Vercel/Render deployment. PR #2 remains draft/open/unmerged.
+
+---
+
+# Continuation checkpoint — write-entrypoint readiness audit, 29 Nov 2026
+
+- Latest source/documentation commit: `6aa5647fc2a9febf0c6c2902342c251e6365fa55`.
+- New matrix: [SITE_STUDIO_WRITE_ENTRYPOINT_READINESS_MATRIX_NOV29.md](../SITE_STUDIO_WRITE_ENTRYPOINT_READINESS_MATRIX_NOV29.md).
+- Audited eight payment/order functions plus `site-public-asset`.
+- None of the nine inspected Edge handlers contains a separate schema-installation readiness check. Existing Test Mode, billing approval, JWT, webhook signature and reconciliation-token checks are distinct controls and must remain.
+- Mapped the underlying checkout, provider-request, verification, webhook, reconciliation, entitlement and asset-budget RPCs. Important conclusion: Edge preflight alone is not sufficient. The invariant must be enforced at every relevant database mutation boundary, including SECURITY DEFINER/service-role paths, with Edge checks as defense in depth.
+- Account deletion and narrowly scoped security recovery must remain available when ordinary Site Studio writes are blocked.
+- No handlers were changed; no database, secrets, flags, Storage, payment, Edge deployment, CI, Vercel/Render deployment, or merge action was performed.
+- PR #2 remains draft/open/unmerged. Preserve all existing authorization boundaries.
+
+---
+
+# Current continuation checkpoint — 29 November 2026, 20:20 IST
+
+## Resume here first
+
+- Repository: `black-jee/bringmyweb-backup`
+- Branch: `fix/razorpay-testing001-preview-cors`
+- Current head after the latest documentation checkpoint: `d3f72e3f8c9406d8c0c49057de69094d7573c509`
+- PR #2: open, draft, unmerged; base `fix/pglite-test-dollar-quoting`; 367 commits / 83 changed files at the last PR metadata read.
+- Testing001 project ref: `vctyqqzedytovfsayqae`, region `ap-northeast-2`, Postgres 17, status `ACTIVE_HEALTHY`.
+- Testing001 migration ledger was freshly re-read and still ends at `20261128205310 enable_site_public_entitlement_enforcement`. No Nov 29 source migrations are recorded in that live ledger.
+- Detailed ledger snapshot: [SITE_STUDIO_TESTING001_LEDGER_REFRESH_NOV29.md](../SITE_STUDIO_TESTING001_LEDGER_REFRESH_NOV29.md).
+- Edge server-readiness gap: [SITE_STUDIO_EDGE_SERVER_READINESS_AUDIT_NOV29.md](../SITE_STUDIO_EDGE_SERVER_READINESS_AUDIT_NOV29.md).
+- Migration sequence conflict: [SITE_STUDIO_MIGRATION_ORDER_RECONCILIATION_NOV29.md](../SITE_STUDIO_MIGRATION_ORDER_RECONCILIATION_NOV29.md).
+- Paid renewal gap: [SITE_STUDIO_CANONICAL_PAID_RENEWAL_GAP_REVIEW_NOV29.md](../SITE_STUDIO_CANONICAL_PAID_RENEWAL_GAP_REVIEW_NOV29.md).
+
+## Current non-negotiable boundaries
+
+- Do not use the Supabase Primary connection. Testing001 is the only inspected target.
+- Do not apply migrations, change RLS/grants/Storage/cron/Auth, alter secrets or flags, invoke payment operations, or deploy Edge Functions without explicit approval.
+- Test Mode remains enabled. Do not disable it.
+- Deployment through Vercel or Render requires separate explicit approval before each deployment.
+- PR #2 must remain draft/open/unmerged.
+- No CI run or deployment has been initiated for the latest branch head. Do not claim tests/build are green.
+- Keep public entitlement enforcement activation separate from schema installation/readiness activation.
+
+## Latest confirmed findings
+
+1. Four duplicated Nov 29 migration prefixes remain unresolved: 13:00, 14:00, 15:00, 16:00.
+2. The 15:00 5 MiB asset reservation definition matches the current Edge caller; the duplicate 3 MiB reservation definition is stale. Served-object maximum remains 3 MiB.
+3. The 16:00 public-enforcement activation migration is ordered before required 18:00/19:00 readiness definitions and must not be installed as-is.
+4. The canonical 22:00 payment finalizer has stronger locks/replay identity but lacks expired paid one-time renewal.
+5. Expiry-worker lock-order and account-deletion concurrency still require multi-session PostgreSQL verification.
+6. Inbox status update policy is missing the shared active-account write barrier; a source migration and source-contract test exist but are unapplied/unexecuted.
+7. Site Studio Edge payment, reconciliation, and asset-proxy entrypoints lack a separate server-side schema-installation readiness check. The frontend build flag is not an authorization boundary.
+8. Account deletion must remain operable while schema readiness is false.
+
+## Latest source-only change
+
+- Commit `d3f72e3f8c9406d8c0c49057de69094d7573c509` adds the read-only Testing001 migration-ledger refresh.
+- No database, Edge, Storage, payment, deployment, or CI mutation was performed.
+- Continue with source review and disposable test design. Do not renumber/delete migration files until the full object-level dependency graph and every target ledger are reconciled.
+
+---
+
 
 
 ## Repeat-publication entitlement validation — 27 November 2026
@@ -3628,3 +3721,151 @@ Additional Claude findings were cross-checked read-only against Testing001 and c
 - PR #314 head `7695b81c3d7e8d2e00c7446506a90252104a808a`, 581 ahead / 0 behind, 57 files, 8,517 additions / 317 deletions; draft/unmerged/non-mergeable.
 - Vercel Hobby plan's current checks fail with `upgradeToPro=build-rate-limit`; latest READY Preview is older SHA `d30835d`. No new deployment attempted.
 - Merchant webhook routing and privileged reconciliation require an authorized adult administrator. Production untouched.
+
+
+### 29 November 2026 — Site Studio schema-readiness and migration-order continuation
+
+- Active working branch: `fix/razorpay-testing001-preview-cors`. Testing target remains Testing001 project ref `vctyqqzedytovfsayqae` through the Testing001 link only. Do not use the Supabase Primary link.
+- PR #2 remains draft/open/unmerged. Latest checked head: `4f48e97ab30b56db3d941db9b15f6ab068da5cca`. GitHub reports Vercel status failure because of the Hobby build-rate limit; do not buy an upgrade or weaken CI. No workflow was triggered in this pass.
+- Added source-only forward migration `20261129230000_site_form_submission_account_deletion_write_guard.sql` plus `tests/site-studio/form-inbox-account-deletion-guard.test.js`. It preserves owner/project predicates, adds `private.is_active_account_for_write()` to USING and WITH CHECK, asserts authenticated EXECUTE privilege, and does not broaden UPDATE(status). Not applied to Testing001 or Production.
+- Added `docs/SITE_STUDIO_MIGRATION_ORDER_RECONCILIATION_NOV29.md`. It maps the four duplicate version-prefix groups (13:00, 14:00, 15:00, 16:00), the 16:00 dependency inversion, and the repeated payment-function replacement chain. The final 22:00 canonical payment migration still lacks expired paid one-time renewal; older 13:00 repair is overwritten by later function definitions.
+- Corrected the asset-budget interpretation: the proxy serves no more than 3 MiB but reserves 5 MiB to cover the legacy public bucket fallback's 5 MiB ceiling and metadata race. The 5 MiB budget definition is compatible with the current Edge caller and PGlite test; the duplicate 3 MiB reservation definition is stale/incompatible. Do not replay both. No migration renumbering or deletion has been performed.
+- Added `tests/site-studio/public-asset-budget-migration-order.test.js`; 10 direct source-contract assertions across the inbox policy and asset proxy/budget source were checked in an isolated JS assertion harness and passed. This is not a Node test-suite run, PGlite test, SQL replay, or concurrency test.
+- Added `docs/SITE_STUDIO_EDGE_SERVER_READINESS_AUDIT_NOV29.md`. Payment create/verify/webhook/reconciliation Edge entrypoints lack a separate server-side schema-readiness check. Existing Test Mode and legacy billing approval flags are not schema readiness. The future readiness predicate must be enforced in DB RPCs, RLS/direct DML, Storage, and Edge entrypoints; keep account deletion cleanup available.
+- Test Mode remains enabled. No payment, account, Auth, Storage, cron, Edge Function, release flag, SQL, or deployment operation was performed. No CI was run. Production remains untouched.
+- Next safe work: finish source inventory of privileged SQL/Edge writers and Storage policies; reconcile all duplicate migration prefixes and dependency order; correct canonical paid renewal and expiry lock/deletion semantics; run full disposable ordered PostgreSQL replay and two-session concurrency tests before asking for explicit Testing001 migration approval. Readiness activation and deployment require separate approvals.
+
+### 29 November 2026 — provider helper provenance and direct-write boundary audit
+
+- Added `docs/SITE_STUDIO_DIRECT_WRITE_AND_PROVIDER_SOURCE_AUDIT_NOV29.md`.
+- Found the current Edge-called Test Mode provider claim/fail/unknown helper bodies in `supabase/validation/site_studio_test_payment_ledger_proposal.sql`, and legacy publishing helper bodies in `supabase/validation/site_studio_one_time_orders_proposal.sql`. These are validation/proposal artifacts, not tracked migrations; they are not proof of the currently installed live bodies. The publishing proposal includes duplicate helper variants. The Test Mode proposal's fail helper can fail a `requesting` row and its helper bodies do not show the canonical user/project lock protocol; do not copy them forward without comparing live source and caller semantics.
+- The focused recent migration pass found the current Test Mode attach/internal reconciliation source in `20261128115000_site_test_payment_paid_order_reconciliation.sql`, but did not find the other helper definitions in the 15 most recent migrations inspected. The exhaustive 106-file migration scan remains outstanding; do not claim those functions are absent from all migration history.
+- Inspected all nine named payment/asset Edge handlers: provider/payment state transitions are RPC-backed; `site-public-asset` performs service-role SELECT/Storage reads plus budget/entitlement RPCs, with no direct table DML or Storage upload/delete in that handler set.
+- Main browser workspace direct writes include owner-scoped project rename, status-only form-submission update, and direct Storage asset upload. Draft create/save and publish/unpublish use RPCs. Read/write boundaries are detailed in the new audit.
+- `20261113100000_site_studio_active_account_write_guards.sql` adds active-account checks to owner direct-write RLS and the Storage upload policy, but that is not schema-install readiness. `20261129230000_site_form_submission_account_deletion_write_guard.sql` adds the deletion barrier to status updates. `20261129210000_site_studio_version_asset_delete_guard.sql` removes browser Storage delete policies; keep them removed. Storage upload policy still needs a distinct schema-readiness invariant in the design.
+- No database or Storage changes, provider/payment operations, CI, deployment, or merge. Test Mode remains enabled; Primary remains off-limits; PR #2 remains draft/open/unmerged.
+- Next safe work: exhaustively scan all 106 migration bodies and remaining Site Studio UI mutation paths; reconcile helper definitions and ACLs against Testing001 catalog; then design and test readiness enforcement across RPC, direct-write RLS, Storage upload, and Edge entrypoints. Do not apply SQL or deploy without separate approval.
+
+### 29 November 2026 — Testing001 provider/RLS/Storage catalog reconciliation
+
+- Reconfirmed Testing001 `vctyqqzedytovfsayqae` is ACTIVE_HEALTHY; used only the Testing001 link. No SQL writes were issued.
+- Read-only catalog returned all ten current provider/reconciliation helper functions. All are postgres-owned SECURITY DEFINER with empty search_path and EXECUTE limited to postgres/service_role. The live definitions match the validation proposal bodies for the Test Mode claim/fail/unknown helpers and legacy publishing helpers. These helpers do not implement the later canonical user/project advisory-lock hierarchy; `get_site_publishing_order_reconciliation_context` also mutates stale requesting rows to provider_unknown. The Test Mode fail helper can mark a requesting row failed. Exact MD5s and definitions are in `docs/SITE_STUDIO_DIRECT_WRITE_AND_PROVIDER_SOURCE_AUDIT_NOV29.md`.
+- Live grants confirm authenticated has no UPDATE privilege on `site_projects`, although the owner UPDATE RLS policy exists. `SiteStudioWorkspace.jsx` currently renames by direct UPDATE, so this UI action is blocked by missing table privilege. Do not solve with broad table UPDATE; prepare a narrow owner RPC/column-level design with account-deletion and schema-readiness checks.
+- Live `site_form_submissions` status-only column grant is intact, but the current UPDATE policy lacks `is_active_account_for_write()`; source migration `20261129230000` has not been applied.
+- Live Testing001 still has both authenticated Storage DELETE policies for public/private Site Studio asset buckets; source migration `20261129210000` has not been applied. Both Storage INSERT policies are owner + active-account guarded but lack a distinct schema-readiness check.
+- Testing001 migration ledger still ends at `20261128205310`. Do not infer live effects from the uninstalled 29 Nov source migrations.
+- No live schema/policy/grant changes, payment/provider operations, CI, deployment, or merge. Test Mode remains enabled. Primary remains off-limits; PR #2 remains draft/open/unmerged.
+- Next: design narrowly scoped rename repair and schema-readiness placement across RPC/RLS/Storage/Edge, add contract tests, complete the remaining full migration and UI source scan, and run disposable replay/concurrency tests before requesting separate Testing001 approval.
+
+### 29 November 2026 — applied provider migration source gap located
+
+- Testing001 migration ledger records applied versions `20261127050231 site_studio_one_time_publishing_orders` and `20261128064423 site_studio_test_payment_ledger`, but the current Git tree has no matching migration source files (exact expected paths return 404). The validation proposal SQL contains helper bodies but is not an applied migration. This is now a specific missing-applied-source recovery task, not a claim that the helper functions are absent from the live DB.
+- Current Edge caller behavior: both payment-order creators call fail only on provider HTTP 4xx; 5xx, network errors, malformed provider responses and attach errors go to provider_unknown. Keep this distinction in tests. Live helper functions still lack the canonical user/project lock hierarchy.
+- Details and live catalog fingerprints are recorded in `docs/SITE_STUDIO_DIRECT_WRITE_AND_PROVIDER_SOURCE_AUDIT_NOV29.md`. Do not invent replacement migration SQL or rewrite history; recover exact source if possible, otherwise clearly label reconstruction.
+
+### 29 November 2026 — branch/PR checkpoint after documentation work
+
+- Latest branch HEAD: `dc3e763c81b3102fbb6c5207254e41e18991856e`. PR #2 remains open, draft, and unmerged; GitHub currently reports `mergeable=true` but `mergeable_state=unstable`. Latest PR metadata: 89 changed files, 13,066 additions, 205 deletions. Do not merge.
+- Latest commit status remains Vercel failure: `Deployment rate limited — retry in 24 hours`. No CI or deployment was triggered. Render remains a possible alternate only after separate deployment approval.
+
+### 29 November 2026 — readiness function and rename RPC checks
+
+- Additional read-only Testing001 catalog searches found no dedicated Site Studio schema-install readiness function and no existing rename/update-site-project-name RPC. The only matching private readiness-named functions are publication/release gates, not schema completeness checks.
+- Column-level checks confirm authenticated cannot UPDATE `site_projects.name`, `slug`, `status`, or `updated_at`. No safe pre-existing rename RPC is available; leave the bug unresolved until a reviewed owner-scoped, account-deletion-safe, schema-readiness-gated RPC is designed and tested.
+
+- Follow-up Storage privilege check: authenticated has SELECT/INSERT/UPDATE/DELETE on `storage.objects`; both Site Studio upload and both Site Studio delete policies are present in Testing001. The owner-scoped delete paths are effective, not inert. Pending migration `20261129210000` is therefore a real safety blocker for version-referenced asset deletion; do not perform Storage object operations or deploy until the reviewed guard is installed and verified.
+
+### 29 November 2026 — expanded Site Studio write inventory and readiness design
+
+- Added `docs/SITE_STUDIO_SCHEMA_READINESS_GATE_DESIGN_NOV29.md`: a DB-owned, fail-closed readiness state/predicate design with enforcement points across owner RPC internals, direct-write RLS, Storage upload policies, public submission RPCs, Edge handlers, and privileged provider helpers. It preserves account-deletion cleanup, webhook/reconciliation recovery, expiry/pruning, Test Mode, and existing release gates as separately classified behaviors. Design only; no DDL or live changes.
+- Extended `docs/SITE_STUDIO_DIRECT_WRITE_AND_PROVIDER_SOURCE_AUDIT_NOV29.md` with the broader UI mutation inventory:
+  - Public submission RPCs: enquiry, review, form.
+  - Owner RPCs: create/save draft, privacy config, publish/unpublish, support.
+  - Owner direct writes: project rename (blocked by missing UPDATE privilege) and form-submission status (column-only grant, live policy missing account-deletion guard).
+  - Direct Storage upload (upsert false); no browser delete path found in main workspace.
+  - Platform-owner consultation inbox direct updates only status/call-time columns under AAL2 RLS; keep separate.
+  - Profile access is read-only; owner Google unlink is an Auth identity action.
+- Confirmed live `private.is_active_account_for_write()` takes the per-user advisory transaction lock before checking suspension/deletion state. Draft create/save, privacy save, publish, and unpublish private internals call it. This is account-deletion serialization, not schema readiness.
+- Retrieved the live provider helper bodies. Claim/fail/unknown/attach and publishing reconciliation mutate order rows without the canonical user -> project -> order lock sequence. Publishing reconciliation context also mutates stale requests. Coordinate all helper fixes together only after recovering the missing applied migration source bodies.
+- No database writes, Storage changes, Auth identity operations, provider/payment operations, CI, deployment, or merge. Test Mode remains enabled; Primary remains off-limits; PR #2 remains draft/open/unmerged.
+- Next safe work: exhaustive source scan across all 106 migrations and remaining UI/Edge call sites; recover the two missing applied migration bodies from authoritative archives/history; then implement and test the readiness design on a disposable database only. No Testing001 migration until separate explicit approval.
+
+### 29 November 2026 — exhaustive provider source scan closed
+
+- Completed an exact-identifier scan of all 106 tracked migration SQL files and all 26 other tracked SQL files (132 total). Checked all three repository branches: `main`, `fix/pglite-test-dollar-quoting`, and `fix/razorpay-testing001-preview-cors`.
+- Confirmed no tracked migration defines Test Mode provider claim/fail/unknown helpers or any of the five legacy publishing provider helpers/reconciliation context. Only Test Mode attach + internal reconciliation context are defined in tracked migration `20261128115000_site_test_payment_paid_order_reconciliation.sql`.
+- The only tracked SQL files with the missing helper bodies are validation proposals `site_studio_test_payment_ledger_proposal.sql` and `site_studio_one_time_orders_proposal.sql`; the corresponding test only asserts existence/ACL. The missing historical migration filenames are absent from all branches. No tracked zip/tar/gz/database dump archive exists in this repository.
+- This confirms original applied source is absent from all tracked SQL/branch trees, but not absent from the live database (the helpers are live in Testing001) and not proof that no external archive exists. Need an authoritative external backup or migration artifact; do not fabricate historical SQL or migration history.
+- Detailed scan evidence is in `docs/SITE_STUDIO_DIRECT_WRITE_AND_PROVIDER_SOURCE_AUDIT_NOV29.md`.
+
+### 29 November 2026 — Testing001 advisor triage and owner-auth clarification
+
+- Read-only Supabase security/performance advisors on Testing001 returned: 17 RLS-enabled/no-policy INFO findings, 3 anon-executable SECURITY DEFINER warnings, 19 authenticated-executable SECURITY DEFINER warnings, 1 leaked-password-protection warning, 12 unindexed foreign keys, 32 unused indexes, and 4 multiple-permissive SELECT policy warnings.
+- The 17 no-policy tables were checked for effective anon/authenticated table privileges: neither role has SELECT/INSERT/UPDATE/DELETE on the 14 private tables or three public demo tables. No direct table exposure was found in this check; keep private state behind privileged RPCs.
+- Reviewed the three anon SECURITY DEFINER functions: `get_preview_published_site` (published project/version only, preview entitlement predicate), `get_public_site_availability` (small state string behind public-enforcement switch), and `site_project_has_public_entitlement` (boolean after published project and owner-binding checks). Public read EXECUTE appears intentional; preserve empty search_path and minimal outputs.
+- **Correction to any earlier AAL2 wording:** `20261114204651` originally added JWT AAL2, but later applied migration `20261125192728_restore_password_only_owner_login` explicitly removed AAL2 and says password-only trusted-owner access is the chosen model. Live helper matches the later migration. This is not unexplained drift; admin controls are role/active-account protected, not MFA/AAL2 protected. Do not restore MFA silently; keep it as a separate security/product decision. Docs updated to correct the earlier inaccurate AAL2 description.
+- Leaked-password protection is disabled; no Auth setting changed. The 12 FK, 32 unused-index, and 4 multiple-permissive-policy findings need workload/dependency review; no indexes or policies changed.
+- Full advisor output and remediation URLs are recorded in `docs/SITE_STUDIO_DIRECT_WRITE_AND_PROVIDER_SOURCE_AUDIT_NOV29.md`.
+
+- Completed a first-pass live ACL/body authorization triage of all 19 authenticated SECURITY DEFINER advisor findings. Owner endpoints bind to `auth.uid()`/owner IDs or trusted platform-owner checks; checkout context returns only the caller's order metadata; admin monitor/reminder require active BHAVISHYA owner; organizer payment review requires owning approved organizer and excludes platform owners. The 3 anon-executable functions are intentionally public read RPCs with published/preview/entitlement constraints. Details and limitations are in the audit doc.
+
+### 29 November 2026 — current checkpoint after advisor triage
+
+- Latest branch HEAD: `3647417d5e807559a03ff7771f0c24fb4bc435b2`.
+- PR #2 remains open/draft/unmerged; GitHub reports mergeability unknown at the latest read. 90 changed files, 13,305 additions, 205 deletions.
+- Latest commit status: Vercel failure remains `Deployment rate limited — retry in 24 hours`. No deployment or CI was triggered.
+
+### 29 November 2026 — full UI scan and verified consultation-origin repair
+
+- Completed a recursive scan of all 135 tracked JS/TS files under `src/site-studio/`. No additional direct table DML or browser Storage upload/delete path was found beyond the documented workspace, privacy settings, admin consultation inbox, and public RPC call sites.
+- Verified Vercel production domain `https://bringmyweb-backup.vercel.app` and active Render service URL `https://bringmyweb-backup.onrender.com` (Render auto-deploy remains off; PR previews off).
+- Deployed Testing001 `request-consultation` Edge Function is version 23 and its origin allowlist omitted both actual verified production domains, even though `TemplateOnDemandRequest.jsx` calls it. Added both exact domains to the branch source and added contract assertions in `scripts/check-supabase-edge-contract.mjs`. Re-fetched files to verify changes. No wildcard was added.
+- The Edge change is source-only and **not deployed**; the live Testing001 function remains version 23 until separate explicit Edge deployment approval.
+- The one-time `bhavishya-owner-initial-setup` function is deployed version 9 and remains restricted to the legacy preview Render origin. It changes Auth email/password for one verified legacy owner identity; left untouched because it is a sensitive one-time Auth operation.
+- Full details in `docs/SITE_STUDIO_DIRECT_WRITE_AND_PROVIDER_SOURCE_AUDIT_NOV29.md`.
+
+### 29 November 2026 — latest checkpoint after origin fix
+
+- Latest branch HEAD: `bf037f2f465ce45b776dac942200f3e15d05f651`.
+- PR #2 remains open, draft, unmerged; GitHub currently reports mergeability unknown. 92 changed files, 13,353 additions, 205 deletions.
+- Latest commit status remains Vercel failure: `Deployment rate limited — retry in 24 hours`. No CI, Vercel deployment, Render deployment, Supabase Edge deployment, database migration, or merge was triggered by this continuation.
+
+### 29 November 2026 — complete migration-directory source scan
+
+- Fetched and searched all 106 tracked `supabase/migrations/*.sql` files at branch commit `75782272b92cf3eef7f1bc491090d9081eb57857` for eight provider helper definitions. None of the following appears in any tracked migration: Test Mode claim/fail/unknown; publishing claim/attach/fail/unknown/reconciliation-context.
+- Confirmed the tracked migration does contain Test Mode `attach_site_test_payment_provider_order` and internal `get_site_test_payment_order_reconciliation_context` in `20261128115000_site_test_payment_paid_order_reconciliation.sql`.
+- The eight missing definitions exist only in tracked validation proposal artifacts (Test Mode ledger proposal and one-time publishing proposal); these are not migration history. Testing001 live bodies match the proposal bodies inspected, but this does not recover original applied migration bytes. External archive/commit/backup recovery remains open.
+- Existing `site_studio_one_time_orders.test.sql` checks legacy helper existence and ACL, not helper state-transition semantics or lock-order/concurrent deletion behavior. Add behavioral and two-session tests after coordinated redesign.
+- Full scan scope and limitations are documented in `docs/SITE_STUDIO_DIRECT_WRITE_AND_PROVIDER_SOURCE_AUDIT_NOV29.md`. Do not fabricate or backdate a replacement migration.
+
+### 29 November 2026 — duplicate migration dependency review
+
+- Added `docs/SITE_STUDIO_MIGRATION_DEPENDENCY_REVIEW_NOV29.md` after reading all nine files in the four duplicate-version groups (13:00, 14:00, 15:00, 16:00).
+- Confirmed exact-text DO repairs at 13:00 and 15:00 rewrite the canonical Test Mode finalizer; they are order-sensitive and can be overwritten by later function replacements. The 22:00 canonical finalizer currently drops the expired paid one-time renewal branch introduced by the earlier 15:00 repair.
+- Confirmed two 15:00 asset-budget migrations replace the same three RPC signatures and shared table, but disagree on byte reservation cap: 3 MiB vs 5 MiB. Intended separation is 5 MiB reservation ceiling vs 3 MiB maximum served object; collapse to one canonical source.
+- Confirmed the 16:00 entitlement activation migration depends on the 18:00 private bucket, 19:00 preview switch, and 16:00 bucket-guard function definitions; it sets `public_enforcement_enabled=true` and is a separately approved release action, not schema-only setup.
+- Do not alphabetically rename/resequence duplicate migrations or edit live migration history. Build a complete dependency DAG, recover missing applied sources, then fresh-install/upgrade replay on disposable PostgreSQL.
+- No SQL writes, setting changes, CI, deployment, or merge.
+
+### 29 November 2026 — live public asset proxy budget reconciliation
+
+- Inspected the actual `site-public-asset` Edge handler: it already calls request and byte reservation RPCs, after entitlement check and before Storage download. It reserves 5 MiB but serves only objects <=3 MiB.
+- The 3 MiB budget migration's "Edge integration not implemented" comment is stale and its byte cap conflicts with the current handler. The 5 MiB budget variant is the correct reservation contract.
+- Read-only Testing001 confirms live byte reservation accepts 5 MiB; request/byte/prune RPCs are service_role-only. Live legacy bucket `site-studio-assets` is public with a 5 MiB upload cap; Preview bucket `site-studio-assets-private` is private with a 3 MiB cap and image MIME allowlist.
+- These live budget RPCs/counters exist even though the 29 Nov migration ledger does not record the 29 Nov source migration: migration-history drift, not permission to reapply. Details/fingerprints in the direct-write audit and migration dependency review.
+- Keep 5 MiB reservation and 3 MiB served-object cap distinct; do not treat the legacy public bucket as private or remove it as a shortcut.
+
+- Existing budget tests discovered: `tests/site-studio/public-asset-budget-pglite.test.ts` already exercises request/byte project+global ceilings, 5 MiB boundary, >5 MiB rejection, atomic counter behavior, ACL/search_path/RLS and pruning. It loads the 5 MiB validation proposal rather than migration source; Edge helper tests separately cover result mapping. No duplicate SQL test retained. Remaining gap: source parity between proposal/migration and full Edge-to-Storage sequencing plus real multi-session concurrency. Deno tests not run in this environment (Node only; no Deno/Postgres/Supabase CLI/Docker).
+
+### 29 November 2026 — Vercel Production gate mismatch
+
+- Read-only Vercel environment metadata shows Production `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY=true`, while Testing001 migration ledger remains at `20261128205310` and required 29 Nov schema/policy migrations are not applied. The deployed Production app uses this flag directly to decide whether the authenticated workspace can mount.
+- Latest READY Production deployment is `dpl_GVLh4QZTQE5AbpfycfDBnZcK3hkc`, commit `7888861539ab884d28a0256d8ffcd1878a4984be`, alias `bringmyweb-backup.vercel.app`. It was created after the Production schema-ready variable was set. Treat this as a high-priority release-control mismatch until deployment build inputs are conclusively reconciled.
+- Production `VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY=true` and `VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED=true`; Preview branch also has both true. This means current Production/Preview builds should route public asset URLs through the gated Edge proxy rather than direct public Storage URLs. Legacy public bucket remains fallback.
+- No env vars or deployments changed. Corrective action would require setting Production schema-ready false and a separately approved new deployment. Do not do either without explicit user approval; do not set the flag true again until database readiness is verified.
+
+### Latest checkpoint — 29 Nov 2026
+
+- Current branch HEAD: `0b9f4a555d46c1d6b4b271ccc5cc4b6974f36e40`.
+- PR #2 remains open, draft, and unmerged; GitHub currently reports mergeability as unknown. 93 changed files, 13,550 additions, 205 deletions.
+- Latest branch status is Vercel failure: `Deployment rate limited — retry in 24 hours`. No CI or deployment was triggered.

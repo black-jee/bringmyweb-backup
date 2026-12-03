@@ -1,4 +1,4 @@
-import { completeAccountDeletion } from "./account-deletion.ts";
+import { completeAccountDeletion, resumeAccountDeletion } from "./account-deletion.ts";
 
 function assertEquals(actual: unknown, expected: unknown, message = "Values differ") {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -23,11 +23,14 @@ function makeAdmin(options: {
   siteAssetPaths?: unknown;
   storageError?: boolean;
   siteAssetStorageError?: boolean;
+  sitePrivateAssetStorageError?: boolean;
   completionError?: boolean;
+  markError?: boolean;
   deleteError?: boolean;
   remainingUser?: boolean;
   preparedError?: boolean;
   resumeManifest?: unknown;
+  resumeError?: boolean;
 } = {}) {
   const calls: string[] = [];
   const admin = {
@@ -45,13 +48,19 @@ function makeAdmin(options: {
             payment_evidence_paths: ["organizer-a/proof.png"],
             site_asset_paths: ["project-a/hero.webp"],
           },
-          error: null,
+          error: options.resumeError ? { message: "resume failed" } : null,
         };
       }
       if (name === "prepare_site_asset_deletion") {
         return { data: options.siteAssetPaths ?? ["project-a/hero.webp"], error: null };
       }
-      return { data: true, error: options.completionError ? { message: "completion failed" } : null };
+      if (name === "mark_account_deletion_storage_cleanup_complete") {
+        return { data: options.markError ? null : true, error: options.markError ? { message: "receipt failed" } : null };
+      }
+      if (name === "complete_account_deletion_storage") {
+        return { data: true, error: options.completionError ? { message: "completion failed" } : null };
+      }
+      return { data: true, error: null };
     },
     storage: {
       from: (bucket: string) => ({
@@ -59,7 +68,9 @@ function makeAdmin(options: {
           calls.push(`storage:${bucket}:${paths.length}`);
           const failed = bucket === "payment-evidence"
             ? options.storageError
-            : options.siteAssetStorageError;
+            : bucket === "site-studio-assets-private"
+              ? options.sitePrivateAssetStorageError
+              : options.siteAssetStorageError;
           return { error: failed ? { message: "storage unavailable" } : null };
         },
       }),
@@ -92,6 +103,7 @@ Deno.test("account deletion removes both Storage buckets, then Auth, then clears
     "storage:payment-evidence:1",
     "storage:site-studio-assets:1",
     "auth:delete:user-a",
+    "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
     "rpc:complete_account_deletion_storage:user-a",
   ]);
 });
@@ -141,7 +153,18 @@ Deno.test("deletion-job cleanup failure is reported after Auth deletion", async 
     "storage:payment-evidence:1",
     "storage:site-studio-assets:1",
     "auth:delete:user-a",
+    "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
     "rpc:complete_account_deletion_storage:user-a",
+  ]);
+});
+
+
+Deno.test("Storage receipt failure preserves the deletion barrier after Auth removal", async () => {
+  const { admin, calls } = makeAdmin({ markError: true });
+  await assertRejects(() => completeAccountDeletion(admin, "user-a"), "Storage cleanup could not be confirmed");
+  assertEquals(calls.slice(-2), [
+    "auth:delete:user-a",
+    "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
   ]);
 });
 
@@ -154,14 +177,12 @@ Deno.test("Auth deletion failure is retryable while the identity still exists", 
 Deno.test("a concurrent retry treats an already-removed Auth identity as success", async () => {
   const { admin, calls } = makeAdmin({ deleteError: true, remainingUser: false });
   await completeAccountDeletion(admin, "user-a");
-  assertEquals(calls.slice(-3), ["auth:delete:user-a", "auth:get:user-a", "rpc:complete_account_deletion_storage:user-a"]);
+  assertEquals(calls.slice(-4), ["auth:delete:user-a", "auth:get:user-a", "rpc:mark_account_deletion_storage_cleanup_complete:user-a", "rpc:complete_account_deletion_storage:user-a"]);
 });
 
-Deno.test("retry after Auth removal resumes both persisted manifests without querying cascaded project rows", async () => {
+Deno.test("retry after Auth removal resumes both persisted manifests without calling Auth again", async () => {
   const { admin, calls } = makeAdmin({
     preparedError: true,
-    deleteError: true,
-    remainingUser: false,
     resumeManifest: {
       payment_evidence_paths: ["organizer-a/proof.png"],
       site_asset_paths: ["project-a/hero.webp"],
@@ -173,10 +194,40 @@ Deno.test("retry after Auth removal resumes both persisted manifests without que
     "rpc:resume_account_deletion_storage:user-a",
     "storage:payment-evidence:1",
     "storage:site-studio-assets:1",
-    "auth:delete:user-a",
-    "auth:get:user-a",
+    "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
     "rpc:complete_account_deletion_storage:user-a",
   ]);
+});
+
+Deno.test("operator recovery resumes an already-deleted account without attempting Auth deletion", async () => {
+  const { admin, calls } = makeAdmin();
+  await resumeAccountDeletion(admin, "user-a");
+  assertEquals(calls, [
+    "rpc:resume_account_deletion_storage:user-a",
+    "storage:payment-evidence:1",
+    "storage:site-studio-assets:1",
+    "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
+    "rpc:complete_account_deletion_storage:user-a",
+  ]);
+  assertEquals(calls.some((call) => call.startsWith("auth:")), false);
+});
+
+Deno.test("operator recovery accepts an empty manifest and clears the barrier", async () => {
+  const { admin, calls } = makeAdmin({
+    resumeManifest: { payment_evidence_paths: [], site_asset_paths: [] },
+  });
+  await resumeAccountDeletion(admin, "user-a");
+  assertEquals(calls, [
+    "rpc:resume_account_deletion_storage:user-a",
+    "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
+    "rpc:complete_account_deletion_storage:user-a",
+  ]);
+});
+
+Deno.test("operator recovery fails closed if Auth identity still exists", async () => {
+  const { admin, calls } = makeAdmin({ resumeError: true });
+  await assertRejects(() => resumeAccountDeletion(admin, "user-a"), "recovery manifests");
+  assertEquals(calls, ["rpc:resume_account_deletion_storage:user-a"]);
 });
 
 Deno.test("malformed resumed manifest fails closed before Storage deletion", async () => {
@@ -184,7 +235,7 @@ Deno.test("malformed resumed manifest fails closed before Storage deletion", asy
     preparedError: true,
     resumeManifest: { payment_evidence_paths: ["valid/path.png"], site_asset_paths: [null] },
   });
-  await assertRejects(() => completeAccountDeletion(admin, "user-a"), "prepare or resume");
+  await assertRejects(() => completeAccountDeletion(admin, "user-a"), "recovery manifests");
   assertEquals(calls, [
     "rpc:prepare_account_deletion:user-a",
     "rpc:resume_account_deletion_storage:user-a",
@@ -210,5 +261,33 @@ Deno.test("large Site Studio asset manifests are removed in batches of at most 1
     "storage:site-studio-assets:100",
     "storage:site-studio-assets:100",
     "storage:site-studio-assets:5",
+  ]);
+});
+
+Deno.test("private Preview Site Studio assets are removed from the separate private bucket", async () => {
+  const { admin, calls } = makeAdmin({ siteAssetPaths: ["private:project-a/hero.webp"] });
+  await completeAccountDeletion(admin, "user-a");
+  assertEquals(calls, [
+    "rpc:prepare_account_deletion:user-a",
+    "rpc:prepare_site_asset_deletion:user-a",
+    "storage:payment-evidence:1",
+    "storage:site-studio-assets-private:1",
+    "auth:delete:user-a",
+    "rpc:mark_account_deletion_storage_cleanup_complete:user-a",
+    "rpc:complete_account_deletion_storage:user-a",
+  ]);
+});
+
+Deno.test("private bucket cleanup failure preserves the deletion job and does not delete Auth", async () => {
+  const { admin, calls } = makeAdmin({
+    siteAssetPaths: ["private:project-a/hero.webp"],
+    sitePrivateAssetStorageError: true,
+  });
+  await assertRejects(() => completeAccountDeletion(admin, "user-a"), "Private Site Studio asset cleanup");
+  assertEquals(calls, [
+    "rpc:prepare_account_deletion:user-a",
+    "rpc:prepare_site_asset_deletion:user-a",
+    "storage:payment-evidence:1",
+    "storage:site-studio-assets-private:1",
   ]);
 });

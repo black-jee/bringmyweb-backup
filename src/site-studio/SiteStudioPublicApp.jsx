@@ -11,12 +11,15 @@ const deploymentEnvironment = typeof __VERCEL_ENV__ === "string" ? __VERCEL_ENV_
 const deploymentAccess = getSiteStudioDeploymentAccess({
   deploymentEnvironment,
   supabaseUrl: SUPABASE_URL,
+  productionSupabaseUrl: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL,
   productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true"
 });
 
 const PUBLIC_SITE_LOAD_TIMEOUT_MS = 15000;
 const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
 const PUBLIC_REVIEWS_ENABLED = import.meta.env.VITE_SITE_PUBLIC_REVIEWS_ENABLED === "true";
+const PUBLIC_ENQUIRIES_ENABLED = import.meta.env.VITE_SITE_PUBLIC_ENQUIRIES_ENABLED === "true";
+const PUBLIC_FORMS_ENABLED = import.meta.env.VITE_SITE_PUBLIC_FORMS_ENABLED === "true";
 
 const rendererLoaders = {
   tpl_serene_studio_v1: () => import("./packages/serene-studio/Template.jsx"),
@@ -30,7 +33,7 @@ const rendererLoaders = {
   tpl_imported_website_v1: () => import("./renderer/ImportedWebsiteRenderer.jsx")
 };
 
-const resolveSiteAssetUrls = (document, projectId) => resolvePublicSiteAssetUrls(publicSupabase, document, projectId, { privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, supabaseUrl: SUPABASE_URL });
+const resolveSiteAssetUrls = (document, projectId) => resolvePublicSiteAssetUrls(publicSupabase, document, projectId, { deploymentEnvironment, privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, supabaseUrl: SUPABASE_URL });
 
 function preloadPublicHeroImage(record, packageId, assetUrls = {}) {
   const heroSection = Array.isArray(record?.document?.sections)
@@ -147,6 +150,7 @@ export default function SiteStudioPublicApp() {
   if (!record || !Renderer) return <StudioLoadingState title="Loading your website" description="Preparing the published website and its content…" variant="public"/>;
 
   const submitEnquiry = async (payload) => {
+    if (!PUBLIC_ENQUIRIES_ENABLED) throw new Error("Enquiries are not currently available.");
     const { error: submitError } = await publicSupabase.rpc("submit_site_enquiry", {
       p_slug: slug,
       p_sender_name: payload.sender_name,
@@ -171,6 +175,7 @@ export default function SiteStudioPublicApp() {
   };
 
   const submitUnifiedForm = async (submission) => {
+    if (!PUBLIC_FORMS_ENABLED) throw new Error("Form submissions are not currently available.");
     const { error: submitError } = await publicSupabase.rpc("submit_site_form", {
       p_slug: slug,
       p_submission: submission
@@ -180,7 +185,7 @@ export default function SiteStudioPublicApp() {
 
   return (
     <div className="studio-public-site public-site-ready">
-      <Renderer document={publishedDocument} preview={false} onSubmitEnquiry={submitEnquiry} onSubmitUnifiedForm={submitUnifiedForm} assetUrls={assetUrls} />
+      <Renderer document={publishedDocument} preview={false} onSubmitEnquiry={PUBLIC_ENQUIRIES_ENABLED ? submitEnquiry : undefined} onSubmitUnifiedForm={PUBLIC_FORMS_ENABLED ? submitUnifiedForm : undefined} assetUrls={assetUrls} />
       {PUBLIC_REVIEWS_ENABLED ? <SitePublicReviews onSubmitReview={submitReview} reviews={publicReviews} /> : null}
     </div>
   );

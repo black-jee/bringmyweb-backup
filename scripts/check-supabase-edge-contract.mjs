@@ -8,6 +8,7 @@ const files = {
   deleteAccount: "supabase/functions/delete-account/index.ts",
   manageAccounts: "supabase/functions/manage-user-accounts/index.ts",
   deleteEvidence: "supabase/functions/delete-payment-evidence/index.ts",
+  sharedCors: "supabase/functions/_shared/site-publishing-cors.js",
 };
 
 const source = Object.fromEntries(
@@ -15,17 +16,24 @@ const source = Object.fromEntries(
 );
 
 for (const [name, content] of Object.entries(source)) {
-  assert.match(content, /company-001\.vercel\.app/, `${name} must explicitly allow the verified Vercel production origin`);
+  if (name === "deleteAccount" || name === "sharedCors") continue;
+  assert.match(content, /company-001\.vercel\.app/, `${name} must explicitly allow its pinned Vercel production origin`);
   assert.doesNotMatch(content, /\*\.vercel\.app/i, `${name} must not allow arbitrary Vercel preview origins`);
-  assert.doesNotMatch(content, /hostname\.endsWith\(["']\.vercel\.app["']\)/i, `${name} must not trust arbitrary Vercel preview hostnames`);
-  assert.doesNotMatch(
-    content,
-    /company-001\.pages\.dev|company-001\.bhavishyanamdeo23\.workers\.dev/i,
-    `${name} must not trust legacy Pages or Workers origins`,
-  );
+  assert.doesNotMatch(content, /hostname\.endsWith\(/i, `${name} must not trust arbitrary Vercel preview hostnames`);
+  assert.doesNotMatch(content, /company-001\.pages\.dev|company-001\.bhavishyanamdeo23\.workers\.dev/i, `${name} must not trust legacy Pages or Workers origins`);
 }
 
-for (const name of ["register", "deleteAccount", "manageAccounts"]) {
+// Account deletion shares Site Studio CORS. Validate the shared policy against
+// the verified Production domain attached to the BringMyWeb Vercel project.
+assert.match(source.deleteAccount, /site-publishing-cors\.js/, "deleteAccount must use the shared Site Studio CORS policy");
+assert.match(source.deleteAccount, /!isAllowedSitePublishingOrigin\(origin\)/, "deleteAccount must reject origins outside the shared allowlist");
+assert.match(source.deleteAccount, /getSitePublishingCorsHeaders\(origin\)/, "deleteAccount must emit CORS headers from the shared policy");
+assert.match(source.sharedCors, /bringmyweb-backup\.vercel\.app/, "shared CORS policy must allow the verified BringMyWeb Production Vercel domain");
+assert.match(source.sharedCors, /bringmyweb-backup\.onrender\.com/, "shared CORS policy must retain the configured temporary Render origin");
+assert.doesNotMatch(source.sharedCors, /\*\.vercel\.app/i, "shared CORS policy must not allow every Vercel project");
+assert.doesNotMatch(source.sharedCors, /hostname\.endsWith\(/i, "shared CORS policy must not trust arbitrary Vercel hostnames");
+assert.doesNotMatch(source.deleteAccount, /ALLOWED_ORIGINS/, "deleteAccount must not inherit unverified legacy origins from environment configuration");
+for (const name of ["register", "manageAccounts"]) {
   assert.match(
     source[name],
     /const allowedOrigins = \["https:\/\/company-001\.vercel\.app"\]/,
@@ -38,7 +46,6 @@ for (const name of ["register", "deleteAccount", "manageAccounts"]) {
     `${name} must never treat wildcard as an allowed origin`,
   );
 }
-
 
 const registerOriginGuard = source.register.indexOf('if (origin && !allowedOrigins.includes(origin))');
 const registerOptionsHandler = source.register.indexOf('if (req.method === "OPTIONS")');
@@ -55,23 +62,15 @@ assert.match(
   "register must preserve originless server-to-server requests without using a wildcard sentinel",
 );
 
-for (const name of ["deleteAccount", "manageAccounts"]) {
-  assert.doesNotMatch(
-    source[name],
-    /origin\s*\|\|\s*["']\\*["']/,
-    `${name} must not emit wildcard Access-Control-Allow-Origin for originless requests`,
-  );
-  assert.match(
-    source[name],
-    /origin\s*\|\|\s*allowedOrigins\[0\]/,
-    `${name} must use the exact Vercel origin as the originless response fallback`,
-  );
-  assert.match(source[name], /!origin\s*\|\|\s*allowedOrigins\.includes\(origin\)/, `${name} must preserve authenticated originless server requests`);
-}
-
+assert.doesNotMatch(source.manageAccounts, /origin\s*\|\|\s*["*]/, "manageAccounts must not emit wildcard CORS for originless requests");
+assert.match(source.manageAccounts, /origin\s*\|\|\s*allowedOrigins\[0\]/, "manageAccounts must use its pinned originless response fallback");
+assert.match(source.manageAccounts, /!origin\s*\|\|\s*allowedOrigins\.includes\(origin\)/, "manageAccounts must preserve authenticated originless server requests");
+assert.match(source.sharedCors, /return !origin \|\| allowedOrigins\.has\(origin\) \|\| isBringMyWebVercelDeployment\(origin\)/, "shared CORS policy must preserve originless server-to-server requests");
 assert.match(source.register, /allowedOrigins\.includes\(origin\)\s*\?\s*origin\s*:\s*allowedOrigins\[0\]/, "register must use the exact Vercel origin for originless responses");
 assert.match(source.consultation, /const FALLBACK_SITE_ORIGIN = "https:\/\/company-001\.vercel\.app"/, "consultation must use Vercel as its originless response fallback");
 assert.ok(source.consultation.includes('"https://bringmyweb-bhavishyacodzs-projects.vercel.app"'), "consultation must explicitly allow the verified BringMyWeb production origin");
+assert.ok(source.consultation.includes('"https://bringmyweb-backup.vercel.app"'), "consultation must allow the verified bringmyweb-backup Vercel production domain");
+assert.ok(source.consultation.includes('"https://bringmyweb-backup.onrender.com"'), "consultation must allow the verified Render production domain");
 assert.match(source.viewEvidence, /const FALLBACK_SITE_ORIGIN = "https:\/\/company-001\.vercel\.app"/, "evidence viewing must use Vercel as its originless response fallback");
 assert.match(source.deleteEvidence, /origin\s*\|\|\s*"https:\/\/company-001\.vercel\.app"/, "evidence deletion must use Vercel as its originless response fallback");
 for (const name of ["consultation", "viewEvidence", "deleteEvidence"]) {
@@ -195,7 +194,7 @@ if (existsSync(ownerReviewMigrationPath)) {
     2,
     "both privileged review RPCs must independently require an active account",
   );
-  assert.match(ownerReviewTests, /select plan\(21\)/, "owner authorization pgTAP suite must include twenty-one assertions");
+  assert.match(ownerReviewTests, /select plan\(29\)/, "owner authorization pgTAP suite must include twenty-nine assertions");
   assert.match(
     ownerReviewTests,
     /on conflict \(id\) do update set[\s\S]*raw_app_meta_data\s*=\s*excluded\.raw_app_meta_data[\s\S]*banned_until\s*=\s*null/i,
@@ -203,9 +202,9 @@ if (existsSync(ownerReviewMigrationPath)) {
   );
   assert.match(ownerReviewTests, /select \* from finish\(\);\s*rollback;/i, "owner pgTAP fixtures must roll back after assertions");
   assert.equal(
-    (ownerReviewTests.match(/\bselect (?:is|throws_ok)\(/g) ?? []).length,
-    21,
-    "owner authorization pgTAP suite must contain exactly twenty-one assertions",
+    (ownerReviewTests.match(/\bselect (?:is|throws_ok|ok)\(/g) ?? []).length,
+    29,
+    "owner authorization pgTAP suite must contain exactly twenty-nine assertions",
   );
   for (const expected of [
     "SECURITY DEFINER",

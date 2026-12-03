@@ -15,8 +15,10 @@ const proposal = await readFile(
   "utf8",
 );
 
-test("customer Help and Feedback submission is not disabled by a stale build-time feature flag", () => {
-  assert.doesNotMatch(workspace, /SITE_CUSTOMER_SUPPORT_ENABLED/);
+test("customer Help and Feedback stays hidden until the explicit release feature flag is enabled", () => {
+  assert.match(workspace, /VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true"/);
+  assert.match(workspace, /screen === "help"\) return CUSTOMER_SUPPORT_ENABLED/);
+  assert.match(workspace, /Help &amp; Feedback is not activated/);
   const start = workspace.indexOf("function SiteCustomerSupportPage");
   const end = workspace.indexOf("function SiteStudioWorkspace", start);
   assert.ok(start >= 0 && end > start, "support page component exists");

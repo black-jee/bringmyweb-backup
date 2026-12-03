@@ -1,14 +1,19 @@
-// @ts-nocheck -- the handler is intentionally hard-disabled below until the public asset release gate is approved.
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { collectReferencedAssetIds } from "../_shared/site-public-assets.ts";
+import { budgetReservationStatus, MAX_SITE_PUBLIC_ASSET_BYTES, MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES } from "../_shared/site-public-asset-budget.ts";
+import { matchesAllowedImageSignature } from "../_shared/site-asset-content.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ASSET_ID = /^ast_[A-Za-z0-9_-]{8,80}$/;
-const MAX_ASSET_BYTES = 3 * 1024 * 1024;
+const PRIVATE_ASSET_BUCKET = "site-studio-assets-private";
+const PROJECT_REQUEST_LIMIT_PER_MINUTE = 120;
+const GLOBAL_REQUEST_LIMIT_PER_MINUTE = 1200;
+const PROJECT_BYTE_LIMIT_PER_MINUTE = 60 * 1024 * 1024;
+const GLOBAL_BYTE_LIMIT_PER_MINUTE = 300 * 1024 * 1024;
 const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
 
-function reply(status: number, body: string, contentType = "text/plain; charset=utf-8") {
+function reply(status: number, body: string, contentType = "text/plain; charset=utf-8", extraHeaders: Record<string, string> = {}) {
   return new Response(body, {
     status,
     headers: {
@@ -17,6 +22,7 @@ function reply(status: number, body: string, contentType = "text/plain; charset=
       "Pragma": "no-cache",
       "X-Content-Type-Options": "nosniff",
       "Cross-Origin-Resource-Policy": "cross-origin",
+      ...extraHeaders,
     },
   });
 }
@@ -35,11 +41,6 @@ Deno.serve(async (req: Request) => {
   }
   if (!UUID.test(projectId) || !ASSET_ID.test(assetId)) return reply(400, "invalid_asset_reference");
 
-  // HARD RELEASE GATE: public delivery stays disabled until request and byte
-  // reservations are integrated, runtime-tested, and the hosted Storage cap is
-  // verified for every writer. Do not remove this guard as a standalone change.
-  return reply(503, "asset_delivery_not_released");
-
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceRoleKey) return reply(503, "asset_delivery_not_configured");
@@ -48,13 +49,34 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // This RPC is part of the inert entitlement proposal. Until that SQL is
-  // validated and deployed, the endpoint fails closed.
+  const { data: deliveryEnabled, error: deliveryFlagError } = await admin.rpc(
+    "site_public_asset_delivery_is_enabled",
+  );
+  if (deliveryFlagError || deliveryEnabled !== true) {
+    return reply(503, "asset_delivery_not_released");
+  }
+
+  // This endpoint serves assets referenced by published public sites. It must
+  // use the canonical public-site billing predicate, not an owner Preview check.
   const { data: entitled, error: entitlementError } = await admin.rpc(
     "site_project_has_public_entitlement",
     { p_project_id: projectId },
   );
   if (entitlementError || entitled !== true) return reply(404, "site_not_available");
+
+  // Reserve only after entitlement is confirmed, so arbitrary project IDs cannot
+  // consume the global budget. RPC errors fail closed; exhausted budgets return 429.
+  const { data: requestReserved, error: requestBudgetError } = await admin.rpc(
+    "reserve_site_public_asset_request_budget",
+    {
+      p_project_id: projectId,
+      p_project_request_limit: PROJECT_REQUEST_LIMIT_PER_MINUTE,
+      p_global_request_limit: GLOBAL_REQUEST_LIMIT_PER_MINUTE,
+    },
+  );
+  const requestBudgetStatus = budgetReservationStatus(requestReserved, requestBudgetError);
+  if (requestBudgetStatus === "unavailable") return reply(503, "asset_request_budget_unavailable");
+  if (requestBudgetStatus === "limited") return reply(429, "asset_request_budget_exceeded", undefined, { "Retry-After": "60" });
 
   const { data: project, error: projectError } = await admin
     .from("site_projects")
@@ -88,34 +110,53 @@ Deno.serve(async (req: Request) => {
 
   const assetPath = projectId + "/" + assetId;
   // Check server-side object metadata before downloading bytes. The bucket's
-  // 3 MiB upload cap is a second guard; this preflight also rejects legacy
+  // 3 MiB served-object cap is a second guard; this preflight also rejects legacy
   // oversized objects before they consume proxy memory/egress.
+  // Production serves only the private bucket. There is deliberately no
+  // legacy public-bucket fallback in the clean baseline.
+  const assetBucket = PRIVATE_ASSET_BUCKET;
   const { data: assetInfo, error: assetInfoError } = await admin.storage
-    .from("site-studio-assets")
+    .from(PRIVATE_ASSET_BUCKET)
     .info(assetPath);
-  if (assetInfoError) return reply(404, "site_asset_not_available");
-  if (assetInfo === null) return reply(404, "site_asset_not_available");
+  if (assetInfoError || assetInfo === null) return reply(404, "site_asset_not_available");
   const assetSize = assetInfo.size;
   if (
     typeof assetSize !== "number" ||
     !Number.isSafeInteger(assetSize) ||
     assetSize < 1 ||
-    assetSize > MAX_ASSET_BYTES
+    assetSize > MAX_SITE_PUBLIC_ASSET_BYTES
   ) {
     return reply(404, "site_asset_not_available");
   }
 
+  // Reserve the bounded maximum before download; the object is still checked
+  // against its metadata size and the 3 MiB private-bucket cap after download.
+  const { data: bytesReserved, error: byteBudgetError } = await admin.rpc(
+    "reserve_site_public_asset_bytes",
+    {
+      p_project_id: projectId,
+      p_bytes: MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES,
+      p_project_byte_limit: PROJECT_BYTE_LIMIT_PER_MINUTE,
+      p_global_byte_limit: GLOBAL_BYTE_LIMIT_PER_MINUTE,
+    },
+  );
+  const byteBudgetStatus = budgetReservationStatus(bytesReserved, byteBudgetError);
+  if (byteBudgetStatus === "unavailable") return reply(503, "asset_byte_budget_unavailable");
+  if (byteBudgetStatus === "limited") return reply(429, "asset_byte_budget_exceeded", undefined, { "Retry-After": "60" });
+
   const { data: object, error: downloadError } = await admin.storage
-    .from("site-studio-assets")
+    .from(assetBucket)
     .download(assetPath);
   if (downloadError) return reply(404, "site_asset_not_available");
   if (object === null) return reply(404, "site_asset_not_available");
   const objectSize = object.size;
-  if (objectSize !== assetSize || objectSize > MAX_ASSET_BYTES) {
+  if (objectSize !== assetSize || objectSize > MAX_SITE_PUBLIC_ASSET_BYTES) {
     return reply(404, "site_asset_not_available");
   }
   const contentType = object.type.toLowerCase().split(";")[0].trim();
   if (!ALLOWED_TYPES.has(contentType)) return reply(415, "unsupported_asset_type");
+  const signature = new Uint8Array(await object.slice(0, 32).arrayBuffer());
+  if (!matchesAllowedImageSignature(signature, contentType)) return reply(415, "asset_content_type_mismatch");
 
   return new Response(object, {
     status: 200,

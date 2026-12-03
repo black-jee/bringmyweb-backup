@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { readBodyLimited } from "../_shared/request-body.ts";
-import { completeAccountDeletion } from "../_shared/account-deletion.ts";
+import { completeAccountDeletion, resumeAccountDeletion } from "../_shared/account-deletion.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -30,6 +30,22 @@ async function must<T>(promise: PromiseLike<{ data: T; error: { message: string 
   if (result.error) fail(result.error.message);
   return result.data;
 }
+
+function hasRecentAuthentication(token: string): boolean {
+  try {
+    const payloadPart = token.split(".")[1];
+    if (!payloadPart) return false;
+    const normalized = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
+    if (!Number.isSafeInteger(payload.auth_time)) return false;
+    const now = Math.floor(Date.now() / 1000);
+    return payload.auth_time <= now + 60 && now - payload.auth_time <= 10 * 60;
+  } catch {
+    return false;
+  }
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin") ?? "";
@@ -70,6 +86,38 @@ Deno.serve(async (req: Request) => {
       return response(origin, 400, { error: "Invalid request." });
     }
     const action = body.action;
+
+    if (action === "pending-deletions") {
+      if (!hasRecentAuthentication(token)) {
+        return response(origin, 401, { error: "Sign in again before reviewing pending deletion recovery." });
+      }
+      const { data, error } = await admin.rpc(
+        "list_pending_account_deletion_recovery_jobs",
+        { p_limit: 100 },
+      );
+      if (error) fail("Could not load pending account-deletion recovery jobs.");
+      return response(origin, 200, { jobs: data ?? [] });
+    }
+
+    if (action === "resume-deletion") {
+      if (!hasRecentAuthentication(token)) {
+        return response(origin, 401, { error: "Sign in again before resuming account-deletion recovery." });
+      }
+      if (typeof body.userId !== "string" || !UUID.test(body.userId) || body.confirmation !== "RESUME") {
+        return response(origin, 400, { error: "Choose a valid pending deletion and type RESUME to confirm recovery." });
+      }
+      if (body.userId === actor.id) {
+        return response(origin, 400, { error: "The platform owner account cannot be resumed through deletion recovery." });
+      }
+      await resumeAccountDeletion(admin, body.userId);
+      return response(origin, 200, {
+        ok: true,
+        resumed: true,
+        userId: body.userId,
+        message: "Stored Storage manifests were cleaned and the completed deletion barrier was cleared.",
+      });
+    }
+
     if (action === "list") {
       const users: any[] = [];
       for (let page = 1; page <= 10; page++) {

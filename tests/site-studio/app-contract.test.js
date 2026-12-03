@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { readFileSync } from "node:fs";
 
 const authEntry = readFileSync("src/site-studio/SiteStudioApp.jsx", "utf8");
 const workspace = readFileSync("src/site-studio/SiteStudioWorkspace.jsx", "utf8");
 const app = authEntry + "\n" + workspace;
 const publicApp = readFileSync("src/site-studio/SiteStudioPublicApp.jsx", "utf8");
+const publicEntitlementMigration = readFileSync("supabase/migrations/20261128190836_site_studio_public_entitlement_enforcement.sql", "utf8");
 const auth = readFileSync("src/site-studio/auth/SiteStudioAuthExperience.jsx", "utf8");
 const entry = readFileSync("src/main.jsx", "utf8");
 const renderer = readFileSync("src/site-studio/renderer/SereneStudioRenderer.jsx", "utf8");
@@ -18,7 +20,7 @@ test("workspace enforces Vercel environment and matching Supabase project", () =
   assert.ok(app.includes('productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true"'));
   assert.ok(app.includes('deploymentAccess.status === "production-schema-pending"'));
   assert.ok(app.includes("Production Site Studio setup pending"));
-  assert.ok(app.includes("if (!canOpenSiteStudio || isPublicRoute) return;"));
+  assert.ok(app.includes("if (!canOpenSiteStudio || isPublicRoute || isPublicHomeRoute || isAuthRoute || passwordRecovery) return;"));
   assert.ok(!app.includes('SUPABASE_URL.includes("vctyqqzedytovfsayqae")'));
 });
 
@@ -62,20 +64,30 @@ test("editor uses the revision-checked draft service and routes Publish through 
   assert.ok(app.includes("loadRegisteredTemplateDraft"));
   assert.ok(app.includes("createRegisteredTemplateDraftService"));
   assert.ok(app.includes("service.saveDraft"));
-  assert.ok(app.includes('rpc("publish_site_version"') === false, "client must not bypass entitlement and payment finalization");
+  const publishStart = workspace.indexOf("const publish = async (savedDraft) =>");
+  const trialStart = workspace.indexOf("const startTrialActivation =");
+  const trialEnd = workspace.indexOf("const startPaidCheckout =", trialStart);
+  const publishHandler = workspace.slice(publishStart, trialStart);
+  const trialHandler = workspace.slice(trialStart, trialEnd);
+  assert.ok(!publishHandler.includes('rpc("publish_site_version"'), "editor callback must not bypass the plan gate");
+  assert.ok(trialHandler.includes('supabase.rpc("publish_site_version"'), "only the owner-scoped trial handler may publish directly");
   assert.ok(app.includes('setScreen("publish-plans")'));
   assert.ok(app.includes("service.saveDraft"));
 });
 
-test("dedicated public site application reads only the published Site Studio RPC", () => {
+test("dedicated public site application selects the correct entitlement-aware published Site Studio RPC", () => {
   assert.ok(publicApp.includes('rpc("get_published_site"'));
+  assert.ok(!publicApp.includes("get_preview_published_site"));
+  assert.match(publicEntitlementMigration, /create or replace function public\.site_project_has_public_entitlement/);
+  assert.match(publicEntitlementMigration, /and public\.site_project_has_public_entitlement\(project\.id\)/);
   assert.ok(publicApp.includes('window.location.pathname'));
   assert.ok(publicApp.includes("publicSupabase"));
 });
 
 test("published Site Studio pages enable the validated public enquiry flow", () => {
   assert.ok(publicApp.includes('rpc("submit_site_enquiry"'));
-  assert.ok(publicApp.includes('preview={false} onSubmitEnquiry={submitEnquiry}'));
+  assert.ok(publicApp.includes('preview={false} onSubmitEnquiry={PUBLIC_ENQUIRIES_ENABLED ? submitEnquiry : undefined}'));
+  assert.ok(publicApp.includes('if (!PUBLIC_ENQUIRIES_ENABLED) throw new Error("Enquiries are not currently available.")'));
   assert.ok(renderer.includes("onSubmitEnquiry(payload)"));
 });
 
@@ -86,10 +98,12 @@ test("published site owners can open a private enquiries inbox", () => {
 });
 
 test("gallery uploads use the owner-scoped Site Studio storage bucket and opaque IDs", () => {
-  assert.ok(app.includes('const ASSET_BUCKET = "site-studio-assets"'));
-  assert.ok(app.includes('storage.from(ASSET_BUCKET).upload(path, file'));
-  assert.ok(app.includes('const assetId = "ast_"'));
-  assert.ok(workspace.includes("MAX_ASSET_UPLOAD_BYTES = PRIVATE_ASSET_DELIVERY_ENABLED ? 3 * 1024 * 1024 : 5 * 1024 * 1024"));
+  assert.ok(workspace.includes('const LEGACY_ASSET_BUCKET = "site-studio-assets"'));
+  assert.ok(workspace.includes('const PRIVATE_ASSET_BUCKET = "site-studio-assets-private"'));
+  assert.ok(workspace.includes('const ASSET_BUCKET = PRIVATE_ASSET_DELIVERY_ENABLED ? PRIVATE_ASSET_BUCKET : LEGACY_ASSET_BUCKET'));
+  assert.ok(workspace.includes('storage.from(ASSET_BUCKET).upload(path, file'));
+  assert.ok(workspace.includes('const assetId = "ast_"'));
+  assert.ok(workspace.includes("MAX_ASSET_UPLOAD_BYTES = 3 * 1024 * 1024"));
   assert.ok(workspace.includes("file.size > MAX_ASSET_UPLOAD_BYTES"));
 });
 
@@ -190,4 +204,14 @@ test("signed-out Site Studio entry loads only lightweight shell CSS and defers w
   assert.match(entryStyles, /\.studio-state/);
   assert.match(entryStyles, /\.studio-empty/);
   assert.match(entryStyles, /\.studio-primary/);
+});
+
+
+test("build-time Supabase configuration guard validates both Vercel and Render", async () => {
+  const guard = await readFile(new URL("../../scripts/check-vercel-env.mjs", import.meta.url), "utf8");
+  assert.match(guard, /process\.env\.VERCEL === "1"/);
+  assert.match(guard, /process\.env\.RENDER === "true"/);
+  assert.match(guard, /VITE_SUPABASE_URL/);
+  assert.match(guard, /VITE_SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(guard, /isSupportedBuild/);
 });

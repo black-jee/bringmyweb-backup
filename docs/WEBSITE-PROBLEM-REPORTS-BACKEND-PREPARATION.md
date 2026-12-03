@@ -2,13 +2,13 @@
 
 Date: 24 November 2026  
 Branch: `work/dimw-universal-business-template-20261123`  
-Status: source proposal and regression contracts prepared; expanded read-only Testing001 preflight passed; no database changes.
+Status: source migration and regression contracts prepared on `staging/validation-fixes-20261130`; expanded read-only Testing001 preflight passed; no database changes.
 
 ## Executive result
 
 The existing published Site Studio schema is sufficient to resolve a report's site and exact published version without trusting caller-supplied IDs. The existing owner helpers are also suitable for the owner boundary when called in the authenticated owner's request context. The safest v1 storage location is the existing `private` schema, not a new public table.
 
-A migration and pgTAP test are **not yet committed**. Two release prerequisites remain unresolved: the public intake challenge/origin configuration and the exact retention/deletion policy. The connected environment also has no repository checkout or Supabase CLI command with which to create the canonical migration filename using `supabase migration new`. Per the Supabase project skill, do not invent a migration filename. No Testing001 or Production write was performed.
+The source migration is now committed on the staging branch as `20261130090000_website_problem_reports_backend.sql`; it is not applied to Testing001 or Production. The existing Edge Function remains fail-closed until its origin, Turnstile, HMAC and enablement secrets are configured. The source implementation follows the approved 90-day resolved/closed and 180-day unresolved retention limits, with bounded daily cleanup. No Testing001 or Production write was performed.
 
 ## 1. Branch and Preview verification
 
