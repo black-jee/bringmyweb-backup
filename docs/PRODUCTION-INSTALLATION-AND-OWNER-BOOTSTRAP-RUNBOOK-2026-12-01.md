@@ -204,3 +204,12 @@ The correction is present in the frozen SQL-tree commit `65f4b7e44304dbe1e89db58
 
 
 A source-contract regression test was added at `tests/site-studio/storage-deletion-uses-api.test.js` (commit `ed25a7489ae2fc1b7fb9dc1e90c03608c8bc1a31`). It asserts that the pgTAP recovery fixture never issues direct SQL deletes against Storage tables and that the real integration test uses the Storage HTTP DELETE endpoint and verifies the persisted result. The test is included by the existing `tests/site-studio/*.test.js` suite, which runs in the `npm run build` prebuild gate. Its source patterns were inspected against the current files; runtime execution remains pending in the corrected full workflow.
+
+
+## Recheck — 3 Dec 2026
+
+- The current branch's 20 candidate SQL files still match the immutable Git blob IDs recorded in `PRODUCTION-BASELINE-MANIFEST-2026-12-02.md`.
+- Production baseline run #117 passed both jobs on candidate SQL tree commit `347dc1e054aaf91d0e745f2252223c68f0bafff2`: all 20 modules replayed on PostgreSQL 17 and the isolated Auth profile/role-isolation contract passed.
+- Full Manual Validation run #67 passed on current branch commit `b8fed09c4dc13ecc5f944c14cb4f55982f99ed13`. It passed the local Supabase legacy-stack tests, actual Storage API authorization/deletion recovery, concurrency checks, Edge Function type-check and production build. It does not replace candidate-specific local Supabase Auth/Storage integration.
+- The dedicated Production project was rechecked read-only on 3 Dec: healthy PostgreSQL 17.12, empty application catalog, no migration ledger, no Auth users, no Storage buckets/objects, no Edge Functions and no advisor issues.
+- The candidate-specific local Supabase Auth/Storage integration, versioned Production installer, tested partial-install recovery, and provider-supported restore point are still required. No Production operation has been performed; exact SQL approval remains a separate gate.
