@@ -204,3 +204,21 @@ The Production security-advisor snapshot returned:
 The database catalog confirms the two public read functions and the owner/admin routines are owned by postgres and use `search_path = ''`. This is useful hardening evidence, not a substitute for a complete per-function authorization test. The advisor snapshot is dated 2026-12-03; re-run after any approved schema changes.
 
 No Edge Functions, secrets, Auth settings, extensions, schedules, database objects, or data were changed during this inspection.
+
+
+## Additional Production public-write gate mismatch — 2026-12-04
+
+A read-only catalog and function-definition audit found a customer-facing entitlement consistency issue that must be addressed before enabling public enforcement or opening public site submissions:
+
+- Anonymous callers have EXECUTE on the public invoker wrappers `public.submit_site_enquiry(text,text,text,text,text)`, `public.submit_site_form(text,jsonb)`, and `public.submit_site_review(text,text,text,integer,text)`.
+- Their private SECURITY DEFINER implementations validate the slug, published project/publication/version association, input shape, privacy snapshot/consent rules (forms), and per-project minute-window rate limits (enquiries/forms/reviews).
+- However, the implementations select a project with `project.status = 'published'` and a live `site_publications.is_published = true` row; they do **not** call `public.site_project_has_public_entitlement(project.id)` or the canonical public availability predicate.
+- In contrast, `public.get_published_site(text)` and `private.list_public_site_reviews(text,integer)` explicitly require `public.site_project_has_public_entitlement(project.id)`.
+
+This means the public read/review-display path and public write/submission path do not currently share the same entitlement decision. A project whose publication row remains published after entitlement expiry (for example, while enforcement/expiry automation is disabled or delayed) could be unavailable through the canonical published-site lookup while its public enquiry, form, and review RPCs still accept submissions if the RPC is called directly. This is a real database contract mismatch, not proof that a currently live customer site is exposed; Production currently has zero site projects and zero billing accounts.
+
+Required package correction: make all public submission entry points enforce the same canonical entitlement predicate and publication state as the public read path, using one consistent checked timestamp/locking model where needed. Preserve privacy validation, idempotency, and rate limits. Add disposable PostgreSQL tests for active entitled, expired, missing billing, paused, unpublished, and concurrent expiry/submission cases, plus direct anonymous RPC calls that bypass the website UI. Do not solve this by relying on frontend hiding, by broadening public reads, or by enabling the public enforcement switch before the corrected functions and expiry worker are installed and tested.
+
+The public wrappers are SECURITY INVOKER and have explicit anon EXECUTE grants; their underlying private routines are SECURITY DEFINER. Both `public` and `private` currently have USAGE granted to anon/authenticated at the database privilege layer. Confirm the project's actual PostgREST exposed-schema configuration before concluding whether private routines themselves are directly REST-addressable; this does not change the finding that the public wrappers are anonymously executable.
+
+No database changes were made.
