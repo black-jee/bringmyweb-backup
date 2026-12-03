@@ -91,3 +91,14 @@ The read-only Production recheck was completed on 3 Dec 2026 through the Supabas
 This confirms the application database is still empty immediately before installation, but it is not a restorable backup. No backup/PITR creation or inspection action is available in the connected Supabase tool set. A provider-supported restorable backup/restore point remains a mandatory pre-install gate and must be obtained/confirmed through the Supabase project dashboard or provider-supported backup process.
 
 The candidate-specific installer and partial-failure/restart integration run passed on source commit `a9da95d3144ab998df9fb4c56253ad1760f1ec21` (GitHub Actions run [#3](https://github.com/black-jee/bringmyweb-backup/actions/runs/47038099838)). The documentation update itself is on a later commit; it does not change the SQL package or installer. PR #2 remains draft/open/unmerged. No Production SQL, Auth, Storage, Edge Function, secret, scheduler, payment, or hosting configuration was changed.
+
+## Superseding status update — 3 Dec 2026
+
+This section supersedes earlier statements in this snapshot that the candidate-specific integration workflow or installer recovery test had not yet run.
+
+- Candidate-specific installer/Auth/Storage integration passed in [workflow run #3](https://github.com/black-jee/bringmyweb-backup/actions/runs/47038099838) on source commit `a9da95d3144ab998df9fb4c56253ad1760f1ec21`. The run tested an injected stop after module 8, verified the eight committed ledger rows, restarted, skipped the verified first eight modules, and completed modules 9–20 with checksum-ledger verification.
+- Real local Supabase Auth/Storage assertions passed in that disposable run, including role-metadata isolation, owner-only private Storage access, trusted service-role access, and account-deletion asset cleanup/recovery.
+- This is local disposable validation only. Production remains uninstalled and unchanged.
+- A fresh read-only Production check on 3 Dec confirms `ACTIVE_HEALTHY`, PostgreSQL `17.12.0.002`, zero application tables/routines/triggers/RLS policies, zero Auth users, zero Storage buckets/objects, no application migration ledger, no Supabase migrations, no Edge Functions, and no reported security/performance/health issues. The one platform routine `pgbouncer.get_auth` is platform-managed and is not an application routine.
+- No provider-supported Production backup/PITR restore point has been confirmed. The connected Supabase operations do not expose backup creation/inspection. This remains a hard gate before any Production SQL.
+- The exact frozen 20-module package still requires separate explicit approval. No Production SQL, Auth, Storage, Edge Function, secret, scheduler, payment, hosting or release-flag changes were made. PR #2 remains open, draft and unmerged.
