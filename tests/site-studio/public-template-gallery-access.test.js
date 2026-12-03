@@ -24,6 +24,9 @@ test("public gallery supports search, category and tier filters, preview palette
   assert.match(gallery, /getTemplatePreviewPalettes/);
   assert.match(gallery, /applyTemplatePreviewPalette/);
   assert.match(gallery, /signupForTemplate\(packageId, selectedPaletteId\)/);
+  assert.match(gallery, /releaseStatus="missing"/);
+  assert.match(gallery, /Website creation not ready yet/);
+  assert.match(gallery, /matching database release is installed/);
   assert.match(gallery, /window\.location\.assign\("\/signup\?next="/);
   assert.match(home, /href="\/templates"/);
 });
