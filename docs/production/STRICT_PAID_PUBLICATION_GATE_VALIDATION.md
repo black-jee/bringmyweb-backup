@@ -101,6 +101,12 @@ Run as authenticated users through the real `public.publish_site_version(uuid,bi
 | Valid 30-day paid row | Allow |
 | Valid 90-day paid row | Allow |
 | Valid 180-day paid row | Allow |
+| Billing row references no matching paid order | Reject |
+| Paid order exists but no linked payment-evidence row exists | Reject |
+| Evidence exists only in `received` state; fulfillment did not complete | Reject |
+| Linked evidence has mismatched provider order/payment ID, amount, or currency | Reject |
+| Matching paid order and processed evidence match every billing field | Allow |
+| Order paid timestamp or evidence processing timestamp is future-dated | Reject |
 | Valid paid row with `cancel_at_period_end = true` and future period end | Allow |
 | Valid paid row with `cancelled_at` set | Reject |
 
