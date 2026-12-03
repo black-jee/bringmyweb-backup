@@ -231,6 +231,12 @@ test("legacy provider-request claim and unknown transitions use shared owner-pro
   }
   assert.match(claim, /status = 'pending'/);
   assert.match(claim, /status = 'requesting'/);
+  const ownerLock = claim.indexOf("hashtextextended(v_owner_id::text, 0)");
+  const accountCheck = claim.indexOf("from auth.users account");
+  const projectLock = claim.indexOf("'site-test-payment:'");
+  assert.ok(accountCheck > ownerLock && accountCheck < projectLock, "provider request claim must recheck account state after owner lock and before project lock");
+  assert.match(claim, /account_suspended/);
+  assert.match(claim, /private\.account_deletion_jobs/);
   assert.match(unknown, /status in \('requesting', 'pending'\)/);
   assert.match(checkout, /revoke all on function public\.claim_site_publishing_provider_request\(uuid\)[\s\S]*from public, anon, authenticated/i);
   assert.match(checkout, /grant execute on function public\.claim_site_publishing_provider_request\(uuid\)[\s\S]*to service_role/i);
