@@ -143,3 +143,20 @@ A new read-only check was completed against the dedicated target after the succe
 - The check confirms the target remains empty at this inspection point; it is not a backup and must be repeated immediately before any eventual installation.
 
 PR #2 was rechecked after the documentation updates: OPEN, DRAFT, UNMERGED. GitHub reported `mergeable=true` at the latest metadata read; no merge or branch retarget was performed.
+
+## Owner approval received; execution-path limitation — 3 Dec 2026
+
+The owner replied **“Approved”** immediately after the assistant quoted the exact approval statement for the frozen 20-module baseline at SQL tree commit `65f4b7e44304dbe1e89db58e1da48b5625f5d203`, target Supabase project `gttcbcmwibafbvkebhhh`, using the reviewed Production-only installer and recovery procedure. This is recorded as approval for that SQL package only.
+
+Before execution, the frozen SQL files were re-fetched from the approved commit and their Git blob IDs matched the manifest for all 20 modules. The current branch installer blob also matched the installer blob used by successful disposable integration run #4.
+
+**Execution did not start.** The connected Supabase tools expose SQL migration execution, but not a way to run the repository installer with its required `psql` connection, exact-source checkout, per-module transactions, advisory lock, checksum-ledger/restart behavior, and explicit no-backup/project-ref guards. The available manual GitHub Actions workflow `production-baseline-supabase-integration.yml` runs only against disposable local Supabase; it does not connect to Production. Applying the modules individually through the SQL migration connector would bypass the approved installer/recovery procedure and is therefore not an acceptable substitute.
+
+- Production remains unchanged; no Production SQL has been applied.
+- Testing001 remains untouched.
+- No provider restore point exists or is claimed; the owner-directed no-backup risk path remains the selected recovery choice.
+- The fresh read-only catalog snapshot above is historical and must be repeated immediately before installation.
+- The next executable step requires an approved execution environment with the frozen repository checkout, PostgreSQL client, and Production database connection, configured to invoke the reviewed installer with the already-approved package and no-backup flags. Do not substitute the local disposable workflow or direct per-module migration calls.
+- This approval does not authorize Auth users, Storage bucket/object configuration, Edge Functions, secrets, payment settings, frontend flags, hosting deployment, or PR merge.
+
+This section supersedes earlier statements in this checkpoint that exact SQL package approval had not yet been received. It does not claim that installation has occurred.
