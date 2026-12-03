@@ -209,7 +209,30 @@ begin
       and v_billing.last_payment_at <= v_checked_at
       and v_billing.billing_period_start is not null
       and v_billing.billing_period_end is not null
-      and v_billing.billing_period_start <= v_checked_at;
+      and v_billing.billing_period_start <= v_checked_at
+      and exists (
+        select 1
+          from private.site_publishing_orders as paid_order
+          join private.site_publishing_payment_evidence as evidence
+            on evidence.order_id = paid_order.id
+         where paid_order.project_id = v_billing.project_id
+           and paid_order.owner_user_id = v_billing.owner_user_id
+           and paid_order.status = 'paid'
+           and paid_order.plan_id = v_billing.billing_plan_id
+           and paid_order.amount_minor = v_billing.amount_minor
+           and paid_order.currency = v_billing.currency
+           and paid_order.provider_order_id = v_billing.razorpay_order_id
+           and paid_order.provider_payment_id = v_billing.razorpay_payment_id
+           and paid_order.paid_at is not null
+           and paid_order.paid_at <= v_checked_at
+           and evidence.provider_order_id = paid_order.provider_order_id
+           and evidence.provider_payment_id = paid_order.provider_payment_id
+           and evidence.amount_minor = paid_order.amount_minor
+           and evidence.currency = paid_order.currency
+           and evidence.processing_status = 'processed'
+           and evidence.processed_at is not null
+           and evidence.processed_at <= v_checked_at
+      );
 
     if v_billing.billing_status = 'active' then
       if not coalesce(v_billing_shape_valid, false)
