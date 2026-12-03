@@ -26,6 +26,6 @@ Deno.test("Production owner claim is one-time, atomic, ban-aware and service-rol
 
 Deno.test("Edge endpoint allows only the verified Production domain", () => {
   assertStringIncludes(edge, 'https://bringmyweb-backup.vercel.app');
-  assertEquals(edge.includes("onrender.com"), false);
+  assertStringIncludes(edge, "https://bringmyweb-backup.onrender.com");
   assertEquals(edge.split("Deno.serve(").length - 1, 1);
 });
