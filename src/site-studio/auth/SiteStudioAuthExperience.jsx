@@ -219,7 +219,9 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
         if (!data.session) {
           setSuccess("Your account has been created. Check your email to confirm it, then sign in here.");
         } else {
-          setSuccess("Your account is ready. Opening Site Studio…");
+          // A successful signup already has an authenticated session. Leave the
+          // public signup page and continue to the requested customer workspace.
+          window.location.assign(returnTo);
         }
         return;
       }
