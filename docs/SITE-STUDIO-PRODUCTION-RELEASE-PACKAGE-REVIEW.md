@@ -142,3 +142,55 @@ Before any hosted change, present a separate approval packet containing:
 7. a clear list of actions that remain disabled after installation.
 
 **No SQL in this document is approved for execution.** Production installation, secret changes, Edge Function deployment, release-flag activation, and customer-facing launch each require their own explicit approval.
+
+
+## 6. Additional source-level compatibility findings (not runtime-verified)
+
+The following are code-review findings from reading the proposal and timestamped migration bodies. They are blockers for consolidation, not claims that a live Production defect has been observed.
+
+### A. Paid Test Mode finalizer versus first-publication trigger
+
+The proposed first-publication trigger requires every INSERT to satisfy:
+- `new.owner_user_id = auth.uid()`;
+- the referenced project belongs to that owner; and
+- the referenced version belongs to that owner and project.
+
+The timestamped Test Mode payment finalizer `complete_site_test_payment_order(text, text, integer, text)` is explicitly service-role-only and itself inserts a published row into `public.site_publications`. When the trigger is attached, that trusted server-side insert must also pass the trigger's owner-identity check. A service-role request may not have an end-user `auth.uid()` claim. The source package currently has no explicit, narrowly scoped trusted-finalizer path in the trigger contract.
+
+**Required resolution:** design and test an authenticated-owner path and a service-role payment-finalizer path separately. The latter must prove the exact order, owner, project, verified payment ID and draft linkage inside the database transaction; do not broadly exempt `service_role` or weaken the owner checks. Verify behavior with the actual Supabase service-role JWT context on a disposable instance.
+
+### B. The publication trigger and payment finalizer need one agreed transaction contract
+
+The payment finalizer inserts the paid billing row, inserts the publication row, and updates the project to published in one transaction. The trial trigger also attempts to create a billing row for a first publication when no row exists. The consolidated design must explicitly specify:
+- which trigger branch handles a verified paid-first-publication;
+- how the trigger distinguishes that path from a free-trial first publication;
+- how it validates the paid row against the verified order/payment ledger;
+- how duplicate/retried finalization remains idempotent; and
+- how the project/publication/billing rows roll back together on any failed check.
+
+Do not rely only on the existence of a billing row or non-null provider IDs as proof of a paid capture. The finalizer's trusted verification evidence and the row's immutable order linkage must be the source of truth.
+
+### C. Private asset preflight is not a complete policy reconciliation
+
+The private-asset proposal checks for anonymous SELECT/ALL policies whose textual policy expression mentions `site-studio-assets`, then drops/replaces one specifically named owner-read policy. This is not a complete inventory of every effective Storage policy, helper function, signed-URL path, or alternate bucket access route. A policy can refer to the bucket through a helper or expression that does not contain that literal string.
+
+**Required resolution:** inventory every policy and function on `storage.objects` and `storage.buckets`, inspect actual policy expressions and grants, enumerate all frontend upload/read URL constructors, and verify owner INSERT/UPDATE/DELETE policies independently. Do not privatize the bucket until the owner preview and published visitor proxy paths have both been proven.
+
+### D. The public entitlement gate must be checked against every existing public surface
+
+The proposal replaces core project/publication/version reads and adds guards for enquiries, form submissions and customer reviews. Before activation, enumerate the actual public RPCs, views, storage URLs, edge functions and direct table policies from the live schema and frontend call graph. Confirm each public response is gated by the same project entitlement and active published version. Confirm no SECURITY DEFINER function, view owner, cached response, or direct object URL bypasses the gate.
+
+### E. Trigger semantics and migration order require a disposable replay
+
+The trigger proposal attaches to INSERT and UPDATE OF `is_published, project_id, owner_user_id, version_id`, while the private publish RPC uses an UPSERT that updates those fields. The consolidated replay must cover:
+- initial INSERT as an unpublished row;
+- initial INSERT as a published row;
+- false-to-true transition;
+- true-to-true version update;
+- true-to-false unpublish;
+- immutable project/owner identity;
+- owner-authenticated publish RPC;
+- service-role verified-payment finalizer;
+- duplicate webhook and retry after already-published result.
+
+These are required scenarios, not test results. No replay or runtime tests were run as part of this source review.
