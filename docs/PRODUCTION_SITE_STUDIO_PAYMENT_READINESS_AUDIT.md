@@ -180,3 +180,18 @@ Additional package corrections required:
 5. The retry-compatibility migration replaces both Test Mode and Production evidence RPCs and has a final verifier that requires both functions and both privilege contracts. It must be split into a Production-only migration and verifier; do not create placeholder QA tables/functions to satisfy it.
 
 The payment SQL source is materially closer to a retry-safe design than the earlier broad audit alone showed, but this is still not a complete validated Production package. Full disposable PostgreSQL replay, adversarial concurrency/ACL tests, and exact Production schema diff remain outstanding. No Production database or runtime configuration was changed.
+
+
+## Publication / public-entitlement enforcement review (2026-12-03)
+
+Read-only inspection of the actual Production function definitions found a critical release dependency:
+
+- `public.publish_site_version(uuid,bigint)` verifies authenticated active-account status, project ownership, draft revision, and active package release. It does **not** itself require a paid billing entitlement.
+- `public.get_published_site(text)` delegates access to `public.site_project_has_public_entitlement(project_id)`.
+- The live `site_project_has_public_entitlement` function explicitly returns `true` for structurally valid published projects whenever `private.site_asset_release_settings.public_enforcement_enabled` is false. This is the current fail-open compatibility behavior, not proof of payment.
+- When enforcement is enabled, the function requires an unexpired 24-hour trial or a valid active/grace one-time paid entitlement. For active/grace it checks payment timestamps, period bounds, no subscription ID, and non-null Razorpay order/payment references.
+- The Production public-enforcement switch remains disabled. Therefore it must remain a hard launch blocker: do not expose customer publishing or public site reads to unauthorised/unpaid customer traffic until the payment/entitlement path is complete and the enforcement gate is explicitly enabled after validation.
+- `private.site_preview_publishing_release_ready()` is a separate predicate requiring private asset delivery, preview publishing, and the private bucket to be ready. It is not a substitute for billing enforcement.
+- `public.site_public_asset_delivery_is_enabled()` is another separate switch; it checks private asset delivery and bucket readiness, not billing.
+
+This means enabling the customer UI alone is insufficient. The production release sequence must be: complete and validate payment schema/RPCs; deploy and configure the payment Edge Functions; verify checkout/webhook/reconciliation evidence and fulfillment; verify public-asset delivery; then enable public entitlement enforcement as the final release gate. Before that point, keep the public customer publishing/payment release closed. No Production setting was changed.
