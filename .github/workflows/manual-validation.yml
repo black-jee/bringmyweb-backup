@@ -59,7 +59,7 @@ jobs:
           test -f "$migration"
           test ! -e "$staged"
           mv "$migration" "$staged"
-          if npx --yes supabase@3.4.0 start --exclude studio,edge-runtime,logflare,vector; then
+          if npx --yes supabase@3.4.0 start --exclude studio,edge-runtime,logflare,vector,mailpit; then
             echo "All preceding migrations applied; guarded activation is staged for the next step."
           else
             mv "$staged" "$migration"
