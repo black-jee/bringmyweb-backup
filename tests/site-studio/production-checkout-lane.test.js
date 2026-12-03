@@ -130,7 +130,7 @@ test("One-time order migration is independent of the legacy subscription webhook
 test("The one-time-order PGlite test executes the canonical migration, not a divergent validation copy", () => {
   const pgliteTest = readFileSync(new URL("./one-time-orders-pglite.test.ts", import.meta.url), "utf8");
   const staleValidation = readFileSync(new URL("../../supabase/validation/site_studio_one_time_orders_proposal.sql", import.meta.url), "utf8");
-  assert.match(pgliteTest, /supabase\\/migrations\\/20261127050231_site_studio_one_time_publishing_orders\\.sql/);
-  assert.doesNotMatch(pgliteTest, /site_studio_one_time_orders_proposal\\.sql/);
+  assert.equal(pgliteTest.includes("supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql"), true);
+  assert.equal(pgliteTest.includes("site_studio_one_time_orders_proposal.sql"), false);
   assert.match(staleValidation, /deprecated_one_time_orders_validation_copy_use_canonical_migration/);
 });
