@@ -395,6 +395,25 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended(v_owner_id::text, 0));
+
+  -- A deletion/suspension may have begun after checkout intent creation but
+  -- before the provider request was claimed. Never open a new provider order
+  -- for an account whose durable deletion job or suspension is now visible.
+  if not exists (
+    select 1
+      from auth.users account
+     where account.id = v_owner_id
+       and (account.banned_until is null or account.banned_until <= pg_catalog.now())
+       and coalesce(account.raw_app_meta_data ->> 'account_suspended', 'false') <> 'true'
+       and not exists (
+         select 1
+           from private.account_deletion_jobs deletion_job
+          where deletion_job.user_id = account.id
+       )
+  ) then
+    return false;
+  end if;
+
   perform pg_advisory_xact_lock(
     hashtextextended('site-test-payment:' || v_project_id::text, 0)
   );
