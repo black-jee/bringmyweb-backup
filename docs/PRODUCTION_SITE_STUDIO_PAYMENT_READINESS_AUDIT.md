@@ -158,3 +158,25 @@ The current table also has owner/project foreign keys with cascading deletion an
 5. Account-deletion history migrations reference several absent relations, including the platform finance table and Test Mode ledger. They remain excluded from the minimal Production payment package unless a separate, fully dependency-closed lifecycle package is designed and replayed.
 
 These are source-level findings from repository SQL and a read-only Production catalog inspection. They are not a claim that the proposed replacement package has been built or replayed. No Production schema or runtime setting was changed.
+
+
+## One-time order retry and evidence function review (2026-12-03)
+
+Further source review of the complete one-time-order proposal and evidence split confirms:
+
+- Order creation is authenticated and derives amount/duration from a fixed three-plan allowlist. It checks active-account status and owner/project association, and rejects subscription-backed or `legacy_review` billing rows.
+- Client request UUIDs are unique per owner/project; one active order per project prevents concurrent checkout intents. A stale provider request is moved to `provider_unknown`, not blindly resubmitted. This is the correct fail-closed behavior for an ambiguous network outcome.
+- Provider-order attachment accepts the same ID on retry and rejects conflicting IDs. Only a definite provider rejection can move a claimed request to `failed`.
+- Payment evidence is stored independently of entitlement fulfillment. The fulfillment RPC then calls the canonical finalizer, which checks account suspension and deletion jobs before granting entitlement. This separation preserves proof of capture when an account cannot receive entitlement.
+- The retry-compatibility delta relaxes payload-digest equality only for API snapshots; webhook retries remain digest-strict. Immutable order/payment/amount/currency/time/source identity is still checked.
+- Service-role-only RPC grants are specified for provider-order attachment, evidence recording, fulfillment, reconciliation, and finalization. Authenticated users receive only the order-creation RPC.
+
+Additional package corrections required:
+
+1. The one-time proposal's `site_billing_accounts_plan_id_check` drop name differs from the live `site_billing_accounts_billing_plan_id_check`. Since the live check already enforces the same three plan IDs, the proposal currently leaves the old check in place and adds a redundant second check. The corrected package should use the exact live name and verify the post-migration constraint set.
+2. The proposal's webhook function and the later evidence-split design are two competing persistence paths. The Production package must choose exactly one canonical evidence ledger/RPC path; it must not install both paths or rely on the absent subscription webhook ledger.
+3. The evidence-split function takes advisory locks in owner -> project -> provider-payment order before locking order/evidence rows. Its project lock key is currently named `site-test-payment:`; this is a shared lock namespace with the Test Mode lane and must be checked against every Production account-deletion and project-write lock path in the final concurrency review. Do not casually rename it in only one function.
+4. The payment-creation schema barrier must be rewritten for the Production-only relation set. Its current trigger on `private.site_test_payment_orders` prevents clean installation when that QA-only relation is intentionally absent.
+5. The retry-compatibility migration replaces both Test Mode and Production evidence RPCs and has a final verifier that requires both functions and both privilege contracts. It must be split into a Production-only migration and verifier; do not create placeholder QA tables/functions to satisfy it.
+
+The payment SQL source is materially closer to a retry-safe design than the earlier broad audit alone showed, but this is still not a complete validated Production package. Full disposable PostgreSQL replay, adversarial concurrency/ACL tests, and exact Production schema diff remain outstanding. No Production database or runtime configuration was changed.
