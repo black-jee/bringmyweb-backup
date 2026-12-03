@@ -80,3 +80,12 @@ A source review found that the original clean-catalog preflight did not reject p
 - These changes have **not yet been run** in the disposable local Supabase workflow. The earlier successful run #3 validates the prior installer version only.
 - The SQL package and its 20 file hashes are unchanged.
 - No Production or Testing001 writes were made. No workflow was dispatched. Production remains blocked pending validation of these latest changes and the explicit installation approval process.
+
+
+### Follow-up review correction
+
+A second review caught that the custom-type catalog filter excluded domains over array types. That exclusion has been removed, and the disposable regression test now creates both an enum and a domain over `text[]` before verifying that the installer rejects the unexpected catalog state.
+
+- Installer correction commit: `ae312d10b7408730ea3042f8499de9100214d29b`
+- Integration test correction commit: `5ea6541237c41a0d9238686c1b202a3d90fcc884`
+- The revised tests are still pending an actual disposable Supabase workflow run. No Production SQL or configuration was applied.
