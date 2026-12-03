@@ -12,6 +12,7 @@ const orderContractMigration = readFileSync(new URL("../../supabase/migrations/2
 const orderProposal = readFileSync(new URL("../../supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql", import.meta.url), "utf8");
 const paymentEvidenceMigration = readFileSync(new URL("../../supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url), "utf8");
 const orderHistoryMigration = readFileSync(new URL("../../supabase/migrations/20261127050232_site_publishing_order_history_retention.sql", import.meta.url), "utf8");
+const orderAnonymizationMigration = readFileSync(new URL("../../supabase/proposals/20261204180000_anonymize_site_publishing_orders_on_account_deletion.sql", import.meta.url), "utf8");
 
 
 
@@ -122,9 +123,11 @@ test("One-time order migration is independent of the legacy subscription webhook
   assert.equal(paymentEvidenceMigration.includes("create table private.site_publishing_payment_evidence"), true);
   assert.match(paymentEvidenceMigration, /record_site_publishing_payment_evidence/);
   assert.match(paymentEvidenceMigration, /fulfill_site_publishing_payment_evidence/);
-  assert.match(orderHistoryMigration, /drop constraint if exists site_publishing_orders_owner_user_id_fkey/);
-  assert.match(orderHistoryMigration, /drop constraint if exists site_publishing_orders_project_id_fkey/);
-  assert.match(orderHistoryMigration, /site_publishing_order_history_foreign_key_remains/);
+  assert.match(orderHistoryMigration, /SUPERSEDED[\s\S]*do not apply/i);
+  assert.match(orderAnonymizationMigration, /alter column owner_user_id drop not null/);
+  assert.match(orderAnonymizationMigration, /alter column project_id drop not null/);
+  assert.match(orderAnonymizationMigration, /on delete set null/);
+  assert.match(orderAnonymizationMigration, /guard_site_publishing_order_anonymization/);
 });
 
 test("The one-time-order PGlite test executes the canonical migration, not a divergent validation copy", () => {
