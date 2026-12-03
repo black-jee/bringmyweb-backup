@@ -45,7 +45,7 @@ No service-role key was added to Vercel client-side variables. Public publishabl
 
 ## Installation and backup gates
 
-- This is a logical read-only pre-installation snapshot of project metadata and catalog counts. A provider-supported backup/PITR snapshot was **not** created: the connected Supabase operations do not expose a backup/snapshot creation action. Obtain/confirm a provider-supported restore point before applying SQL; do not describe this read-only check as a restorable backup.
+- This is a logical read-only pre-installation snapshot of project metadata and catalog counts. A provider-supported backup/PITR snapshot was **not** created: the connected Supabase operations do not expose a backup/snapshot creation action. The owner has directed proceeding without a provider restore point. This read-only check is not a restorable backup; the installer requires explicit no-backup risk acknowledgement plus all other gates.
 - The frozen candidate SQL package is documented in `PRODUCTION-BASELINE-MANIFEST-2026-12-02.md`, with 20 ordered module paths, Git blob IDs and sizes.
 - Prior disposable PostgreSQL 17 replay evidence exists for all 20 modules on commit `347dc1e054aaf91d0e745f2252223c68f0bafff2`.
 - The corrected full manual Supabase/Auth/Storage validation has not passed on the current source head. The latest full manual run failed on older commit `95eda592d3d3cdbbd2641bf0bdd6b8f431263b99`; the corrected workflow has not been dispatched on the latest branch head.
@@ -76,7 +76,7 @@ Validation evidence was also refreshed:
 - [Production baseline identity contracts #117](https://github.com/black-jee/bringmyweb-backup/actions/runs/46707755064), commit `347dc1e054aaf91d0e745f2252223c68f0bafff2`, completed successfully; all 20 modules replayed on PostgreSQL 17 and the isolated identity contract passed.
 - Important distinction: the current Manual Validation run's real local Supabase Auth/Storage integration exercises the legacy migration stack. The 20-module candidate has PostgreSQL 17 stub replay and isolated identity-contract evidence, but still needs its own real local Supabase Auth/Storage integration pass.
 
-The remaining installation gates are: candidate-specific local Supabase/Auth/Storage integration, a Production-only versioned installer with tested partial-install recovery, and a provider-supported restore point. No backup action is available through the connected Supabase operations, so this remains a hard pre-install gate. Exact SQL approval is still required. No Production change was made.
+At snapshot time, candidate-specific integration and tested recovery remained outstanding. The owner subsequently directed continuing without a provider restore point; none is claimed. The latest installer hardening still requires a fresh disposable integration run. Exact SQL approval and a fresh read-only Production recheck remain required. No Production change was made.
 
 ## Fresh Production recheck — 3 Dec 2026
 
@@ -88,7 +88,7 @@ The read-only Production recheck was completed on 3 Dec 2026 through the Supabas
 - Supabase migration listing returned an empty list; Edge Function listing returned an empty list.
 - Supabase security, performance and health checks completed with 0 reported issues.
 
-This confirms the application database is still empty immediately before installation, but it is not a restorable backup. No backup/PITR creation or inspection action is available in the connected Supabase tool set. A provider-supported restorable backup/restore point remains a mandatory pre-install gate and must be obtained/confirmed through the Supabase project dashboard or provider-supported backup process.
+This confirms the application database is still empty immediately before installation, but it is not a restorable backup. No backup/PITR creation or inspection action is available in the connected Supabase tool set. The owner has explicitly directed proceeding without a provider backup. No restore point is claimed; the installer now requires the explicit no-backup acknowledgement. This does not approve the SQL package or waive the other installation gates.
 
 The candidate-specific installer and partial-failure/restart integration run passed on source commit `a9da95d3144ab998df9fb4c56253ad1760f1ec21` (GitHub Actions run [#3](https://github.com/black-jee/bringmyweb-backup/actions/runs/47038099838)). The documentation update itself is on a later commit; it does not change the SQL package or installer. PR #2 remains draft/open/unmerged. No Production SQL, Auth, Storage, Edge Function, secret, scheduler, payment, or hosting configuration was changed.
 
@@ -100,5 +100,5 @@ This section supersedes earlier statements in this snapshot that the candidate-s
 - Real local Supabase Auth/Storage assertions passed in that disposable run, including role-metadata isolation, owner-only private Storage access, trusted service-role access, and account-deletion asset cleanup/recovery.
 - This is local disposable validation only. Production remains uninstalled and unchanged.
 - A fresh read-only Production check on 3 Dec confirms `ACTIVE_HEALTHY`, PostgreSQL `17.12.0.002`, zero application tables/routines/triggers/RLS policies, zero Auth users, zero Storage buckets/objects, no application migration ledger, no Supabase migrations, no Edge Functions, and no reported security/performance/health issues. The one platform routine `pgbouncer.get_auth` is platform-managed and is not an application routine.
-- No provider-supported Production backup/PITR restore point has been confirmed. The connected Supabase operations do not expose backup creation/inspection. This remains a hard gate before any Production SQL.
+- No provider-supported Production backup/PITR restore point has been confirmed. The connected Supabase operations do not expose backup creation/inspection. The owner-directed no-backup acknowledgement path is documented in the approval checkpoint; it is not a claim that a backup exists.
 - The exact frozen 20-module package still requires separate explicit approval. No Production SQL, Auth, Storage, Edge Function, secret, scheduler, payment, hosting or release-flag changes were made. PR #2 remains open, draft and unmerged.
