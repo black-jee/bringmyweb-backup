@@ -40,7 +40,7 @@ test("server and SQL independently fail closed for owner bootstrap", () => {
   assert.match(edge, /claims\.aal !== "aal2"/);
   assert.match(edge, /claims\.sub !== user\.id/);
   assert.match(edge, /user\.email_confirmed_at/);
-  assert.match(edge, /Date\.parse\(user\.banned_until\) > Date\.now\(\)/);
+  assert.match(migration, /account\\.banned_until is null or account\\.banned_until <= pg_catalog\\.now\\(\\)/);
   assert.match(edge, /admin\.rpc\("claim_initial_platform_owner"/);
   assert.match(migration, /pg_advisory_xact_lock/);
   assert.match(migration, /initial_owner_already_claimed/);
