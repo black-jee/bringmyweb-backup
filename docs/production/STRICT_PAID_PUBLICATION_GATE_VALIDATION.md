@@ -434,3 +434,29 @@ A fresh read-only Production catalog inspection returned:
 No grants, schema settings, release switches, or Production data were changed.
 The actual PostgREST exposed-schema configuration still requires a dashboard
 or management-API check before claiming that `private` is or is not exposed.
+
+### Entitlement predicate parity and volatility compatibility review — 2026-12-04
+
+Compared the proposed timestamp-aware helper directly with the live
+`public.site_project_has_public_entitlement(uuid)` definition. The helper
+preserves the live structural publication checks, release-switch behavior,
+explicit `legacy_review` exception, trialing/active/grace branches, and
+fail-closed handling of authorization_required/paused/cancelled/completed/
+unknown states. It changes the trigger path's time source to the timestamp
+captured after advisory-lock acquisition.
+
+The review also found two live stable callers of the public predicate:
+`public.get_published_site(text)` and
+`private.list_public_site_reviews(text,integer)`, plus a public privacy
+snapshot RLS policy. To avoid an unnecessary public API volatility change,
+the proposal now keeps `public.site_project_has_public_entitlement(uuid)`
+as PL/pgSQL STABLE and delegates to the new private VOLATILE helper with a
+fixed `statement_timestamp()`. Only the trigger-specific helper path uses
+the post-lock `clock_timestamp()`. The source-contract test now protects
+both volatility contracts.
+
+A source-test review also found over-escaped regular expressions introduced
+in commit `ef3bfc5827a82bff3eae67dbc72fd874c147763f`. They were corrected in
+`900af02b8580f525344016ea13fe4cf299d2148e`; the stable-wrapper assertion was
+then added in `2eef0a418cbe579e254e119d9bbc20cc63197f83`. These source tests
+remain unexecuted on the latest branch head.
