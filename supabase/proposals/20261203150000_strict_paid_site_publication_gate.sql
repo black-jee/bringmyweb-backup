@@ -47,6 +47,32 @@ as $function$
        and billing.billing_period_end > check_time.checked_at
        and billing.razorpay_subscription_id is null
        and billing.cancelled_at is null
+       -- The billing row is a materialized entitlement, not independent proof
+       -- of payment. Tie it back to the paid immutable order and its processed,
+       -- server-verified evidence record before authorizing a publication write.
+       and exists (
+         select 1
+           from private.site_publishing_orders as paid_order
+           join private.site_publishing_payment_evidence as evidence
+             on evidence.order_id = paid_order.id
+          where paid_order.project_id = billing.project_id
+            and paid_order.owner_user_id = billing.owner_user_id
+            and paid_order.status = 'paid'
+            and paid_order.plan_id = billing.billing_plan_id
+            and paid_order.amount_minor = billing.amount_minor
+            and paid_order.currency = billing.currency
+            and paid_order.provider_order_id = billing.razorpay_order_id
+            and paid_order.provider_payment_id = billing.razorpay_payment_id
+            and paid_order.paid_at is not null
+            and paid_order.paid_at <= check_time.checked_at
+            and evidence.provider_order_id = paid_order.provider_order_id
+            and evidence.provider_payment_id = paid_order.provider_payment_id
+            and evidence.amount_minor = paid_order.amount_minor
+            and evidence.currency = paid_order.currency
+            and evidence.processing_status = 'processed'
+            and evidence.processed_at is not null
+            and evidence.processed_at <= check_time.checked_at
+       )
   );
 $function$;
 
