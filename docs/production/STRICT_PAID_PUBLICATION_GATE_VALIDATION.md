@@ -68,7 +68,7 @@ Required checkout-guard test matrix:
 - Repeat same client request ID and same plan: resume the same order; different plan remains blocked.
 - Concurrent checkout requests for same project: at most one open order/provider order.
 
-The checkout SQL currently in PR #9 has not been corrected by this PR #10 proposal. This section is a blocking finding and implementation requirement, not a claim that the defect is fixed.
+The checkout SQL is now changed on the PR #10 proposal branch to lock the billing row after the existing owner/project/checkout locks, capture a post-lock clock, validate active one-time payment evidence, allow only structurally valid expired one-time rows to renew, allow trial-only rows to enter checkout, and route inconsistent/unknown/subscription-backed records to manual review. A source-contract test was added for this ordering and classification. This is an implementation proposal only: it has not been executed against PostgreSQL, and its regression test has not yet run. Confirm the base billing schema has every referenced column and run the full checkout/runtime matrix before treating this correction as verified.
 
 ## Required disposable Production-baseline regression cases
 
