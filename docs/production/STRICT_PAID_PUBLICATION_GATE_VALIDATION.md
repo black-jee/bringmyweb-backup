@@ -135,6 +135,16 @@ Also assert function ACLs: authenticated can execute the public RPC; anon cannot
 A boundary review found that separate clock reads for the paid predicate and `published_at` could disagree if a short paid period expired between them. The proposal now captures one timestamp after the owner/project locks, passes it as `p_checked_at` to the private predicate, and stores that same value as `published_at`. The source-contract test asserts the timestamp is captured after locks and before the predicate call, and that the same variable is passed through. This is a static source correction only; SQL and tests remain unexecuted.
 
 
+## Production expiry-worker and scheduler installation prerequisite
+
+A fresh read-only inspection of Production project `gttcbcmwibafbvkebhhh` on 2026-12-04 confirmed:
+
+- The Production migration ledger contains only the 23 `production_baseline_*` / baseline-support entries; it does not contain repository migration `20261130094238_restore_publication_project_lock_protocol`.
+- The live `public.expire_site_publication_entitlements(timestamptz,integer)` definition is still the earlier CTE implementation using `FOR UPDATE SKIP LOCKED` on billing rows and updating publication/project state without the shared owner advisory lock.
+- `pg_extension` has no installed `pg_cron` row, and `to_regclass('cron.job')` is null. The extension catalog lists `pg_cron` as available but not installed.
+
+Therefore the repository's lock-corrected expiry-worker migration is not live, and the Production scheduler is not merely an unverified job list: the `pg_cron` extension itself is absent. Before any entitlement-enforcement rollout, the installation plan must explicitly review/enable the managed `pg_cron` extension, apply and verify `20261130094238_restore_publication_project_lock_protocol.sql`, and then install/inspect the intended schedule. Do not assume the lifecycle migration's `cron.schedule` calls can run against this baseline, and do not enable public enforcement while either the worker lock protocol or scheduler lifecycle remains unresolved. This was read-only verification; no extension, schema, schedule, or data was changed.
+
 ## Legacy subscription mutation paths — Production exclusion
 
 A final repository-path audit inspected the legacy subscription grace-expiry and Razorpay subscription-webhook routines alongside the new one-time payment evidence/finalization routines.
