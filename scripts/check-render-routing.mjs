@@ -6,8 +6,6 @@ const requiredRoutes = [
   "/studio",
   "/studio/",
   "/studio/*",
-  "/templates",
-  "/templates/",
   "/login",
   "/signup",
   "/forgot-password",
