@@ -11,7 +11,7 @@ import "./site-studio-lavender-refresh.css";
 import "./refresh/studio-refresh-theme.css";
 
 const templatePackages = SITE_STUDIO_TEMPLATE_REGISTRY.list()
-  .filter((item) => item.manifest.packageId !== "tpl_imported_website_v1");
+  .filter((item) => item.metadata.status === "active" && item.manifest.packageId !== "tpl_imported_website_v1");
 
 function PublicTemplatePreview({ templatePackage, document = templatePackage.defaultDocument }) {
   return <div className="studio-template-gallery-live-preview" role="group" aria-label={templatePackage.metadata.name + " template sections"}>
