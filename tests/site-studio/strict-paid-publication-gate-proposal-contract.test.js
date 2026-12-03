@@ -213,3 +213,27 @@ test("provider order attach and definite-failure transitions share owner-project
   assert.match(checkout, /revoke all on function public\.fail_site_publishing_order\(uuid\)[\s\S]*from public, anon, authenticated/i);
   assert.match(checkout, /grant execute on function public\.fail_site_publishing_order\(uuid\)[\s\S]*to service_role/i);
 });
+
+
+test("legacy provider-request claim and unknown transitions use shared owner-project locks", () => {
+  const claim = routine(checkout, "create or replace function public.claim_site_publishing_provider_request(");
+  const unknown = routine(checkout, "create or replace function public.mark_site_publishing_order_provider_unknown(");
+  for (const [name, body] of [["claim", claim], ["provider-unknown", unknown]]) {
+    const ownerLookup = body.indexOf("select o.owner_user_id, o.project_id");
+    const ownerLock = body.indexOf("hashtextextended(v_owner_id::text, 0)");
+    const projectLock = body.indexOf("'site-test-payment:'");
+    const orderMutation = body.indexOf("update private.site_publishing_orders");
+    assert.ok(ownerLookup >= 0 && ownerLock > ownerLookup && projectLock > ownerLock, name + " must resolve first then lock owner and project");
+    assert.ok(orderMutation > projectLock, name + " must mutate order only after shared locks");
+    assert.match(body, /o\.owner_user_id = v_owner_id/);
+    assert.match(body, /o\.project_id = v_project_id/);
+    assert.match(body, /security definer[\s\S]*set search_path = ''/i);
+  }
+  assert.match(claim, /status = 'pending'/);
+  assert.match(claim, /status = 'requesting'/);
+  assert.match(unknown, /status in \('requesting', 'pending'\)/);
+  assert.match(checkout, /revoke all on function public\.claim_site_publishing_provider_request\(uuid\)[\s\S]*from public, anon, authenticated/i);
+  assert.match(checkout, /grant execute on function public\.claim_site_publishing_provider_request\(uuid\)[\s\S]*to service_role/i);
+  assert.match(checkout, /revoke all on function public\.mark_site_publishing_order_provider_unknown\(uuid\)[\s\S]*from public, anon, authenticated/i);
+  assert.match(checkout, /grant execute on function public\.mark_site_publishing_order_provider_unknown\(uuid\)[\s\S]*to service_role/i);
+});
