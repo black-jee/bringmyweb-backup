@@ -52,6 +52,9 @@ export default function SiteStudioApp() {
     productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true"
   });
   const canOpenSiteStudio = deploymentAccess.allowed;
+  // Production auth may be used while the reviewed workspace schema is pending.
+  // This path restores/signs in users but never queries profiles or opens workspace data.
+  const canUseAuthWhileSchemaPending = deploymentAccess.status === "production-schema-pending";
 
   // Start downloading the authenticated workspace while Supabase restores the
   // session and verifies the account role. This only fetches the lazy module;
@@ -79,7 +82,7 @@ export default function SiteStudioApp() {
   }, [canOpenSiteStudio, isPublicRoute, isPublicTemplateRoute, isPublicHomeRoute]);
 
   useEffect(() => {
-    if (!canOpenSiteStudio || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute) return;
+    if ((!canOpenSiteStudio && !canUseAuthWhileSchemaPending) || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute) return;
     let active = true;
     let recoveryDetected = passwordRecovery;
     let authSubscription = null;
@@ -93,6 +96,12 @@ export default function SiteStudioApp() {
         return;
       }
       setAuthStatus("checking");
+      if (!canOpenSiteStudio && canUseAuthWhileSchemaPending) {
+        setUser(nextUser);
+        setAccessMessage("");
+        setAuthStatus("allowed");
+        return;
+      }
       const profileController = new AbortController();
       const profileTimeout = window.setTimeout(() => profileController.abort(), 12000);
       let profile;
@@ -190,7 +199,7 @@ export default function SiteStudioApp() {
       authResolutionRef.current += 1;
       authSubscription?.unsubscribe();
     };
-  }, [canOpenSiteStudio, isPublicRoute, isPublicTemplateRoute, isPublicHomeRoute, passwordRecovery]);
+  }, [canOpenSiteStudio, canUseAuthWhileSchemaPending, isPublicRoute, isPublicTemplateRoute, isPublicHomeRoute, passwordRecovery]);
 
   useEffect(() => {
     if (!callbackNotice) return;
@@ -215,6 +224,14 @@ export default function SiteStudioApp() {
 
   if (isPublicHomeRoute) return <Suspense fallback={<SiteStudioLoading title="Loading Bring My Web" message="Preparing the website…"/>}><LazyPublicHome/></Suspense>;
   if (isPublicTemplateRoute) return <Suspense fallback={<SiteStudioLoading title="Loading templates" message="Preparing public template previews…"/>}><LazyPublicTemplateGallery/></Suspense>;
+  // Auth screens and recovery callbacks remain usable before workspace schema
+  // installation. The pending gate below still prevents all workspace access.
+  if (isAuthRoute && (authStatus === "signed-out" || authStatus === "checking" || authStatus === "blocked")) {
+    return <SiteStudioAuthExperience mode={authMode} notice={accessMessage || callbackNotice}/>;
+  }
+  if (authStatus === "recovery" || passwordRecovery) {
+    return <SiteStudioAuthExperience mode="reset" notice={callbackNotice} recoverySession={Boolean(user)}/>;
+  }
   if (!canOpenSiteStudio) {
     const productionPending = deploymentAccess.status === "production-schema-pending";
     const title = productionPending ? "Production Site Studio setup pending" : "Site Studio is safely paused";
