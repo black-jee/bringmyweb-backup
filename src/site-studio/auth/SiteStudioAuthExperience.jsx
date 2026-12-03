@@ -85,21 +85,33 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
         return true;
       }
 
-      // An earlier interrupted setup can leave an unverified factor behind.
-      // Remove only that exact, unverified factor; never remove a verified one.
-      const interruptedEnrollment = factors?.totp?.find(
-        (factor) => factor.status === "unverified" &&
-          factor.friendly_name === "BringMyWeb Production owner"
+      // Unverified TOTP factors cannot authenticate. Clear interrupted TOTP
+      // enrollments for this signed-in owner, regardless of an older display
+      // name, but never remove a verified factor.
+      const interruptedEnrollments = (factors?.totp || []).filter(
+        (factor) => factor.status === "unverified"
       );
-      if (interruptedEnrollment) {
-        const { error: unenrollError } = await supabase.auth.mfa.unenroll({
-          factorId: interruptedEnrollment.id
-        });
+      for (const factor of interruptedEnrollments) {
+        const { error: unenrollError } = await supabase.auth.mfa.unenroll({ factorId: factor.id });
         if (unenrollError) throw unenrollError;
       }
 
-      const { data: enrollment, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "BringMyWeb Production owner" });
+      let enrollment;
+      let { data, error: enrollError } = await supabase.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: "BringMyWeb Production owner"
+      });
+      if (enrollError && /already exists|duplicate|friendly name/i.test(enrollError.message || "")) {
+        // Supabase may still see a name collision after a prior interrupted
+        // enrollment was removed. Retry once with a unique label; this does
+        // not alter or bypass MFA verification.
+        ({ data, error: enrollError } = await supabase.auth.mfa.enroll({
+          factorType: "totp",
+          friendlyName: `BringMyWeb Production owner recovery ${Date.now()}`
+        }));
+      }
       if (enrollError) throw enrollError;
+      enrollment = data;
       setOwnerMfa({ factorId: enrollment.id, challengeId: null, qrCode: enrollment.totp?.qr_code || "", secret: enrollment.totp?.secret || "" });
       setSuccess("Scan the QR code with an authenticator app, then enter its six-digit code.");
       return true;
