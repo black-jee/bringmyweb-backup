@@ -150,7 +150,8 @@ Deno.serve(async (req: Request) => {
   }
 
   const failDefiniteOrder = async () => {
-    await admin.rpc("fail_site_publishing_order", { p_order_id: order.order_id });
+    const { data, error } = await admin.rpc("fail_site_publishing_order", { p_order_id: order.order_id });
+    return !error && data === true;
   };
   const markAmbiguousOrder = async () => {
     await admin.rpc("mark_site_publishing_order_provider_unknown", { p_order_id: order.order_id });
@@ -169,8 +170,14 @@ Deno.serve(async (req: Request) => {
       // A provider 4xx is a definite rejection; a 5xx may follow remote
       // acceptance and must remain ambiguous until reconciled.
       if (providerResponse.status >= 400 && providerResponse.status < 500) {
-        await failDefiniteOrder();
-        return reply(origin, 502, { error: "payment_order_creation_failed" });
+        const markedFailed = await failDefiniteOrder();
+        if (!markedFailed) {
+          // Do not tell the browser to discard its idempotency key unless the
+          // database confirms the terminal failed state. A lost RPC response
+          // must remain recoverable rather than strand an active order.
+          return reply(origin, 503, { error: "payment_order_reconciliation_pending" });
+        }
+        return reply(origin, 409, { error: "payment_order_not_retryable" });
       }
       await markAmbiguousOrder();
       return reply(origin, 503, { error: "payment_order_reconciliation_pending" });

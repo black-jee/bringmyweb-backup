@@ -151,6 +151,23 @@ Deno.test("publishing payment evidence commits independently from deletion-block
       ["checkout_pay_active", "order_active", "pay_active", 30000, "INR", eventArgs[5], "d".repeat(64), "checkout_api"],
     );
     assert.equal(checkoutEvidence.rows[0].recorded, true, "checkout and webhook may independently confirm the same payment/order");
+    const firstEntitlementEnd = (await db.query(
+      "select billing_period_end from public.site_billing_accounts where project_id=$1::uuid",
+      [project],
+    )).rows[0].billing_period_end;
+    const checkoutFulfillment = await db.query(
+      "select * from public.fulfill_site_publishing_payment_evidence($1)",
+      ["checkout_pay_active"],
+    );
+    assert.equal(checkoutFulfillment.rows[0].applied, false, "a second channel must not grant the same paid order twice");
+    assert.equal(
+      (await db.query(
+        "select billing_period_end from public.site_billing_accounts where project_id=$1::uuid",
+        [project],
+      )).rows[0].billing_period_end,
+      firstEntitlementEnd,
+      "a second channel must not extend the entitlement a second time",
+    );
 
     await assert.rejects(
       () => db.query(

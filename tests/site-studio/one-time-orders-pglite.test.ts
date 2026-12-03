@@ -11,7 +11,7 @@ const requestA = "33333333-3333-4333-8333-333333333333";
 const requestB = "44444444-4444-4444-8444-444444444444";
 const requestC = "55555555-5555-4555-8555-555555555555";
 
-Deno.test("one-time Orders SQL executes and preserves order/payment/webhook idempotency", async () => {
+Deno.test("actual one-time Orders migration executes and preserves order/payment idempotency", async () => {
   const db = new PGlite() as any;
 
   try {
@@ -70,48 +70,17 @@ Deno.test("one-time Orders SQL executes and preserves order/payment/webhook idem
         constraint site_billing_trial_window_check check (true)
       );
 
-      create table private.razorpay_webhook_events (
-        provider_event_id text primary key,
-        event_type text not null,
-        razorpay_subscription_id text,
-        razorpay_payment_id text,
-        event_created_at timestamptz not null,
-        payload_sha256 text not null,
-        signature_verified_at timestamptz not null default now(),
-        processing_status text not null,
-        processed_at timestamptz,
-        created_at timestamptz not null default now(),
-        billing_period_start timestamptz,
-        billing_period_end timestamptz,
-        provider_subscription_status text,
-        processing_note text,
-        constraint razorpay_webhook_event_type_check check (event_type in (
-          'subscription.authenticated', 'subscription.activated', 'subscription.charged',
-          'subscription.pending', 'subscription.halted', 'subscription.cancelled',
-          'subscription.paused', 'subscription.resumed', 'subscription.updated',
-          'subscription.completed', 'payment.failed', 'payment.captured'
-        )),
-        constraint razorpay_webhook_processing_status_check check (
-          processing_status in ('received', 'processed', 'ignored', 'failed')
-        ),
-        constraint razorpay_webhook_processed_at_check check (
-          (processing_status in ('processed', 'ignored') and processed_at is not null)
-          or (processing_status not in ('processed', 'ignored') and processed_at is null)
-        ),
-        constraint razorpay_webhook_processing_note_check check (
-          processing_note is null or char_length(processing_note) <= 80
-        ),
-        constraint razorpay_webhook_payload_hash_check check (payload_sha256 ~ '^[0-9a-f]{64}$'),
-        constraint razorpay_webhook_event_id_check check (
-          char_length(provider_event_id) between 1 and 128 and provider_event_id ~ '^[[:print:]]+$'
-        )
-      );
     `);
 
-    const proposal = await Deno.readTextFile(
-      new URL("../../supabase/validation/site_studio_one_time_orders_proposal.sql", import.meta.url),
+    const migration = await Deno.readTextFile(
+      new URL("../../supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql", import.meta.url),
     );
-    await db.exec(proposal);
+    await db.exec(migration);
+
+    const checkoutContractMigration = await Deno.readTextFile(
+      new URL("../../supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", import.meta.url),
+    );
+    await db.exec(checkoutContractMigration);
 
     await db.query("insert into auth.users(id) values ($1::uuid)", [userId]);
     await db.query(
@@ -152,6 +121,21 @@ Deno.test("one-time Orders SQL executes and preserves order/payment/webhook idem
     await db.query(
       "update public.site_billing_accounts set billing_status = 'cancelled' where project_id = $1::uuid",
       [paidOnlyProjectId],
+    );
+    const cancelledPaidOnly = (await db.query(
+      "select billing_status, first_published_at, trial_ends_at from public.site_billing_accounts where project_id = $1::uuid",
+      [paidOnlyProjectId],
+    )).rows[0];
+    assert.equal(cancelledPaidOnly.billing_status, "cancelled");
+    assert.equal(cancelledPaidOnly.first_published_at, null);
+    assert.equal(cancelledPaidOnly.trial_ends_at, null);
+    await assert.rejects(
+      () => db.query(
+        "update public.site_billing_accounts set billing_status = 'trialing' where project_id = $1::uuid",
+        [paidOnlyProjectId],
+      ),
+      /site_billing_trial_window_check/,
+      "a trialing account must still carry its original trial timestamps",
     );
     await db.query("select set_config('request.jwt.claim.sub', $1, false)", [userId]);
 
@@ -195,11 +179,63 @@ Deno.test("one-time Orders SQL executes and preserves order/payment/webhook idem
     );
     assert.equal(secondClaim.rows[0].claimed, false);
 
+    // A definite provider rejection happens after the request is claimed.
+    // It must close the requesting row so a later customer retry can create a
+    // fresh local intent rather than getting stuck in provider_unknown forever.
+    const rejected = await createOrder("publish_1_month", requestB, trialProjectId);
+    const rejectedClaim = await db.query(
+      "select public.claim_site_publishing_provider_request($1::uuid) as claimed",
+      [rejected.order_id],
+    );
+    assert.equal(rejectedClaim.rows[0].claimed, true);
+    const failed = await db.query(
+      "select public.fail_site_publishing_order($1::uuid) as failed",
+      [rejected.order_id],
+    );
+    assert.equal(failed.rows[0].failed, true, "a claimed request rejected definitively by Razorpay must become failed");
+    const rejectedStatus = await db.query(
+      "select status from private.site_publishing_orders where id = $1::uuid",
+      [rejected.order_id],
+    );
+    assert.equal(rejectedStatus.rows[0].status, "failed");
+    const ambiguous = await createOrder("publish_1_month", "66666666-6666-4666-8666-666666666666", paidOnlyProjectId);
+    const ambiguousClaim = await db.query(
+      "select public.claim_site_publishing_provider_request($1::uuid) as claimed",
+      [ambiguous.order_id],
+    );
+    assert.equal(ambiguousClaim.rows[0].claimed, true);
+    const markedUnknown = await db.query(
+      "select public.mark_site_publishing_order_provider_unknown($1::uuid) as marked",
+      [ambiguous.order_id],
+    );
+    assert.equal(markedUnknown.rows[0].marked, true);
+    const mustNotFailUnknown = await db.query(
+      "select public.fail_site_publishing_order($1::uuid) as failed",
+      [ambiguous.order_id],
+    );
+    assert.equal(mustNotFailUnknown.rows[0].failed, false, "ambiguous provider outcomes must never be failed or retried blindly");
+
+    const cleanRetry = await createOrder("publish_1_month", requestC, trialProjectId);
+    assert.notEqual(cleanRetry.order_id, rejected.order_id);
+    assert.equal(cleanRetry.order_status, "pending");
+
     const attached = await db.query(
       "select public.attach_site_publishing_provider_order($1::uuid, 'order_fixture_1') as attached",
       [first.order_id],
     );
     assert.equal(attached.rows[0].attached, true);
+
+    const cannotFailAttachedOrder = await db.query(
+      "select public.fail_site_publishing_order($1::uuid) as failed",
+      [first.order_id],
+    );
+    assert.equal(cannotFailAttachedOrder.rows[0].failed, false, "an attached payable provider order must never be failed by the pre-order rejection RPC");
+    const attachedStatus = await db.query(
+      "select status, provider_order_id from private.site_publishing_orders where id = $1::uuid",
+      [first.order_id],
+    );
+    assert.equal(attachedStatus.rows[0].status, "created");
+    assert.equal(attachedStatus.rows[0].provider_order_id, "order_fixture_1");
 
     const paid = await db.query(
       "select * from public.complete_site_publishing_order('order_fixture_1', 'pay_fixture_1', 70000, 'INR')",
@@ -244,84 +280,10 @@ Deno.test("one-time Orders SQL executes and preserves order/payment/webhook idem
       [second.order_id],
     );
 
-    const eventArgs = [
-      "evt_fixture_paid_1",
-      "order_fixture_2",
-      "pay_fixture_2",
-      30000,
-      "INR",
-      new Date().toISOString(),
-      "a".repeat(64),
-    ];
-    const webhook = await db.query(
-      "select * from public.complete_site_publishing_order_from_webhook($1, $2, $3, $4, $5, $6::timestamptz, $7)",
-      eventArgs,
+    const secondPaid = await db.query(
+      "select * from public.complete_site_publishing_order('order_fixture_2', 'pay_fixture_2', 30000, 'INR')",
     );
-    assert.equal(webhook.rows[0].applied, true);
-    assert.equal(webhook.rows[0].duplicate_event, false);
-
-    const webhookDuplicate = await db.query(
-      "select * from public.complete_site_publishing_order_from_webhook($1, $2, $3, $4, $5, $6::timestamptz, $7)",
-      eventArgs,
-    );
-    assert.equal(webhookDuplicate.rows[0].applied, false);
-    assert.equal(webhookDuplicate.rows[0].duplicate_event, true);
-
-    // A provider may redeliver the same captured payment under a different
-    // event ID. The event is new, but payment finalization must stay idempotent.
-    const paymentRedelivery = await db.query(
-      "select * from public.complete_site_publishing_order_from_webhook($1, $2, $3, $4, $5, $6::timestamptz, $7)",
-      ["evt_fixture_paid_1_redelivery", ...eventArgs.slice(1)],
-    );
-    assert.equal(paymentRedelivery.rows[0].applied, false);
-    assert.equal(paymentRedelivery.rows[0].duplicate_event, false);
-
-    // A historical paid order may be redelivered after a newer purchase has
-    // replaced the billing row's current provider references. It must remain
-    // a no-op when the current billing evidence matches the latest paid order.
-    const historicalRedeliveryArgs = [
-      "evt_fixture_paid_1_historical",
-      "order_fixture_1",
-      "pay_fixture_1",
-      70000,
-      "INR",
-      new Date().toISOString(),
-      "c".repeat(64),
-    ];
-    const historicalRedelivery = await db.query(
-      "select * from public.complete_site_publishing_order_from_webhook($1, $2, $3, $4, $5, $6::timestamptz, $7)",
-      historicalRedeliveryArgs,
-    );
-    assert.equal(historicalRedelivery.rows[0].applied, false);
-    assert.equal(historicalRedelivery.rows[0].duplicate_event, false);
-
-    const currentEvidence = await db.query(
-      "select last_payment_at from public.site_billing_accounts where project_id = $1::uuid",
-      [projectId],
-    );
-    await db.query(
-      "update public.site_billing_accounts set last_payment_at = null where project_id = $1::uuid",
-      [projectId],
-    );
-    await assert.rejects(
-      () => db.query(
-        "select * from public.complete_site_publishing_order_from_webhook($1, $2, $3, $4, $5, $6::timestamptz, $7)",
-        ["evt_fixture_paid_1_inconsistent", ...historicalRedeliveryArgs.slice(1)],
-      ),
-      /publishing_order_entitlement_reconciliation_required/,
-    );
-    await db.query(
-      "update public.site_billing_accounts set last_payment_at = $2::timestamptz where project_id = $1::uuid",
-      [projectId, currentEvidence.rows[0].last_payment_at],
-    );
-
-    await assert.rejects(
-      () => db.query(
-        "select * from public.complete_site_publishing_order_from_webhook($1, $2, $3, $4, $5, $6::timestamptz, $7)",
-        [...eventArgs.slice(0, 6), "b".repeat(64)],
-      ),
-      /razorpay_webhook_event_id_collision/,
-    );
+    assert.equal(secondPaid.rows[0].applied, true);
 
     const account = await db.query(
       "select amount_minor, billing_plan_id, razorpay_order_id, razorpay_payment_id, billing_period_end from public.site_billing_accounts where project_id = $1::uuid",
@@ -336,13 +298,6 @@ Deno.test("one-time Orders SQL executes and preserves order/payment/webhook idem
     const thirtyDays = 30 * 24 * 60 * 60 * 1000;
     assert.ok(extendedEnd >= initialEnd + thirtyDays - 5_000);
     assert.ok(extendedEnd <= initialEnd + thirtyDays + 5_000);
-
-
-    const ledger = await db.query(
-      "select processing_status, processed_at is not null as processed from private.razorpay_webhook_events where provider_event_id = 'evt_fixture_paid_1'",
-    );
-    assert.equal(ledger.rows[0].processing_status, "processed");
-    assert.equal(ledger.rows[0].processed, true);
 
     const third = await createOrder("publish_6_months", requestC);
     assert.equal(third.amount_minor, 120000);

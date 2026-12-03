@@ -41,7 +41,7 @@ export default function SiteStudioApp() {
   const [passwordRecovery, setPasswordRecovery] = useState(() => isPasswordRecoveryCallback(window.location));
   const [callbackNotice, setCallbackNotice] = useState(() => getOAuthCallbackError(window.location.search));
   const authResolutionRef = React.useRef(0);
-  const deploymentEnvironment = typeof __VERCEL_ENV__ === "string" ? __VERCEL_ENV__ : "development";
+  const deploymentEnvironment = String(import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT || (typeof __VERCEL_ENV__ === "string" ? __VERCEL_ENV__ : "development")).toLowerCase();
   // Production schema is intentionally gated until the reviewed Site Studio migrations
   // are validated and explicitly applied to Production Supabase.
   const deploymentAccess = getSiteStudioDeploymentAccess({
