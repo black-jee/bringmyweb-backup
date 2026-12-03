@@ -150,6 +150,7 @@ Production package acceptance must include a catalog check proving the legacy su
 A read-only catalog inspection was performed against the designated Production project `gttcbcmwibafbvkebhhh`. It confirmed the following live state at inspection time:
 
 - `public.publish_site_version(uuid,bigint)` remains the pre-gate SECURITY DEFINER implementation. It checks the active account, draft/project ownership, revision, and active package release, then writes `site_versions`, `site_publications`, and project status. It does not call a strict paid-publication predicate.
+- The live function initializes `v_published_at := pg_catalog.now()` before acquiring its row locks, then locks the draft row followed by the project row; it does not take the shared `site-test-payment:<project>` advisory mutex. The proposed replacement captures `clock_timestamp()` only after the owner lock, project mutex, and owned row locks, and uses the shared project lock sequence.
 - The function is executable by `authenticated`; it is not executable by `anon` or `service_role` in the inspected ACL view.
 - `private.site_project_has_paid_publishing_entitlement(uuid,uuid,timestamptz)`, `public.create_site_publishing_order(uuid,text)`, and `public.complete_site_publishing_order(text,text,integer,text)` are absent from Production.
 - `private.site_asset_release_settings` reports `public_enforcement_enabled=false`, `preview_publishing_enabled=false`, and `private_asset_delivery_enabled=false`.
