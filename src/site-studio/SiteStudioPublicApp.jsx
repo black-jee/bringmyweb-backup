@@ -7,7 +7,7 @@ import { SUPABASE_URL } from "../services/supabase/config.js";
 import { getSiteStudioDeploymentAccess } from "./deployment-environment.js";
 import SitePublicReviews from "./SitePublicReviews.jsx";
 
-const deploymentEnvironment = typeof __VERCEL_ENV__ === "string" ? __VERCEL_ENV__ : "development";
+const deploymentEnvironment = String(import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT || (typeof __VERCEL_ENV__ === "string" ? __VERCEL_ENV__ : "development")).toLowerCase();
 const deploymentAccess = getSiteStudioDeploymentAccess({
   deploymentEnvironment,
   supabaseUrl: SUPABASE_URL,
