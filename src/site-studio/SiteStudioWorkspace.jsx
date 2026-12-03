@@ -623,6 +623,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           supabase.from("site_form_submissions")
             .select("id", { count: "exact", head: true })
             .eq("project_id", site.id)
+            .eq("owner_user_id", user.id)
             .abortSignal(controller.signal)
         ]);
         const failed = legacyError || structuredError;
@@ -740,7 +741,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
               "Restoring your enquiries"
             ),
             withWorkspaceRequestTimeout(
-              supabase.from("site_form_submissions").select("id,form_id,form_version,form_title_snapshot,answers_snapshot,summary_snapshot,status,submitted_at,expires_at,retention_anchor_pending").eq("project_id", site.id).order("submitted_at", { ascending: false }),
+              supabase.from("site_form_submissions").select("id,form_id,form_version,form_title_snapshot,answers_snapshot,summary_snapshot,status,submitted_at,expires_at,retention_anchor_pending").eq("project_id", site.id).eq("owner_user_id", user.id).order("submitted_at", { ascending: false }),
               "Restoring your form responses"
             )
           ]);
@@ -950,6 +951,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         supabase.from("site_form_submissions")
           .select("id,form_id,form_version,form_title_snapshot,answers_snapshot,summary_snapshot,status,submitted_at,expires_at,retention_anchor_pending")
           .eq("project_id", site.id)
+          .eq("owner_user_id", user.id)
           .order("submitted_at", { ascending: false })
       ]);
       if (queryError) throw queryError;
@@ -973,6 +975,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         .update({ status })
         .eq("id", submission.id)
         .eq("project_id", inboxSite.id)
+        .eq("owner_user_id", user.id)
         .select("id,status")
         .maybeSingle();
       if (updateError) throw updateError;
