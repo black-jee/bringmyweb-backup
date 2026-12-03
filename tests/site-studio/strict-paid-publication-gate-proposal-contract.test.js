@@ -264,13 +264,13 @@ test("account deletion preparation serializes with checkout and payment using th
 
 test("account deletion retains Site Studio payment history but does not gate open provider orders", () => {
   const deletion = routine(accountDeletionMigration, "create or replace function public.prepare_account_deletion(");
-  assert.doesNotMatch(deletion, /private\\.site_publishing_orders|private\\.site_publishing_payment_evidence/);
-  assert.doesNotMatch(deletion, /status in \\('pending', 'requesting', 'provider_unknown', 'created'\\)/);
+  assert.doesNotMatch(deletion, /private\.site_publishing_orders|private\.site_publishing_payment_evidence/);
+  assert.doesNotMatch(deletion, /status in \('pending', 'requesting', 'provider_unknown', 'created'\)/);
 
   assert.match(orderHistoryRetentionMigration, /drop constraint if exists site_publishing_orders_owner_user_id_fkey/i);
   assert.match(orderHistoryRetentionMigration, /drop constraint if exists site_publishing_orders_project_id_fkey/i);
   assert.match(orderHistoryRetentionMigration, /intentionally not a foreign key so account deletion preserves payment evidence/i);
-  assert.match(paymentEvidenceMigration, /order_id uuid not null[\\s\\S]*references private\\.site_publishing_orders\\(id\\) on delete restrict/i);
+  assert.match(paymentEvidenceMigration, /order_id uuid not null[\s\S]*references private\.site_publishing_orders\(id\) on delete restrict/i);
 
   assert.match(validation, /open provider order can remain payable after the customer's Auth account is deleted/i);
   assert.match(validation, /No provider-order void, automatic refund, or operator refund workflow is implemented/i);
