@@ -57,9 +57,14 @@ alter table public.site_billing_accounts
     or (
       billing_status not in ('legacy_review', 'active')
       and (
-        -- Paid-only accounts may later be paused/cancelled without inventing
-        -- a trial history that never existed.
-        (first_published_at is null and trial_ends_at is null)
+        -- Paid-only accounts may later be paused/cancelled/completed without
+        -- inventing trial history; trialing and other lifecycle states still
+        -- require their original first-publication/trial-expiry timestamps.
+        (
+          billing_status in ('paused', 'cancelled', 'completed')
+          and first_published_at is null
+          and trial_ends_at is null
+        )
         or (
           first_published_at is not null
           and trial_ends_at = first_published_at + interval '24 hours'
