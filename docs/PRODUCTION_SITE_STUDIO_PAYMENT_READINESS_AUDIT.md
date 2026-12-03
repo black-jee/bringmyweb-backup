@@ -430,3 +430,8 @@ The Production catalog was checked read-only: the live constraint is named `site
 ## Production dependency catalog confirmation (read-only, 2026-12-03)
 
 A further read-only Production catalog check confirms `private.is_active_account_for_write()` exists with zero arguments, returns boolean, and is SECURITY DEFINER, matching the exact signature called by the one-time order and fulfillment proposals. The Production counts remain 0 `site_projects`, 0 `site_billing_accounts`, and 3 Auth users. No account/project/billing data was modified. This narrows the candidate SQL dependency uncertainty but does not replace full disposable replay or ACL/race testing.
+
+
+## Checkout retry response contract correction (2026-12-03)
+
+A frontend/server contract comparison found one remaining mismatch: `create-site-publishing-order` returns `payment_order_not_retryable`, while the Production customer workspace was checking for `publishing_order_not_retryable`. The generic fallback remained fail-closed, but the intended customer explanation was unreachable. PR #9 now checks the exact server response and adds a source-contract assertion that prevents the names drifting again. No payment or order state was changed.
