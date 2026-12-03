@@ -4,7 +4,8 @@ import { SITE_STUDIO_TEMPLATE_REGISTRY } from "./packages/registry.js";
 import { getTemplatePreviewPalettes, applyTemplatePreviewPalette } from "./packages/template-preview-themes.js";
 import { TemplateShowcaseCarousel } from "./packages/TemplateShowcaseCarousel.jsx";
 import { StudioTemplateCard } from "./refresh/StudioTemplateCard.jsx";
-import "./site-studio-app.css";\nimport "./public-template-gallery.css";
+import "./site-studio-app.css";
+import "./public-template-gallery.css";
 import "./site-studio-design-system.css";
 import "./site-studio-lavender-refresh.css";
 import "./refresh/studio-refresh-theme.css";
@@ -75,7 +76,7 @@ export default function SiteStudioPublicTemplateGallery() {
       </div>
       <div className="studio-public-gallery-search"><Search size={18}/><input type="search" aria-label="Search templates" placeholder="Search by style, business or category…" value={query} onChange={(event) => setQuery(event.target.value)}/></div>
       <div className="studio-template-gallery-filters" role="group" aria-label="Filter templates by category">
-        {categories.map((value) => <button key={value} type="button" className={category === value ? "is-active" : ""} aria-pressed={category === value} onClick={() => setCategory(value)}>{value === "all" ? "All categories" : value.replace(/\\b\\w/g, (letter) => letter.toUpperCase())}</button>)}
+        {categories.map((value) => <button key={value} type="button" className={category === value ? "is-active" : ""} aria-pressed={category === value} onClick={() => setCategory(value)}>{value === "all" ? "All categories" : value.replace(/\b\w/g, (letter) => letter.toUpperCase())}</button>)}
       </div>
       <div className="studio-template-gallery-filters studio-template-gallery-tier-filters" role="group" aria-label="Filter templates by plan">
         {tiers.map((value) => <button key={value} type="button" className={tier === value ? "is-active" : ""} aria-pressed={tier === value} onClick={() => setTier(value)}>{value === "all" ? "All plans" : value.charAt(0).toUpperCase() + value.slice(1)}</button>)}
