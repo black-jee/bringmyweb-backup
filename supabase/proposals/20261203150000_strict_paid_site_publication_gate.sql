@@ -96,6 +96,10 @@ begin
     raise exception using errcode = '42501', message = 'site operation not authorized';
   end if;
 
+  -- Record publication time only after the write locks have been acquired;
+  -- now() would be transaction-start time and could predate a long lock wait.
+  v_published_at := pg_catalog.clock_timestamp();
+
   -- Paid authorization is checked after the shared owner write lock and the
   -- owned project lock. The predicate reads clock_timestamp() at this point,
   -- so time spent waiting for either lock cannot extend an expired entitlement.
