@@ -2,32 +2,38 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const app = readFileSync(new URL("../../src/site-studio/SiteStudioApp.jsx", import.meta.url), "utf8");
 const auth = readFileSync(new URL("../../src/site-studio/auth/SiteStudioAuthExperience.jsx", import.meta.url), "utf8");
 const edge = readFileSync(new URL("../../supabase/functions/production-owner-bootstrap/index.ts", import.meta.url), "utf8");
 const migration = readFileSync(new URL("../../supabase/migrations/20261203120000_production_owner_bootstrap_aal2.sql", import.meta.url), "utf8");
 
-test("primary owner login requires TOTP enrollment or challenge and AAL2", () => {
-  assert.match(auth, /bhavishya.*@gmail\.com/);
-  assert.match(auth, /supabase\.auth\.mfa\.enroll/);
-  assert.match(auth, /supabase\.auth\.mfa\.challenge/);
-  assert.match(auth, /supabase\.auth\.mfa\.verify/);
-  assert.match(auth, /assurance\?\.currentLevel !== "aal2"/);
+test("Production primary owner sessions require AAL2 after every auth source", () => {
+  assert.match(app, /deploymentEnvironment === "production"/);
+  assert.match(app, /bhavishyanamdeo23@gmail\\.com/);
+  assert.match(app, /supabase\\.auth\\.mfa\\.getAuthenticatorAssuranceLevel/);
+  assert.match(app, /authStatus === "owner-mfa"/);
+  assert.match(auth, /supabase\\.auth\\.mfa\\.enroll/);
+  assert.match(auth, /supabase\\.auth\\.mfa\\.challenge/);
+  assert.match(auth, /supabase\\.auth\\.mfa\\.verify/);
 });
 
-test("first-owner privilege claim is invoked only after AAL2 verification", () => {
+test("first-owner claim occurs only after AAL2 is verified", () => {
+  const resolver = app.indexOf("const resolveAccess");
+  const aal2Gate = app.indexOf('assurance?.currentLevel !== "aal2"', resolver);
+  const claim = app.indexOf('supabase.functions.invoke("production-owner-bootstrap"', resolver);
+  assert.ok(resolver >= 0 && aal2Gate > resolver && claim > aal2Gate);
   const verify = auth.indexOf("const verifyOwnerMfa");
-  const aal2 = auth.indexOf('assurance?.currentLevel !== "aal2"', verify);
-  const claim = auth.indexOf('supabase.functions.invoke("production-owner-bootstrap"', verify);
-  assert.ok(verify >= 0 && aal2 > verify && claim > aal2);
+  const clientAal2 = auth.indexOf('assurance?.currentLevel !== "aal2"', verify);
+  assert.ok(verify >= 0 && clientAal2 > verify);
 });
 
 test("server and SQL independently fail closed for owner bootstrap", () => {
-  assert.match(edge, /admin\.auth\.getUser\(match\[1\]\)/);
-  assert.match(edge, /claims\.aal !== "aal2"/);
-  assert.match(edge, /user\.email_confirmed_at/);
-  assert.match(edge, /admin\.rpc\("claim_initial_platform_owner"/);
+  assert.match(edge, /admin\\.auth\\.getClaims\\(match\\[1\\]\\)/);
+  assert.match(edge, /claims\\.aal !== "aal2"/);
+  assert.match(edge, /user\\.email_confirmed_at/);
+  assert.match(edge, /admin\\.rpc\\("claim_initial_platform_owner"/);
   assert.match(migration, /pg_advisory_xact_lock/);
   assert.match(migration, /initial_owner_already_claimed/);
-  assert.match(migration, /grant execute on function public\.claim_initial_platform_owner\(uuid\) to service_role/);
+  assert.match(migration, /grant execute on function public\\.claim_initial_platform_owner\\(uuid\\) to service_role/);
   assert.doesNotMatch(migration, /to authenticated/);
 });
