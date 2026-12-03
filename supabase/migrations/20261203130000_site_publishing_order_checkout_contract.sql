@@ -92,6 +92,7 @@ declare
   v_order private.site_publishing_orders%rowtype;
   v_billing public.site_billing_accounts%rowtype;
   v_has_billing_row boolean := false;
+  v_has_existing_order boolean := false;
   v_billing_shape_valid boolean := false;
   v_checked_at timestamptz;
 begin
@@ -150,9 +151,11 @@ begin
      for update;
   end if;
 
+  v_has_existing_order := found;
+
   -- A completed idempotent request must remain recoverable even though its
   -- own successful payment has made the billing row active.
-  if found and v_order.status = 'paid' then
+  if v_has_existing_order and v_order.status = 'paid' then
     if v_order.plan_id is distinct from p_plan_id then
       raise exception 'publishing_order_plan_change_blocked' using errcode = '55000';
     end if;
@@ -219,7 +222,7 @@ begin
     end if;
   end if;
 
-  if found then
+  if v_has_existing_order then
     if v_order.plan_id is distinct from p_plan_id then
       raise exception 'publishing_order_plan_change_blocked' using errcode = '55000';
     end if;
