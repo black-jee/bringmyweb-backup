@@ -10,7 +10,8 @@
  *   --project-ref gttcbcmwibafbvkebhhh
  *   --confirm-project-ref gttcbcmwibafbvkebhhh
  *   --confirm-production-install
- *   PRODUCTION_BACKUP_REFERENCE=<provider restore-point/backup reference>
+ *   either PRODUCTION_BACKUP_REFERENCE=<provider restore-point/backup reference>
+ *   or BOTH --accept-no-backup-risk and PRODUCTION_NO_BACKUP_RISK_ACCEPTED=YES
  *   PRODUCTION_EMPTY_CATALOG_CONFIRMED=YES
  *   PRODUCTION_SQL_PACKAGE_APPROVAL=YES
  *
@@ -60,8 +61,17 @@ if (production) {
   if (db.hostname !== `db.${TARGET_PROJECT_REF}.supabase.co`) {
     throw new Error("DATABASE_URL host does not match the dedicated Production project.");
   }
-  if (!process.env.PRODUCTION_BACKUP_REFERENCE?.trim()) {
-    throw new Error("A provider-supported backup/restore-point reference is required.");
+  const backupReference = process.env.PRODUCTION_BACKUP_REFERENCE?.trim();
+  const noBackupFlag = process.argv.includes("--accept-no-backup-risk");
+  const noBackupEnv = process.env.PRODUCTION_NO_BACKUP_RISK_ACCEPTED === "YES";
+  if (backupReference && (noBackupFlag || noBackupEnv)) {
+    throw new Error("Choose either a backup reference or the explicit no-backup risk path, not both.");
+  }
+  if (!backupReference && !(noBackupFlag && noBackupEnv)) {
+    throw new Error("Without a backup, both --accept-no-backup-risk and PRODUCTION_NO_BACKUP_RISK_ACCEPTED=YES are required.");
+  }
+  if (!backupReference) {
+    console.warn("WARNING: OWNER-ACCEPTED NO-BACKUP INSTALL. No provider-supported restore point is recorded; recovery may be impossible after a failed or incorrect Production change.");
   }
   if (process.env.PRODUCTION_EMPTY_CATALOG_CONFIRMED !== "YES") {
     throw new Error("Fresh read-only empty-catalog confirmation is required.");
