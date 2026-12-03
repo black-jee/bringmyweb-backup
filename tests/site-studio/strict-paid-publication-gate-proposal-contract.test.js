@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
-const [proposal, validation, checkout] = await Promise.all([
+const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration] = await Promise.all([
   readFile(new URL("supabase/proposals/20261203150000_strict_paid_site_publication_gate.sql", root), "utf8"),
   readFile(new URL("docs/production/STRICT_PAID_PUBLICATION_GATE_VALIDATION.md", root), "utf8"),
   readFile(new URL("supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", root), "utf8"),
+  readFile(new URL("supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql", root), "utf8"),
+  readFile(new URL("supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql", root), "utf8"),
 ]);
 
 function routine(source, signature, nextSignature) {
@@ -119,3 +121,27 @@ test("checkout migration reuses retry-safety unique indexes instead of duplicati
   assert.doesNotMatch(checkout, /create unique index if not exists site_publishing_orders_(client_request|one_open)/i);
 });
 
+
+test("publication evidence predicate matches the installed payment-ledger schema and fulfillment lifecycle", () => {
+  const orderTable = orderMigration.slice(
+    orderMigration.indexOf("create table private.site_publishing_orders"),
+    orderMigration.indexOf(");", orderMigration.indexOf("create table private.site_publishing_orders")) + 2,
+  );
+  for (const column of ["id uuid", "project_id uuid", "owner_user_id uuid", "plan_id text", "amount_minor integer", "currency text", "provider_order_id text", "provider_payment_id text", "status text", "paid_at timestamptz"]) {
+    assert.ok(orderTable.includes(column), `paid-order schema missing ${column}`);
+  }
+
+  const evidenceTable = paymentEvidenceMigration.slice(
+    paymentEvidenceMigration.indexOf("create table private.site_publishing_payment_evidence"),
+    paymentEvidenceMigration.indexOf(");", paymentEvidenceMigration.indexOf("create table private.site_publishing_payment_evidence")) + 2,
+  );
+  for (const column of ["order_id uuid", "provider_order_id text", "provider_payment_id text", "amount_minor integer", "currency text", "processing_status text", "processed_at timestamptz"]) {
+    assert.ok(evidenceTable.includes(column), `payment-evidence schema missing ${column}`);
+  }
+
+  const fulfill = routine(paymentEvidenceMigration, "create or replace function public.fulfill_site_publishing_payment_evidence(");
+  const finalizer = fulfill.indexOf("public.complete_site_publishing_order(");
+  const markProcessed = fulfill.indexOf("set processing_status = 'processed'");
+  assert.ok(finalizer >= 0 && markProcessed > finalizer, "evidence must be marked processed only after entitlement finalization succeeds");
+  assert.match(fulfill, /processed_at = coalesce\(processed_at, statement_timestamp\(\)\)/);
+});
