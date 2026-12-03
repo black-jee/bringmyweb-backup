@@ -359,3 +359,24 @@ The one-time order proposal was also corrected to drop both the historical plan-
 A second important correction removes the five new-checkout business/legal release flags from the owner-authenticated recovery endpoint. Recovery is restricted to an already-created order and an owner-scoped lookup, and remains Test Mode only. It never creates a new order. This prevents turning off new checkout from stranding a payment that Razorpay already captured. The create-order and payment-verification endpoints retain their release gates.
 
 These are source changes in draft PR #9 only. They have not been deployed, and source-contract tests have been added but not executed in this environment. No Production SQL, Edge Function deployment, secrets, checkout release flags, or public entitlement switches were changed.
+
+
+## Narrow Production package boundary and migration order (2026-12-03)
+
+The current candidate chain is deliberately narrow and must be treated as a proposal, not an approved install:
+1. `20261127050231_site_studio_one_time_publishing_orders.sql` — creates the private order ledger and server-derived plan/order RPCs; now removes the legacy subscription webhook-ledger dependency and handles the actual Production plan constraint name.
+2. `20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql` — creates the dedicated private evidence ledger and separates evidence ingestion from entitlement fulfillment.
+3. `20261203130000_site_publishing_order_checkout_contract.sql` — adds the customer idempotency/request states and one-open-order-per-project contract.
+4. `20261203140000_site_publishing_customer_order_recovery.sql` — adds the authenticated owner-scoped recovery context RPC.
+
+Required before approval: compare every referenced table, column, constraint, function, role grant and account-deletion lock against a fresh Production snapshot; then replay this exact ordered chain on a disposable PostgreSQL 17 database seeded from the exact Production schema (with synthetic data only) and run adversarial ACL, owner isolation, duplicate payment, changed webhook bytes, amount/currency mismatch, retry, concurrent order and deletion-race tests. The replay is not available in the current tool environment, so the chain is not yet certified.
+
+Explicit exclusions from this narrow package:
+- `20261130093043_site_studio_payment_creation_schema_barrier.sql`: currently couples to Test Mode objects and cannot be applied as-is to the Production-only order/evidence schema.
+- `20261130094250_payment_evidence_retry_compatibility.sql`: combines Test Mode and Production function replacements and its verification block requires Test Mode functions. The current Production checkout/recovery code hashes a canonical immutable capture identity, so this combined migration is not a safe prerequisite; if a future compatibility case is proven, split and test a Production-only replacement.
+- `20261130040000_serialize_site_trial_claim_with_account_deletion.sql` and `20261130050000_preserve_site_payment_history_on_account_deletion.sql`: assume trial-claim, billing-agreement, Test Mode order, fixture and finance objects absent from the Production baseline. Do not create placeholder tables to satisfy them.
+- `20261128190550_site_studio_account_trial_claim.sql` and `20261128190727_site_studio_selected_site_trial_publication_integration.sql`: Testing001 trial integration proposals, not prerequisites for paid one-time checkout.
+- `20261130100000_restore_publish_active_account_write_guard.sql`: only include if a fresh Production function-definition comparison proves the baseline publish RPC lacks the active-account/deletion guard; do not replace a working Production function speculatively.
+- Public registration/organizer payment evidence lifecycle migrations remain unrelated and excluded.
+
+This boundary prevents a narrow Site Studio publishing release from importing Test Mode fixtures, the legacy subscription state machine, trial behavior, finance objects, or unrelated payment products.
