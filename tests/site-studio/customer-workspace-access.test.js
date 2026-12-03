@@ -10,8 +10,16 @@ test("customer sign-in does not depend on a platform profiles row", () => {
   assert.match(app, /database RLS/);
 });
 
-test("Production schema-pending mode permits authentication but not workspace access", () => {
+test("Production customer workspace readiness is separate from public publishing readiness", () => {
+  assert.match(app, /VITE_SITE_STUDIO_PRODUCTION_WORKSPACE_READY/);
+  assert.match(app, /canOpenCustomerWorkspace/);
+  assert.match(app, /canOpenSiteStudio/);
+  assert.match(app, /isPublicRoute && !canOpenSiteStudio/);
+  assert.match(app, /!isPublicRoute && !canOpenCustomerWorkspace/);
+});
+
+test("customers can authenticate while the workspace release gate is pending", () => {
   assert.match(app, /canUseAuthWhileSchemaPending/);
-  assert.match(app, /productionPending/);
-  assert.match(app, /if \(!canOpenSiteStudio\)/);
+  assert.match(app, /production-workspace-only/);
+  assert.match(app, /setAuthStatus\("allowed"\)/);
 });
