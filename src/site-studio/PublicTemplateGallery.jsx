@@ -50,7 +50,7 @@ export default function PublicTemplateGallery() {
         <div className="public-gallery-list-heading"><div><span>THE COLLECTION</span><h2>Find your starting point</h2></div><span className="public-gallery-count"><Layers3 size={15}/> {templates.length} available {templates.length === 1 ? "template" : "templates"}</span></div>
         {templates.length ? <div className="public-template-grid">{templates.map((template) => <TemplateCard key={template.manifest.packageId} template={template}/>)}</div> : <p className="public-gallery-empty">New templates are being prepared. Please check back soon.</p>}
       </section>
-      <section className="public-gallery-bottom"><div><span>READY WHEN YOU ARE</span><h2>Your website can start here.</h2><p>Create a free account when you’re ready. Your selected template will be carried into signup.</p></div><a href="/signup">Get started <ArrowRight size={16}/></a></section>
+      <section className="public-gallery-bottom"><div><span>READY WHEN YOU ARE</span><h2>Your website can start here.</h2><p>Create a free account when you’re ready, then make the design your own.</p></div><a href="/signup">Get started <ArrowRight size={16}/></a></section>
       <footer className="public-gallery-footer"><a href="/">bringmyweb</a><span>Make something worth sharing.</span><a href="/login">Log in</a></footer>
     </main>
   );
