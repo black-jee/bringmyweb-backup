@@ -540,6 +540,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [trialEntitlement, setTrialEntitlement] = useState({ status: "checking", type: null, expiresAt: null, error: false });
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [productionPublicationPending, setProductionPublicationPending] = useState(null);
+  const [productionBillingChecked, setProductionBillingChecked] = useState(false);
   const [trialActivationBusy, setTrialActivationBusy] = useState(false);
   const [testPaymentTransactions, setTestPaymentTransactions] = useState([]);
   const [testPaymentLoading, setTestPaymentLoading] = useState(true);
@@ -672,12 +673,14 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   }, [user.id]);
 
   const loadBillingStatuses = useCallback(async () => {
+    if (IS_PRODUCTION_DEPLOYMENT) setProductionBillingChecked(false);
     setBillingLoading(true);
     setBillingError("");
     try {
       const { data, error: requestError } = await supabase.rpc("get_my_site_billing_statuses");
       if (requestError) throw requestError;
       setBillingAccounts(Array.isArray(data) ? data : []);
+      if (IS_PRODUCTION_DEPLOYMENT) setProductionBillingChecked(true);
     } catch (reason) {
       setBillingError(reason?.message || "Billing information is temporarily unavailable.");
     } finally {
@@ -690,6 +693,18 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   }, [screen, loadBillingStatuses]);
 
   const billingByProject = useMemo(() => new Map(billingAccounts.map((account) => [account.project_id, account])), [billingAccounts]);
+
+  useEffect(() => {
+    if (!IS_PRODUCTION_DEPLOYMENT || !activeDraft?.projectId || !activeDraft?.draftId) return;
+    try {
+      const raw = window.sessionStorage.getItem("bringmyweb:production-payment-pending:" + activeDraft.projectId);
+      if (!raw) return;
+      const pending = JSON.parse(raw);
+      if (pending?.projectId === activeDraft.projectId && pending?.draftId === activeDraft.draftId && ["fulfillment", "publish"].includes(pending.phase)) {
+        setProductionPublicationPending(pending);
+      }
+    } catch { /* corrupted session recovery metadata is ignored safely */ }
+  }, [activeDraft?.projectId, activeDraft?.draftId]);
 
   const loadTestPaymentTransactions = useCallback(async () => {
     // The Test Mode ledger is not part of the Production baseline. Do not call
@@ -1215,6 +1230,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     const productionCheckout = IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED;
     const testCheckout = !IS_PRODUCTION_DEPLOYMENT && SITE_TEST_PAYMENT_LANE_ENABLED;
     if (!activeDraft?.projectId || checkoutBusy || testPaymentLoading || Boolean(testPaymentError) || (!productionCheckout && !testCheckout)) return;
+    const pendingForActiveSite = productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId;
+    if (productionCheckout && (!productionBillingChecked || billingLoading || pendingForActiveSite)) return;
     if (productionCheckout && billingByProject.get(activeDraft.projectId)?.billing_status === "active") {
       setProductionPublicationPending({ projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision });
       setNotice("This website already has paid publishing access. Continue publishing the saved draft; no new payment is needed.");
@@ -1324,7 +1341,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
 
             if (productionCheckout) {
               if (!verificationError && verification?.payment === "captured_publication_pending" && verification?.evidenceRecorded === true) {
-                setNotice("Payment capture is confirmed and safely recorded. Publishing is pending server-side. Do not pay again; contact support if this status does not clear.");
+                const pendingPayment = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, phase: "fulfillment" };
+                setProductionPublicationPending(pendingPayment);
+                try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(pendingPayment)); } catch { /* best-effort recovery marker */ }
+                setNotice("Payment capture is confirmed and safely recorded. Server fulfillment is pending. Do not pay again; wait for secure reconciliation.");
                 setScreen("publish-plans");
                 return;
               }
@@ -1339,12 +1359,15 @@ function SiteStudioWorkspace({ user, onSignOut }) {
               });
               const publication = Array.isArray(publicationRows) ? publicationRows[0] : publicationRows;
               if (publicationError || !publication?.project_id || publication.project_id !== activeDraft.projectId || typeof publication.slug !== "string") {
-                setProductionPublicationPending({ projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision });
+                const pendingPublication = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, phase: "publish" };
+                setProductionPublicationPending(pendingPublication);
+                try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(pendingPublication)); } catch { /* best-effort recovery marker */ }
                 setNotice("Payment was verified, but publishing is still pending. Your payment evidence is preserved. Do not pay again; use Retry publishing below.");
                 setScreen("publish-plans");
                 return;
               }
               setProductionPublicationPending(null);
+              try { window.sessionStorage.removeItem("bringmyweb:production-payment-pending:" + activeDraft.projectId); } catch { /* best-effort pending marker cleanup */ }
               try { window.sessionStorage.removeItem(requestStorageKey); } catch { /* best-effort request cleanup */ }
               await loadSites();
               setPublishedUrl(window.location.origin + "/site/" + publication.slug);
@@ -1440,6 +1463,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         throw publishError || new Error("The server has not confirmed publishing yet. Your payment evidence remains preserved; do not pay again.");
       }
       setProductionPublicationPending(null);
+      try { window.sessionStorage.removeItem("bringmyweb:production-payment-pending:" + activeDraft.projectId); } catch { /* best-effort pending marker cleanup */ }
       await loadSites();
       setPublishedUrl(window.location.origin + "/site/" + row.slug);
       setActiveDraft({ ...activeDraft, siteStatus: "published" });
@@ -1557,11 +1581,13 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           <p>{plan.durationDays} days of publishing access.</p>
           {plan.savingsRupees > 0 ? <span className="studio-billing-plan__saving">Save ₹{plan.savingsRupees} vs monthly</span> : <span className="studio-billing-plan__detail">Flexible short-term option</span>}
           <span className="studio-billing-plan__detail">No automatic renewal</span>
-          <button className="studio-secondary" type="button" onClick={() => void startPaidCheckout(plan)} disabled={checkoutBusy || testPaymentLoading || Boolean(testPaymentError) || Boolean(blockedPlanOrder) || (IS_PRODUCTION_DEPLOYMENT ? !SITE_PRODUCTION_PAYMENT_LANE_ENABLED || billingByProject.get(activeDraft.projectId)?.billing_status === "active" : !SITE_TEST_PAYMENT_LANE_ENABLED)}>{checkoutBusy ? "Preparing secure checkout…" : testPaymentLoading ? "Checking existing orders…" : blockedPlanOrder ? "Resolve existing order first" : testPaymentError ? "Order status unavailable — retry check" : IS_PRODUCTION_DEPLOYMENT ? SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Continue to secure checkout" : "Production checkout not released yet" : SITE_TEST_PAYMENT_LANE_ENABLED ? "Pay securely in Test Mode" : "Test Mode setup not enabled yet"}</button>
+          <button className="studio-secondary" type="button" onClick={() => void startPaidCheckout(plan)} disabled={checkoutBusy || testPaymentLoading || Boolean(testPaymentError) || Boolean(blockedPlanOrder) || (IS_PRODUCTION_DEPLOYMENT ? !SITE_PRODUCTION_PAYMENT_LANE_ENABLED || !productionBillingChecked || billingLoading || Boolean(productionPublicationPending?.projectId === activeDraft.projectId) || billingByProject.get(activeDraft.projectId)?.billing_status === "active" : !SITE_TEST_PAYMENT_LANE_ENABLED)}>{checkoutBusy ? "Preparing secure checkout…" : testPaymentLoading ? "Checking existing orders…" : blockedPlanOrder ? "Resolve existing order first" : testPaymentError ? "Order status unavailable — retry check" : IS_PRODUCTION_DEPLOYMENT ? SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Continue to secure checkout" : "Production checkout not released yet" : SITE_TEST_PAYMENT_LANE_ENABLED ? "Pay securely in Test Mode" : "Test Mode setup not enabled yet"}</button>
         </article>)}
       </div>
       {error && <div className="studio-alert" role="alert">{error}</div>}
-      {IS_PRODUCTION_DEPLOYMENT && activeDraft && (productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId || billingByProject.get(activeDraft.projectId)?.billing_status === "active") && <div className="studio-billing-notice" role="status"><strong>Paid publishing access · Continue publishing</strong><span>Your payment entitlement is active or your captured payment is recorded. Do not make another payment while publishing is being completed.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy || billingLoading}>{busy ? "Retrying publish…" : billingLoading ? "Checking paid access…" : "Retry publishing"}</button></div>}
+      {billingError && IS_PRODUCTION_DEPLOYMENT && <div className="studio-alert" role="alert">We could not verify existing Production billing access. Checkout is disabled until this check succeeds.</div>}
+      {IS_PRODUCTION_DEPLOYMENT && activeDraft && productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && productionPublicationPending.phase === "fulfillment" && <div className="studio-billing-notice" role="status"><strong>Payment captured · Server confirmation pending</strong><span>Your payment evidence is safely recorded. Do not make another payment. The secure server-side fulfillment step must finish before publishing can be retried.</span></div>}
+      {IS_PRODUCTION_DEPLOYMENT && activeDraft && ((productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && productionPublicationPending.phase === "publish") || billingByProject.get(activeDraft.projectId)?.billing_status === "active") && <div className="studio-billing-notice" role="status"><strong>Paid publishing access · Continue publishing</strong><span>Your payment entitlement is active. Do not make another payment while publishing is being completed.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy || billingLoading}>{busy ? "Retrying publish…" : billingLoading ? "Checking paid access…" : "Retry publishing"}</button></div>}
       {testPaymentError && <div className="studio-alert" role="alert">{testPaymentError}<button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()} disabled={testPaymentLoading}>{testPaymentLoading ? "Checking…" : "Retry order check"}</button></div>}
       {blockedPlanOrder && <div className="studio-billing-notice" role="status">
         <strong>Existing order: {blockedPlanOrder.plan?.label || blockedPlanOrder.plan_id || "Test Mode plan"}</strong>
