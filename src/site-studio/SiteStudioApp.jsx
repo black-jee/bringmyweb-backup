@@ -224,6 +224,14 @@ export default function SiteStudioApp() {
 
   if (isPublicHomeRoute) return <Suspense fallback={<SiteStudioLoading title="Loading Bring My Web" message="Preparing the website…"/>}><LazyPublicHome/></Suspense>;
   if (isPublicTemplateRoute) return <Suspense fallback={<SiteStudioLoading title="Loading templates" message="Preparing public template previews…"/>}><LazyPublicTemplateGallery/></Suspense>;
+  // When a visitor enters /studio directly, offer sign-in instead of showing
+  // the schema-pending notice before the auth session has been restored.
+  if (canUseAuthWhileSchemaPending && authStatus === "checking") {
+    return <SiteStudioLoading title="Checking your sign-in" message="Restoring your secure account session…"/>;
+  }
+  if (canUseAuthWhileSchemaPending && authStatus === "signed-out" && !isAuthRoute) {
+    return <SiteStudioAuthExperience mode="signin" notice={accessMessage || callbackNotice}/>;
+  }
   // Auth screens and recovery callbacks remain usable before workspace schema
   // installation. The pending gate below still prevents all workspace access.
   if (isAuthRoute && (authStatus === "signed-out" || authStatus === "checking" || authStatus === "blocked")) {
