@@ -315,7 +315,51 @@ declare
 begin
   if p_order_id is null
      or p_provider_order_id is null
-     or p_provider_order_id !~ '^order_[A-Za-z0-9_-]{1,120}
+     or p_provider_order_id !~ '^order_[A-Za-z0-9_-]{1,120}$' then
+    raise exception 'invalid_provider_order_reference' using errcode = '22023';
+  end if;
+
+  select o.owner_user_id, o.project_id
+    into v_owner_id, v_project_id
+    from private.site_publishing_orders o
+   where o.id = p_order_id;
+  if not found then
+    raise exception 'publishing_order_not_attachable' using errcode = '55000';
+  end if;
+
+  -- Match the owner -> project -> order lock protocol used by evidence,
+  -- recovery, checkout, fulfillment, publication and expiry.
+  perform pg_advisory_xact_lock(hashtextextended(v_owner_id::text, 0));
+  perform pg_advisory_xact_lock(
+    hashtextextended('site-test-payment:' || v_project_id::text, 0)
+  );
+
+  update private.site_publishing_orders o
+     set provider_order_id = p_provider_order_id,
+         provider_order_created_at = pg_catalog.clock_timestamp(),
+         status = 'created'
+   where o.id = p_order_id
+     and o.owner_user_id = v_owner_id
+     and o.project_id = v_project_id
+     and o.status in ('requesting', 'provider_unknown')
+     and o.provider_order_id is null;
+  get diagnostics v_rows = row_count;
+
+  if v_rows = 1 then return true; end if;
+
+  if exists (
+    select 1 from private.site_publishing_orders o
+     where o.id = p_order_id
+       and o.owner_user_id = v_owner_id
+       and o.project_id = v_project_id
+       and o.provider_order_id = p_provider_order_id
+       and o.status in ('created', 'paid')
+  ) then
+    return true;
+  end if;
+
+  raise exception 'publishing_order_not_attachable' using errcode = '55000';
+end;
 $function$;
 
 revoke all on function public.attach_site_publishing_provider_order(uuid, text)
