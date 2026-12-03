@@ -710,3 +710,16 @@ parse SQL, run PL/pgSQL, execute the existing Node/Deno test files, simulate
 PostgreSQL advisory-lock contention, deploy Edge Functions, or exercise the
 browser journey. They are not a substitute for the required disposable
 PostgreSQL 17 and real Supabase integration validation.
+
+#### Historical migration exclusions made explicit
+
+Added prominent non-behavioral headers to the repository copies of
+`20261126104738_site_studio_entitlement_lifecycle.sql`,
+`20261126105145_site_studio_entitlement_expiry_idempotency.sql`,
+`20261130094238_restore_publication_project_lock_protocol.sql`, and
+`20261127050232_site_publishing_order_history_retention.sql`. These are
+historical Testing001 or superseded implementations and must not be installed
+unchanged as part of the Production package. The safe replacements are the
+new serialized expiry/unpublish, order anonymization, and schedule proposals.
+The payment-evidence migration now also carries a proposal-only header. These
+headers do not alter live Production objects.
