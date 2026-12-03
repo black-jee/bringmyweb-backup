@@ -93,7 +93,21 @@ export default function SiteStudioApp() {
         return;
       }
       setAuthStatus("checking");
-      const profileController = new AbortController();
+      if (deploymentEnvironment === "production" && nextUser.email?.trim().toLowerCase() === "bhavishyanamdeo23@gmail.com") {
+        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError) {
+          setUser(nextUser);
+          setAccessMessage("Production owner authenticator status could not be verified. Please sign in again.");
+          setAuthStatus("blocked");
+          return;
+        }
+        if (assurance?.currentLevel !== "aal2") {
+          setUser(nextUser);
+          setOwnerMfaUser(nextUser);
+          setAuthStatus("owner-mfa");
+          return;
+        }
+        const profileController = new AbortController();
       const profileTimeout = window.setTimeout(() => profileController.abort(), 12000);
       let profile;
       let profileError;
@@ -124,21 +138,7 @@ export default function SiteStudioApp() {
         setAuthStatus("blocked");
         return;
       }
-      if (deploymentEnvironment === "production" && nextUser.email?.trim().toLowerCase() === "bhavishyanamdeo23@gmail.com") {
-        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-        if (assuranceError) {
-          setUser(nextUser);
-          setAccessMessage("Production owner authenticator status could not be verified. Please sign in again.");
-          setAuthStatus("blocked");
-          return;
-        }
-        if (assurance?.currentLevel !== "aal2") {
-          setUser(nextUser);
-          setOwnerMfaUser(nextUser);
-          setAuthStatus("owner-mfa");
-          return;
-        }
-        if (profile.platform_role === "member") {
+      if (profile.platform_role === "member") {
           const { error: bootstrapError } = await supabase.functions.invoke("production-owner-bootstrap", { body: {} });
           if (bootstrapError) {
             setUser(nextUser);
