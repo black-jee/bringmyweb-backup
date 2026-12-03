@@ -20,7 +20,7 @@ test("workspace enforces Vercel environment and matching Supabase project", () =
   assert.ok(app.includes('productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true"'));
   assert.ok(app.includes('deploymentAccess.status === "production-schema-pending"'));
   assert.ok(app.includes("Production Site Studio setup pending"));
-  assert.ok(app.includes("if (!canOpenSiteStudio || isPublicRoute) return;"));
+  assert.ok(app.includes("if (!canOpenSiteStudio || isPublicRoute || isAuthRoute || passwordRecovery) return;"));
   assert.ok(!app.includes('SUPABASE_URL.includes("vctyqqzedytovfsayqae")'));
 });
 
