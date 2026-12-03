@@ -270,11 +270,12 @@ test("account deletion preparation serializes with checkout and payment using th
 test("account deletion blocks unresolved Site Studio provider orders under the shared owner lock", () => {
   const deletion = routine(accountDeletionOrderGuardMigration, "create or replace function public.prepare_account_deletion(");
   const ownerLock = deletion.indexOf("pg_advisory_xact_lock(hashtextextended(p_user_id::text, 0))");
-  const existingJobCheck = deletion.indexOf("if found then");
   const openOrderCheck = deletion.indexOf("from private.site_publishing_orders as publishing_order");
+  const existingJobCheck = deletion.indexOf("if found then");
   const jobInsert = deletion.indexOf("insert into private.account_deletion_jobs");
-  assert.ok(ownerLock >= 0 && existingJobCheck > ownerLock && openOrderCheck > existingJobCheck);
-  assert.ok(jobInsert > openOrderCheck, "unresolved provider orders must block before deletion barrier and cleanup");
+  assert.ok(ownerLock >= 0 && openOrderCheck > ownerLock && existingJobCheck > openOrderCheck);
+  assert.ok(jobInsert > openOrderCheck, "unresolved provider orders must block before both retry return and new deletion barrier");
+  assert.match(deletion.slice(openOrderCheck, existingJobCheck), /site_publishing_payment_pending/);
   assert.match(deletion, /status in \('requesting', 'provider_unknown', 'created'\)/);
   assert.match(deletion, /site_publishing_payment_pending/);
   assert.match(checkout, /hashtextextended\(v_owner_id::text, 0\)/);
