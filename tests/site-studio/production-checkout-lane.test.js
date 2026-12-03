@@ -69,6 +69,9 @@ test("Customer Production recovery is authenticated and owner-scoped", () => {
   assert.match(supabaseConfig, /\[functions\.reconcile-my-site-publishing-order\]\s+verify_jwt = true/);
   assert.match(customerRecovery, /auth\.getUser\(bearer\)/);
   assert.match(customerRecovery, /get_my_site_publishing_order_reconciliation_context/);
+  assert.match(customerRecovery, /clientRequestId/);
+  assert.match(customerRecovery, /p_client_request_id: hasRequestReference \? clientRequestId : null/);
+  assert.match(customerRecovery, /p_project_id: hasRequestReference \? projectId : null/);
   assert.match(recoveryMigration, /o\.owner_user_id = auth\.uid\(\)/);
   assert.match(recoveryMigration, /grant execute[\s\S]*to authenticated/i);
   assert.match(recoveryMigration, /revoke all[\s\S]*from public, anon/i);
@@ -90,6 +93,8 @@ test("Production order recovery survives checkout dismissal and browser restarts
   assert.match(workspace, /window\.localStorage\.getItem\(requestStorageKey\)/);
   assert.match(workspace, /phase: "created"/);
   assert.match(workspace, /reconcile-my-site-publishing-order/);
+  assert.match(workspace, /payment_order_reconciliation_pending/);
+  assert.match(workspace, /clientRequestId, planId: plan.id, phase: "verification"/);
   assert.match(workspace, /This same order is still unpaid/);
 });
 
