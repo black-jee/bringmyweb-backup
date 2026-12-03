@@ -504,3 +504,18 @@ The candidate now contains source-level fixes for two previously identified fron
 A matching deployment-environment regression test was updated to cover Preview/Production separation, the Production schema gate and malformed/lookalike URLs. **No tests were run**, per the current instruction to defer validation.
 
 **Remaining work:** Render's `render.yaml` branch declaration is still stale. Do not sync or apply that manifest until the intended Render service/branch mapping is confirmed; changing a Blueprint can affect service configuration even when auto-deploy is off. Also verify the hosted Production and Preview environment variables (URL and publishable key) independently before enabling any deployment. No hosted environment settings were changed, no Production schema-ready flag was enabled, and no database or deployment was touched.
+
+## 20. Active gallery package IDs do not match the checked-in release registrations
+
+A source-only comparison of `src/site-studio/packages/registry.js`, the package manifests, and every Site Studio/template-release migration in this candidate found two packages marked `metadata.status: "active"` in the gallery registry:
+
+- DIMW Universal Business: `tpl_dimw_universal_business_v1`, version `1.0.0`, schema version `1`.
+- LeadFlow Digital Agency: `tpl_leadflow_digital_agency_v1`, version `1.0.0`, schema version `1`.
+
+The checked-in release-registration migrations register Solstice Roastery, Bhavishya Residences, Imported Website, and Vibe Card. The foundation migration initially inserts Serene Studio, which the current registry marks retired. No checked-in migration in this candidate registers either of the two active package IDs above.
+
+The workspace's `createSite` path calls `public.create_site_draft`; the database function checks `site_package_releases` for an exact active package/version/schema tuple and raises `site_package_unavailable` when it cannot find one. Therefore the two active gallery entries cannot be treated as provisionable based on this repository's migration history alone. This is a source-level finding, not proof of the live Production or Testing001 table contents.
+
+The workspace now converts that exact server error into a clear, non-destructive message instead of exposing the raw RPC error. This is a UX safeguard only; it does not activate a package or alter any database.
+
+**Release action required:** reconcile each package tuple against the target database's actual `site_package_releases` rows and migration ledger. If a release registration is missing, prepare the exact candidate SQL and disposable replay evidence for separate review and explicit approval. Do not execute a migration or flip a release flag as part of this source-only PR.
