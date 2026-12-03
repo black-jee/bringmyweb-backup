@@ -539,6 +539,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [billingError, setBillingError] = useState("");
   const [trialEntitlement, setTrialEntitlement] = useState({ status: "checking", type: null, expiresAt: null, error: false });
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [productionPublicationPending, setProductionPublicationPending] = useState(false);
   const [trialActivationBusy, setTrialActivationBusy] = useState(false);
   const [testPaymentTransactions, setTestPaymentTransactions] = useState([]);
   const [testPaymentLoading, setTestPaymentLoading] = useState(true);
@@ -1333,10 +1334,12 @@ function SiteStudioWorkspace({ user, onSignOut }) {
               });
               const publication = Array.isArray(publicationRows) ? publicationRows[0] : publicationRows;
               if (publicationError || !publication?.project_id || publication.project_id !== activeDraft.projectId || typeof publication.slug !== "string") {
-                setNotice("Payment was verified, but publishing is still pending. Your payment evidence is preserved. Do not pay again; retry publishing after the release check is resolved.");
+                setProductionPublicationPending(true);
+                setNotice("Payment was verified, but publishing is still pending. Your payment evidence is preserved. Do not pay again; use Retry publishing below.");
                 setScreen("publish-plans");
                 return;
               }
+              setProductionPublicationPending(false);
               try { window.sessionStorage.removeItem(requestStorageKey); } catch { /* best-effort request cleanup */ }
               await loadSites();
               setPublishedUrl(window.location.origin + "/site/" + publication.slug);
@@ -1412,6 +1415,32 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       // browser lost its response or failed to load the Checkout SDK. Refresh
       // owner-scoped history so the customer can resume/reconcile that order.
       if (!productionCheckout) void loadTestPaymentTransactions();
+    }
+  };
+
+  const retryProductionPublication = async () => {
+    if (!IS_PRODUCTION_DEPLOYMENT || !activeDraft?.projectId || !activeDraft?.draftId || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { data, error: publishError } = await supabase.rpc("publish_site_version", {
+        p_site_draft_id: activeDraft.draftId,
+        p_expected_revision: activeDraft.revision,
+      });
+      const row = Array.isArray(data) ? data[0] : data;
+      if (publishError || !row?.project_id || row.project_id !== activeDraft.projectId || typeof row.slug !== "string") {
+        throw publishError || new Error("The server has not confirmed publishing yet. Your payment evidence remains preserved; do not pay again.");
+      }
+      setProductionPublicationPending(false);
+      await loadSites();
+      setPublishedUrl(window.location.origin + "/site/" + row.slug);
+      setActiveDraft({ ...activeDraft, siteStatus: "published" });
+      setNotice("Your paid publishing access is confirmed. The website is now public.");
+      setScreen("sites");
+    } catch (reason) {
+      setError(reason?.message || "Publishing is still pending. Your payment remains recorded; do not pay again.");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -1524,6 +1553,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         </article>)}
       </div>
       {error && <div className="studio-alert" role="alert">{error}</div>}
+      {productionPublicationPending && <div className="studio-billing-notice" role="status"><strong>Payment verified · Publishing pending</strong><span>Your payment evidence is saved. Do not make another payment while publishing is being retried.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy}>{busy ? "Retrying publish…" : "Retry publishing"}</button></div>}
       {testPaymentError && <div className="studio-alert" role="alert">{testPaymentError}<button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()} disabled={testPaymentLoading}>{testPaymentLoading ? "Checking…" : "Retry order check"}</button></div>}
       {blockedPlanOrder && <div className="studio-billing-notice" role="status">
         <strong>Existing order: {blockedPlanOrder.plan?.label || blockedPlanOrder.plan_id || "Test Mode plan"}</strong>
