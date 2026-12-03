@@ -292,3 +292,12 @@ The owner-scoped recovery RPC and Edge Function also support recovery by the aut
 
 
 The new proposal files are ordered as `20261203130000_site_publishing_order_checkout_contract.sql` followed by `20261203140000_site_publishing_customer_order_recovery.sql`; the latter depends on the former's `provider_request_started_at` column. Static source review confirms the customer recovery endpoint accepts either an order UUID or the owner's project/idempotency key, while the SQL function filters both paths by `auth.uid()`. This is a source-level contract check only, not a PostgreSQL migration replay.
+
+
+## Customer recovery release-gate dependency (2026-12-03)
+
+A focused review of PR #9's new `reconcile-my-site-publishing-order` function found that customer recovery is guarded by all five checkout/business approval flags and `RAZORPAY_MODE=test`, just like new checkout. This is fail-closed and prevents an unapproved payment lane from being used. It also means a captured-but-not-yet-fulfilled order may not be recoverable through the customer endpoint if any approval flag is later disabled, even though the captured evidence already exists. The independent `order.paid` webhook can still record and fulfill a valid payment if deployed and configured, but webhook delivery/retry must not be assumed as the only recovery mechanism.
+
+Before deployment, validate an explicit post-capture recovery policy: preserve authenticated customer access to status/retry for already-created orders without allowing new checkout, or demonstrate that webhook retries plus a separately controlled operator recovery path are sufficient. Do not weaken payment verification, expose service-role credentials, or bypass business/legal approvals to solve this. This is a design/release test requirement, not a reason to enable the endpoint now.
+
+The customer recovery function also requires `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RAZORPAY_KEY_ID`, and `RAZORPAY_KEY_SECRET`; it is not deploy-ready until these server-side dependencies and its SQL RPCs are configured and independently verified. No secrets or functions were changed.
