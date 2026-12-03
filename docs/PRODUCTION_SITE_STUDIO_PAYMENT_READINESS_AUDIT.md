@@ -86,3 +86,32 @@ A fresh read-only query against project `gttcbcmwibafbvkebhhh` confirmed all of 
 The package scripts declare Deno type checks and PGlite SQL tests. However, the one-time-order PGlite test reads `supabase/validation/site_studio_one_time_orders_proposal.sql`, not the proposal-only migration `20261127050231_site_studio_one_time_publishing_orders.sql`. The payment-evidence PGlite test does execute `20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql`, but builds a focused stub schema rather than replaying the complete Production baseline plus every migration in order. These tests provide useful focused contract coverage; they do **not** establish that the exact complete Production SQL package replays cleanly from the current Production schema.
 
 Consequently, the exact ordered SQL package is still not approved for Production. A full disposable replay and legacy billing-row reconciliation remain release blockers.
+
+
+## Production billing-row and migration-prerequisite reconciliation (2026-12-03)
+
+A new read-only Production query returned:
+
+| Item | Current count/state |
+|---|---:|
+| `public.site_projects` | 0 rows |
+| `public.site_billing_accounts` | 0 rows |
+| Billing rows with legacy Razorpay subscriptions | 0 |
+| Billing rows already marked `legacy_review` | 0 |
+| Billing rows with Razorpay order/payment references | 0 |
+| `private.site_billing_agreements` | absent |
+| `private.site_account_trial_claims` | absent |
+| `private.site_test_payment_orders` | absent |
+| `public.platform_finance_entries` | absent |
+
+The zero-row billing result means there are no existing Production billing rows to classify today. It does **not** remove the need for a migration compatibility review: the proposed one-time-order migration changes existing billing constraints and billing columns, and the complete package must preserve the schema contract for future customer data.
+
+### Newly confirmed prerequisite gap
+
+The forward migrations `20261130040000_serialize_site_trial_claim_with_account_deletion.sql` and `20261130050000_preserve_site_payment_history_on_account_deletion.sql` assume objects that are absent from the current Production baseline, including `private.site_account_trial_claims`, `private.site_billing_agreements`, and `private.site_test_payment_orders`. The corresponding foundation migrations exist in the repository but are not part of the 23-entry Production migration ledger. The account-deletion migration also alters `public.platform_finance_entries`, which is absent in Production. Therefore these forward migrations cannot be applied as-is to Production.
+
+The Test Mode ledger migration is expressly QA-only and must not be pulled into the Production entitlement path. Any production-safe account-deletion/history package must be reconstructed against the actual Production baseline, or those unrelated features must remain out of the payment release scope until their own schema foundations are deliberately approved. Do not create empty placeholder tables merely to make migrations pass.
+
+### Current conclusion
+
+The current Production billing data is empty, but the migration graph is **not** a self-contained Production-ready package. There is no complete ordered SQL package ready for approval yet. Keep payment checkout, public entitlement, and public asset delivery fail-closed. No Production changes were made during this recheck.
