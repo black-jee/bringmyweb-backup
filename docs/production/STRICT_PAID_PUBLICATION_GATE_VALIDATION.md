@@ -12,7 +12,7 @@ A customer may create a new Site Studio publication only when the billing row be
 - exact plan/amount pair: 1 month/₹300 = 30000 paise; 3 months/₹700 = 70000 paise; 6 months/₹1200 = 120000 paise
 - non-empty Razorpay order and payment references
 - matching immutable `private.site_publishing_orders` row in `paid` state with the same owner, project, plan, amount, currency, Razorpay order and payment references
-- matching `private.site_publishing_payment_evidence` row linked to that paid order, with the same provider references/amount/currency and `processing_status = processed` plus a non-null processing timestamp no later than the post-lock authorization time
+- matching `private.site_publishing_payment_evidence` row linked to that paid order, with the same provider references/amount/currency, a provider `event_created_at` no later than the post-lock authorization time, and `processing_status = processed` plus a non-null processing timestamp no later than that time
 - non-null `last_payment_at` that is not later than the post-lock authorization timestamp
 - non-null period start/end with `start <= checked_at < end`
 - no subscription reference and no `cancelled_at`
@@ -110,7 +110,7 @@ Run as authenticated users through the real `public.publish_site_version(uuid,bi
 | Evidence exists only in `received` state; fulfillment did not complete | Reject |
 | Linked evidence has mismatched provider order/payment ID, amount, or currency | Reject |
 | Matching paid order and processed evidence match every billing field | Allow |
-| Order paid timestamp or evidence processing timestamp is future-dated | Reject |
+| Order paid timestamp, evidence provider event timestamp, or evidence processing timestamp is future-dated | Reject |
 | Valid paid row with `cancel_at_period_end = true` and future period end | Allow |
 | Valid paid row with `cancelled_at` set | Reject |
 
