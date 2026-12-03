@@ -269,3 +269,38 @@ The current `razorpay-test-order-webhook` source verifies the HMAC over the raw 
 ### K. The paid repair path has a separate legacy-state limitation
 
 The repair replacement permits a `paid` / `verified` order to proceed when its matching publication is missing, but it subsequently rejects any existing billing row or published publication for that project with `test_payment_site_has_existing_entitlement_or_publication`. Thus it only repairs a narrow legacy state: the order is already marked paid/verified, the project remains draft, and there is no billing row and no published row. It does not reconcile a paid order that already has a billing row but lacks a publication. Do not broaden this repair path by deleting or overwriting billing data; define explicit evidence-based reconciliation cases and test them in disposable replay.
+
+### L. Consolidated execution and locking contract (design requirements; no SQL authored)
+
+The source review supports the following intended transaction boundary, but the repository does not yet contain a complete implementation satisfying it:
+
+| Stage | Authenticated first-publication (trial) | Trusted verified-payment publication |
+|---|---|---|
+| Identity | Require non-null `auth.uid()`; bind project, owner, version | Require service-role-only finalizer; lock order and derive owner/project from stored order |
+| Project | Verify owner and draft state; bind exact version | Lock exact project and verify stored order owner/project and draft state |
+| Eligibility | Lock/read one immutable account claim; reject existing account history requiring reconciliation | Validate exact captured payment evidence passed only by trusted server path; compare stored amount, currency, plan and payment ID |
+| Durable entitlement | Create one immutable 24-hour claim and trial billing row | Persist order as paid/verified and paid billing row within same transaction |
+| Publication | Insert/update publication; trigger validates exact trial claim | Insert publication; trigger validates trusted finalizer context and matching verified order/billing tuple |
+| Commit | Publication, claim and billing all commit or roll back together | Order, billing, version, publication and project status all commit or roll back together |
+
+**Important boundary:** the current payment finalizer is already a single PostgreSQL transaction, so an exception in its trigger should roll back its writes. The defect is not a lack of transaction atomicity; it is that the trigger has no secure way to recognize the finalizer and the order's verified state is written after the publication INSERT. Any correction must preserve the transaction and move the verified-order state transition before publication insertion, without committing it separately.
+
+**Locking and concurrency requirements still to prove:**
+- Establish one global lock order for payment order, project, owner trial-claim row, billing row, draft and publication. The current payment finalizer locks the order then project then draft; the trial trigger locks/reads the claim and billing row. A concurrent trial and payment attempt must not deadlock or grant both entitlements.
+- Serialize first publication and payment checkout/finalization for the same owner/project. A unique owner claim prevents multiple claims, but does not alone serialize a payment order against a trial publication.
+- Preserve order-row `FOR UPDATE` serialization and webhook event-ID uniqueness. A duplicate event with identical event ID/payload must return the already-finalized result; a reused event ID with different order/payment/hash must fail closed.
+- Keep the expiry worker's existing `expire_site_publication_entitlements(timestamptz, integer)` service-role-only signature and `FOR UPDATE SKIP LOCKED` batching behavior. It must not pause an entitlement while a payment finalizer is in the middle of its transaction.
+- Treat the repair path as reconciliation, not a second payment path. A paid order with an existing billing row but no publication must be explicitly classified; never overwrite or delete that row as an automatic repair.
+
+**Package sequencing proposal (source dependency order, not an install-ready bundle):**
+1. Reconcile historical project, publication and billing rows; classify legacy and ambiguous accounts before enabling a one-time trial claim.
+2. Confirm baseline billing schema and lifecycle/expiry functions, including the scheduled caller, before replacing any entitlement behavior.
+3. Confirm payment-order and webhook-event ledger schemas, constraints, indexes and all existing RPC grants.
+4. Define one shared transaction-level paid-finalization primitive, with checkout, webhook and reconciliation entry points retaining their distinct external evidence checks.
+5. Define a narrowly scoped trusted-finalizer identity/context that cannot be forged by authenticated users or by arbitrary service-role RPC parameters.
+6. Replace the publication trigger only after both trial and paid paths are represented and validated; preserve immutable project/owner/version checks.
+7. Add the owner-scoped publish RPC guard and all public read, submission, view, storage and Edge Function entitlement checks.
+8. Integrate expiry/unpublish and private asset delivery only after visitor delivery and owner preview have been independently proven.
+9. Perform disposable replay, role/ACL inspection, concurrency/deadlock tests and rollback tests before a separately approved Production snapshot and installation.
+
+This matrix is a design target, not SQL and not a claim that the current source meets it.
