@@ -14,13 +14,19 @@ create or replace function private.site_project_has_paid_publishing_entitlement(
 )
 returns boolean
 language sql
-stable
+volatile
 security definer
 set search_path = ''
 as $function$
+  with check_time as materialized (
+    -- Evaluate only after publish_site_version has acquired the shared owner
+    -- write lock. statement_timestamp() would be stale after a lock wait.
+    select pg_catalog.clock_timestamp() as checked_at
+  )
   select exists (
     select 1
       from public.site_billing_accounts as billing
+      cross join check_time
      where billing.project_id = p_project_id
        and billing.owner_user_id = p_owner_user_id
        and billing.billing_status = 'active'
@@ -36,8 +42,8 @@ as $function$
        and billing.last_payment_at is not null
        and billing.billing_period_start is not null
        and billing.billing_period_end is not null
-       and billing.billing_period_start <= pg_catalog.statement_timestamp()
-       and billing.billing_period_end > pg_catalog.statement_timestamp()
+       and billing.billing_period_start <= check_time.checked_at
+       and billing.billing_period_end > check_time.checked_at
        and billing.razorpay_subscription_id is null
        and billing.cancelled_at is null
   );
@@ -90,9 +96,10 @@ begin
     raise exception using errcode = '42501', message = 'site operation not authorized';
   end if;
 
-  -- Paid authorization is checked after locking the owned project and before
-  -- creating a version or changing publication/project state. A scheduled
-  -- cancellation does not revoke an already-paid period; cancelled_at does.
+  -- Paid authorization is checked after the shared owner write lock and the
+  -- owned project lock. The predicate reads clock_timestamp() at this point,
+  -- so time spent waiting for either lock cannot extend an expired entitlement.
+  -- A scheduled cancellation preserves paid time; cancelled_at does not.
   if not coalesce(
     private.site_project_has_paid_publishing_entitlement(v_project_id, v_user_id),
     false
