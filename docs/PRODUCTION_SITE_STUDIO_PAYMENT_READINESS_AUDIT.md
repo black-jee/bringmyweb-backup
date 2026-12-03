@@ -475,3 +475,8 @@ The customer Edge Function previously ignored the result of the service-only `fa
 ## Failure RPC is restricted to in-flight provider requests (2026-12-03)
 
 The definite-rejection helper now transitions only `requesting → failed`. A `pending` row has not been sent to Razorpay, and a `created` row already has a provider order that remains payable; neither is a valid target for this pre-order rejection helper. The canonical PGlite test now executes the checkout-contract migration and asserts an attached `created` order is not failed. This test is authored but not executed; no Production changes were made.
+
+
+## Customer retry after a confirmed provider rejection (2026-12-03)
+
+The create-order Edge Function now returns the exact `payment_order_not_retryable` terminal code after its failure RPC confirms the `requesting → failed` transition. The workspace already handles that code by retiring the failed local idempotency key and explaining that a fresh explicit attempt is safe. This avoids an unnecessary second click caused by the previous response-code mismatch. Source-contract coverage updated; not runtime-tested.
