@@ -117,6 +117,13 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       "update public.site_billing_accounts set billing_status = 'cancelled' where project_id = $1::uuid",
       [paidOnlyProjectId],
     );
+    const cancelledPaidOnly = (await db.query(
+      "select billing_status, first_published_at, trial_ends_at from public.site_billing_accounts where project_id = $1::uuid",
+      [paidOnlyProjectId],
+    )).rows[0];
+    assert.equal(cancelledPaidOnly.billing_status, "cancelled");
+    assert.equal(cancelledPaidOnly.first_published_at, null);
+    assert.equal(cancelledPaidOnly.trial_ends_at, null);
     await db.query("select set_config('request.jwt.claim.sub', $1, false)", [userId]);
 
     const createOrder = async (plan: string, requestId: string, targetProjectId = projectId) => {
