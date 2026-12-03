@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
-const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration, expiryMigration, accountWriteGuardMigration, accountDeletionMigration, accountDeletionOrderGuardMigration, orderHistoryRetentionMigration] = await Promise.all([
+const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration, expiryMigration, accountWriteGuardMigration, accountDeletionMigration, accountDeletionOrderGuardMigration, orderHistoryRetentionMigration, orderAnonymizationProposal] = await Promise.all([
   readFile(new URL("supabase/proposals/20261203150000_strict_paid_site_publication_gate.sql", root), "utf8"),
   readFile(new URL("docs/production/STRICT_PAID_PUBLICATION_GATE_VALIDATION.md", root), "utf8"),
   readFile(new URL("supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", root), "utf8"),
@@ -14,6 +14,7 @@ const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration,
   readFile(new URL("supabase/migrations/20261030090000_retry_safe_account_deletion.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261203160000_block_account_deletion_with_open_site_orders.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261127050232_site_publishing_order_history_retention.sql", root), "utf8"),
+  readFile(new URL("supabase/proposals/20261204180000_anonymize_site_publishing_orders_on_account_deletion.sql", root), "utf8"),
 ]);
 
 function routine(source, signature, nextSignature) {
@@ -293,9 +294,14 @@ test("account deletion retains Site Studio payment history while gating unresolv
   assert.match(deletion, /private\.site_publishing_orders/);
   assert.match(deletion, /status in \('requesting', 'provider_unknown', 'created'\)/);
 
-  assert.match(orderHistoryRetentionMigration, /drop constraint if exists site_publishing_orders_owner_user_id_fkey/i);
-  assert.match(orderHistoryRetentionMigration, /drop constraint if exists site_publishing_orders_project_id_fkey/i);
-  assert.match(orderHistoryRetentionMigration, /intentionally not a foreign key so account deletion preserves payment evidence/i);
+  // The old RESTRICT-FK removal proposal is superseded: it retained raw
+  // customer UUIDs after deletion. Use the one-way SET NULL proposal instead.
+  assert.match(orderHistoryRetentionMigration, /PROPOSAL ONLY/i);
+  assert.match(orderAnonymizationProposal, /alter column project_id drop not null/i);
+  assert.match(orderAnonymizationProposal, /alter column owner_user_id drop not null/i);
+  assert.match(orderAnonymizationProposal, /foreign key \(project_id\) references public\.site_projects\(id\) on delete set null/i);
+  assert.match(orderAnonymizationProposal, /foreign key \(owner_user_id\) references auth\.users\(id\) on delete set null/i);
+  assert.match(orderAnonymizationProposal, /guard_site_publishing_order_anonymization/i);
   assert.match(paymentEvidenceMigration, /order_id uuid not null[\s\S]*references private\.site_publishing_orders\(id\) on delete restrict/i);
 
   assert.match(validation, /blocks self-service deletion when an order is/i);
