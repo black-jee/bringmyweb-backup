@@ -86,14 +86,22 @@ Deno.serve(async (req: Request) => {
   if (!bytes) return json(origin, 413, { error: "request_body_too_large" });
 
   let orderId = "";
+  let projectId = "";
+  let clientRequestId = "";
   try {
     const body = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("invalid_body");
     orderId = typeof body.orderRecordId === "string" ? body.orderRecordId.trim() : "";
+    projectId = typeof body.projectId === "string" ? body.projectId.trim() : "";
+    clientRequestId = typeof body.clientRequestId === "string" ? body.clientRequestId.trim() : "";
   } catch {
     return json(origin, 400, { error: "invalid_request" });
   }
-  if (!UUID.test(orderId)) return json(origin, 400, { error: "valid_order_reference_required" });
+  const hasOrderReference = UUID.test(orderId) && !projectId && !clientRequestId;
+  const hasRequestReference = !orderId && UUID.test(projectId) && UUID.test(clientRequestId);
+  if (!hasOrderReference && !hasRequestReference) {
+    return json(origin, 400, { error: "valid_owner_order_reference_required" });
+  }
 
   const userClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: `Bearer ${bearer}` } },
@@ -106,7 +114,11 @@ Deno.serve(async (req: Request) => {
   // a service-role credential or the internal reconciliation token.
   const { data: contextRows, error: contextError } = await userClient.rpc(
     "get_my_site_publishing_order_reconciliation_context",
-    { p_order_id: orderId },
+    {
+      p_order_id: hasOrderReference ? orderId : null,
+      p_project_id: hasRequestReference ? projectId : null,
+      p_client_request_id: hasRequestReference ? clientRequestId : null,
+    },
   );
   const context = Array.isArray(contextRows) ? contextRows[0] : contextRows;
   if (contextError || !context) return json(origin, 404, { error: "publishing_order_not_available" });
@@ -176,7 +188,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: attached, error: attachError } = await admin.rpc(
     "attach_site_publishing_provider_order",
-    { p_order_id: orderId, p_provider_order_id: providerOrder.orderId },
+    { p_order_id: context.order_id, p_provider_order_id: providerOrder.orderId },
   );
   if (attachError || attached !== true) {
     return json(origin, 503, { error: "provider_order_attach_unavailable", retryable: true });
