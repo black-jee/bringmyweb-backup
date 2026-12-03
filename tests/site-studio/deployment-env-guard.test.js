@@ -22,6 +22,7 @@ function baseEnvironment(overrides = {}) {
   // Each test simulates exactly one platform; do not inherit the host CI provider.
   delete env.VERCEL;
   delete env.RENDER;
+  delete env.VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL;
   return { ...env, ...withFlags(), ...overrides };
 }
 
