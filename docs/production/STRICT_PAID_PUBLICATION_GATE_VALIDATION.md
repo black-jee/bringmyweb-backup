@@ -681,3 +681,10 @@ The standalone `pg_cron` installation is recorded in the Production migration
 ledger as `20261203203802 / install_managed_pg_cron`. A fresh ledger read
 confirms all 23 baseline/owner migrations plus this separate extension
 migration. The scheduler still has zero jobs; no expiry schedule is claimed.
+
+The earlier `20261127050232_site_publishing_order_history_retention.sql`
+proposal is explicitly superseded and excluded from the installation package.
+It removed the RESTRICT foreign keys but retained the raw owner/project UUIDs.
+The new `20261204180000` proposal instead preserves the order/evidence rows
+while allowing Auth/project cascades to clear those associations. Do not apply
+both retention approaches as independent package modules.
