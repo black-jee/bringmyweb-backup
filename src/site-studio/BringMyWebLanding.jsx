@@ -38,6 +38,7 @@ export default function BringMyWebLanding() {
           <span>bringmy<span>web</span></span>
         </a>
         <nav className="bmw-nav" aria-label="Main navigation">
+          <a href="/templates">Templates</a>
           <a href="#how-it-works">How it works</a>
           <a href="#features">What you can do</a>
         </nav>
@@ -83,7 +84,7 @@ export default function BringMyWebLanding() {
       </section>
 
       <section className="bmw-proof-strip" aria-label="Platform highlights">
-        <span><Sparkles size={16}/> Thoughtful templates</span>
+        <a href="/templates"><Sparkles size={16}/> Explore templates <ArrowUpRight size={14}/></a>
         <span><MousePointer2 size={16}/> Visual editing</span>
         <span><MonitorSmartphone size={16}/> Mobile-ready previews</span>
         <span><ShieldCheck size={16}/> Secure account access</span>
