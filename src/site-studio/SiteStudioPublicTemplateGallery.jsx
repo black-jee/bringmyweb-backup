@@ -4,7 +4,7 @@ import { SITE_STUDIO_TEMPLATE_REGISTRY } from "./packages/registry.js";
 import { getTemplatePreviewPalettes, applyTemplatePreviewPalette } from "./packages/template-preview-themes.js";
 import { TemplateShowcaseCarousel } from "./packages/TemplateShowcaseCarousel.jsx";
 import { StudioTemplateCard } from "./refresh/StudioTemplateCard.jsx";
-import "./site-studio-app.css";
+import "./site-studio-app.css";\nimport "./public-template-gallery.css";
 import "./site-studio-design-system.css";
 import "./site-studio-lavender-refresh.css";
 import "./refresh/studio-refresh-theme.css";
