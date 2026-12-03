@@ -123,8 +123,14 @@ Deno.serve(async (req: Request) => {
   if (context.order_status === "paid") {
     return json(origin, 200, { ok: true, payment: "verified", alreadyFinalized: true });
   }
-  if (context.order_status === "pending" || context.order_status === "requesting") {
-    return json(origin, 202, { ok: true, payment: "order_creation_pending", retryable: true });
+  if (context.order_status === "pending") {
+    // No provider request has been claimed yet. The customer can safely resume
+    // the same idempotent intent from the plan screen.
+    return json(origin, 202, { ok: true, payment: "order_creation_pending", resumable: true, retryable: true });
+  }
+  if (context.order_status === "requesting") {
+    // A provider request is in flight; do not invite a second attempt.
+    return json(origin, 202, { ok: true, payment: "request_in_progress", resumable: false, retryable: true });
   }
   if (context.order_status === "failed") {
     return json(origin, 409, { error: "publishing_order_failed", payment: "not_paid" });
