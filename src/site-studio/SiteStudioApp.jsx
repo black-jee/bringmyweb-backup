@@ -5,7 +5,8 @@ import { StudioLoadingState } from "./StudioLoadingSkeleton.jsx";
 const loadWorkspaceModule = () => import("./SiteStudioWorkspace.jsx");
 const LazySiteStudioWorkspace = lazy(() => loadWorkspaceModule().then((module) => ({ default: module.SiteStudioWorkspace })));
 const LazySiteStudioPublicPage = lazy(() => loadWorkspaceModule().then((module) => ({ default: module.SiteStudioPublicPage })));
-const LazyPublicTemplateGallery = lazy(() => import("./SiteStudioPublicTemplateGallery.jsx"));\nconst LazyPublicHome = lazy(() => import("./SiteStudioPublicHome.jsx"));
+const LazyPublicTemplateGallery = lazy(() => import("./SiteStudioPublicTemplateGallery.jsx"));
+const LazyPublicHome = lazy(() => import("./SiteStudioPublicHome.jsx"));
 import { getSiteStudioDeploymentAccess } from "./deployment-environment.js";
 import { restoreAuthSession } from "./auth/session-restore.js";
 import { canPlatformOwnerEnterSiteStudio } from "./auth/site-studio-access.js";
@@ -31,7 +32,8 @@ function SiteStudioAccessBlocked({ message, onSignOut }) {
 export default function SiteStudioApp() {
   const pathname = window.location.pathname;
   const isPublicRoute = pathname.startsWith("/site/");
-  const isPublicTemplateRoute = pathname === "/templates" || pathname === "/templates/";\n  const isPublicHomeRoute = pathname === "/";
+  const isPublicTemplateRoute = pathname === "/templates" || pathname === "/templates/";
+  const isPublicHomeRoute = pathname === "/";
   const slug = isPublicRoute ? getPublicSiteSlug(pathname) : "";
   const authMode = getSiteStudioAuthMode(pathname);
   const isAuthRoute = ["/login", "/signup", "/forgot-password", "/reset-password"].includes(pathname);
@@ -211,7 +213,8 @@ export default function SiteStudioApp() {
     if (current !== destination) window.location.replace(destination);
   }, [authStatus, passwordRecovery, isAuthRoute]);
 
-  if (isPublicHomeRoute) return <Suspense fallback={<SiteStudioLoading title="Loading Bring My Web" message="Preparing the website…"/>}><LazyPublicHome/></Suspense>;\n  if (isPublicTemplateRoute) return <Suspense fallback={<SiteStudioLoading title="Loading templates" message="Preparing public template previews…"/>}><LazyPublicTemplateGallery/></Suspense>;
+  if (isPublicHomeRoute) return <Suspense fallback={<SiteStudioLoading title="Loading Bring My Web" message="Preparing the website…"/>}><LazyPublicHome/></Suspense>;
+  if (isPublicTemplateRoute) return <Suspense fallback={<SiteStudioLoading title="Loading templates" message="Preparing public template previews…"/>}><LazyPublicTemplateGallery/></Suspense>;
   if (!canOpenSiteStudio) {
     const productionPending = deploymentAccess.status === "production-schema-pending";
     const title = productionPending ? "Production Site Studio setup pending" : "Site Studio is safely paused";
