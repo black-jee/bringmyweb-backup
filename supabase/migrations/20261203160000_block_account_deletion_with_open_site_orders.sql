@@ -1,148 +1,62 @@
--- Extend self-service account deletion after the Site Studio order ledger exists.
--- Open provider orders remain potentially payable, so deletion must wait for reconciliation.
+-- PROPOSAL ONLY — Production-baseline-compatible account deletion payment barrier.
+-- Replaces the live Production routine without referencing Testing001 legacy
+-- organizer/event/payment-evidence tables or the legacy payment-evidence bucket.
+-- Depends on the reviewed private.site_publishing_orders ledger being installed
+-- first. Do not apply before the complete SQL package has passed replay/tests.
+
 begin;
 
 create or replace function public.prepare_account_deletion(p_user_id uuid)
 returns text[]
 language plpgsql
 security definer
-set search_path = pg_catalog, public, private, auth
-as $$
+set search_path = ''
+as $function$
 declare
   v_paths text[];
-  v_existing private.account_deletion_jobs%rowtype;
-  v_organizer_ids uuid[];
-  v_event_ids uuid[];
-  v_registration_ids uuid[];
 begin
-  if auth.role() is distinct from 'service_role' then
+  if (auth.jwt() ->> 'role') is distinct from 'service_role' then
     raise exception 'service role required' using errcode = '42501';
   end if;
   if p_user_id is null then
     raise exception 'target user is required' using errcode = '22004';
   end if;
 
-  -- Serialize concurrent retries for the same account so no caller can
-  -- observe an empty path list while another request is preparing the job.
-  perform pg_advisory_xact_lock(hashtextextended(p_user_id::text, 0));
+  -- Serialize deletion with checkout/provider claim/fulfillment using the
+  -- Production baseline's owner advisory-lock key.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_user_id::text, 0)
+  );
 
-  if exists (
-    select 1 from public.profiles
-    where id = p_user_id and platform_role = 'owner'
+  if not exists (
+    select 1 from auth.users account where account.id = p_user_id
   ) then
-    raise exception 'platform owner accounts are protected' using errcode = '42501';
-  end if;
-
-  if not exists (select 1 from auth.users where id = p_user_id) then
     raise exception 'target account does not exist' using errcode = 'P0002';
   end if;
 
-  -- A provider order may still be payable even when the external request's
-  -- response was lost. Block self-service deletion until every such order is
-  -- reconciled to paid or failed. This check must precede the existing-job
-  -- retry path too: a legacy deletion job must not bypass this new payment gate.
-  -- The shared owner lock serializes this check with provider request claim.
+  -- A provider request may have succeeded even if its response was lost.
+  -- Do not begin Auth removal while an order could still be payable.
   if exists (
     select 1
-      from private.site_publishing_orders as publishing_order
+      from private.site_publishing_orders publishing_order
      where publishing_order.owner_user_id = p_user_id
        and publishing_order.status in ('requesting', 'provider_unknown', 'created')
   ) then
-    raise exception 'site_publishing_payment_pending'
-      using errcode = '55000';
+    raise exception 'site_publishing_payment_pending' using errcode = '55000';
   end if;
 
-  select * into v_existing
-  from private.account_deletion_jobs
-  where user_id = p_user_id
-  for update;
+  insert into private.account_deletion_jobs(user_id)
+  values (p_user_id)
+  on conflict (user_id) do nothing;
 
-  if found then
-    return v_existing.object_paths;
-  end if;
+  select job.object_paths
+    into v_paths
+    from private.account_deletion_jobs job
+   where job.user_id = p_user_id
+   for update;
 
-  select coalesce(array_agg(id), '{}'::uuid[])
-  into v_organizer_ids
-  from public.organizers
-  where owner_user_id = p_user_id;
-
-  select coalesce(array_agg(id), '{}'::uuid[])
-  into v_event_ids
-  from public.events
-  where organizer_id = any(v_organizer_ids);
-
-  select coalesce(array_agg(distinct r.id), '{}'::uuid[])
-  into v_registration_ids
-  from public.registrations r
-  where r.organizer_id = any(v_organizer_ids)
-     or r.event_id = any(v_event_ids);
-
-  -- Include both metadata-linked evidence and any orphaned objects left
-  -- behind by a failed compensating upload cleanup.
-  select coalesce(array_agg(distinct object_path), '{}'::text[])
-  into v_paths
-  from (
-    select pe.private_object_path as object_path
-    from public.payment_evidence pe
-    where (pe.organizer_id = any(v_organizer_ids)
-       or pe.registration_id = any(v_registration_ids))
-      and exists (
-        select 1
-        from unnest(v_organizer_ids) as owned_organizer_id
-        where left(pe.private_object_path, length(owned_organizer_id::text) + 1)
-          = owned_organizer_id::text || '/'
-      )
-    union
-    select so.name as object_path
-    from storage.objects so
-    cross join unnest(v_organizer_ids) as organizer_id
-    where so.bucket_id = 'payment-evidence'
-      and left(so.name, length(organizer_id::text) + 1) = organizer_id::text || '/'
-  ) collected_paths;
-
-  insert into private.account_deletion_jobs(user_id, object_paths)
-  values (p_user_id, v_paths);
-
-  -- All relational cleanup below is one PostgreSQL transaction.
-  delete from public.payment_evidence
-  where organizer_id = any(v_organizer_ids)
-     or registration_id = any(v_registration_ids);
-
-  delete from public.registrations
-  where id = any(v_registration_ids);
-
-  delete from public.organizer_event_access
-  where event_id = any(v_event_ids)
-     or user_id = p_user_id
-     or granted_by = p_user_id;
-
-  delete from public.audit_logs
-  where organizer_id = any(v_organizer_ids);
-
-  delete from public.organizer_applications
-  where applicant_user_id = p_user_id;
-
-  update public.organizer_applications
-  set reviewed_by = null
-  where reviewed_by = p_user_id;
-
-  update public.payment_evidence
-  set reviewed_by = null
-  where reviewed_by = p_user_id;
-
-  update public.audit_logs
-  set actor_user_id = null
-  where actor_user_id = p_user_id;
-
-  delete from public.events
-  where id = any(v_event_ids);
-
-  delete from public.organizers
-  where id = any(v_organizer_ids);
-
-  return v_paths;
+  return coalesce(v_paths, '{}'::text[]);
 end;
-$$;
-
+$function$;
 
 commit;
