@@ -440,3 +440,8 @@ A frontend/server contract comparison found one remaining mismatch: `create-site
 ## Unpaid-order recovery visibility correction (2026-12-03)
 
 A customer-flow review found that the workspace persisted a `created` order marker after checkout was dismissed (and rehydrated that phase after a page reload), and the retry handler already knew how to reconcile it, but the visible recovery action only rendered for `verification` and `fulfillment`. A customer could therefore be left with a saved unpaid order but no visible way to check/resume that same order. PR #9 now includes `created` in the visible pending-order action, and a source-contract test asserts both the visible phase and the recovery handler phase sets. This resumes the same order and does not create another payable order. No provider request or payment was made.
+
+
+## Cross-channel fulfillment idempotency test strengthened (2026-12-03)
+
+The existing PGlite evidence test already proved that checkout verification and webhook ingestion can record separate immutable event IDs for the same provider payment, and that the same payment cannot be attached to another order. It did not call fulfillment for the second channel's event. PR #9 now also fulfills that second event and asserts `applied = false` and that the existing billing-period end is unchanged. This specifically tests that webhook + checkout/recovery confirmation cannot grant or extend one captured payment twice. The test has been authored but not executed.
