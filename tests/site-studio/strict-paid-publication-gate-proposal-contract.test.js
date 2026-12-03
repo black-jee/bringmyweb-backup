@@ -156,7 +156,7 @@ test("publication evidence predicate matches the installed payment-ledger schema
     paymentEvidenceMigration.indexOf("create table private.site_publishing_payment_evidence"),
     paymentEvidenceMigration.indexOf(");", paymentEvidenceMigration.indexOf("create table private.site_publishing_payment_evidence")) + 2,
   );
-  for (const column of ["order_id uuid", "provider_order_id text", "provider_payment_id text", "amount_minor integer", "currency text", "processing_status text", "processed_at timestamptz"]) {
+  for (const column of ["order_id uuid", "provider_order_id text", "provider_payment_id text", "amount_minor integer", "currency text", "event_created_at timestamptz", "processing_status text", "processed_at timestamptz"]) {
     assert.ok(evidenceTable.includes(column), `payment-evidence schema missing ${column}`);
   }
 
