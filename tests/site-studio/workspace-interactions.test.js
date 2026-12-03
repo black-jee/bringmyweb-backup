@@ -458,7 +458,7 @@ test("site-specific refresh shows a restoration state instead of flashing My Sit
 });
 
 test("authenticated workspace preconnect is optional and cannot block sign-in", () => {
-  assert.match(authEntry, /if \(!canOpenSiteStudio \|\| isPublicRoute \|\| !SUPABASE_URL\) return;/);
+  assert.match(authEntry, /if \\(!canResolveAuth \\|\\| isPublicRoute \\|\\| !SUPABASE_URL\\) return;/);
   assert.match(authEntry, /link\.rel = "preconnect"/);
   assert.match(authEntry, /link\.crossOrigin = "anonymous"/);
 });
