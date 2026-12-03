@@ -63,14 +63,15 @@ Deno.serve(async (req: Request) => {
   } catch {
     claims = null;
   }
-  const activeBan = Boolean(user?.banned_until && Date.parse(user.banned_until) > Date.now());
   if (userError || !user || !claims || claims.sub !== user.id || claims.aal !== "aal2"
       || user.email?.trim().toLowerCase() !== OWNER_EMAIL
-      || !user.email_confirmed_at
-      || activeBan) {
+      || !user.email_confirmed_at) {
     return json(origin, 403, { error: "A confirmed, active primary owner identity is required." });
   }
 
+  // The atomic database claim rechecks banned_until against auth.users while
+  // holding the row lock, so the Auth SDK's narrower User type is not trusted
+  // to provide ban state here.
   const { data: claimed, error: claimRpcError } = await admin.rpc("claim_initial_platform_owner", {
     p_user_id: user.id,
   });
