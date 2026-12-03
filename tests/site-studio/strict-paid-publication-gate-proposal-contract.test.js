@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
-const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration, expiryMigration, accountWriteGuardMigration, accountDeletionMigration, orderHistoryRetentionMigration] = await Promise.all([
+const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration, expiryMigration, accountWriteGuardMigration, accountDeletionMigration, orderHistoryRetentionMigration, accountDeletionOrderGuardMigration] = await Promise.all([
   readFile(new URL("supabase/proposals/20261203150000_strict_paid_site_publication_gate.sql", root), "utf8"),
   readFile(new URL("docs/production/STRICT_PAID_PUBLICATION_GATE_VALIDATION.md", root), "utf8"),
   readFile(new URL("supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", root), "utf8"),
@@ -12,6 +12,7 @@ const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration,
   readFile(new URL("supabase/migrations/20261130094238_restore_publication_project_lock_protocol.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261113100000_site_studio_active_account_write_guards.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261030090000_retry_safe_account_deletion.sql", root), "utf8"),
+  readFile(new URL("supabase/migrations/20261203160000_block_account_deletion_with_open_site_orders.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261127050232_site_publishing_order_history_retention.sql", root), "utf8"),
 ]);
 
@@ -263,7 +264,7 @@ test("account deletion preparation serializes with checkout and payment using th
 
 
 test("account deletion blocks unresolved Site Studio provider orders under the shared owner lock", () => {
-  const deletion = routine(accountDeletionMigration, "create or replace function public.prepare_account_deletion(");
+  const deletion = routine(accountDeletionOrderGuardMigration, "create or replace function public.prepare_account_deletion(");
   const ownerLock = deletion.indexOf("pg_advisory_xact_lock(hashtextextended(p_user_id::text, 0))");
   const existingJobCheck = deletion.indexOf("if found then");
   const openOrderCheck = deletion.indexOf("from private.site_publishing_orders as publishing_order");
@@ -276,10 +277,10 @@ test("account deletion blocks unresolved Site Studio provider orders under the s
   assert.match(checkout, /private\.account_deletion_jobs/);
 });
 
-test("account deletion retains Site Studio payment history but does not gate open provider orders", () => {
-  const deletion = routine(accountDeletionMigration, "create or replace function public.prepare_account_deletion(");
-  assert.doesNotMatch(deletion, /private\.site_publishing_orders|private\.site_publishing_payment_evidence/);
-  assert.doesNotMatch(deletion, /status in \('pending', 'requesting', 'provider_unknown', 'created'\)/);
+test("account deletion retains Site Studio payment history while gating unresolved provider orders", () => {
+  const deletion = routine(accountDeletionOrderGuardMigration, "create or replace function public.prepare_account_deletion(");
+  assert.match(deletion, /private\.site_publishing_orders/);
+  assert.match(deletion, /status in \('requesting', 'provider_unknown', 'created'\)/);
 
   assert.match(orderHistoryRetentionMigration, /drop constraint if exists site_publishing_orders_owner_user_id_fkey/i);
   assert.match(orderHistoryRetentionMigration, /drop constraint if exists site_publishing_orders_project_id_fkey/i);
