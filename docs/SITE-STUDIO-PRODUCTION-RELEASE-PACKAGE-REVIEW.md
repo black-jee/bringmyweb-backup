@@ -240,3 +240,22 @@ The current repository Edge Function sources show three distinct verification ro
 - `reconcile-site-test-payment-order`: fetches the provider order, then its payment list; requires the provider order to be paid and exactly one matching captured payment with matching amount/currency before calling the same service-role finalizer.
 
 These source contracts are directionally consistent with server-side verification, but do not establish that the corresponding functions are deployed, that secrets are configured, or that live provider/webhook delivery succeeds. The webhook SQL finalizer must continue to bind event ID, order ID, payment ID, payload hash, amount and currency, and its duplicate-delivery behavior must be exercised in a disposable replay. The authenticated checkout, signed webhook and provider-reconciliation paths must all converge on the same narrowly authorized publication transaction.
+
+### H. The verified-order state is written after the publication trigger fires
+
+Both `20261128170000_site_test_payment_verified_publication.sql` and its repair replacement `20261128180000_repair_verified_paid_test_order_publication.sql` perform the following operations in this order inside the finalizer transaction:
+
+1. insert the paid `site_billing_accounts` row;
+2. insert the published `site_publications` row (which is where the proposed first-publication trigger fires);
+3. update `site_projects` to published;
+4. only then update `private.site_test_payment_orders` to `status = 'paid'`, set `verification_status = 'verified'`, and persist the provider payment ID.
+
+Therefore, if the publication trigger is strengthened to verify the payment ledger (as required in finding F), it cannot observe the order as paid/verified at the moment the publication INSERT fires. The provider capture has already been verified by the Edge Function, but the durable database ledger transition has not yet occurred.
+
+**Required resolution:** in the consolidated finalizer, persist the verified order/payment state before inserting the publication row, within the same transaction, then have the trigger validate the exact order row against owner, project, amount, currency, plan, status, verification state and provider payment ID. Any later publication failure must roll back that ledger update and billing insert together. Confirm webhook event processing and duplicate-delivery semantics remain idempotent after this reordering. This is a source-order finding, not a runtime test result.
+
+### I. The trigger's owner-authentication check applies to every INSERT, not only publishing INSERTs
+
+The proposal's INSERT branch checks `new.owner_user_id = auth.uid()` before it evaluates whether `new.is_published` is true. Consequently, the service-role finalizer's published INSERT is rejected by that owner-authentication check even if a separate paid-entitlement branch is added later. The trigger must distinguish an authenticated owner write from the one narrowly authorized server-side payment-finalizer write without trusting caller-supplied flags or broadly exempting the service role.
+
+**Required resolution:** define a database-verifiable trusted-finalizer context tied to the locked payment order and exact project/owner/draft/payment tuple, and constrain that path to the intended finalizer transaction. Keep ordinary owner-authenticated publication checks unchanged. Verify both execution identities using actual JWT claims and database role context in a disposable Supabase environment before considering installation.
