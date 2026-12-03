@@ -36,6 +36,8 @@ test("paid predicate is strict, owner/project scoped, and uses a post-lock clock
   assert.match(predicate, /billing_period_start <= check_time\.checked_at/);
   assert.match(predicate, /billing_period_end > check_time\.checked_at/);
   assert.match(predicate, /razorpay_subscription_id is null[\s\S]*cancelled_at is null/);
+  assert.match(predicate, /private\\.site_publishing_orders as paid_order[\\s\\S]*paid_order\\.status = 'paid'[\\s\\S]*paid_order\\.provider_order_id = billing\\.razorpay_order_id[\\s\\S]*paid_order\\.provider_payment_id = billing\\.razorpay_payment_id/);
+  assert.match(predicate, /private\\.site_publishing_payment_evidence as evidence[\\s\\S]*evidence\\.processing_status = 'processed'[\\s\\S]*evidence\\.processed_at <= check_time\\.checked_at/);
   assert.match(proposal, /revoke all on function private\.site_project_has_paid_publishing_entitlement\(uuid, uuid\)[\s\S]*from public, anon, authenticated, service_role/i);
 });
 
