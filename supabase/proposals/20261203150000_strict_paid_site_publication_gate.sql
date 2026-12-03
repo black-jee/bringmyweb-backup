@@ -40,6 +40,7 @@ as $function$
        and nullif(pg_catalog.btrim(billing.razorpay_order_id), '') is not null
        and nullif(pg_catalog.btrim(billing.razorpay_payment_id), '') is not null
        and billing.last_payment_at is not null
+       and billing.last_payment_at <= check_time.checked_at
        and billing.billing_period_start is not null
        and billing.billing_period_end is not null
        and billing.billing_period_start <= check_time.checked_at
