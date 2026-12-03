@@ -5,8 +5,6 @@ import { StudioLoadingState } from "./StudioLoadingSkeleton.jsx";
 const loadWorkspaceModule = () => import("./SiteStudioWorkspace.jsx");
 const LazySiteStudioWorkspace = lazy(() => loadWorkspaceModule().then((module) => ({ default: module.SiteStudioWorkspace })));
 const LazySiteStudioPublicPage = lazy(() => loadWorkspaceModule().then((module) => ({ default: module.SiteStudioPublicPage })));
-const LazyPublicTemplateGallery = lazy(() => import("./SiteStudioPublicTemplateGallery.jsx"));
-const LazyPublicHome = lazy(() => import("./SiteStudioPublicHome.jsx"));
 import { getSiteStudioDeploymentAccess } from "./deployment-environment.js";
 import { restoreAuthSession } from "./auth/session-restore.js";
 import { getPublicSiteSlug } from "./public-site-route.js";
@@ -63,7 +61,7 @@ export default function SiteStudioApp() {
     void loadWorkspaceModule().catch(() => {});
   }, [canOpenCustomerWorkspace, isPublicRoute, isPublicHomeRoute, isAuthRoute, passwordRecovery]);
   useEffect(() => {
-    if (!canOpenCustomerWorkspace || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute || !SUPABASE_URL) return;
+    if (!canOpenCustomerWorkspace || isPublicRoute || isPublicHomeRoute || !SUPABASE_URL) return;
     try {
       const origin = new URL(SUPABASE_URL).origin;
       if (!origin.startsWith("https://")) return;
@@ -78,10 +76,10 @@ export default function SiteStudioApp() {
       dns.href = origin;
       document.head.appendChild(dns);
     } catch { /* Optional connection warm-up must never block authentication. */ }
-  }, [canOpenCustomerWorkspace, isPublicRoute, isPublicTemplateRoute, isPublicHomeRoute]);
+  }, [canOpenCustomerWorkspace, isPublicRoute, isPublicHomeRoute]);
 
   useEffect(() => {
-    if ((!canOpenSiteStudio && !canUseAuthWhileSchemaPending) || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute) return;
+    if ((!canOpenSiteStudio && !canUseAuthWhileSchemaPending) || isPublicRoute || isPublicHomeRoute) return;
     let active = true;
     let recoveryDetected = passwordRecovery;
     let authSubscription = null;
@@ -166,7 +164,7 @@ export default function SiteStudioApp() {
       authResolutionRef.current += 1;
       authSubscription?.unsubscribe();
     };
-  }, [canOpenSiteStudio, canUseAuthWhileSchemaPending, isPublicRoute, isPublicTemplateRoute, isPublicHomeRoute, passwordRecovery]);
+  }, [canOpenSiteStudio, canUseAuthWhileSchemaPending, isPublicRoute, isPublicHomeRoute, passwordRecovery]);
 
   useEffect(() => {
     if (!callbackNotice) return;
