@@ -335,8 +335,13 @@ returned:
   override; their role settings contain only statement timeouts.
 - `service_role` has no role-specific settings in the inspected catalog.
 
-This confirms the database default and the absence of a role-level isolation
-override for the API login/roles. It does **not** prove the isolation level of
+The database-level role-setting catalog contains only `app.settings.jwt_exp=3600`;
+there is no database-wide transaction-isolation override. The role-specific
+catalog contains only the timeout/preload settings listed above, with no
+isolation override for the API login or request roles.
+
+This confirms the database default and the absence of database-/role-level isolation
+overrides for the API login/roles. It does **not** prove the isolation level of
 an actual PostgREST request if the API layer or a caller changes it per
 transaction. Keep the proposal's fail-closed guard and verify the deployed
 PostgREST request context with an isolated diagnostic RPC/API integration test
