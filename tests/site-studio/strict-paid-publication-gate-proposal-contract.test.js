@@ -113,7 +113,7 @@ test("checkout locks and classifies existing billing before order creation", () 
 });
 
 test("checkout migration reuses retry-safety unique indexes instead of duplicating them", () => {
-  assert.match(checkout, /prerequisite retry-safety migration already creates the equivalent[\\s\\S]*Do not create duplicate indexes/i);
+  assert.ok(checkout.includes("prerequisite retry-safety migration already creates the equivalent") && checkout.includes("Do not create duplicate indexes"));
   assert.doesNotMatch(checkout, /create unique index if not exists site_publishing_orders_(client_request|one_open)/i);
 });
 
