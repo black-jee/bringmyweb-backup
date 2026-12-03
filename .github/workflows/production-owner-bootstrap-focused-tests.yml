@@ -12,22 +12,12 @@ on:
       - "src/site-studio/auth/site-studio-access.js"
       - "tests/site-studio/auth-experience-contract.test.js"
       - ".github/workflows/production-owner-bootstrap-focused-tests.yml"
-  pull_request:
-    types: [opened, reopened, synchronize]
-    paths:
-      - "supabase/migrations/20261203120000_production_owner_bootstrap_aal2.sql"
-      - "supabase/functions/production-owner-bootstrap/**"
-      - "src/site-studio/SiteStudioApp.jsx"
-      - "src/site-studio/auth/SiteStudioAuthExperience.jsx"
-      - "src/site-studio/auth/site-studio-access.js"
-      - "tests/site-studio/auth-experience-contract.test.js"
-      - ".github/workflows/production-owner-bootstrap-focused-tests.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: production-owner-bootstrap-focused-${{ github.event.pull_request.number || github.ref }}
+  group: production-owner-bootstrap-focused-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -36,10 +26,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
-      - name: Check out exact branch or PR source
+      - name: Check out exact branch source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
