@@ -1,0 +1,71 @@
+# Production baseline — final approval checkpoint
+
+Status: **WAITING — no Production installation authorization has been given.**
+
+Prepared: 3 Dec 2026  
+Repository: `black-jee/bringmyweb-backup`  
+Candidate branch: `fix/razorpay-testing001-preview-cors`  
+Target: `bringmyweb-production`  
+Supabase project ref: `gttcbcmwibafbvkebhhh`  
+Region: Mumbai (`ap-south-1`)  
+Frozen SQL tree commit: `65f4b7e44304dbe1e89db58e1da48b5625f5d203`  
+Manifest: `docs/PRODUCTION-BASELINE-MANIFEST-2026-12-02.md`
+
+## Exact SQL package proposed for review
+
+The proposal is limited to these 20 ordered SQL modules, whose Git blob IDs and byte lengths are recorded in the manifest and were rechecked against the candidate branch:
+
+1. `001_identity.sql`
+2. `002_account_state.sql`
+3. `003_site_studio_core.sql`
+4. `004_active_package_releases.sql`
+5. `005_owner_access_and_publication_rpcs.sql`
+6. `006_immutable_versions_and_unpublish.sql`
+7. `007_private_site_asset_storage.sql`
+8. `008_public_asset_proxy_budgets.sql`
+9. `009_billing_entitlement_records.sql`
+10. `010_private_asset_release_settings.sql`
+11. `011_public_site_asset_entitlement.sql`
+12. `012_public_site_read_entitlement.sql`
+13. `013_unified_forms_privacy.sql`
+14. `014_public_customer_reviews.sql`
+15. `015_customer_support.sql`
+16. `016_owner_billing_notification_reads.sql`
+17. `017_platform_owner_aal2_operations.sql`
+18. `018_entitlement_lifecycle_operations.sql`
+19. `019_account_deletion_operations.sql`
+20. `020_public_submission_privacy_release.sql`
+
+No historical `supabase/migrations/` files are included. No Testing001 data, Auth identities, secrets, payment records, or Storage objects are copied.
+
+## Validation evidence and limits
+
+- Candidate-specific disposable local Supabase installer workflow [#3](https://github.com/black-jee/bringmyweb-backup/actions/runs/47038099838) passed on installer source commit `a9da95d3144ab998df9fb4c56253ad1760f1ec21`. It tested deliberate interruption after module 8, verified eight module/ledger commits, restarted, skipped the verified modules, applied modules 9–20, and passed Auth/Storage authorization and account-deletion recovery assertions.
+- PostgreSQL 17 baseline replay and Auth identity contracts passed in [run #117](https://github.com/black-jee/bringmyweb-backup/actions/runs/46707755064) on SQL tree commit `347dc1e054aaf91d0e745f2252223c68f0bafff2`.
+- Full Manual Validation [run #67](https://github.com/black-jee/bringmyweb-backup/actions/runs/47031178725) passed on commit `b8fed09c4dc13ecc5f944c14cb4f55982f99ed13`; it validates the legacy migration/test stack and application build, not Production installation.
+- Production was read-only checked on 3 Dec: `ACTIVE_HEALTHY`, PostgreSQL 17.12, no application schema objects, Auth users, Storage buckets/objects, migration ledger, or Edge Functions. The platform-managed `pgbouncer.get_auth` routine is not an application routine.
+- These checks do not constitute a Production backup or restore point.
+
+## Mandatory gates before execution
+
+1. Obtain and record a provider-supported, restorable backup/PITR restore point for this exact Production project. A catalog snapshot or empty-database check is not a backup.
+2. Recheck the Production project ref and empty catalog immediately before execution.
+3. Review the exact 20 file contents and manifest hashes at the frozen SQL tree commit.
+4. Confirm the Production-only installer, transaction ledger, interruption/restart behavior and recovery plan are the approved execution mechanism.
+5. Obtain the explicit approval below.
+6. After installation, independently verify all expected catalog objects, grants, RLS/FORCE RLS, SECURITY DEFINER search paths, triggers, Storage configuration/policies and Auth profile provisioning.
+7. Keep all incomplete feature switches off and `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY=false` until independent verification and separately approved release steps finish.
+
+## Explicitly outside this approval
+
+This checkpoint does not authorize Auth user creation, first-owner promotion, MFA setup, Storage object uploads, Edge Function deployment, secrets, schedulers, Razorpay/payment configuration, frontend environment changes, hosting deployment, feature-flag activation, PR merge, or branch/PR state changes. Each requires its own review and explicit approval.
+
+## Approval wording
+
+After the restorable Production backup is confirmed and the final gates are reviewed, the owner must explicitly state:
+
+> I approve installing the exact 20-module Production baseline listed in this checkpoint, from frozen SQL tree commit 65f4b7e44304dbe1e89db58e1da48b5625f5d203, into Supabase project gttcbcmwibafbvkebhhh, using the reviewed Production-only installer and recovery procedure.
+
+A generic “continue” is not this approval. Until that exact approval is given after the backup gate, **do not execute Production SQL or make Production changes**.
+
+PR #2 remains open, draft and unmerged.
