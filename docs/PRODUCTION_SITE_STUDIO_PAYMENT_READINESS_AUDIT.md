@@ -134,3 +134,27 @@ Therefore the candidate payment package has a second hard prerequisite beyond th
 7. Run a complete disposable PostgreSQL replay from the exact Production schema snapshot and run adversarial ACL, idempotency, amount/currency, signature, retry, and account-deletion tests before proposing any Production SQL.
 
 No Production SQL or runtime configuration was changed.
+
+
+## Production billing-table compatibility check (2026-12-03)
+
+A read-only catalog inspection of the actual Production `public.site_billing_accounts` confirmed these existing checks:
+
+- `amount_minor` already permits exactly 30000, 70000, and 120000 INR minor units.
+- `billing_plan_id` already permits the three publishing plan identifiers.
+- The existing constraint name is `site_billing_accounts_billing_plan_id_check`.
+- The proposal attempts to drop `site_billing_accounts_plan_id_check` (a different name), then creates another plan check. This is a migration defect to correct in a reviewed replacement; do not apply the proposal unchanged.
+- Production's current billing status check does not include `authorized`. The older subscription webhook processor expects and writes that state, further evidence that the legacy subscription state-machine migrations should not be imported into the one-time order release.
+- Production's existing `site_billing_trial_window_check` currently permits a 24-hour trial for non-legacy statuses and requires trial timestamps for non-legacy rows. The one-time order proposal deliberately broadens this for paid-only active accounts. That is a material billing semantic change and must be isolated, tested for every status, and reviewed against first-publication trial immutability before release.
+
+The current table also has owner/project foreign keys with cascading deletion and existing Razorpay subscription columns. Production billing-account count remains zero from the prior reconciliation, but schema changes still need to preserve the account-deletion lifecycle and future data correctness.
+
+### Concrete source defects / risks now tracked
+
+1. The proposal's billing-plan constraint drop name does not match Production's actual constraint name.
+2. The proposal expects `private.razorpay_webhook_events`, absent in Production; the legacy table's event schema is subscription-centric and is not a safe substitute.
+3. The follow-up schema barrier installs a trigger on `private.site_test_payment_orders`, which is absent in Production and belongs to the separate QA-only payment lane. A Production-only package must not require or create that Test Mode fixture table merely to install the barrier. The barrier should be adapted to guard only the Production order table(s) that are actually part of the approved package.
+4. The payment-evidence retry compatibility migration replaces both Test Mode and production evidence functions. It cannot be applied as-is when the Test Mode relations/functions are intentionally absent; split the Production-only delta after reviewing semantic equivalence, rather than creating dummy Test Mode tables.
+5. Account-deletion history migrations reference several absent relations, including the platform finance table and Test Mode ledger. They remain excluded from the minimal Production payment package unless a separate, fully dependency-closed lifecycle package is designed and replayed.
+
+These are source-level findings from repository SQL and a read-only Production catalog inspection. They are not a claim that the proposed replacement package has been built or replayed. No Production schema or runtime setting was changed.
