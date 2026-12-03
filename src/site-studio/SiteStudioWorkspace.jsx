@@ -29,7 +29,7 @@ const AdvancedVisualEditor = lazy(() => import("./advanced-editor/AdvancedVisual
 const ProfessionalEditorWorkspace = lazy(() => import("./professional-editor/ProfessionalEditorWorkspace.jsx"));
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
-const ASSET_BUCKET = "site-studio-assets";
+const ASSET_BUCKET = "site-studio-assets-private";
 const PRIVATE_ASSET_BUCKET_RELEASED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_BUCKET_RELEASED === "true";
 const PRIVATE_ASSET_DELIVERY_ENABLED = PRIVATE_ASSET_BUCKET_RELEASED && import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
 // Uploads stay disabled until the private bucket, public delivery proxy and upload path are all released.
