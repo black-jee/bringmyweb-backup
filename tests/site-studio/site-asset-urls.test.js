@@ -18,14 +18,16 @@ test("public bucket compatibility keeps current public URLs while private delive
 
 test("owner private previews use signed storage URLs for exact project paths", async () => {
   let requested;
-  const client = { storage: { from: () => ({ createSignedUrls: async (paths, ttl) => {
+  let requestedBucket;
+  const client = { storage: { from: (bucket) => { requestedBucket = bucket; return { createSignedUrls: async (paths, ttl) => {
     requested = { paths, ttl };
     return { data: [{ path: paths[0], signedUrl: "https://storage.test/signed/one" }], error: null };
-  } }) } };
+  } }; } } };
   assert.deepEqual(await resolveOwnerSiteAssetUrls(client, document, projectId, {
     privateAssetDelivery: true, expiresInSeconds: 900
   }), { [assetId]: "https://storage.test/signed/one" });
   assert.deepEqual(requested, { paths: [projectId + "/" + assetId], ttl: 900 });
+  assert.equal(requestedBucket, "site-studio-assets-private");
 });
 
 test("public private delivery uses the no-store Edge Function proxy for each referenced asset", async () => {
