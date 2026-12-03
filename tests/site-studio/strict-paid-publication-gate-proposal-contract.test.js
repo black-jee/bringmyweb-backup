@@ -194,9 +194,9 @@ test("Production entitlement expiry worker shares the owner lock before billing 
   const billingMutation = finalizer.indexOf("insert into public.site_billing_accounts");
   assert.ok(finalizerOwnerLock >= 0 && finalizerProjectLock > finalizerOwnerLock);
   assert.ok(orderRowLock > finalizerProjectLock && billingMutation > orderRowLock, "payment finalizer must serialize before billing mutation");
-  assert.match(paymentEvidenceMigration, /revoke all on function public\\.complete_site_publishing_order\\(text,text,integer,text\\)[\\s\\S]*from public, anon, authenticated[\\s\\S]*grant execute on function public\\.complete_site_publishing_order\\(text,text,integer,text\\)[\\s\\S]*to service_role/i);
-  assert.match(paymentEvidenceMigration, /revoke all on function public\\.record_site_publishing_payment_evidence\\([\\s\\S]*from public, anon, authenticated[\\s\\S]*grant execute on function public\\.record_site_publishing_payment_evidence\\([\\s\\S]*to service_role/i);
-  assert.match(paymentEvidenceMigration, /revoke all on function public\\.fulfill_site_publishing_payment_evidence\\(text\\)[\\s\\S]*from public, anon, authenticated[\\s\\S]*grant execute on function public\\.fulfill_site_publishing_payment_evidence\\(text\\)[\\s\\S]*to service_role/i);
+  assert.match(paymentEvidenceMigration, /revoke all on function public\.complete_site_publishing_order\\(text,text,integer,text\\)[\\s\\S]*from public, anon, authenticated[\\s\\S]*grant execute on function public\.complete_site_publishing_order\\(text,text,integer,text\\)[\\s\\S]*to service_role/i);
+  assert.match(paymentEvidenceMigration, /revoke all on function public\.record_site_publishing_payment_evidence\\([\\s\\S]*from public, anon, authenticated[\\s\\S]*grant execute on function public\.record_site_publishing_payment_evidence\\([\\s\\S]*to service_role/i);
+  assert.match(paymentEvidenceMigration, /revoke all on function public\.fulfill_site_publishing_payment_evidence\\(text\\)[\\s\\S]*from public, anon, authenticated[\\s\\S]*grant execute on function public\.fulfill_site_publishing_payment_evidence\\(text\\)[\\s\\S]*to service_role/i);
 });
 
 
