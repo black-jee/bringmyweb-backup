@@ -30,6 +30,7 @@ function SiteStudioAccessBlocked({ message, onSignOut }) {
 export default function SiteStudioApp() {
   const pathname = window.location.pathname;
   const isPublicRoute = pathname.startsWith("/site/");
+  const isPublicHomeRoute = pathname === "/";
   const slug = isPublicRoute ? getPublicSiteSlug(pathname) : "";
   const authMode = getSiteStudioAuthMode(pathname);
   const isAuthRoute = ["/login", "/signup", "/forgot-password", "/reset-password"].includes(pathname);
@@ -56,11 +57,11 @@ export default function SiteStudioApp() {
   // session and verifies the account role. This only fetches the lazy module;
   // rendering and account-scoped requests remain gated behind access verification.
   useEffect(() => {
-    if (!canOpenSiteStudio || isPublicRoute || isAuthRoute || passwordRecovery) return;
+    if (!canOpenSiteStudio || isPublicRoute || isPublicHomeRoute || isAuthRoute || passwordRecovery) return;
     void loadWorkspaceModule().catch(() => {});
-  }, [canOpenSiteStudio, isPublicRoute, isAuthRoute, passwordRecovery]);
+  }, [canOpenSiteStudio, isPublicRoute, isPublicHomeRoute, isAuthRoute, passwordRecovery]);
   useEffect(() => {
-    if (!canResolveAuth || isPublicRoute || !SUPABASE_URL) return;
+    if (!canResolveAuth || isPublicRoute || isPublicHomeRoute || !SUPABASE_URL) return;
     try {
       const origin = new URL(SUPABASE_URL).origin;
       if (!origin.startsWith("https://")) return;
@@ -75,10 +76,10 @@ export default function SiteStudioApp() {
       dns.href = origin;
       document.head.appendChild(dns);
     } catch { /* Optional connection warm-up must never block authentication. */ }
-  }, [canResolveAuth, isPublicRoute]);
+  }, [canResolveAuth, isPublicRoute, isPublicHomeRoute]);
 
   useEffect(() => {
-    if (!canResolveAuth || isPublicRoute) return;
+    if (!canResolveAuth || isPublicRoute || isPublicHomeRoute) return;
     let active = true;
     let recoveryDetected = passwordRecovery;
     let authSubscription = null;
@@ -235,7 +236,7 @@ export default function SiteStudioApp() {
       authResolutionRef.current += 1;
       authSubscription?.unsubscribe();
     };
-  }, [canResolveAuth, isPublicRoute, passwordRecovery]);
+  }, [canResolveAuth, isPublicRoute, isPublicHomeRoute, passwordRecovery]);
 
   useEffect(() => {
     if (!callbackNotice) return;
@@ -258,6 +259,8 @@ export default function SiteStudioApp() {
     if (current !== destination) window.location.replace(destination);
   }, [authStatus, passwordRecovery, isAuthRoute]);
 
+  // Keep the public entry point login-first; workspace routes remain behind auth and readiness checks.
+  if (isPublicHomeRoute) return <SiteStudioAuthExperience mode="signup" notice={callbackNotice}/>;
   if (!canResolveAuth || isPublicRoute) {
     const productionPending = deploymentAccess.status === "production-schema-pending";
     const title = productionPending ? "Production Site Studio setup pending" : "Site Studio is safely paused";
