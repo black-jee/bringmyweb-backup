@@ -37,20 +37,11 @@ begin
     raise exception 'target account does not exist' using errcode = 'P0002';
   end if;
 
-  select * into v_existing
-  from private.account_deletion_jobs
-  where user_id = p_user_id
-  for update;
-
-  if found then
-    return v_existing.object_paths;
-  end if;
-
   -- A provider order may still be payable even when the external request's
   -- response was lost. Block self-service deletion until every such order is
-  -- reconciled to paid or failed. This shares the owner lock with provider
-  -- request claim/attach, so either deletion wins and claim sees its barrier,
-  -- or claim wins and deletion observes the open order.
+  -- reconciled to paid or failed. This check must precede the existing-job
+  -- retry path too: a legacy deletion job must not bypass this new payment gate.
+  -- The shared owner lock serializes this check with provider request claim.
   if exists (
     select 1
       from private.site_publishing_orders as publishing_order
@@ -59,6 +50,15 @@ begin
   ) then
     raise exception 'site_publishing_payment_pending'
       using errcode = '55000';
+  end if;
+
+  select * into v_existing
+  from private.account_deletion_jobs
+  where user_id = p_user_id
+  for update;
+
+  if found then
+    return v_existing.object_paths;
   end if;
 
   select coalesce(array_agg(id), '{}'::uuid[])
