@@ -77,3 +77,17 @@ Validation evidence was also refreshed:
 - Important distinction: the current Manual Validation run's real local Supabase Auth/Storage integration exercises the legacy migration stack. The 20-module candidate has PostgreSQL 17 stub replay and isolated identity-contract evidence, but still needs its own real local Supabase Auth/Storage integration pass.
 
 The remaining installation gates are: candidate-specific local Supabase/Auth/Storage integration, a Production-only versioned installer with tested partial-install recovery, and a provider-supported restore point. No backup action is available through the connected Supabase operations, so this remains a hard pre-install gate. Exact SQL approval is still required. No Production change was made.
+
+## Fresh Production recheck — 3 Dec 2026
+
+The read-only Production recheck was completed on 3 Dec 2026 through the Supabase account link that exposes the dedicated Production project. The Primary link returned permission denied, but the separate Testing001-linked account listed and permitted read-only access to the Production project. No writes were performed and Testing001 was not modified.
+
+- Project `bringmyweb-production`, ref `gttcbcmwibafbvkebhhh`: `ACTIVE_HEALTHY`, Mumbai (`ap-south-1`), PostgreSQL `17.12.0.002`.
+- Explicit read-only catalog query: 0 application relations, 0 application routines, 0 application triggers, 0 application RLS policies, 0 Auth users, 0 Storage buckets, 0 Storage objects, and no application migration ledger.
+- Explicit `public` and `private` table listing returned no tables.
+- Supabase migration listing returned an empty list; Edge Function listing returned an empty list.
+- Supabase security, performance and health checks completed with 0 reported issues.
+
+This confirms the application database is still empty immediately before installation, but it is not a restorable backup. No backup/PITR creation or inspection action is available in the connected Supabase tool set. A provider-supported restorable backup/restore point remains a mandatory pre-install gate and must be obtained/confirmed through the Supabase project dashboard or provider-supported backup process.
+
+The candidate-specific installer and partial-failure/restart integration run passed on source commit `a9da95d3144ab998df9fb4c56253ad1760f1ec21` (GitHub Actions run [#3](https://github.com/black-jee/bringmyweb-backup/actions/runs/47038099838)). The documentation update itself is on a later commit; it does not change the SQL package or installer. PR #2 remains draft/open/unmerged. No Production SQL, Auth, Storage, Edge Function, secret, scheduler, payment, or hosting configuration was changed.
