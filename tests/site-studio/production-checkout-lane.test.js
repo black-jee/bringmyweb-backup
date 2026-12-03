@@ -4,6 +4,10 @@ import { readFileSync } from "node:fs";
 
 const workspace = readFileSync(new URL("../../src/site-studio/SiteStudioWorkspace.jsx", import.meta.url), "utf8");
 const app = readFileSync(new URL("../../src/site-studio/SiteStudioApp.jsx", import.meta.url), "utf8");
+const customerRecovery = readFileSync(new URL("../../supabase/functions/reconcile-my-site-publishing-order/index.ts", import.meta.url), "utf8");
+const recoveryMigration = readFileSync(new URL("../../supabase/migrations/20261203120000_site_publishing_customer_order_recovery.sql", import.meta.url), "utf8");
+const supabaseConfig = readFileSync(new URL("../../supabase/config.toml", import.meta.url), "utf8");
+
 
 test("Render deployment environment is read by both the auth gate and workspace", () => {
   assert.match(app, /VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT/);
@@ -56,4 +60,32 @@ test("Production verification failures remain on the Production recovery screen"
 
 test("The browser never calls the internal Production reconciliation endpoint", () => {
   assert.doesNotMatch(workspace, /functions\.invoke\(["']reconcile-site-publishing-order["']/);
+});
+
+test("Customer Production recovery is authenticated and owner-scoped", () => {
+  assert.match(supabaseConfig, /\[functions\.reconcile-my-site-publishing-order\]\s+verify_jwt = true/);
+  assert.match(customerRecovery, /auth\.getUser\(bearer\)/);
+  assert.match(customerRecovery, /get_my_site_publishing_order_reconciliation_context/);
+  assert.match(recoveryMigration, /o\.owner_user_id = auth\.uid\(\)/);
+  assert.match(recoveryMigration, /grant execute[\s\S]*to authenticated/i);
+  assert.match(recoveryMigration, /revoke all[\s\S]*from public, anon/i);
+});
+
+test("Customer recovery never accepts client-supplied payment amount or provider order references", () => {
+  assert.match(customerRecovery, /orderRecordId/);
+  assert.match(customerRecovery, /context\.amount_minor/);
+  assert.match(customerRecovery, /context\.receipt/);
+  assert.match(customerRecovery, /record_site_publishing_payment_evidence/);
+  assert.match(customerRecovery, /fulfill_site_publishing_payment_evidence/);
+  assert.doesNotMatch(customerRecovery, /DIMW_BILLING_RECONCILIATION_TOKEN/);
+  assert.match(customerRecovery, /RAZORPAY_MODE\) !== "test"/);
+});
+
+test("Production order recovery survives checkout dismissal and browser restarts", () => {
+  assert.match(workspace, /window\.localStorage\.setItem\("bringmyweb:production-payment-pending:/);
+  assert.match(workspace, /window\.localStorage\.getItem\("bringmyweb:production-payment-pending:/);
+  assert.match(workspace, /window\.localStorage\.getItem\(requestStorageKey\)/);
+  assert.match(workspace, /phase: "created"/);
+  assert.match(workspace, /reconcile-my-site-publishing-order/);
+  assert.match(workspace, /This same order is still unpaid/);
 });
