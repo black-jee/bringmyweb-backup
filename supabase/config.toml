@@ -29,7 +29,8 @@ enabled = true
 file_size_limit = "3MiB"
 
 # Keep the disposable local mail catcher away from ports pre-bound by hosted CI runners.
-[inbucket]
+# Supabase CLI v3 requires the local_smtp section name.
+[local_smtp]
 enabled = true
 port = 55324
 smtp_port = 55325
