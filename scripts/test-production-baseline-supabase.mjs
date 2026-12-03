@@ -142,25 +142,38 @@ const assetPath = projectA + "/ast_" + randomUUID().replace(/-/g, "").slice(0, 2
 let userADeleted = false;
 
 try {
-  console.log("==> Testing clean-catalog preflight rejects unexpected custom types");
+  console.log("==> Testing clean-catalog preflight rejects unexpected custom types and domains");
   const installer = path.resolve("scripts/install-production-baseline.mjs");
-  runSql("create type public.production_baseline_preflight_sentinel as enum ('unexpected')");
-  runSql("create domain public.production_baseline_array_domain as text[]");
-  let customTypeRejected = false;
-  try {
-    execFileSync(process.execPath, [installer, "--local-test"], {
-      env: { ...process.env, DATABASE_URL: databaseUrl },
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-  } catch (error) {
-    customTypeRejected = String(error.stderr || "").includes("pre-existing custom types/domains");
-  }
-  assert.equal(customTypeRejected, true, "installer must reject a pre-existing custom type");
-  assert.equal(runSql("select to_regclass('private.production_baseline_installations') is null"), "t",
-    "custom-type preflight rejection must happen before creating the installer ledger");
-  runSql("drop domain public.production_baseline_array_domain");
-  runSql("drop type public.production_baseline_preflight_sentinel");
+  const assertCustomTypeRejected = (createSql, dropSql, description) => {
+    runSql(createSql);
+    try {
+      let rejected = false;
+      try {
+        execFileSync(process.execPath, [installer, "--local-test"], {
+          env: { ...process.env, DATABASE_URL: databaseUrl },
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+      } catch (error) {
+        rejected = String(error.stderr || "").includes("pre-existing custom types/domains");
+      }
+      assert.equal(rejected, true, "installer must reject " + description);
+      assert.equal(runSql("select to_regclass('private.production_baseline_installations') is null"), "t",
+        "custom-type preflight rejection must happen before creating the installer ledger");
+    } finally {
+      runSql(dropSql);
+    }
+  };
+  assertCustomTypeRejected(
+    "create type public.production_baseline_preflight_sentinel as enum ('unexpected')",
+    "drop type public.production_baseline_preflight_sentinel",
+    "a pre-existing enum",
+  );
+  assertCustomTypeRejected(
+    "create domain public.production_baseline_array_domain as text[]",
+    "drop domain public.production_baseline_array_domain",
+    "a pre-existing domain over an array type",
+  );
 
   console.log("==> Testing clean-catalog preflight rejects an unexpected private schema");
   runSql("create schema private");
