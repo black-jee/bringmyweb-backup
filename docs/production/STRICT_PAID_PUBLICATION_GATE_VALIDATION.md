@@ -691,7 +691,7 @@ both retention approaches as independent package modules.
 
 #### In-memory source assertion pass — 2026-12-04
 
-Ran 20 direct in-memory source assertions against the exact current branch files
+Ran 28 direct in-memory source assertions across two passes against the exact current branch files
 through the connected GitHub file reader (not the repository's Node/Deno test
 runner). All 20 passed:
 
@@ -705,7 +705,7 @@ runner). All 20 passed:
   signature verification, webhook raw-body HMAC, evidence persistence before
   fulfillment, and customer server-side reconciliation.
 
-These checks are static string/source-contract assertions only. They do not
+The first pass covered 11 SQL and 9 Edge Function/config invariants; the follow-up pass added 8 assertions for the superseded history migration, replacement anonymization proposal, updated contract tests, expiry schedule test, and checkout transaction boundaries. These checks are static string/source-contract assertions only. They do not
 parse SQL, run PL/pgSQL, execute the existing Node/Deno test files, simulate
 PostgreSQL advisory-lock contention, deploy Edge Functions, or exercise the
 browser journey. They are not a substitute for the required disposable
