@@ -93,10 +93,11 @@ function sqlLiteral(value) {
   return "'" + String(value).replaceAll("'", "''") + "'";
 }
 function runPsql(args, options = {}) {
-  return execFileSync("psql", [databaseUrl, "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", ...args], {
+  const output = execFileSync("psql", [databaseUrl, "-X", "-q", "-A", "-t", "-v", "ON_ERROR_STOP=1", ...args], {
     encoding: "utf8",
     stdio: options.inherit ? "inherit" : ["ignore", "pipe", "pipe"],
-  }).trim();
+  });
+  return typeof output === "string" ? output.trim() : "";
 }
 
 const modules = entries.map((entry) => {
