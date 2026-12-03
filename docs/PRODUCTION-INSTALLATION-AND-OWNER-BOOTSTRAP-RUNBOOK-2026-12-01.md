@@ -223,3 +223,17 @@ Prepared, but not yet executed:
 - `scripts/test-production-baseline-supabase.mjs` starts from a clean local Supabase stack (empty migrations directory), applies the exact 20 candidate modules, then tests Auth profile role isolation, private Storage owner isolation and service-role reads, plus the persisted account-deletion Storage manifest and receipt flow through the real local Auth/Storage APIs.
 - Run this focused workflow once and inspect the actual job log. It is separate from the full legacy Manual Validation workflow and should not require another full validation run.
 - Until it passes, the 20-module candidate has PostgreSQL 17 replay evidence but not a verified real local Supabase Auth/Storage integration result.
+
+## Versioned installer implementation — validation pending
+
+A guarded installer candidate is now present at `scripts/install-production-baseline.mjs`.
+
+- It verifies all 20 source files against the manifest's Git blob IDs and byte lengths, and computes SHA-256 digests for the installation ledger.
+- It refuses to run in local-test mode against a non-local database host.
+- Production mode is pinned to project ref `gttcbcmwibafbvkebhhh` and requires explicit CLI confirmation, a provider backup/restore-point reference, a fresh empty-catalog confirmation, and an exact-package approval environment gate.
+- Before the first module, it checks that the application catalog, Auth users and Storage buckets/objects are empty.
+- Each module's outer transaction wrapper is validated and moved under a single transaction with its matching checksum-ledger row. A failure rolls back both the module and its ledger record.
+- The installer records an ordered, contiguous ledger and refuses mismatched checksums or module identities. It uses a transaction advisory lock and rechecks the ledger after acquiring the lock to prevent concurrent installers from applying the same module twice.
+- The candidate-specific local Supabase integration driver now deliberately interrupts after module 8, verifies that exactly eight module/ledger pairs committed, restarts the installer, and expects it to verify/skip modules 1–8 and finish modules 9–20 before continuing the Auth/Storage API tests.
+
+**Important:** this implementation has been committed to the candidate branch but the updated workflow has not yet run. The partial-failure/restart behavior is therefore a test plan, not a passed result. Do not use the installer against Production until the updated disposable workflow passes and the exact Production SQL/operational package is separately approved. A provider-supported restorable backup and fresh Production read-only snapshot remain mandatory gates.
