@@ -48,7 +48,7 @@ No historical `supabase/migrations/` files are included. No Testing001 data, Aut
 
 ## Mandatory gates before execution
 
-1. Obtain and record a provider-supported, restorable backup/PITR restore point for this exact Production project. A catalog snapshot or empty-database check is not a backup.
+1. Record the owner-directed no-backup risk acceptance. No provider-supported restore point exists or is claimed; the installer requires BOTH `--accept-no-backup-risk` and `PRODUCTION_NO_BACKUP_RISK_ACCEPTED=YES`.
 2. Recheck the Production project ref and empty catalog immediately before execution.
 3. Review the exact 20 file contents and manifest hashes at the frozen SQL tree commit.
 4. Confirm the Production-only installer, transaction ledger, interruption/restart behavior and recovery plan are the approved execution mechanism.
@@ -62,11 +62,11 @@ This checkpoint does not authorize Auth user creation, first-owner promotion, MF
 
 ## Approval wording
 
-After the restorable Production backup is confirmed and the final gates are reviewed, the owner must explicitly state:
+After the revised disposable validation and final read-only Production recheck, the owner must explicitly approve the exact SQL package by stating:
 
 > I approve installing the exact 20-module Production baseline listed in this checkpoint, from frozen SQL tree commit 65f4b7e44304dbe1e89db58e1da48b5625f5d203, into Supabase project gttcbcmwibafbvkebhhh, using the reviewed Production-only installer and recovery procedure.
 
-A generic “continue” is not this approval. Until that exact approval is given after the backup gate, **do not execute Production SQL or make Production changes**.
+A generic “continue” or the earlier no-backup instruction is not this approval. Until exact package approval is given, **do not execute Production SQL or make Production changes**.
 
 PR #2 remains open, draft and unmerged.
 
