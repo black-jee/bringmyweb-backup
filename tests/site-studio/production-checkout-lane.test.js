@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const workspace = readFileSync(new URL("../../src/site-studio/SiteStudioWorkspace.jsx", import.meta.url), "utf8");
 const app = readFileSync(new URL("../../src/site-studio/SiteStudioApp.jsx", import.meta.url), "utf8");
 const customerRecovery = readFileSync(new URL("../../supabase/functions/reconcile-my-site-publishing-order/index.ts", import.meta.url), "utf8");
-const recoveryMigration = readFileSync(new URL("../../supabase/migrations/20261203120000_site_publishing_customer_order_recovery.sql", import.meta.url), "utf8");
+const recoveryMigration = readFileSync(new URL("../../supabase/migrations/20261203140000_site_publishing_customer_order_recovery.sql", import.meta.url), "utf8");
 const supabaseConfig = readFileSync(new URL("../../supabase/config.toml", import.meta.url), "utf8");
 const createOrderFunction = readFileSync(new URL("../../supabase/functions/create-site-publishing-order/index.ts", import.meta.url), "utf8");
 const orderContractMigration = readFileSync(new URL("../../supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", import.meta.url), "utf8");
