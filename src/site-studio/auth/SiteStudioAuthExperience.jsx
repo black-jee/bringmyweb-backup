@@ -48,6 +48,8 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const [ownerMfa, setOwnerMfa] = useState(null);
+  const [ownerCode, setOwnerCode] = useState("");
   const returnTo = useMemo(
     () => getSiteStudioReturnToFromSearch(window.location.search, window.location.origin),
     []
@@ -62,6 +64,55 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
   }, [returnTo]);
 
   const authHref = (path) => path + "?next=" + encodeURIComponent(returnTo);
+
+  const beginOwnerMfa = async (user) => {
+    if (user?.email?.trim().toLowerCase() !== "bhavishyanamdeo23@gmail.com") return false;
+    const { data: profile, error: profileError } = await supabase.from("profiles").select("platform_role").eq("id", user.id).maybeSingle();
+    if (profileError || !profile || !["member", "owner"].includes(profile.platform_role)) throw new Error("Production owner profile could not be verified.");
+    const { data: factors, error: factorError } = await supabase.auth.mfa.listFactors();
+    if (factorError) throw factorError;
+    const verified = factors?.totp?.find((factor) => factor.status === "verified");
+    if (verified) {
+      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verified.id });
+      if (challengeError) throw challengeError;
+      setOwnerMfa({ factorId: verified.id, challengeId: challenge.id, role: profile.platform_role });
+      setSuccess("Enter the current code from your authenticator app to continue.");
+      return true;
+    }
+    const { data: enrollment, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "BringMyWeb Production owner" });
+    if (enrollError) throw enrollError;
+    setOwnerMfa({ factorId: enrollment.id, challengeId: null, role: profile.platform_role, qrCode: enrollment.totp?.qr_code || "", secret: enrollment.totp?.secret || "" });
+    setSuccess("Scan the QR code with an authenticator app, then enter its six-digit code.");
+    return true;
+  };
+
+  const verifyOwnerMfa = async (event) => {
+    event.preventDefault();
+    if (!ownerMfa || !/^\d{6}$/.test(ownerCode.trim())) { setError("Enter the six-digit authenticator code."); return; }
+    setBusy(true);
+    setError("");
+    try {
+      let challengeId = ownerMfa.challengeId;
+      if (!challengeId) {
+        const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: ownerMfa.factorId });
+        if (challengeError) throw challengeError;
+        challengeId = challenge.id;
+      }
+      const { error: verifyError } = await supabase.auth.mfa.verify({ factorId: ownerMfa.factorId, challengeId, code: ownerCode.trim() });
+      if (verifyError) throw verifyError;
+      const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (assuranceError || assurance?.currentLevel !== "aal2") throw new Error("Authenticator verification did not establish AAL2. Please try again.");
+      if (ownerMfa.role === "member") {
+        const { error: bootstrapError } = await supabase.functions.invoke("production-owner-bootstrap", { body: {} });
+        if (bootstrapError) throw bootstrapError;
+      }
+      window.location.assign(returnTo);
+    } catch (reason) {
+      setError(reason?.message || "Authenticator verification failed. Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  };
   const isSignup = mode === "signup";
   const isForgot = mode === "forgot";
   const isReset = mode === "reset";
@@ -140,6 +191,9 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
         password
       });
       if (signinError) throw signinError;
+      const { data: signedIn } = await supabase.auth.getUser();
+      const needsOwnerMfa = await beginOwnerMfa(signedIn?.user);
+      if (!needsOwnerMfa) window.location.assign(returnTo);
     } catch (reason) {
       setError(reason?.message || "We couldn't complete that request. Please try again.");
     } finally {
@@ -207,7 +261,21 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
             </>
           ) : null}
 
-          {isReset && !recoverySession ? (
+          {ownerMfa ? (
+            <form className="studio-auth-form" onSubmit={verifyOwnerMfa} aria-busy={busy}>
+              <div className="studio-auth-message success" role="status">Production owner access requires authenticator verification (AAL2).</div>
+              {ownerMfa.qrCode ? (
+                <div className="studio-auth-message">
+                  <p>Scan this QR code with your authenticator app.</p>
+                  <img src={ownerMfa.qrCode} alt="Authenticator enrollment QR code" style={{ display: "block", maxWidth: "220px", margin: "12px auto" }}/>
+                  <p>Manual setup key: <strong>{ownerMfa.secret}</strong></p>
+                </div>
+              ) : null}
+              <AuthField id="owner-authenticator-code" label="AUTHENTICATOR CODE" value={ownerCode} onChange={event => setOwnerCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit code" autoComplete="one-time-code" minLength={6} maxLength={6} inputMode="numeric" disabled={busy}/>
+              {error ? <div className="studio-auth-message error" role="alert">{error}</div> : null}
+              <button className="studio-auth-submit" type="submit" disabled={busy || ownerCode.length !== 6}>{busy ? "Verifying…" : "Verify and continue"} <ArrowRight size={17} aria-hidden="true"/></button>
+            </form>
+          ) : isReset && !recoverySession ? (
             <div className="studio-auth-message error" role="alert">
               This password reset link is invalid or has expired. Request a new link to continue.
               <a href={authHref("/forgot-password")}>Request another reset link <ArrowRight size={15}/></a>
