@@ -229,7 +229,7 @@ export default function SiteStudioApp() {
   }
   if (authStatus === "checking") return <SiteStudioLoading title="Opening your workspace" message="Restoring your sign-in session…" />;
   if (authStatus === "blocked") return <SiteStudioAccessBlocked message={accessMessage} onSignOut={() => supabase.auth.signOut()}/>;
-  if (authStatus === "signed-out") return <SiteStudioAuthExperience mode={authMode} notice={accessMessage || callbackNotice}/>;
+  if (authStatus === "signed-out") return <SiteStudioAuthExperience mode={authMode} notice={accessMessage || callbackNotice} productionOwnerAuth={deploymentEnvironment === "production"}/>;
   if (!user) return <StudioLoadingState title="Opening your workspace" description="Your account is verified. Preparing your websites and tools…"/>;
   return <Suspense fallback={<SiteStudioLoading title="Preparing your workspace" message="Preparing your workspace… Loading your websites and tools…" />}><LazySiteStudioWorkspace user={user} onSignOut={()=>supabase.auth.signOut()}/></Suspense>;
 }
