@@ -26,3 +26,11 @@ test("customer dashboard and templates are not imported from the public root ent
   assert.doesNotMatch(entry, /SiteStudioWorkspace|SITE_STUDIO_TEMPLATE_REGISTRY/);
   assert.match(authApp, /import\("\.\/SiteStudioWorkspace\.jsx"\)/);
 });
+
+test("Render Production environment is detected outside Vercel", () => {
+  assert.match(authApp, /VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT/);
+  const workspace = readFileSync(new URL("../../src/site-studio/SiteStudioWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(workspace, /VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT/);
+  assert.match(authApp, /toLowerCase\(\)/);
+  assert.match(workspace, /IS_PRODUCTION_DEPLOYMENT = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "production"/);
+});
