@@ -272,3 +272,18 @@ The read-only anonymous EXECUTE inventory contained only the six public function
 ## Correction to the 2026-12-04 public-submission audit
 
 The earlier paragraph in this document that described the three public submission paths as missing an entitlement gate was based on reading the private RPC bodies and source migrations without inspecting the live table triggers. That conclusion was incomplete and is superseded by the trigger-level Production catalog inspection performed later on 2026-12-04. The live triggers and their definitions are now recorded above. The actual outstanding issue is lock/snapshot consistency during concurrent expiry, while all three submission-release switches are currently false. No Production change was made during this correction.
+
+
+## Serialized public-submission entitlement proposal — 2026-12-04
+
+A separate proposal was added after confirming the Production insert triggers already enforce public entitlement but do not serialize with the expiry worker:
+
+- Proposal: `supabase/proposals/20261204120000_serialized_public_submission_entitlement.sql`.
+- Source-contract test: `tests/site-studio/serialized-public-submission-entitlement-contract.test.js`.
+- The proposal replaces the two existing trigger-function bodies in place; it does not drop/recreate the three existing table triggers or alter their release switches.
+- Both trigger functions resolve the project owner, acquire the owner advisory lock `hashtextextended(owner_user_id::text, 0)`, then acquire the shared `site-test-payment:<project>` mutex, matching the corrected expiry worker's lock order.
+- After both locks, each trigger revalidates project/publication ownership and evaluates entitlement through a VOLATILE timestamp-aware internal predicate using `clock_timestamp()`. The public predicate wrapper uses the same helper with `statement_timestamp()`, keeping public reads and submissions on one entitlement-state policy while avoiding pre-wait statement time in a trigger.
+- The helper reads the Production release settings table `private.site_asset_release_settings`. It preserves the currently documented `legacy_review` public-read behavior; it does not authorize new publication writes.
+- The proposal does not enable `public_enforcement_enabled`, `enquiries_enabled`, `forms_enabled`, or `reviews_enabled`.
+
+**Validation status:** this is proposal-only source, not a Production migration. The new contract test has been added but has not been executed. No disposable PostgreSQL concurrency test has yet run, so the proposal is not install-ready. Before acceptance, verify the exact live table/column definitions and trigger attachment on an exact disposable Production baseline, then run two-session submission-versus-expiry tests under the supported transaction isolation level. Also test every billing state and assert denied submissions leave no submission or rate-limit side effects. No Production objects or settings were changed.
