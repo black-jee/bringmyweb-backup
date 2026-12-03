@@ -11,6 +11,7 @@ const createOrderFunction = readFileSync(new URL("../../supabase/functions/creat
 const orderContractMigration = readFileSync(new URL("../../supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", import.meta.url), "utf8");
 const orderProposal = readFileSync(new URL("../../supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql", import.meta.url), "utf8");
 const paymentEvidenceMigration = readFileSync(new URL("../../supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url), "utf8");
+const orderHistoryMigration = readFileSync(new URL("../../supabase/migrations/20261203150000_site_publishing_order_history_retention.sql", import.meta.url), "utf8");
 
 
 
@@ -119,4 +120,7 @@ test("One-time order migration is independent of the legacy subscription webhook
   assert.match(paymentEvidenceMigration, /create table private\\.site_publishing_payment_evidence/);
   assert.match(paymentEvidenceMigration, /record_site_publishing_payment_evidence/);
   assert.match(paymentEvidenceMigration, /fulfill_site_publishing_payment_evidence/);
+  assert.match(orderHistoryMigration, /drop constraint if exists site_publishing_orders_owner_user_id_fkey/);
+  assert.match(orderHistoryMigration, /drop constraint if exists site_publishing_orders_project_id_fkey/);
+  assert.match(orderHistoryMigration, /site_publishing_order_history_foreign_key_remains/);
 });
