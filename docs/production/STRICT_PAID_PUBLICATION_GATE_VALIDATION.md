@@ -86,6 +86,6 @@ Also assert function ACLs: authenticated can execute the public RPC; anon cannot
 
 - The SQL has only been authored from a read-only inspection of the live Production RPC and billing constraints. It has not been parsed or executed by PostgreSQL.
 - The existing PR #9 PGlite fixtures are simplified and do not replay the complete Production baseline or invoke the actual publication RPC.
-- The known five-minute legacy grace-expiry cron job lacks the owner lock, and the legacy subscription webhook processor also lacks it; both require explicit remediation or retirement before lock completeness can be claimed.
+- Historical Testing001-only grace-expiry and Test Mode subscription-webhook paths lack the owner lock; they are not included in the current Production baseline or new one-time checkout path. Their exclusion from any Production installation package must remain explicit.
 - The full Production payment package, checkout guard, webhook evidence chain, account-deletion behavior, and five legal/business release gates remain separate blockers.
 - Do not install this proposal, enable public entitlement enforcement, enable private asset delivery, or deploy checkout Edge Functions based on this document.
