@@ -479,54 +479,6 @@ revoke all on function public.mark_site_publishing_order_provider_unknown(uuid)
 grant execute on function public.mark_site_publishing_order_provider_unknown(uuid)
   to service_role;
 
--- A definite provider 4xx rejection occurs after the request is claimed.
--- Permit only that in-flight requesting row to become terminal failed; an
--- ambiguous provider_unknown row must never be failed/retried automatically.
-create or replace function public.fail_site_publishing_order(p_order_id uuid)
-returns boolean
-language plpgsql
-security definer
-set search_path = ''
-as $function$
-declare
-  v_rows integer;
-  v_owner_id uuid;
-  v_project_id uuid;
-begin
-  if p_order_id is null then
-    return false;
-  end if;
-
-  select o.owner_user_id, o.project_id
-    into v_owner_id, v_project_id
-    from private.site_publishing_orders o
-   where o.id = p_order_id;
-  if not found then
-    return false;
-  end if;
-
-  perform pg_advisory_xact_lock(hashtextextended(v_owner_id::text, 0));
-  perform pg_advisory_xact_lock(
-    hashtextextended('site-test-payment:' || v_project_id::text, 0)
-  );
-
-  update private.site_publishing_orders o
-     set status = 'failed'
-   where o.id = p_order_id
-     and o.owner_user_id = v_owner_id
-     and o.project_id = v_project_id
-     and o.status = 'requesting'
-     and o.paid_at is null;
-  get diagnostics v_rows = row_count;
-  return v_rows = 1;
-end;
-$function$;
-
-revoke all on function public.fail_site_publishing_order(uuid)
-  from public, anon, authenticated;
-grant execute on function public.fail_site_publishing_order(uuid)
-  to service_role;
-
 commit;
  then
     raise exception 'invalid_provider_order_reference' using errcode = '22023';
