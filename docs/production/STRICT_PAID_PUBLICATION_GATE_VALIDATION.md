@@ -21,7 +21,7 @@ This predicate is deliberately stricter than the public-serving/read entitlement
 
 ## Locking and expiry boundary
 
-Production's `private.is_active_account_for_write()` acquires the shared owner-scoped transaction advisory lock before publication proceeds. The publication RPC must retain that first step. Its `published_at` value is also assigned with `clock_timestamp()` after owner/project lock acquisition; transaction-start `now()` could otherwise record a timestamp from before a long lock wait.
+Production's `private.is_active_account_for_write()` acquires the shared owner-scoped transaction advisory lock before publication proceeds. The publication RPC must retain that first step. Its `published_at` value is assigned with `clock_timestamp()` after the paid-entitlement check and owner/project lock acquisition; transaction-start `now()` could otherwise record a timestamp from before a long lock wait or before the authorization check.
 
 Source audit of the current PR #9 SQL (static inspection only):
 - `20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql`: the one-time payment finalizer takes the same owner advisory lock, then the `site-test-payment:<project>` mutex, then locks the order row before changing `site_billing_accounts`. Evidence ingestion and fulfillment use the same owner-then-project lock sequence.
