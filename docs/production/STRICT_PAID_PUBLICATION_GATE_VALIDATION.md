@@ -145,6 +145,17 @@ A fresh read-only inspection of Production project `gttcbcmwibafbvkebhhh` on 202
 
 Therefore the repository's lock-corrected expiry-worker migration is not live, and the Production scheduler is not merely an unverified job list: the `pg_cron` extension itself is absent. Before any entitlement-enforcement rollout, the installation plan must explicitly review/enable the managed `pg_cron` extension, apply and verify `20261130094238_restore_publication_project_lock_protocol.sql`, and then install/inspect the intended schedule. Do not assume the lifecycle migration's `cron.schedule` calls can run against this baseline, and do not enable public enforcement while either the worker lock protocol or scheduler lifecycle remains unresolved. This was read-only verification; no extension, schema, schedule, or data was changed.
 
+## Entitlement lifecycle migration is not Production-installable as-is
+
+A source review of `20261126104738_site_studio_entitlement_lifecycle.sql` and `20261126105145_site_studio_entitlement_expiry_idempotency.sql` found an additional package-order hazard:
+
+- The lifecycle migration header explicitly says it was applied only to isolated Testing001 during preview validation.
+- It defines the earlier expiry worker using a billing-row `FOR UPDATE SKIP LOCKED` CTE and then updates publication/project state without the shared owner/project advisory-lock protocol.
+- It directly queries `cron.job`, calls `cron.unschedule`, and schedules both reminder and expiry jobs, but neither this migration nor the expiry-idempotency migration installs `pg_cron`.
+- Production currently has no installed `pg_cron` extension. Therefore applying this historical migration as-is would fail at the scheduling block; simply installing pg_cron first would make it capable of scheduling the old lock-unsafe worker.
+
+Do not include either historical Testing001 lifecycle migration unchanged in the Production install sequence. Treat them as source/reference only. A Production-ready lifecycle package must be reconstructed deliberately against the current baseline: establish the required schema/functions, install/verify pg_cron as an explicit managed prerequisite, define only the lock-corrected expiry worker (including the shared owner/project mutex protocol), and create schedules only after the corrected worker is installed and verified. The reminder scheduler/function also needs an explicit Production dependency and permission review before scheduling. Keep public entitlement enforcement disabled until this complete sequence and its scheduler behavior have passed disposable replay and concurrency tests.
+
 ## Legacy subscription mutation paths — Production exclusion
 
 A final repository-path audit inspected the legacy subscription grace-expiry and Razorpay subscription-webhook routines alongside the new one-time payment evidence/finalization routines.
