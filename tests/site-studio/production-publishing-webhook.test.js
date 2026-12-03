@@ -7,6 +7,7 @@ const webhook = readFileSync(
   "utf8",
 );
 const config = readFileSync(new URL("../../supabase/config.toml", import.meta.url), "utf8");
+const packageJson = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
 
 test("Production Site Studio webhook is public only at the HTTP layer and verifies Razorpay signature", () => {
   assert.match(config, /\[functions\.razorpay-site-publishing-webhook\]\s+verify_jwt = false/);
@@ -38,4 +39,10 @@ test("The webhook cannot create orders, accept client amounts, or publish sites"
   assert.doesNotMatch(webhook, /create_site_publishing_order/);
   assert.doesNotMatch(webhook, /publish_site_version/);
   assert.doesNotMatch(webhook, /req\.json\(\)/);
+});
+
+test("The Edge Function type-check command includes customer recovery and the Production webhook", () => {
+  const edgeChecks = packageJson.scripts["test:billing-edge-runtime"];
+  assert.match(edgeChecks, /reconcile-my-site-publishing-order\\/index\\.ts/);
+  assert.match(edgeChecks, /razorpay-site-publishing-webhook\\/index\\.ts/);
 });
