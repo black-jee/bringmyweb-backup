@@ -261,3 +261,16 @@ The successful candidate-specific installer/recovery test is documented above an
 ## Additional installer preflight guards — 3 Dec 2026
 
 The controlled installer now also rejects any pre-existing enum/range/domain types in `public` or `private`, and rejects a pre-existing `private` schema when the installer ledger is absent. The disposable integration driver now tests both conditions using temporary sentinel objects and confirms rejection occurs before the ledger is created. These are source changes pending a fresh disposable integration run; the previous successful run does not cover them. The frozen 20 SQL modules are unchanged.
+
+
+## Updated candidate-specific installer integration evidence — 3 Dec 2026
+
+The latest dedicated disposable integration workflow supersedes the earlier “preflight guards pending” status above.
+
+- Run [#4](https://github.com/black-jee/bringmyweb-backup/actions/runs/47041908167) passed on commit `fce34b39332442bc657671787d6c39a387561033`.
+- Its job log verifies the independent enum and array-domain preflight rejection cases, rejection of an unexpected `private` schema without an installer ledger, interruption after module 8, checksum-verified restart/skip of modules 1–8, successful application of modules 9–20, and the final 20-module checksum-ledger pass.
+- Real local Supabase Auth/Storage checks also passed: hostile editable role metadata did not escalate roles; private bucket configuration was verified; owner upload/read succeeded; cross-owner and anonymous access were denied; trusted service-role read worked; and account-deletion Storage cleanup/recovery passed.
+- The environment was disposable local Supabase. This result does not establish Production installation, Production catalog parity, provider backup/restore capability, or authorization to write Production.
+- The immutable candidate SQL tree remains commit `65f4b7e44304dbe1e89db58e1da48b5625f5d203`. Installer/test hardening did not change the 20 SQL modules.
+- No Production or Testing001 writes were made. No Auth user, Storage bucket, Edge Function, secret, scheduler, payment configuration, frontend flag, or hosting deployment was changed.
+- Immediately before any Production installation, perform the fresh read-only Production snapshot, confirm exact project ref `gttcbcmwibafbvkebhhh`, and obtain the exact 20-module SQL approval specified in the 3 Dec approval checkpoint. The owner's no-backup instruction is recorded, but no restore point is claimed and generic “continue” is not SQL package approval.
