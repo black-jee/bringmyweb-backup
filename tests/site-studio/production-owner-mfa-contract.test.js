@@ -12,6 +12,7 @@ test("Production primary owner sessions require AAL2 after every auth source", (
   assert.match(app, /bhavishyanamdeo23@gmail\.com/);
   assert.match(app, /supabase\.auth\.mfa\.getAuthenticatorAssuranceLevel/);
   assert.match(app, /authStatus === "owner-mfa"/);
+  assert.match(app, /productionSupabaseUrl: import\.meta\.env\.VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL \|\| "https:\/\/gttcbcmwibafbvkebhhh\.supabase\.co"/);
   assert.match(app, /canResolveAuth = canOpenSiteStudio/);
   assert.match(app, /if \(!canResolveAuth \|\| isPublicRoute\)/);
   assert.match(app, /Owner identity verification is complete/);
