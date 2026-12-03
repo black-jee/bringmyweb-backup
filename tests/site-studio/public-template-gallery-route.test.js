@@ -3,18 +3,23 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const app = await readFile(new URL("../../src/site-studio/SiteStudioApp.jsx", import.meta.url), "utf8");
-const gallery = await readFile(new URL("../../src/site-studio/SiteStudioPublicTemplateGallery.jsx", import.meta.url), "utf8");\nconst home = await readFile(new URL("../../src/site-studio/SiteStudioPublicHome.jsx", import.meta.url), "utf8");
+const gallery = await readFile(new URL("../../src/site-studio/SiteStudioPublicTemplateGallery.jsx", import.meta.url), "utf8");
+const home = await readFile(new URL("../../src/site-studio/SiteStudioPublicHome.jsx", import.meta.url), "utf8");
 const renderConfig = await readFile(new URL("../../render.yaml", import.meta.url), "utf8");
 
-test("public template gallery route is rendered before the Production readiness gate", () => {
-  const publicRoute = app.indexOf("if (isPublicTemplateRoute)");
+test("public homepage and template gallery render before the Production readiness gate", () => {
+  const homeRoute = app.indexOf("if (isPublicHomeRoute)");
+  const galleryRoute = app.indexOf("if (isPublicTemplateRoute)");
   const productionGate = app.indexOf("if (!canOpenSiteStudio)");
-  assert.ok(publicRoute >= 0 && productionGate > publicRoute);
+  assert.ok(homeRoute >= 0 && productionGate > homeRoute);
+  assert.ok(galleryRoute >= 0 && productionGate > galleryRoute);
+  assert.match(home, /href="\/templates"/);
+  assert.match(home, /href="\/signup"/);
 });
 
-test("public homepage and template gallery render before the Production readiness gate", () => {\n  const homeRoute = app.indexOf("if (isPublicHomeRoute)");\n  const productionGate = app.indexOf("if (!canOpenSiteStudio)");\n  assert.ok(homeRoute >= 0 && productionGate > homeRoute);\n  assert.match(home, /href="\\/templates"/);\n  assert.match(home, /href="\\/signup"/);\n});\n\ntest("public homepage and template browsing do not start the authenticated session/profile flow", () => {
-  assert.match(app, /if \(!canOpenSiteStudio \|\| isPublicRoute \|\| isPublicTemplateRoute\) return;/);
-  assert.match(app, /if \(!canOpenSiteStudio \|\| isPublicRoute \|\| isPublicTemplateRoute \|\| isAuthRoute/);
+test("public homepage and template browsing bypass authenticated workspace initialization", () => {
+  assert.match(app, /isPublicRoute \|\| isPublicTemplateRoute \|\| isPublicHomeRoute/);
+  assert.match(app, /isPublicTemplateRoute \|\| isPublicHomeRoute \|\| isAuthRoute/);
 });
 
 test("using a public template sends visitors to signup and preserves their selected template", () => {
