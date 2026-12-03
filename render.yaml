@@ -18,6 +18,12 @@ services:
         source: /studio/*
         destination: /index.html
       - type: rewrite
+        source: /templates
+        destination: /index.html
+      - type: rewrite
+        source: /templates/
+        destination: /index.html
+      - type: rewrite
         source: /login
         destination: /index.html
       - type: rewrite
