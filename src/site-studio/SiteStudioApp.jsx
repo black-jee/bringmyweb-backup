@@ -57,7 +57,7 @@ export default function SiteStudioApp() {
   useEffect(() => {
     if (!canOpenSiteStudio || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute || isAuthRoute || passwordRecovery) return;
     void loadWorkspaceModule().catch(() => {});
-  }, [canOpenSiteStudio, isPublicRoute, isPublicTemplateRoute, isAuthRoute, passwordRecovery]);
+  }, [canOpenSiteStudio, isPublicRoute, isPublicTemplateRoute, isPublicHomeRoute, isAuthRoute, passwordRecovery]);
   useEffect(() => {
     if (!canOpenSiteStudio || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute || !SUPABASE_URL) return;
     try {
@@ -74,7 +74,7 @@ export default function SiteStudioApp() {
       dns.href = origin;
       document.head.appendChild(dns);
     } catch { /* Optional connection warm-up must never block authentication. */ }
-  }, [canOpenSiteStudio, isPublicRoute, isPublicTemplateRoute]);
+  }, [canOpenSiteStudio, isPublicRoute, isPublicTemplateRoute, isPublicHomeRoute]);
 
   useEffect(() => {
     if (!canOpenSiteStudio || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute) return;
