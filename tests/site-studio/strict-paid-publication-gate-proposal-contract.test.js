@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
-const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration, expiryMigration, accountWriteGuardMigration] = await Promise.all([
+const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration, expiryMigration, accountWriteGuardMigration, accountDeletionMigration] = await Promise.all([
   readFile(new URL("supabase/proposals/20261203150000_strict_paid_site_publication_gate.sql", root), "utf8"),
   readFile(new URL("docs/production/STRICT_PAID_PUBLICATION_GATE_VALIDATION.md", root), "utf8"),
   readFile(new URL("supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", root), "utf8"),
@@ -11,6 +11,7 @@ const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration,
   readFile(new URL("supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261130094238_restore_publication_project_lock_protocol.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261113100000_site_studio_active_account_write_guards.sql", root), "utf8"),
+  readFile(new URL("supabase/migrations/20261030090000_retry_safe_account_deletion.sql", root), "utf8"),
 ]);
 
 function routine(source, signature, nextSignature) {
@@ -242,4 +243,19 @@ test("legacy provider-request claim and unknown transitions use shared owner-pro
   assert.match(checkout, /grant execute on function public\.claim_site_publishing_provider_request\(uuid\)[\s\S]*to service_role/i);
   assert.match(checkout, /revoke all on function public\.mark_site_publishing_order_provider_unknown\(uuid\)[\s\S]*from public, anon, authenticated/i);
   assert.match(checkout, /grant execute on function public\.mark_site_publishing_order_provider_unknown\(uuid\)[\s\S]*to service_role/i);
+});
+
+
+test("account deletion preparation serializes with checkout and payment using the shared owner lock", () => {
+  const deletion = routine(accountDeletionMigration, "create or replace function public.prepare_account_deletion(");
+  const ownerLock = deletion.indexOf("pg_advisory_xact_lock(hashtextextended(p_user_id::text, 0))");
+  const deletionJobInsert = deletion.indexOf("insert into private.account_deletion_jobs");
+  const relationalCleanup = deletion.indexOf("delete from public.payment_evidence");
+  assert.ok(ownerLock >= 0 && deletionJobInsert > ownerLock, "deletion barrier must be committed under the shared owner lock");
+  assert.ok(relationalCleanup > deletionJobInsert, "deletion job must exist before account data cleanup begins");
+  assert.match(deletion, /platform owner accounts are protected/);
+  assert.match(checkout, /hashtextextended\(v_owner_id::text, 0\)/);
+  assert.match(paymentEvidenceMigration, /hashtextextended\(v_lock_owner_id::text, 0\)/);
+  assert.match(paymentEvidenceMigration, /account_deletion_jobs/);
+  assert.match(paymentEvidenceMigration, /account_unavailable/);
 });
