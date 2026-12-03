@@ -23,7 +23,7 @@ The predicate's column references have now been cross-checked against the reposi
 
 ## Locking and expiry boundary
 
-Production's `private.is_active_account_for_write()` acquires the shared owner-scoped transaction advisory lock before publication proceeds. The publication RPC must retain that first step. Its `published_at` value is assigned with `clock_timestamp()` after the paid-entitlement check and owner/project lock acquisition; transaction-start `now()` could otherwise record a timestamp from before a long lock wait or before the authorization check.
+Production's `private.is_active_account_for_write()` acquires the shared owner-scoped transaction advisory lock before publication proceeds. The publication RPC must retain that first step. After the owner and project locks are acquired, it captures one `clock_timestamp()` value and passes that exact value into the private paid-entitlement predicate; the same value is written as `published_at`. This avoids both a stale transaction-start timestamp and a boundary mismatch between separate authorization and publication clock reads.
 
 Source audit of the current PR #9 SQL (static inspection only):
 - `20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql`: the one-time payment finalizer takes the same owner advisory lock, then the `site-test-payment:<project>` mutex, then locks the order row before changing `site_billing_accounts`. Evidence ingestion and fulfillment use the same owner-then-project lock sequence.
@@ -33,7 +33,7 @@ Source audit of the current PR #9 SQL (static inspection only):
 - **Legacy Test Mode subscription webhook (not the Production one-time checkout path):** `20261124121500_preserve_expired_billing_grace_state.sql` defines `process_razorpay_webhook_event(text)` without the shared owner lock. The repository's `supabase/functions/razorpay-webhook/index.ts` calls it using the service-role client, but that Edge Function returns 503 unless `RAZORPAY_MODE=test`. Do not delete the RPC in isolation because that breaks this test webhook. Keep the legacy Test Mode lane out of the Production package; if it is still operated in Testing001, retrofit the RPC's lock protocol and concurrency tests or retire the Edge Function and RPC together after checking provider webhook configuration.
 - The current Production one-time payment finalizer in `20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql` is separate from those legacy subscription paths and does take the shared owner lock before its project mutex and order-row lock. The new Production checkout path does not invoke the legacy subscription processor.
 
-The paid predicate is evaluated after the owner lock and project row lock. It uses a materialized `clock_timestamp()` value rather than `statement_timestamp()`: a statement may wait on a lock long enough for the paid period to expire, and a statement-start timestamp must not extend that entitlement.
+The paid predicate receives the single `clock_timestamp()` value captured by the publication RPC after the owner and project locks. The identical timestamp is used for the period/evidence checks and the `published_at` value; a statement may wait on a lock long enough for the paid period to expire, and no earlier statement-start timestamp may extend that entitlement.
 
 Required concurrency regressions:
 
@@ -125,3 +125,6 @@ Also assert function ACLs: authenticated can execute the public RPC; anon cannot
 - Historical Testing001-only grace-expiry and Test Mode subscription-webhook paths lack the owner lock; they are not included in the current Production baseline or new one-time checkout path. Their exclusion from any Production installation package must remain explicit.
 - The full Production payment package, checkout guard, webhook evidence chain, account-deletion behavior, and five legal/business release gates remain separate blockers.
 - Do not install this proposal, enable public entitlement enforcement, enable private asset delivery, or deploy checkout Edge Functions based on this document.
+
+
+A boundary review found that separate clock reads for the paid predicate and `published_at` could disagree if a short paid period expired between them. The proposal now captures one timestamp after the owner/project locks, passes it as `p_checked_at` to the private predicate, and stores that same value as `published_at`. The source-contract test asserts the timestamp is captured after locks and before the predicate call, and that the same variable is passed through. This is a static source correction only; SQL and tests remain unexecuted.
