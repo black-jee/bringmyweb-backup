@@ -128,7 +128,10 @@ select
   (select count(*) from pg_trigger t join pg_class c on c.oid=t.tgrelid
     join pg_namespace n on n.oid=c.relnamespace
     where n.nspname in ('public','private') and not t.tgisinternal) +
-  (select count(*) from pg_policies where schemaname in ('public','private'));
+  (select count(*) from pg_policies where schemaname in ('public','private')) +
+  (select count(*) from auth.users) +
+  (select count(*) from storage.buckets) +
+  (select count(*) from storage.objects);
 `]);
 const ledgerExists = runPsql(["-c", "select to_regclass('private.production_baseline_installations') is not null"]);
 if (ledgerExists !== "t" && preflight !== "0") {
@@ -176,9 +179,27 @@ values
   (${module.order}, ${sqlLiteral(module.file)}, ${sqlLiteral(module.gitBlob)}, ${sqlLiteral(module.sha256)});
 `;
     const wrapped = path.join(tempDir, `${String(module.order).padStart(3, "0")}.sql`);
-    writeFileSync(wrapped, module.body + "\n" + ledgerInsert, { mode: 0o600 });
+    const guardedSql = [
+      "begin;",
+      "select pg_advisory_xact_lock(7412026, 1203);",
+      `select exists(select 1 from private.production_baseline_installations where module_order=${module.order}) as module_already_applied \\gset`,
+      "\\if :module_already_applied",
+      `  select (module_name=${sqlLiteral(module.file)} and git_blob_sha1=${sqlLiteral(module.gitBlob)} and sha256=${sqlLiteral(module.sha256)}) as module_matches from private.production_baseline_installations where module_order=${module.order} \\gset`,
+      "  \\if :module_matches",
+      "    commit;",
+      "  \\else",
+      `    \\echo ERROR: ledger mismatch at ${module.file}`,
+      "    \\quit 43",
+      "  \\endif",
+      "\\else",
+      module.body,
+      ledgerInsert,
+      "  commit;",
+      "\\endif",
+    ].join("\n");
+    writeFileSync(wrapped, guardedSql, { mode: 0o600 });
     console.log(`APPLY ${module.order}/20 ${module.file}`);
-    runPsql(["--single-transaction", "-f", wrapped], { inherit: true });
+    runPsql(["-f", wrapped], { inherit: true });
 
     const failAfter = Number(process.env.PRODUCTION_BASELINE_TEST_FAIL_AFTER_MODULE || 0);
     if (localTest && failAfter === module.order) {
