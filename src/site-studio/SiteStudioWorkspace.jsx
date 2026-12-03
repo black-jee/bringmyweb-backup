@@ -29,7 +29,8 @@ const AdvancedVisualEditor = lazy(() => import("./advanced-editor/AdvancedVisual
 const ProfessionalEditorWorkspace = lazy(() => import("./professional-editor/ProfessionalEditorWorkspace.jsx"));
 
 const clone = (value) => JSON.parse(JSON.stringify(value));
-const SITE_STUDIO_DEPLOYMENT_ENVIRONMENT = typeof __VERCEL_ENV__ === "string" ? __VERCEL_ENV__ : "development";
+const SITE_STUDIO_DEPLOYMENT_ENVIRONMENT = String(import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT || (typeof __VERCEL_ENV__ === "string" ? __VERCEL_ENV__ : "development")).toLowerCase();
+const IS_PRODUCTION_DEPLOYMENT = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "production";
 const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
 const CUSTOMER_SUPPORT_ENABLED = import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true";
 const LEGACY_ASSET_BUCKET = "site-studio-assets";
@@ -67,7 +68,13 @@ const formatBillingDate = (value) => { if (!value) return "Date unavailable"; co
 const formatTestPaymentDate = (value) => { if (!value) return "Not recorded"; const date = new Date(value); if (Number.isNaN(date.getTime())) return "Date unavailable"; return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date); };
 const SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED = import.meta.env.VITE_SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED === "true";
 // Test Mode is a separately gated sandbox lane. It must not depend on the live publishing entitlement rollout.
-const SITE_TEST_PAYMENT_LANE_ENABLED = import.meta.env.VITE_SITE_TEST_PAYMENT_LANE_ENABLED === "true";
+const SITE_TEST_PAYMENT_LANE_ENABLED = !IS_PRODUCTION_DEPLOYMENT && import.meta.env.VITE_SITE_TEST_PAYMENT_LANE_ENABLED === "true";
+// Production checkout stays hidden unless deployment, private assets, public
+// entitlement enforcement and the explicit client release flag all agree.
+// Edge Functions independently enforce the legal/business release gates.
+const SITE_PRODUCTION_PAYMENT_LANE_ENABLED = IS_PRODUCTION_DEPLOYMENT
+  && PUBLISHING_ENTITLEMENTS_RELEASED
+  && import.meta.env.VITE_SITE_PRODUCTION_PAYMENT_LANE_ENABLED === "true";
 const RAZORPAY_CHECKOUT_SCRIPT_URL = "https://checkout.razorpay.com/v1/checkout.js";
 let razorpayCheckoutScriptPromise = null;
 function loadRazorpayCheckout() {
@@ -1204,20 +1211,36 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   };
 
   const startPaidCheckout = async (plan) => {
-    if (!activeDraft?.projectId || checkoutBusy || testPaymentLoading || Boolean(testPaymentError) || !SITE_TEST_PAYMENT_LANE_ENABLED) return;
+    const productionCheckout = IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED;
+    const testCheckout = !IS_PRODUCTION_DEPLOYMENT && SITE_TEST_PAYMENT_LANE_ENABLED;
+    if (!activeDraft?.projectId || checkoutBusy || testPaymentLoading || Boolean(testPaymentError) || (!productionCheckout && !testCheckout)) return;
     setCheckoutBusy(true);
     setError("");
     setNotice("");
     // Keep any known existing-order recovery state visible while this request
     // runs; a retry/resume must not erase the only route back to that order.
     try {
-      const clientRequestId = crypto.randomUUID();
-      const { data: order, error: orderError } = await supabase.functions.invoke("create-site-test-payment-order", {
+      const requestStorageKey = "bringmyweb:publishing-order:" + activeDraft.projectId + ":" + plan.id;
+      let clientRequestId = "";
+      try {
+        clientRequestId = window.sessionStorage.getItem(requestStorageKey) || "";
+        if (!clientRequestId) {
+          clientRequestId = crypto.randomUUID();
+          window.sessionStorage.setItem(requestStorageKey, clientRequestId);
+        }
+      } catch {
+        clientRequestId = crypto.randomUUID();
+      }
+      const createFunction = productionCheckout ? "create-site-publishing-order" : "create-site-test-payment-order";
+      const { data: order, error: orderError } = await supabase.functions.invoke(createFunction, {
         body: { projectId: activeDraft.projectId, planId: plan.id, clientRequestId },
       });
       if (orderError) {
         let code = "";
         try { code = (await orderError.context?.json())?.error || ""; } catch { /* use the safe fallback below */ }
+        if (productionCheckout && code === "publishing_checkout_not_approved") throw new Error("Production checkout is not released yet. No payment was attempted.");
+        if (productionCheckout && code === "payment_order_reconciliation_pending") throw new Error("Your previous Production order has an uncertain provider result. Do not pay again; the existing order requires secure reconciliation.");
+        if (productionCheckout && code === "publishing_order_not_retryable") throw new Error("Your existing Production order cannot be retried automatically. No second order was created.");
         if (code === "test_payment_lane_not_enabled") throw new Error("Test Mode checkout is not enabled in this Preview. No order or payment was created.");
         if (code === "account_unavailable") throw new Error("This account is temporarily unavailable for new checkout. Resolve the account restriction before trying again.");
         if (code === "site_not_available") throw new Error("This website is not eligible for Test Mode checkout. It must be your own unpublished draft and use a registered template.");
@@ -1253,6 +1276,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             " Continue that existing order first. This lock prevents two payable Razorpay orders for one website. No new order or payment was created.");
         }
         if (code === "test_payment_site_has_billing_or_publication_history") throw new Error("This website already has billing or publication history and cannot start a new first-publishing checkout.");
+        if (productionCheckout) throw new Error("Production checkout could not prepare a verified Razorpay Test Mode order. " + (code || orderError.message || "Please try again later."));
         throw new Error("The Preview could not prepare a verified Razorpay Test Mode order. " + (code || orderError.message || "Please try again later."));
       }
       if (!order || order.mode !== "test" || typeof order.keyId !== "string" || !order.keyId.startsWith("rzp_test_") || !order.orderId || !order.orderRecordId || !Number.isSafeInteger(order.amount) || order.amount !== plan.amountPaise || order.currency !== "INR") {
@@ -1278,18 +1302,49 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             setNotice("Checkout closed. No new plan was activated. Your existing website access is unchanged.");
             setScreen("publish-plans");
             // Refresh the owner's existing order so it can be resumed immediately.
-            void loadTestPaymentTransactions();
+            if (!productionCheckout) void loadTestPaymentTransactions();
           },
         },
         handler: async (payment) => {
           try {
-            const { data: verification, error: verificationError } = await supabase.functions.invoke("verify-site-test-payment", {
+            const verifyFunction = productionCheckout ? "verify-site-publishing-payment" : "verify-site-test-payment";
+            const { data: verification, error: verificationError } = await supabase.functions.invoke(verifyFunction, {
               body: {
                 orderRecordId: order.orderRecordId,
                 paymentId: payment?.razorpay_payment_id,
                 signature: payment?.razorpay_signature,
               },
             });
+
+            if (productionCheckout) {
+              if (!verificationError && verification?.payment === "captured_publication_pending" && verification?.evidenceRecorded === true) {
+                setNotice("Payment capture is confirmed and safely recorded. Publishing is pending server-side. Do not pay again; contact support if this status does not clear.");
+                setScreen("publish-plans");
+                return;
+              }
+              if (verificationError || verification?.ok !== true) {
+                setNotice("Payment is not yet confirmed. Do not pay again; your existing order must be checked before another attempt.");
+                setScreen("publish-plans");
+                return;
+              }
+              const { data: publicationRows, error: publicationError } = await supabase.rpc("publish_site_version", {
+                p_site_draft_id: activeDraft.draftId,
+                p_expected_revision: activeDraft.revision,
+              });
+              const publication = Array.isArray(publicationRows) ? publicationRows[0] : publicationRows;
+              if (publicationError || !publication?.project_id || publication.project_id !== activeDraft.projectId || typeof publication.slug !== "string") {
+                setNotice("Payment was verified, but publishing is still pending. Your payment evidence is preserved. Do not pay again; retry publishing after the release check is resolved.");
+                setScreen("publish-plans");
+                return;
+              }
+              try { window.sessionStorage.removeItem(requestStorageKey); } catch { /* best-effort request cleanup */ }
+              await loadSites();
+              setPublishedUrl(window.location.origin + "/site/" + publication.slug);
+              setActiveDraft({ ...activeDraft, siteStatus: "published" });
+              setNotice("Payment verified. Your website is now published. Open it from My Sites.");
+              setScreen("sites");
+              return;
+            }
 
             let confirmed = verification;
             if (verificationError || verification?.ok !== true || verification?.published !== true) {
@@ -1354,7 +1409,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       // The Edge Function may have created a provider order even if the
       // browser lost its response or failed to load the Checkout SDK. Refresh
       // owner-scoped history so the customer can resume/reconcile that order.
-      void loadTestPaymentTransactions();
+      if (!productionCheckout) void loadTestPaymentTransactions();
     }
   };
 
@@ -1449,7 +1504,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       <button className="studio-back" type="button" onClick={() => setScreen("site-preview")}><ArrowLeft size={16}/> Back to website</button>
       <div className="studio-billing-heading"><span className="studio-kicker">PUBLISH YOUR WEBSITE</span><h1>Choose how to publish</h1><p>One account can publish only one website on its free trial. That first website gets 24 hours; every additional website requires a paid plan.</p></div>
       <div className="studio-billing-notice" role="status"><strong>{trialEntitlement.status === "not_released" ? "Publishing not released yet" : trialEntitlement.status === "checking" ? "Checking trial eligibility" : trialEntitlement.status === "eligible" ? "Trial eligible" : trialEntitlement.status === "active" ? (trialEntitlement.type === "trial" ? "Trial active" : "Publishing access active") : trialEntitlement.status === "expired" ? "Publishing period expired" : trialEntitlement.error ? "Eligibility check unavailable" : "Trial unavailable"}</strong><span>{trialEntitlement.status === "not_released" ? "Publishing entitlement checks and activation are not enabled in this environment. Your saved draft remains private." : trialEntitlement.status === "checking" ? "Checking this website's eligibility with the server…" : trialEntitlement.status === "eligible" ? (SITE_TRIAL_ACTIVATION_ENABLED ? "This account can claim its one 24-hour trial for this website. Activation publishes the saved draft immediately." : "This account is eligible, but activation is held until public expiry protection and private asset delivery are released. Your draft remains private.") : trialEntitlement.status === "active" ? (trialEntitlement.expiresAt ? (trialEntitlement.type === "trial" ? "This website's trial is active until " : "This website's publishing access is active until ") + formatBillingDate(trialEntitlement.expiresAt) + "." : "This website has an active publishing entitlement.") : trialEntitlement.status === "expired" ? "This website's publishing period has ended. A verified paid plan is required to resume it; saved content remains private." : trialEntitlement.error ? "The Preview entitlement-status service is not installed or could not be reached. This is a system-check failure, not a decision that your account has already used its trial. Your draft remains private." : "This account or website is not eligible for the free trial. Your draft remains private."}</span></div>
-      <div className="studio-billing-notice" role="status"><strong>Razorpay Test Mode</strong><span>Razorpay Test Mode is used for checkout. A captured payment is verified by the server, activates the selected publishing plan and publishes this website. Live Mode payments are disabled.</span></div>
+      {IS_PRODUCTION_DEPLOYMENT ? <div className="studio-billing-notice" role="status"><strong>Production publishing checkout</strong><span>{SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Razorpay Test Mode is temporarily used for the Production checkout integration. Payment is verified by the server before publishing; live charges are disabled." : "Production checkout is not released yet. Your saved website stays private until payment, entitlement and publishing checks are enabled."}</span></div> : <div className="studio-billing-notice" role="status"><strong>Razorpay Test Mode · Preview</strong><span>Preview uses Razorpay Test Mode only. A test payment cannot grant Production publishing access. Live Mode payments are disabled.</span></div>}
       <article className="studio-billing-trial" aria-label="24-hour free trial">
         <div className="studio-billing-trial__copy"><span className="studio-billing-plan__eyebrow">NO PAYMENT DETAILS REQUIRED</span><h2>1-day free trial</h2><p>Only your first website can use this account's one free trial. It stays public for 24 hours, then pauses automatically. A second website or resuming after expiry requires a paid plan.</p><span className="studio-billing-plan__detail">One website per account · 24 hours · ₹0</span></div>
         <div className="studio-billing-trial__price"><strong>₹0</strong><span>for 24 hours</span></div>
@@ -1463,7 +1518,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           <p>{plan.durationDays} days of publishing access.</p>
           {plan.savingsRupees > 0 ? <span className="studio-billing-plan__saving">Save ₹{plan.savingsRupees} vs monthly</span> : <span className="studio-billing-plan__detail">Flexible short-term option</span>}
           <span className="studio-billing-plan__detail">No automatic renewal</span>
-          <button className="studio-secondary" type="button" onClick={() => void startPaidCheckout(plan)} disabled={checkoutBusy || testPaymentLoading || Boolean(testPaymentError) || Boolean(blockedPlanOrder) || !SITE_TEST_PAYMENT_LANE_ENABLED}>{checkoutBusy ? "Preparing secure Test Mode checkout…" : testPaymentLoading ? "Checking existing orders…" : blockedPlanOrder ? "Resolve existing order first" : testPaymentError ? "Order status unavailable — retry check" : SITE_TEST_PAYMENT_LANE_ENABLED ? "Pay securely in Test Mode" : "Test Mode setup not enabled yet"}</button>
+          <button className="studio-secondary" type="button" onClick={() => void startPaidCheckout(plan)} disabled={checkoutBusy || testPaymentLoading || Boolean(testPaymentError) || Boolean(blockedPlanOrder) || (IS_PRODUCTION_DEPLOYMENT ? !SITE_PRODUCTION_PAYMENT_LANE_ENABLED : !SITE_TEST_PAYMENT_LANE_ENABLED)}>{checkoutBusy ? "Preparing secure checkout…" : testPaymentLoading ? "Checking existing orders…" : blockedPlanOrder ? "Resolve existing order first" : testPaymentError ? "Order status unavailable — retry check" : IS_PRODUCTION_DEPLOYMENT ? SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Continue to secure checkout" : "Production checkout not released yet" : SITE_TEST_PAYMENT_LANE_ENABLED ? "Pay securely in Test Mode" : "Test Mode setup not enabled yet"}</button>
         </article>)}
       </div>
       {error && <div className="studio-alert" role="alert">{error}</div>}
@@ -1479,7 +1534,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         {["requesting", "provider_unknown"].includes(blockedPlanOrder.order_status) && <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>Check existing order status</button>}
       </div>}
       <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>View Test Mode transaction details</button>
-      <p className="studio-billing-footnote">This workspace is configured for Razorpay Test Mode. Live payments are disabled; publishing activates only after the server confirms a captured payment.</p>
+      <p className="studio-billing-footnote">{IS_PRODUCTION_DEPLOYMENT ? "Production checkout is fail-closed until its release approvals and public entitlement protections are active. No live payment is enabled." : "This Preview workspace is configured for Razorpay Test Mode. Test payments do not activate Production access."}</p>
     </section>
   </StudioRefreshShell>;
 
