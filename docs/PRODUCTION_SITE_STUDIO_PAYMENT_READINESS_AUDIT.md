@@ -450,3 +450,13 @@ The existing PGlite evidence test already proved that checkout verification and 
 ## Customer recovery SQL isolation test added (2026-12-03)
 
 PR #9 now includes a dedicated PGlite test that executes the actual proposed `20261203140000_site_publishing_customer_order_recovery.sql` migration. The fixture checks authenticated owner lookup by opaque order UUID and by project + client request ID, verifies a different owner's order/project returns no rows, rejects ambiguous references and unauthenticated calls, checks function execute grants, and verifies a stale `requesting` row is changed to `provider_unknown` rather than blindly retried. This is a test definition only; it has not been executed and does not establish full Production migration compatibility.
+
+
+## Production-only migration exclusions confirmed by source inspection (2026-12-03)
+
+A direct source review of the remaining candidate migrations confirms two additional files must stay outside the Production install chain in their current form:
+
+- `20261130093043_site_studio_payment_creation_schema_barrier.sql` creates the shared schema-ready marker and installs a trigger on both `private.site_publishing_orders` and `private.site_test_payment_orders`. The Production baseline does not contain the Test Mode order table. Applying this migration unchanged would fail when creating the second trigger. Do not create a placeholder Test Mode table; if a barrier is still required, author a Production-only trigger migration targeting only the actual Production order table after its creation, and include the marker's privileged write/verification path in the review.
+- `20261130094250_payment_evidence_retry_compatibility.sql` replaces both Test Mode and Production evidence RPCs and its final verification block resolves and checks the Test Mode function and table contract. Those Test Mode objects are absent from Production. This combined migration is not installable on the Production baseline unchanged. Keep it excluded unless a specific Production compatibility defect is demonstrated; any needed replacement must be split into a Production-only migration with its own ACL and retry tests.
+
+The narrow candidate order remains the five migrations listed above (order ledger, order-history retention, Production evidence/fulfillment, checkout contract, customer recovery). The schema-readiness barrier is not silently folded into that chain: it needs a separate Production-specific design and must fail closed without referencing absent Preview objects. This is based on source inspection, not a live migration attempt. No Production changes were made.
