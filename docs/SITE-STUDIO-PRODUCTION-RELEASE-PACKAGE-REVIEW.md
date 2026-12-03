@@ -194,3 +194,38 @@ The trigger proposal attaches to INSERT and UPDATE OF `is_published, project_id,
 - duplicate webhook and retry after already-published result.
 
 These are required scenarios, not test results. No replay or runtime tests were run as part of this source review.
+
+
+## 7. Further exact-source findings and dependency contract (not runtime-verified)
+
+### F. Paid-row validation in the publication trigger is not yet ledger-backed
+
+The selected-site trigger proposal accepts an existing `active` or `grace` billing row when period timestamps, `last_payment_at`, and non-null Razorpay order/payment IDs are present. Its post-insert race-resolution branch repeats the same shape checks. It does not itself join the billing row to `private.site_test_payment_orders` and verify the matching order's owner, project, amount, currency, plan, `status = 'paid'`, `verification_status = 'verified'`, and exact provider payment ID.
+
+The timestamped finalizer is intended to create that row only after trusted Edge Function verification, but the trigger must not treat arbitrary non-null provider references as equivalent evidence. A narrow database-side validation contract is still required for the trusted payment path, including how the Production payment ledger differs from the Preview Test Mode ledger. No broad privilege bypass is acceptable.
+
+### G. Migration and function dependency order
+
+Source inspection establishes this minimum dependency sequence for a future disposable replay; it is not an approved installation order:
+
+1. Existing account/profile active-write guard and Site Studio project/version/publication/draft/package schema.
+2. Billing foundation migration `20261124091448_site_studio_billing_trial_foundation.sql` (billing table, initial INSERT trigger, immutable trial timestamp guard, owner status RPC).
+3. Billing lifecycle/expiry migrations, including `20261126104738_site_studio_entitlement_lifecycle.sql` and `20261126105145_site_studio_entitlement_expiry_idempotency.sql`; preserve the exact expiry worker signature and scheduled caller contract.
+4. Existing Test Mode order/webhook ledger and retry/reconciliation migrations, then the verified-publication finalizer migration and its repair replacement.
+5. Proposal-only account claim primitive, which depends on `private.is_active_account_for_write()`, `public.site_projects`, and the billing foundation.
+6. One consolidated first-publication trigger replacement, coordinated with the payment finalizer's trusted path.
+7. Publish RPC entitlement guard, public entitlement predicate/read/submission gates, expiry/unpublish integration, and finally private asset delivery only after both owner preview and visitor proxy are proven.
+
+The ordering above is only a dependency map. Exact migration-ledger state, same-version body drift, trigger names, deployed function definitions, grants and cron job targets must be inspected before it can become executable.
+
+### H. Existing expiry worker must remain a single compatible contract
+
+The timestamped lifecycle migration and its idempotency follow-up both define `public.expire_site_publication_entitlements(timestamptz, integer)` as a service-role worker. The proposal also introduces expiry/unpublish behavior. Consolidation must retain one exact signature, stable return shape, bounded batch semantics, lock/skip behavior, idempotency, and the existing scheduler's invocation contract. Do not install a second worker or replace the function with a return-type-incompatible definition.
+
+### I. Payment repair is not a second payment-verification source
+
+The repair migration permits a legacy `paid` / `verified` order to proceed when the caller supplies the exact recorded payment ID, with a comment requiring the Edge Function to independently re-fetch and validate Razorpay's captured payment. The SQL function itself does not call Razorpay. The Edge Function must therefore enforce the provider re-fetch, captured status, order/payment/amount/currency consistency, and exact stored-ID match before invoking the service-role RPC. This requirement must be verified against the current deployed/source Edge Function contract; a database row marked `verified` alone is not independent provider proof.
+
+### J. Asset conversion remains intentionally blocked
+
+The private asset proposal only handles bucket `site-studio-assets`, checks for anonymous SELECT/ALL policies by matching literal text in policy expressions, and replaces one specifically named owner-read policy. It explicitly leaves existing owner INSERT and DELETE policies in place. Before any bucket privacy change, inspect all actual policies (including UPDATE), policy helper functions, object key layout, alternate bucket names, signed URL issuance, upload/finalize behavior, and every client-side URL consumer. The documented `site-assets` versus `site-studio-assets` mismatch remains unresolved. Keep uploads and public proxy release gates closed until the whole read/write contract is proven.
