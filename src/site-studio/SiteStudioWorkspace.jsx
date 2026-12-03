@@ -1419,10 +1419,19 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             setNotice("Payment verified successfully. Your website is now published. Open it from My Sites.");
             setScreen("sites");
           } catch (reason) {
-            setNotice("Payment status needs confirmation. Your website remains usable and no new plan is activated until server verification completes. Do not pay again; open Test Mode transactions to reconcile this order.");
-            setTestPaymentError(reason?.message || "Payment verification is temporarily unavailable.");
-            setScreen("test-payments");
-            void loadTestPaymentTransactions();
+            if (productionCheckout) {
+              const pendingPayment = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, orderRecordId: order.orderRecordId, paymentId: payment?.razorpay_payment_id, signature: payment?.razorpay_signature, planId: plan.id, phase: "verification" };
+              setProductionPublicationPending(pendingPayment);
+              try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(pendingPayment)); } catch { /* best-effort recovery marker */ }
+              setNotice("Payment status needs confirmation. Your existing order is preserved. Do not pay again; use Check payment status to re-verify.");
+              setError(reason?.message || "Payment verification is temporarily unavailable.");
+              setScreen("publish-plans");
+            } else {
+              setNotice("Payment status needs confirmation. Your website remains usable and no new plan is activated until server verification completes. Do not pay again; open Test Mode transactions to reconcile this order.");
+              setTestPaymentError(reason?.message || "Payment verification is temporarily unavailable.");
+              setScreen("test-payments");
+              void loadTestPaymentTransactions();
+            }
           } finally {
             setCheckoutBusy(false);
           }
