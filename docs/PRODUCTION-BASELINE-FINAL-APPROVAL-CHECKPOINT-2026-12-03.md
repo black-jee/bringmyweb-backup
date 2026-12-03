@@ -102,3 +102,12 @@ The owner explicitly instructed the team to continue without a backup. The insta
 - The no-backup acknowledgement does not waive the fresh empty-catalog check, exact project-ref confirmation, SQL package approval, independent verification, or any separate approvals for Auth, Storage, Edge Functions, secrets, payments, frontend configuration, hosting, or merge/deployment.
 - This is a source change and has not yet passed the candidate-specific disposable workflow. Do not use this path against Production until the updated installer is syntax-checked and the full candidate-specific integration workflow passes.
 - The owner’s no-backup instruction is recorded as the recovery-risk choice; it is not yet the exact approval to install the 20-module package.
+
+
+## Latest installer preflight test hardening — 3 Dec 2026
+
+- Commit `d6fbdb2a86ec5d978dbe919fc6f48937bf55f7b6` separates the disposable integration preflight checks: an enum is tested alone, then a domain over `text[]` is tested alone. Each case asserts rejection before the installer ledger is created and cleans up its sentinel in a `finally` block.
+- This closes a coverage gap in the earlier combined-sentinel test, which could pass because the enum was rejected even if the domain check were broken.
+- The updated test source was re-fetched from the candidate branch and both independent cases were confirmed present.
+- No syntax check, disposable integration run, or GitHub Actions run is claimed for this latest test commit. The workflow remains manual-only (`workflow_dispatch`); no run is associated with this commit.
+- No Production or Testing001 writes, merge, deployment, or feature activation occurred.
