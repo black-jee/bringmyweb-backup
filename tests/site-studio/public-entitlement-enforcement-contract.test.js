@@ -55,13 +55,13 @@ const activeAccountWriteGuard = await readFile(
   "utf8"
 );
 const oneTimeOrders = await readFile(
-  new URL("../../supabase/validation/site_studio_one_time_orders_proposal.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql", import.meta.url),
   "utf8"
 );
 
 test("paid-only billing rows remain valid through pause and cancellation", () => {
-  assert.match(oneTimeOrders, /billing_status not in \('legacy_review', 'active', 'trialing'\)[\s\S]*first_published_at is null and trial_ends_at is null/i);
-  assert.match(oneTimeOrders, /billing_status = 'trialing'[\s\S]*trial_ends_at = first_published_at \+ interval '24 hours'/i);
+  assert.match(oneTimeOrders, /billing_status in \('paused', 'cancelled', 'completed'\)[\s\S]*first_published_at is null and trial_ends_at is null/i);
+  assert.match(oneTimeOrders, /billing_status not in \('legacy_review', 'active'\)[\s\S]*first_published_at is not null[\s\S]*trial_ends_at = first_published_at \+ interval '24 hours'/i);
 });
 
 test("publish guard requires payment evidence for grace access", () => {
