@@ -267,3 +267,8 @@ The customer checkout integration identified above has now been implemented in d
 - The Production page no longer exposes the Preview Test Mode transaction-history route.
 
 PR #9 is draft and unmerged. Its source-contract tests have been added and static source checks passed in this review session, but the Node test suite, browser E2E, actual Razorpay Test Mode checkout, Edge Function deployment, and Production SQL application have not been run. Production remains closed until the schema/Edge Function package and all actual business/legal release approvals are independently complete.
+
+
+### Additional recovery edge case
+
+PR #9 now stores the authenticated checkout callback references in session-scoped recovery metadata and retries the existing Production verification endpoint; it also blocks another checkout while that state is pending. However, if the browser is closed or loses the callback before it receives the Razorpay payment ID/signature, the current Production schema has no owner-scoped order-status RPC and the existing reconciliation Edge Function is intentionally internal-only. The webhook can still fulfill the order, and the billing-status RPC can reveal an active entitlement after fulfillment, but a customer cannot independently query an uncertain pre-fulfillment order from the browser. A separate authenticated, owner-scoped status/reconciliation endpoint and matching SQL RPC are still required before claiming fully resilient checkout recovery. Do not expose the internal service-role/token reconciliation endpoint to solve this.
