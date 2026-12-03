@@ -37,3 +37,8 @@ test("Render rewrites the public template route to the SPA entry point", () => {
 test("email confirmation returns users to this deployment and preserves the selected template", () => {
   assert.match(auth, /emailRedirectTo:\s*window\.location\.origin \+ "\/studio\?next=" \+ encodeURIComponent\(returnTo\)/);
 });
+
+test("public gallery lists only packages marked active in the local release registry", () => {
+  assert.match(gallery, /metadata\.status === "active"/);
+  assert.match(gallery, /packageId !== "tpl_imported_website_v1"/);
+});
