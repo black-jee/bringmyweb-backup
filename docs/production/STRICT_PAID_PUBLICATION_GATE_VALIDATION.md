@@ -72,6 +72,8 @@ Required checkout-guard test matrix:
 
 The checkout SQL is now changed on the PR #10 proposal branch to lock the billing row after the existing owner/project/checkout locks, capture a post-lock clock, validate active one-time payment evidence, allow only structurally valid expired one-time rows to renew, allow trial-only rows to enter checkout, and route inconsistent/unknown/subscription-backed records to manual review. A source-contract test was added for this ordering and classification. This is an implementation proposal only: it has not been executed against PostgreSQL, and its regression test has not yet run. Confirm the base billing schema has every referenced column and run the full checkout/runtime matrix before treating this correction as verified.
 
+A second migration-compatibility review found that the preceding retry-safety constraint permits `requesting` rows whose `provider_request_started_at` is null, while this checkout migration's replacement constraint requires that timestamp. The migration now checks for those rows before dropping/replacing the constraint and aborts with `requesting_site_publishing_orders_missing_provider_start_time_require_manual_review` rather than guessing when an external provider request began. A source-contract test asserts that this preflight precedes the constraint replacement. This is still static-only; the migration and test have not been executed.
+
 ## Required disposable Production-baseline regression cases
 
 Run as authenticated users through the real `public.publish_site_version(uuid,bigint)` RPC, not merely by calling the private predicate:
