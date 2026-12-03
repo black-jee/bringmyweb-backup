@@ -541,3 +541,31 @@ The RPCs that return `my`/`public` data and the `create_site_draft`/`unpublish_s
 **Blocking evidence gap:** this source pass did not inspect the complete Production `pg_policies` inventory, table grants, RLS enable/force state, SECURITY DEFINER function bodies and ACLs, or Storage policies. Therefore it cannot certify tenant isolation or authorize opening customer workspaces. Before launch, capture those objects from the exact Production project and test two independent customer identities against reads, inserts, updates, deletes, RPCs, and asset access. Every owner-scoped RPC must derive the caller from `auth.uid()` (or use a narrowly justified trusted service path) and reject caller-supplied owner IDs that do not match.
 
 **Verification status:** frontend source inspection only; no hosted database query or cross-account test was performed.
+
+
+## 23. Read-only Production database verification — 2026-12-03
+
+The Production Supabase project `gttcbcmwibafbvkebhhh` was reachable and reported `ACTIVE_HEALTHY` on PostgreSQL 17. Read-only catalog inspection returned the following live facts:
+
+- `private.production_baseline_installations` contains exactly 20 numbered modules (1–20), with 20 distinct SHA-256 values. The latest recorded baseline module timestamp is 2026-12-03 05:46:03 UTC. The Supabase migration ledger contains 23 entries: the 20 baseline modules plus three later setup/owner-access entries.
+- All 11 inspected public Site Studio tables (`profiles`, projects, drafts, enquiries, submissions, billing, releases, privacy snapshots/config, publications, versions) have both RLS enabled and `FORCE ROW LEVEL SECURITY` enabled. Each has at least one policy. Project, draft, enquiry, billing, publication, and version read policies bind `owner_user_id` to `auth.uid()` and check active-account state; form-submission policies also verify the parent project belongs to the caller, and the update policy has both `USING` and `WITH CHECK` ownership predicates.
+- `storage.objects` has RLS enabled. Its inspected policies permit authenticated owner reads and inserts only in `site-studio-assets-private`, with owner and parent-project checks. The bucket is private, restricted to JPEG/PNG/WebP/AVIF and 3 MiB per file; it currently has zero objects.
+- The two active package-release rows are DIMW Universal Business 1.0.0/schema 1 and LeadFlow Digital Agency 1.0.0/schema 1.
+- The singleton release settings currently have `public_enforcement_enabled=false`, `private_asset_delivery_enabled=false`, and `preview_publishing_enabled=false`. These are deliberate closed gates, not a signal to enable them automatically.
+
+### Live RPC compatibility gaps
+
+A direct catalog existence check found that the current candidate frontend calls two RPCs that do not exist in this Production database:
+
+- `get_my_site_publishing_entitlement(uuid)` — called when the customer opens the publishing-plans screen. The current Production schema therefore cannot supply that screen's entitlement status.
+- `get_my_site_test_payment_transactions(uuid)` — called when the customer opens the Test Payments screen. This screen cannot load its transaction history against the current Production schema.
+
+The owner-scoped billing and notification RPCs checked do exist. The missing functions are not required for basic Supabase sign-in, but they are release-blocking for the corresponding customer workspace features. Their exact definitions and dependencies must be reconciled against the intended source migrations before any SQL is proposed; no guessed function body should be installed.
+
+### Security-advisor interpretation
+
+The live Security Advisor reported nine RLS-enabled/no-policy findings, all on `private` internal tables, plus two anonymous-executable `SECURITY DEFINER` public read endpoints (`get_published_site` and `get_public_site_availability`), eleven authenticated-executable `SECURITY DEFINER` functions, and disabled leaked-password protection. The inspected public read endpoints return only published/entitled public-site data or availability state. The inspected customer write functions (`create_site_draft`, `save_site_draft`, `publish_site_version`, `rename_site_project`, and `unpublish_site`) derive identity from `auth.uid()`, check active-account state, and constrain the target rows to that owner. The initial-owner claim function is not executable by `anon` or `authenticated` and requires the service role plus the verified primary owner email.
+
+The advisor findings still require a full per-function and private-schema exposure review; this summary is not a blanket approval of every privileged function. Leaked-password protection remains a separate Auth hardening item.
+
+**Launch decision:** the live database baseline and core RLS posture are substantially present, but Production is not ready to open customer workspaces yet. The release-setting gates remain false, private asset delivery remains disabled, and the two RPC compatibility gaps must be resolved and verified. No database writes, flag changes, Auth changes, Storage changes, or deployments were made during this audit.
