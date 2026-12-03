@@ -22,8 +22,11 @@ language plpgsql
 security definer
 set search_path = ''
 as $function$
+declare
+  v_owner_id uuid := auth.uid();
+  v_project_id uuid;
 begin
-  if auth.uid() is null then
+  if v_owner_id is null then
     raise exception 'authentication_required' using errcode = '42501';
   end if;
   if p_order_id is null and (p_project_id is null or p_client_request_id is null) then
@@ -33,11 +36,11 @@ begin
     raise exception 'publishing_order_reference_ambiguous' using errcode = '22023';
   end if;
 
-  -- A crashed provider request is ambiguous after two minutes. Match either
-  -- the opaque order UUID or the owner's project + idempotency UUID.
-  update private.site_publishing_orders o
-     set status = 'provider_unknown'
-   where o.owner_user_id = auth.uid()
+  -- Resolve the immutable project association without a row lock. Then use
+  -- the same owner -> project -> order lock order as checkout and fulfillment.
+  select o.project_id into v_project_id
+    from private.site_publishing_orders o
+   where o.owner_user_id = v_owner_id
      and (
        (p_order_id is not null and o.id = p_order_id)
        or (
@@ -45,9 +48,31 @@ begin
          and o.project_id = p_project_id
          and o.client_request_id = p_client_request_id
        )
+     );
+  if not found then
+    return;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_owner_id::text, 0));
+  perform pg_advisory_xact_lock(
+    hashtextextended('site-test-payment:' || v_project_id::text, 0)
+  );
+
+  -- A crashed provider request is ambiguous after two minutes. Never retry it
+  -- automatically; transition only after the shared locks and row recheck.
+  update private.site_publishing_orders o
+     set status = 'provider_unknown'
+   where o.owner_user_id = v_owner_id
+     and o.project_id = v_project_id
+     and (
+       (p_order_id is not null and o.id = p_order_id)
+       or (
+         p_order_id is null
+         and o.client_request_id = p_client_request_id
+       )
      )
      and o.status = 'requesting'
-     and o.provider_request_started_at < now() - interval '2 minutes';
+     and o.provider_request_started_at < pg_catalog.clock_timestamp() - interval '2 minutes';
 
   return query
   select o.id, o.receipt, o.amount_minor, o.currency, o.status, o.provider_order_id
