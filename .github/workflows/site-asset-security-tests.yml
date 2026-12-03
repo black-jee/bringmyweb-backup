@@ -70,5 +70,7 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 24
+      - name: Compile owner dashboard JSX before running tests
+        run: npx --yes esbuild@0.25.12 src/site-studio/BhavishyaDashboardApp.jsx --loader:.jsx=jsx --format=esm --outfile="${RUNNER_TEMP}/BhavishyaDashboardApp.syntax.js"
       - name: Run focused security regression tests
         run: node --test tests/site-studio/site-asset-urls.test.js tests/site-studio/deployment-env-guard.test.js tests/site-studio/public-asset-edge-contract.test.js tests/site-studio/public-entitlement-enforcement-contract.test.js tests/site-studio/test-payment-lane-production-gate.test.js tests/site-studio/public-submission-release-gates.test.js tests/site-studio/template-on-demand.test.js tests/site-studio/account-deletion-cors.test.js tests/site-studio/publishing-cors.test.js tests/site-studio/form-retention-cleanup-worker.test.js tests/site-studio/customer-support-production-gate.test.js
