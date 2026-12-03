@@ -6,6 +6,12 @@ services:
     buildCommand: npm ci && npm run build
     staticPublishPath: dist
     routes:
+      - type: rewrite
+        source: /templates
+        destination: /index.html
+      - type: rewrite
+        source: /templates/
+        destination: /index.html
       # Rewrite only application entry routes. Do not intercept Vite assets or
       # the standalone static preview HTML files.
       - type: rewrite
