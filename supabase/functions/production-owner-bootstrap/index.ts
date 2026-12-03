@@ -63,10 +63,11 @@ Deno.serve(async (req: Request) => {
   } catch {
     claims = null;
   }
+  const activeBan = Boolean(user?.banned_until && Date.parse(user.banned_until) > Date.now());
   if (userError || !user || !claims || claims.sub !== user.id || claims.aal !== "aal2"
       || user.email?.trim().toLowerCase() !== OWNER_EMAIL
       || !user.email_confirmed_at
-      || user.banned_until) {
+      || activeBan) {
     return json(origin, 403, { error: "A confirmed, active primary owner identity is required." });
   }
 
