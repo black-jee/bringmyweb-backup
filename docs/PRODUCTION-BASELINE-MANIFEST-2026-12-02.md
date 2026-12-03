@@ -77,3 +77,15 @@ The 20-module candidate has prior disposable PostgreSQL 17 replay evidence recor
 - The clean Production project was independently rechecked read-only on 3 Dec 2026 through the connected Supabase account: project `gttcbcmwibafbvkebhhh`, `ACTIVE_HEALTHY`, PostgreSQL 17.12; 0 application relations/routines/triggers/policies, 0 Storage buckets/objects, 0 Auth users, no migration ledger, 0 Edge Functions, and no current Supabase advisor issues.
 - Remaining blockers are unchanged: real local Supabase Auth/Storage integration of this exact 20-module candidate; a Production-only versioned installer and tested partial-install recovery procedure; and a provider-supported Production restore point. The connected operations do not expose backup creation, so no restorable backup is claimed.
 - This recheck updates validation evidence only. It does not authorize Production SQL, Auth, Storage, Edge Function, secrets, scheduler, payment, or hosting changes. Exact package approval is still required before installation.
+
+
+## Candidate-specific Supabase integration harness — prepared 3 Dec 2026
+
+A manual-only, disposable integration workflow has now been added:
+
+- Workflow: `.github/workflows/production-baseline-supabase-integration.yml`
+- Test driver: `scripts/test-production-baseline-supabase.mjs`
+- It creates a temporary Supabase work directory with an empty migration folder, starts only a disposable local Supabase stack, applies the exact 20 candidate modules, and exercises the real local Auth and Storage APIs.
+- Assertions cover user-metadata role escalation resistance, Auth-triggered member profile provisioning, private bucket configuration, owner upload/read, cross-owner and anonymous denial, trusted service-role asset read, persisted asset deletion manifest after Auth cascade, and receipt-gated deletion completion.
+- The workflow is `workflow_dispatch` only. It has no Production URL, access token, service secret, or remote Supabase command. It has not yet been run; its result must be inspected before this gate is marked passed.
+- The harness intentionally does not install the Production baseline or modify Testing001/Production. It is an isolated test only.
