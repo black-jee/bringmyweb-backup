@@ -16,7 +16,7 @@ export async function resolveOwnerSiteAssetUrls(client, document, projectId, opt
 
   const paths = assetIds.map((assetId) => projectId + "/" + assetId);
   const { data, error } = await client.storage
-    .from("site-studio-assets")
+    .from("site-studio-assets-private")
     .createSignedUrls(paths, options.expiresInSeconds || 3600);
   if (error || !Array.isArray(data)) throw error || new Error("Could not prepare private image previews.");
   const result = {};

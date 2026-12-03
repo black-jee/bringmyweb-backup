@@ -1,6 +1,7 @@
-// TESTING 001 is the single approved Supabase project for both Production and Preview.
-// The former Production project is retained as a backup only and is never a deploy target.
-const TESTING001_PROJECT_REF = "vctyqqzedytovfsayqae";
+// Site Studio data is isolated by deployment environment.
+// Preview/local development use Testing001; Production uses the separate Production project.
+const TESTING_PROJECT_REF = "vctyqqzedytovfsayqae";
+const PRODUCTION_PROJECT_REF = "gttcbcmwibafbvkebhhh";
 
 function matchesSupabaseProjectUrl(supabaseUrl, projectRef) {
   if (typeof supabaseUrl !== "string" || !supabaseUrl.trim()) return false;
@@ -22,32 +23,38 @@ function matchesSupabaseProjectUrl(supabaseUrl, projectRef) {
 
 /**
  * Fail-closed deployment/database pairing for Site Studio.
- * Production and Preview share TESTING 001. Local development remains fail-closed.
+ * Production customer draft workspaces can be released independently from
+ * public publishing. The latter remains behind productionSchemaReady.
  */
 export function getSiteStudioDeploymentAccess({
   deploymentEnvironment = "development",
   supabaseUrl = "",
-  productionSchemaReady = false
+  productionSchemaReady = false,
+  productionWorkspaceReady = false
 } = {}) {
-  const isTesting001 = matchesSupabaseProjectUrl(supabaseUrl, TESTING001_PROJECT_REF);
+  const isTestingProject = matchesSupabaseProjectUrl(supabaseUrl, TESTING_PROJECT_REF);
+  const isProductionProject = matchesSupabaseProjectUrl(supabaseUrl, PRODUCTION_PROJECT_REF);
 
-  if (deploymentEnvironment === "development" && isTesting001) {
-    return { allowed: true, status: "development" };
+  if (deploymentEnvironment === "development" && isTestingProject) {
+    return { allowed: true, customerWorkspaceAllowed: true, status: "development" };
   }
-  if (deploymentEnvironment === "preview" && isTesting001) {
-    return { allowed: true, status: "preview" };
+  if (deploymentEnvironment === "preview" && isTestingProject) {
+    return { allowed: true, customerWorkspaceAllowed: true, status: "preview" };
   }
-  if (deploymentEnvironment === "production" && isTesting001 && productionSchemaReady) {
-    return { allowed: true, status: "production" };
-  }
-  if (deploymentEnvironment === "production" && isTesting001) {
-    return { allowed: false, status: "production-schema-pending" };
+  if (deploymentEnvironment === "production" && isProductionProject) {
+    if (productionSchemaReady) {
+      return { allowed: true, customerWorkspaceAllowed: true, status: "production" };
+    }
+    if (productionWorkspaceReady) {
+      return { allowed: false, customerWorkspaceAllowed: true, status: "production-workspace-only" };
+    }
+    return { allowed: false, customerWorkspaceAllowed: false, status: "production-schema-pending" };
   }
   if (deploymentEnvironment === "production") {
-    return { allowed: false, status: "production-target-mismatch" };
+    return { allowed: false, customerWorkspaceAllowed: false, status: "production-target-mismatch" };
   }
   if (deploymentEnvironment === "preview") {
-    return { allowed: false, status: "preview-target-mismatch" };
+    return { allowed: false, customerWorkspaceAllowed: false, status: "preview-target-mismatch" };
   }
-  return { allowed: false, status: "unsupported-environment" };
+  return { allowed: false, customerWorkspaceAllowed: false, status: "unsupported-environment" };
 }

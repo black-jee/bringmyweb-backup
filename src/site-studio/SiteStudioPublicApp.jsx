@@ -15,7 +15,8 @@ const deploymentAccess = getSiteStudioDeploymentAccess({
 });
 
 const PUBLIC_SITE_LOAD_TIMEOUT_MS = 15000;
-const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
+const PRIVATE_ASSET_BUCKET_RELEASED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_BUCKET_RELEASED === "true";
+const PRIVATE_ASSET_DELIVERY_ENABLED = PRIVATE_ASSET_BUCKET_RELEASED && import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
 const PUBLIC_REVIEWS_ENABLED = import.meta.env.VITE_SITE_PUBLIC_REVIEWS_ENABLED === "true";
 
 const rendererLoaders = {

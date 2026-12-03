@@ -47,3 +47,43 @@ test("deployment environment guard rejects malformed or non-HTTPS project URLs",
   assert.equal(result.status, 1);
   assert.match(result.stderr, /HTTPS Supabase project URL/);
 });
+
+const renderGuard = fileURLToPath(new URL("../../scripts/check-render-env.mjs", import.meta.url));
+
+function runRender(overrides = {}) {
+  const env = { ...process.env, RENDER: "true", ...overrides };
+  return spawnSync(process.execPath, [renderGuard], { env, encoding: "utf8" });
+}
+
+test("Render builds require an explicit preview or production environment", () => {
+  const result = runRender({ VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: "" });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /set VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT/);
+});
+
+test("Render preview is paired only with Testing001", () => {
+  const result = runRender({
+    VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: "preview",
+    VITE_SUPABASE_URL: "https://vctyqqzedytovfsayqae.supabase.co"
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /pairing are valid/);
+});
+
+test("Render Production is paired only with the dedicated Production project", () => {
+  const result = runRender({
+    VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: "production",
+    VITE_SUPABASE_URL: "https://gttcbcmwibafbvkebhhh.supabase.co"
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /pairing are valid/);
+});
+
+test("Render refuses a Production deployment pointed at Testing001", () => {
+  const result = runRender({
+    VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: "production",
+    VITE_SUPABASE_URL: "https://vctyqqzedytovfsayqae.supabase.co"
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /dedicated permitted Supabase project/);
+});

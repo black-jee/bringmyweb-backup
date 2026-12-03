@@ -17,6 +17,15 @@ test("My Sites exposes a retry action after a failed or timed-out request", () =
   assert.match(workspace, />Try again<\/button>/);
 });
 
+test("template creation waits for the exact active database package release", () => {
+  assert.match(workspace, /\.from\("site_package_releases"\)/);
+  assert.match(workspace, /\.select\("package_id,package_version,schema_version"\)/);
+  assert.match(workspace, /\.eq\("is_active", true\)/);
+  assert.match(workspace, /templateReleaseState\.releases\[releaseKey\]/);
+  assert.match(workspace, /matching database release is not installed yet/);
+  assert.match(workspace, /releaseStatus=\{releaseStatus\}/);
+});
+
 test("trial entitlement state is owned by the workspace that reads and updates it", () => {
   const reminderPanel = workspace.slice(workspace.indexOf("function SiteTrialReminderPanel"), workspace.indexOf("function ", workspace.indexOf("function SiteTrialReminderPanel") + 10));
   const workspaceComponent = workspace.slice(workspace.indexOf("function SiteStudioWorkspace"));

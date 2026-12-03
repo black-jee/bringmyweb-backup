@@ -4,7 +4,7 @@ import { resolveTemplateCapabilityLabels } from "../packages/template-capabiliti
 import { resolveTemplateCover } from "../packages/template-cover-contract.js";
 import { getTemplatePreviewPalettes, applyTemplatePreviewPalette } from "../packages/template-preview-themes.js";
 
-export function StudioTemplateCard({ templatePackage, Preview, onPreview, onUse, onPaletteChange, selectedPaletteId, busy }) {
+export function StudioTemplateCard({ templatePackage, Preview, onPreview, onUse, onPaletteChange, selectedPaletteId, busy, releaseStatus = "checking" }) {
   const { metadata, manifest } = templatePackage;
   const featureLabels = resolveTemplateCapabilityLabels({ manifest, document: templatePackage.defaultDocument });
   const cover = resolveTemplateCover(templatePackage);
@@ -31,9 +31,14 @@ export function StudioTemplateCard({ templatePackage, Preview, onPreview, onUse,
         </div>}
         {Array.isArray(metadata.tags) && metadata.tags.length > 0 ? <div className="studio-template-gallery-tags" aria-label="Template tags">{metadata.tags.slice(0, 4).map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
         {featureLabels.length > 0 ? <div className="studio-template-gallery-card-benefits" aria-label="Included template capabilities">{featureLabels.slice(0, 3).map((feature) => <span key={feature}><Check size={14}/>{feature}</span>)}</div> : null}
+        {releaseStatus !== "available" && <p className="studio-template-gallery-release-status" role="status">
+          {releaseStatus === "checking" ? "Checking website setup…"
+            : releaseStatus === "unverified" ? "Could not verify website setup. Refresh and try again."
+              : "Preview available · Website creation is waiting for its database release."}
+        </p>}
         <div className="studio-template-gallery-card-actions">
           <button type="button" className="studio-template-gallery-preview" aria-label={"Open full preview of " + metadata.name} onClick={() => onPreview(manifest.packageId, activePaletteId)}>Full preview <ExternalLink size={14}/></button>
-          <button type="button" className="studio-template-gallery-use" aria-label={"Create a website with " + metadata.name} onClick={() => onUse(manifest.packageId, previewDocument)} disabled={busy} aria-busy={busy}>{busy ? "Preparing…" : "Use template"} <ArrowRight size={15}/></button>
+          <button type="button" className="studio-template-gallery-use" aria-label={"Create a website with " + metadata.name} onClick={() => onUse(manifest.packageId, previewDocument)} disabled={busy || releaseStatus !== "available"} aria-busy={busy}>{busy ? "Preparing…" : releaseStatus === "checking" ? "Checking…" : releaseStatus === "unverified" ? "Check setup" : releaseStatus === "available" ? "Use template" : "Not ready yet"} <ArrowRight size={15}/></button>
         </div>
       </div>
     </article>

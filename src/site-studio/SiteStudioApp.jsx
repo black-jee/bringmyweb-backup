@@ -7,7 +7,6 @@ const LazySiteStudioWorkspace = lazy(() => loadWorkspaceModule().then((module) =
 const LazySiteStudioPublicPage = lazy(() => loadWorkspaceModule().then((module) => ({ default: module.SiteStudioPublicPage })));
 import { getSiteStudioDeploymentAccess } from "./deployment-environment.js";
 import { restoreAuthSession } from "./auth/session-restore.js";
-import { canPlatformOwnerEnterSiteStudio } from "./auth/site-studio-access.js";
 import { getPublicSiteSlug } from "./public-site-route.js";
 import SiteStudioAuthExperience from "./auth/SiteStudioAuthExperience.jsx";
 import "./site-studio-design-system.css";
@@ -30,6 +29,7 @@ function SiteStudioAccessBlocked({ message, onSignOut }) {
 export default function SiteStudioApp() {
   const pathname = window.location.pathname;
   const isPublicRoute = pathname.startsWith("/site/");
+  const isPublicHomeRoute = pathname === "/";
   const slug = isPublicRoute ? getPublicSiteSlug(pathname) : "";
   const authMode = getSiteStudioAuthMode(pathname);
   const isAuthRoute = ["/login", "/signup", "/forgot-password", "/reset-password"].includes(pathname);
@@ -45,19 +45,23 @@ export default function SiteStudioApp() {
   const deploymentAccess = getSiteStudioDeploymentAccess({
     deploymentEnvironment,
     supabaseUrl: SUPABASE_URL,
-    productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true"
+    productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true",
+    productionWorkspaceReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_WORKSPACE_READY === "true"
   });
   const canOpenSiteStudio = deploymentAccess.allowed;
+  const canOpenCustomerWorkspace = deploymentAccess.customerWorkspaceAllowed ?? canOpenSiteStudio;
+  // Authentication remains available while the independently gated customer workspace is pending.
+  const canUseAuthWhileSchemaPending = deploymentAccess.status === "production-schema-pending" || deploymentAccess.status === "production-workspace-only";
 
   // Start downloading the authenticated workspace while Supabase restores the
   // session and verifies the account role. This only fetches the lazy module;
   // rendering and account-scoped requests remain gated behind access verification.
   useEffect(() => {
-    if (!canOpenSiteStudio || isPublicRoute || isAuthRoute || passwordRecovery) return;
+    if (!canOpenCustomerWorkspace || isPublicRoute || isPublicHomeRoute || isAuthRoute || passwordRecovery) return;
     void loadWorkspaceModule().catch(() => {});
-  }, [canOpenSiteStudio, isPublicRoute, isAuthRoute, passwordRecovery]);
+  }, [canOpenCustomerWorkspace, isPublicRoute, isPublicHomeRoute, isAuthRoute, passwordRecovery]);
   useEffect(() => {
-    if (!canOpenSiteStudio || isPublicRoute || !SUPABASE_URL) return;
+    if (!canOpenCustomerWorkspace || isPublicRoute || isPublicHomeRoute || !SUPABASE_URL) return;
     try {
       const origin = new URL(SUPABASE_URL).origin;
       if (!origin.startsWith("https://")) return;
@@ -72,10 +76,10 @@ export default function SiteStudioApp() {
       dns.href = origin;
       document.head.appendChild(dns);
     } catch { /* Optional connection warm-up must never block authentication. */ }
-  }, [canOpenSiteStudio, isPublicRoute]);
+  }, [canOpenCustomerWorkspace, isPublicRoute, isPublicHomeRoute]);
 
   useEffect(() => {
-    if (!canOpenSiteStudio || isPublicRoute) return;
+    if ((!canOpenSiteStudio && !canUseAuthWhileSchemaPending) || isPublicRoute || isPublicHomeRoute) return;
     let active = true;
     let recoveryDetected = passwordRecovery;
     let authSubscription = null;
@@ -89,43 +93,17 @@ export default function SiteStudioApp() {
         return;
       }
       setAuthStatus("checking");
-      const profileController = new AbortController();
-      const profileTimeout = window.setTimeout(() => profileController.abort(), 12000);
-      let profile;
-      let profileError;
-      try {
-        ({ data: profile, error: profileError } = await supabase
-          .from("profiles")
-          .select("platform_role")
-          .eq("id", nextUser.id)
-          .maybeSingle()
-          .abortSignal(profileController.signal));
-      } catch (reason) {
-        if (!active || version !== authResolutionRef.current) return;
+      if (!canOpenSiteStudio && canUseAuthWhileSchemaPending) {
         setUser(nextUser);
-        setAccessMessage(reason?.name === "AbortError"
-          ? "Account verification took too long. Check your connection and reload Site Studio."
-          : "We could not verify this account's access. Please reload Site Studio or contact support.");
-        setAuthStatus("blocked");
+        setAccessMessage("");
+        setAuthStatus("allowed");
         return;
-      } finally {
-        window.clearTimeout(profileTimeout);
       }
+      // Supabase Auth is the customer identity boundary. Do not gate customer
+      // login on a platform-owner profile row: that role belongs exclusively to
+      // the separate Bhavishya Dashboard. Customer records remain protected by
+      // auth.uid()-scoped queries and database RLS.
       if (!active || version !== authResolutionRef.current) return;
-      if (profileError) {
-        setUser(nextUser);
-        setAccessMessage(profileError.name === "AbortError"
-          ? "Account verification took too long. Check your connection and reload Site Studio."
-          : "We could not verify this account's access. Sign out and try again, or contact support.");
-        setAuthStatus("blocked");
-        return;
-      }
-      if (!canPlatformOwnerEnterSiteStudio(nextUser, profile)) {
-        setUser(nextUser);
-        setAccessMessage("This account does not currently have permission to enter Site Studio. Contact the workspace administrator if you believe this is a mistake.");
-        setAuthStatus("blocked");
-        return;
-      }
       setUser(nextUser);
       setAccessMessage("");
       setAuthStatus("allowed");
@@ -186,7 +164,7 @@ export default function SiteStudioApp() {
       authResolutionRef.current += 1;
       authSubscription?.unsubscribe();
     };
-  }, [canOpenSiteStudio, isPublicRoute, passwordRecovery]);
+  }, [canOpenSiteStudio, canUseAuthWhileSchemaPending, isPublicRoute, isPublicHomeRoute, passwordRecovery]);
 
   useEffect(() => {
     if (!callbackNotice) return;
@@ -202,19 +180,38 @@ export default function SiteStudioApp() {
       stored = window.sessionStorage.getItem(AUTH_RETURN_TO_KEY) || "";
       if (stored) window.sessionStorage.removeItem(AUTH_RETURN_TO_KEY);
     } catch { /* Optional return target. */ }
-    if (!isAuthRoute && !stored) return;
     const queryTarget = new URLSearchParams(window.location.search).get("next");
+    if (!isAuthRoute && !stored && !queryTarget) return;
     const destination = getSafeSiteStudioReturnTo(stored || queryTarget, window.location.origin);
     const current = window.location.pathname + window.location.search + window.location.hash;
     if (current !== destination) window.location.replace(destination);
   }, [authStatus, passwordRecovery, isAuthRoute]);
 
-  if (!canOpenSiteStudio) {
+  // The public entry point is deliberately login-first: visitors land on account creation.
+  // Template previews and workspace tools are available only after authentication.
+  if (isPublicHomeRoute) return <SiteStudioAuthExperience mode="signup" notice={callbackNotice}/>;
+  // When a visitor enters /studio directly, offer sign-in instead of showing
+  // the schema-pending notice before the auth session has been restored.
+  if (canUseAuthWhileSchemaPending && authStatus === "checking") {
+    return <SiteStudioLoading title="Checking your sign-in" message="Restoring your secure account session…"/>;
+  }
+  if (canUseAuthWhileSchemaPending && authStatus === "signed-out" && !isAuthRoute) {
+    return <SiteStudioAuthExperience mode="signin" notice={accessMessage || callbackNotice}/>;
+  }
+  // Auth screens and recovery callbacks remain usable before workspace schema
+  // installation. The pending gate below still prevents all workspace access.
+  if ((canOpenSiteStudio || canUseAuthWhileSchemaPending) && isAuthRoute && (authStatus === "signed-out" || authStatus === "checking" || authStatus === "blocked")) {
+    return <SiteStudioAuthExperience mode={authMode} notice={accessMessage || callbackNotice}/>;
+  }
+  if ((canOpenSiteStudio || canUseAuthWhileSchemaPending) && (authStatus === "recovery" || passwordRecovery)) {
+    return <SiteStudioAuthExperience mode="reset" notice={callbackNotice} recoverySession={Boolean(user)}/>;
+  }
+  if ((isPublicRoute && !canOpenSiteStudio) || (!isPublicRoute && !canOpenCustomerWorkspace)) {
     const productionPending = deploymentAccess.status === "production-schema-pending";
     const title = productionPending ? "Production Site Studio setup pending" : "Site Studio is safely paused";
     const message = productionPending
-      ? "This Production deployment is correctly connected to TESTING 001, but the required Site Studio database schema has not yet been approved and installed. No Site Studio account data will be opened or written until that setup is complete."
-      : "This deployment is not connected to its permitted Supabase project. Both Production and Preview must use TESTING 001. Local development remains paused. The former Production Supabase project is retained as backup only. No Site Studio account data will be opened or written here.";
+      ? "This Production deployment is connected to the separate Production Supabase project, but the required Site Studio database schema has not yet been approved and installed. No Site Studio account data will be opened or written until that setup is complete."
+      : "This deployment is not connected to its permitted Supabase project. Preview and local development must use Testing001; Production must use its separate Production Supabase project. This deployment is paused because its database target does not match the permitted environment. No Site Studio account data will be opened or written here.";
     return <main className="studio-state studio-status-page studio-deployment-status"><section className="studio-status-card" role="alert"><h1>{title}</h1><p>{message}</p></section></main>;
   }
   if (isPublicRoute) return <Suspense fallback={<StudioLoadingState title="Loading your website" description="Preparing the published website and its content…" variant="public"/>}><LazySiteStudioPublicPage slug={slug}/></Suspense>;

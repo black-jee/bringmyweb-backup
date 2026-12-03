@@ -124,7 +124,12 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
         const { data, error: signupError } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
-          options: { data: { display_name: displayName.trim() } }
+          options: {
+            data: { display_name: displayName.trim() },
+            // Return confirmed accounts to this deployment and preserve the
+            // selected template/workspace destination across email verification.
+            emailRedirectTo: window.location.origin + "/studio?next=" + encodeURIComponent(returnTo)
+          }
         });
         if (signupError) throw signupError;
         if (!data.session) {
