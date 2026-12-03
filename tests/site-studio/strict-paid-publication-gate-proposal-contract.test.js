@@ -83,7 +83,9 @@ test("checkout locks and classifies existing billing before order creation", () 
   const orderLookup = createOrder.indexOf("from private.site_publishing_orders o");
   const newOrderInsert = createOrder.indexOf("insert into private.site_publishing_orders");
   assert.ok(ownerLock >= 0 && projectLock > ownerLock && checkoutMutex > projectLock);
-  assert.ok(billingRowLock > checkoutMutex && orderLookup > billingRowLock && newOrderInsert > orderLookup);
+  assert.ok(orderLookup > checkoutMutex && billingRowLock > orderLookup && newOrderInsert > billingRowLock);
+  const paidRecovery = createOrder.indexOf("if found and v_order.status = 'paid'");
+  assert.ok(paidRecovery > orderLookup && paidRecovery < billingRowLock, "paid idempotent orders must recover before active-billing rejection");
   assert.match(createOrder, /for update;/i);
   assert.match(createOrder, /pg_catalog\.clock_timestamp\(\)/);
   assert.match(createOrder, /billing_status = 'active'[\s\S]*billing_period_end > v_checked_at/);
