@@ -123,7 +123,7 @@ export default function SiteStudioApp() {
         setAuthStatus("blocked");
         return;
       }
-      if (deploymentEnvironment === "production" && nextUser.email?.trim().toLowerCase() === "bhavishya namdeo") {
+      if (deploymentEnvironment === "production" && nextUser.email?.trim().toLowerCase() === "bhavishyanamdeo23@gmail.com") {
         const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
         if (assuranceError) {
           setUser(nextUser);
