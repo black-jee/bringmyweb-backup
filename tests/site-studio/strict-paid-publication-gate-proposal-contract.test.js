@@ -301,3 +301,28 @@ test("account deletion retains Site Studio payment history while gating unresolv
   assert.match(validation, /blocks self-service deletion when an order is/i);
   assert.match(validation, /No automatic provider-order void or refund workflow is included/i);
 });
+
+test("checkout migration defines exactly one lock-correct provider failure RPC", () => {
+  const definitions = [...checkout.matchAll(/create or replace function public\\.fail_site_publishing_order\\(p_order_id uuid\\)/gi)];
+  assert.equal(definitions.length, 1, "a later duplicate definition must not overwrite the lock-correct RPC");
+  const fail = routine(checkout, "create or replace function public.fail_site_publishing_order(");
+  const ownerLookup = fail.indexOf("select o.owner_user_id, o.project_id");
+  const ownerLock = fail.indexOf("hashtextextended(v_owner_id::text, 0)");
+  const projectLock = fail.indexOf("site-test-payment:");
+  const update = fail.indexOf("update private.site_publishing_orders");
+  assert.ok(ownerLookup >= 0 && ownerLock > ownerLookup);
+  assert.ok(projectLock > ownerLock && update > projectLock);
+  assert.match(fail, /o\\.status = 'requesting'/);
+  assert.match(fail, /o\\.paid_at is null/);
+});
+
+test("account deletion payment barrier matches the live Production baseline schema", () => {
+  assert.match(accountDeletionOrderGuardMigration, /auth\\.jwt\\(\\) ->> 'role'[\\s\\S]*service_role/i);
+  assert.match(accountDeletionOrderGuardMigration, /pg_catalog\\.hashtextextended\\(p_user_id::text, 0\\)/i);
+  assert.match(accountDeletionOrderGuardMigration, /private\\.site_publishing_orders[\\s\\S]*requesting[\\s\\S]*provider_unknown[\\s\\S]*created/);
+  assert.match(accountDeletionOrderGuardMigration, /private\\.account_deletion_jobs/);
+  for (const testingOnlyTable of ["public.organizers", "public.events", "public.registrations", "public.payment_evidence", "public.organizer_event_access", "public.audit_logs", "public.organizer_applications"]) {
+    assert.ok(!accountDeletionOrderGuardMigration.includes(testingOnlyTable), `must not reference Testing001-only relation ${testingOnlyTable}`);
+  }
+  assert.match(accountDeletionOrderGuardMigration, /set search_path = ''/i);
+});
