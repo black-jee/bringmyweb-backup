@@ -157,4 +157,12 @@ test("Production entitlement expiry worker shares the owner lock before billing 
   assert.ok(billingRowLock > projectLock && billingWrite > billingRowLock, "expiry must lock and recheck billing before mutation");
   assert.match(expiry, /where billing\.project_id = v_candidate\.project_id/);
   assert.match(proposal, /private\.is_active_account_for_write\(\)/);
+
+  const finalizer = routine(paymentEvidenceMigration, "create or replace function public.complete_site_publishing_order(");
+  const finalizerOwnerLock = finalizer.indexOf("pg_advisory_xact_lock(hashtextextended(v_lock_owner_id::text, 0))");
+  const finalizerProjectLock = finalizer.indexOf("'site-test-payment:'");
+  const orderRowLock = finalizer.indexOf("for update;");
+  const billingMutation = finalizer.indexOf("insert into public.site_billing_accounts");
+  assert.ok(finalizerOwnerLock >= 0 && finalizerProjectLock > finalizerOwnerLock);
+  assert.ok(orderRowLock > finalizerProjectLock && billingMutation > orderRowLock, "payment finalizer must serialize before billing mutation");
 });
