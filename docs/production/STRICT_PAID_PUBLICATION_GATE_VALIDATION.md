@@ -460,3 +460,40 @@ in commit `ef3bfc5827a82bff3eae67dbc72fd874c147763f`. They were corrected in
 `900af02b8580f525344016ea13fe4cf299d2148e`; the stable-wrapper assertion was
 then added in `2eef0a418cbe579e254e119d9bbc20cc63197f83`. These source tests
 remain unexecuted on the latest branch head.
+
+### Historical publication-lock migration rejected as an install unit — 2026-12-04
+
+A deeper review of `supabase/migrations/20261130094238_restore_publication_project_lock_protocol.sql`
+found that it is not safe to install unchanged as the Production expiry-worker
+fix:
+
+- In addition to the corrected expiry worker, it creates
+  `private.publish_site_version_internal(uuid,bigint)` and
+  `private.unpublish_site_internal(uuid)`, both SECURITY DEFINER, and grants
+  EXECUTE to `authenticated`.
+- The internal publish routine does not enforce the new paid-order/evidence
+  entitlement predicate. If `private` is exposed through PostgREST, the
+  authenticated grant would create another publication path outside the
+  public strict-gate RPC. The effective PostgREST exposed-schema list is still
+  unverified, so this cannot be dismissed as unreachable.
+- It also leaves the existing public `unpublish_site(uuid)` row-lock order
+  unchanged. The live public function locks the project row before updating
+  the publication row, whereas the corrected expiry worker locks publication,
+  billing, then project rows. Without a shared project mutex this creates
+  inconsistent ordering and potential deadlock.
+
+Instead of installing that historical migration unchanged, added a narrower
+proposal:
+`supabase/proposals/20261204160000_serialized_expiry_and_unpublish_writer_protocol.sql`.
+It carries forward only the corrected service-role-only expiry worker and
+replaces the public unpublish RPC with owner-lock -> project-mutex -> row-lock
+ordering. It does not create either authenticated-executable private writer.
+A dedicated source-contract test was added at
+`tests/site-studio/serialized-expiry-writer-lock-contract.test.js`.
+
+This new proposal is still proposal-only and unexecuted. It does not install
+`pg_cron` or schedule the worker. Before public enforcement, Production needs
+an approved managed `pg_cron` prerequisite, an explicit reviewed schedule,
+the expiry/unpublish proposal, the strict paid publication gate, and the
+serialized public-submission trigger proposal — all replayed and tested
+together. No Production changes were made.
