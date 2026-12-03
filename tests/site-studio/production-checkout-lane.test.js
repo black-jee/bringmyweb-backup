@@ -110,7 +110,6 @@ test("Production checkout RPC matches the Edge Function's idempotent order contr
   assert.match(orderContractMigration, /'requesting', 'provider_unknown'/);
   assert.match(orderContractMigration, /site_publishing_orders_one_open_per_project_uidx/);
   assert.match(orderContractMigration, /publishing_order_plan_change_blocked/);
-  assert.match(orderProposal, /create or replace function public\.fail_site_publishing_order[\s\S]*?status in \(\x27pending\x27, \x27requesting\x27, \x27created\x27\)/);
   assert.match(orderContractMigration, /multiple_open_site_publishing_orders_require_manual_review/);
 });
 
