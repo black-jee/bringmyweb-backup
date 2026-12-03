@@ -35,13 +35,31 @@ test("unpublish serializes on the same project mutex before publication writes",
 });
 
 test("expiry discovers candidates without row locks and follows owner-project-publication-billing order", () => {
+  const candidateLoop = expire.indexOf("for v_candidate in");
+  const candidateLoopEnd = expire.indexOf("  loop", candidateLoop);
+  const candidateQuery = expire.slice(candidateLoop, candidateLoopEnd);
   const ownerLock = expire.indexOf("hashtextextended(v_candidate.owner_user_id::text, 0)");
   const projectLock = expire.indexOf("site-test-payment:");
   const publicationLock = expire.indexOf("from public.site_publications publication");
   const billingLock = expire.indexOf("select billing.* into v_billing");
-  assert.ok(ownerLock >= 0 && projectLock > ownerLock);
+  const projectRowLock = expire.indexOf("select project.* into v_project");
+  const eligibilityRecheck = expire.indexOf("v_should_expire :=");
+  const rejectNotDue = expire.indexOf("if not coalesce(v_should_expire, false)");
+  const billingWrite = expire.indexOf("update public.site_billing_accounts billing");
+  const publicationWrite = expire.indexOf("update public.site_publications publication");
+  const projectWrite = expire.indexOf("update public.site_projects project");
+
+  assert.ok(candidateLoop >= 0 && candidateLoopEnd > candidateLoop);
+  assert.doesNotMatch(candidateQuery, /for update/i);
+  assert.match(candidateQuery, /order by billing\\.owner_user_id, billing\\.project_id/i);
+  assert.ok(ownerLock > candidateLoopEnd && projectLock > ownerLock);
   assert.ok(publicationLock > projectLock && billingLock > publicationLock);
-  assert.match(expire, /private\.account_deletion_jobs/);
+  assert.ok(projectRowLock > billingLock);
+  assert.ok(eligibilityRecheck > projectRowLock);
+  assert.ok(rejectNotDue > eligibilityRecheck);
+  assert.ok(billingWrite > rejectNotDue);
+  assert.ok(publicationWrite > billingWrite && projectWrite > publicationWrite);
+  assert.match(expire, /private\\.account_deletion_jobs/);
   assert.doesNotMatch(expire, /for update skip locked/i);
   assert.match(expire, /for update/i);
   assert.match(expire, /set search_path = ''/i);
