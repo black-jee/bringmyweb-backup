@@ -222,3 +222,45 @@ Required package correction: make all public submission entry points enforce the
 The public wrappers are SECURITY INVOKER and have explicit anon EXECUTE grants; their underlying private routines are SECURITY DEFINER. Both `public` and `private` currently have USAGE granted to anon/authenticated at the database privilege layer. Confirm the project's actual PostgREST exposed-schema configuration before concluding whether private routines themselves are directly REST-addressable; this does not change the finding that the public wrappers are anonymously executable.
 
 No database changes were made.
+
+
+## Production public submission entitlement audit — 2026-12-04
+
+Read-only catalog inspection of Production project `gttcbcmwibafbvkebhhh` confirms the following six public-schema functions are executable by `anon` (and also by `authenticated`):
+
+- `public.get_public_site_availability(text)` — SECURITY DEFINER read function.
+- `public.get_published_site(text)` — SECURITY DEFINER read function.
+- `public.list_public_site_reviews(text, integer)` — SECURITY INVOKER wrapper.
+- `public.submit_site_enquiry(text, text, text, text, text)` — SECURITY INVOKER wrapper.
+- `public.submit_site_form(text, jsonb)` — SECURITY INVOKER wrapper.
+- `public.submit_site_review(text, text, text, integer, text)` — SECURITY INVOKER wrapper.
+
+The three public submission wrappers delegate to private SECURITY DEFINER routines. Production definitions of the public wrappers are short delegates and contain no entitlement check. The deployed private enquiry/form/review implementations were inspected in their source migrations; their project lookup requires a published publication row and `project.status = 'published'`, but the implementations do not call `public.site_project_has_public_entitlement(project.id)`. They preserve their respective validation, privacy snapshot/consent, idempotency and per-project rate-limit behavior. The private review-list implementation does call the canonical public entitlement predicate; the public wrapper delegates to it.
+
+This creates a real contract mismatch: `public.get_published_site(text)` rejects a project when `site_project_has_public_entitlement(project.id)` returns false, but direct anonymous RPC calls to enquiry, form, and review submission can still accept writes based on publication state alone. If an expiry worker is delayed, fails, or leaves a stale publication row, direct RPC submission may continue even while the canonical public read path denies the site. Frontend hiding is not a security boundary. Production currently has zero `public.site_projects` and zero `public.site_billing_accounts`, so no current customer project is shown to be affected; the finding is a release blocker, not evidence of observed customer data exposure.
+
+The canonical public-entitlement function itself has transitional behavior that must be considered as part of the release package:
+- When `private.site_asset_release_settings.public_enforcement_enabled` is false, it returns true after structural project/publication/version checks without requiring a billing row.
+- When enforcement is true, `legacy_review` currently returns true; trial and active states have their own shape/time checks, while other states deny.
+- The active-state public-read check is not the strict paid-order + processed-evidence proof required by the proposed paid publication gate.
+
+Therefore the release must not simply turn on `public_enforcement_enabled`. Before any customer project can be created/published or any public write path can be used, explicitly decide and test the grandfathering policy for `legacy_review`, align public reads and all public submission paths with the approved canonical entitlement semantics, and ensure paid-only new publication remains distinct from any approved legacy read-only allowance.
+
+Private-schema exposure and grants were also checked:
+- All 16 Production `private` tables returned by the catalog query have RLS enabled.
+- None grants `SELECT`, `INSERT`, `UPDATE`, or `DELETE` directly to `anon` or `authenticated`.
+- All except `private.production_baseline_installations` have FORCE ROW LEVEL SECURITY enabled; that installation ledger also has no anon/authenticated table privileges.
+- PostgreSQL reports USAGE on schema `private` for anon/authenticated, but `pgrst.db_schemas` and `pgrst.db_extra_search_path` are unset in the inspected database session. This does not establish that `private` is exposed through PostgREST; dashboard/API schema configuration still requires independent confirmation. Do not claim direct REST reachability based only on schema USAGE.
+
+Required package corrections and tests:
+1. Replace the private implementations of `submit_site_enquiry_internal`, `submit_site_form_internal`, and `submit_site_customer_review` in a forward-only proposal migration. After resolving the project/publication/version association, call the canonical entitlement predicate and reject before rate-limit counters or submission writes when it returns false. Preserve all existing validation, privacy snapshots/consent, idempotency, rate limits, and account-deletion write barriers.
+2. Ensure the canonical predicate's policy is intentional for enforcement-off, legacy-review, trial, active, grace, paused, cancelled, completed, missing billing, malformed billing, and future-dated timestamps. Document whether legacy projects are grandfathered for public reads and whether that policy permits submissions; do not infer a legal grandfathering decision from existing code.
+3. Make public-site read, public review list, asset delivery, availability and all submission RPCs agree on the same public-availability decision. The strict paid publication RPC remains a separate write authorization check and must not be weakened to accommodate legacy read access.
+4. Add disposable PostgreSQL tests that invoke the actual public RPCs as `anon` directly (not the frontend), covering valid paid entitlement, active-but-expired, missing billing, trial expired, legacy_review policy, paused, cancelled, unpublished, stale publication after expiry, and malformed/future-dated billing. For every denied call, assert no enquiry/form/review row and no rate-limit counter mutation.
+5. Add a regression that public read denial and each public write denial use the same checked timestamp/transaction serialization contract during concurrent expiry. Include concurrent submission-vs-expiry tests.
+6. Verify PostgREST exposed schemas from the Supabase project configuration/dashboard and ensure `private` is not exposed unless explicitly required and separately secured. Database schema USAGE alone is not proof of API exposure.
+7. Re-run the complete disposable Production-baseline migration replay and SQL runtime suite after these changes. Current PR #10 source-contract tests remain unexecuted on the latest head; no Production migration or function was changed by this audit.
+
+## Public RPC inventory and release posture
+
+The read-only anonymous EXECUTE inventory contained only the six public functions listed above; no other public-schema function was found executable by `anon` at the time of inspection. This inventory is a point-in-time catalog result and must be repeated after any migration. Public review submission is intentionally anonymous, but its entitlement gate is currently missing just like enquiry and form submission. Private tables' direct grants are appropriately denied in the inspected baseline; public wrappers remain the relevant controlled entry points.
