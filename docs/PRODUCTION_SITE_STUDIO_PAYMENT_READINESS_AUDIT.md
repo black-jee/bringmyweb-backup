@@ -445,3 +445,8 @@ A customer-flow review found that the workspace persisted a `created` order mark
 ## Cross-channel fulfillment idempotency test strengthened (2026-12-03)
 
 The existing PGlite evidence test already proved that checkout verification and webhook ingestion can record separate immutable event IDs for the same provider payment, and that the same payment cannot be attached to another order. It did not call fulfillment for the second channel's event. PR #9 now also fulfills that second event and asserts `applied = false` and that the existing billing-period end is unchanged. This specifically tests that webhook + checkout/recovery confirmation cannot grant or extend one captured payment twice. The test has been authored but not executed.
+
+
+## Customer recovery SQL isolation test added (2026-12-03)
+
+PR #9 now includes a dedicated PGlite test that executes the actual proposed `20261203140000_site_publishing_customer_order_recovery.sql` migration. The fixture checks authenticated owner lookup by opaque order UUID and by project + client request ID, verifies a different owner's order/project returns no rows, rejects ambiguous references and unauthenticated calls, checks function execute grants, and verifies a stale `requesting` row is changed to `provider_unknown` rather than blindly retried. This is a test definition only; it has not been executed and does not establish full Production migration compatibility.
