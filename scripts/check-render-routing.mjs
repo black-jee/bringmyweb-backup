@@ -3,6 +3,8 @@ import { join } from "node:path";
 
 const source = readFileSync(join(process.cwd(), "render.yaml"), "utf8");
 const requiredRoutes = [
+  "/templates",
+  "/templates/",
   "/studio",
   "/studio/",
   "/studio/*",
