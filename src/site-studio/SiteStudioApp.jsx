@@ -234,10 +234,10 @@ export default function SiteStudioApp() {
   }
   // Auth screens and recovery callbacks remain usable before workspace schema
   // installation. The pending gate below still prevents all workspace access.
-  if (isAuthRoute && (authStatus === "signed-out" || authStatus === "checking" || authStatus === "blocked")) {
+  if ((canOpenSiteStudio || canUseAuthWhileSchemaPending) && isAuthRoute && (authStatus === "signed-out" || authStatus === "checking" || authStatus === "blocked")) {
     return <SiteStudioAuthExperience mode={authMode} notice={accessMessage || callbackNotice}/>;
   }
-  if (authStatus === "recovery" || passwordRecovery) {
+  if ((canOpenSiteStudio || canUseAuthWhileSchemaPending) && (authStatus === "recovery" || passwordRecovery)) {
     return <SiteStudioAuthExperience mode="reset" notice={callbackNotice} recoverySession={Boolean(user)}/>;
   }
   if (!canOpenSiteStudio) {
