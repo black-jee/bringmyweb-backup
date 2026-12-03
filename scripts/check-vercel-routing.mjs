@@ -6,6 +6,7 @@ const rewrites = Array.isArray(config.rewrites) ? config.rewrites : [];
 const headers = Array.isArray(config.headers) ? config.headers : [];
 const expected = [
   ["/templates", "/index.html"],
+  ["/templates/", "/index.html"],
   ["/login", "/index.html"],
   ["/signup", "/index.html"],
   ["/forgot-password", "/index.html"],
@@ -21,7 +22,7 @@ const missing = expected.filter(([source, destination]) =>
   !rewrites.some((rewrite) => rewrite?.source === source && rewrite?.destination === destination)
 );
 
-const cacheSafeRoutes = ["/", "/index.html", "/templates", "/login", "/signup", "/forgot-password", "/reset-password", "/studio", "/studio/", "/studio/:path*", "/bhavishya", "/bhavishya/", "/site/:path*"];
+const cacheSafeRoutes = ["/", "/index.html", "/templates", "/templates/", "/login", "/signup", "/forgot-password", "/reset-password", "/studio", "/studio/", "/studio/:path*", "/bhavishya", "/bhavishya/", "/site/:path*"];
 const missingCacheHeaders = cacheSafeRoutes.filter((source) =>
   !headers.some((entry) => entry?.source === source && entry.headers?.some((header) =>
     header?.key?.toLowerCase() === "cache-control" && /no-store/.test(header.value || "")
