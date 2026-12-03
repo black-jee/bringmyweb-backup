@@ -188,3 +188,28 @@ test("Production entitlement expiry worker shares the owner lock before billing 
   assert.ok(finalizerOwnerLock >= 0 && finalizerProjectLock > finalizerOwnerLock);
   assert.ok(orderRowLock > finalizerProjectLock && billingMutation > orderRowLock, "payment finalizer must serialize before billing mutation");
 });
+
+
+test("provider order attach and definite-failure transitions share owner-project locks", () => {
+  const attach = routine(checkout, "create or replace function public.attach_site_publishing_provider_order(");
+  const fail = routine(checkout, "create or replace function public.fail_site_publishing_order(");
+  for (const [name, body] of [["attach", attach], ["fail", fail]]) {
+    const ownerLookup = body.indexOf("select o.owner_user_id, o.project_id");
+    const ownerLock = body.indexOf("hashtextextended(v_owner_id::text, 0)");
+    const projectLock = body.indexOf("'site-test-payment:'");
+    const orderMutation = body.indexOf("update private.site_publishing_orders");
+    assert.ok(ownerLookup >= 0 && ownerLock > ownerLookup && projectLock > ownerLock, name + " must resolve first then lock owner and project");
+    assert.ok(orderMutation > projectLock, name + " must mutate order only after shared locks");
+    assert.match(body, /o\.owner_user_id = v_owner_id/);
+    assert.match(body, /o\.project_id = v_project_id/);
+    assert.match(body, /security definer[\s\S]*set search_path = ''/i);
+  }
+  assert.match(attach, /status in \('requesting', 'provider_unknown'\)/);
+  assert.match(attach, /status in \('created', 'paid'\)/);
+  assert.match(fail, /status = 'requesting'/);
+  assert.match(fail, /paid_at is null/);
+  assert.match(checkout, /revoke all on function public\.attach_site_publishing_provider_order\(uuid, text\)[\s\S]*from public, anon, authenticated/i);
+  assert.match(checkout, /grant execute on function public\.attach_site_publishing_provider_order\(uuid, text\)[\s\S]*to service_role/i);
+  assert.match(checkout, /revoke all on function public\.fail_site_publishing_order\(uuid\)[\s\S]*from public, anon, authenticated/i);
+  assert.match(checkout, /grant execute on function public\.fail_site_publishing_order\(uuid\)[\s\S]*to service_role/i);
+});
