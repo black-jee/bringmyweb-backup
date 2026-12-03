@@ -9,6 +9,8 @@ const recoveryMigration = readFileSync(new URL("../../supabase/migrations/202612
 const supabaseConfig = readFileSync(new URL("../../supabase/config.toml", import.meta.url), "utf8");
 const createOrderFunction = readFileSync(new URL("../../supabase/functions/create-site-publishing-order/index.ts", import.meta.url), "utf8");
 const orderContractMigration = readFileSync(new URL("../../supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", import.meta.url), "utf8");
+const orderProposal = readFileSync(new URL("../../supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql", import.meta.url), "utf8");
+const paymentEvidenceMigration = readFileSync(new URL("../../supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url), "utf8");
 
 
 
@@ -108,4 +110,13 @@ test("Production checkout RPC matches the Edge Function's idempotent order contr
   assert.match(orderContractMigration, /site_publishing_orders_one_open_per_project_uidx/);
   assert.match(orderContractMigration, /publishing_order_plan_change_blocked/);
   assert.match(orderContractMigration, /multiple_open_site_publishing_orders_require_manual_review/);
+});
+
+test("One-time order migration is independent of the legacy subscription webhook ledger", () => {
+  assert.doesNotMatch(orderProposal, /private\\.razorpay_webhook_events/);
+  assert.match(orderProposal, /drop constraint if exists site_billing_accounts_billing_plan_id_check/);
+  assert.match(orderProposal, /add constraint site_billing_accounts_billing_plan_id_check/);
+  assert.match(paymentEvidenceMigration, /create table private\\.site_publishing_payment_evidence/);
+  assert.match(paymentEvidenceMigration, /record_site_publishing_payment_evidence/);
+  assert.match(paymentEvidenceMigration, /fulfill_site_publishing_payment_evidence/);
 });
