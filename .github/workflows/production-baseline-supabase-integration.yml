@@ -26,6 +26,12 @@ jobs:
           node-version: 24
         timeout-minutes: 5
 
+      - name: Syntax-check installer and integration driver
+        run: |
+          node --check scripts/install-production-baseline.mjs
+          node --check scripts/test-production-baseline-supabase.mjs
+        timeout-minutes: 2
+
       - name: Install PostgreSQL client
         run: |
           sudo apt-get update
@@ -50,8 +56,6 @@ jobs:
 
       - name: Replay all 20 modules and test real Auth, Storage and account deletion
         id: integration
-        env:
-          PRODUCTION_BASELINE_SOURCE_DIR: ${{ github.workspace }}/supabase/production-baseline
         run: node scripts/test-production-baseline-supabase.mjs
         timeout-minutes: 15
 
