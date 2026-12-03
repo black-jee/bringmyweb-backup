@@ -124,6 +124,14 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     assert.equal(cancelledPaidOnly.billing_status, "cancelled");
     assert.equal(cancelledPaidOnly.first_published_at, null);
     assert.equal(cancelledPaidOnly.trial_ends_at, null);
+    await assert.rejects(
+      () => db.query(
+        "update public.site_billing_accounts set billing_status = 'trialing' where project_id = $1::uuid",
+        [paidOnlyProjectId],
+      ),
+      /site_billing_trial_window_check/,
+      "a trialing account must still carry its original trial timestamps",
+    );
     await db.query("select set_config('request.jwt.claim.sub', $1, false)", [userId]);
 
     const createOrder = async (plan: string, requestId: string, targetProjectId = projectId) => {
