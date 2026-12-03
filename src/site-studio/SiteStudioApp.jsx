@@ -31,7 +31,6 @@ function SiteStudioAccessBlocked({ message, onSignOut }) {
 export default function SiteStudioApp() {
   const pathname = window.location.pathname;
   const isPublicRoute = pathname.startsWith("/site/");
-  const isPublicTemplateRoute = pathname === "/templates" || pathname === "/templates/";
   const isPublicHomeRoute = pathname === "/";
   const slug = isPublicRoute ? getPublicSiteSlug(pathname) : "";
   const authMode = getSiteStudioAuthMode(pathname);
@@ -60,9 +59,9 @@ export default function SiteStudioApp() {
   // session and verifies the account role. This only fetches the lazy module;
   // rendering and account-scoped requests remain gated behind access verification.
   useEffect(() => {
-    if (!canOpenCustomerWorkspace || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute || isAuthRoute || passwordRecovery) return;
+    if (!canOpenCustomerWorkspace || isPublicRoute || isPublicHomeRoute || isAuthRoute || passwordRecovery) return;
     void loadWorkspaceModule().catch(() => {});
-  }, [canOpenCustomerWorkspace, isPublicRoute, isPublicTemplateRoute, isPublicHomeRoute, isAuthRoute, passwordRecovery]);
+  }, [canOpenCustomerWorkspace, isPublicRoute, isPublicHomeRoute, isAuthRoute, passwordRecovery]);
   useEffect(() => {
     if (!canOpenCustomerWorkspace || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute || !SUPABASE_URL) return;
     try {
@@ -190,8 +189,9 @@ export default function SiteStudioApp() {
     if (current !== destination) window.location.replace(destination);
   }, [authStatus, passwordRecovery, isAuthRoute]);
 
-  if (isPublicHomeRoute) return <Suspense fallback={<SiteStudioLoading title="Loading Bring My Web" message="Preparing the website…"/>}><LazyPublicHome/></Suspense>;
-  if (isPublicTemplateRoute) return <Suspense fallback={<SiteStudioLoading title="Loading templates" message="Preparing public template previews…"/>}><LazyPublicTemplateGallery/></Suspense>;
+  // The public entry point is deliberately login-first: visitors land on account creation.
+  // Template previews and workspace tools are available only after authentication.
+  if (isPublicHomeRoute) return <SiteStudioAuthExperience mode="signup" notice={callbackNotice}/>;
   // When a visitor enters /studio directly, offer sign-in instead of showing
   // the schema-pending notice before the auth session has been restored.
   if (canUseAuthWhileSchemaPending && authStatus === "checking") {
