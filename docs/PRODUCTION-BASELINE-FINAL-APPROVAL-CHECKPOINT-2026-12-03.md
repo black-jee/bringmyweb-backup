@@ -194,3 +194,44 @@ This section supersedes the preceding “execution-path limitation” section. F
 - No Auth user/owner bootstrap, secrets, Edge Functions, scheduler, payment provider configuration, frontend production flag, hosting deployment, or PR merge was performed.
 - PR #2 remains open, draft and unmerged.
 - The Production schema is installed, but the application is not launch-ready until the remaining Auth/owner bootstrap, separately approved operational configuration, app connection and end-to-end checks are completed.
+
+## Next-stage Production integration audit — 3 Dec 2026
+
+Read-only follow-up after the baseline installation. No Auth, project settings, keys, secrets, Edge Functions, frontend environment, hosting, or customer data were changed.
+
+### Frontend environment contract
+
+- `.env.example` exposes only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` as browser credentials. No service-role key is intended for the browser.
+- Production additionally requires `VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL` to match the dedicated Production URL exactly, `VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT=production` for Render (Vercel derives its environment from `VERCEL_ENV`), and `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY=true`.
+- The current production-schema-ready variable remains `false`. This is intentional until the application-to-Production API, Auth redirect, Storage proxy and owner onboarding checks have been completed. The database being installed does not by itself complete those integration checks.
+- Private asset delivery, public entitlement enforcement, trial activation, Test payment lane and entitlement notifications remain default-off in `.env.example`. Test payment must remain off in customer-facing Production.
+
+### Auth / owner bootstrap blocker
+
+- The Supabase connector currently exposes no Auth configuration read/write or redirect-URL management operation. We therefore cannot verify or configure Production Auth provider settings, signup policy, site URL, redirect allowlist, MFA enrollment policy, or email delivery from the available connected tools.
+- The repository's `supabase/config.toml` is a local-development config (localhost URLs and local SMTP); it is not proof of hosted Production Auth settings.
+- The existing `bhavishya-owner-initial-setup` Edge Function is not safe to deploy unchanged as a Production bootstrap: its CORS allowlist is hard-coded to a preview Render origin, and it contains a fixed first-owner identity and a one-time password mutation flow. Do not deploy it to Production. A new Production-only bootstrap must be designed around a verified identity, a one-time server-side authorization mechanism, AAL2/MFA and no browser-exposed service credential.
+- No Auth user has been created. Do not create a privileged owner until the user completes identity verification and the selected MFA enrollment flow is confirmed.
+
+### Edge Function deployment decision
+
+- Production currently has zero deployed Edge Functions.
+- The private `site-public-asset` source is a candidate for later deployment, but it must remain unavailable until private bucket policy, canonical entitlement and asset budget RPCs are tested end-to-end with a real authenticated owner and a public anonymous caller.
+- `delete-account` is not part of first Site Studio launch enablement until the current Production account-deletion contract and Storage cleanup are integration-tested.
+- Real Razorpay/publishing-payment functions require separate merchant/legal/tax/provider configuration and explicit launch authorization. All Test Mode Razorpay functions are excluded from customer-facing Production.
+- Organizer/consultation and payment-evidence functions are outside the current Site Studio-only Production scope unless separately approved.
+- No Edge Function or secret was deployed or changed during this audit.
+
+### Current release posture
+
+- Production DB schema installed and independently catalog-checked.
+- Frontend environment and exact Supabase URL pairing are documented but not configured in hosting.
+- Production Auth settings are not verified/configured.
+- Owner bootstrap is not complete.
+- Edge Functions and secrets are not deployed.
+- Frontend production schema-ready flag remains OFF.
+- No app deployment, merge, payment activation, public publishing or customer-facing release is authorized by this audit.
+
+### Next safe execution boundary
+
+Proceed with a code-level integration contract audit and build validation without deploying. The first irreversible/identity-bearing Production step remains creation of the verified owner Auth identity and MFA; it cannot be safely fabricated or bypassed. Before any hosted activation, obtain the exact Production Auth redirect/site URL and MFA policy through an authorized Supabase dashboard/API session, then test the app against Production with the release flags still off.
