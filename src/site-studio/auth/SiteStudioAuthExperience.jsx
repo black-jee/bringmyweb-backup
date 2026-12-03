@@ -77,6 +77,22 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
       setSuccess("Enter the current code from your authenticator app to continue.");
       return true;
     }
+
+    // An earlier interrupted setup can leave an unverified factor behind.
+    // Reuse is not possible because Supabase does not return its TOTP secret
+    // from listFactors. Remove only the matching unverified factor, then
+    // create a fresh enrollment. Never remove a verified factor.
+    const interruptedEnrollment = factors?.totp?.find(
+      (factor) => factor.status === "unverified" &&
+        factor.friendly_name === "BringMyWeb Production owner"
+    );
+    if (interruptedEnrollment) {
+      const { error: unenrollError } = await supabase.auth.mfa.unenroll({
+        factorId: interruptedEnrollment.id
+      });
+      if (unenrollError) throw unenrollError;
+    }
+
     const { data: enrollment, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "BringMyWeb Production owner" });
     if (enrollError) throw enrollError;
     setOwnerMfa({ factorId: enrollment.id, challengeId: null, qrCode: enrollment.totp?.qr_code || "", secret: enrollment.totp?.secret || "" });
