@@ -93,7 +93,15 @@ export default function SiteStudioApp() {
         return;
       }
       setAuthStatus("checking");
-      if (deploymentEnvironment === "production" && nextUser.email?.trim().toLowerCase() === "bhavishyanamdeo23@gmail.com") {
+      const isProductionOwner = deploymentEnvironment === "production"
+        && nextUser.email?.trim().toLowerCase() === "bhavishyanamdeo23@gmail.com";
+      if (deploymentAccess.status === "production-schema-pending" && !isProductionOwner) {
+        setUser(nextUser);
+        setAccessMessage("Production workspace access is paused until the approved owner completes setup and the Production readiness gate is enabled.");
+        setAuthStatus("blocked");
+        return;
+      }
+      if (isProductionOwner) {
         const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
         if (assuranceError) {
           setUser(nextUser);
@@ -107,7 +115,8 @@ export default function SiteStudioApp() {
           setAuthStatus("owner-mfa");
           return;
         }
-        const profileController = new AbortController();
+      }
+      const profileController = new AbortController();
       const profileTimeout = window.setTimeout(() => profileController.abort(), 12000);
       let profile;
       let profileError;
@@ -138,27 +147,26 @@ export default function SiteStudioApp() {
         setAuthStatus("blocked");
         return;
       }
-      if (profile.platform_role === "member") {
-          const { error: bootstrapError } = await supabase.functions.invoke("production-owner-bootstrap", { body: {} });
-          if (bootstrapError) {
-            setUser(nextUser);
-            setAccessMessage("Production owner setup could not be completed safely. Contact support for review.");
-            setAuthStatus("blocked");
-            return;
-          }
-          const { data: refreshedProfile, error: refreshedProfileError } = await supabase
-            .from("profiles")
-            .select("platform_role")
-            .eq("id", nextUser.id)
-            .maybeSingle();
-          if (refreshedProfileError || refreshedProfile?.platform_role !== "owner") {
-            setUser(nextUser);
-            setAccessMessage("Production owner role could not be independently verified after setup. Contact support for review.");
-            setAuthStatus("blocked");
-            return;
-          }
-          profile = refreshedProfile;
+      if (isProductionOwner && profile.platform_role === "member") {
+        const { error: bootstrapError } = await supabase.functions.invoke("production-owner-bootstrap", { body: {} });
+        if (bootstrapError) {
+          setUser(nextUser);
+          setAccessMessage("Production owner setup could not be completed safely. Contact support for review.");
+          setAuthStatus("blocked");
+          return;
         }
+        const { data: refreshedProfile, error: refreshedProfileError } = await supabase
+          .from("profiles")
+          .select("platform_role")
+          .eq("id", nextUser.id)
+          .maybeSingle();
+        if (refreshedProfileError || refreshedProfile?.platform_role !== "owner") {
+          setUser(nextUser);
+          setAccessMessage("Production owner role could not be independently verified after setup. Contact support for review.");
+          setAuthStatus("blocked");
+          return;
+        }
+        profile = refreshedProfile;
       }
       setOwnerMfaUser(null);
       if (!canPlatformOwnerEnterSiteStudio(nextUser, profile)) {
