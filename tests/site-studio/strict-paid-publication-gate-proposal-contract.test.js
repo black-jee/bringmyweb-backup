@@ -77,7 +77,8 @@ test("checkout migration preflights ambiguous requesting rows before tightening 
   const preflight = checkout.indexOf("do $preflight_request_timestamp$");
   const constraintDrop = checkout.indexOf("drop constraint if exists site_publishing_order_provider_refs_check");
   assert.ok(preflight >= 0 && constraintDrop > preflight, "ambiguous requesting rows must be checked before replacing the constraint");
-  assert.match(checkout.slice(preflight, constraintDrop), /status = 'requesting'[\\s\\S]*provider_request_started_at is null/);
+  const preflightSql = checkout.slice(preflight, constraintDrop);
+  assert.ok(preflightSql.includes("status = 'requesting'") && preflightSql.includes("provider_request_started_at is null"));
   assert.match(checkout.slice(preflight, constraintDrop), /requesting_site_publishing_orders_missing_provider_start_time_require_manual_review/);
 });
 
