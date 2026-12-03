@@ -1270,7 +1270,13 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           setScreen("publish-plans");
           return;
         }
-        if (productionCheckout && code === "payment_order_not_retryable") {\n          // The server only returns this for a definite terminal order (for example, a provider 4xx rejection).\n          // Retire this idempotency key so the next explicit customer attempt gets a fresh intent;\n          // ambiguous provider outcomes use the reconciliation-pending code and keep their key.\n          try { window.localStorage.removeItem(requestStorageKey); } catch { /* a fresh key is generated if storage is unavailable */ }\n          throw new Error("The previous Production order was definitively rejected and cannot be reused. You can safely try checkout again; no second payment was taken.");\n        }
+        if (productionCheckout && code === "payment_order_not_retryable") {
+          // The server only returns this for a definite terminal order (for example, a provider 4xx rejection).
+          // Retire this idempotency key so the next explicit customer attempt gets a fresh intent;
+          // ambiguous provider outcomes use the reconciliation-pending code and keep their key.
+          try { window.localStorage.removeItem(requestStorageKey); } catch { /* a fresh key is generated if storage is unavailable */ }
+          throw new Error("The previous Production order was definitively rejected and cannot be reused. You can safely try checkout again; no second payment was taken.");
+        }
         if (code === "test_payment_lane_not_enabled") throw new Error("Test Mode checkout is not enabled in this Preview. No order or payment was created.");
         if (code === "account_unavailable") throw new Error("This account is temporarily unavailable for new checkout. Resolve the account restriction before trying again.");
         if (code === "site_not_available") throw new Error("This website is not eligible for Test Mode checkout. It must be your own unpublished draft and use a registered template.");
