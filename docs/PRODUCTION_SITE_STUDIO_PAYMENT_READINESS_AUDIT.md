@@ -380,3 +380,19 @@ Explicit exclusions from this narrow package:
 - Public registration/organizer payment evidence lifecycle migrations remain unrelated and excluded.
 
 This boundary prevents a narrow Site Studio publishing release from importing Test Mode fixtures, the legacy subscription state machine, trial behavior, finance objects, or unrelated payment products.
+
+
+## Order-history retention is a required dependency (2026-12-03)
+
+A further account-deletion dependency was identified in the one-time order table itself. Its initial definition uses RESTRICT foreign keys from `owner_user_id` to `auth.users` and from `project_id` to `public.site_projects`. Leaving those constraints in place would cause account/project deletion to fail after any customer had an order, including unpaid/failed orders, and would conflict with the requirement to preserve captured-payment history without retaining active account rows.
+
+PR #9 now carries a narrowly scoped proposal migration, `20261203150000_site_publishing_order_history_retention.sql`, which removes only those two foreign keys from `private.site_publishing_orders`. It does not delete or rewrite order/evidence rows and does not alter the account-deletion workflow, other tables, RLS, or grants. The payment-evidence table continues to reference the order with ON DELETE RESTRICT, preserving evidence-to-order linkage. Historical owner/project UUIDs remain attribution only, not authorization; customer RPCs still require `auth.uid()` ownership while the private ledger remains inaccessible directly.
+
+Updated candidate migration order:
+1. `20261127050231_site_studio_one_time_publishing_orders.sql`
+2. `20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql`
+3. `20261203130000_site_publishing_order_checkout_contract.sql`
+4. `20261203140000_site_publishing_customer_order_recovery.sql`
+5. `20261203150000_site_publishing_order_history_retention.sql`
+
+The broad `20261130050000_preserve_site_payment_history_on_account_deletion.sql` remains excluded because it also alters absent trial, agreement, Test Mode fixture and finance objects. The new narrow migration is a proposal and still requires exact Production-snapshot replay and an account-deletion test with unpaid, paid, and evidence-pending orders.
