@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const workspace = readFileSync(new URL("../../src/site-studio/SiteStudioWorkspace.jsx", import.meta.url), "utf8");
+const app = readFileSync(new URL("../../src/site-studio/SiteStudioApp.jsx", import.meta.url), "utf8");
+
+test("Render deployment environment is read by both the auth gate and workspace", () => {
+  assert.match(app, /VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT/);
+  assert.match(workspace, /VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT/);
+  assert.match(workspace, /IS_PRODUCTION_DEPLOYMENT = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "production"/);
+});
+
+test("Production never uses the Preview Test Mode checkout lane", () => {
+  assert.match(workspace, /SITE_TEST_PAYMENT_LANE_ENABLED = !IS_PRODUCTION_DEPLOYMENT/);
+  assert.match(workspace, /productionCheckout \? "create-site-publishing-order" : "create-site-test-payment-order"/);
+  assert.match(workspace, /productionCheckout \? "verify-site-publishing-payment" : "verify-site-test-payment"/);
+});
+
+test("Production payment must be verified before the owner-bound publish RPC runs", () => {
+  const productionBranch = workspace.slice(
+    workspace.indexOf('if (productionCheckout) {', workspace.indexOf("const startPaidCheckout")),
+    workspace.indexOf("let confirmed = verification;", workspace.indexOf("const startPaidCheckout"))
+  );
+  assert.match(productionBranch, /verificationError \|\| verification\?\.ok !== true/);
+  assert.match(productionBranch, /supabase\.rpc\("publish_site_version"/);
+  assert.match(productionBranch, /publication\?\.project_id/);
+  assert.match(productionBranch, /Do not pay again/);
+});
+
+test("Production checkout is closed unless private delivery, entitlement enforcement and release flag are enabled", () => {
+  assert.match(workspace, /SITE_PRODUCTION_PAYMENT_LANE_ENABLED = IS_PRODUCTION_DEPLOYMENT\s+&& PUBLISHING_ENTITLEMENTS_RELEASED\s+&& import\.meta\.env\.VITE_SITE_PRODUCTION_PAYMENT_LANE_ENABLED === "true"/);
+  assert.match(workspace, /Production checkout not released yet/);
+});
+
+test("The browser never calls the internal Production reconciliation endpoint", () => {
+  assert.doesNotMatch(workspace, /functions\.invoke\(["']reconcile-site-publishing-order["']/);
+});
