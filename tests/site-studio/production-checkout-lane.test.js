@@ -26,6 +26,8 @@ test("Production payment must be verified before the owner-bound publish RPC run
   assert.match(productionBranch, /supabase\.rpc\("publish_site_version"/);
   assert.match(productionBranch, /publication\?\.project_id/);
   assert.match(productionBranch, /Do not pay again/);
+  assert.match(workspace, /productionPublicationPending/);
+  assert.match(workspace, /Retry publishing/);
 });
 
 test("Production checkout is closed unless private delivery, entitlement enforcement and release flag are enabled", () => {
