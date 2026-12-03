@@ -134,8 +134,11 @@ select
   (select count(*) from storage.objects);
 `]);
 const ledgerExists = runPsql(["-c", "select to_regclass('private.production_baseline_installations') is not null"]);
-if (ledgerExists !== "t" && preflight !== "0") {
-  throw new Error(`Clean-catalog preflight failed: found ${preflight} existing application objects/policies. No changes made.`);
+const ledgerCount = ledgerExists === "t"
+  ? runPsql(["-c", "select count(*) from private.production_baseline_installations"])
+  : "0";
+if ((ledgerExists !== "t" || ledgerCount === "0") && preflight !== "0") {
+  throw new Error(`Clean-catalog preflight failed: found ${preflight} existing application objects/policies/Auth users/Storage objects. No changes made.`);
 }
 
 runPsql(["-c", `
