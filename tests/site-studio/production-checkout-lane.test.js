@@ -146,3 +146,34 @@ test("A saved unpaid Production order remains recoverable after checkout closes 
   assert.match(workspace, /\["created", "verification", "fulfillment"\]\.includes\(pending\.phase\)/);
   assert.match(workspace, /payment === "awaiting_payment"/);
 });
+
+const publishingWebhook = readFileSync(new URL("../../supabase/functions/razorpay-site-publishing-webhook/index.ts", import.meta.url), "utf8");
+const webhookCore = readFileSync(new URL("../../supabase/functions/_shared/razorpay-webhook-core.js", import.meta.url), "utf8");
+
+test("Production publishing webhook authenticates exact raw bytes before parsing or recording evidence", () => {
+  const signatureCheck = publishingWebhook.indexOf("verifyRazorpayWebhookSignature(rawBody, signature, webhookSecret)");
+  const parseEvent = publishingWebhook.indexOf("parseRazorpayOrderPaidEnvelope(");
+  const recordEvidence = publishingWebhook.indexOf('"record_site_publishing_payment_evidence"');
+  const fulfillEvidence = publishingWebhook.indexOf('"fulfill_site_publishing_payment_evidence"');
+  assert.ok(signatureCheck >= 0 && signatureCheck < parseEvent);
+  assert.ok(parseEvent < recordEvidence && recordEvidence < fulfillEvidence);
+  assert.match(publishingWebhook, /req\.headers\.get\("x-razorpay-event-id"\)/);
+  assert.match(publishingWebhook, /p_payload_sha256: await sha256Hex\(rawBody\)/);
+  assert.match(publishingWebhook, /readBodyLimited\(req, 1_000_000\)/);
+});
+
+test("Publishing webhook accepts only captured order.paid evidence with exact INR amount and order identity", () => {
+  assert.match(webhookCore, /payload\.event !== "order\.paid"/);
+  assert.match(webhookCore, /payment\.status !== "captured" \|\| payment\.captured !== true/);
+  assert.match(webhookCore, /payment\.order_id !== orderId/);
+  assert.match(webhookCore, /order\.amount_paid !== order\.amount/);
+  assert.match(webhookCore, /payment\.amount !== order\.amount/);
+  assert.match(webhookCore, /order\.currency !== "INR" \|\| payment\.currency !== "INR"/);
+});
+
+test("Captured payment evidence webhook is not disabled by new-checkout legal release flags", () => {
+  assert.match(publishingWebhook, /RAZORPAY_MODE\) !== "test"/);
+  assert.doesNotMatch(publishingWebhook, /DIMW_BILLING_(?:CHECKOUT|TERMS|TAX|ADULT|PUBLIC)/);
+  assert.match(publishingWebhook, /record_site_publishing_payment_evidence/);
+  assert.match(publishingWebhook, /fulfill_site_publishing_payment_evidence/);
+});
