@@ -138,7 +138,7 @@ select count(*) from pg_type t
 join pg_namespace n on n.oid=t.typnamespace
 where n.nspname in ('public','private')
   and t.typtype in ('e','r','d')
-  and t.typcategory <> 'A';
+;
 `]);
 const privateSchemaExists = runPsql(["-c", "select exists(select 1 from pg_namespace where nspname='private')"]);
 const ledgerExists = runPsql(["-c", "select to_regclass('private.production_baseline_installations') is not null"]);
