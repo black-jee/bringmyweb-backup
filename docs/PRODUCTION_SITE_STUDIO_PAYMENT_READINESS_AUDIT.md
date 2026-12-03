@@ -301,3 +301,19 @@ A focused review of PR #9's new `reconcile-my-site-publishing-order` function fo
 Before deployment, validate an explicit post-capture recovery policy: preserve authenticated customer access to status/retry for already-created orders without allowing new checkout, or demonstrate that webhook retries plus a separately controlled operator recovery path are sufficient. Do not weaken payment verification, expose service-role credentials, or bypass business/legal approvals to solve this. This is a design/release test requirement, not a reason to enable the endpoint now.
 
 The customer recovery function also requires `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RAZORPAY_KEY_ID`, and `RAZORPAY_KEY_SECRET`; it is not deploy-ready until these server-side dependencies and its SQL RPCs are configured and independently verified. No secrets or functions were changed.
+
+
+## Cross-channel payment recovery test matrix (2026-12-03)
+
+Reviewed the new customer recovery function, Standard Checkout verifier, and `order.paid` webhook together. All three converge on the same split evidence/fulfillment RPCs, while using distinct evidence event IDs for checkout API (`c_<payment-id>`), customer reconciliation API (`r_<payment-id>`), and provider webhook event IDs. The database contract must therefore deduplicate at the provider-payment/order level as well as at the individual event-ID level; an event-ID uniqueness constraint alone is insufficient.
+
+Before release, the disposable replay and integration suite must explicitly cover:
+1. Provider order exists but remains `created`/unpaid: customer recovery reports awaiting payment and never records evidence.
+2. Provider order is `paid`, but payment list has no captured payment yet: recovery remains retryable and grants no entitlement.
+3. Captured payment is reported first by checkout verification, then webhook, then customer recovery (and in each alternate ordering): one provider payment is attached to one order, evidence is idempotent across source-specific event IDs, and entitlement is granted exactly once.
+4. Captured evidence commits but fulfillment is blocked by account suspension/deletion: payment evidence remains durable, customer is never asked to pay again, and a permitted recovery path can retry fulfillment.
+5. Provider order creation response is lost after remote acceptance: owner + idempotency-key recovery finds the unique receipt order and attaches it without creating a second Razorpay order.
+6. Duplicate receipt matches, multiple captured payments, amount/currency mismatch, cross-order payment reuse, altered webhook bytes, and replayed event IDs all fail closed and surface manual-review/retry states as appropriate.
+7. A customer cannot query or reconcile another owner's order by substituting either an order UUID or project/idempotency pair.
+
+The current source-contract test checks lane selection, key source strings, and several UI states. It does not execute these provider/database concurrency scenarios, and the SQL package has not been replayed. Treat this matrix as outstanding release coverage, not passed tests. No Production changes were made.
