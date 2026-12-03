@@ -208,6 +208,7 @@ begin
        and publication.is_published is true
      where project.id = new.project_id
        and project.owner_user_id = v_owner_user_id
+       and project.owner_user_id = new.owner_user_id
        and project.status = 'published'
        and private.site_project_has_public_entitlement_at(
          project.id, clock_timestamp()
