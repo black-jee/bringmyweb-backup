@@ -425,3 +425,44 @@ These are source-derived contracts and open verification items. No tests, databa
 - Keep public asset proxy and problem-report intake disabled until their release gates are met.
 - Explicitly enumerate JWT settings and deploy only the approved functions to the new Production project. Do not deploy the entire functions directory as a shortcut.
 - No Edge Function was deployed, invoked against Production, or otherwise changed during this source audit.
+
+### Q. Frontend-to-backend integration audit
+
+**Critical environment-binding mismatch**
+- The reviewed frontend's `src/site-studio/deployment-environment.js` hard-codes `vctyqqzedytovfsayqae` (Testing001) as the only allowed Supabase ref for Preview and Production. Production is intended to be the separate project `gttcbcmwibafbvkebhhh`. Consequently, a Production build pointed at the new Production URL will fail closed with `production-target-mismatch`; a build pointed at Testing001 will be contrary to the intended Production data separation. Replace the hard-coded shared ref with explicit, environment-specific approved project bindings and verify the actual Vercel/Render environment values before enabling access. Do not change hosted env vars as part of this source review.
+- `supabase/config.toml` independently still names `company-001`; local CLI binding and frontend environment allowlist must be reconciled together. Neither value proves which project a hosted deployment currently uses.
+
+**Signup confirmation continuation — branch integration blocker**
+- On the Production review branch, `SiteStudioAuthExperience.jsx` calls `supabase.auth.signUp` with display-name metadata but does not set `emailRedirectTo`. It also tells users with no immediate session to confirm email and then sign in. The return target is held in browser sessionStorage and the `next` query parameter, but that does not guarantee the email confirmation link returns to the intended website/template.
+- The separate public-gallery branch contains the missing `emailRedirectTo: origin + "/studio?next=" + encodeURIComponent(returnTo)` change. Its public gallery's template CTA correctly builds `/studio?page=template-preview&template=<package>` and sends visitors to `/signup?next=...`. This fix is not present on the reviewed Production release branch. Merge/rebase integration must preserve this confirmation callback fix and its regression test before the public gallery can be considered complete.
+- OAuth callback redirects to `/studio`; the stored return target is restored after the authenticated profile check. The return-to validator intentionally permits only same-origin `/studio` paths, which is compatible with the template-preview continuation URL. Verify this exact flow for both immediate-session signup and email-confirmation signup, Google login, existing-account login and expired confirmation links.
+- On the current review branch, `signUp` success without a session leaves the user on the signup screen with a confirmation message; there is no explicit resend-confirmation action. Ensure the actual confirmation email is delivered by the configured provider and the callback reaches the correct deployment origin.
+
+**Public visitor and customer data path**
+- Public website rendering uses the anonymous `get_published_site(p_slug)` RPC and then resolves asset URLs. Enquiry, structured-form and optional review submission use separate anonymous RPCs. This clean separation is appropriate only if every RPC independently checks the canonical active publication/entitlement and applies input validation, abuse limits and retention rules. Frontend route access is not an authorization boundary.
+- The public renderer catches asset URL resolution failures and falls back to an empty asset map; this can render a site with missing images rather than failing the entire page. Confirm that the public proxy path is not enabled until the private asset release gates are satisfied.
+- The visitor renderer calls `list_public_site_reviews` only when the public-review feature constant is enabled. Keep the feature off until moderation, consent, rate limits and data minimization are verified.
+
+**Workspace ownership and inbox query hardening**
+- My Sites project and draft reads explicitly filter by `owner_user_id = user.id`; project restoration also filters the project by owner. Draft load/save is delegated to owner-scoped RPCs. These are useful frontend guardrails, but RLS and RPC-side owner checks remain mandatory.
+- Two structured-submission reads in `SiteStudioWorkspace.jsx` filter by project ID but do not also add `owner_user_id = user.id`: the dashboard count query and inbox restore query. The status update filters by submission ID and project ID, but not owner ID. The owning project is checked before inbox restoration; still add explicit owner filters and confirm RLS/UPDATE policy binds the submission to the same authenticated owner and project. Never rely on a client-supplied project ID as authorization.
+- Some customer inbox and enquiry paths are direct table operations while other public writes use RPCs. Reconcile SELECT/UPDATE/DELETE grants and RLS for `site_enquiries` and `site_form_submissions` so customers can only read/update their own site's records, including when a malicious client changes project/submission IDs.
+
+**Template selection and publication flow**
+- Template creation calls `create_site_draft`, creates a private draft and enters the editor; it does not publish. Publishing is a separate action, and the public visitor app resolves only published sites by slug. This is the intended product boundary.
+- The gallery/preview route is implemented on PR #5's feature branch, not yet present in the PR #6 review branch. The final integration branch must include public `/` and `/templates` routes, SPA rewrite, template preview, palette selection and signup continuation together. Keep unauthenticated gallery browsing separate from account/workspace initialization and Production readiness gating.
+- PR #5 and PR #6 currently represent different branches/bases. Do not assume that documentation branch contains PR #5's upload guard or signup callback fix. Reconcile both changes in one reviewed branch and inspect the final diff before any merge.
+
+**Payment return and customer feedback**
+- The paid checkout path calls `create-site-test-payment-order`, opens Razorpay in Test Mode, then invokes `verify-site-test-payment`; the browser only reports success after the server response explicitly says `ok=true` and `published=true`. Provider callbacks are independently verified server-side. This is the correct trust boundary; browser redirects or a success screen alone must never grant publication.
+- The UI states that trial activation is disabled in Preview and the free-trial button is disabled. Paid checkout remains hidden/disabled unless the test-lane frontend flag is enabled. Ensure Production UI does not accidentally inherit Preview-only Test Mode controls or Test Mode flags; live billing needs a separately reviewed flow and provider credentials.
+- A timeout or ambiguous payment finalization must continue to show a reconciliation-pending state and instruct the customer not to pay again. Do not convert a browser retry into a second provider order or duplicate entitlement.
+
+**Integration release blockers (source-only)**
+1. Replace Testing001-only frontend environment binding with explicit Preview/Production project identities and validate hosted values.
+2. Integrate PR #5's email confirmation `emailRedirectTo` fix and regression test into the final branch.
+3. Add owner predicates to structured submission count/read/update queries and verify matching RLS/UPDATE policies.
+4. Verify public RPC entitlement gates, form/review/enquiry abuse controls, retention and moderation from SQL source and disposable tests.
+5. Integrate public gallery routes, template preview, SPA rewrites and upload fail-closed guard into the same branch; reconcile branch divergence.
+6. Verify all email confirmation, OAuth, password reset, template continuation, workspace isolation, payment return and visitor-publication flows on a non-Production disposable environment before a separately approved release.
+- No frontend code was changed, no tests/builds/Actions were run, and no hosted environment, database, secret or deployment was modified during this audit.
