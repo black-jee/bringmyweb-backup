@@ -166,13 +166,40 @@ const assetPath = projectA + "/ast_" + randomUUID().replace(/-/g, "").slice(0, 2
 let userADeleted = false;
 
 try {
-  console.log("==> Replaying the exact 20-module candidate on disposable local Supabase");
-  for (const file of modules) {
-    console.log("Applying " + file);
-    execFileSync("psql", [
-      databaseUrl, "-X", "-v", "ON_ERROR_STOP=1", "-f", path.join(sourceDir, file),
-    ], { stdio: "inherit" });
+  console.log("==> Testing transaction-safe partial install and restart on disposable local Supabase");
+  const installer = path.resolve("scripts/install-production-baseline.mjs");
+  let interrupted = false;
+  try {
+    execFileSync(process.execPath, [installer, "--local-test"], {
+      env: {
+        ...process.env,
+        DATABASE_URL: databaseUrl,
+        PRODUCTION_BASELINE_TEST_FAIL_AFTER_MODULE: "8",
+      },
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  } catch (error) {
+    const diagnostic = String(error.stderr || "");
+    interrupted = diagnostic.includes("Intentional local-test interruption after committed module 8.");
   }
+  assert.equal(interrupted, true, "installer test must stop deliberately after module 8");
+  assert.equal(
+    runSql("select count(*) from private.production_baseline_installations"),
+    "8",
+    "modules 1-8 and their ledger rows must commit together before the simulated interruption",
+  );
+
+  console.log("==> Restarting installer; it must verify and skip modules 1-8, then apply 9-20");
+  execFileSync(process.execPath, [installer, "--local-test"], {
+    env: { ...process.env, DATABASE_URL: databaseUrl },
+    stdio: "inherit",
+  });
+  assert.equal(
+    runSql("select count(*) from private.production_baseline_installations"),
+    "20",
+    "restart must complete the exact 20-module checksum ledger",
+  );
 
   console.log("==> Verifying private Storage bucket configuration");
   const bucketCount = runSql(
