@@ -34,6 +34,29 @@ alter table private.site_publishing_orders
     or (status = 'failed' and provider_payment_id is null and paid_at is null)
   );
 
+do $preflight$
+begin
+  if exists (
+    select 1
+      from private.site_publishing_orders
+     where status in ('pending', 'requesting', 'provider_unknown', 'created')
+     group by owner_user_id, project_id
+    having count(*) > 1
+  ) then
+    raise exception 'multiple_open_site_publishing_orders_require_manual_review';
+  end if;
+  if exists (
+    select 1
+      from private.site_publishing_orders
+     where client_request_id is not null
+     group by owner_user_id, project_id, client_request_id
+    having count(*) > 1
+  ) then
+    raise exception 'duplicate_site_publishing_client_request_ids_require_manual_review';
+  end if;
+end;
+$preflight$;
+
 create unique index if not exists site_publishing_orders_client_request_uidx
   on private.site_publishing_orders(owner_user_id, project_id, client_request_id)
   where client_request_id is not null;
