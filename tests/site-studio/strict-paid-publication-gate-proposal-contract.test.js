@@ -45,28 +45,38 @@ test("paid predicate is strict, owner/project scoped, and uses a post-lock clock
   assert.ok(proposal.includes("revoke all on function private.site_project_has_paid_publishing_entitlement(uuid, uuid, timestamptz)"));
 });
 
-test("public publication RPC checks paid entitlement before any publication writes", () => {
+test("public publication RPC follows the shared owner-project-draft-project-row lock protocol before paid authorization", () => {
   const publish = routine(
     proposal,
     "create or replace function public.publish_site_version(",
   );
   const ownerGuard = publish.indexOf("private.is_active_account_for_write");
-  const projectLock = publish.indexOf("for update");
+  const projectLookup = publish.indexOf("select draft.project_id into v_project_id");
+  const projectMutex = publish.indexOf("'site-test-payment:'");
+  const draftRowLock = publish.indexOf("select draft.* into v_draft");
+  const projectRowLock = publish.indexOf("perform 1 from public.site_projects");
   const paidCheck = publish.indexOf("private.site_project_has_paid_publishing_entitlement");
   const versionInsert = publish.indexOf("insert into public.site_versions");
   const publicationInsert = publish.indexOf("insert into public.site_publications");
-  assert.ok(ownerGuard >= 0 && projectLock > ownerGuard && paidCheck > projectLock);
+
+  assert.ok(ownerGuard >= 0 && projectLookup > ownerGuard);
+  assert.ok(projectMutex > projectLookup && draftRowLock > projectMutex);
+  assert.ok(projectRowLock > draftRowLock && paidCheck > projectRowLock);
   assert.ok(versionInsert > paidCheck && publicationInsert > paidCheck);
+  const unlockedLookup = publish.slice(projectLookup, projectMutex);
+  assert.doesNotMatch(unlockedLookup, /for update/i, "resolve project before taking the project mutex");
+  assert.match(publish, /pg_catalog\\.pg_advisory_xact_lock\\([\\s\\S]*pg_catalog\\.hashtextextended\\('site-test-payment:'/);
+  assert.match(publish, /v_draft\\.project_id is distinct from v_project_id/);
+  assert.match(publish, /v_draft\\.revision <> p_expected_revision/);
   const publicationTime = publish.indexOf("v_published_at := pg_catalog.clock_timestamp()");
-  assert.ok(publicationTime > projectLock && publicationTime < paidCheck, "one post-lock timestamp must be captured before and supplied to paid authorization");
+  assert.ok(publicationTime > projectRowLock && publicationTime < paidCheck, "one post-lock timestamp must be captured before and supplied to paid authorization");
   assert.ok(publish.includes("private.site_project_has_paid_publishing_entitlement(v_project_id, v_user_id, v_published_at)"));
-  assert.match(publish, /draft\.owner_user_id = v_user_id/);
-  assert.match(publish, /project\.owner_user_id = v_user_id/);
-  assert.match(publish, /draft\.revision <> p_expected_revision/);
-  assert.match(publish, /release\.is_active/);
+  assert.match(publish, /draft\\.owner_user_id = v_user_id/);
+  assert.match(publish, /project\\.owner_user_id = v_user_id/);
+  assert.match(publish, /release\\.is_active/);
   assert.match(publish, /on conflict on constraint site_publications_pkey/i);
   assert.match(publish, /set search_path = ''/i);
-  assert.match(proposal, /grant execute on function public\.publish_site_version\(uuid, bigint\) to authenticated/i);
+  assert.match(proposal, /grant execute on function public\\.publish_site_version\\(uuid, bigint\\) to authenticated/i);
 });
 
 test("proposal and validation document preserve non-installation and concurrency requirements", () => {
