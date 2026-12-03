@@ -210,6 +210,7 @@ begin
       and nullif(pg_catalog.btrim(v_billing.razorpay_order_id), '') is not null
       and nullif(pg_catalog.btrim(v_billing.razorpay_payment_id), '') is not null
       and v_billing.last_payment_at is not null
+      and v_billing.last_payment_at <= v_checked_at
       and v_billing.billing_period_start is not null
       and v_billing.billing_period_end is not null
       and v_billing.billing_period_start <= v_checked_at;
