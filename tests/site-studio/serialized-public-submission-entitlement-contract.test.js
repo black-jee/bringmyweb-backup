@@ -24,6 +24,7 @@ test("public submission triggers take owner then project mutex before entitlemen
     assert.match(body, /clock_timestamp\(\)/);
     assert.match(body, /publication\.owner_user_id = project\.owner_user_id/);
     assert.match(body, /project\.owner_user_id = v_owner_user_id/);
+    assert.match(body, /project\.owner_user_id = new\.owner_user_id/);
     assert.match(body, /set search_path = ''/i);
   }
 });
