@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const root = new URL("../../", import.meta.url);
+const [proposal, validation] = await Promise.all([
+  readFile(new URL("supabase/proposals/20261203150000_strict_paid_site_publication_gate.sql", root), "utf8"),
+  readFile(new URL("docs/production/STRICT_PAID_PUBLICATION_GATE_VALIDATION.md", root), "utf8"),
+]);
+
+function routine(source, signature, nextSignature) {
+  const start = source.indexOf(signature);
+  assert.ok(start >= 0, `missing SQL routine: ${signature}`);
+  const end = nextSignature ? source.indexOf(nextSignature, start) : source.indexOf("$function$;", start);
+  assert.ok(end > start, `unterminated SQL routine: ${signature}`);
+  return source.slice(start, end);
+}
+
+test("paid predicate is strict, owner/project scoped, and uses a post-lock clock", () => {
+  const predicate = routine(
+    proposal,
+    "create or replace function private.site_project_has_paid_publishing_entitlement(",
+  );
+  assert.match(predicate, /language sql\s+volatile\s+security definer/i);
+  assert.match(predicate, /with check_time as materialized[\s\S]*pg_catalog\.clock_timestamp\(\)/);
+  assert.match(predicate, /billing\.project_id = p_project_id[\s\S]*billing\.owner_user_id = p_owner_user_id/);
+  assert.match(predicate, /billing_status = 'active'[\s\S]*currency = 'INR'[\s\S]*pricing_version = 'dimw-one-time-v1'/);
+  assert.match(predicate, /publish_1_month' and billing\.amount_minor = 30000/);
+  assert.match(predicate, /publish_3_months' and billing\.amount_minor = 70000/);
+  assert.match(predicate, /publish_6_months' and billing\.amount_minor = 120000/);
+  assert.match(predicate, /razorpay_order_id/);
+  assert.match(predicate, /razorpay_payment_id/);
+  assert.match(predicate, /last_payment_at is not null/);
+  assert.match(predicate, /billing_period_start <= check_time\.checked_at/);
+  assert.match(predicate, /billing_period_end > check_time\.checked_at/);
+  assert.match(predicate, /razorpay_subscription_id is null[\s\S]*cancelled_at is null/);
+  assert.match(proposal, /revoke all on function private\.site_project_has_paid_publishing_entitlement\(uuid, uuid\)[\s\S]*from public, anon, authenticated, service_role/i);
+});
+
+test("public publication RPC checks paid entitlement before any publication writes", () => {
+  const publish = routine(
+    proposal,
+    "create or replace function public.publish_site_version(",
+  );
+  const ownerGuard = publish.indexOf("private.is_active_account_for_write");
+  const projectLock = publish.indexOf("for update");
+  const paidCheck = publish.indexOf("private.site_project_has_paid_publishing_entitlement");
+  const versionInsert = publish.indexOf("insert into public.site_versions");
+  const publicationInsert = publish.indexOf("insert into public.site_publications");
+  assert.ok(ownerGuard >= 0 && projectLock > ownerGuard && paidCheck > projectLock);
+  assert.ok(versionInsert > paidCheck && publicationInsert > paidCheck);
+  assert.match(publish, /draft\.owner_user_id = v_user_id/);
+  assert.match(publish, /project\.owner_user_id = v_user_id/);
+  assert.match(publish, /draft\.revision <> p_expected_revision/);
+  assert.match(publish, /release\.is_active/);
+  assert.match(publish, /on conflict on constraint site_publications_pkey/i);
+  assert.match(publish, /set search_path = ''/i);
+  assert.match(proposal, /grant execute on function public\.publish_site_version\(uuid, bigint\) to authenticated/i);
+});
+
+test("proposal and validation document preserve non-installation and concurrency requirements", () => {
+  assert.match(proposal, /PROPOSAL ONLY[\s\S]*Do not apply to Production/i);
+  assert.match(validation, /Status: proposal only[\s\S]*not approved for Production installation/i);
+  assert.match(validation, /publication waits on owner lock[\s\S]*paid period expire/i);
+  assert.match(validation, /cancel_at_period_end = true/i);
+  assert.match(validation, /checkout guard is not an entitlement proof/i);
+  assert.match(validation, /Active row with future period start[\s\S]*manual review/i);
+  assert.match(validation, /has not been parsed or executed by PostgreSQL/i);
+  assert.match(validation, /Do not install this proposal/i);
+});
