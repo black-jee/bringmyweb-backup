@@ -53,21 +53,6 @@ begin
     return v_existing.object_paths;
   end if;
 
-  -- A provider order may still be payable even when the external request's
-  -- response was lost. Block self-service deletion until every such order is
-  -- reconciled to paid or failed. This shares the owner lock with provider
-  -- request claim/attach, so either deletion wins and claim sees its barrier,
-  -- or claim wins and deletion observes the open order.
-  if exists (
-    select 1
-      from private.site_publishing_orders as publishing_order
-     where publishing_order.owner_user_id = p_user_id
-       and publishing_order.status in ('requesting', 'provider_unknown', 'created')
-  ) then
-    raise exception 'site_publishing_payment_pending'
-      using errcode = '55000';
-  end if;
-
   select coalesce(array_agg(id), '{}'::uuid[])
   into v_organizer_ids
   from public.organizers
