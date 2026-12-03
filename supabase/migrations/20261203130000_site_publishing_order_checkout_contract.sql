@@ -368,6 +368,98 @@ grant execute on function public.attach_site_publishing_provider_order(uuid, tex
   to service_role;
 
 
+-- These two service-only state transitions were introduced by the original
+-- order-ledger migration. Replace them here so no legacy order writer can
+-- mutate the ledger outside the shared owner -> project lock protocol.
+create or replace function public.claim_site_publishing_provider_request(p_order_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_rows integer;
+  v_owner_id uuid;
+  v_project_id uuid;
+begin
+  if p_order_id is null then
+    return false;
+  end if;
+
+  select o.owner_user_id, o.project_id
+    into v_owner_id, v_project_id
+    from private.site_publishing_orders o
+   where o.id = p_order_id;
+  if not found then
+    return false;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_owner_id::text, 0));
+  perform pg_advisory_xact_lock(
+    hashtextextended('site-test-payment:' || v_project_id::text, 0)
+  );
+
+  update private.site_publishing_orders o
+     set status = 'requesting',
+         provider_request_started_at = pg_catalog.clock_timestamp()
+   where o.id = p_order_id
+     and o.owner_user_id = v_owner_id
+     and o.project_id = v_project_id
+     and o.status = 'pending';
+  get diagnostics v_rows = row_count;
+  return v_rows = 1;
+end;
+$function$;
+
+revoke all on function public.claim_site_publishing_provider_request(uuid)
+  from public, anon, authenticated;
+grant execute on function public.claim_site_publishing_provider_request(uuid)
+  to service_role;
+
+create or replace function public.mark_site_publishing_order_provider_unknown(p_order_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_rows integer;
+  v_owner_id uuid;
+  v_project_id uuid;
+begin
+  if p_order_id is null then
+    return false;
+  end if;
+
+  select o.owner_user_id, o.project_id
+    into v_owner_id, v_project_id
+    from private.site_publishing_orders o
+   where o.id = p_order_id;
+  if not found then
+    return false;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_owner_id::text, 0));
+  perform pg_advisory_xact_lock(
+    hashtextextended('site-test-payment:' || v_project_id::text, 0)
+  );
+
+  update private.site_publishing_orders o
+     set status = 'provider_unknown'
+   where o.id = p_order_id
+     and o.owner_user_id = v_owner_id
+     and o.project_id = v_project_id
+     and o.status in ('requesting', 'pending');
+  get diagnostics v_rows = row_count;
+  return v_rows = 1;
+end;
+$function$;
+
+revoke all on function public.mark_site_publishing_order_provider_unknown(uuid)
+  from public, anon, authenticated;
+grant execute on function public.mark_site_publishing_order_provider_unknown(uuid)
+  to service_role;
+
 -- A definite provider 4xx rejection occurs after the request is claimed.
 -- Permit only that in-flight requesting row to become terminal failed; an
 -- ambiguous provider_unknown row must never be failed/retried automatically.
