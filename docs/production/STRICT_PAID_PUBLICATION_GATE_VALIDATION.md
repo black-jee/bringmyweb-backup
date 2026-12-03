@@ -663,3 +663,21 @@ signup/login, project/template creation, checkout, provider callback/webhook,
 reconciliation, paid publication, retry after captured-but-not-published,
 unpublish, expiry, and account deletion all require real integration/E2E
 validation. No payment function was deployed and no payment was initiated.
+
+#### Production billing-constraint parity re-check — 2026-12-04
+
+Read-only comparison of the live `public.site_billing_accounts` catalog with
+the candidate order-ledger migration confirms the amount, plan, status, INR,
+tax, and billing-period constraints already match the candidate's intended
+values. However, Production's current `site_billing_trial_window_check` still
+requires first-publication/trial timestamps for most non-active statuses. The
+order-ledger migration replaces this check to support paid-only accounts with
+no invented 24-hour trial history (including the intended paused/cancelled/
+completed lifecycle). This replacement is a required part of the package, not
+an optional cleanup. The live table currently has no billing-account rows,
+but the exact constraint diff must still be replayed and tested before install.
+
+The standalone `pg_cron` installation is recorded in the Production migration
+ledger as `20261203203802 / install_managed_pg_cron`. A fresh ledger read
+confirms all 23 baseline/owner migrations plus this separate extension
+migration. The scheduler still has zero jobs; no expiry schedule is claimed.
