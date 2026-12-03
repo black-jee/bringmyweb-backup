@@ -237,3 +237,16 @@ A guarded installer candidate is now present at `scripts/install-production-base
 - The candidate-specific local Supabase integration driver now deliberately interrupts after module 8, verifies that exactly eight module/ledger pairs committed, restarts the installer, and expects it to verify/skip modules 1–8 and finish modules 9–20 before continuing the Auth/Storage API tests.
 
 **Important:** this implementation has been committed to the candidate branch but the updated workflow has not yet run. The partial-failure/restart behavior is therefore a test plan, not a passed result. Do not use the installer against Production until the updated disposable workflow passes and the exact Production SQL/operational package is separately approved. A provider-supported restorable backup and fresh Production read-only snapshot remain mandatory gates.
+
+## Candidate-specific installer validation — 3 Dec 2026
+
+The updated manual workflow completed successfully on candidate source commit `a9da95d3144ab998df9fb4c56253ad1760f1ec21`:
+
+- GitHub Actions run [#3](https://github.com/black-jee/bringmyweb-backup/actions/runs/47038099838) completed with conclusion `success`; all nine job steps completed successfully, including Node syntax checks for the installer and integration driver.
+- The integration driver deliberately injected an interruption after module 8, asserted that exactly eight module/ledger rows had committed, then restarted the installer. The test passed; the restart log shows modules 1–8 checksum-verified and skipped, then modules 9–20 applied, followed by the 20-module checksum-ledger PASS marker.
+- The same disposable local Supabase run passed Auth profile provisioning with hostile user-editable role metadata, private Storage bucket configuration, owner upload/read, cross-owner and anonymous denial, trusted service-role read, and manifest-driven account-deletion Storage cleanup/recovery.
+- This is disposable local Supabase validation only. It does not install or verify the dedicated Production project, create a provider restore point, or approve the SQL package for Production.
+
+**Production gate remains closed:** a fresh read-only Production check could not be performed in this session because the connected Supabase account returned a permission-denied response. The last recorded 3 Dec read-only snapshot remains historical evidence, not a fresh confirmation. No provider-supported restorable backup/PITR point has been confirmed or created. The Supabase connector exposes no backup-creation action in its available tool set. Obtain a provider-supported restore point and a fresh Production read-only snapshot after Supabase access is restored; then present the exact package and operational plan for separate approval. Do not run the installer against Production yet.
+
+PR #2 remains OPEN, DRAFT, and UNMERGED. No Production SQL, Auth, Storage, Edge Function, secret, scheduler, payment, or hosting changes were made.
