@@ -85,6 +85,8 @@ test("Customer recovery never accepts client-supplied payment amount or provider
   assert.match(customerRecovery, /fulfill_site_publishing_payment_evidence/);
   assert.doesNotMatch(customerRecovery, /DIMW_BILLING_RECONCILIATION_TOKEN/);
   assert.match(customerRecovery, /RAZORPAY_MODE\) !== "test"/);
+  // Existing-order recovery must remain available after new checkout is disabled.
+  assert.doesNotMatch(customerRecovery, /DIMW_BILLING_(?:CHECKOUT|TERMS|TAX|ADULT|PUBLIC)/);
 });
 
 test("Production order recovery survives checkout dismissal and browser restarts", () => {
