@@ -560,7 +560,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [previewViewport, setPreviewViewport] = useState("desktop");
   const [previewThemePreset, setPreviewThemePreset] = useState("rose");
   const [templatePaletteSelections, setTemplatePaletteSelections] = useState({});
-  const [screen, setScreen] = useState(() => { const requested = new URLSearchParams(window.location.search).get("page"); const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return allowed.includes(requested) ? requested : "sites"; });
+  const [screen, setScreen] = useState(() => { const requested = new URLSearchParams(window.location.search).get("page"); const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return IS_PRODUCTION_DEPLOYMENT && requested === "test-payments" ? "sites" : allowed.includes(requested) ? requested : "sites"; });
   const [activeDraft, setActiveDraft] = useState(null);
   const [selectedTemplateId, setSelectedTemplateId] = useState(() => { const requested = new URLSearchParams(window.location.search).get("template"); return activeTemplatePackages.some((item) => item.manifest.packageId === requested) ? requested : activeTemplatePackages[0]?.manifest.packageId || ""; });
   const [loading, setLoading] = useState(true);
@@ -1428,7 +1428,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       checkout.on("payment.failed", (event) => {
         setCheckoutBusy(false);
         setError(event?.error?.description || (productionCheckout
-          ? "Razorpay Test Mode payment did not complete. Your existing website access is unchanged."
+          ? "Razorpay Test Mode payment did not complete. No publishing access was activated; your existing website access is unchanged."
           : "Razorpay Test Mode payment did not complete. Your existing website access is unchanged."));
         setNotice("");
         setScreen("publish-plans");
@@ -1599,7 +1599,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         {blockedPlanOrder.order_status === "paid" && <button className="studio-primary" type="button" onClick={() => void reconcileTestPaymentTransaction(blockedPlanOrder.transaction_id)} disabled={Boolean(reconcilingTransactionId)}>{reconcilingTransactionId === blockedPlanOrder.transaction_id ? "Verifying payment and publication…" : "Reconcile paid order"}</button>}
         {["requesting", "provider_unknown"].includes(blockedPlanOrder.order_status) && <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>Check existing order status</button>}
       </div>}
-      <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>View Test Mode transaction details</button>
+      {!IS_PRODUCTION_DEPLOYMENT && <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>View Test Mode transaction details</button>}
       <p className="studio-billing-footnote">{IS_PRODUCTION_DEPLOYMENT ? "Production checkout is fail-closed until its release approvals and public entitlement protections are active. No live payment is enabled." : "This Preview workspace is configured for Razorpay Test Mode. Test payments do not activate Production access."}</p>
     </section>
   </StudioRefreshShell>;
