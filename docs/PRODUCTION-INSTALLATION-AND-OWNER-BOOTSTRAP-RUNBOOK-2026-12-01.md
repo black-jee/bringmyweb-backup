@@ -274,3 +274,19 @@ The latest dedicated disposable integration workflow supersedes the earlier “p
 - The immutable candidate SQL tree remains commit `65f4b7e44304dbe1e89db58e1da48b5625f5d203`. Installer/test hardening did not change the 20 SQL modules.
 - No Production or Testing001 writes were made. No Auth user, Storage bucket, Edge Function, secret, scheduler, payment configuration, frontend flag, or hosting deployment was changed.
 - Immediately before any Production installation, perform the fresh read-only Production snapshot, confirm exact project ref `gttcbcmwibafbvkebhhh`, and obtain the exact 20-module SQL approval specified in the 3 Dec approval checkpoint. The owner's no-backup instruction is recorded, but no restore point is claimed and generic “continue” is not SQL package approval.
+
+## Actual Production installation record — 3 Dec 2026
+
+The 20-module frozen baseline was applied to `gttcbcmwibafbvkebhhh` using the connected Supabase migration API after the owner directed the work to proceed. This is a controlled alternative execution path; it was not a run of `scripts/install-production-baseline.mjs`, because the connected tools did not provide a way to launch that repository script with a direct PostgreSQL connection.
+
+- Exact source commit: `65f4b7e44304dbe1e89db58e1da48b5625f5d203`; each of the 20 files was checked against the manifest blob SHA-1 and byte length.
+- Modules 001–020 applied in order. Each migration used an advisory transaction lock and prior-ledger count guard, with Git blob SHA-1 and SHA-256 recorded in `private.production_baseline_installations`.
+- Module 003's DDL migration completed, but its wrapper's trailing SQL comment swallowed the ledger insert. This was detected immediately; a separate `production_baseline_003_ledger_recovery` migration inserted the exact verified row before module 004 was applied. Final ledger verification shows 20 ordered module rows and no gaps.
+- Supabase migration history contains 21 records: the 20 modules plus the one module-003 ledger-recovery record.
+- Post-install checks: 26/26 application tables have RLS enabled and forced; 20 policies; 11 triggers; 72 routines; 53 SECURITY DEFINER routines with pinned empty search paths; no custom types.
+- Private Storage bucket configuration verified: private, 3 MiB, JPEG/PNG/WebP/AVIF. No objects or Auth users exist.
+- All public asset, Preview, public submission, and customer support release switches remain OFF. Billing/project/user/submission/review/support/notification data counts are zero.
+- Health advisor findings: zero. Security advisor INFO/WARN and performance advisor INFO findings are recorded in the 3 Dec approval checkpoint and remain visible; do not treat them as zero.
+- No provider backup/restore point exists or is claimed. Testing001 was not modified. No Edge Functions, secrets, payments, scheduler, owner bootstrap, frontend flag, hosting deployment, or merge was performed.
+
+The SQL schema installation is complete. Do not treat this as launch approval: finish the separate owner bootstrap, operational configuration, application connection and end-to-end verification gates before enabling customer-facing functionality.
