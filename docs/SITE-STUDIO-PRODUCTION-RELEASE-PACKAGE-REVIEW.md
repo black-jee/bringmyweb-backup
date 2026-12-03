@@ -519,3 +519,14 @@ The workspace's `createSite` path calls `public.create_site_draft`; the database
 The workspace now converts that exact server error into a clear, non-destructive message instead of exposing the raw RPC error. This is a UX safeguard only; it does not activate a package or alter any database.
 
 **Release action required:** reconcile each package tuple against the target database's actual `site_package_releases` rows and migration ledger. If a release registration is missing, prepare the exact candidate SQL and disposable replay evidence for separate review and explicit approval. Do not execute a migration or flip a release flag as part of this source-only PR.
+
+
+## 21. Customer authentication and Bhavishya Dashboard are separate authorization domains
+
+The release-candidate source now removes the `profiles.platform_role` lookup from the customer Site Studio authentication path. A valid Supabase Auth user is the customer identity boundary; the frontend does not require a platform-owner profile row to sign in or to pass the customer identity check. Customer data isolation still depends on the actual Production RLS policies, owner-scoped RPCs, and `auth.uid()` predicates; this source change is not proof that those database controls are installed or correct.
+
+The private Bhavishya Dashboard remains separately guarded in `src/site-studio/BhavishyaDashboardApp.jsx`: it checks the dedicated owner identity and separately requires `profiles.platform_role = 'owner'`. The customer Site Studio auth path does not import or reuse that dashboard authorization.
+
+Production readiness remains a distinct gate. When the Production schema flag is false, the application permits sign-in, signup/recovery routes, and session restoration, but still renders the Production setup-pending screen instead of opening the workspace. This is intentional: opening workspace queries before the reviewed schema, RLS, RPCs, and package releases are verified would not be a safe customer launch.
+
+**Verification status:** source inspection only. The customer-auth regression tests were added but have not been executed. No hosted Production schema/RLS inspection, browser signup/login test, cross-account isolation test, build, CI run, or deployment is claimed by this update.
