@@ -330,3 +330,31 @@ This matrix is a design target, not SQL and not a claim that the current source 
 5. Audit every direct table/RPC caller, including admin tooling and Edge Functions; UI checks are never the security boundary.
 
 These are source-derived contracts and open verification items. No tests, database calls, migrations, or runtime behavior were exercised.
+
+### N. Public visitor, direct asset, submission and expiry audit
+
+**Public page read path**
+- `SiteStudioPublicApp.jsx` loads the public page through the anonymous `get_published_site(p_slug)` RPC, then loads the renderer and resolves asset URLs. It does not call `get_public_site_availability`; unavailable/expired state is inferred from an empty/error result of the main RPC.
+- The historical access-hardening migration's anonymous RLS policies expose projects with `status='published'` and `is_published=true`; the proposed canonical entitlement predicate replaces those policies and also gates `get_published_site`. Until that proposal is installed and its rollout flag enabled, the entitlement-aware public gate is not active.
+- The proposal deliberately returns true for `legacy_review` and returns true for all otherwise-valid published rows while its singleton flag is false. This is an intentional staged grandfathering switch, not proof that all legacy records have been reconciled. Missing billing rows fail closed only after the flag is enabled.
+- The proposed public predicate's active/grace branches still accept non-null Razorpay order/payment IDs and timestamps without joining the verified private payment-order ledger. This must be corrected before activating enforcement.
+
+**Direct object URL exposure — release blocker**
+- Historical migration `20261111022807_site_studio_public_asset_storage.sql` creates `site-studio-assets` as a public Storage bucket. Owner insert/delete policies do not make objects private; public bucket delivery bypasses row-level policies for direct object URLs.
+- The public site renderer currently resolves legacy public URLs while private delivery is disabled. A visitor may therefore fetch a known asset URL directly even after the website is unpublished/expired; the proposed database page entitlement predicate cannot revoke a public Storage URL.
+- The `site-public-asset` Edge Function is explicitly hard-disabled with HTTP 503. Its dormant implementation checks the current published version's referenced asset IDs and a 3 MiB object-size ceiling, but that code is not active and is not a substitute for proving private-bucket ACLs, quota reservations, abuse controls, and owner preview.
+- Do not enable private delivery or change bucket visibility as an isolated fix. First inventory every storage policy, public URL constructor, upload/delete path, legacy object and owner-preview caller; prove private delivery and owner preview together; then migrate objects and switch delivery in a separately approved rollout.
+
+**Submission and visitor interactions**
+- Existing enquiry submission resolves the published project/version and has a database-side per-project per-minute counter capped at 20 requests. The proposed entitlement trigger is important because the SECURITY DEFINER internal submission function otherwise resolves only publication/project state.
+- The proposal adds entitlement triggers for enquiries, structured forms and private customer reviews, and gates the public review-list implementation. Verify all three triggers, review wrapper grants, and any future/new submission table before rollout. A visitor UI check alone is not enough.
+- The existing enquiry counter is a coarse project-wide limit, not distributed abuse protection by IP/device and not a global cost/egress ceiling. Public asset proxy traffic separately needs distributed quotas, concurrency limits, byte budgets and alerting.
+
+**Expiry worker behavior and concurrency**
+- The current worker selects expired trial/paid/grace/paused billing rows with `FOR UPDATE SKIP LOCKED`, marks billing paused, unpublishes the publication and changes the project to draft in one statement/transaction. It preserves drafts, versions, assets and submissions. The later idempotency migration revisits a paused row only when publication/project state still indicates incomplete cleanup.
+- The scheduled cron job runs every minute. The separate earlier grace-expiry job also exists in migration history; the final package must reconcile both job names and callers so two expiry workers cannot race or apply different semantics.
+- The worker's candidate predicate labels paid rows eligible based on billing status, `last_payment_at` and period timestamps; it does not verify the corresponding payment-order ledger. The comments' word “verified” is therefore stronger than the actual predicate. Require the same ledger-backed paid entitlement validator used by public reads and publishing.
+- The worker locks billing rows first, then updates publication rows and project rows. Payment finalization and owner publish/unpublish paths must adopt a compatible global lock order and explicitly serialize on the same project; `SKIP LOCKED` alone does not prove the expiry/payment race safe.
+- Test expiry immediately before, during and after a paid finalization; expiry concurrent with trial publication; retry after partial historical inconsistency; duplicate cron invocation; and a paused-but-still-published repair. Verify all writes roll back together and that content, versions, assets and submissions remain intact.
+
+**Result:** the public route has a useful fail-closed page loader and the expiry worker preserves user content, but the release is not safe to unlock yet: public Storage URLs are independently reachable, the public entitlement gate is proposal-only/flagged off, and paid access is not ledger-backed in the current proposed predicate.
