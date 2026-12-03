@@ -29,6 +29,7 @@ function makeAdmin(options: {
   deleteError?: boolean;
   remainingUser?: boolean;
   preparedError?: boolean;
+  preparedErrorMessage?: string;
   resumeManifest?: unknown;
   resumeError?: boolean;
 } = {}) {
@@ -39,7 +40,7 @@ function makeAdmin(options: {
       if (name === "prepare_account_deletion") {
         return {
           data: options.paths ?? ["organizer-a/proof.png"],
-          error: options.preparedError ? { message: "target account does not exist" } : null,
+          error: options.preparedError ? { message: options.preparedErrorMessage ?? "target account does not exist" } : null,
         };
       }
       if (name === "resume_account_deletion_storage") {
@@ -290,4 +291,14 @@ Deno.test("private bucket cleanup failure preserves the deletion job and does no
     "storage:payment-evidence:1",
     "storage:site-studio-assets-private:1",
   ]);
+});
+
+
+Deno.test("open Site Studio provider payment blocks deletion without entering Auth-removal recovery", async () => {
+  const { admin, calls } = makeAdmin({
+    preparedError: true,
+    preparedErrorMessage: "site_publishing_payment_pending",
+  });
+  await assertRejects(() => completeAccountDeletion(admin, "user-a"), "site_publishing_payment_pending");
+  assertEquals(calls, ["rpc:prepare_account_deletion:user-a"]);
 });
