@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
-const [proposal, validation] = await Promise.all([
+const [proposal, validation, checkout] = await Promise.all([
   readFile(new URL("supabase/proposals/20261203150000_strict_paid_site_publication_gate.sql", root), "utf8"),
   readFile(new URL("docs/production/STRICT_PAID_PUBLICATION_GATE_VALIDATION.md", root), "utf8"),
+  readFile(new URL("supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", root), "utf8"),
 ]);
 
 function routine(source, signature, nextSignature) {
@@ -67,4 +68,29 @@ test("proposal and validation document preserve non-installation and concurrency
   assert.match(validation, /Active row with future period start[\s\S]*manual review/i);
   assert.match(validation, /has not been parsed or executed by PostgreSQL/i);
   assert.match(validation, /Do not install this proposal/i);
+});
+
+
+test("checkout locks and classifies existing billing before order creation", () => {
+  const start = checkout.indexOf("create or replace function public.create_site_publishing_order(");
+  const end = checkout.indexOf("$function$;", start);
+  assert.ok(start >= 0 && end > start, "checkout function must exist");
+  const createOrder = checkout.slice(start, end);
+  const ownerLock = createOrder.indexOf("private.is_active_account_for_write");
+  const projectLock = createOrder.indexOf("for update");
+  const checkoutMutex = createOrder.indexOf("site-publishing-order:");
+  const billingRowLock = createOrder.indexOf("from public.site_billing_accounts b");
+  const orderLookup = createOrder.indexOf("from private.site_publishing_orders o");
+  const newOrderInsert = createOrder.indexOf("insert into private.site_publishing_orders");
+  assert.ok(ownerLock >= 0 && projectLock > ownerLock && checkoutMutex > projectLock);
+  assert.ok(billingRowLock > checkoutMutex && orderLookup > billingRowLock && newOrderInsert > orderLookup);
+  assert.match(createOrder, /for update;/i);
+  assert.match(createOrder, /pg_catalog\.clock_timestamp\(\)/);
+  assert.match(createOrder, /billing_status = 'active'[\s\S]*billing_period_end > v_checked_at/);
+  assert.match(createOrder, /pricing_version = 'dimw-one-time-v1'/);
+  assert.match(createOrder, /billing_period_start <= v_checked_at/);
+  assert.match(createOrder, /razorpay_order_id[\s\S]*razorpay_payment_id[\s\S]*last_payment_at/);
+  assert.match(createOrder, /billing_record_manual_review_required/);
+  assert.match(createOrder, /site_publishing_already_active/);
+  assert.match(createOrder, /billing_status = 'trialing'[\s\S]*checkout/);
 });
