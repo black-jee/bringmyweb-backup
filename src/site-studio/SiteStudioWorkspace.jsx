@@ -1494,6 +1494,15 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         const { data: recovery, error: recoveryError } = await supabase.functions.invoke("reconcile-my-site-publishing-order", {
           body: recoveryBody,
         });
+        if (!recoveryError && recovery?.payment === "order_creation_pending" && recovery?.resumable === true) {
+          // The local order is still pending and no Razorpay request was claimed.
+          // Keep the original clientRequestId in localStorage so the next plan
+          // action resumes this exact order instead of creating a duplicate.
+          setProductionPublicationPending(null);
+          try { window.localStorage.removeItem("bringmyweb:production-payment-pending:" + activeDraft.projectId); } catch { /* best-effort pending marker cleanup */ }
+          setNotice("Your saved order has not reached Razorpay yet. Choose its plan again to resume this same order; no duplicate order or payment will be created.");
+          return;
+        }
         if (!recoveryError && recovery?.payment === "awaiting_payment") {
           setProductionPublicationPending(null);
           try { window.localStorage.removeItem("bringmyweb:production-payment-pending:" + activeDraft.projectId); } catch { /* best-effort pending marker cleanup */ }
