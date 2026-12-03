@@ -55,7 +55,7 @@ begin
 
   select settings.public_enforcement_enabled
     into v_enabled
-    from private.site_billing_enforcement_settings settings
+    from private.site_asset_release_settings settings
    where settings.singleton is true;
 
   if not coalesce(v_enabled, false) then return true; end if;
