@@ -24,8 +24,8 @@ function TemplateCard({ template }) {
         <h2>{metadata.name}</h2>
         <p>{metadata.description}</p>
         <div className="public-template-tags">{(metadata.useCases || []).slice(0, 4).map((item) => <span key={item}>{item}</span>)}</div>
-        <a className="public-template-cta" href={"/signup?template=" + encodeURIComponent(metadata.id)}>
-          Start with this template <ArrowRight size={16}/>
+        <a className="public-template-cta" href="/signup">
+          Create an account <ArrowRight size={16}/>
         </a>
       </div>
     </article>
