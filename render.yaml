@@ -2,7 +2,9 @@ services:
   - type: web
     runtime: static
     name: company-001-familiar-flow-preview
-    branch: experiment/familiar-flow-full-site-20261120
+    # Mirrors the branch currently connected to the existing Render service.
+    # This source change does not sync or deploy the Render service.
+    branch: fix/razorpay-testing001-preview-cors
     buildCommand: npm ci && npm run build
     staticPublishPath: dist
     routes:
