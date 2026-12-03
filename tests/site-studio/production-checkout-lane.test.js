@@ -191,5 +191,5 @@ test("Customer can resume an unclaimed order without retrying an in-flight provi
   assert.match(customerRecovery, /context\.order_status === "requesting"[\s\S]*?payment: "request_in_progress", resumable: false/);
   assert.match(workspace, /recovery\?\.payment === "order_creation_pending" && recovery\?\.resumable === true/);
   assert.match(workspace, /Keep the original clientRequestId in localStorage/);
-  assert.match(workspace, /This same order; no duplicate order or payment will be created/);
+  assert.match(workspace, /Your saved order has not reached Razorpay yet[\\s\\S]*no duplicate order or payment will be created/);
 });
