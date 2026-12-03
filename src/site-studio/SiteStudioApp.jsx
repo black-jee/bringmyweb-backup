@@ -36,6 +36,7 @@ export default function SiteStudioApp() {
   const [user, setUser] = useState(null);
   const [authStatus, setAuthStatus] = useState("checking");
   const [accessMessage, setAccessMessage] = useState("");
+  const [ownerMfaUser, setOwnerMfaUser] = useState(null);
   const [passwordRecovery, setPasswordRecovery] = useState(() => isPasswordRecoveryCallback(window.location));
   const [callbackNotice, setCallbackNotice] = useState(() => getOAuthCallbackError(window.location.search));
   const authResolutionRef = React.useRef(0);
@@ -85,6 +86,7 @@ export default function SiteStudioApp() {
       const version = ++authResolutionRef.current;
       if (!nextUser) {
         setUser(null);
+        setOwnerMfaUser(null);
         setAccessMessage("");
         setAuthStatus("signed-out");
         return;
@@ -121,6 +123,31 @@ export default function SiteStudioApp() {
         setAuthStatus("blocked");
         return;
       }
+      if (deploymentEnvironment === "production" && nextUser.email?.trim().toLowerCase() === "bhavishya namdeo") {
+        const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (assuranceError) {
+          setUser(nextUser);
+          setAccessMessage("Production owner authenticator status could not be verified. Please sign in again.");
+          setAuthStatus("blocked");
+          return;
+        }
+        if (assurance?.currentLevel !== "aal2") {
+          setUser(nextUser);
+          setOwnerMfaUser(nextUser);
+          setAuthStatus("owner-mfa");
+          return;
+        }
+        if (profile.platform_role === "member") {
+          const { error: bootstrapError } = await supabase.functions.invoke("production-owner-bootstrap", { body: {} });
+          if (bootstrapError) {
+            setUser(nextUser);
+            setAccessMessage("Production owner setup could not be completed safely. Contact support for review.");
+            setAuthStatus("blocked");
+            return;
+          }
+        }
+      }
+      setOwnerMfaUser(null);
       if (!canPlatformOwnerEnterSiteStudio(nextUser, profile)) {
         setUser(nextUser);
         setAccessMessage("This account does not currently have permission to enter Site Studio. Contact the workspace administrator if you believe this is a mistake.");
@@ -228,6 +255,7 @@ export default function SiteStudioApp() {
     return <SiteStudioAuthExperience mode="reset" notice={callbackNotice} recoverySession={Boolean(user)}/>;
   }
   if (authStatus === "checking") return <SiteStudioLoading title="Opening your workspace" message="Restoring your sign-in session…" />;
+  if (authStatus === "owner-mfa" && ownerMfaUser) return <SiteStudioAuthExperience mode="signin" productionOwnerAuth={true} ownerMfaUser={ownerMfaUser}/>;
   if (authStatus === "blocked") return <SiteStudioAccessBlocked message={accessMessage} onSignOut={() => supabase.auth.signOut()}/>;
   if (authStatus === "signed-out") return <SiteStudioAuthExperience mode={authMode} notice={accessMessage || callbackNotice} productionOwnerAuth={deploymentEnvironment === "production"}/>;
   if (!user) return <StudioLoadingState title="Opening your workspace" description="Your account is verified. Preparing your websites and tools…"/>;
