@@ -195,6 +195,14 @@ test("Definite provider rejection can fail a claimed request, but ambiguous outc
   assert.match(failureRpc, /grant execute[\s\S]*to service_role/i);
 });
 
+test("Successful Production publish recovery clears the completed client idempotency key", () => {
+  const retryStart = workspace.indexOf("const retryProductionPublication = async () =>");
+  const retryEnd = workspace.indexOf("\\n  const ", retryStart + 20);
+  const retry = workspace.slice(retryStart, retryEnd);
+  assert.match(retry, /removeItem\\("bringmyweb:publishing-order:" \\+ activeDraft\\.projectId \\+ ":" \\+ pending\\.planId\\)/);
+  assert.match(retry, /setProductionPublicationPending\\(null\\)/);
+});
+
 test("Customer can resume an unclaimed order without retrying an in-flight provider request", () => {
   assert.match(customerRecovery, /context\.order_status === "pending"[\s\S]*?payment: "order_creation_pending", resumable: true/);
   assert.match(customerRecovery, /context\.order_status === "requesting"[\s\S]*?payment: "request_in_progress", resumable: false/);
