@@ -131,6 +131,38 @@ begin
     hashtextextended('site-publishing-order:' || p_project_id::text, 0)
   );
 
+
+  select o.* into v_order
+    from private.site_publishing_orders o
+   where o.owner_user_id = v_owner
+     and o.project_id = p_project_id
+     and o.client_request_id = p_client_request_id
+   for update;
+
+  if not found then
+    select o.* into v_order
+      from private.site_publishing_orders o
+     where o.owner_user_id = v_owner
+       and o.project_id = p_project_id
+       and o.status in ('pending', 'requesting', 'provider_unknown', 'created')
+     order by o.created_at desc
+     limit 1
+     for update;
+  end if;
+
+  -- A completed idempotent request must remain recoverable even though its
+  -- own successful payment has made the billing row active.
+  if found and v_order.status = 'paid' then
+    if v_order.plan_id is distinct from p_plan_id then
+      raise exception 'publishing_order_plan_change_blocked' using errcode = '55000';
+    end if;
+    return query select
+      v_order.id, v_order.receipt, v_order.amount_minor, v_order.currency,
+      v_order.duration_days, v_order.status, v_order.provider_order_id;
+    return;
+  end if;
+
+
   -- Classify billing only after owner, project, and checkout locks. Lock the
   -- billing row as well so a privileged mutation cannot race this decision.
   select b.* into v_billing
@@ -185,24 +217,6 @@ begin
     else
       raise exception 'billing_record_manual_review_required' using errcode = '55000';
     end if;
-  end if;
-
-  select o.* into v_order
-    from private.site_publishing_orders o
-   where o.owner_user_id = v_owner
-     and o.project_id = p_project_id
-     and o.client_request_id = p_client_request_id
-   for update;
-
-  if not found then
-    select o.* into v_order
-      from private.site_publishing_orders o
-     where o.owner_user_id = v_owner
-       and o.project_id = p_project_id
-       and o.status in ('pending', 'requesting', 'provider_unknown', 'created')
-     order by o.created_at desc
-     limit 1
-     for update;
   end if;
 
   if found then
