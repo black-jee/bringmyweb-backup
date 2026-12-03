@@ -221,3 +221,35 @@ Reviewed the four Production one-time-payment Edge Function sources and `supabas
 The Production payment code is deliberately inert until all five approval gates are true. The terms/tax/adult-representative approvals cannot be inferred or manufactured by code review. Do not enable these flags or the public entitlement release gate without the actual approved terms, tax treatment, and verified authorized adult representative. Do not use Test Mode to simulate those approvals.
 
 No Edge Function was deployed, no secrets were written, and no release gate was enabled during this review.
+
+
+## Customer workspace payment integration gap (2026-12-03)
+
+Inspected the actual deployed customer workspace source, `src/site-studio/SiteStudioWorkspace.jsx`, not only the Edge Function package.
+
+### Confirmed UI wiring
+
+- The workspace defines `SITE_TEST_PAYMENT_LANE_ENABLED` from `VITE_SITE_TEST_PAYMENT_LANE_ENABLED`.
+- The plan screen disables every paid-plan button unless this Test Mode flag is true.
+- The `startPaidCheckout` handler calls only `create-site-test-payment-order`.
+- The checkout callback calls only `verify-site-test-payment`; recovery calls only `reconcile-site-test-payment-order`.
+- Transaction history calls only Test Mode RPCs, including `get_my_site_test_payment_transactions`.
+- The customer-facing plan copy explicitly says "Test Mode" and "Razorpay Test Mode".
+- The production functions `create-site-publishing-order`, `verify-site-publishing-payment`, `razorpay-order-webhook`, and `reconcile-site-publishing-order` are not referenced by this workspace file.
+- The Production payment functions and their SQL contract therefore exist as a disconnected server-side package; the customer checkout UI is still wired exclusively to the separate Test Mode lane.
+
+### Impact
+
+This explains why the customer UI can show "Test Mode setup not enabled yet" even though Production payment Edge Function source exists. Setting a Test Mode flag or deploying Production functions alone will not connect the customer UI to Production checkout.
+
+### Required implementation before launch
+
+1. Add a separate Production checkout client path that invokes `create-site-publishing-order`, then verifies via `verify-site-publishing-payment`, with recovery through the internal reconciliation flow only if securely authorized. The customer browser must never call the reconciliation endpoint.
+2. Keep Test Mode UI isolated behind its own Preview-only feature flag and do not allow a Test Mode payment to create Production entitlement.
+3. Change plan screen copy and loading/error states based on the active deployment lane; never display "Test Mode" in Production.
+4. On checkout dismissal/cancel, preserve the current entitlement and return to plans without claiming payment or starting another order.
+5. After verified capture, display a pending state until the server confirms fulfillment; do not ask the customer to pay again if evidence is recorded but fulfillment is pending.
+6. Load transaction history from the Production order/billing RPCs only when the Production payment schema is installed and enabled; until then show a safe not-yet-available state.
+7. Add tests proving Production invokes only Production endpoints, Preview invokes only Test Mode endpoints, and no browser action can reach the internal reconciliation endpoint.
+
+No frontend code was changed in this audit. This is now the primary integration blocker after the Production SQL contract and approvals.
