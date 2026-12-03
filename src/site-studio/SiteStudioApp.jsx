@@ -102,43 +102,11 @@ export default function SiteStudioApp() {
         setAuthStatus("allowed");
         return;
       }
-      const profileController = new AbortController();
-      const profileTimeout = window.setTimeout(() => profileController.abort(), 12000);
-      let profile;
-      let profileError;
-      try {
-        ({ data: profile, error: profileError } = await supabase
-          .from("profiles")
-          .select("platform_role")
-          .eq("id", nextUser.id)
-          .maybeSingle()
-          .abortSignal(profileController.signal));
-      } catch (reason) {
-        if (!active || version !== authResolutionRef.current) return;
-        setUser(nextUser);
-        setAccessMessage(reason?.name === "AbortError"
-          ? "Account verification took too long. Check your connection and reload Site Studio."
-          : "We could not verify this account's access. Please reload Site Studio or contact support.");
-        setAuthStatus("blocked");
-        return;
-      } finally {
-        window.clearTimeout(profileTimeout);
-      }
+      // Supabase Auth is the customer identity boundary. Do not gate customer
+      // login on a platform-owner profile row: that role belongs exclusively to
+      // the separate Bhavishya Dashboard. Customer records remain protected by
+      // auth.uid()-scoped queries and database RLS.
       if (!active || version !== authResolutionRef.current) return;
-      if (profileError) {
-        setUser(nextUser);
-        setAccessMessage(profileError.name === "AbortError"
-          ? "Account verification took too long. Check your connection and reload Site Studio."
-          : "We could not verify this account's access. Sign out and try again, or contact support.");
-        setAuthStatus("blocked");
-        return;
-      }
-      if (!canAuthenticatedCustomerEnterSiteStudio(nextUser, profile)) {
-        setUser(nextUser);
-        setAccessMessage("This account does not currently have permission to enter Site Studio. Contact the workspace administrator if you believe this is a mistake.");
-        setAuthStatus("blocked");
-        return;
-      }
       setUser(nextUser);
       setAccessMessage("");
       setAuthStatus("allowed");
