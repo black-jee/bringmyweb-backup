@@ -12,6 +12,7 @@ const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration,
   readFile(new URL("supabase/migrations/20261130094238_restore_publication_project_lock_protocol.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261113100000_site_studio_active_account_write_guards.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261030090000_retry_safe_account_deletion.sql", root), "utf8"),
+  readFile(new URL("supabase/migrations/20261127050232_site_publishing_order_history_retention.sql", root), "utf8"),
 ]);
 
 function routine(source, signature, nextSignature) {
@@ -258,4 +259,19 @@ test("account deletion preparation serializes with checkout and payment using th
   assert.match(paymentEvidenceMigration, /hashtextextended\(v_lock_owner_id::text, 0\)/);
   assert.match(paymentEvidenceMigration, /account_deletion_jobs/);
   assert.match(paymentEvidenceMigration, /account_unavailable/);
+});
+
+
+test("account deletion retains Site Studio payment history but does not gate open provider orders", () => {
+  const deletion = routine(accountDeletionMigration, "create or replace function public.prepare_account_deletion(");
+  assert.doesNotMatch(deletion, /private\\.site_publishing_orders|private\\.site_publishing_payment_evidence/);
+  assert.doesNotMatch(deletion, /status in \\('pending', 'requesting', 'provider_unknown', 'created'\\)/);
+
+  assert.match(orderHistoryRetentionMigration, /drop constraint if exists site_publishing_orders_owner_user_id_fkey/i);
+  assert.match(orderHistoryRetentionMigration, /drop constraint if exists site_publishing_orders_project_id_fkey/i);
+  assert.match(orderHistoryRetentionMigration, /intentionally not a foreign key so account deletion preserves payment evidence/i);
+  assert.match(paymentEvidenceMigration, /order_id uuid not null[\\s\\S]*references private\\.site_publishing_orders\\(id\\) on delete restrict/i);
+
+  assert.match(validation, /open provider order can remain payable after the customer's Auth account is deleted/i);
+  assert.match(validation, /No provider-order void, automatic refund, or operator refund workflow is implemented/i);
 });
