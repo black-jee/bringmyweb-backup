@@ -55,7 +55,8 @@ test("timestamp-aware predicate preserves the canonical published-site state pol
   assert.match(proposal, /v_payment_id is not null/i);
   assert.match(proposal, /v_last_payment_at is not null/i);
   assert.match(proposal, /return false;\s*end;\s*\$function\$/i);
-  assert.match(proposal, /language sql\s+volatile/i);
+  assert.match(proposal, /create or replace function private\.site_project_has_public_entitlement_at[\s\S]*?language plpgsql\s+volatile/i);
+  assert.match(proposal, /create or replace function public\.site_project_has_public_entitlement\(p_project_id uuid\)[\s\S]*?language plpgsql\s+stable/i);
   assert.match(proposal, /statement_timestamp\(\)/);
   assert.match(proposal, /clock_timestamp\(\)/);
   assert.match(proposal, /revoke all on function private\.site_project_has_public_entitlement_at\(uuid, timestamptz\)[\s\S]*from public, anon, authenticated, service_role/i);
