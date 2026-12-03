@@ -160,3 +160,37 @@ Before execution, the frozen SQL files were re-fetched from the approved commit 
 - This approval does not authorize Auth users, Storage bucket/object configuration, Edge Functions, secrets, payment settings, frontend flags, hosting deployment, or PR merge.
 
 This section supersedes earlier statements in this checkpoint that exact SQL package approval had not yet been received. It does not claim that installation has occurred.
+
+## Production baseline installed and independently checked — 3 Dec 2026
+
+This section supersedes the preceding “execution-path limitation” section. Following the owner's broader instruction to proceed with the Production database, the frozen SQL package was applied to the dedicated Production project using the connected Supabase migration API. The repository `psql` installer could not be launched from the available tools, so the API execution path was used as a controlled alternative; it is not represented as a run of that installer.
+
+**Target and source**
+- Supabase project: `bringmyweb-production`, ref `gttcbcmwibafbvkebhhh`, region `ap-south-1`, PostgreSQL `17.12.0.002`, status `ACTIVE_HEALTHY`.
+- Exact SQL tree: `65f4b7e44304dbe1e89db58e1da48b5625f5d203`.
+- All 20 SQL files were fetched from that immutable commit immediately before application and checked against the manifest Git blob SHA-1 and byte length.
+- Each module was submitted in order as its own migration, with an advisory transaction lock, an expected prior-ledger-count guard, and a SHA-256/Git-blob ledger insert.
+- Module 003's DDL migration succeeded, but the trailing ledger insert was swallowed by a SQL line comment in the submitted wrapper. This was detected before proceeding beyond module 003. A separate migration `production_baseline_003_ledger_recovery` inserted the missing verified module-003 ledger row. The resulting ledger now contains exactly 20 ordered modules. The migration history therefore has 21 entries: 20 package modules plus this ledger-recovery record.
+- Modules 004–020 then completed successfully. No module was skipped.
+
+**Independent post-install verification**
+- Baseline ledger: 20 rows, module orders 1–20, 20 distinct entries. All stored Git blob IDs match the frozen manifest; SHA-256 digests are recorded per module.
+- Application tables: 26; all 26 have RLS enabled and FORCE RLS. The additional 27th table is the private installer ledger, with all privileges revoked from browser/service roles and located in the non-exposed `private` schema.
+- Policies: 20. Triggers: 11. Routines: 72, including 53 SECURITY DEFINER routines; all 53 have an explicitly pinned empty search path. No custom enum/range/domain types were created.
+- Storage bucket `site-studio-assets-private`: confirmed private, 3 MiB maximum object size, MIME allowlist JPEG/PNG/WebP/AVIF. Only authenticated owner-scoped insert/read policies exist; there are no browser update/delete policies. Storage objects: 0.
+- Auth users: 0. Site projects: 0. Billing rows: 0. Form submissions: 0. Reviews: 0. Support tickets: 0. Entitlement notifications: 0.
+- Asset public enforcement, private asset delivery, and Preview publishing switches: all `false`. Public enquiries/forms/reviews switches: all `false`. Customer support switch: `false`.
+- Edge Functions deployed: none. Health advisor findings: 0. Project remains `ACTIVE_HEALTHY`.
+
+**Advisor review / follow-up**
+- Security advisor reports 8 INFO findings for private RLS-enabled tables with no policies. These are private service/RPC-only tables intentionally denied to browser roles.
+- It reports 2 anonymous and 11 authenticated SECURITY DEFINER RPC warnings. The two anonymous RPCs are the intended public-site read/availability surface; owner RPCs are owner-scoped, and the two platform-owner admin RPCs check `private.is_platform_owner_aal2()`. These warnings remain visible and require ongoing code-level review; they were not suppressed.
+- Performance advisor reports 25 unindexed foreign keys and 22 unused indexes. The unused-index findings are expected before workload exists. The foreign-key index recommendations are follow-up optimization work, not silently added to the frozen package.
+- No high-severity health findings were returned. Advisor findings are not described as zero overall.
+
+**Boundaries and recovery**
+- No provider-supported backup/restore point was created or is claimed. Installation proceeded under the owner's explicit no-backup risk direction.
+- Testing001 was not modified.
+- No Auth user/owner bootstrap, secrets, Edge Functions, scheduler, payment provider configuration, frontend production flag, hosting deployment, or PR merge was performed.
+- PR #2 remains open, draft and unmerged.
+- The Production schema is installed, but the application is not launch-ready until the remaining Auth/owner bootstrap, separately approved operational configuration, app connection and end-to-end checks are completed.
