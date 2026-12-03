@@ -5,6 +5,8 @@ import { StudioLoadingState } from "./StudioLoadingSkeleton.jsx";
 const loadWorkspaceModule = () => import("./SiteStudioWorkspace.jsx");
 const LazySiteStudioWorkspace = lazy(() => loadWorkspaceModule().then((module) => ({ default: module.SiteStudioWorkspace })));
 const LazySiteStudioPublicPage = lazy(() => loadWorkspaceModule().then((module) => ({ default: module.SiteStudioPublicPage })));
+const LazyPublicTemplateGallery = lazy(() => import("./SiteStudioPublicTemplateGallery.jsx"));
+const LazyPublicHome = lazy(() => import("./SiteStudioPublicHome.jsx"));
 import { getSiteStudioDeploymentAccess } from "./deployment-environment.js";
 import { restoreAuthSession } from "./auth/session-restore.js";
 import { canPlatformOwnerEnterSiteStudio } from "./auth/site-studio-access.js";
@@ -30,6 +32,8 @@ function SiteStudioAccessBlocked({ message, onSignOut }) {
 export default function SiteStudioApp() {
   const pathname = window.location.pathname;
   const isPublicRoute = pathname.startsWith("/site/");
+  const isPublicTemplateRoute = pathname === "/templates" || pathname === "/templates/";
+  const isPublicHomeRoute = pathname === "/";
   const slug = isPublicRoute ? getPublicSiteSlug(pathname) : "";
   const authMode = getSiteStudioAuthMode(pathname);
   const isAuthRoute = ["/login", "/signup", "/forgot-password", "/reset-password"].includes(pathname);
@@ -53,11 +57,11 @@ export default function SiteStudioApp() {
   // session and verifies the account role. This only fetches the lazy module;
   // rendering and account-scoped requests remain gated behind access verification.
   useEffect(() => {
-    if (!canOpenSiteStudio || isPublicRoute || isAuthRoute || passwordRecovery) return;
+    if (!canOpenSiteStudio || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute || isAuthRoute || passwordRecovery) return;
     void loadWorkspaceModule().catch(() => {});
-  }, [canOpenSiteStudio, isPublicRoute, isAuthRoute, passwordRecovery]);
+  }, [canOpenSiteStudio, isPublicRoute, isPublicTemplateRoute, isPublicHomeRoute, isAuthRoute, passwordRecovery]);
   useEffect(() => {
-    if (!canOpenSiteStudio || isPublicRoute || !SUPABASE_URL) return;
+    if (!canOpenSiteStudio || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute || !SUPABASE_URL) return;
     try {
       const origin = new URL(SUPABASE_URL).origin;
       if (!origin.startsWith("https://")) return;
@@ -72,10 +76,10 @@ export default function SiteStudioApp() {
       dns.href = origin;
       document.head.appendChild(dns);
     } catch { /* Optional connection warm-up must never block authentication. */ }
-  }, [canOpenSiteStudio, isPublicRoute]);
+  }, [canOpenSiteStudio, isPublicRoute, isPublicTemplateRoute, isPublicHomeRoute]);
 
   useEffect(() => {
-    if (!canOpenSiteStudio || isPublicRoute) return;
+    if (!canOpenSiteStudio || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute) return;
     let active = true;
     let recoveryDetected = passwordRecovery;
     let authSubscription = null;
@@ -186,7 +190,7 @@ export default function SiteStudioApp() {
       authResolutionRef.current += 1;
       authSubscription?.unsubscribe();
     };
-  }, [canOpenSiteStudio, isPublicRoute, passwordRecovery]);
+  }, [canOpenSiteStudio, isPublicRoute, isPublicTemplateRoute, isPublicHomeRoute, passwordRecovery]);
 
   useEffect(() => {
     if (!callbackNotice) return;
@@ -209,6 +213,8 @@ export default function SiteStudioApp() {
     if (current !== destination) window.location.replace(destination);
   }, [authStatus, passwordRecovery, isAuthRoute]);
 
+  if (isPublicHomeRoute) return <Suspense fallback={<SiteStudioLoading title="Loading Bring My Web" message="Preparing the website…"/>}><LazyPublicHome/></Suspense>;
+  if (isPublicTemplateRoute) return <Suspense fallback={<SiteStudioLoading title="Loading templates" message="Preparing public template previews…"/>}><LazyPublicTemplateGallery/></Suspense>;
   if (!canOpenSiteStudio) {
     const productionPending = deploymentAccess.status === "production-schema-pending";
     const title = productionPending ? "Production Site Studio setup pending" : "Site Studio is safely paused";
