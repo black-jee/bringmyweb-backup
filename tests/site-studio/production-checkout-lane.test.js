@@ -181,9 +181,9 @@ test("Captured payment evidence webhook is not disabled by new-checkout legal re
 
 test("Definite provider rejection can fail a claimed request, but ambiguous outcomes cannot", () => {
   const failureRpc = orderContractMigration.slice(orderContractMigration.indexOf("create or replace function public.fail_site_publishing_order"));
-  assert.match(failureRpc, /status in \\('pending', 'requesting', 'created'\\)/);
-  assert.doesNotMatch(failureRpc, /status in \\([^)]*provider_unknown/);
-  assert.match(failureRpc, /grant execute[\\s\\S]*to service_role/i);
+  assert.match(failureRpc, /status in \('pending', 'requesting', 'created'\)/);
+  assert.doesNotMatch(failureRpc, /status in \([^)]*provider_unknown/);
+  assert.match(failureRpc, /grant execute[\s\S]*to service_role/i);
 });
 
 test("Customer can resume an unclaimed order without retrying an in-flight provider request", () => {
