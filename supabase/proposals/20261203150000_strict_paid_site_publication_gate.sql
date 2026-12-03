@@ -10,7 +10,8 @@ begin;
 
 create or replace function private.site_project_has_paid_publishing_entitlement(
   p_project_id uuid,
-  p_owner_user_id uuid
+  p_owner_user_id uuid,
+  p_checked_at timestamptz
 )
 returns boolean
 language sql
@@ -18,17 +19,12 @@ volatile
 security definer
 set search_path = ''
 as $function$
-  with check_time as materialized (
-    -- Evaluate only after publish_site_version has acquired the shared owner
-    -- write lock. statement_timestamp() would be stale after a lock wait.
-    select pg_catalog.clock_timestamp() as checked_at
-  )
   select exists (
     select 1
       from public.site_billing_accounts as billing
-      cross join check_time
      where billing.project_id = p_project_id
        and billing.owner_user_id = p_owner_user_id
+       and p_checked_at is not null
        and billing.billing_status = 'active'
        and billing.currency = 'INR'
        and billing.pricing_version = 'dimw-one-time-v1'
@@ -40,11 +36,11 @@ as $function$
        and nullif(pg_catalog.btrim(billing.razorpay_order_id), '') is not null
        and nullif(pg_catalog.btrim(billing.razorpay_payment_id), '') is not null
        and billing.last_payment_at is not null
-       and billing.last_payment_at <= check_time.checked_at
+       and billing.last_payment_at <= p_checked_at
        and billing.billing_period_start is not null
        and billing.billing_period_end is not null
-       and billing.billing_period_start <= check_time.checked_at
-       and billing.billing_period_end > check_time.checked_at
+       and billing.billing_period_start <= p_checked_at
+       and billing.billing_period_end > p_checked_at
        and billing.razorpay_subscription_id is null
        and billing.cancelled_at is null
        -- The billing row is a materialized entitlement, not independent proof
@@ -64,20 +60,20 @@ as $function$
             and paid_order.provider_order_id = billing.razorpay_order_id
             and paid_order.provider_payment_id = billing.razorpay_payment_id
             and paid_order.paid_at is not null
-            and paid_order.paid_at <= check_time.checked_at
+            and paid_order.paid_at <= p_checked_at
             and evidence.provider_order_id = paid_order.provider_order_id
             and evidence.provider_payment_id = paid_order.provider_payment_id
             and evidence.amount_minor = paid_order.amount_minor
             and evidence.currency = paid_order.currency
             and evidence.processing_status = 'processed'
             and evidence.processed_at is not null
-            and evidence.processed_at <= check_time.checked_at
+            and evidence.processed_at <= p_checked_at
        )
   );
 $function$;
 
 -- Internal predicate only. It must not be directly callable by API roles.
-revoke all on function private.site_project_has_paid_publishing_entitlement(uuid, uuid)
+revoke all on function private.site_project_has_paid_publishing_entitlement(uuid, uuid, timestamptz)
   from public, anon, authenticated, service_role;
 
 create or replace function public.publish_site_version(
@@ -102,7 +98,7 @@ declare
   v_next_version integer;
   v_version_id uuid;
   v_slug text;
-  v_published_at timestamptz := pg_catalog.now();
+  v_published_at timestamptz;
 begin
   if v_user_id is null or not coalesce(private.is_active_account_for_write(), false) then
     raise exception using errcode = '42501', message = 'active account required';
@@ -127,16 +123,17 @@ begin
   -- owned project lock. The predicate reads clock_timestamp() at this point,
   -- so time spent waiting for either lock cannot extend an expired entitlement.
   -- A scheduled cancellation preserves paid time; cancelled_at does not.
+  -- Capture one post-lock timestamp and use it for both entitlement evaluation
+  -- and the publication record. This avoids a boundary mismatch if the paid
+  -- period expires between two separate clock reads.
+  v_published_at := pg_catalog.clock_timestamp();
+
   if not coalesce(
-    private.site_project_has_paid_publishing_entitlement(v_project_id, v_user_id),
+    private.site_project_has_paid_publishing_entitlement(v_project_id, v_user_id, v_published_at),
     false
   ) then
     raise exception using errcode = '42501', message = 'paid publishing entitlement required';
   end if;
-
-  -- Record publication time after authorization, so it cannot predate the
-  -- paid-period check or a long wait for the owner/project write locks.
-  v_published_at := pg_catalog.clock_timestamp();
 
   select draft.* into v_draft
   from public.site_drafts as draft
