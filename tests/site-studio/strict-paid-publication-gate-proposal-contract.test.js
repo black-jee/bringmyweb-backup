@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
-const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration] = await Promise.all([
+const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration, expiryMigration] = await Promise.all([
   readFile(new URL("supabase/proposals/20261203150000_strict_paid_site_publication_gate.sql", root), "utf8"),
   readFile(new URL("docs/production/STRICT_PAID_PUBLICATION_GATE_VALIDATION.md", root), "utf8"),
   readFile(new URL("supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql", root), "utf8"),
+  readFile(new URL("supabase/migrations/20261130094238_restore_publication_project_lock_protocol.sql", root), "utf8"),
 ]);
 
 function routine(source, signature, nextSignature) {
@@ -144,4 +145,16 @@ test("publication evidence predicate matches the installed payment-ledger schema
   const markProcessed = fulfill.indexOf("set processing_status = 'processed'");
   assert.ok(finalizer >= 0 && markProcessed > finalizer, "evidence must be marked processed only after entitlement finalization succeeds");
   assert.match(fulfill, /processed_at = coalesce\(processed_at, statement_timestamp\(\)\)/);
+});
+
+test("Production entitlement expiry worker shares the owner lock before billing mutation", () => {
+  const expiry = routine(expiryMigration, "create or replace function public.expire_site_publication_entitlements(");
+  const ownerLock = expiry.indexOf("pg_advisory_xact_lock(");
+  const projectLock = expiry.indexOf("'site-test-payment:'");
+  const billingRowLock = expiry.indexOf("from public.site_billing_accounts billing");
+  const billingWrite = expiry.indexOf("update public.site_billing_accounts billing");
+  assert.ok(ownerLock >= 0 && projectLock > ownerLock, "expiry must acquire owner then project lock");
+  assert.ok(billingRowLock > projectLock && billingWrite > billingRowLock, "expiry must lock and recheck billing before mutation");
+  assert.match(expiry, /where billing\.project_id = v_candidate\.project_id/);
+  assert.match(proposal, /private\.is_active_account_for_write\(\)/);
 });
