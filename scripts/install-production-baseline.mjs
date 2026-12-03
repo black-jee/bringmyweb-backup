@@ -133,10 +133,24 @@ select
   (select count(*) from storage.buckets) +
   (select count(*) from storage.objects);
 `]);
+const customTypes = runPsql(["-c", `
+select count(*) from pg_type t
+join pg_namespace n on n.oid=t.typnamespace
+where n.nspname in ('public','private')
+  and t.typtype in ('e','r','d')
+  and t.typcategory <> 'A';
+`]);
+const privateSchemaExists = runPsql(["-c", "select exists(select 1 from pg_namespace where nspname='private')"]);
 const ledgerExists = runPsql(["-c", "select to_regclass('private.production_baseline_installations') is not null"]);
 const ledgerCount = ledgerExists === "t"
   ? runPsql(["-c", "select count(*) from private.production_baseline_installations"])
   : "0";
+if (customTypes !== "0") {
+  throw new Error(`Clean-catalog preflight failed: found ${customTypes} pre-existing custom types/domains in public/private. No changes made.`);
+}
+if (ledgerExists !== "t" && privateSchemaExists === "t") {
+  throw new Error("Clean-catalog preflight failed: private schema exists without the installer ledger. No changes made.");
+}
 if ((ledgerExists !== "t" || ledgerCount === "0") && preflight !== "0") {
   throw new Error(`Clean-catalog preflight failed: found ${preflight} existing application objects/policies/Auth users/Storage objects. No changes made.`);
 }
