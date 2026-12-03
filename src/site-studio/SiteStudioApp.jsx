@@ -50,6 +50,7 @@ export default function SiteStudioApp() {
     productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true"
   });
   const canOpenSiteStudio = deploymentAccess.allowed;
+  const canResolveAuth = canOpenSiteStudio || deploymentAccess.status === "production-schema-pending";
 
   // Start downloading the authenticated workspace while Supabase restores the
   // session and verifies the account role. This only fetches the lazy module;
@@ -59,7 +60,7 @@ export default function SiteStudioApp() {
     void loadWorkspaceModule().catch(() => {});
   }, [canOpenSiteStudio, isPublicRoute, isAuthRoute, passwordRecovery]);
   useEffect(() => {
-    if (!canOpenSiteStudio || isPublicRoute || !SUPABASE_URL) return;
+    if (!canResolveAuth || isPublicRoute || !SUPABASE_URL) return;
     try {
       const origin = new URL(SUPABASE_URL).origin;
       if (!origin.startsWith("https://")) return;
@@ -74,10 +75,10 @@ export default function SiteStudioApp() {
       dns.href = origin;
       document.head.appendChild(dns);
     } catch { /* Optional connection warm-up must never block authentication. */ }
-  }, [canOpenSiteStudio, isPublicRoute]);
+  }, [canResolveAuth, isPublicRoute]);
 
   useEffect(() => {
-    if (!canOpenSiteStudio || isPublicRoute) return;
+    if (!canResolveAuth || isPublicRoute) return;
     let active = true;
     let recoveryDetected = passwordRecovery;
     let authSubscription = null;
@@ -226,7 +227,7 @@ export default function SiteStudioApp() {
       authResolutionRef.current += 1;
       authSubscription?.unsubscribe();
     };
-  }, [canOpenSiteStudio, isPublicRoute, passwordRecovery]);
+  }, [canResolveAuth, isPublicRoute, passwordRecovery]);
 
   useEffect(() => {
     if (!callbackNotice) return;
@@ -249,12 +250,12 @@ export default function SiteStudioApp() {
     if (current !== destination) window.location.replace(destination);
   }, [authStatus, passwordRecovery, isAuthRoute]);
 
-  if (!canOpenSiteStudio) {
+  if (!canResolveAuth || isPublicRoute) {
     const productionPending = deploymentAccess.status === "production-schema-pending";
     const title = productionPending ? "Production Site Studio setup pending" : "Site Studio is safely paused";
     const message = productionPending
-      ? "This Production deployment is correctly connected to TESTING 001, but the required Site Studio database schema has not yet been approved and installed. No Site Studio account data will be opened or written until that setup is complete."
-      : "This deployment is not connected to its permitted Supabase project. Both Production and Preview must use TESTING 001. Local development remains paused. The former Production Supabase project is retained as backup only. No Site Studio account data will be opened or written here.";
+      ? "The Production database baseline is installed, but this deployment's explicit workspace-readiness flag is still off. Sign-in and owner authenticator verification may proceed; workspace data and public publishing remain paused until readiness is enabled."
+      : "This deployment is not connected to its permitted Supabase project. Preview must use Testing001 and Production must use its separate Production project. No Site Studio account data will be opened or written here.";
     return <main className="studio-state studio-status-page studio-deployment-status"><section className="studio-status-card" role="alert"><h1>{title}</h1><p>{message}</p></section></main>;
   }
   if (isPublicRoute) return <Suspense fallback={<StudioLoadingState title="Loading your website" description="Preparing the published website and its content…" variant="public"/>}><LazySiteStudioPublicPage slug={slug}/></Suspense>;
@@ -270,6 +271,7 @@ export default function SiteStudioApp() {
   if (authStatus === "owner-mfa" && ownerMfaUser) return <SiteStudioAuthExperience mode="signin" productionOwnerAuth={true} ownerMfaUser={ownerMfaUser}/>;
   if (authStatus === "blocked") return <SiteStudioAccessBlocked message={accessMessage} onSignOut={() => supabase.auth.signOut()}/>;
   if (authStatus === "signed-out") return <SiteStudioAuthExperience mode={authMode} notice={accessMessage || callbackNotice} productionOwnerAuth={deploymentEnvironment === "production"}/>;
+  if (!canOpenSiteStudio) return <main className="studio-state studio-status-page studio-deployment-status"><section className="studio-status-card" role="alert"><h1>Production Site Studio setup pending</h1><p>Owner identity verification is complete. Workspace data and public publishing remain paused until the Production readiness flag is explicitly enabled.</p></section></main>;
   if (!user) return <StudioLoadingState title="Opening your workspace" description="Your account is verified. Preparing your websites and tools…"/>;
   return <Suspense fallback={<SiteStudioLoading title="Preparing your workspace" message="Preparing your workspace… Loading your websites and tools…" />}><LazySiteStudioWorkspace user={user} onSignOut={()=>supabase.auth.signOut()}/></Suspense>;
 }
