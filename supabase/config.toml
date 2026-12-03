@@ -51,6 +51,8 @@ verify_jwt = false
 verify_jwt = false
 [functions.reconcile-site-publishing-order]
 verify_jwt = true
+[functions.reconcile-my-site-publishing-order]
+verify_jwt = true
 
 [functions.site-public-asset]
 verify_jwt = false
