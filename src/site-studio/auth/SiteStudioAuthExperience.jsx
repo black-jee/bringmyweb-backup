@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, Sparkles } from "lucide-react";
 import { supabase } from "../../services/supabase/client.js";
 import { AUTH_RETURN_TO_KEY, getSiteStudioReturnToFromSearch } from "./auth-routing.js";
@@ -50,6 +50,7 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
   const [success, setSuccess] = useState("");
   const [ownerMfa, setOwnerMfa] = useState(null);
   const [ownerCode, setOwnerCode] = useState("");
+  const ownerMfaStartRef = useRef(null);
   const returnTo = useMemo(
     () => getSiteStudioReturnToFromSearch(window.location.search, window.location.origin),
     []
@@ -67,37 +68,48 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
 
   const beginOwnerMfa = async (user) => {
     if (!productionOwnerAuth || user?.email?.trim().toLowerCase() !== "bhavishyanamdeo23@gmail.com") return false;
-    const { data: factors, error: factorError } = await supabase.auth.mfa.listFactors();
-    if (factorError) throw factorError;
-    const verified = factors?.totp?.find((factor) => factor.status === "verified");
-    if (verified) {
-      const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verified.id });
-      if (challengeError) throw challengeError;
-      setOwnerMfa({ factorId: verified.id, challengeId: challenge.id });
-      setSuccess("Enter the current code from your authenticator app to continue.");
+
+    // React Strict Mode can replay mount effects. Keep one in-flight MFA
+    // bootstrap per mounted auth experience so two enroll() calls cannot race
+    // and collide on Supabase's unique friendly-name constraint.
+    if (ownerMfaStartRef.current) return ownerMfaStartRef.current;
+    const startPromise = (async () => {
+      const { data: factors, error: factorError } = await supabase.auth.mfa.listFactors();
+      if (factorError) throw factorError;
+      const verified = factors?.totp?.find((factor) => factor.status === "verified");
+      if (verified) {
+        const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verified.id });
+        if (challengeError) throw challengeError;
+        setOwnerMfa({ factorId: verified.id, challengeId: challenge.id });
+        setSuccess("Enter the current code from your authenticator app to continue.");
+        return true;
+      }
+
+      // An earlier interrupted setup can leave an unverified factor behind.
+      // Remove only that exact, unverified factor; never remove a verified one.
+      const interruptedEnrollment = factors?.totp?.find(
+        (factor) => factor.status === "unverified" &&
+          factor.friendly_name === "BringMyWeb Production owner"
+      );
+      if (interruptedEnrollment) {
+        const { error: unenrollError } = await supabase.auth.mfa.unenroll({
+          factorId: interruptedEnrollment.id
+        });
+        if (unenrollError) throw unenrollError;
+      }
+
+      const { data: enrollment, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "BringMyWeb Production owner" });
+      if (enrollError) throw enrollError;
+      setOwnerMfa({ factorId: enrollment.id, challengeId: null, qrCode: enrollment.totp?.qr_code || "", secret: enrollment.totp?.secret || "" });
+      setSuccess("Scan the QR code with an authenticator app, then enter its six-digit code.");
       return true;
+    })();
+    ownerMfaStartRef.current = startPromise;
+    try {
+      return await startPromise;
+    } finally {
+      if (ownerMfaStartRef.current === startPromise) ownerMfaStartRef.current = null;
     }
-
-    // An earlier interrupted setup can leave an unverified factor behind.
-    // Reuse is not possible because Supabase does not return its TOTP secret
-    // from listFactors. Remove only the matching unverified factor, then
-    // create a fresh enrollment. Never remove a verified factor.
-    const interruptedEnrollment = factors?.totp?.find(
-      (factor) => factor.status === "unverified" &&
-        factor.friendly_name === "BringMyWeb Production owner"
-    );
-    if (interruptedEnrollment) {
-      const { error: unenrollError } = await supabase.auth.mfa.unenroll({
-        factorId: interruptedEnrollment.id
-      });
-      if (unenrollError) throw unenrollError;
-    }
-
-    const { data: enrollment, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "BringMyWeb Production owner" });
-    if (enrollError) throw enrollError;
-    setOwnerMfa({ factorId: enrollment.id, challengeId: null, qrCode: enrollment.totp?.qr_code || "", secret: enrollment.totp?.secret || "" });
-    setSuccess("Scan the QR code with an authenticator app, then enter its six-digit code.");
-    return true;
   };
 
   const verifyOwnerMfa = async (event) => {
