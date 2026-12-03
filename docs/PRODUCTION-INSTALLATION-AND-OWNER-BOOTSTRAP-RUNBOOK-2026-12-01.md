@@ -213,3 +213,13 @@ A source-contract regression test was added at `tests/site-studio/storage-deleti
 - Full Manual Validation run #67 passed on current branch commit `b8fed09c4dc13ecc5f944c14cb4f55982f99ed13`. It passed the local Supabase legacy-stack tests, actual Storage API authorization/deletion recovery, concurrency checks, Edge Function type-check and production build. It does not replace candidate-specific local Supabase Auth/Storage integration.
 - The dedicated Production project was rechecked read-only on 3 Dec: healthy PostgreSQL 17.12, empty application catalog, no migration ledger, no Auth users, no Storage buckets/objects, no Edge Functions and no advisor issues.
 - The candidate-specific local Supabase Auth/Storage integration, versioned Production installer, tested partial-install recovery, and provider-supported restore point are still required. No Production operation has been performed; exact SQL approval remains a separate gate.
+
+
+## Candidate-specific local Supabase integration harness — 3 Dec 2026
+
+Prepared, but not yet executed:
+
+- `.github/workflows/production-baseline-supabase-integration.yml` is a manual-only workflow.
+- `scripts/test-production-baseline-supabase.mjs` starts from a clean local Supabase stack (empty migrations directory), applies the exact 20 candidate modules, then tests Auth profile role isolation, private Storage owner isolation and service-role reads, plus the persisted account-deletion Storage manifest and receipt flow through the real local Auth/Storage APIs.
+- Run this focused workflow once and inspect the actual job log. It is separate from the full legacy Manual Validation workflow and should not require another full validation run.
+- Until it passes, the 20-module candidate has PostgreSQL 17 replay evidence but not a verified real local Supabase Auth/Storage integration result.
