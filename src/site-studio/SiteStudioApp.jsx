@@ -145,6 +145,18 @@ export default function SiteStudioApp() {
             setAuthStatus("blocked");
             return;
           }
+          const { data: refreshedProfile, error: refreshedProfileError } = await supabase
+            .from("profiles")
+            .select("platform_role")
+            .eq("id", nextUser.id)
+            .maybeSingle();
+          if (refreshedProfileError || refreshedProfile?.platform_role !== "owner") {
+            setUser(nextUser);
+            setAccessMessage("Production owner role could not be independently verified after setup. Contact support for review.");
+            setAuthStatus("blocked");
+            return;
+          }
+          profile = refreshedProfile;
         }
       }
       setOwnerMfaUser(null);
