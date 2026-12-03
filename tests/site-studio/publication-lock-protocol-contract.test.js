@@ -6,6 +6,10 @@ const migration = await readFile(
   new URL("../../supabase/migrations/20261130094238_restore_publication_project_lock_protocol.sql", import.meta.url),
   "utf8",
 );
+const recoveryMigration = await readFile(
+  new URL("../../supabase/migrations/20261203140000_site_publishing_customer_order_recovery.sql", import.meta.url),
+  "utf8",
+);
 
 const publishStart = migration.indexOf("create or replace function private.publish_site_version_internal");
 const unpublishStart = migration.indexOf("create or replace function private.unpublish_site_internal");
@@ -76,4 +80,26 @@ test("migration verifies publication key, version uniqueness, and role boundarie
   assert.match(verify, /site_expiry_lock_order_or_acl_invalid/);
   assert.match(verify, /v_expire_billing_lock < v_expire_project_row_lock/);
   assert.match(migration, /revoke all on function public\.expire_site_publication_entitlements[\s\S]*from public, anon, authenticated/i);
+});
+
+
+test("customer recovery takes owner and project mutexes before changing order state", () => {
+  const fnStart = recoveryMigration.indexOf("create or replace function public.get_my_site_publishing_order_reconciliation_context");
+  const fnEnd = recoveryMigration.indexOf("$function$;", fnStart);
+  const recovery = recoveryMigration.slice(fnStart, fnEnd);
+  const lookup = recovery.indexOf("select o.project_id into v_project_id");
+  const ownerLock = recovery.indexOf("hashtextextended(v_owner_id::text, 0)");
+  const projectLock = recovery.indexOf("site-test-payment:");
+  const orderTransition = recovery.indexOf("update private.site_publishing_orders");
+  const responseLookup = recovery.indexOf("return query");
+  assert.ok(fnStart >= 0 && fnEnd > fnStart);
+  assert.ok(lookup >= 0 && ownerLock > lookup && projectLock > ownerLock);
+  assert.ok(orderTransition > projectLock && responseLookup > orderTransition);
+  assert.match(recovery, /o\.owner_user_id = v_owner_id/);
+  assert.match(recovery, /o\.project_id = v_project_id/);
+  assert.match(recovery, /o\.status = 'requesting'/);
+  assert.match(recovery, /pg_catalog\.clock_timestamp\(\) - interval '2 minutes'/);
+  assert.match(recovery, /security definer[\s\S]*set search_path = ''/i);
+  assert.match(recoveryMigration, /revoke all on function public\.get_my_site_publishing_order_reconciliation_context[\s\S]*from public, anon/i);
+  assert.match(recoveryMigration, /grant execute on function public\.get_my_site_publishing_order_reconciliation_context[\s\S]*to authenticated/i);
 });
