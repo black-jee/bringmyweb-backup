@@ -466,3 +466,29 @@ These are source-derived contracts and open verification items. No tests, databa
 5. Integrate public gallery routes, template preview, SPA rewrites and upload fail-closed guard into the same branch; reconcile branch divergence.
 6. Verify all email confirmation, OAuth, password reset, template continuation, workspace isolation, payment return and visitor-publication flows on a non-Production disposable environment before a separately approved release.
 - No frontend code was changed, no tests/builds/Actions were run, and no hosted environment, database, secret or deployment was modified during this audit.
+
+### R. Consolidated review candidate — integration status
+
+A review-only candidate branch `review/site-studio-integrated-release-candidate` was created from the exact PR #5 head `0710bc3f3a83904f11c8436cb1049c63780280c1`, then this Production release review document was carried into it from PR #6. This consolidates the public gallery/signup work and the accumulated Production review in one draftable diff; it does **not** mean the release blockers above have been fixed.
+
+**Verified candidate contents**
+- Public homepage and `/templates` gallery/preview with category/tier filters and palette choices.
+- Template CTA retains the selected template through `/signup?next=/studio?page=template-preview&template=...`.
+- Signup confirmation callback in this candidate includes `emailRedirectTo` preserving the same-origin `/studio?next=...` continuation.
+- Fail-closed image upload guard requires both private asset delivery and explicit upload-release flags.
+- Public route and upload-release regression test source files are present (not executed).
+- Production release review document includes the database, payment, publication, asset, Edge Function and frontend integration findings.
+
+**Still blocking this candidate from launch**
+1. `deployment-environment.js` still treats Testing001 (`vctyqqzedytovfsayqae`) as the sole allowed Supabase project for both Preview and Production. The intended separate Production project is `gttcbcmwibafbvkebhhh`. This is a confirmed source-level mismatch; no hosted environment values were changed.
+2. `render.yaml` still declares branch `experiment/familiar-flow-full-site-20261120`, not the currently configured Render branch `fix/razorpay-testing001-preview-cors`. Its SPA rewrites include `/templates`, but this branch declaration is stale. Do not use this file to reconfigure Render automatically.
+3. The Production project readiness and publishing/asset release gates remain unapproved. No migrations, flags, Storage visibility, secrets or functions should be changed as part of this candidate creation.
+4. Structured submission queries still need explicit owner filters and database-policy verification.
+5. The public asset proxy is still hard-disabled; private delivery is not ready to enable.
+6. The older owner initial-setup Edge Function still requires retirement or redesign.
+7. The candidate has not been built, tested, deployed or exercised end-to-end. Do not describe it as launch-ready.
+
+**Branch and pull-request handling**
+- PR #5 and PR #6 remain open, draft and unmerged; neither was modified or closed.
+- This candidate is an additive review branch based on PR #5, with PR #6's documentation carried over. It does not merge either pull request or alter `main`.
+- Next safe engineering tasks are to design explicit Preview/Production project binding, fix the Render manifest branch mismatch after confirming the intended service configuration, and harden owner-scoped submission queries. Each code change should be reviewed before any tests/builds/deployments, which remain deferred.
