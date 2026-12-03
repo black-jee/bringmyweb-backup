@@ -317,3 +317,14 @@ Before release, the disposable replay and integration suite must explicitly cove
 7. A customer cannot query or reconcile another owner's order by substituting either an order UUID or project/idempotency pair.
 
 The current source-contract test checks lane selection, key source strings, and several UI states. It does not execute these provider/database concurrency scenarios, and the SQL package has not been replayed. Treat this matrix as outstanding release coverage, not passed tests. No Production changes were made.
+
+
+## Re-check of the one-time order migration against Production (2026-12-03)
+
+Re-read the complete 877-line `20261127050231_site_studio_one_time_publishing_orders.sql` from the customer checkout branch. It is not an isolated new order table migration. Its first statements alter `public.site_billing_accounts` (add billing plan/order/payment columns; replace amount, plan and trial-window constraints), add unique indexes over provider order/payment references, and later its webhook finalizer alters and uses `private.razorpay_webhook_events`.
+
+This confirms two hard prerequisites for any Production package:
+- The actual Production billing table's named constraints and semantics must be adapted explicitly; the proposal's `site_billing_accounts_plan_id_check` does not match the live `site_billing_accounts_billing_plan_id_check` name recorded in the prior live audit. The proposal's `DROP CONSTRAINT IF EXISTS` would therefore leave the live constraint in place and add a second constraint, not replace the live one.
+- The migration cannot run as written because `private.razorpay_webhook_events` is absent in Production. It must either use a separately designed one-time order event ledger or add a reviewed minimal ledger with a precise schema and privileges. Installing the legacy subscription webhook foundation is not an acceptable shortcut because it brings subscription-specific state processing.
+
+The first issue is a correctness problem even if all SQL statements execute; the second is a direct missing-relation failure. The migration remains proposal-only. No SQL was applied and no database state was changed.
