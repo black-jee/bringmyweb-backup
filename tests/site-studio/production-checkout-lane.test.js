@@ -114,10 +114,10 @@ test("Production checkout RPC matches the Edge Function's idempotent order contr
 });
 
 test("One-time order migration is independent of the legacy subscription webhook ledger", () => {
-  assert.doesNotMatch(orderProposal, /private\\.razorpay_webhook_events/);
+  assert.equal(orderProposal.includes("private.razorpay_webhook_events"), false);
   assert.match(orderProposal, /drop constraint if exists site_billing_accounts_billing_plan_id_check/);
   assert.match(orderProposal, /add constraint site_billing_accounts_billing_plan_id_check/);
-  assert.match(paymentEvidenceMigration, /create table private\\.site_publishing_payment_evidence/);
+  assert.equal(paymentEvidenceMigration.includes("create table private.site_publishing_payment_evidence"), true);
   assert.match(paymentEvidenceMigration, /record_site_publishing_payment_evidence/);
   assert.match(paymentEvidenceMigration, /fulfill_site_publishing_payment_evidence/);
   assert.match(orderHistoryMigration, /drop constraint if exists site_publishing_orders_owner_user_id_fkey/);
