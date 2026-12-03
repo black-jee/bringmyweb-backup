@@ -43,6 +43,17 @@ test("Production checkout is closed unless private delivery, entitlement enforce
   assert.match(workspace, /Production checkout not released yet/);
 });
 
+test("Production verification failures remain on the Production recovery screen", () => {
+  const marker = workspace.indexOf("Payment status needs confirmation");
+  const catchStart = workspace.lastIndexOf("} catch (reason) {", marker);
+  const catchEnd = workspace.indexOf("} finally {", marker);
+  const catchBlock = workspace.slice(catchStart, catchEnd);
+  const productionCatch = catchBlock.slice(catchBlock.indexOf("if (productionCheckout) {"), catchBlock.indexOf("} else {"));
+  assert.match(productionCatch, /phase: "verification"/);
+  assert.match(productionCatch, /setScreen\("publish-plans"\)/);
+  assert.doesNotMatch(productionCatch, /setScreen\("test-payments"\)/);
+});
+
 test("The browser never calls the internal Production reconciliation endpoint", () => {
   assert.doesNotMatch(workspace, /functions\.invoke\(["']reconcile-site-publishing-order["']/);
 });
