@@ -395,7 +395,7 @@ begin
   update private.site_publishing_orders
      set status = 'failed'
    where id = p_order_id
-     and status in ('pending', 'created')
+     and status in ('pending', 'requesting', 'created')
      and paid_at is null;
   get diagnostics v_rows = row_count;
   return v_rows = 1;
