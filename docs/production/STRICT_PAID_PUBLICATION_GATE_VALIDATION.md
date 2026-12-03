@@ -44,6 +44,7 @@ Required concurrency regressions:
 3. Start publication and a scheduled-cancellation update concurrently; a valid paid period remains publishable when `cancel_at_period_end = true`.
 4. Start publication and an immediate cancellation/account suspension concurrently; verify lock ordering and committed state prevent an invalid write.
 5. For the Production installation package, exercise every included billing mutation and prove the shared owner lock or a reviewed equivalent serialization contract. Keep the historical Testing001 grace-expiry and subscription-webhook lane excluded unless deliberately ported with the same lock protocol.
+6. Race `prepare_account_deletion` against `claim_site_publishing_provider_request` for the same owner: if deletion acquires the owner lock first, it creates the durable deletion job and claim must refuse; if claim acquires it first and commits `requesting`, deletion must wait and then reject with `site_publishing_payment_pending`. Repeat with `attach_site_publishing_provider_order` and verify `created` remains deletion-blocking. Confirm no Auth deletion, Storage cleanup, or relational cleanup occurs on the 409 path.
 
 ## Checkout guard is not an entitlement proof
 
