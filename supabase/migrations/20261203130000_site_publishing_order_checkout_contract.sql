@@ -479,7 +479,6 @@ revoke all on function public.mark_site_publishing_order_provider_unknown(uuid)
 grant execute on function public.mark_site_publishing_order_provider_unknown(uuid)
   to service_role;
 
-commit;
  then
     raise exception 'invalid_provider_order_reference' using errcode = '22023';
   end if;
