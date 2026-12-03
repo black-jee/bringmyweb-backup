@@ -42,7 +42,7 @@ test("paid predicate is strict, owner/project scoped, and uses a post-lock clock
   assert.match(predicate, /billing_period_end > p_checked_at/);
   assert.match(predicate, /razorpay_subscription_id is null[\s\S]*cancelled_at is null/);
   assert.match(predicate, /private\.site_publishing_orders as paid_order[\s\S]*paid_order\.status = 'paid'[\s\S]*paid_order\.provider_order_id = billing\.razorpay_order_id[\s\S]*paid_order\.provider_payment_id = billing\.razorpay_payment_id/);
-  assert.match(predicate, /private\.site_publishing_payment_evidence as evidence[\s\S]*evidence\.processing_status = 'processed'[\s\S]*evidence\.processed_at <= p_checked_at/);
+  assert.match(predicate, /private\.site_publishing_payment_evidence as evidence[\s\S]*evidence\.processing_status = 'processed'[\s\S]*evidence\.event_created_at <= p_checked_at[\s\S]*evidence\.processed_at <= p_checked_at/);
   assert.ok(proposal.includes("revoke all on function private.site_project_has_paid_publishing_entitlement(uuid, uuid, timestamptz)"));
 });
 
@@ -131,7 +131,7 @@ test("checkout locks and classifies existing billing before order creation", () 
   assert.match(createOrder, /pricing_version = 'dimw-one-time-v1'/);
   assert.match(createOrder, /billing_period_start <= v_checked_at/);
   assert.match(createOrder, /razorpay_order_id[\s\S]*razorpay_payment_id[\s\S]*last_payment_at[\s\S]*last_payment_at <= v_checked_at/);
-  assert.match(createOrder, /private\.site_publishing_orders as paid_order[\s\S]*paid_order\.status = 'paid'[\s\S]*private\.site_publishing_payment_evidence as evidence[\s\S]*evidence\.processing_status = 'processed'[\s\S]*evidence\.processed_at <= v_checked_at/);
+  assert.match(createOrder, /private\.site_publishing_orders as paid_order[\s\S]*paid_order\.status = 'paid'[\s\S]*private\.site_publishing_payment_evidence as evidence[\s\S]*evidence\.processing_status = 'processed'[\s\S]*evidence\.event_created_at <= v_checked_at[\s\S]*evidence\.processed_at <= v_checked_at/);
   assert.match(createOrder, /billing_record_manual_review_required/);
   assert.match(createOrder, /site_publishing_already_active/);
   assert.match(createOrder, /billing_status = 'trialing'[\s\S]*checkout/);
