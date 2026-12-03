@@ -688,3 +688,25 @@ It removed the RESTRICT foreign keys but retained the raw owner/project UUIDs.
 The new `20261204180000` proposal instead preserves the order/evidence rows
 while allowing Auth/project cascades to clear those associations. Do not apply
 both retention approaches as independent package modules.
+
+#### In-memory source assertion pass — 2026-12-04
+
+Ran 20 direct in-memory source assertions against the exact current branch files
+through the connected GitHub file reader (not the repository's Node/Deno test
+runner). All 20 passed:
+
+- 11 SQL package assertions: order/evidence ledger dependency, checkout atomic
+  transaction and single lock-safe failure RPC, customer recovery lock order,
+  Production account-deletion schema compatibility, paid evidence predicate,
+  submission serialization/isolation guard, expiry owner/project/row-lock
+  ordering, one-way order anonymization, and fail-closed cron schedule.
+- 9 Edge Function source/config assertions: all five legal/release flags,
+  Test Mode-only provider mode, customer JWT/auth boundaries, checkout
+  signature verification, webhook raw-body HMAC, evidence persistence before
+  fulfillment, and customer server-side reconciliation.
+
+These checks are static string/source-contract assertions only. They do not
+parse SQL, run PL/pgSQL, execute the existing Node/Deno test files, simulate
+PostgreSQL advisory-lock contention, deploy Edge Functions, or exercise the
+browser journey. They are not a substitute for the required disposable
+PostgreSQL 17 and real Supabase integration validation.
