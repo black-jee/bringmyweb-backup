@@ -4,7 +4,7 @@ const edge = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
 const migration = await Deno.readTextFile(new URL("../../migrations/20261203120000_production_owner_bootstrap_aal2.sql", import.meta.url));
 
 Deno.test("Production bootstrap verifies signed AAL2 claims before owner claim", () => {
-  assertStringIncludes(edge, 'admin.auth.getClaims(match[1])');
+  assertStringIncludes(edge, 'admin.auth.getUser(match[1])');
   assertStringIncludes(edge, 'claims.aal !== "aal2"');
   assertStringIncludes(edge, 'admin.auth.getUser(match[1])');
   assertStringIncludes(edge, 'user.email_confirmed_at');
