@@ -237,6 +237,7 @@ begin
            and evidence.currency = paid_order.currency
            and evidence.processing_status = 'processed'
            and evidence.processed_at is not null
+           and evidence.event_created_at <= v_checked_at
            and evidence.processed_at <= v_checked_at
       );
 
