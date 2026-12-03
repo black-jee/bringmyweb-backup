@@ -42,13 +42,33 @@ Required concurrency regressions:
 
 ## Checkout guard is not an entitlement proof
 
-The current checkout contract migration's duplicate-checkout guard classifies an existing row as active using only `billing_status = 'active'` and `billing_period_end > now()`. It does not validate the paid predicate's period start, pricing version, plan/amount pair, currency, Razorpay references, or payment timestamp. This check does not itself grant publication access, but malformed/future-dated legacy rows can block a legitimate new checkout. The final package must distinguish a strictly valid paid entitlement from an inconsistent billing row and route the latter to manual review rather than treating it as paid or silently allowing a duplicate charge.
+Static inspection of `20261203130000_site_publishing_order_checkout_contract.sql` found that `create_site_publishing_order` takes the owner write lock and project lock, then the per-project checkout mutex, but classifies an existing billing row as paid using only `billing_status = 'active'` and `billing_period_end > now()`. It does not validate period start, pricing version, plan/amount pair, currency, provider references, `last_payment_at`, or absence of a subscription reference. It also does not lock the billing row while classifying it.
 
-Required checkout-guard cases:
-- Valid active one-time entitlement: reject duplicate checkout as already active.
-- Active row with future period start, missing/blank provider references, missing payment timestamp, wrong currency/pricing version, mismatched plan/amount, or subscription reference: manual review; do not classify as valid paid access.
-- Expired active row: allow a new checkout only under the reviewed renewal rules.
-- Legacy-review or subscription-backed row: manual review; do not start a one-time order.
+This is not a publication authorization bypass, because the strict publication RPC gate is separate. It is nevertheless a checkout-integrity defect: malformed or future-dated active rows can block a legitimate new checkout, while concurrent privileged billing mutations are not explicitly serialized at the row-classification point.
+
+**Required correction to the checkout contract before package approval:**
+
+1. Keep the existing owner advisory lock, project row lock, and checkout project mutex in that order.
+2. Read the matching `site_billing_accounts` row with `FOR UPDATE` after those locks. A missing row means no existing entitlement; it must not be confused with a malformed row.
+3. For a subscription reference or `legacy_review` state, stop with a manual-review error; do not create a one-time order.
+4. For an `active` row, classify it as already paid only if every strict predicate field above is valid at a clock value captured after the locks. An active row that fails any predicate must stop with a distinct manual-review error; it must not be silently treated as unpaid and must not authorize publication.
+5. An expired, otherwise structurally valid one-time row may proceed only under an explicit, tested renewal rule. An inconsistent row (missing references, wrong plan/amount, currency, pricing version, period bounds, or payment timestamp) must go to manual review even if its period has ended.
+6. Preserve the existing single-open-order uniqueness and idempotent request recovery behavior.
+
+Required checkout-guard test matrix:
+- No billing row: allow creation/resumption of a one-time order.
+- Strictly valid active one-time row: reject as already active; no new order.
+- Active row with future period start: manual review; no new order.
+- Active row with missing/blank provider references or missing `last_payment_at`: manual review; no new order.
+- Active row with wrong currency/pricing version or plan/amount mismatch: manual review; no new order.
+- Active subscription-backed row or `legacy_review`: manual review; no new order.
+- Expired but structurally valid one-time row: allow only according to the approved renewal rule.
+- Expired malformed row: manual review; no new order.
+- Race billing mutation against checkout classification: verify owner lock serializes it; row lock prevents a stale classification.
+- Repeat same client request ID and same plan: resume the same order; different plan remains blocked.
+- Concurrent checkout requests for same project: at most one open order/provider order.
+
+The checkout SQL currently in PR #9 has not been corrected by this PR #10 proposal. This section is a blocking finding and implementation requirement, not a claim that the defect is fixed.
 
 ## Required disposable Production-baseline regression cases
 
