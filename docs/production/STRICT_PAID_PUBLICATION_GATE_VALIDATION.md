@@ -143,3 +143,19 @@ A final repository-path audit inspected the legacy subscription grace-expiry and
 These legacy functions must not be silently deleted from an existing test environment because the legacy Test Mode webhook may depend on them. If that environment remains in use, either retrofit the same owner lock and validate the complete caller/cron lifecycle, or retire the legacy Edge Function, webhook configuration, and scheduled job together. No such retrofit or retirement is included in this proposal.
 
 Production package acceptance must include a catalog check proving the legacy subscription scheduler/function is absent or disabled, plus an audit of all SECURITY DEFINER functions that can mutate `site_billing_accounts`. This is a release exclusion/verification requirement, not a claim that the historical Testing001-only paths were fixed.
+
+
+## Read-only Production catalog verification — 2026-12-03
+
+A read-only catalog inspection was performed against the designated Production project `gttcbcmwibafbvkebhhh`. It confirmed the following live state at inspection time:
+
+- `public.publish_site_version(uuid,bigint)` remains the pre-gate SECURITY DEFINER implementation. It checks the active account, draft/project ownership, revision, and active package release, then writes `site_versions`, `site_publications`, and project status. It does not call a strict paid-publication predicate.
+- The function is executable by `authenticated`; it is not executable by `anon` or `service_role` in the inspected ACL view.
+- `private.site_project_has_paid_publishing_entitlement(uuid,uuid,timestamptz)`, `public.create_site_publishing_order(uuid,text)`, and `public.complete_site_publishing_order(text,text,integer,text)` are absent from Production.
+- `private.site_asset_release_settings` reports `public_enforcement_enabled=false`, `preview_publishing_enabled=false`, and `private_asset_delivery_enabled=false`.
+- The inspected Production database has zero rows in `public.site_billing_accounts` and zero rows in `public.site_projects`.
+- The live expiry worker is SECURITY DEFINER and service-role-only, but its body selects billing rows with `FOR UPDATE SKIP LOCKED` and updates billing/publication/project rows without taking the shared owner advisory lock. The worker returns immediately while `public_enforcement_enabled=false`.
+
+**Security consequence:** Production customer publishing must remain unavailable until the strict paid gate and its checkout/evidence dependencies are installed and independently verified. Do not flip the enforcement switches to work around the missing paid gate. The absence of customer project/billing rows is a useful clean baseline, but does not make the authenticated publication RPC safe to expose. The expiry worker's owner-lock gap must be fixed or safely excluded/disabled before any enforcement rollout that can run it concurrently with publication or payment mutations.
+
+This was a read-only inspection. No Production schema, data, Auth, Storage, Edge Function, secret, scheduler, or release-setting changes were made. The SQL proposal remains unexecuted and is not install-ready until disposable PostgreSQL validation, including the expiry-worker concurrency cases, passes.
