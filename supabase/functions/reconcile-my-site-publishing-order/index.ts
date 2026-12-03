@@ -62,7 +62,7 @@ Deno.serve(async (req: Request) => {
     Deno.env.get("RAZORPAY_MODE") !== "test"
   ) return json(origin, 503, { error: "publishing_recovery_not_approved" });
 
-  const bearer = req.headers.get("authorization")?.match(/^Bearer\\s+(.+)$/i)?.[1] ?? "";
+  const bearer = req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1] ?? "";
   if (!bearer) return json(origin, 401, { error: "authentication_required" });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
