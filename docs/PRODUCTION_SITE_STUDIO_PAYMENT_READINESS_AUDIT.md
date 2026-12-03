@@ -115,3 +115,22 @@ The Test Mode ledger migration is expressly QA-only and must not be pulled into 
 ### Current conclusion
 
 The current Production billing data is empty, but the migration graph is **not** a self-contained Production-ready package. There is no complete ordered SQL package ready for approval yet. Keep payment checkout, public entitlement, and public asset delivery fail-closed. No Production changes were made during this recheck.
+
+
+## Additional webhook-ledger prerequisite discovered (2026-12-03)
+
+A direct Production catalog query also confirmed that `private.razorpay_webhook_events` is absent. The one-time publishing-order proposal alters this existing table (adds one-time order/payment evidence fields and webhook completion logic). The repository contains a legacy subscription-webhook ledger foundation at `20261124092716_site_billing_razorpay_webhook_ledger.sql` and later subscription-processing migrations, but that foundation is not present in the current Production catalog. Those subscription-era migrations are not a safe drop-in prerequisite: they add subscription-specific state transitions to `site_billing_accounts`, while the current product direction is one-time publishing orders.
+
+Therefore the candidate payment package has a second hard prerequisite beyond the account-deletion dependencies: it must explicitly design and validate a minimal, one-time-payment-compatible webhook event ledger, or carefully adapt the order migration so it creates/uses its own dedicated event table. It must not blindly install the older subscription webhook state machine merely to satisfy an `ALTER TABLE` dependency.
+
+### Updated package boundary
+
+1. Use the actual Production baseline and Site Studio tables as the starting point.
+2. Review the billing foundation already present in Production, including its status/amount/tax constraints and the existing billing release predicates.
+3. Build the one-time order ledger and its RPCs without assuming the absent subscription webhook ledger.
+4. Add a dedicated immutable payment-evidence/event ledger and fulfillment RPCs, retaining exact raw-body signature verification in the Edge Function.
+5. Include the schema-creation barrier only after its trigger targets and all order creation paths are present.
+6. Keep trial-claim, Test Mode fixture, agreement acceptance, and finance/account-deletion history migrations out of this narrowly scoped package unless a required dependency is proven and separately approved.
+7. Run a complete disposable PostgreSQL replay from the exact Production schema snapshot and run adversarial ACL, idempotency, amount/currency, signature, retry, and account-deletion tests before proposing any Production SQL.
+
+No Production SQL or runtime configuration was changed.
