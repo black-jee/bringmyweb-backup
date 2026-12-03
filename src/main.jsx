@@ -30,6 +30,7 @@ class AppErrorBoundary extends Component {
 
 const root = createRoot(document.getElementById("root"));
 const isMarketingHomeRoute = window.location.pathname === "/";
+const isTemplateGalleryRoute = window.location.pathname === "/templates" || window.location.pathname === "/templates/";
 const isPublishedSiteRoute = /^\/site\/[^/]+\/?$/.test(window.location.pathname);
 const isBhavishyaDashboardRoute = /^\/bhavishya\/?$/.test(window.location.pathname);
 if (isBhavishyaDashboardRoute) {
@@ -62,7 +63,9 @@ if (isPublishedSiteRoute) {
 // template registry and visual editors are not downloaded by public visitors.
 const appModule = (isMarketingHomeRoute
   ? import("./site-studio/BringMyWebLanding.jsx")
-  : isPublishedSiteRoute
+  : isTemplateGalleryRoute
+    ? import("./site-studio/PublicTemplateGallery.jsx")
+    : isPublishedSiteRoute
     ? import("./site-studio/SiteStudioPublicApp.jsx")
     : isBhavishyaDashboardRoute
     ? Promise.all([
