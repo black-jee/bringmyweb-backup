@@ -104,11 +104,24 @@ begin
     raise exception using errcode = '42501', message = 'active account required';
   end if;
 
+  -- Resolve the draft's project without taking a row lock. Match the
+  -- established owner -> project-mutex -> draft/project-row lock protocol.
   select draft.project_id into v_project_id
+  from public.site_drafts as draft
+  where draft.id = p_site_draft_id and draft.owner_user_id = v_user_id;
+  if not found then
+    raise exception using errcode = '42501', message = 'site operation not authorized';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('site-test-payment:' || v_project_id::text, 0)
+  );
+
+  select draft.* into v_draft
   from public.site_drafts as draft
   where draft.id = p_site_draft_id and draft.owner_user_id = v_user_id
   for update;
-  if not found then
+  if not found or v_draft.project_id is distinct from v_project_id then
     raise exception using errcode = '42501', message = 'site operation not authorized';
   end if;
 
@@ -119,9 +132,14 @@ begin
     raise exception using errcode = '42501', message = 'site operation not authorized';
   end if;
 
-  -- Paid authorization is checked after the shared owner write lock and the
-  -- owned project lock. The predicate reads clock_timestamp() at this point,
-  -- so time spent waiting for either lock cannot extend an expired entitlement.
+  if v_draft.revision <> p_expected_revision then
+    raise exception using errcode = '40001', message = 'site draft revision conflict';
+  end if;
+
+  -- Paid authorization is checked after the shared owner lock, project mutex,
+  -- and owned draft/project row locks. The predicate reads clock_timestamp()
+  -- at this point, so time spent waiting for a lock cannot extend an expired
+  -- entitlement.
   -- A scheduled cancellation preserves paid time; cancelled_at does not.
   -- Capture one post-lock timestamp and use it for both entitlement evaluation
   -- and the publication record. This avoids a boundary mismatch if the paid
@@ -133,14 +151,6 @@ begin
     false
   ) then
     raise exception using errcode = '42501', message = 'paid publishing entitlement required';
-  end if;
-
-  select draft.* into v_draft
-  from public.site_drafts as draft
-  where draft.id = p_site_draft_id and draft.owner_user_id = v_user_id
-  for update;
-  if not found or v_draft.revision <> p_expected_revision then
-    raise exception using errcode = '40001', message = 'site draft revision conflict';
   end if;
 
   if not exists (
