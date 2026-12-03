@@ -88,7 +88,7 @@ test("checkout locks and classifies existing billing before order creation", () 
   const paidRecovery = createOrder.indexOf("if v_has_existing_order and v_order.status = 'paid'");
   assert.ok(orderStateCapture > orderLookup && orderStateCapture < billingRowLock, "capture order lookup before billing SELECT overwrites PL/pgSQL FOUND");
   assert.ok(paidRecovery > orderStateCapture && paidRecovery < billingRowLock, "paid idempotent orders must recover before active-billing rejection");
-  assert.match(createOrder, /if v_has_existing_order then[\\s\\S]*publishing_order_plan_change_blocked/);
+  assert.match(createOrder, /if v_has_existing_order then[\s\S]*publishing_order_plan_change_blocked/);
   assert.match(createOrder, /for update;/i);
   assert.match(createOrder, /pg_catalog\.clock_timestamp\(\)/);
   assert.match(createOrder, /billing_status = 'active'[\s\S]*billing_period_end > v_checked_at/);
