@@ -530,3 +530,14 @@ The private Bhavishya Dashboard remains separately guarded in `src/site-studio/B
 Production readiness remains a distinct gate. When the Production schema flag is false, the application permits sign-in, signup/recovery routes, and session restoration, but still renders the Production setup-pending screen instead of opening the workspace. This is intentional: opening workspace queries before the reviewed schema, RLS, RPCs, and package releases are verified would not be a safe customer launch.
 
 **Verification status:** source inspection only. The customer-auth regression tests were added but have not been executed. No hosted Production schema/RLS inspection, browser signup/login test, cross-account isolation test, build, CI run, or deployment is claimed by this update.
+
+
+## 22. Customer workspace query inventory — frontend filters are not an RLS proof
+
+A source-only pass over `src/site-studio/SiteStudioWorkspace.jsx` found direct customer workspace access to `site_projects`, `site_drafts`, `site_enquiries`, `site_form_submissions`, and `site_package_releases`, plus owner-scoped RPC calls for support, billing, notifications, and publishing entitlements. The direct project, draft, enquiry, and form-submission queries inspected include `owner_user_id = user.id` filters; project lookups also constrain the project ID. Form-submission status updates constrain the submission ID, project ID, and owner ID. This is useful defense-in-depth in the client, but it is not a security boundary: a modified client can remove those filters.
+
+The RPCs that return `my`/`public` data and the `create_site_draft`/`unpublish_site` mutations require server-side authorization review. `site_package_releases` is release metadata rather than customer-owned data and is queried by active package IDs.
+
+**Blocking evidence gap:** this source pass did not inspect the complete Production `pg_policies` inventory, table grants, RLS enable/force state, SECURITY DEFINER function bodies and ACLs, or Storage policies. Therefore it cannot certify tenant isolation or authorize opening customer workspaces. Before launch, capture those objects from the exact Production project and test two independent customer identities against reads, inserts, updates, deletes, RPCs, and asset access. Every owner-scoped RPC must derive the caller from `auth.uid()` (or use a narrowly justified trusted service path) and reject caller-supplied owner IDs that do not match.
+
+**Verification status:** frontend source inspection only; no hosted database query or cross-account test was performed.
