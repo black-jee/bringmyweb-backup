@@ -28,7 +28,7 @@ begin
     from auth.users account
    where account.id = p_user_id
      and account.email_confirmed_at is not null
-     and (account.banned_until is null or account.banned_until <= now())
+     and (account.banned_until is null or account.banned_until <= pg_catalog.now())
      and coalesce(account.is_sso_user, false) = false
    for update;
 
