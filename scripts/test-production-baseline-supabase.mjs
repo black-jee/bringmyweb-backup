@@ -142,8 +142,40 @@ const assetPath = projectA + "/ast_" + randomUUID().replace(/-/g, "").slice(0, 2
 let userADeleted = false;
 
 try {
-  console.log("==> Testing transaction-safe partial install and restart on disposable local Supabase");
+  console.log("==> Testing clean-catalog preflight rejects unexpected custom types");
   const installer = path.resolve("scripts/install-production-baseline.mjs");
+  runSql("create type public.production_baseline_preflight_sentinel as enum ('unexpected')");
+  let customTypeRejected = false;
+  try {
+    execFileSync(process.execPath, [installer, "--local-test"], {
+      env: { ...process.env, DATABASE_URL: databaseUrl },
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  } catch (error) {
+    customTypeRejected = String(error.stderr || "").includes("pre-existing custom types/domains");
+  }
+  assert.equal(customTypeRejected, true, "installer must reject a pre-existing custom type");
+  assert.equal(runSql("select to_regclass('private.production_baseline_installations') is null"), "t",
+    "custom-type preflight rejection must happen before creating the installer ledger");
+  runSql("drop type public.production_baseline_preflight_sentinel");
+
+  console.log("==> Testing clean-catalog preflight rejects an unexpected private schema");
+  runSql("create schema private");
+  let privateSchemaRejected = false;
+  try {
+    execFileSync(process.execPath, [installer, "--local-test"], {
+      env: { ...process.env, DATABASE_URL: databaseUrl },
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+  } catch (error) {
+    privateSchemaRejected = String(error.stderr || "").includes("private schema exists without the installer ledger");
+  }
+  assert.equal(privateSchemaRejected, true, "installer must reject a pre-existing private schema without its ledger");
+  runSql("drop schema private");
+
+  console.log("==> Testing transaction-safe partial install and restart on disposable local Supabase");
   let interrupted = false;
   try {
     execFileSync(process.execPath, [installer, "--local-test"], {
