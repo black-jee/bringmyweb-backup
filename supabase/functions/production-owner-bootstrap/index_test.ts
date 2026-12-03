@@ -6,7 +6,7 @@ const migration = await Deno.readTextFile(new URL("../../migrations/202612031200
 Deno.test("Production bootstrap verifies signed AAL2 claims before owner claim", () => {
   assertStringIncludes(edge, 'admin.auth.getUser(match[1])');
   assertStringIncludes(edge, 'claims.aal !== "aal2"');
-  assertStringIncludes(edge, 'admin.auth.getUser(match[1])');
+  assertStringIncludes(edge, 'claims.sub !== user.id');
   assertStringIncludes(edge, 'user.email_confirmed_at');
   assertStringIncludes(edge, 'admin.rpc("claim_initial_platform_owner"');
   assertEquals(edge.includes("req.json()"), false);
