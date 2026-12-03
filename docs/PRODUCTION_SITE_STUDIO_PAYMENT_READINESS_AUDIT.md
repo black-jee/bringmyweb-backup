@@ -195,3 +195,29 @@ Read-only inspection of the actual Production function definitions found a criti
 - `public.site_public_asset_delivery_is_enabled()` is another separate switch; it checks private asset delivery and bucket readiness, not billing.
 
 This means enabling the customer UI alone is insufficient. The production release sequence must be: complete and validate payment schema/RPCs; deploy and configure the payment Edge Functions; verify checkout/webhook/reconciliation evidence and fulfillment; verify public-asset delivery; then enable public entitlement enforcement as the final release gate. Before that point, keep the public customer publishing/payment release closed. No Production setting was changed.
+
+
+## Edge Function release-gate and deployment contract (2026-12-03)
+
+Reviewed the four Production one-time-payment Edge Function sources and `supabase/config.toml`:
+
+- `create-site-publishing-order` and `verify-site-publishing-payment` require valid customer JWTs, allowlisted Test Mode Razorpay credentials, and all five exact server-side approval gates:
+  - `DIMW_BILLING_CHECKOUT_ENABLED=true`
+  - `DIMW_BILLING_TERMS_APPROVED=true`
+  - `DIMW_BILLING_TAX_APPROVED=true`
+  - `DIMW_BILLING_ADULT_REPRESENTATIVE_VERIFIED=true`
+  - `DIMW_BILLING_PUBLIC_ENTITLEMENT_RELEASED=true`
+- These are not safe to switch on just to make checkout work. Terms, tax treatment, and verified adult merchant representative are actual business/legal approval facts, not technical defaults. Until those approvals exist, both checkout creation and callback verification return a fail-closed 503.
+- Both customer endpoints validate the JWT using Supabase Auth and then independently use owner-scoped RPCs. Prices are checked against the server plan allowlist and server-side order row; browser-supplied amount is ignored.
+- `razorpay-order-webhook` intentionally has `verify_jwt=false` in function config because it validates the HMAC against the exact raw body with `RAZORPAY_WEBHOOK_SECRET`. It is explicitly Test Mode only and uses service-role RPCs after signature verification.
+- `reconcile-site-publishing-order` is an internal recovery endpoint: it requires both the service-role bearer and a separate high-entropy `DIMW_BILLING_RECONCILIATION_TOKEN`, as well as Test Mode credentials. It must never be exposed to the browser or customer dashboard.
+- The checkout Edge Functions require `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RAZORPAY_KEY_ID`, and `RAZORPAY_KEY_SECRET`. The webhook additionally requires `RAZORPAY_WEBHOOK_SECRET`. Reconciliation additionally requires the dedicated reconciliation token.
+- The webhook evidence path in the current Edge Function source calls `record_site_publishing_payment_evidence` followed by `fulfill_site_publishing_payment_evidence`. It does not call the older combined `complete_site_publishing_order_from_webhook` path. The Production SQL package must therefore implement the split evidence/fulfillment RPC contract used by the deployed source, not the legacy combined webhook path.
+- The checkout callback and webhook can both report the same payment. The evidence schema must deliberately support distinct evidence event IDs for the same captured payment (for example provider webhook event ID and checkout API evidence ID), while enforcing that one provider payment cannot be assigned to two different orders. The current split evidence schema has a non-unique payment index plus an explicit cross-order collision check under a provider-payment advisory lock; preserve and test that behavior.
+- `supabase/config.toml` sets customer checkout and verification to JWT-required, webhook to JWT-disabled, and reconciliation to JWT-required at the platform layer. The reconciliation function still enforces its own two-secret authorization. Keep these settings aligned with the function-level checks.
+
+### Remaining non-technical release dependencies
+
+The Production payment code is deliberately inert until all five approval gates are true. The terms/tax/adult-representative approvals cannot be inferred or manufactured by code review. Do not enable these flags or the public entitlement release gate without the actual approved terms, tax treatment, and verified authorized adult representative. Do not use Test Mode to simulate those approvals.
+
+No Edge Function was deployed, no secrets were written, and no release gate was enabled during this review.
