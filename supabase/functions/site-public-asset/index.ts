@@ -91,7 +91,7 @@ Deno.serve(async (req: Request) => {
   // 3 MiB upload cap is a second guard; this preflight also rejects legacy
   // oversized objects before they consume proxy memory/egress.
   const { data: assetInfo, error: assetInfoError } = await admin.storage
-    .from("site-studio-assets")
+    .from("site-studio-assets-private")
     .info(assetPath);
   if (assetInfoError) return reply(404, "site_asset_not_available");
   if (assetInfo === null) return reply(404, "site_asset_not_available");
@@ -106,7 +106,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const { data: object, error: downloadError } = await admin.storage
-    .from("site-studio-assets")
+    .from("site-studio-assets-private")
     .download(assetPath);
   if (downloadError) return reply(404, "site_asset_not_available");
   if (object === null) return reply(404, "site_asset_not_available");
