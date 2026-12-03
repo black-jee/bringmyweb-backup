@@ -465,3 +465,8 @@ The narrow candidate order remains the five migrations listed above (order ledge
 ## Unclaimed versus in-flight customer recovery (2026-12-03)
 
 A customer-flow review found that the recovery endpoint previously returned the same `order_creation_pending` response for both a never-claimed `pending` database order and a `requesting` provider call. Those states require different customer actions: a never-claimed order can safely resume using the same client idempotency key, while a provider request in flight must not be retried. PR #9 now returns `order_creation_pending` with `resumable=true` only for the first state, and `request_in_progress` with `resumable=false` for the second. The workspace clears only the recovery banner for the resumable case and preserves the original request key so the next explicit plan action reuses the same order. A source-contract test was added. This is source-level work only; the test has not been executed and no Production resources were changed.
+
+
+## Definite provider rejection must be confirmed in the order ledger (2026-12-03)
+
+The customer Edge Function previously ignored the result of the service-only `fail_site_publishing_order` RPC after a definite Razorpay 4xx response. That could cause the browser to discard its client idempotency key even if the database remained in `requesting`. PR #9 now returns the terminal rejection response only when the RPC confirms `failed`; an RPC error or false result returns the reconciliation-pending response so the browser retains the original key. A source-contract test was added. This has not been runtime-tested; no Production resources were changed.
