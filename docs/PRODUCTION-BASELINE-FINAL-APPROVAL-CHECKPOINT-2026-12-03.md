@@ -89,3 +89,16 @@ A second review caught that the custom-type catalog filter excluded domains over
 - Installer correction commit: `ae312d10b7408730ea3042f8499de9100214d29b`
 - Integration test correction commit: `5ea6541237c41a0d9238686c1b202a3d90fcc884`
 - The revised tests are still pending an actual disposable Supabase workflow run. No Production SQL or configuration was applied.
+
+
+## Owner-directed no-backup execution path — 3 Dec 2026
+
+The owner explicitly instructed the team to continue without a backup. The installer now supports a narrowly scoped alternative acknowledgement path, without treating a generic continuation as approval of the SQL package:
+
+- Installer commit: `5fd7f95c1bb1af7307b9c07bfad204e213095425`.
+- The operator must supply BOTH `--accept-no-backup-risk` and `PRODUCTION_NO_BACKUP_RISK_ACCEPTED=YES`.
+- The installer prints a prominent warning that no provider restore point is recorded and recovery may be impossible after a failed or incorrect Production change.
+- Supplying a backup reference together with the no-backup flags is rejected.
+- The no-backup acknowledgement does not waive the fresh empty-catalog check, exact project-ref confirmation, SQL package approval, independent verification, or any separate approvals for Auth, Storage, Edge Functions, secrets, payments, frontend configuration, hosting, or merge/deployment.
+- This is a source change and has not yet passed the candidate-specific disposable workflow. Do not use this path against Production until the updated installer is syntax-checked and the full candidate-specific integration workflow passes.
+- The owner’s no-backup instruction is recorded as the recovery-risk choice; it is not yet the exact approval to install the 20-module package.
