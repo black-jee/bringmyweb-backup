@@ -77,6 +77,11 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     );
     await db.exec(migration);
 
+    const checkoutContractMigration = await Deno.readTextFile(
+      new URL("../../supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", import.meta.url),
+    );
+    await db.exec(checkoutContractMigration);
+
     await db.query("insert into auth.users(id) values ($1::uuid)", [userId]);
     await db.query(
       "insert into public.site_projects(id, owner_user_id, name, slug, status) values ($1::uuid, $2::uuid, 'Fixture', 'fixture', 'draft')",
@@ -219,6 +224,18 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       [first.order_id],
     );
     assert.equal(attached.rows[0].attached, true);
+
+    const cannotFailAttachedOrder = await db.query(
+      "select public.fail_site_publishing_order($1::uuid) as failed",
+      [first.order_id],
+    );
+    assert.equal(cannotFailAttachedOrder.rows[0].failed, false, "an attached payable provider order must never be failed by the pre-order rejection RPC");
+    const attachedStatus = await db.query(
+      "select status, provider_order_id from private.site_publishing_orders where id = $1::uuid",
+      [first.order_id],
+    );
+    assert.equal(attachedStatus.rows[0].status, "created");
+    assert.equal(attachedStatus.rows[0].provider_order_id, "order_fixture_1");
 
     const paid = await db.query(
       "select * from public.complete_site_publishing_order('order_fixture_1', 'pay_fixture_1', 70000, 'INR')",
