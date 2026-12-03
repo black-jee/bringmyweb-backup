@@ -12,7 +12,7 @@ Production Supabase project: `gttcbcmwibafbvkebhhh`
 - Production Site Studio baseline is present, but the payment-order/evidence structures and payment RPCs were absent in the read-only Production inspection.
 - Production Edge Functions currently include `production-owner-bootstrap` and `site-public-asset`; neither is a payment processor.
 - Public asset delivery's database switch remains false. Public entitlement enforcement must not be enabled before payment, entitlement, and public-read paths are verified.
-- The repository's Render build pipeline runs `test:billing-edge-runtime` and `test:billing-sql-runtime` in `prebuild`. The current Live build completed, so these configured checks passed for that build. This is not an end-to-end checkout test.
+- The repository's Render build pipeline declares `test:billing-edge-runtime` and `test:billing-sql-runtime` in `prebuild`. The Render deployment is Live, but the available deployment-log evidence did not independently establish that these specific checks completed for this exact deployment. Treat the test result as unverified until the current build log is inspected. This is not an end-to-end checkout test.
 
 ## Payment implementation inventory
 
@@ -65,3 +65,24 @@ These are not deployed to Production. Their imports, RPC signatures, JWT require
 - No pull request merged.
 
 This audit is a dependency map, not an approval to install. The final ordered SQL package and its exact contents still require review and explicit approval before any Production schema write.
+
+
+## Follow-up source and live-state verification (2026-12-03)
+
+### Production read-only recheck
+
+A fresh read-only query against project `gttcbcmwibafbvkebhhh` confirmed all of the following are still absent: `private.site_publishing_orders`, `private.site_publishing_payment_evidence`, `private.site_account_trial_claims`, `private.site_studio_schema_installation_state`, and the Site Studio order/evidence/fulfillment RPCs. A fresh Edge Function inventory returned only `production-owner-bootstrap` (ACTIVE, JWT required) and `site-public-asset` (ACTIVE, public gateway; database switch remains fail-closed). No payment function deployment was performed.
+
+### Edge Function contract findings
+
+- `create-site-publishing-order` and `verify-site-publishing-payment` require a valid customer JWT, a server-derived order amount/plan, Test Mode credentials, and all five billing-release environment gates. They reject browser-supplied price/duration values.
+- `razorpay-order-webhook` is configured with `verify_jwt = false` because it verifies HMAC over the exact raw request bytes itself. It accepts only `order.paid`, requires the order to be fully paid and the linked payment to be captured, and validates matching order/payment IDs, INR currency, and exact amount before writing evidence.
+- The webhook's exact secret variable name is `RAZORPAY_WEBHOOK_SECRET` (not `RAZORPAY_TEST_WEBHOOK_SECRET`). The existing Test Mode checklist also names `RAZORPAY_WEBHOOK_SECRET`; configure that exact name if/when the approved Test Mode webhook is set up.
+- `reconcile-site-publishing-order` is JWT-gated and additionally requires the service-role bearer value plus a separate high-entropy `DIMW_BILLING_RECONCILIATION_TOKEN`. It is a server-only recovery endpoint, not a customer/browser route.
+- Checkout verification independently retrieves the Razorpay payment and requires `status=captured`, `captured=true`, matching order ID, amount, and currency. Evidence is persisted before fulfillment, so a deletion/suspension block does not erase proof of capture.
+
+### Test coverage boundary
+
+The package scripts declare Deno type checks and PGlite SQL tests. However, the one-time-order PGlite test reads `supabase/validation/site_studio_one_time_orders_proposal.sql`, not the proposal-only migration `20261127050231_site_studio_one_time_publishing_orders.sql`. The payment-evidence PGlite test does execute `20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql`, but builds a focused stub schema rather than replaying the complete Production baseline plus every migration in order. These tests provide useful focused contract coverage; they do **not** establish that the exact complete Production SQL package replays cleanly from the current Production schema.
+
+Consequently, the exact ordered SQL package is still not approved for Production. A full disposable replay and legacy billing-row reconciliation remain release blockers.
