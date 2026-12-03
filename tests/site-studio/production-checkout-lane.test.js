@@ -140,3 +140,9 @@ test("Production checkout UI handles the exact server retry response code", () =
   assert.match(workspace, /code === "payment_order_not_retryable"/);
   assert.doesNotMatch(workspace, /code === "publishing_order_not_retryable"/);
 });
+
+test("A saved unpaid Production order remains recoverable after checkout closes or the page reloads", () => {
+  assert.match(workspace, /\["created", "verification", "fulfillment"\]\.includes\(productionPublicationPending\.phase\)/);
+  assert.match(workspace, /\["created", "verification", "fulfillment"\]\.includes\(pending\.phase\)/);
+  assert.match(workspace, /payment === "awaiting_payment"/);
+});
