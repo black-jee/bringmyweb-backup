@@ -135,6 +135,13 @@ test("The one-time-order PGlite test executes the canonical migration, not a div
   assert.match(staleValidation, /deprecated_one_time_orders_validation_copy_use_canonical_migration/);
 });
 
+test("Definite provider rejection retires the client intent only after the DB marks the order failed", () => {
+  assert.match(createOrderFunction, /const failDefiniteOrder = async \(\) => \{[\s\S]*return !error && data === true/);
+  assert.match(createOrderFunction, /const markedFailed = await failDefiniteOrder\(\)/);
+  assert.match(createOrderFunction, /if \(!markedFailed\)[\s\S]*payment_order_reconciliation_pending/);
+  assert.match(createOrderFunction, /return reply\(origin, 502, \{ error: "payment_order_creation_failed" \}\)/);
+});
+
 test("Production checkout UI handles the exact server retry response code", () => {
   assert.match(createOrderFunction, /payment_order_not_retryable/);
   assert.match(workspace, /code === "payment_order_not_retryable"/);
