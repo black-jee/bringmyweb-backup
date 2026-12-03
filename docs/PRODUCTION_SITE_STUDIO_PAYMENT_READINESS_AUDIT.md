@@ -289,3 +289,6 @@ A second source-contract mismatch was discovered and addressed with proposal mig
 
 
 The owner-scoped recovery RPC and Edge Function also support recovery by the authenticated customer's `project_id + client_request_id`, not only by a returned order UUID. This covers the ambiguous provider-create case where Razorpay may have accepted an order but the initial Edge Function response was lost before the browser received the local order UUID. The same request ID is persisted locally and the recovery endpoint resolves the order only under `owner_user_id = auth.uid()`. The recovery migration is ordered after the checkout-contract migration because it uses `provider_request_started_at`.
+
+
+The new proposal files are ordered as `20261203130000_site_publishing_order_checkout_contract.sql` followed by `20261203140000_site_publishing_customer_order_recovery.sql`; the latter depends on the former's `provider_request_started_at` column. Static source review confirms the customer recovery endpoint accepts either an order UUID or the owner's project/idempotency key, while the SQL function filters both paths by `auth.uid()`. This is a source-level contract check only, not a PostgreSQL migration replay.
