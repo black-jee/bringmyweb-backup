@@ -538,6 +538,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [templateSearch, setTemplateSearch] = useState("");
   const [templateCategory, setTemplateCategory] = useState("all");
   const [templateTier, setTemplateTier] = useState("all");
+  const [templateReleaseState, setTemplateReleaseState] = useState({ status: "checking", releases: {} });
   const [previewViewport, setPreviewViewport] = useState("desktop");
   const [previewThemePreset, setPreviewThemePreset] = useState(() => {
     const params = new URLSearchParams(window.location.search);
@@ -725,6 +726,33 @@ function SiteStudioWorkspace({ user, onSignOut }) {
 
   useEffect(() => { void loadSites(); }, [loadSites]);
 
+  // A package bundled in the frontend is not necessarily installed in the
+  // database. Confirm the exact immutable release before enabling creation.
+  useEffect(() => {
+    let active = true;
+    setTemplateReleaseState({ status: "checking", releases: {} });
+    supabase.from("site_package_releases")
+      .select("package_id,package_version,schema_version")
+      .in("package_id", activeTemplatePackages.map((item) => item.manifest.packageId))
+      .eq("is_active", true)
+      .then(({ data, error: requestError }) => {
+        if (!active) return;
+        if (requestError) {
+          setTemplateReleaseState({ status: "unavailable", releases: {} });
+          return;
+        }
+        const releases = Object.fromEntries((data || []).map((release) => [
+          [release.package_id, release.package_version, release.schema_version].join(":"),
+          true
+        ]));
+        setTemplateReleaseState({ status: "ready", releases });
+      })
+      .catch(() => {
+        if (active) setTemplateReleaseState({ status: "unavailable", releases: {} });
+      });
+    return () => { active = false; };
+  }, [user.id]);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedPage = params.get("page");
@@ -874,6 +902,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       const templatePackage = getSiteStudioTemplate(packageId);
       if (!templatePackage || templatePackage.metadata.status !== "active") throw new Error("This template is not currently available.");
       const { manifest, defaultDocument, metadata } = templatePackage;
+      const releaseKey = [manifest.packageId, manifest.packageVersion, manifest.documentSchemaVersion].join(":");
+      if (templateReleaseState.status !== "ready" || !templateReleaseState.releases[releaseKey]) {
+        throw new Error("This template's matching database release is not installed yet. You can preview it, but website creation will unlock after the release is approved and installed.");
+      }
       const { data, error: createError } = await supabase.rpc("create_site_draft", {
         p_name: "My " + metadata.name,
         p_package_id: manifest.packageId,
@@ -1405,11 +1437,15 @@ function SiteStudioWorkspace({ user, onSignOut }) {
                 const packageId = templatePackage.manifest.packageId;
                 const paletteOptions = getTemplatePreviewPalettes(packageId);
                 const selectedPaletteId = templatePaletteSelections[packageId] || paletteOptions[0]?.id || "";
+                const releaseKey = [templatePackage.manifest.packageId, templatePackage.manifest.packageVersion, templatePackage.manifest.documentSchemaVersion].join(":");
+                const releaseStatus = templateReleaseState.status === "checking" ? "checking"
+                  : templateReleaseState.status !== "ready" ? "unavailable"
+                    : templateReleaseState.releases[releaseKey] ? "available" : "unavailable";
                 return <StudioTemplateCard key={packageId} templatePackage={templatePackage} Preview={TemplateGalleryLivePreview}
                   selectedPaletteId={selectedPaletteId}
                   onPaletteChange={(paletteId) => setTemplatePaletteSelections((current) => ({ ...current, [packageId]: paletteId }))}
                   onPreview={(id, paletteId) => { setSelectedTemplateId(id); setPreviewThemePreset(paletteId || ""); setScreen("template-preview"); }}
-                  onUse={createSite} busy={busy}/>;
+                  onUse={createSite} busy={busy} releaseStatus={releaseStatus}/>;
               })}
             </div> : <div className="studio-empty studio-reference-empty studio-template-gallery-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching templates</h2><p>Try another search or choose a different category.</p><button className="studio-secondary" type="button" onClick={() => {setTemplateSearch("");setTemplateCategory("all");setTemplateTier("all");}}>Clear filters</button></div>}
             <footer className="studio-template-gallery-footer"><span>COMPANY—001 / SITE STUDIO</span><span>{visibleTemplates.length} templates shown</span></footer>
@@ -1424,7 +1460,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           ? applyTemplatePreviewPalette(selectedTemplateId, sourceDocument, previewThemePreset)
           : null;
         void createSite(selectedTemplateId, selectedDocument);
-      }} disabled={busy}>{busy ? "Creating draft…" : "Use this template"} <ArrowRight size={16}/></button></header>
+      }} disabled={busy || templateReleaseState.status !== "ready" || !templateReleaseState.releases[[getSiteStudioTemplate(selectedTemplateId)?.manifest.packageId, getSiteStudioTemplate(selectedTemplateId)?.manifest.packageVersion, getSiteStudioTemplate(selectedTemplateId)?.manifest.documentSchemaVersion].join(":")}>{busy ? "Creating draft…" : templateReleaseState.status === "checking" ? "Checking setup…" : templateReleaseState.status !== "ready" ? "Setup unavailable" : templateReleaseState.releases[[getSiteStudioTemplate(selectedTemplateId)?.manifest.packageId, getSiteStudioTemplate(selectedTemplateId)?.manifest.packageVersion, getSiteStudioTemplate(selectedTemplateId)?.manifest.documentSchemaVersion].join(":") ? "Use this template" : "Not ready yet"} <ArrowRight size={16}/></button></header>
     {error && <div className="studio-alert" role="alert">{error}</div>}
     <div className="studio-template-preview-toolbar" role="group" aria-label="Preview device size"><span>Preview size</span><button type="button" className={previewViewport === "desktop" ? "is-active" : ""} aria-pressed={previewViewport === "desktop"} onClick={() => setPreviewViewport("desktop")}>Desktop</button><button type="button" className={previewViewport === "tablet" ? "is-active" : ""} aria-pressed={previewViewport === "tablet"} onClick={() => setPreviewViewport("tablet")}>Tablet</button><button type="button" className={previewViewport === "mobile" ? "is-active" : ""} aria-pressed={previewViewport === "mobile"} onClick={() => setPreviewViewport("mobile")}>Mobile</button></div>
     {getTemplatePreviewPalettes(selectedTemplateId).length > 0 && <div className="studio-template-preview-palette" role="group" aria-label="Try colour palettes">
