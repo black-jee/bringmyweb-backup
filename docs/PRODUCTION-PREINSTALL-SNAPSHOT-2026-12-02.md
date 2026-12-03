@@ -59,3 +59,21 @@ No service-role key was added to Vercel client-side variables. Public publishabl
 4. Obtain a provider-supported Production restore point.
 5. Present the exact final SQL package and operational plan for explicit approval.
 6. Only then install and independently verify Production.
+
+
+## Recheck — 3 Dec 2026 (read-only)
+
+The dedicated Production project was re-read directly using the connected Supabase project integration:
+
+- Project `bringmyweb-production`, ref `gttcbcmwibafbvkebhhh`, Mumbai (`ap-south-1`), status `ACTIVE_HEALTHY`, PostgreSQL `17.12`.
+- Read-only SQL returned 0 application relations, 0 application routines, 0 application triggers, 0 application RLS policies, 0 Storage buckets, 0 Storage objects and 0 Auth users. The Supabase migration ledger relation is absent.
+- Supabase migration listing returned an empty list; Edge Function listing returned an empty list; security/performance/health checks completed with 0 issues.
+- No writes were performed. The project remains empty and uninstalled.
+
+Validation evidence was also refreshed:
+
+- [Manual Validation run #67](https://github.com/black-jee/bringmyweb-backup/actions/runs/47031178725), commit `b8fed09c4dc13ecc5f944c14cb4f55982f99ed13`, completed successfully with all 17 steps passing.
+- [Production baseline identity contracts #117](https://github.com/black-jee/bringmyweb-backup/actions/runs/46707755064), commit `347dc1e054aaf91d0e745f2252223c68f0bafff2`, completed successfully; all 20 modules replayed on PostgreSQL 17 and the isolated identity contract passed.
+- Important distinction: the current Manual Validation run's real local Supabase Auth/Storage integration exercises the legacy migration stack. The 20-module candidate has PostgreSQL 17 stub replay and isolated identity-contract evidence, but still needs its own real local Supabase Auth/Storage integration pass.
+
+The remaining installation gates are: candidate-specific local Supabase/Auth/Storage integration, a Production-only versioned installer with tested partial-install recovery, and a provider-supported restore point. No backup action is available through the connected Supabase operations, so this remains a hard pre-install gate. Exact SQL approval is still required. No Production change was made.
