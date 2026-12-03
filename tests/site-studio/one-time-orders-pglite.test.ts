@@ -174,6 +174,29 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     );
     assert.equal(secondClaim.rows[0].claimed, false);
 
+    // A definite provider rejection happens after the request is claimed.
+    // It must close the requesting row so a later customer retry can create a
+    // fresh local intent rather than getting stuck in provider_unknown forever.
+    const rejected = await createOrder("publish_1_month", requestB, trialProjectId);
+    const rejectedClaim = await db.query(
+      "select public.claim_site_publishing_provider_request($1::uuid) as claimed",
+      [rejected.order_id],
+    );
+    assert.equal(rejectedClaim.rows[0].claimed, true);
+    const failed = await db.query(
+      "select public.fail_site_publishing_order($1::uuid) as failed",
+      [rejected.order_id],
+    );
+    assert.equal(failed.rows[0].failed, true, "a claimed request rejected definitively by Razorpay must become failed");
+    const rejectedStatus = await db.query(
+      "select status from private.site_publishing_orders where id = $1::uuid",
+      [rejected.order_id],
+    );
+    assert.equal(rejectedStatus.rows[0].status, "failed");
+    const cleanRetry = await createOrder("publish_1_month", requestC, trialProjectId);
+    assert.notEqual(cleanRetry.order_id, rejected.order_id);
+    assert.equal(cleanRetry.order_status, "pending");
+
     const attached = await db.query(
       "select public.attach_site_publishing_provider_order($1::uuid, 'order_fixture_1') as attached",
       [first.order_id],
