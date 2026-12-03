@@ -347,3 +347,54 @@ transaction. Keep the proposal's fail-closed guard and verify the deployed
 PostgREST request context with an isolated diagnostic RPC/API integration test
 before installation. No Production schema, role setting, or API configuration
 was changed.
+
+### Latest Production security-advisor and SECURITY DEFINER review — 2026-12-04
+
+A fresh Supabase Security Issues snapshot completed successfully against
+Production project `gttcbcmwibafbvkebhhh`. It reports:
+
+- 2 anonymous-executable SECURITY DEFINER functions:
+  `public.get_public_site_availability(text)` and
+  `public.get_published_site(text)`.
+- 11 authenticated-executable SECURITY DEFINER functions, including the
+  customer project/draft operations, notification reads, admin entitlement
+  monitor/reminder, publish, and unpublish RPCs.
+- Leaked-password protection remains disabled in Supabase Auth.
+
+Read-only catalog inspection of the relevant definitions and ACLs confirms:
+
+- All inspected SECURITY DEFINER functions set an empty search path.
+- Customer write functions `create_site_draft`, `save_site_draft`,
+  `rename_site_project`, `unpublish_site`, and
+  `publish_site_version` require `auth.uid()` and an active account; the
+  project/draft writes are owner-scoped.
+- The admin monitor and manual reminder functions explicitly require
+  `private.is_platform_owner_aal2()`.
+- Customer notification reads filter by `auth.uid()`; mark-read updates are
+  owner-scoped.
+- `get_published_site` returns only a published project/version whose
+  canonical `public.site_project_has_public_entitlement(project.id)`
+  predicate succeeds.
+- `get_public_site_availability` returns `unavailable` while the public
+  enforcement switch is off; when enabled, it reports expiry information
+  rather than exposing site content.
+- The live `publish_site_version(uuid,bigint)` remains the critical exception:
+  it is executable by authenticated users and performs account/ownership/
+  revision/package checks, but it does not check a paid entitlement before
+  inserting the immutable version and setting the publication live. This is
+  why customer publishing must remain blocked until the strict gate package
+  is replayed and verified.
+
+The advisor's anonymous/authenticated SECURITY DEFINER findings are not, by
+themselves, proof of a vulnerability: each function needs its own intended
+public API contract and authorization review. Do not mass-revoke grants or
+switch functions to SECURITY INVOKER merely to silence the advisor. In
+particular, retain the two public read RPCs only under their existing
+entitlement/publication guards, and keep all release switches off.
+
+The advisor snapshot is complete for Security checks. It does not validate
+PostgREST exposed-schema configuration, Auth provider configuration, Edge
+Function secret values, or the actual request transaction isolation. Those
+remain separate verification tasks. Leaked-password protection should be
+enabled before public email/password signup, but requires a separate Auth
+configuration change and was not changed during this audit.
