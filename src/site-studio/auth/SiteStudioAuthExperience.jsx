@@ -102,10 +102,8 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
       if (verifyError) throw verifyError;
       const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
       if (assuranceError || assurance?.currentLevel !== "aal2") throw new Error("Authenticator verification did not establish AAL2. Please try again.");
-      if (ownerMfa.role === "member") {
-        const { error: bootstrapError } = await supabase.functions.invoke("production-owner-bootstrap", { body: {} });
-        if (bootstrapError) throw bootstrapError;
-      }
+      // SiteStudioApp handles the single atomic bootstrap attempt after the
+      // refreshed AAL2 session is observed by the central access resolver.
       window.location.assign(returnTo);
     } catch (reason) {
       setError(reason?.message || "Authenticator verification failed. Please try again.");
