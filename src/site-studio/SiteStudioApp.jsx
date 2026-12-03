@@ -9,7 +9,7 @@ const LazyPublicTemplateGallery = lazy(() => import("./SiteStudioPublicTemplateG
 const LazyPublicHome = lazy(() => import("./SiteStudioPublicHome.jsx"));
 import { getSiteStudioDeploymentAccess } from "./deployment-environment.js";
 import { restoreAuthSession } from "./auth/session-restore.js";
-import { canPlatformOwnerEnterSiteStudio } from "./auth/site-studio-access.js";
+import { canAuthenticatedCustomerEnterSiteStudio } from "./auth/site-studio-access.js";
 import { getPublicSiteSlug } from "./public-site-route.js";
 import SiteStudioAuthExperience from "./auth/SiteStudioAuthExperience.jsx";
 import "./site-studio-design-system.css";
@@ -133,7 +133,7 @@ export default function SiteStudioApp() {
         setAuthStatus("blocked");
         return;
       }
-      if (!canPlatformOwnerEnterSiteStudio(nextUser, profile)) {
+      if (!canAuthenticatedCustomerEnterSiteStudio(nextUser, profile)) {
         setUser(nextUser);
         setAccessMessage("This account does not currently have permission to enter Site Studio. Contact the workspace administrator if you believe this is a mistake.");
         setAuthStatus("blocked");
