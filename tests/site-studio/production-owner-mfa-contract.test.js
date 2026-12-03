@@ -12,6 +12,9 @@ test("Production primary owner sessions require AAL2 after every auth source", (
   assert.match(app, /bhavishyanamdeo23@gmail\.com/);
   assert.match(app, /supabase\.auth\.mfa\.getAuthenticatorAssuranceLevel/);
   assert.match(app, /authStatus === "owner-mfa"/);
+  assert.match(app, /canResolveAuth = canOpenSiteStudio/);
+  assert.match(app, /if \(!canResolveAuth \|\| isPublicRoute\)/);
+  assert.match(app, /Owner identity verification is complete/);
   assert.match(auth, /supabase\.auth\.mfa\.enroll/);
   assert.match(auth, /supabase\.auth\.mfa\.challenge/);
   assert.match(auth, /supabase\.auth\.mfa\.verify/);
@@ -33,6 +36,7 @@ test("server and SQL independently fail closed for owner bootstrap", () => {
   assert.match(edge, /claims\.aal !== "aal2"/);
   assert.match(edge, /claims\.sub !== user\.id/);
   assert.match(edge, /user\.email_confirmed_at/);
+  assert.match(edge, /Date\.parse\(user\.banned_until\) > Date\.now\(\)/);
   assert.match(edge, /admin\.rpc\("claim_initial_platform_owner"/);
   assert.match(migration, /pg_advisory_xact_lock/);
   assert.match(migration, /initial_owner_already_claimed/);
