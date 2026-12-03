@@ -25,7 +25,10 @@ test("first-owner claim occurs only after AAL2 is verified and only once", () =>
   const resolver = app.indexOf("const resolveAccess");
   const aal2Gate = app.indexOf('assurance?.currentLevel !== "aal2"', resolver);
   const claim = app.indexOf('supabase.functions.invoke("production-owner-bootstrap"', resolver);
+  const profileRead = app.indexOf('.from("profiles")', resolver);
   assert.ok(resolver >= 0 && aal2Gate > resolver && claim > aal2Gate);
+  assert.ok(profileRead > aal2Gate, "Production profile reads must wait until owner AAL2 is verified");
+  assert.doesNotMatch(auth.slice(auth.indexOf("const beginOwnerMfa"), auth.indexOf("const verifyOwnerMfa")), /from\("profiles"\)/);
   const verify = auth.indexOf("const verifyOwnerMfa");
   const clientAal2 = auth.indexOf('assurance?.currentLevel !== "aal2"', verify);
   assert.ok(verify >= 0 && clientAal2 > verify);
