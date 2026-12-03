@@ -49,17 +49,21 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  // getClaims verifies the JWT signature against the project's JWKS before
-  // any claim is trusted. A user-supplied request body cannot supply identity/AAL.
-  const { data: claimData, error: claimError } = await admin.auth.getClaims(match[1]);
-  const claims = claimData?.claims;
-  if (claimError || !claims?.sub || claims.aal !== "aal2") {
-    return json(origin, 403, { error: "Complete authenticator verification before owner setup." });
-  }
-
+  // getUser(jwt) verifies the bearer token with Supabase Auth before any
+  // claim is trusted. Decode the AAL claim only after that verification.
   const { data: userData, error: userError } = await admin.auth.getUser(match[1]);
   const user = userData?.user;
-  if (userError || !user || user.id !== claims.sub
+  let claims: Record<string, unknown> | null = null;
+  try {
+    const payload = match[1].split(".")[1];
+    if (payload) {
+      const base64 = payload.replace(/-/g, "+").replace(/_/g, "/");
+      claims = JSON.parse(atob(base64.padEnd(Math.ceil(base64.length / 4) * 4, "="))) as Record<string, unknown>;
+    }
+  } catch {
+    claims = null;
+  }
+  if (userError || !user || !claims || claims.sub !== user.id || claims.aal !== "aal2"
       || user.email?.trim().toLowerCase() !== OWNER_EMAIL
       || !user.email_confirmed_at
       || user.banned_until) {
