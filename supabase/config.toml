@@ -28,13 +28,9 @@ enable_signup = true
 enabled = true
 file_size_limit = "3MiB"
 
-# Keep the disposable local mail catcher away from ports pre-bound by hosted CI runners.
-# Supabase CLI v3 requires the local_smtp section name.
+# Supabase CLI v3 uses local_smtp; CI excludes Mailpit to avoid runner port collisions.
 [local_smtp]
 enabled = true
-port = 55324
-smtp_port = 55325
-pop3_port = 55326
 
 [edge_runtime]
 enabled = false
