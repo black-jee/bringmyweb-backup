@@ -22,6 +22,8 @@ test("public submission triggers take owner then project mutex before entitlemen
     assert.ok(ownerLookup >= 0 && ownerLock > ownerLookup);
     assert.ok(projectLock > ownerLock && postLockGate > projectLock);
     assert.match(body, /clock_timestamp\(\)/);
+    assert.match(body, /current_setting\('transaction_isolation'\) <> 'read committed'/i);
+    assert.match(body, /site_submission_requires_read_committed/);
     assert.match(body, /publication\.owner_user_id = project\.owner_user_id/);
     assert.match(body, /project\.owner_user_id = v_owner_user_id/);
     assert.match(body, /project\.owner_user_id = new\.owner_user_id/);
