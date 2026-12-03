@@ -890,7 +890,13 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       setScreen("editor-mode");
       setNotice("Your private " + metadata.name + " website draft is ready.");
       await loadSites();
-    } catch (reason) { setError(reason.message || "Could not create your website."); if (throwOnError) throw reason; }
+    } catch (reason) {
+      const unavailableRelease = reason?.message === "site_package_unavailable";
+      setError(unavailableRelease
+        ? "This template is shown in the gallery but its database release is not active yet. Your account and existing websites are safe. Please choose another available template or try again later."
+        : reason.message || "Could not create your website.");
+      if (throwOnError) throw reason;
+    }
     finally { setBusy(false); }
   };
 
