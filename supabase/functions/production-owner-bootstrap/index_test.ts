@@ -9,12 +9,14 @@ Deno.test("Production bootstrap verifies signed AAL2 claims before owner claim",
   assertStringIncludes(edge, 'claims.sub !== user.id');
   assertStringIncludes(edge, 'user.email_confirmed_at');
   assertStringIncludes(edge, 'admin.rpc("claim_initial_platform_owner"');
+  assertEquals(edge.includes("user?.banned_until"), false);
   assertEquals(edge.includes("req.json()"), false);
 });
 
-Deno.test("Production owner claim is one-time, atomic and service-role-only", () => {
+Deno.test("Production owner claim is one-time, atomic, ban-aware and service-role-only", () => {
   assertStringIncludes(migration, "pg_advisory_xact_lock");
   assertStringIncludes(migration, "initial_owner_already_claimed");
+  assertStringIncludes(migration, "account.banned_until");
   assertStringIncludes(migration, "platform_role = 'member'");
   assertStringIncludes(migration, "platform_role = 'owner'");
   assertStringIncludes(migration, "to service_role");
@@ -25,5 +27,5 @@ Deno.test("Production owner claim is one-time, atomic and service-role-only", ()
 Deno.test("Edge endpoint allows only the verified Production domain", () => {
   assertStringIncludes(edge, 'https://bringmyweb-backup.vercel.app');
   assertEquals(edge.includes("onrender.com"), false);
-  assertEquals((edge.match(/Deno\.serve\(/g) ?? []).length, 1);
+  assertEquals((edge.match(/Deno\\.serve\\(/g) ?? []).length, 1);
 });
