@@ -151,7 +151,7 @@ test("Production entitlement expiry worker shares the owner lock before billing 
   const expiry = routine(expiryMigration, "create or replace function public.expire_site_publication_entitlements(");
   const ownerLock = expiry.indexOf("pg_advisory_xact_lock(");
   const projectLock = expiry.indexOf("'site-test-payment:'");
-  const billingRowLock = expiry.indexOf("from public.site_billing_accounts billing");
+  const billingRowLock = expiry.indexOf("select billing.* into v_billing");
   const billingWrite = expiry.indexOf("update public.site_billing_accounts billing");
   assert.ok(ownerLock >= 0 && projectLock > ownerLock, "expiry must acquire owner then project lock");
   assert.ok(billingRowLock > projectLock && billingWrite > billingRowLock, "expiry must lock and recheck billing before mutation");
