@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
-const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration, expiryMigration, accountWriteGuardMigration, accountDeletionMigration] = await Promise.all([
+const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration, expiryMigration, accountWriteGuardMigration, accountDeletionMigration, orderHistoryRetentionMigration] = await Promise.all([
   readFile(new URL("supabase/proposals/20261203150000_strict_paid_site_publication_gate.sql", root), "utf8"),
   readFile(new URL("docs/production/STRICT_PAID_PUBLICATION_GATE_VALIDATION.md", root), "utf8"),
   readFile(new URL("supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", root), "utf8"),
