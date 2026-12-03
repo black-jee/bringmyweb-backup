@@ -253,3 +253,17 @@ This explains why the customer UI can show "Test Mode setup not enabled yet" eve
 7. Add tests proving Production invokes only Production endpoints, Preview invokes only Test Mode endpoints, and no browser action can reach the internal reconciliation endpoint.
 
 No frontend code was changed in this audit. This is now the primary integration blocker after the Production SQL contract and approvals.
+
+
+## Follow-up implementation status (2026-12-03)
+
+The customer checkout integration identified above has now been implemented in draft PR #9: https://github.com/black-jee/bringmyweb-backup/pull/9
+
+- Production deployments read `VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT` in both the auth gate and customer workspace, fixing Render's prior fallback to `development`.
+- Production checkout calls `create-site-publishing-order` and `verify-site-publishing-payment`; Preview remains on its separate Test Mode endpoints.
+- Production checkout UI requires the client release flag plus private asset delivery and public entitlement enforcement. The Edge Functions independently require all five server-side approvals.
+- The browser never calls `reconcile-site-publishing-order`; that endpoint remains service-role/token protected.
+- Captured-but-unfulfilled and fulfilled-but-not-yet-published states are kept distinct. The UI blocks another checkout while the payment is pending, preserves a session recovery marker, and offers a publish retry after the paid entitlement is active.
+- The Production page no longer exposes the Preview Test Mode transaction-history route.
+
+PR #9 is draft and unmerged. Its source-contract tests have been added and static source checks passed in this review session, but the Node test suite, browser E2E, actual Razorpay Test Mode checkout, Edge Function deployment, and Production SQL application have not been run. Production remains closed until the schema/Edge Function package and all actual business/legal release approvals are independently complete.
