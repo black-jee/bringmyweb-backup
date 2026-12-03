@@ -396,3 +396,10 @@ Updated candidate migration order:
 5. `20261203140000_site_publishing_customer_order_recovery.sql`
 
 The broad `20261130050000_preserve_site_payment_history_on_account_deletion.sql` remains excluded because it also alters absent trial, agreement, Test Mode fixture and finance objects. The new narrow migration is a proposal and still requires exact Production-snapshot replay and an account-deletion test with unpaid, paid, and evidence-pending orders.
+
+
+## Render customer entry environment fix (2026-12-03)
+
+The currently deployed customer branch reads only `__VERCEL_ENV__` in both `SiteStudioApp.jsx` and `SiteStudioWorkspace.jsx`. Render does not provide Vercel's environment marker, even though the Render service already has `VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT=production`. Consequently the current deployed bundle can classify the Render Production deployment as `development`; because it is connected to the separate Production Supabase project rather than Testing001, the fail-closed deployment pairing rejects the workspace route.
+
+PR #9 changes both modules to prefer the explicit Vite environment setting and fall back to `__VERCEL_ENV__` only when absent, and adds a source-contract test. The public root route remains signup-first. This is a source-level fix only: Render auto-deploy remains off and no deployment was triggered. The fix must be included in an approved deployment before the Render `/studio` route can correctly identify itself as Production.
