@@ -76,3 +76,6 @@ verify_jwt = false
 
 [functions.site-form-retention-cleanup]
 verify_jwt = false
+
+[functions.production-owner-bootstrap]
+verify_jwt = true
