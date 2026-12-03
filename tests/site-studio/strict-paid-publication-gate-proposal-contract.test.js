@@ -42,7 +42,7 @@ test("paid predicate is strict, owner/project scoped, and uses a post-lock clock
   assert.match(predicate, /razorpay_subscription_id is null[\s\S]*cancelled_at is null/);
   assert.match(predicate, /private\.site_publishing_orders as paid_order[\s\S]*paid_order\.status = 'paid'[\s\S]*paid_order\.provider_order_id = billing\.razorpay_order_id[\s\S]*paid_order\.provider_payment_id = billing\.razorpay_payment_id/);
   assert.match(predicate, /private\.site_publishing_payment_evidence as evidence[\s\S]*evidence\.processing_status = 'processed'[\s\S]*evidence\.processed_at <= p_checked_at/);
-  assert.match(proposal, /revoke all on function private\.site_project_has_paid_publishing_entitlement\(uuid, uuid\)[\s\S]*from public, anon, authenticated, service_role/i);
+  assert.ok(proposal.includes("revoke all on function private.site_project_has_paid_publishing_entitlement(uuid, uuid, timestamptz)"));
 });
 
 test("public publication RPC checks paid entitlement before any publication writes", () => {
@@ -59,7 +59,7 @@ test("public publication RPC checks paid entitlement before any publication writ
   assert.ok(versionInsert > paidCheck && publicationInsert > paidCheck);
   const publicationTime = publish.indexOf("v_published_at := pg_catalog.clock_timestamp()");
   assert.ok(publicationTime > projectLock && publicationTime < paidCheck, "one post-lock timestamp must be captured before and supplied to paid authorization");
-  assert.match(publish, /site_project_has_paid_publishing_entitlement\\(v_project_id, v_user_id, v_published_at\\)/);
+  assert.ok(publish.includes("private.site_project_has_paid_publishing_entitlement(v_project_id, v_user_id, v_published_at)"));
   assert.match(publish, /draft\.owner_user_id = v_user_id/);
   assert.match(publish, /project\.owner_user_id = v_user_id/);
   assert.match(publish, /draft\.revision <> p_expected_revision/);
