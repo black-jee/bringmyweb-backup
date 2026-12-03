@@ -470,3 +470,8 @@ A customer-flow review found that the recovery endpoint previously returned the 
 ## Definite provider rejection must be confirmed in the order ledger (2026-12-03)
 
 The customer Edge Function previously ignored the result of the service-only `fail_site_publishing_order` RPC after a definite Razorpay 4xx response. That could cause the browser to discard its client idempotency key even if the database remained in `requesting`. PR #9 now returns the terminal rejection response only when the RPC confirms `failed`; an RPC error or false result returns the reconciliation-pending response so the browser retains the original key. A source-contract test was added. This has not been runtime-tested; no Production resources were changed.
+
+
+## Failure RPC is restricted to in-flight provider requests (2026-12-03)
+
+The definite-rejection helper now transitions only `requesting → failed`. A `pending` row has not been sent to Razorpay, and a `created` row already has a provider order that remains payable; neither is a valid target for this pre-order rejection helper. The canonical PGlite test now executes the checkout-contract migration and asserts an attached `created` order is not failed. This test is authored but not executed; no Production changes were made.
