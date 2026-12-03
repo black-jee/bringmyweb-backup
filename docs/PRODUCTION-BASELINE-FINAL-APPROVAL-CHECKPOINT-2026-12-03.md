@@ -111,3 +111,20 @@ The owner explicitly instructed the team to continue without a backup. The insta
 - The updated test source was re-fetched from the candidate branch and both independent cases were confirmed present.
 - No syntax check, disposable integration run, or GitHub Actions run is claimed for this latest test commit. The workflow remains manual-only (`workflow_dispatch`); no run is associated with this commit.
 - No Production or Testing001 writes, merge, deployment, or feature activation occurred.
+
+
+## Revised disposable integration result — 3 Dec 2026
+
+This section supersedes the earlier statements above that the latest installer preflight hardening and independent enum/domain sentinels were still awaiting execution.
+
+- GitHub Actions run [#4](https://github.com/black-jee/bringmyweb-backup/actions/runs/47041908167) completed with conclusion `success` on candidate commit `fce34b39332442bc657671787d6c39a387561033`.
+- The single job, “Real local Auth, Storage and deletion recovery,” and all its steps completed successfully.
+- The live job log confirms independent clean-catalog rejection tests for an unexpected custom enum, an unexpected domain over `text[]`, and an unexpected `private` schema without the installer ledger. Each rejection occurred before ledger creation.
+- The test then injected an interruption after module 8, verified the eight committed module/ledger pairs, restarted the installer, checksum-verified/skipped modules 1–8, applied modules 9–20, and emitted the 20-module checksum-ledger PASS marker.
+- The same run passed local Supabase Auth profile provisioning with hostile user-editable role metadata, private Storage configuration, owner upload/read, cross-owner and anonymous denial, trusted service-role read, and persisted account-deletion Storage cleanup/recovery.
+- This is disposable local Supabase evidence only. It is not a Production install, provider backup, Production catalog verification, payment test, or approval to execute Production SQL.
+- The exact SQL package remains the 20 modules at frozen SQL tree commit `65f4b7e44304dbe1e89db58e1da48b5625f5d203`; no SQL module changes were made by the installer/test hardening.
+- The owner-directed no-backup path remains documented; no restorable provider backup is claimed.
+- PR #2 remains OPEN, DRAFT, UNMERGED. No Production or Testing001 writes, deployment, feature activation, or merge occurred.
+
+**Production gate:** obtain a fresh read-only Production snapshot immediately before any install, then obtain the exact package approval quoted in this checkpoint. The no-backup instruction and generic “continue” are not that approval. Keep all Production writes blocked until then.
