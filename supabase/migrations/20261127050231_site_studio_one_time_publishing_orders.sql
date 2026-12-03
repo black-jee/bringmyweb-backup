@@ -14,11 +14,15 @@ alter table public.site_billing_accounts
   add constraint site_billing_accounts_amount_minor_check
   check (amount_minor in (30000, 70000, 120000));
 
+-- Production baseline names this constraint with the billing_plan_id column
+-- name. Drop both historical spellings so replay does not leave two checks.
 alter table public.site_billing_accounts
   drop constraint if exists site_billing_accounts_plan_id_check;
+alter table public.site_billing_accounts
+  drop constraint if exists site_billing_accounts_billing_plan_id_check;
 
 alter table public.site_billing_accounts
-  add constraint site_billing_accounts_plan_id_check
+  add constraint site_billing_accounts_billing_plan_id_check
   check (billing_plan_id is null or billing_plan_id in (
     'publish_1_month', 'publish_3_months', 'publish_6_months'
   ));
@@ -688,155 +692,13 @@ comment on function public.get_site_publishing_order_reconciliation_context(uuid
   'Service-role-only minimal context for server-side Razorpay receipt reconciliation; never exposes owner or customer data.';
 
 
--- One-time order.paid events share the existing durable webhook ledger.
--- Keep raw bodies out of the ledger; store only event identity, payment
--- reference, timestamp and SHA-256 digest of the verified original bytes.
-alter table private.razorpay_webhook_events
-  drop constraint if exists razorpay_webhook_event_type_check;
-alter table private.razorpay_webhook_events
-  add constraint razorpay_webhook_event_type_check
-  check (event_type in (
-    'subscription.authenticated',
-    'subscription.activated',
-    'subscription.charged',
-    'subscription.pending',
-    'subscription.halted',
-    'subscription.cancelled',
-    'subscription.paused',
-    'subscription.resumed',
-    'subscription.updated',
-    'subscription.completed',
-    'payment.failed',
-    'payment.captured',
-    'order.paid'
-  ));
-
-create or replace function public.complete_site_publishing_order_from_webhook(
-  p_event_id text,
-  p_provider_order_id text,
-  p_provider_payment_id text,
-  p_amount_minor integer,
-  p_currency text,
-  p_event_created_at timestamptz,
-  p_payload_sha256 text
-)
-returns table (
-  applied boolean,
-  duplicate_event boolean,
-  project_id uuid,
-  billing_period_end timestamptz
-)
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-  v_event private.razorpay_webhook_events%rowtype;
-  v_inserted integer := 0;
-  v_final record;
-begin
-  if p_event_id is null
-     or char_length(btrim(p_event_id)) not between 1 and 128
-     or p_event_id !~ '^[[:print:]]+$'
-     or p_provider_order_id is null
-     or p_provider_order_id !~ '^order_[A-Za-z0-9_-]{1,120}$'
-     or p_provider_payment_id is null
-     or p_provider_payment_id !~ '^pay_[A-Za-z0-9_-]{1,120}$'
-     or p_amount_minor is null or p_amount_minor <= 0
-     or p_currency is distinct from 'INR'
-     or p_event_created_at is null
-     or p_payload_sha256 is null
-     or p_payload_sha256 !~ '^[0-9a-f]{64}$' then
-    raise exception 'invalid_publishing_webhook_event' using errcode = '22023';
-  end if;
-
-  insert into private.razorpay_webhook_events (
-    provider_event_id,
-    event_type,
-    razorpay_subscription_id,
-    razorpay_payment_id,
-    event_created_at,
-    payload_sha256,
-    processing_status
-  )
-  values (
-    btrim(p_event_id),
-    'order.paid',
-    null,
-    btrim(p_provider_payment_id),
-    p_event_created_at,
-    p_payload_sha256,
-    'received'
-  )
-  on conflict (provider_event_id) do nothing;
-  get diagnostics v_inserted = row_count;
-
-  -- The primary key serializes concurrent deliveries of the same provider
-  -- event. A replay with altered bytes or a different payment is a collision.
-  select e.* into v_event
-    from private.razorpay_webhook_events e
-   where e.provider_event_id = btrim(p_event_id)
-   for update;
-  if not found then
-    raise exception 'publishing_webhook_event_unavailable' using errcode = '40001';
-  end if;
-
-  if v_event.event_type is distinct from 'order.paid'
-     or v_event.razorpay_payment_id is distinct from btrim(p_provider_payment_id)
-     or v_event.payload_sha256 is distinct from p_payload_sha256 then
-    raise exception 'razorpay_webhook_event_id_collision' using errcode = '23514';
-  end if;
-
-  if v_event.processing_status in ('processed', 'ignored') then
-    return query select false, true, null::uuid, null::timestamptz;
-    return;
-  end if;
-
-  if v_event.processing_status = 'failed' then
-    update private.razorpay_webhook_events
-       set processing_status = 'received',
-           processing_note = null,
-           processed_at = null
-     where provider_event_id = v_event.provider_event_id;
-  end if;
-
-  -- The entitlement update and ledger acknowledgement are one transaction.
-  -- If finalization fails, this insert/update rolls back and Razorpay can retry.
-  select result.* into v_final
-    from public.complete_site_publishing_order(
-      p_provider_order_id,
-      p_provider_payment_id,
-      p_amount_minor,
-      p_currency
-    ) result;
-
-  if not found then
-    raise exception 'publishing_payment_finalize_unavailable' using errcode = '55000';
-  end if;
-
-  update private.razorpay_webhook_events
-     set processing_status = 'processed',
-         processing_note = null,
-         processed_at = now()
-   where provider_event_id = v_event.provider_event_id;
-
-  return query select v_final.applied, (v_inserted = 0),
-                      v_final.project_id, v_final.billing_period_end;
-end;
-$$;
-
-revoke all on function public.complete_site_publishing_order_from_webhook(
-  text, text, text, integer, text, timestamptz, text
-) from public, anon, authenticated;
-grant execute on function public.complete_site_publishing_order_from_webhook(
-  text, text, text, integer, text, timestamptz, text
-) to service_role;
-
-comment on function public.complete_site_publishing_order_from_webhook(
-  text, text, text, integer, text, timestamptz, text
-) is
-  'Atomically records a verified order.paid event and finalizes its captured one-time payment. Deduplicates provider event IDs and payment finalization; stores no raw webhook body.';
-
+-- Webhook evidence is deliberately not coupled to the legacy subscription
+-- webhook ledger. The following payment-evidence migration creates the
+-- dedicated private.site_publishing_payment_evidence ledger and its
+-- service-role-only record/fulfill RPCs. The Production webhook Edge Function
+-- must call those RPCs after validating the exact raw-body signature. Keeping
+-- that implementation in one canonical evidence path prevents subscription
+-- schema dependencies and avoids a second, competing event ledger.
 
 -- Owner-scoped lookup for the Standard Checkout callback. The browser supplies
 -- only the local order UUID; the provider order ID and expected amount come
