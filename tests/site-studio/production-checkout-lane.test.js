@@ -32,6 +32,9 @@ test("Production payment must be verified before the owner-bound publish RPC run
   assert.match(workspace, /Retry publishing/);
   assert.match(workspace, /productionBillingChecked/);
   assert.match(workspace, /phase: "fulfillment"/);
+  assert.match(workspace, /phase: "verification"/);
+  assert.match(workspace, /Check payment status/);
+  assert.match(workspace, /if \(productionCheckout\) \{[\s\S]*?setScreen\("publish-plans"\)/);
   assert.match(workspace, /bringmyweb:production-payment-pending:/);
 });
 
