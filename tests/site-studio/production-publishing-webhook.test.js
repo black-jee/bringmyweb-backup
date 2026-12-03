@@ -43,6 +43,6 @@ test("The webhook cannot create orders, accept client amounts, or publish sites"
 
 test("The Edge Function type-check command includes customer recovery and the Production webhook", () => {
   const edgeChecks = packageJson.scripts["test:billing-edge-runtime"];
-  assert.match(edgeChecks, /reconcile-my-site-publishing-order\\/index\\.ts/);
-  assert.match(edgeChecks, /razorpay-site-publishing-webhook\\/index\\.ts/);
+  assert.equal(edgeChecks.includes("reconcile-my-site-publishing-order/index.ts"), true);
+  assert.equal(edgeChecks.includes("razorpay-site-publishing-webhook/index.ts"), true);
 });
