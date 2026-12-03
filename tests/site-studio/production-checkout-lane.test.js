@@ -7,6 +7,9 @@ const app = readFileSync(new URL("../../src/site-studio/SiteStudioApp.jsx", impo
 const customerRecovery = readFileSync(new URL("../../supabase/functions/reconcile-my-site-publishing-order/index.ts", import.meta.url), "utf8");
 const recoveryMigration = readFileSync(new URL("../../supabase/migrations/20261203120000_site_publishing_customer_order_recovery.sql", import.meta.url), "utf8");
 const supabaseConfig = readFileSync(new URL("../../supabase/config.toml", import.meta.url), "utf8");
+const createOrderFunction = readFileSync(new URL("../../supabase/functions/create-site-publishing-order/index.ts", import.meta.url), "utf8");
+const orderContractMigration = readFileSync(new URL("../../supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", import.meta.url), "utf8");
+
 
 
 test("Render deployment environment is read by both the auth gate and workspace", () => {
@@ -88,4 +91,14 @@ test("Production order recovery survives checkout dismissal and browser restarts
   assert.match(workspace, /phase: "created"/);
   assert.match(workspace, /reconcile-my-site-publishing-order/);
   assert.match(workspace, /This same order is still unpaid/);
+});
+
+test("Production checkout RPC matches the Edge Function's idempotent order contract", () => {
+  assert.match(createOrderFunction, /p_client_request_id: clientRequestId/);
+  assert.match(orderContractMigration, /create_site_publishing_order\([\s\S]*p_client_request_id uuid[\s\S]*returns table\([\s\S]*order_status text,[\s\S]*provider_order_id text/i);
+  assert.match(orderContractMigration, /provider_request_started_at timestamptz/);
+  assert.match(orderContractMigration, /'requesting', 'provider_unknown'/);
+  assert.match(orderContractMigration, /site_publishing_orders_one_open_per_project_uidx/);
+  assert.match(orderContractMigration, /publishing_order_plan_change_blocked/);
+  assert.match(orderContractMigration, /multiple_open_site_publishing_orders_require_manual_review/);
 });
