@@ -89,3 +89,15 @@ A manual-only, disposable integration workflow has now been added:
 - Assertions cover user-metadata role escalation resistance, Auth-triggered member profile provisioning, private bucket configuration, owner upload/read, cross-owner and anonymous denial, trusted service-role asset read, persisted asset deletion manifest after Auth cascade, and receipt-gated deletion completion.
 - The workflow is `workflow_dispatch` only. It has no Production URL, access token, service secret, or remote Supabase command. It has not yet been run; its result must be inspected before this gate is marked passed.
 - The harness intentionally does not install the Production baseline or modify Testing001/Production. It is an isolated test only.
+
+## Superseding validation update — 3 Dec 2026
+
+This section supersedes earlier statements in this manifest that the candidate-specific integration harness had not yet run or that the installer/recovery validation remained pending.
+
+- Candidate-specific workflow `.github/workflows/production-baseline-supabase-integration.yml` passed on source commit `a9da95d3144ab998df9fb4c56253ad1760f1ec21`: [GitHub Actions run #3](https://github.com/black-jee/bringmyweb-backup/actions/runs/47038099838).
+- The run deliberately interrupted installation after module 8, verified exactly eight committed module/ledger pairs, restarted, checksum-verified and skipped modules 1–8, then applied modules 9–20. The 20-module checksum-ledger pass marker was observed.
+- The same disposable local Supabase run passed Auth profile provisioning and hostile user-metadata role-escalation resistance; private Storage bucket configuration; owner upload/read; cross-owner and anonymous denial; trusted service-role read; and account-deletion Storage cleanup/recovery.
+- This validates the candidate installer and real local Supabase Auth/Storage integration on the cited commit. It does not install or verify Production and does not create a provider restore point.
+- The SQL package remains frozen at tree commit `65f4b7e44304dbe1e89db58e1da48b5625f5d203`; all 20 file blob IDs and byte lengths were re-fetched and matched this manifest on the current candidate branch.
+- Production restore point remains unconfirmed. The connected Supabase operations expose no backup/PITR creation or inspection action. The exact package still requires separate explicit Production approval after the provider restore point is confirmed.
+- No Production SQL/configuration changes, deployment, merge, or PR state change were made. PR #2 remains open, draft and unmerged.
