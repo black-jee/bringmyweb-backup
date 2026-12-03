@@ -74,13 +74,9 @@ begin
 end;
 $preflight$;
 
-create unique index if not exists site_publishing_orders_client_request_uidx
-  on private.site_publishing_orders(owner_user_id, project_id, client_request_id)
-  where client_request_id is not null;
-
-create unique index if not exists site_publishing_orders_one_open_per_project_uidx
-  on private.site_publishing_orders(owner_user_id, project_id)
-  where status in ('pending', 'requesting', 'provider_unknown', 'created');
+-- The prerequisite retry-safety migration already creates the equivalent
+-- intent-unique and one-open-order indexes. Do not create duplicate indexes
+-- under new names; the preflight above remains a readable migration guard.
 
 drop function if exists public.create_site_publishing_order(uuid, text);
 
