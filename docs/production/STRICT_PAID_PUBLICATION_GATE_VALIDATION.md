@@ -11,7 +11,7 @@ A customer may create a new Site Studio publication only when the billing row be
 - `pricing_version = dimw-one-time-v1`
 - exact plan/amount pair: 1 month/₹300 = 30000 paise; 3 months/₹700 = 70000 paise; 6 months/₹1200 = 120000 paise
 - non-empty Razorpay order and payment references
-- non-null `last_payment_at`
+- non-null `last_payment_at` that is not later than the post-lock authorization timestamp
 - non-null period start/end with `start <= checked_at < end`
 - no subscription reference and no `cancelled_at`
 
@@ -61,7 +61,7 @@ Required checkout-guard test matrix:
 - No billing row: allow creation/resumption of a one-time order.
 - Strictly valid active one-time row: reject as already active; no new order.
 - Active row with future period start: manual review; no new order.
-- Active row with missing/blank provider references or missing `last_payment_at`: manual review; no new order.
+- Active row with missing/blank provider references or missing/future `last_payment_at`: manual review; no new order.
 - Active row with wrong currency/pricing version or plan/amount mismatch: manual review; no new order.
 - Active subscription-backed row or `legacy_review`: manual review; no new order.
 - Expired but structurally valid one-time row: allow only according to the approved renewal rule.
@@ -71,6 +71,8 @@ Required checkout-guard test matrix:
 - Concurrent checkout requests for same project: at most one open order/provider order.
 
 The checkout SQL is now changed on the PR #10 proposal branch to lock the billing row after the existing owner/project/checkout locks, capture a post-lock clock, validate active one-time payment evidence, allow only structurally valid expired one-time rows to renew, allow trial-only rows to enter checkout, and route inconsistent/unknown/subscription-backed records to manual review. A source-contract test was added for this ordering and classification. This is an implementation proposal only: it has not been executed against PostgreSQL, and its regression test has not yet run. Confirm the base billing schema has every referenced column and run the full checkout/runtime matrix before treating this correction as verified.
+
+A further timestamp-integrity check now rejects `last_payment_at` values later than the same post-lock `clock_timestamp()` used for period validation. This applies to both the strict publication predicate and checkout's active/expired billing-row classification; the source-contract test checks both. The disposable runtime matrix must include a future-dated `last_payment_at` case. This remains static-only and is not an installation approval.
 
 A second migration-compatibility review found that the preceding retry-safety constraint permits `requesting` rows whose `provider_request_started_at` is null, while this checkout migration's replacement constraint requires that timestamp. The migration now checks for those rows before dropping/replacing the constraint and aborts with `requesting_site_publishing_orders_missing_provider_start_time_require_manual_review` rather than guessing when an external provider request began. A source-contract test asserts that this preflight precedes the constraint replacement. This is still static-only; the migration and test have not been executed.
 
