@@ -145,6 +145,7 @@ try {
   console.log("==> Testing clean-catalog preflight rejects unexpected custom types");
   const installer = path.resolve("scripts/install-production-baseline.mjs");
   runSql("create type public.production_baseline_preflight_sentinel as enum ('unexpected')");
+  runSql("create domain public.production_baseline_array_domain as text[]");
   let customTypeRejected = false;
   try {
     execFileSync(process.execPath, [installer, "--local-test"], {
@@ -158,6 +159,7 @@ try {
   assert.equal(customTypeRejected, true, "installer must reject a pre-existing custom type");
   assert.equal(runSql("select to_regclass('private.production_baseline_installations') is null"), "t",
     "custom-type preflight rejection must happen before creating the installer ledger");
+  runSql("drop domain public.production_baseline_array_domain");
   runSql("drop type public.production_baseline_preflight_sentinel");
 
   console.log("==> Testing clean-catalog preflight rejects an unexpected private schema");
