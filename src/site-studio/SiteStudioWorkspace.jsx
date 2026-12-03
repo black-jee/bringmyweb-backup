@@ -1468,24 +1468,25 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     setError("");
     try {
       if (pending && ["verification", "fulfillment"].includes(pending.phase)) {
-        if (!pending.orderRecordId || !pending.paymentId || !pending.signature) {
-          throw new Error("The saved payment verification details are incomplete. Do not pay again; support must reconcile the existing order.");
+        if (!pending.orderRecordId) {
+          throw new Error("The saved order reference is missing. Do not pay again; support must locate the existing order.");
         }
-        const { data: verification, error: verificationError } = await supabase.functions.invoke("verify-site-publishing-payment", {
-          body: { orderRecordId: pending.orderRecordId, paymentId: pending.paymentId, signature: pending.signature },
+        const { data: recovery, error: recoveryError } = await supabase.functions.invoke("reconcile-my-site-publishing-order", {
+          body: { orderRecordId: pending.orderRecordId },
         });
-        if (!verificationError && verification?.payment === "captured_publication_pending" && verification?.evidenceRecorded === true) {
-          const nextPending = { ...pending, phase: "fulfillment" };
+        if (recoveryError || recovery?.payment !== "verified") {
+          const nextPhase = recovery?.payment === "captured_publication_pending" ? "fulfillment" : "verification";
+          const nextPending = { ...pending, phase: nextPhase };
           setProductionPublicationPending(nextPending);
           try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(nextPending)); } catch { /* best-effort recovery marker */ }
-          setNotice("Payment capture is safely recorded. Server fulfillment is still pending. Do not pay again; check again later.");
-          return;
-        }
-        if (verificationError || verification?.ok !== true) {
-          const nextPending = { ...pending, phase: "verification" };
-          setProductionPublicationPending(nextPending);
-          try { window.sessionStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(nextPending)); } catch { /* best-effort recovery marker */ }
-          setNotice("Razorpay has not confirmed final payment yet. Your existing order is preserved. Do not pay again; check again later.");
+          const message = recovery?.payment === "manual_review"
+            ? "Your existing payment needs a secure review. Do not pay again; support will review the same order."
+            : recovery?.payment === "awaiting_payment"
+              ? "The existing order has not been paid yet. You can check this same order again; do not create another payment."
+              : recovery?.payment === "captured_publication_pending"
+                ? "Payment capture is safely recorded. Server fulfillment is still pending. Do not pay again; check again later."
+                : "Razorpay is still confirming your existing order. Do not pay again; check the same order again later.";
+          setNotice(message);
           return;
         }
       }
