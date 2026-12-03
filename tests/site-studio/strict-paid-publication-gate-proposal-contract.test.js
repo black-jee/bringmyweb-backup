@@ -32,6 +32,7 @@ test("paid predicate is strict, owner/project scoped, and uses a post-lock clock
   assert.match(predicate, /razorpay_order_id/);
   assert.match(predicate, /razorpay_payment_id/);
   assert.match(predicate, /last_payment_at is not null/);
+  assert.match(predicate, /last_payment_at <= check_time\.checked_at/);
   assert.match(predicate, /billing_period_start <= check_time\.checked_at/);
   assert.match(predicate, /billing_period_end > check_time\.checked_at/);
   assert.match(predicate, /razorpay_subscription_id is null[\s\S]*cancelled_at is null/);
@@ -105,7 +106,7 @@ test("checkout locks and classifies existing billing before order creation", () 
   assert.match(createOrder, /billing_status = 'active'[\s\S]*billing_period_end > v_checked_at/);
   assert.match(createOrder, /pricing_version = 'dimw-one-time-v1'/);
   assert.match(createOrder, /billing_period_start <= v_checked_at/);
-  assert.match(createOrder, /razorpay_order_id[\s\S]*razorpay_payment_id[\s\S]*last_payment_at/);
+  assert.match(createOrder, /razorpay_order_id[\s\S]*razorpay_payment_id[\s\S]*last_payment_at[\s\S]*last_payment_at <= v_checked_at/);
   assert.match(createOrder, /billing_record_manual_review_required/);
   assert.match(createOrder, /site_publishing_already_active/);
   assert.match(createOrder, /billing_status = 'trialing'[\s\S]*checkout/);
