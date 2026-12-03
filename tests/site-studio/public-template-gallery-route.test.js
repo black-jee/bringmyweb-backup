@@ -6,6 +6,7 @@ const app = await readFile(new URL("../../src/site-studio/SiteStudioApp.jsx", im
 const gallery = await readFile(new URL("../../src/site-studio/SiteStudioPublicTemplateGallery.jsx", import.meta.url), "utf8");
 const home = await readFile(new URL("../../src/site-studio/SiteStudioPublicHome.jsx", import.meta.url), "utf8");
 const renderConfig = await readFile(new URL("../../render.yaml", import.meta.url), "utf8");
+const auth = await readFile(new URL("../../src/site-studio/auth/SiteStudioAuthExperience.jsx", import.meta.url), "utf8");
 
 test("public homepage and template gallery render before the Production readiness gate", () => {
   const homeRoute = app.indexOf("if (isPublicHomeRoute)");
@@ -30,4 +31,9 @@ test("using a public template sends visitors to signup and preserves their selec
 
 test("Render rewrites the public template route to the SPA entry point", () => {
   assert.match(renderConfig, /source: \/templates\n\s+destination: \/index\.html/);
+});
+
+
+test("email confirmation returns users to this deployment and preserves the selected template", () => {
+  assert.match(auth, /emailRedirectTo:\s*window\.location\.origin \+ "\/studio\?next=" \+ encodeURIComponent\(returnTo\)/);
 });
