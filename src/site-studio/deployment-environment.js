@@ -1,6 +1,7 @@
-// TESTING 001 is the single approved Supabase project for both Production and Preview.
-// The former Production project is retained as a backup only and is never a deploy target.
-const TESTING001_PROJECT_REF = "vctyqqzedytovfsayqae";
+// Site Studio data is isolated by deployment environment.
+// Preview/local development use Testing001; Production uses the separate Production project.
+const TESTING_PROJECT_REF = "vctyqqzedytovfsayqae";
+const PRODUCTION_PROJECT_REF = "gttcbcmwibafbvkebhhh";
 
 function matchesSupabaseProjectUrl(supabaseUrl, projectRef) {
   if (typeof supabaseUrl !== "string" || !supabaseUrl.trim()) return false;
@@ -22,25 +23,27 @@ function matchesSupabaseProjectUrl(supabaseUrl, projectRef) {
 
 /**
  * Fail-closed deployment/database pairing for Site Studio.
- * Production and Preview share TESTING 001. Local development remains fail-closed.
+ * Production is isolated from Testing001 and remains closed until its
+ * reviewed schema has been explicitly installed and verified.
  */
 export function getSiteStudioDeploymentAccess({
   deploymentEnvironment = "development",
   supabaseUrl = "",
   productionSchemaReady = false
 } = {}) {
-  const isTesting001 = matchesSupabaseProjectUrl(supabaseUrl, TESTING001_PROJECT_REF);
+  const isTestingProject = matchesSupabaseProjectUrl(supabaseUrl, TESTING_PROJECT_REF);
+  const isProductionProject = matchesSupabaseProjectUrl(supabaseUrl, PRODUCTION_PROJECT_REF);
 
-  if (deploymentEnvironment === "development" && isTesting001) {
+  if (deploymentEnvironment === "development" && isTestingProject) {
     return { allowed: true, status: "development" };
   }
-  if (deploymentEnvironment === "preview" && isTesting001) {
+  if (deploymentEnvironment === "preview" && isTestingProject) {
     return { allowed: true, status: "preview" };
   }
-  if (deploymentEnvironment === "production" && isTesting001 && productionSchemaReady) {
+  if (deploymentEnvironment === "production" && isProductionProject && productionSchemaReady) {
     return { allowed: true, status: "production" };
   }
-  if (deploymentEnvironment === "production" && isTesting001) {
+  if (deploymentEnvironment === "production" && isProductionProject) {
     return { allowed: false, status: "production-schema-pending" };
   }
   if (deploymentEnvironment === "production") {
