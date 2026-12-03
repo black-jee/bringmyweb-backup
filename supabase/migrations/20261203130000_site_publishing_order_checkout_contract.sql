@@ -130,6 +130,12 @@ begin
     raise exception 'account_unavailable' using errcode = '42501';
   end if;
 
+  -- All publication/payment/expiry writers share this project mutex. Take it
+  -- before any project/publication/billing row lock to keep one global order.
+  perform pg_advisory_xact_lock(
+    hashtextextended('site-test-payment:' || p_project_id::text, 0)
+  );
+
   perform 1
     from public.site_projects p
    where p.id = p_project_id
@@ -139,7 +145,7 @@ begin
     raise exception 'site_operation_not_authorized' using errcode = '42501';
   end if;
 
-  -- Serialize all checkout intents for this project. A second tab/device can
+  -- Also serialize checkout intents for this project. A second tab/device can
   -- resume the existing order but cannot create another payable provider order.
   perform pg_advisory_xact_lock(
     hashtextextended('site-publishing-order:' || p_project_id::text, 0)
