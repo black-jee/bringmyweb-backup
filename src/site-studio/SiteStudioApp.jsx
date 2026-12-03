@@ -215,8 +215,8 @@ export default function SiteStudioApp() {
       stored = window.sessionStorage.getItem(AUTH_RETURN_TO_KEY) || "";
       if (stored) window.sessionStorage.removeItem(AUTH_RETURN_TO_KEY);
     } catch { /* Optional return target. */ }
-    if (!isAuthRoute && !stored) return;
     const queryTarget = new URLSearchParams(window.location.search).get("next");
+    if (!isAuthRoute && !stored && !queryTarget) return;
     const destination = getSafeSiteStudioReturnTo(stored || queryTarget, window.location.origin);
     const current = window.location.pathname + window.location.search + window.location.hash;
     if (current !== destination) window.location.replace(destination);
