@@ -343,3 +343,19 @@ A fresh read-only catalog query against Production project `gttcbcmwibafbvkebhhh
 The current 877-line proposal drops `site_billing_accounts_plan_id_check`, while Production's actual name is `site_billing_accounts_billing_plan_id_check`. Thus the proposal does not replace the live plan constraint as intended. The previous live schema notes are now grounded by this direct catalog result. Production has no billing rows as of the prior read-only count, but constraint-name mismatch remains a migration correctness blocker regardless of current row count.
 
 The live catalog query was read-only. No Production data, constraints, functions, or secrets were changed.
+
+
+## Customer webhook and post-capture recovery follow-through (2026-12-03)
+
+The customer checkout branch now includes a dedicated `razorpay-site-publishing-webhook` Edge Function and config entry. It:
+- accepts provider POSTs without JWT only because it validates Razorpay's HMAC against the exact bounded raw request bytes before parsing;
+- requires `RAZORPAY_MODE=test` and `RAZORPAY_WEBHOOK_SECRET` in the current Test Mode-only release;
+- records through `record_site_publishing_payment_evidence` before attempting `fulfill_site_publishing_payment_evidence`;
+- does not depend on checkout/legal approval flags for capture evidence ingestion; and
+- acknowledges a verified captured event when account-state policy temporarily withholds fulfillment, preserving evidence for recovery.
+
+The one-time order proposal was also corrected to drop both the historical plan-constraint spelling and the actual Production constraint name, then recreate the Production-named check. Its dependency on `private.razorpay_webhook_events` was removed: the later dedicated `private.site_publishing_payment_evidence` migration is the single canonical evidence/fulfillment path. This avoids importing the absent legacy subscription webhook ledger.
+
+A second important correction removes the five new-checkout business/legal release flags from the owner-authenticated recovery endpoint. Recovery is restricted to an already-created order and an owner-scoped lookup, and remains Test Mode only. It never creates a new order. This prevents turning off new checkout from stranding a payment that Razorpay already captured. The create-order and payment-verification endpoints retain their release gates.
+
+These are source changes in draft PR #9 only. They have not been deployed, and source-contract tests have been added but not executed in this environment. No Production SQL, Edge Function deployment, secrets, checkout release flags, or public entitlement switches were changed.
