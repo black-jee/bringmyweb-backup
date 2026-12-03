@@ -2,6 +2,8 @@
 -- One-time Razorpay Orders ledger for Site Studio publishing plans.
 -- Validate on a disposable local Supabase stack and review legacy billing rows first.
 
+begin;
+
 alter table public.site_billing_accounts
   add column if not exists billing_plan_id text,
   add column if not exists razorpay_order_id text,
@@ -736,3 +738,5 @@ grant execute on function public.get_site_publishing_order_checkout_context(uuid
 
 comment on function public.get_site_publishing_order_checkout_context(uuid) is
   'Authenticated owner-only lookup of the server-stored provider order and expected amount for verifying a Razorpay Standard Checkout callback.';
+
+commit;
