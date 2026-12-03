@@ -90,9 +90,10 @@ declare
   v_amount integer;
   v_duration integer;
   v_order private.site_publishing_orders%rowtype;
-  v_has_subscription boolean;
-  v_requires_legacy_review boolean;
-  v_has_active_paid_access boolean;
+  v_billing public.site_billing_accounts%rowtype;
+  v_has_billing_row boolean := false;
+  v_billing_shape_valid boolean := false;
+  v_checked_at timestamptz;
 begin
   if v_owner is null then
     raise exception 'site_authentication_required' using errcode = '28000';
@@ -130,23 +131,60 @@ begin
     hashtextextended('site-publishing-order:' || p_project_id::text, 0)
   );
 
-  select
-    (b.razorpay_subscription_id is not null),
-    (b.billing_status = 'legacy_review'),
-    (
-      b.billing_status = 'active'
-      and coalesce(b.billing_period_end, '-infinity'::timestamptz) > now()
-    )
-    into v_has_subscription, v_requires_legacy_review, v_has_active_paid_access
+  -- Classify billing only after owner, project, and checkout locks. Lock the
+  -- billing row as well so a privileged mutation cannot race this decision.
+  select b.* into v_billing
     from public.site_billing_accounts b
    where b.project_id = p_project_id
-     and b.owner_user_id = v_owner;
+     and b.owner_user_id = v_owner
+   for update;
+  v_has_billing_row := found;
+  v_checked_at := pg_catalog.clock_timestamp();
 
-  if coalesce(v_has_subscription, false) or coalesce(v_requires_legacy_review, false) then
-    raise exception 'legacy_billing_review_required' using errcode = '55000';
-  end if;
-  if coalesce(v_has_active_paid_access, false) then
-    raise exception 'site_publishing_already_active' using errcode = '55000';
+  if v_has_billing_row then
+    if v_billing.razorpay_subscription_id is not null
+       or v_billing.billing_status = 'legacy_review' then
+      raise exception 'legacy_billing_review_required' using errcode = '55000';
+    end if;
+
+    v_billing_shape_valid :=
+      v_billing.currency = 'INR'
+      and v_billing.pricing_version = 'dimw-one-time-v1'
+      and (
+        (v_billing.billing_plan_id = 'publish_1_month' and v_billing.amount_minor = 30000)
+        or (v_billing.billing_plan_id = 'publish_3_months' and v_billing.amount_minor = 70000)
+        or (v_billing.billing_plan_id = 'publish_6_months' and v_billing.amount_minor = 120000)
+      )
+      and nullif(pg_catalog.btrim(v_billing.razorpay_order_id), '') is not null
+      and nullif(pg_catalog.btrim(v_billing.razorpay_payment_id), '') is not null
+      and v_billing.last_payment_at is not null
+      and v_billing.billing_period_start is not null
+      and v_billing.billing_period_end is not null
+      and v_billing.billing_period_start <= v_checked_at;
+
+    if v_billing.billing_status = 'active' then
+      if not coalesce(v_billing_shape_valid, false)
+         or v_billing.cancelled_at is not null then
+        raise exception 'billing_record_manual_review_required' using errcode = '55000';
+      end if;
+      if v_billing.billing_period_end > v_checked_at then
+        raise exception 'site_publishing_already_active' using errcode = '55000';
+      end if;
+      -- A structurally valid, expired one-time entitlement may renew.
+    elsif v_billing.billing_status in ('paused', 'cancelled', 'completed') then
+      if not coalesce(v_billing_shape_valid, false) then
+        raise exception 'billing_record_manual_review_required' using errcode = '55000';
+      end if;
+      if v_billing.billing_period_end > v_checked_at then
+        raise exception 'billing_record_manual_review_required' using errcode = '55000';
+      end if;
+      -- Historical one-time entitlement has expired; a new order is allowed.
+    elsif v_billing.billing_status = 'trialing' then
+      -- A trial is not paid entitlement; it may be upgraded through checkout.
+      null;
+    else
+      raise exception 'billing_record_manual_review_required' using errcode = '55000';
+    end if;
   end if;
 
   select o.* into v_order
