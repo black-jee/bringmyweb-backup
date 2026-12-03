@@ -194,12 +194,12 @@ test("Production entitlement expiry worker shares the owner lock before billing 
   const billingMutation = finalizer.indexOf("insert into public.site_billing_accounts");
   assert.ok(finalizerOwnerLock >= 0 && finalizerProjectLock > finalizerOwnerLock);
   assert.ok(orderRowLock > finalizerProjectLock && billingMutation > orderRowLock, "payment finalizer must serialize before billing mutation");
-  assert.ok(paymentEvidenceMigration.includes("revoke all on function public.complete_site_publishing_order(text,text,integer,text)\\n  from public, anon, authenticated;"));
-  assert.ok(paymentEvidenceMigration.includes("grant execute on function public.complete_site_publishing_order(text,text,integer,text)\\n  to service_role;"));
+  assert.ok(paymentEvidenceMigration.includes("revoke all on function public.complete_site_publishing_order(text,text,integer,text)\n  from public, anon, authenticated;"));
+  assert.ok(paymentEvidenceMigration.includes("grant execute on function public.complete_site_publishing_order(text,text,integer,text)\n  to service_role;"));
   assert.ok(paymentEvidenceMigration.includes(") from public, anon, authenticated;"));
   assert.ok(paymentEvidenceMigration.includes(") to service_role;"));
-  assert.ok(paymentEvidenceMigration.includes("revoke all on function public.fulfill_site_publishing_payment_evidence(text)\\n  from public, anon, authenticated;"));
-  assert.ok(paymentEvidenceMigration.includes("grant execute on function public.fulfill_site_publishing_payment_evidence(text)\\n  to service_role;"));
+  assert.ok(paymentEvidenceMigration.includes("revoke all on function public.fulfill_site_publishing_payment_evidence(text)\n  from public, anon, authenticated;"));
+  assert.ok(paymentEvidenceMigration.includes("grant execute on function public.fulfill_site_publishing_payment_evidence(text)\n  to service_role;"));
 });
 
 
