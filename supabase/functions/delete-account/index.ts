@@ -91,6 +91,11 @@ Deno.serve(async (req: Request) => {
     await completeAccountDeletion(admin, user.id);
     return response(origin, 200, { deleted: true, message: "Your account and linked organiser data have been deleted." });
   } catch (error) {
+    if (error instanceof Error && error.message === "site_publishing_payment_pending") {
+      return response(origin, 409, {
+        error: "A Site Studio payment is still awaiting confirmation. Reconcile or finish that payment before deleting this account. If you cannot access the payment, contact support.",
+      });
+    }
     console.error("delete-account failed", error);
     return response(origin, 500, { error: "We could not complete account deletion. Your account may still exist; refresh and retry. If the problem persists, contact support." });
   }
