@@ -134,3 +134,9 @@ test("The one-time-order PGlite test executes the canonical migration, not a div
   assert.equal(pgliteTest.includes("site_studio_one_time_orders_proposal.sql"), false);
   assert.match(staleValidation, /deprecated_one_time_orders_validation_copy_use_canonical_migration/);
 });
+
+test("Production checkout UI handles the exact server retry response code", () => {
+  assert.match(createOrderFunction, /payment_order_not_retryable/);
+  assert.match(workspace, /code === "payment_order_not_retryable"/);
+  assert.doesNotMatch(workspace, /code === "publishing_order_not_retryable"/);
+});
