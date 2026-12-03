@@ -51,16 +51,13 @@ Deno.serve(async (req: Request) => {
   }
   if (req.method !== "POST") return json(origin, 405, { error: "method_not_allowed" });
 
-  // Keep customer recovery behind the same explicit approvals as checkout.
-  // It is Test Mode only and cannot turn a test credential into live payment.
-  if (
-    Deno.env.get("DIMW_BILLING_CHECKOUT_ENABLED") !== "true" ||
-    Deno.env.get("DIMW_BILLING_TERMS_APPROVED") !== "true" ||
-    Deno.env.get("DIMW_BILLING_TAX_APPROVED") !== "true" ||
-    Deno.env.get("DIMW_BILLING_ADULT_REPRESENTATIVE_VERIFIED") !== "true" ||
-    Deno.env.get("DIMW_BILLING_PUBLIC_ENTITLEMENT_RELEASED") !== "true" ||
-    Deno.env.get("RAZORPAY_MODE") !== "test"
-  ) return json(origin, 503, { error: "publishing_recovery_not_approved" });
+  // Recovery is not new checkout: this endpoint can only reconcile an
+  // already-created, owner-scoped order and query its existing Razorpay receipt.
+  // Keep it Test Mode only, but do not disable post-capture recovery when the
+  // business/legal flags close new checkout after a payment was initiated.
+  if (Deno.env.get("RAZORPAY_MODE") !== "test") {
+    return json(origin, 503, { error: "razorpay_test_mode_not_configured" });
+  }
 
   const bearer = req.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1] ?? "";
   if (!bearer) return json(origin, 401, { error: "authentication_required" });
