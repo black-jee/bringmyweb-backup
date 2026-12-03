@@ -328,3 +328,18 @@ This confirms two hard prerequisites for any Production package:
 - The migration cannot run as written because `private.razorpay_webhook_events` is absent in Production. It must either use a separately designed one-time order event ledger or add a reviewed minimal ledger with a precise schema and privileges. Installing the legacy subscription webhook foundation is not an acceptable shortcut because it brings subscription-specific state processing.
 
 The first issue is a correctness problem even if all SQL statements execute; the second is a direct missing-relation failure. The migration remains proposal-only. No SQL was applied and no database state was changed.
+
+
+## Live Production billing catalog re-check (read-only, 2026-12-03)
+
+A fresh read-only catalog query against Production project `gttcbcmwibafbvkebhhh` confirms the billing table currently has these relevant checks:
+- `site_billing_accounts_amount_minor_check`: amounts 30000, 70000, 120000.
+- `site_billing_accounts_billing_plan_id_check`: nullable plan ID restricted to the three publishing plans.
+- `site_billing_accounts_billing_status_check`: trialing, authorization_required, active, grace, paused, cancelled, completed, legacy_review.
+- `site_billing_trial_window_check`: preserves the exact 24-hour trial relationship, with special active/legacy_review cases.
+- `site_billing_paid_period_check`: both period endpoints null, or both present and end > start.
+- `site_billing_accounts_tax_treatment_check`: unconfirmed, inclusive, exclusive.
+
+The current 877-line proposal drops `site_billing_accounts_plan_id_check`, while Production's actual name is `site_billing_accounts_billing_plan_id_check`. Thus the proposal does not replace the live plan constraint as intended. The previous live schema notes are now grounded by this direct catalog result. Production has no billing rows as of the prior read-only count, but constraint-name mismatch remains a migration correctness blocker regardless of current row count.
+
+The live catalog query was read-only. No Production data, constraints, functions, or secrets were changed.
