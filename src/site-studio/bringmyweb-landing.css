@@ -48,7 +48,7 @@
 .bmw-float-icon,.bmw-ready-check{width:31px;height:31px;display:grid;place-items:center;border-radius:9px;background:#eeeaf7;color:#6e62a9}.bmw-ready-check{background:#e9f3ed;color:#3d8b60;border-radius:50%}
 .bmw-art-caption{position:absolute;bottom:4px;right:4px;font-family:'Playfair Display',Georgia,serif;font-style:italic;font-size:11px;color:#8d8796}
 .bmw-proof-strip{max-width:1240px;margin:auto;padding:23px 34px;border-top:1px solid #e9e7e4;border-bottom:1px solid #e9e7e4;display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap}
-.bmw-proof-strip span,.bmw-proof-strip>a{display:flex;align-items:center;gap:9px;color:#74717d;font-size:11px;font-weight:600}.bmw-proof-strip>a{text-decoration:none}.bmw-proof-strip>a:hover{color:#6268d8}.bmw-proof-strip svg{color:#8275b7}
+.bmw-proof-strip span{display:flex;align-items:center;gap:9px;color:#74717d;font-size:11px;font-weight:600}.bmw-proof-strip svg{color:#8275b7}
 .bmw-section{max-width:1240px;margin:auto;padding:112px 34px}
 .bmw-section-heading{text-align:center;max-width:590px;margin:0 auto 52px}
 .bmw-section-heading h2,.bmw-how h2,.bmw-final-cta h2{margin:18px 0 13px;font-size:clamp(36px,4.2vw,53px);line-height:1.08;letter-spacing:-2.4px;font-weight:600}
