@@ -113,14 +113,16 @@ revoke all on function private.site_project_has_public_entitlement_at(uuid, time
 -- reads through the same timestamp-aware internal predicate.
 create or replace function public.site_project_has_public_entitlement(p_project_id uuid)
 returns boolean
-language sql
-volatile
+language plpgsql
+stable
 security definer
 set search_path = ''
 as $function$
-  select private.site_project_has_public_entitlement_at(
+begin
+  return private.site_project_has_public_entitlement_at(
     p_project_id, statement_timestamp()
   );
+end;
 $function$;
 revoke all on function public.site_project_has_public_entitlement(uuid) from public;
 grant execute on function public.site_project_has_public_entitlement(uuid)
