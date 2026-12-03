@@ -47,4 +47,16 @@ A read-only Supabase project metadata check was attempted against the dedicated 
 
 **Conclusion:** live `site_package_releases` rows could not be independently verified in this session. This is an access limitation, not evidence that either row is absent.
 
+## Additional repository-wide branch inventory — 2026-12-03
+
+A fresh GitHub API listing returned these 15 current branches: `docs/site-studio-production-release-package`, `docs/site-studio-release-package-review`, `feat/bringmyweb-public-homepage`, `feat/public-template-gallery`, `fix/launch-critical-safety-20261130`, `fix/pglite-test-dollar-quoting`, `fix/razorpay-testing001-preview-cors`, `fix/razorpaytesting001-preview-cors`, `fix/vercel-pglite-dollar-quoting-20261130`, `fix/ws-websocket-memory-exhaustion`, `main`, `review/site-studio-integrated-release-candidate`, `staging/ci20-security-fixes`, `staging/ci21-db-test-fixes`, and `staging/validation-fixes-20261130`.
+
+The exact DIMW migration path was also fetched directly from `main` and `feat/public-template-gallery`; both returned GitHub 404/not found. GitHub commit search for `DIMW` and `leadflow` returned no matching commits. The current branch inventory contains no obvious surviving original template-work branch. This does not prove that unreachable Git objects, deleted branches, external archives, or database rows do not exist.
+
+## State and next recovery route
+
+The latest PR #7 head remains `6056cea4b806cce8eb470a169928537af9eb13ba`, open, draft, unmerged, and reported non-mergeable. No tests, builds, Actions, deployment, database operation, or release-flag change was run as part of this follow-up.
+
+The remaining useful recovery sources are an owner-provided original work-branch name/commit, a trusted repository backup/archive containing the migration files, or authorized read access to the relevant Supabase projects. Until one is available, keep both create actions fail-closed.
+
 No SQL, database, Auth, Storage, Edge Function, environment variable, release flag, deployment, test run, or customer data was changed as part of this recovery.
