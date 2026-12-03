@@ -9,6 +9,23 @@ alter table private.site_publishing_orders
   add column if not exists client_request_id uuid,
   add column if not exists provider_request_started_at timestamptz;
 
+-- The previous retry-safety constraint allowed a requesting row without
+-- provider_request_started_at. The replacement constraint below does not.
+-- Do not guess when a provider request began: stop before changing constraints
+-- and route such legacy rows to manual reconciliation.
+do $preflight_request_timestamp$
+begin
+  if exists (
+    select 1
+      from private.site_publishing_orders
+     where status = 'requesting'
+       and provider_request_started_at is null
+  ) then
+    raise exception 'requesting_site_publishing_orders_missing_provider_start_time_require_manual_review';
+  end if;
+end;
+$preflight_request_timestamp$;
+
 alter table private.site_publishing_orders
   drop constraint if exists site_publishing_orders_status_check;
 alter table private.site_publishing_orders
