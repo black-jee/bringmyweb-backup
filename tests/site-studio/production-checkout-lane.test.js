@@ -13,6 +13,8 @@ test("Render deployment environment is read by both the auth gate and workspace"
 
 test("Production never uses the Preview Test Mode checkout lane", () => {
   assert.match(workspace, /SITE_TEST_PAYMENT_LANE_ENABLED = !IS_PRODUCTION_DEPLOYMENT/);
+  assert.match(workspace, /requested === "test-payments" \? "sites"/);
+  assert.match(workspace, /!IS_PRODUCTION_DEPLOYMENT && <button className="studio-secondary" type="button" onClick=\{\(\) => setScreen\("test-payments"\)\}/);
   assert.match(workspace, /productionCheckout \? "create-site-publishing-order" : "create-site-test-payment-order"/);
   assert.match(workspace, /productionCheckout \? "verify-site-publishing-payment" : "verify-site-test-payment"/);
 });
