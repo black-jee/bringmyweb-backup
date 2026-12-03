@@ -48,22 +48,23 @@ export default function SiteStudioApp() {
   const deploymentAccess = getSiteStudioDeploymentAccess({
     deploymentEnvironment,
     supabaseUrl: SUPABASE_URL,
-    productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true"
+    productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true",
+    productionWorkspaceReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_WORKSPACE_READY === "true"
   });
   const canOpenSiteStudio = deploymentAccess.allowed;
-  // Production auth may be used while the reviewed workspace schema is pending.
-  // This path restores/signs in users but never queries profiles or opens workspace data.
-  const canUseAuthWhileSchemaPending = deploymentAccess.status === "production-schema-pending";
+  const canOpenCustomerWorkspace = deploymentAccess.customerWorkspaceAllowed ?? canOpenSiteStudio;
+  // Authentication remains available while the independently gated customer workspace is pending.
+  const canUseAuthWhileSchemaPending = deploymentAccess.status === "production-schema-pending" || deploymentAccess.status === "production-workspace-only";
 
   // Start downloading the authenticated workspace while Supabase restores the
   // session and verifies the account role. This only fetches the lazy module;
   // rendering and account-scoped requests remain gated behind access verification.
   useEffect(() => {
-    if (!canOpenSiteStudio || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute || isAuthRoute || passwordRecovery) return;
+    if (!canOpenCustomerWorkspace || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute || isAuthRoute || passwordRecovery) return;
     void loadWorkspaceModule().catch(() => {});
-  }, [canOpenSiteStudio, isPublicRoute, isPublicTemplateRoute, isPublicHomeRoute, isAuthRoute, passwordRecovery]);
+  }, [canOpenCustomerWorkspace, isPublicRoute, isPublicTemplateRoute, isPublicHomeRoute, isAuthRoute, passwordRecovery]);
   useEffect(() => {
-    if (!canOpenSiteStudio || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute || !SUPABASE_URL) return;
+    if (!canOpenCustomerWorkspace || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute || !SUPABASE_URL) return;
     try {
       const origin = new URL(SUPABASE_URL).origin;
       if (!origin.startsWith("https://")) return;
@@ -78,7 +79,7 @@ export default function SiteStudioApp() {
       dns.href = origin;
       document.head.appendChild(dns);
     } catch { /* Optional connection warm-up must never block authentication. */ }
-  }, [canOpenSiteStudio, isPublicRoute, isPublicTemplateRoute, isPublicHomeRoute]);
+  }, [canOpenCustomerWorkspace, isPublicRoute, isPublicTemplateRoute, isPublicHomeRoute]);
 
   useEffect(() => {
     if ((!canOpenSiteStudio && !canUseAuthWhileSchemaPending) || isPublicRoute || isPublicTemplateRoute || isPublicHomeRoute) return;
@@ -207,7 +208,7 @@ export default function SiteStudioApp() {
   if ((canOpenSiteStudio || canUseAuthWhileSchemaPending) && (authStatus === "recovery" || passwordRecovery)) {
     return <SiteStudioAuthExperience mode="reset" notice={callbackNotice} recoverySession={Boolean(user)}/>;
   }
-  if (!canOpenSiteStudio) {
+  if ((isPublicRoute && !canOpenSiteStudio) || (!isPublicRoute && !canOpenCustomerWorkspace)) {
     const productionPending = deploymentAccess.status === "production-schema-pending";
     const title = productionPending ? "Production Site Studio setup pending" : "Site Studio is safely paused";
     const message = productionPending
