@@ -129,7 +129,7 @@ test("Easy Editing is bundled with the workspace instead of waiting for a deferr
 
 
 test("authentication entry defers the template workspace until a signed-in user is ready", () => {
-  assert.match(authEntry, /import\("\.\/SiteStudioWorkspace\.jsx"\)/);
+  assert.match(authEntry, /import\("\.\/SiteStudioWorkspace\.jsx"\)/);\n  assert.match(authEntry, /if \(isPublicHomeRoute\) return <SiteStudioAuthExperience mode="signup"/);
   assert.match(authEntry, /<LazySiteStudioWorkspace user=\{user\}/);
   assert.doesNotMatch(authEntry, /SITE_STUDIO_TEMPLATE_REGISTRY|createSupabaseDraftAdapter/);
   assert.match(workspace, /SITE_STUDIO_TEMPLATE_REGISTRY\.list\(\)/);
@@ -458,7 +458,7 @@ test("site-specific refresh shows a restoration state instead of flashing My Sit
 });
 
 test("authenticated workspace preconnect is optional and cannot block sign-in", () => {
-  assert.ok(authEntry.includes("if (!canResolveAuth || isPublicRoute || !SUPABASE_URL) return;"));
+  assert.ok(authEntry.includes("if (!canResolveAuth || isPublicRoute || isPublicHomeRoute || !SUPABASE_URL) return;"));
   assert.match(authEntry, /link\.rel = "preconnect"/);
   assert.match(authEntry, /link\.crossOrigin = "anonymous"/);
 });
