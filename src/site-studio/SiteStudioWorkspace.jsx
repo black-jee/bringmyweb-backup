@@ -700,7 +700,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       const raw = window.localStorage.getItem("bringmyweb:production-payment-pending:" + activeDraft.projectId);
       if (!raw) return;
       const pending = JSON.parse(raw);
-      if (pending?.projectId === activeDraft.projectId && pending?.draftId === activeDraft.draftId && ["verification", "fulfillment", "publish"].includes(pending.phase)) {
+      if (pending?.projectId === activeDraft.projectId && pending?.draftId === activeDraft.draftId && ["created", "verification", "fulfillment", "publish"].includes(pending.phase)) {
         setProductionPublicationPending(pending);
       }
     } catch { /* corrupted session recovery metadata is ignored safely */ }
@@ -1381,7 +1381,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
               }
               setProductionPublicationPending(null);
               try { window.localStorage.removeItem("bringmyweb:production-payment-pending:" + activeDraft.projectId); } catch { /* best-effort pending marker cleanup */ }
-              try { window.sessionStorage.removeItem(requestStorageKey); } catch { /* best-effort request cleanup */ }
+              try { window.localStorage.removeItem(requestStorageKey); } catch { /* best-effort request cleanup */ }
               await loadSites();
               setPublishedUrl(window.location.origin + "/site/" + publication.slug);
               setActiveDraft({ ...activeDraft, siteStatus: "published" });
