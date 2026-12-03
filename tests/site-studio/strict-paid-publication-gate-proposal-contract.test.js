@@ -305,6 +305,8 @@ test("account deletion retains Site Studio payment history while gating unresolv
 test("checkout migration defines exactly one lock-correct provider failure RPC", () => {
   const definitions = [...checkout.matchAll(/create or replace function public\.fail_site_publishing_order\(p_order_id uuid\)/gi)];
   assert.equal(definitions.length, 1, "a later duplicate definition must not overwrite the lock-correct RPC");
+  assert.equal((checkout.match(/^\\s*begin;/gim) || []).length, 1, "checkout migration must have one transaction start");
+  assert.equal((checkout.match(/^\\s*commit;/gim) || []).length, 1, "checkout migration must be atomic through its final commit");
   const fail = routine(checkout, "create or replace function public.fail_site_publishing_order(");
   const ownerLookup = fail.indexOf("select o.owner_user_id, o.project_id");
   const ownerLock = fail.indexOf("hashtextextended(v_owner_id::text, 0)");
