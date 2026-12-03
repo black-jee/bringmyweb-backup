@@ -229,3 +229,14 @@ The repair migration permits a legacy `paid` / `verified` order to proceed when 
 ### J. Asset conversion remains intentionally blocked
 
 The private asset proposal only handles bucket `site-studio-assets`, checks for anonymous SELECT/ALL policies by matching literal text in policy expressions, and replaces one specifically named owner-read policy. It explicitly leaves existing owner INSERT and DELETE policies in place. Before any bucket privacy change, inspect all actual policies (including UPDATE), policy helper functions, object key layout, alternate bucket names, signed URL issuance, upload/finalize behavior, and every client-side URL consumer. The documented `site-assets` versus `site-studio-assets` mismatch remains unresolved. Keep uploads and public proxy release gates closed until the whole read/write contract is proven.
+
+
+### K. Source-level payment Edge Function contract
+
+The current repository Edge Function sources show three distinct verification routes:
+
+- `verify-site-test-payment`: resolves the order context from the authenticated owner's order record; ignores client-supplied amounts; verifies the Razorpay checkout signature; fetches the provider payment; checks provider order ID, amount, currency, `status = captured`, and `captured = true`; only then invokes `complete_site_test_payment_order` with the service-role client.
+- `razorpay-test-order-webhook`: requires `RAZORPAY_TEST_WEBHOOK_SECRET`, verifies the raw-body webhook signature, parses the supported order-paid envelope, and invokes `complete_site_test_payment_from_webhook`. This path relies on the authenticated signed provider event rather than performing a second provider API fetch in the webhook handler.
+- `reconcile-site-test-payment-order`: fetches the provider order, then its payment list; requires the provider order to be paid and exactly one matching captured payment with matching amount/currency before calling the same service-role finalizer.
+
+These source contracts are directionally consistent with server-side verification, but do not establish that the corresponding functions are deployed, that secrets are configured, or that live provider/webhook delivery succeeds. The webhook SQL finalizer must continue to bind event ID, order ID, payment ID, payload hash, amount and currency, and its duplicate-delivery behavior must be exercised in a disposable replay. The authenticated checkout, signed webhook and provider-reconciliation paths must all converge on the same narrowly authorized publication transaction.
