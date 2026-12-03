@@ -598,7 +598,7 @@ export default function BhavishyaDashboardApp() {
         </div>
       </section>
     ) : (
-      {CUSTOMER_SUPPORT_ENABLED ? <section className="bhavishya-reports bhavishya-support-inbox" aria-labelledby="bhavishya-support-title">
+      CUSTOMER_SUPPORT_ENABLED ? <section className="bhavishya-reports bhavishya-support-inbox" aria-labelledby="bhavishya-support-title">
         <button className="bhavishya-back" type="button" onClick={() => { setSupportTicket(null); setDashboardView("overview"); }}>← Back to overview</button>
         <div className="bhavishya-reports-heading"><div><p className="bhavishya-kicker">PRIVATE CUSTOMER SUPPORT</p><h1 id="bhavishya-support-title">Customer Help &amp; Feedback</h1><p>Customer messages and private team notes. Access is checked again by each server action.</p></div><span className="bhavishya-preview-label">OWNER ONLY</span></div>
         <>
@@ -633,7 +633,7 @@ export default function BhavishyaDashboardApp() {
             </section>
           </div>
         </>
-      </section> : <section className="bhavishya-report-empty" role="status"><h2>Customer support is not activated</h2><p>This private inbox remains unavailable until its Production release gates are approved.</p></section>}
+      </section> : <section className="bhavishya-report-empty" role="status"><h2>Customer support is not activated</h2><p>This private inbox remains unavailable until its Production release gates are approved.</p></section>
     )}
     <footer className="bhavishya-footer">BHAVISHYA · PRIVATE ACCESS</footer>
   </main>;
