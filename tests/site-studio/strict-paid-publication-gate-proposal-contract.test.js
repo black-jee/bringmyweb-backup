@@ -3,13 +3,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
-const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration, expiryMigration] = await Promise.all([
+const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration, expiryMigration, accountWriteGuardMigration] = await Promise.all([
   readFile(new URL("supabase/proposals/20261203150000_strict_paid_site_publication_gate.sql", root), "utf8"),
   readFile(new URL("docs/production/STRICT_PAID_PUBLICATION_GATE_VALIDATION.md", root), "utf8"),
   readFile(new URL("supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261130094238_restore_publication_project_lock_protocol.sql", root), "utf8"),
+  readFile(new URL("supabase/migrations/20261113100000_site_studio_active_account_write_guards.sql", root), "utf8"),
 ]);
 
 function routine(source, signature, nextSignature) {
@@ -66,6 +67,8 @@ test("public publication RPC follows the shared owner-project-draft-project-row 
   const unlockedLookup = publish.slice(projectLookup, projectMutex);
   assert.doesNotMatch(unlockedLookup, /for update/i, "resolve project before taking the project mutex");
   assert.match(publish, /pg_catalog\.pg_advisory_xact_lock\([\s\S]*pg_catalog\.hashtextextended\('site-test-payment:'/);
+  const accountWriteGuard = routine(accountWriteGuardMigration, "create or replace function private.is_active_account_for_write(");
+  assert.match(accountWriteGuard, /pg_catalog\.hashtextextended\(v_user_id::text, 0\)/, "publication must use the same owner advisory-lock key as account deletion and payment finalization");
   assert.match(publish, /v_draft\.project_id is distinct from v_project_id/);
   assert.match(publish, /v_draft\.revision <> p_expected_revision/);
   const publicationTime = publish.indexOf("v_published_at := pg_catalog.clock_timestamp()");
