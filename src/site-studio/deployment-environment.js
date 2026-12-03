@@ -23,34 +23,38 @@ function matchesSupabaseProjectUrl(supabaseUrl, projectRef) {
 
 /**
  * Fail-closed deployment/database pairing for Site Studio.
- * Production is isolated from Testing001 and remains closed until its
- * reviewed schema has been explicitly installed and verified.
+ * Production customer draft workspaces can be released independently from
+ * public publishing. The latter remains behind productionSchemaReady.
  */
 export function getSiteStudioDeploymentAccess({
   deploymentEnvironment = "development",
   supabaseUrl = "",
-  productionSchemaReady = false
+  productionSchemaReady = false,
+  productionWorkspaceReady = false
 } = {}) {
   const isTestingProject = matchesSupabaseProjectUrl(supabaseUrl, TESTING_PROJECT_REF);
   const isProductionProject = matchesSupabaseProjectUrl(supabaseUrl, PRODUCTION_PROJECT_REF);
 
   if (deploymentEnvironment === "development" && isTestingProject) {
-    return { allowed: true, status: "development" };
+    return { allowed: true, customerWorkspaceAllowed: true, status: "development" };
   }
   if (deploymentEnvironment === "preview" && isTestingProject) {
-    return { allowed: true, status: "preview" };
-  }
-  if (deploymentEnvironment === "production" && isProductionProject && productionSchemaReady) {
-    return { allowed: true, status: "production" };
+    return { allowed: true, customerWorkspaceAllowed: true, status: "preview" };
   }
   if (deploymentEnvironment === "production" && isProductionProject) {
-    return { allowed: false, status: "production-schema-pending" };
+    if (productionSchemaReady) {
+      return { allowed: true, customerWorkspaceAllowed: true, status: "production" };
+    }
+    if (productionWorkspaceReady) {
+      return { allowed: false, customerWorkspaceAllowed: true, status: "production-workspace-only" };
+    }
+    return { allowed: false, customerWorkspaceAllowed: false, status: "production-schema-pending" };
   }
   if (deploymentEnvironment === "production") {
-    return { allowed: false, status: "production-target-mismatch" };
+    return { allowed: false, customerWorkspaceAllowed: false, status: "production-target-mismatch" };
   }
   if (deploymentEnvironment === "preview") {
-    return { allowed: false, status: "preview-target-mismatch" };
+    return { allowed: false, customerWorkspaceAllowed: false, status: "preview-target-mismatch" };
   }
-  return { allowed: false, status: "unsupported-environment" };
+  return { allowed: false, customerWorkspaceAllowed: false, status: "unsupported-environment" };
 }
