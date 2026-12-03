@@ -497,3 +497,169 @@ an approved managed `pg_cron` prerequisite, an explicit reviewed schedule,
 the expiry/unpublish proposal, the strict paid publication gate, and the
 serialized public-submission trigger proposal — all replayed and tested
 together. No Production changes were made.
+
+### Combined package dependency, transaction, deletion, and scheduler review — 2026-12-04
+
+The candidate installation package must be treated as a dependency-ordered set,
+not just the three newest proposals:
+
+1. Create the private one-time order ledger and replace the Production billing
+   plan/trial constraint as required. The current candidate source is
+   `20261127050231_site_studio_one_time_publishing_orders.sql`; it is
+   historical/Testing001-derived and still requires exact Production replay.
+2. Create the private payment-evidence ledger and its service-role-only
+   record/fulfillment RPCs from
+   `20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql`.
+3. Apply the forward checkout/provider-request contract
+   `20261203130000_site_publishing_order_checkout_contract.sql`.
+4. Apply customer recovery
+   `20261203140000_site_publishing_customer_order_recovery.sql`.
+5. Apply the Production-baseline-compatible account-deletion barrier
+   `20261203160000_block_account_deletion_with_open_site_orders.sql`.
+6. Apply the strict paid publication gate proposal
+   `20261203150000_strict_paid_site_publication_gate.sql`.
+7. Apply the serialized public-submission entitlement proposal
+   `20261204120000_serialized_public_submission_entitlement.sql`.
+8. Apply the serialized expiry/unpublish writer proposal
+   `20261204160000_serialized_expiry_and_unpublish_writer_protocol.sql`.
+9. Apply the account-deletion payment-history anonymization proposal
+   `20261204180000_anonymize_site_publishing_orders_on_account_deletion.sql`.
+10. Only after the corrected worker is installed, apply the separate expiry
+    schedule proposal
+    `20261204190000_schedule_site_publication_expiry.sql`.
+
+The old order/evidence modules are not yet cleared for Production; they need
+schema/constraint parity checks against the actual Production baseline. The
+order and evidence tables are absent from Production today, so checkout,
+publication, webhook, and recovery RPCs cannot be deployed ahead of them.
+
+#### Two checkout migration defects corrected
+
+The checkout migration had two definitions of
+`public.fail_site_publishing_order(uuid)`. The later definition overwrote the
+earlier lock-safe implementation with an unlocked row update. The duplicate
+definition was removed in commit
+`9b090306e9583308229cfe0aa0ebbd7db32bdf57`.
+
+The same migration also had an early `COMMIT` before the provider-order
+attachment/failure routines, leaving later DDL outside the intended atomic
+transaction. The early commit was removed in
+`69ee5686b4878e3c4b052859a6df54a72fff52bc`. Source-contract assertions now
+require exactly one definition of the failure RPC, owner -> project mutex ->
+row update ordering, and one BEGIN/COMMIT pair. Test additions/fixes are in
+`41d8eccdb41dec6a4ac2e0ed446fdc90df9dc3d1` and
+`27244705d69336a5de53896b7f25b1dd54e81b2b`. These tests are not yet run.
+
+#### Account deletion compatibility and retained payment history
+
+The first account-deletion proposal referenced Testing001-only legacy tables
+(`organizers`, `events`, `registrations`, `payment_evidence`,
+`organizer_event_access`, `audit_logs`, and `organizer_applications`).
+Read-only Production inspection confirms those relations are absent. The
+migration was rewritten to preserve the live Production
+`prepare_account_deletion(uuid)` implementation and add only the open-order
+barrier; it no longer references those legacy tables. Commit:
+`a35b50b9105aa030523803fe3acaef638d1689f5`.
+
+A second issue was found in the historical order table DDL: both
+`project_id` and `owner_user_id` use `ON DELETE RESTRICT`. That would block
+Auth/project cascades even for settled or failed orders, despite the account
+deletion guard correctly blocking only unresolved provider orders. Added a
+proposal to make those two associations nullable with `ON DELETE SET NULL`,
+while retaining the order row, provider identifiers, amount, receipt, and
+payment-evidence FK. A trigger prevents either cleared association from being
+reassigned. This anonymization proposal does not delete financial history:
+`supabase/proposals/20261204180000_anonymize_site_publishing_orders_on_account_deletion.sql`.
+A dedicated source-contract test is
+`tests/site-studio/site-publishing-order-account-anonymization-contract.test.js`.
+Both are proposal/test only and have not been run against PostgreSQL.
+
+#### Managed pg_cron installation — Production, 2026-12-04
+
+The owner explicitly requested the managed scheduler be installed separately.
+On Production project `gttcbcmwibafbvkebhhh` (PostgreSQL 17.12), applied the
+standalone extension operation documented by Supabase:
+
+- `CREATE EXTENSION IF NOT EXISTS pg_cron WITH SCHEMA pg_catalog`
+- grant schema usage and all cron-table privileges to `postgres`.
+
+Read-only verification confirms extension version `1.6.4`, extension schema
+`pg_catalog`, `cron.job` and `cron.job_run_details` exist, the
+`pg_cron launcher` is active, scheduler database is `postgres`, and both
+database/cron timezone are UTC/GMT. There are currently zero jobs and zero
+recent runs. `anon` and `authenticated` have no USAGE on schema `cron`;
+they cannot read or manage the scheduler tables. No schedule was created:
+the live expiry function is still the older lock-unsafe worker. The corrected
+worker must be installed and verified before scheduling it.
+
+The separate idempotent schedule proposal is
+`supabase/proposals/20261204190000_schedule_site_publication_expiry.sql`.
+It schedules only `site-entitlement-expiry` once per minute and refuses to
+run unless both `cron.job` and the corrected expiry function exist. It does
+not enable public enforcement or submission switches.
+
+#### PostgreSQL 17 replay and concurrency harness status
+
+The current execution container has PostgreSQL 17.11 client development
+metadata only (`pg_config`); it has no `postgres`, `initdb`, `psql`,
+Docker/Podman runtime, Deno, PGlite package, or repository checkout. Network
+DNS is unavailable, so PostgreSQL binaries, npm dependencies, or source
+archives cannot be fetched. A Supabase development branch would incur hourly
+compute charges and is not being created under the no-paid-infrastructure
+constraint. GitHub Actions workflow dispatch is not exposed by the connected
+GitHub tool.
+
+Therefore no disposable PostgreSQL 17 replay, actual multi-session advisory
+lock race test, Deno Edge Function check, or source-contract test execution is
+claimed. Static review and source-contract additions are not substitutes.
+Required next validation remains: replay the exact Production baseline plus
+all ten ordered package components on a disposable PostgreSQL 17/Supabase
+stack; run all Deno/PGlite/Node tests; and execute genuine two-session
+concurrency tests for checkout, publication, expiry, submissions, and account
+deletion. The existing Actions workflow can be run manually by an authorized
+operator once the latest branch is ready.
+
+#### Auth and PostgREST configuration verification — 2026-12-04
+
+- Supabase Auth currently has 3 users, all email-confirmed; identity rows show
+  3 Google and 2 email identities. Identity rows are evidence of prior
+  provider usage, not proof that Google OAuth is currently enabled or that its
+  redirect/client settings are correct.
+- The current Supabase security issue check still reports
+  `auth_leaked_password_protection` as disabled. This must be enabled before
+  public email/password signup; no Auth settings were changed.
+- The SQL session reports `pgrst.db_schemas`,
+  `pgrst.db_extra_search_path`, and `pgrst.db_pre_request` unset. These
+  session settings do not expose the gateway's effective PostgREST
+  configuration. The actual exposed schema list and Google OAuth provider
+  settings require Dashboard/Management API inspection; the connected
+  Supabase tools do not expose those settings. Do not claim them verified.
+
+#### Payment Edge Function / customer-journey status — 2026-12-04
+
+Production currently has only `production-owner-bootstrap` and
+`site-public-asset` deployed. The four payment functions
+(`create-site-publishing-order`, `verify-site-publishing-payment`,
+`razorpay-site-publishing-webhook`, and
+`reconcile-my-site-publishing-order`) are not deployed. No secrets were read,
+changed, or deployed.
+
+Static source review confirms the intended JWT boundary:
+customer create/verify/recovery functions use `verify_jwt = true`; the
+Razorpay webhook uses `verify_jwt = false` and must authenticate by the exact
+raw-body HMAC signature. The functions require
+`SUPABASE_URL`, `SUPABASE_ANON_KEY`,
+`SUPABASE_SERVICE_ROLE_KEY`, `RAZORPAY_MODE=test`,
+`RAZORPAY_KEY_ID`, and `RAZORPAY_KEY_SECRET`; the webhook additionally
+requires `RAZORPAY_WEBHOOK_SECRET`. Create/verify also fail closed unless all
+five `DIMW_BILLING_*` approval/release flags are explicitly true. Those
+secrets/flags are not verified as present, and must not be populated with
+invented values.
+
+The source is Test Mode only (`RAZORPAY_MODE` must equal `test`); this is
+compatible with the no-live-charge constraint, but it does not prove a working
+Production live-payment lane. The complete browser journey remains untested:
+signup/login, project/template creation, checkout, provider callback/webhook,
+reconciliation, paid publication, retry after captured-but-not-published,
+unpublish, expiry, and account deletion all require real integration/E2E
+validation. No payment function was deployed and no payment was initiated.
