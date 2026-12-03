@@ -11,7 +11,7 @@ const createOrderFunction = readFileSync(new URL("../../supabase/functions/creat
 const orderContractMigration = readFileSync(new URL("../../supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", import.meta.url), "utf8");
 const orderProposal = readFileSync(new URL("../../supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql", import.meta.url), "utf8");
 const paymentEvidenceMigration = readFileSync(new URL("../../supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url), "utf8");
-const orderHistoryMigration = readFileSync(new URL("../../supabase/migrations/20261203150000_site_publishing_order_history_retention.sql", import.meta.url), "utf8");
+const orderHistoryMigration = readFileSync(new URL("../../supabase/migrations/20261127050232_site_publishing_order_history_retention.sql", import.meta.url), "utf8");
 
 
 
