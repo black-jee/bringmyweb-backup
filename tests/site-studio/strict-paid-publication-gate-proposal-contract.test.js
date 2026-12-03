@@ -65,18 +65,18 @@ test("public publication RPC follows the shared owner-project-draft-project-row 
   assert.ok(versionInsert > paidCheck && publicationInsert > paidCheck);
   const unlockedLookup = publish.slice(projectLookup, projectMutex);
   assert.doesNotMatch(unlockedLookup, /for update/i, "resolve project before taking the project mutex");
-  assert.match(publish, /pg_catalog\\.pg_advisory_xact_lock\\([\\s\\S]*pg_catalog\\.hashtextextended\\('site-test-payment:'/);
-  assert.match(publish, /v_draft\\.project_id is distinct from v_project_id/);
-  assert.match(publish, /v_draft\\.revision <> p_expected_revision/);
+  assert.match(publish, /pg_catalog\.pg_advisory_xact_lock\\([\\s\\S]*pg_catalog\.hashtextextended\\('site-test-payment:'/);
+  assert.match(publish, /v_draft\.project_id is distinct from v_project_id/);
+  assert.match(publish, /v_draft\.revision <> p_expected_revision/);
   const publicationTime = publish.indexOf("v_published_at := pg_catalog.clock_timestamp()");
   assert.ok(publicationTime > projectRowLock && publicationTime < paidCheck, "one post-lock timestamp must be captured before and supplied to paid authorization");
   assert.ok(publish.includes("private.site_project_has_paid_publishing_entitlement(v_project_id, v_user_id, v_published_at)"));
-  assert.match(publish, /draft\\.owner_user_id = v_user_id/);
-  assert.match(publish, /project\\.owner_user_id = v_user_id/);
-  assert.match(publish, /release\\.is_active/);
+  assert.match(publish, /draft\.owner_user_id = v_user_id/);
+  assert.match(publish, /project\.owner_user_id = v_user_id/);
+  assert.match(publish, /release\.is_active/);
   assert.match(publish, /on conflict on constraint site_publications_pkey/i);
   assert.match(publish, /set search_path = ''/i);
-  assert.match(proposal, /grant execute on function public\\.publish_site_version\\(uuid, bigint\\) to authenticated/i);
+  assert.match(proposal, /grant execute on function public\.publish_site_version\\(uuid, bigint\\) to authenticated/i);
 });
 
 test("proposal and validation document preserve non-installation and concurrency requirements", () => {
@@ -124,7 +124,7 @@ test("checkout locks and classifies existing billing before order creation", () 
   assert.match(createOrder, /pricing_version = 'dimw-one-time-v1'/);
   assert.match(createOrder, /billing_period_start <= v_checked_at/);
   assert.match(createOrder, /razorpay_order_id[\s\S]*razorpay_payment_id[\s\S]*last_payment_at[\s\S]*last_payment_at <= v_checked_at/);
-  assert.match(createOrder, /private\\.site_publishing_orders as paid_order[\\s\\S]*paid_order\\.status = 'paid'[\\s\\S]*private\\.site_publishing_payment_evidence as evidence[\\s\\S]*evidence\\.processing_status = 'processed'[\\s\\S]*evidence\\.processed_at <= v_checked_at/);
+  assert.match(createOrder, /private\.site_publishing_orders as paid_order[\\s\\S]*paid_order\.status = 'paid'[\\s\\S]*private\.site_publishing_payment_evidence as evidence[\\s\\S]*evidence\.processing_status = 'processed'[\\s\\S]*evidence\.processed_at <= v_checked_at/);
   assert.match(createOrder, /billing_record_manual_review_required/);
   assert.match(createOrder, /site_publishing_already_active/);
   assert.match(createOrder, /billing_status = 'trialing'[\s\S]*checkout/);
