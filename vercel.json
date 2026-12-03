@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/templates/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/templates",
       "destination": "/index.html"
     },
@@ -156,6 +160,15 @@
     },
     {
       "source": "/templates",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store, max-age=0, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/templates/",
       "headers": [
         {
           "key": "Cache-Control",
