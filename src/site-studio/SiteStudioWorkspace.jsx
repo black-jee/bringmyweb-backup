@@ -1396,16 +1396,18 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       });
       checkout.on("payment.failed", (event) => {
         setCheckoutBusy(false);
-        setError(event?.error?.description || "Razorpay reported that this Test Mode payment did not complete. Your existing website access is unchanged.");
+        setError(event?.error?.description || (productionCheckout
+          ? "Razorpay Test Mode payment did not complete. Your existing website access is unchanged."
+          : "Razorpay Test Mode payment did not complete. Your existing website access is unchanged."));
         setNotice("");
         setScreen("publish-plans");
-        // A provider failure callback is not proof the order is closed; show its current server status.
-        void loadTestPaymentTransactions();
+        // Test Mode has an owner-visible transaction ledger; Production order recovery is server-only.
+        if (!productionCheckout) void loadTestPaymentTransactions();
       });
       checkout.open();
     } catch (reason) {
       setCheckoutBusy(false);
-      setError(reason.message || "Razorpay Test Mode checkout could not be started.");
+      setError(reason.message || (productionCheckout ? "Production Test Mode checkout could not be started." : "Razorpay Test Mode checkout could not be started."));
       // The Edge Function may have created a provider order even if the
       // browser lost its response or failed to load the Checkout SDK. Refresh
       // owner-scoped history so the customer can resume/reconcile that order.
