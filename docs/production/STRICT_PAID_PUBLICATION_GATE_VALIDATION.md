@@ -287,3 +287,36 @@ A separate proposal was added after confirming the Production insert triggers al
 - The proposal does not enable `public_enforcement_enabled`, `enquiries_enabled`, `forms_enabled`, or `reviews_enabled`.
 
 **Validation status:** this is proposal-only source, not a Production migration. The new contract test has been added but has not been executed. No disposable PostgreSQL concurrency test has yet run, so the proposal is not install-ready. Before acceptance, verify the exact live table/column definitions and trigger attachment on an exact disposable Production baseline, then run two-session submission-versus-expiry tests under the supported transaction isolation level. Also test every billing state and assert denied submissions leave no submission or rate-limit side effects. No Production objects or settings were changed.
+
+### Submission snapshot-isolation requirement
+
+The serialized submission-trigger proposal now fails closed unless
+`current_setting('transaction_isolation') = 'read committed'`. This is
+intentional: after waiting for the owner/project advisory locks, the trigger
+must evaluate entitlement with a fresh statement snapshot. A transaction-wide
+snapshot under REPEATABLE READ or SERIALIZABLE could otherwise continue to see
+pre-expiry billing/publication rows even after the expiry worker commits.
+The public PostgREST submission path is expected to use READ COMMITTED; verify
+that assumption against the deployed API transaction configuration before
+installing the proposal. If another supported caller uses a stronger isolation
+level, it must be given a separately designed retry/serialization contract
+rather than silently bypassing this guard.
+
+Required disposable PostgreSQL concurrency matrix:
+1. Hold the project mutex in session A, begin submission in session B, expire
+   entitlement and commit A, then release B; B must reject and create no row.
+2. Hold the project mutex in session A, begin expiry in session B while the
+   entitlement is still valid, commit a submission in A, then release B; expiry
+   must re-read state and must not expire a renewed/valid entitlement.
+3. Run submission and expiry in opposite start orders repeatedly; assert owner
+   lock precedes project mutex in both code paths and no deadlocks occur.
+4. Repeat for enquiry, form, and review triggers, including mismatched owner IDs.
+5. Verify trialing, active, grace, paused, cancelled, completed, missing-billing,
+   expired-period, and legacy_review cases against the intended public-read policy.
+6. Verify each submission-release switch remains fail-closed and denied attempts
+   leave no submission, rate-limit, or audit side effects.
+7. Run the matrix under READ COMMITTED and assert REPEATABLE READ/SERIALIZABLE
+   callers fail closed with SQLSTATE 40001.
+
+These are acceptance tests, not claims of completed execution. The SQL remains a
+proposal until exact-baseline replay and the two-session PostgreSQL matrix pass.
