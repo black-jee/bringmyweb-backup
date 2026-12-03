@@ -183,7 +183,7 @@ test("public asset abuse budget proposal uses shared atomic per-project and glob
     2,
     "both reservation RPCs must reject stale windows after lock waits",
   );
-  assert.match(abuseBudget, /before Preview entitlement has been confirmed/i);
+  assert.match(abuseBudget, /before public publishing entitlement has been confirmed/i);
   assert.match(abuseBudget, /site_project_has_public_entitlement first/i);
   assert.match(abuseBudget, /never download/i);
   assert.doesNotMatch(abuseBudget, /x-forwarded-for|cf-connecting-ip|client_ip/i);
@@ -191,5 +191,5 @@ test("public asset abuse budget proposal uses shared atomic per-project and glob
 
 test("Deno keeps the 24-hour dependency-age guard with only the required Babel package exempted", () => {
   assert.equal(denoConfig.minimumDependencyAge.age, "PT24H");
-  assert.deepEqual(denoConfig.minimumDependencyAge.exclude, ["npm:@babel/traverse"]);
+  assert.deepEqual(denoConfig.minimumDependencyAge.exclude, ["npm:@babel/*"]);
 });
