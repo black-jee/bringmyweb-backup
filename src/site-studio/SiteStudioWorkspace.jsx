@@ -1262,7 +1262,14 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         let code = "";
         try { code = (await orderError.context?.json())?.error || ""; } catch { /* use the safe fallback below */ }
         if (productionCheckout && code === "publishing_checkout_not_approved") throw new Error("Production checkout is not released yet. No payment was attempted.");
-        if (productionCheckout && code === "payment_order_reconciliation_pending") throw new Error("Your previous Production order has an uncertain provider result. Do not pay again; the existing order requires secure reconciliation.");
+        if (productionCheckout && ["payment_order_reconciliation_pending", "payment_order_request_already_claimed"].includes(code)) {
+          const pendingOrder = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, clientRequestId, planId: plan.id, phase: "verification" };
+          setProductionPublicationPending(pendingOrder);
+          try { window.localStorage.setItem("bringmyweb:production-payment-pending:" + activeDraft.projectId, JSON.stringify(pendingOrder)); } catch { /* best-effort recovery marker */ }
+          setNotice("Your existing Production order is being checked. Do not pay again; use Check payment status to recover the same order.");
+          setScreen("publish-plans");
+          return;
+        }
         if (productionCheckout && code === "publishing_order_not_retryable") throw new Error("Your existing Production order cannot be retried automatically. No second order was created.");
         if (code === "test_payment_lane_not_enabled") throw new Error("Test Mode checkout is not enabled in this Preview. No order or payment was created.");
         if (code === "account_unavailable") throw new Error("This account is temporarily unavailable for new checkout. Resolve the account restriction before trying again.");
@@ -1478,11 +1485,14 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     setError("");
     try {
       if (pending && ["created", "verification", "fulfillment"].includes(pending.phase)) {
-        if (!pending.orderRecordId) {
+        if (!pending.orderRecordId && !(pending.projectId && pending.clientRequestId)) {
           throw new Error("The saved order reference is missing. Do not pay again; support must locate the existing order.");
         }
+        const recoveryBody = pending.orderRecordId
+          ? { orderRecordId: pending.orderRecordId }
+          : { projectId: pending.projectId, clientRequestId: pending.clientRequestId };
         const { data: recovery, error: recoveryError } = await supabase.functions.invoke("reconcile-my-site-publishing-order", {
-          body: { orderRecordId: pending.orderRecordId },
+          body: recoveryBody,
         });
         if (!recoveryError && recovery?.payment === "awaiting_payment") {
           setProductionPublicationPending(null);
