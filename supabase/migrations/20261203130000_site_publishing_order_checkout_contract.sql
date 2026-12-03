@@ -247,4 +247,32 @@ revoke all on function public.attach_site_publishing_provider_order(uuid, text)
 grant execute on function public.attach_site_publishing_provider_order(uuid, text)
   to service_role;
 
+
+-- A definite provider 4xx rejection occurs after the request is claimed.
+-- Permit only that in-flight requesting row to become terminal failed; an
+-- ambiguous provider_unknown row must never be failed/retried automatically.
+create or replace function public.fail_site_publishing_order(p_order_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_rows integer;
+begin
+  update private.site_publishing_orders
+     set status = 'failed'
+   where id = p_order_id
+     and status in ('pending', 'requesting', 'created')
+     and paid_at is null;
+  get diagnostics v_rows = row_count;
+  return v_rows = 1;
+end;
+$function$;
+
+revoke all on function public.fail_site_publishing_order(uuid)
+  from public, anon, authenticated;
+grant execute on function public.fail_site_publishing_order(uuid)
+  to service_role;
+
 commit;
