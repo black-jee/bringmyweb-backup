@@ -177,7 +177,7 @@ Deno.serve(async (req: Request) => {
           // must remain recoverable rather than strand an active order.
           return reply(origin, 503, { error: "payment_order_reconciliation_pending" });
         }
-        return reply(origin, 502, { error: "payment_order_creation_failed" });
+        return reply(origin, 409, { error: "payment_order_not_retryable" });
       }
       await markAmbiguousOrder();
       return reply(origin, 503, { error: "payment_order_reconciliation_pending" });
