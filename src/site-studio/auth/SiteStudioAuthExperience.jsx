@@ -67,21 +67,19 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
 
   const beginOwnerMfa = async (user) => {
     if (!productionOwnerAuth || user?.email?.trim().toLowerCase() !== "bhavishyanamdeo23@gmail.com") return false;
-    const { data: profile, error: profileError } = await supabase.from("profiles").select("platform_role").eq("id", user.id).maybeSingle();
-    if (profileError || !profile || !["member", "owner"].includes(profile.platform_role)) throw new Error("Production owner profile could not be verified.");
     const { data: factors, error: factorError } = await supabase.auth.mfa.listFactors();
     if (factorError) throw factorError;
     const verified = factors?.totp?.find((factor) => factor.status === "verified");
     if (verified) {
       const { data: challenge, error: challengeError } = await supabase.auth.mfa.challenge({ factorId: verified.id });
       if (challengeError) throw challengeError;
-      setOwnerMfa({ factorId: verified.id, challengeId: challenge.id, role: profile.platform_role });
+      setOwnerMfa({ factorId: verified.id, challengeId: challenge.id });
       setSuccess("Enter the current code from your authenticator app to continue.");
       return true;
     }
     const { data: enrollment, error: enrollError } = await supabase.auth.mfa.enroll({ factorType: "totp", friendlyName: "BringMyWeb Production owner" });
     if (enrollError) throw enrollError;
-    setOwnerMfa({ factorId: enrollment.id, challengeId: null, role: profile.platform_role, qrCode: enrollment.totp?.qr_code || "", secret: enrollment.totp?.secret || "" });
+    setOwnerMfa({ factorId: enrollment.id, challengeId: null, qrCode: enrollment.totp?.qr_code || "", secret: enrollment.totp?.secret || "" });
     setSuccess("Scan the QR code with an authenticator app, then enter its six-digit code.");
     return true;
   };
