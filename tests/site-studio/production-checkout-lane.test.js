@@ -139,7 +139,7 @@ test("Definite provider rejection retires the client intent only after the DB ma
   assert.match(createOrderFunction, /const failDefiniteOrder = async \(\) => \{[\s\S]*return !error && data === true/);
   assert.match(createOrderFunction, /const markedFailed = await failDefiniteOrder\(\)/);
   assert.match(createOrderFunction, /if \(!markedFailed\)[\s\S]*payment_order_reconciliation_pending/);
-  assert.match(createOrderFunction, /return reply\(origin, 502, \{ error: "payment_order_creation_failed" \}\)/);
+  assert.match(createOrderFunction, /return reply\(origin, 409, \{ error: "payment_order_not_retryable" \}\)/);
 });
 
 test("Production checkout UI handles the exact server retry response code", () => {
