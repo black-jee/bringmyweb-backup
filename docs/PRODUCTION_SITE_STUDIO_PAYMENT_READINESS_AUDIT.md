@@ -435,3 +435,8 @@ A further read-only Production catalog check confirms `private.is_active_account
 ## Checkout retry response contract correction (2026-12-03)
 
 A frontend/server contract comparison found one remaining mismatch: `create-site-publishing-order` returns `payment_order_not_retryable`, while the Production customer workspace was checking for `publishing_order_not_retryable`. The generic fallback remained fail-closed, but the intended customer explanation was unreachable. PR #9 now checks the exact server response and adds a source-contract assertion that prevents the names drifting again. No payment or order state was changed.
+
+
+## Unpaid-order recovery visibility correction (2026-12-03)
+
+A customer-flow review found that the workspace persisted a `created` order marker after checkout was dismissed (and rehydrated that phase after a page reload), and the retry handler already knew how to reconcile it, but the visible recovery action only rendered for `verification` and `fulfillment`. A customer could therefore be left with a saved unpaid order but no visible way to check/resume that same order. PR #9 now includes `created` in the visible pending-order action, and a source-contract test asserts both the visible phase and the recovery handler phase sets. This resumes the same order and does not create another payable order. No provider request or payment was made.
