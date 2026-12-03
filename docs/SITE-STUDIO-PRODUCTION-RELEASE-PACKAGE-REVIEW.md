@@ -569,3 +569,12 @@ The live Security Advisor reported nine RLS-enabled/no-policy findings, all on `
 The advisor findings still require a full per-function and private-schema exposure review; this summary is not a blanket approval of every privileged function. Leaked-password protection remains a separate Auth hardening item.
 
 **Launch decision:** the live database baseline and core RLS posture are substantially present, but Production is not ready to open customer workspaces yet. The release-setting gates remain false, private asset delivery remains disabled, and the two RPC compatibility gaps must be resolved and verified. No database writes, flag changes, Auth changes, Storage changes, or deployments were made during this audit.
+
+
+## 24. Primary-owner bootstrap state — 2026-12-03
+
+A read-only Production identity check for the previously designated primary owner found: the Auth identity exists, is email-confirmed and not banned; a matching `public.profiles` row exists with `platform_role='member'`; no profile currently has `platform_role='owner'`; the identity is not an SSO identity. No identity values or credentials were changed.
+
+The deployed `production-owner-bootstrap` Edge Function is ACTIVE (version 3), requires a verified bearer JWT with `aal='aal2'`, a confirmed non-banned primary-owner identity, and an allowed production origin. It then calls `claim_initial_platform_owner`, which is service-role-only, atomically locks the initial-owner claim, checks the exact primary-owner email, requires no existing owner, and promotes only the existing `member` profile. The Edge Function is configured with JWT verification enabled. Therefore the database is ready for the intended one-time owner claim, but the claim has not happened yet; the owner must first complete authenticator-based AAL2 sign-in, then invoke the guarded bootstrap flow from an allowed app origin. Do not bypass AAL2, invoke the service-only RPC directly as a customer, or weaken the one-time claim guard.
+
+This owner bootstrap is separate from ordinary customer login. The confirmed customer Auth identity can sign in, but customer workspace access remains subject to the closed Production schema/release gate. No owner claim, database write, Auth setting, secret, or deployment was changed in this audit.
