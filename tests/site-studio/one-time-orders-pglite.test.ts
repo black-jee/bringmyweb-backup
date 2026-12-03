@@ -193,6 +193,23 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       [rejected.order_id],
     );
     assert.equal(rejectedStatus.rows[0].status, "failed");
+    const ambiguous = await createOrder("publish_1_month", "66666666-6666-4666-8666-666666666666", paidOnlyProjectId);
+    const ambiguousClaim = await db.query(
+      "select public.claim_site_publishing_provider_request($1::uuid) as claimed",
+      [ambiguous.order_id],
+    );
+    assert.equal(ambiguousClaim.rows[0].claimed, true);
+    const markedUnknown = await db.query(
+      "select public.mark_site_publishing_order_provider_unknown($1::uuid) as marked",
+      [ambiguous.order_id],
+    );
+    assert.equal(markedUnknown.rows[0].marked, true);
+    const mustNotFailUnknown = await db.query(
+      "select public.fail_site_publishing_order($1::uuid) as failed",
+      [ambiguous.order_id],
+    );
+    assert.equal(mustNotFailUnknown.rows[0].failed, false, "ambiguous provider outcomes must never be failed or retried blindly");
+
     const cleanRetry = await createOrder("publish_1_month", requestC, trialProjectId);
     assert.notEqual(cleanRetry.order_id, rejected.order_id);
     assert.equal(cleanRetry.order_status, "pending");
