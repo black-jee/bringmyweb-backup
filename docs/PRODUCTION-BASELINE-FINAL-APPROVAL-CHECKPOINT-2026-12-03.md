@@ -128,3 +128,18 @@ This section supersedes the earlier statements above that the latest installer p
 - PR #2 remains OPEN, DRAFT, UNMERGED. No Production or Testing001 writes, deployment, feature activation, or merge occurred.
 
 **Production gate:** obtain a fresh read-only Production snapshot immediately before any install, then obtain the exact package approval quoted in this checkpoint. The no-backup instruction and generic “continue” are not that approval. Keep all Production writes blocked until then.
+
+
+## Fresh read-only Production catalog check after run #4 — 3 Dec 2026
+
+A new read-only check was completed against the dedicated target after the successful disposable integration run:
+
+- Project `bringmyweb-production`, ref `gttcbcmwibafbvkebhhh`, region `ap-south-1`, status `ACTIVE_HEALTHY`, PostgreSQL `17.12.0.002`.
+- Application relations: 0; application routines: 0; application triggers: 0; application policies: 0.
+- Auth users: 0; Storage buckets: 0; Storage objects: 0; baseline installation ledger: 0.
+- Supabase migration history: empty; deployed Edge Functions: none.
+- Security, performance and health advisor findings: 0 in each category.
+- This was read-only inspection. No SQL, Auth, Storage, Edge Function, secret, payment, or hosting writes were performed. Testing001 was not modified.
+- The check confirms the target remains empty at this inspection point; it is not a backup and must be repeated immediately before any eventual installation.
+
+PR #2 was rechecked after the documentation updates: OPEN, DRAFT, UNMERGED. GitHub reported `mergeable=true` at the latest metadata read; no merge or branch retarget was performed.
