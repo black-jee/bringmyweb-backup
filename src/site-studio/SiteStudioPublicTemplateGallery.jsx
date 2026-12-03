@@ -19,8 +19,10 @@ function PublicTemplatePreview({ templatePackage, document = templatePackage.def
   </div>;
 }
 
-function signupForTemplate(packageId) {
-  const next = "/studio?page=template-preview&template=" + encodeURIComponent(packageId);
+function signupForTemplate(packageId, paletteId = "") {
+  const params = new URLSearchParams({ page: "template-preview", template: packageId });
+  if (paletteId) params.set("palette", paletteId);
+  const next = "/studio?" + params.toString();
   window.location.assign("/signup?next=" + encodeURIComponent(next));
 }
 
@@ -52,7 +54,7 @@ export default function SiteStudioPublicTemplateGallery() {
       <header className="studio-nav">
         <a className="studio-back" href="/templates"><ArrowLeft size={16}/> All templates</a>
         <span className="studio-brand"><Sparkles size={17}/> {selectedTemplate.metadata.name}</span>
-        <button className="studio-primary" type="button" onClick={() => signupForTemplate(packageId)}>Use this template <ArrowRight size={16}/></button>
+        <button className="studio-primary" type="button" onClick={() => signupForTemplate(packageId, paletteId)}>Use this template <ArrowRight size={16}/></button>
       </header>
       {options.length > 0 && <nav className="studio-template-preview-palette" aria-label="Choose a colour palette">
         <span>Colour palette</span>
@@ -91,7 +93,7 @@ export default function SiteStudioPublicTemplateGallery() {
           return <StudioTemplateCard key={packageId} templatePackage={templatePackage} Preview={PublicTemplatePreview}
             selectedPaletteId={selectedPaletteId} onPaletteChange={(value) => setPalettes((current) => ({ ...current, [packageId]: value }))}
             onPreview={(id, paletteId) => window.location.assign("/templates?template=" + encodeURIComponent(id) + "&palette=" + encodeURIComponent(paletteId || ""))}
-            onUse={() => signupForTemplate(packageId)} busy={false}/>;
+            onUse={() => signupForTemplate(packageId, selectedPaletteId)} busy={false}/>;
         })}
       </div> : <section className="studio-empty"><Search size={24}/><h2>No matching templates</h2><p>Try another search or clear your filters.</p><button className="studio-secondary" type="button" onClick={() => { setQuery(""); setCategory("all"); setTier("all"); }}>Clear filters</button></section>}
       <footer className="studio-public-gallery-footer"><span>Ready when you are.</span><a href="/signup">Create your website <ArrowRight size={15}/></a></footer>
