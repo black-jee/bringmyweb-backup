@@ -2,7 +2,10 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 
 const OWNER_EMAIL = "bhavishyanamdeo23@gmail.com";
-const ALLOWED_ORIGINS = new Set(["https://bringmyweb-backup.vercel.app"]);
+const ALLOWED_ORIGINS = new Set([
+  "https://bringmyweb-backup.vercel.app",
+  "https://bringmyweb-backup.onrender.com",
+]);
 
 function json(origin: string, status: number, body: Record<string, unknown>) {
   const headers = new Headers({
