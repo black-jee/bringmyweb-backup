@@ -38,7 +38,7 @@ function PasswordToggle({ visible, onClick, label }) {
   );
 }
 
-export default function SiteStudioAuthExperience({ mode = "signin", notice = "", recoverySession = false }) {
+export default function SiteStudioAuthExperience({ mode = "signin", notice = "", recoverySession = false, productionOwnerAuth = false, ownerMfaUser = null }) {
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -66,7 +66,7 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
   const authHref = (path) => path + "?next=" + encodeURIComponent(returnTo);
 
   const beginOwnerMfa = async (user) => {
-    if (user?.email?.trim().toLowerCase() !== "bhavishyanamdeo23@gmail.com") return false;
+    if (!productionOwnerAuth || user?.email?.trim().toLowerCase() !== "bhavishyanamdeo23@gmail.com") return false;
     const { data: profile, error: profileError } = await supabase.from("profiles").select("platform_role").eq("id", user.id).maybeSingle();
     if (profileError || !profile || !["member", "owner"].includes(profile.platform_role)) throw new Error("Production owner profile could not be verified.");
     const { data: factors, error: factorError } = await supabase.auth.mfa.listFactors();
@@ -113,6 +113,8 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
       setBusy(false);
     }
   };
+  useEffect(() => { if (productionOwnerAuth && ownerMfaUser) { beginOwnerMfa(ownerMfaUser).catch((reason) => setError(reason?.message || "Production owner authenticator setup could not be started.")); } }, [productionOwnerAuth, ownerMfaUser?.id]);
+
   const isSignup = mode === "signup";
   const isForgot = mode === "forgot";
   const isReset = mode === "reset";
@@ -191,9 +193,7 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
         password
       });
       if (signinError) throw signinError;
-      const { data: signedIn } = await supabase.auth.getUser();
-      const needsOwnerMfa = await beginOwnerMfa(signedIn?.user);
-      if (!needsOwnerMfa) window.location.assign(returnTo);
+      window.location.assign(returnTo);
     } catch (reason) {
       setError(reason?.message || "We couldn't complete that request. Please try again.");
     } finally {
