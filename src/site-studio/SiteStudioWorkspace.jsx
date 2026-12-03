@@ -538,7 +538,13 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [templateCategory, setTemplateCategory] = useState("all");
   const [templateTier, setTemplateTier] = useState("all");
   const [previewViewport, setPreviewViewport] = useState("desktop");
-  const [previewThemePreset, setPreviewThemePreset] = useState("rose");
+  const [previewThemePreset, setPreviewThemePreset] = useState(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedTemplate = params.get("template");
+    const requestedPalette = params.get("palette");
+    const options = getTemplatePreviewPalettes(requestedTemplate);
+    return options.some((option) => option.id === requestedPalette) ? requestedPalette : options[0]?.id || "rose";
+  });
   const [templatePaletteSelections, setTemplatePaletteSelections] = useState({});
   const [screen, setScreen] = useState(() => { const requested = new URLSearchParams(window.location.search).get("page"); const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return allowed.includes(requested) ? requested : "sites"; });
   const [activeDraft, setActiveDraft] = useState(null);
