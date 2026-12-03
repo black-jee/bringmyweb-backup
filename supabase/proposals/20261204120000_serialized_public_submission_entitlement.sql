@@ -136,6 +136,13 @@ as $function$
 declare
   v_owner_user_id uuid;
 begin
+  -- The post-lock recheck relies on READ COMMITTED obtaining a fresh
+  -- snapshot for each statement after an advisory-lock wait. Fail closed if
+  -- a caller uses a transaction-wide snapshot isolation level.
+  if current_setting('transaction_isolation') <> 'read committed' then
+    raise exception 'site_submission_requires_read_committed' using errcode = '40001';
+  end if;
+
   -- Resolve the immutable association without row locks, then follow the same
   -- advisory lock order as the expiry worker and payment/publication writers.
   select project.owner_user_id
@@ -185,6 +192,13 @@ as $function$
 declare
   v_owner_user_id uuid;
 begin
+  -- The post-lock recheck relies on READ COMMITTED obtaining a fresh
+  -- snapshot for each statement after an advisory-lock wait. Fail closed if
+  -- a caller uses a transaction-wide snapshot isolation level.
+  if current_setting('transaction_isolation') <> 'read committed' then
+    raise exception 'site_submission_requires_read_committed' using errcode = '40001';
+  end if;
+
   select project.owner_user_id
     into v_owner_user_id
     from public.site_projects project
