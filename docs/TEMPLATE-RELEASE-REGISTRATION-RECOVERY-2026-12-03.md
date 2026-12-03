@@ -55,7 +55,7 @@ The exact DIMW migration path was also fetched directly from `main` and `feat/pu
 
 ## State and next recovery route
 
-The latest PR #7 head remains `6056cea4b806cce8eb470a169928537af9eb13ba`, open, draft, unmerged, and reported non-mergeable. No tests, builds, Actions, deployment, database operation, or release-flag change was run as part of this follow-up.
+After this documentation update, PR #7 head is `c0f45b262cc2a0372a020791dd750d1df573d008`; the PR is open, draft, unmerged, and reported non-mergeable. No tests, builds, Actions, deployment, database operation, or release-flag change was run as part of this follow-up.
 
 The remaining useful recovery sources are an owner-provided original work-branch name/commit, a trusted repository backup/archive containing the migration files, or authorized read access to the relevant Supabase projects. Until one is available, keep both create actions fail-closed.
 
