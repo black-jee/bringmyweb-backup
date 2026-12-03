@@ -63,7 +63,7 @@ test("proposal and validation document preserve non-installation and concurrency
   assert.match(validation, /Status: proposal only[\s\S]*not approved for Production installation/i);
   assert.match(validation, /publication waits on owner lock[\s\S]*paid period expire/i);
   assert.match(validation, /cancel_at_period_end = true/i);
-  assert.match(validation, /checkout guard is not an entitlement proof/i);
+  assert.match(validation, /Checkout guard is not an entitlement proof/i);
   assert.match(validation, /Active row with future period start[\s\S]*manual review/i);
   assert.match(validation, /has not been parsed or executed by PostgreSQL/i);
   assert.match(validation, /Do not install this proposal/i);
