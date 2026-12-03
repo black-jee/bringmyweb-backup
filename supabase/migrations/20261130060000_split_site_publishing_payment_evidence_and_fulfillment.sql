@@ -1,3 +1,8 @@
+-- PROPOSAL ONLY — private payment-evidence ledger and service-role RPCs.
+-- This module depends on the reviewed one-time order ledger and Production
+-- billing-constraint parity. Do not install independently or before the full
+-- package has passed disposable PostgreSQL 17 replay and concurrency tests.
+
 begin;
 
 create table private.site_publishing_payment_evidence (
