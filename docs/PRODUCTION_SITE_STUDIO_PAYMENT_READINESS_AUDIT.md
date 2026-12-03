@@ -411,3 +411,10 @@ Follow-up: the same Render environment mismatch also existed in `SiteStudioPubli
 ## Customer signup role provisioning (read-only Production check, 2026-12-03)
 
 A read-only Production catalog inspection confirmed the `auth.users` insert trigger `on_auth_user_created_provision_site_studio_profile` calls `private.provision_site_studio_profile()`. The function treats user metadata only as display text and inserts `platform_role = 'member'`; it does not grant the platform-owner role based on signup metadata. This matches the customer-first requirement: ordinary new customers should enter their own member-scoped Site Studio workspace and should not depend on the deferred Bhavishya dashboard or owner bootstrap. No user records were queried or changed.
+
+
+## Test-to-migration fidelity correction (2026-12-03)
+
+A source audit found that `tests/site-studio/one-time-orders-pglite.test.ts` was executing `supabase/validation/site_studio_one_time_orders_proposal.sql`, not the timestamped order migration proposed for Production. That validation copy still carried the old subscription webhook-ledger implementation and could not validate the actual Production candidate. PR #9 now changes the PGlite test to execute `20261127050231_site_studio_one_time_publishing_orders.sql` directly and removes all legacy subscription-webhook fixture/assertion dependencies from that test. The divergent validation copy is now an intentional fail-closed deprecation guard.
+
+A dedicated `site-publishing-order-history-retention-pglite.test.ts` was added and included in `test:billing-sql-runtime`. It executes `20261127050232_site_publishing_order_history_retention.sql`, verifies the order's owner/project foreign keys are removed, deletes a synthetic owner (cascading the project), and checks that the order and payment-evidence relationship remain while direct table grants stay absent. These are test definitions only: no PGlite execution or Actions run has been performed in this environment, so no test is claimed as passing.
