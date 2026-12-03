@@ -11,13 +11,15 @@ A customer may create a new Site Studio publication only when the billing row be
 - `pricing_version = dimw-one-time-v1`
 - exact plan/amount pair: 1 month/₹300 = 30000 paise; 3 months/₹700 = 70000 paise; 6 months/₹1200 = 120000 paise
 - non-empty Razorpay order and payment references
+- matching immutable `private.site_publishing_orders` row in `paid` state with the same owner, project, plan, amount, currency, Razorpay order and payment references
+- matching `private.site_publishing_payment_evidence` row linked to that paid order, with the same provider references/amount/currency and `processing_status = processed` plus a non-null processing timestamp no later than the post-lock authorization time
 - non-null `last_payment_at` that is not later than the post-lock authorization timestamp
 - non-null period start/end with `start <= checked_at < end`
 - no subscription reference and no `cancelled_at`
 
 `cancel_at_period_end = true` is intentionally allowed while the paid period remains valid. It is a scheduled cancellation, not a forfeiture of already-paid time.
 
-This predicate is deliberately stricter than the public-serving/read entitlement predicate. Existing trial or legacy-review read behavior must not grant permission to write a new publication.
+The billing row is treated as a materialized entitlement record, not standalone proof of capture. The additional paid-order and processed-evidence joins prevent an inconsistent or manually altered billing row—or a payment capture that was recorded but whose entitlement fulfillment never completed—from authorizing a publication write. The payment-evidence ingestion and fulfillment RPCs are part of the required migration package and must be present before this predicate can be installed. This predicate is deliberately stricter than the public-serving/read entitlement predicate. Existing trial or legacy-review read behavior must not grant permission to write a new publication.
 
 ## Locking and expiry boundary
 
