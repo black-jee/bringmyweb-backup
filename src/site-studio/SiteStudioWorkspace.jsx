@@ -1439,8 +1439,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
                 const selectedPaletteId = templatePaletteSelections[packageId] || paletteOptions[0]?.id || "";
                 const releaseKey = [templatePackage.manifest.packageId, templatePackage.manifest.packageVersion, templatePackage.manifest.documentSchemaVersion].join(":");
                 const releaseStatus = templateReleaseState.status === "checking" ? "checking"
-                  : templateReleaseState.status !== "ready" ? "unavailable"
-                    : templateReleaseState.releases[releaseKey] ? "available" : "unavailable";
+                  : templateReleaseState.status !== "ready" ? "unverified"
+                    : templateReleaseState.releases[releaseKey] ? "available" : "missing";
                 return <StudioTemplateCard key={packageId} templatePackage={templatePackage} Preview={TemplateGalleryLivePreview}
                   selectedPaletteId={selectedPaletteId}
                   onPaletteChange={(paletteId) => setTemplatePaletteSelections((current) => ({ ...current, [packageId]: paletteId }))}
