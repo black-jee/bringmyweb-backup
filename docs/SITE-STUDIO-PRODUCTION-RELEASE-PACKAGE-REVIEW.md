@@ -492,3 +492,15 @@ A review-only candidate branch `review/site-studio-integrated-release-candidate`
 - PR #5 and PR #6 remain open, draft and unmerged; neither was modified or closed.
 - This candidate is an additive review branch based on PR #5, with PR #6's documentation carried over. It does not merge either pull request or alter `main`.
 - Next safe engineering tasks are to design explicit Preview/Production project binding, fix the Render manifest branch mismatch after confirming the intended service configuration, and harden owner-scoped submission queries. Each code change should be reviewed before any tests/builds/deployments, which remain deferred.
+
+### S. Follow-up source changes on the integrated candidate
+
+The candidate now contains source-level fixes for two previously identified frontend blockers:
+
+1. **Environment-to-database pairing corrected in source.** `deployment-environment.js` now permits Testing001 (`vctyqqzedytovfsayqae`) for Preview and local development, and the separate Production project (`gttcbcmwibafbvkebhhh`) for Production only. Production remains fail-closed unless `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY=true`. Production pointed at Testing001, Preview pointed at Production, the legacy backup, malformed URLs and unknown environments all fail closed.
+2. **Deployment status copy corrected.** The Production pending screen now describes the separate Production project rather than incorrectly claiming Production is connected to Testing001.
+3. **Structured submissions now have explicit owner filters in the browser.** Dashboard counts, inbox restoration, inbox refresh and status updates filter by both project and `owner_user_id = user.id`. The migration already defines `owner_user_id` on `site_form_submissions` and owner-bound SELECT/UPDATE RLS policies. These client filters are defense-in-depth, not a substitute for those database policies.
+
+A matching deployment-environment regression test was updated to cover Preview/Production separation, the Production schema gate and malformed/lookalike URLs. **No tests were run**, per the current instruction to defer validation.
+
+**Remaining work:** Render's `render.yaml` branch declaration is still stale. Do not sync or apply that manifest until the intended Render service/branch mapping is confirmed; changing a Blueprint can affect service configuration even when auto-deploy is off. Also verify the hosted Production and Preview environment variables (URL and publishable key) independently before enabling any deployment. No hosted environment settings were changed, no Production schema-ready flag was enabled, and no database or deployment was touched.
