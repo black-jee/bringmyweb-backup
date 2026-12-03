@@ -21,7 +21,12 @@ This predicate is deliberately stricter than the public-serving/read entitlement
 
 ## Locking and expiry boundary
 
-Production's `private.is_active_account_for_write()` acquires the shared owner-scoped transaction advisory lock before publication proceeds. The publication RPC must retain that first step. The one-time payment finalizer must use the same owner lock before it changes the billing row; verify this against the exact package replay.
+Production's `private.is_active_account_for_write()` acquires the shared owner-scoped transaction advisory lock before publication proceeds. The publication RPC must retain that first step.
+
+Source audit of the current PR #9 SQL (static inspection only):
+- `20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql`: the one-time payment finalizer takes the same owner advisory lock, then the `site-test-payment:<project>` mutex, then locks the order row before changing `site_billing_accounts`. Evidence ingestion and fulfillment use the same owner-then-project lock sequence.
+- `20261130094238_restore_publication_project_lock_protocol.sql`: the latest `expire_site_publication_entitlements` definition takes the owner lock, then project mutex, then publication, billing, and project row locks; this replaces the earlier unlocked definition from the lifecycle migration.
+- **Outstanding lock audit gap:** `20261124093931_expire_site_billing_grace_periods.sql` also defines a SECURITY DEFINER, service-role-executable function that updates `site_billing_accounts` without taking the owner lock. The inspected lifecycle schedule invokes `expire_site_publication_entitlements`, not this legacy helper, but no complete scheduler inventory or proof of non-use has been established. Before claiming every billing mutation path is serialized, either prove this helper is not scheduled/called and retire it in the reviewed package, or replace it with an owner/project-locked implementation and test it.
 
 The paid predicate is evaluated after the owner lock and project row lock. It uses a materialized `clock_timestamp()` value rather than `statement_timestamp()`: a statement may wait on a lock long enough for the paid period to expire, and a statement-start timestamp must not extend that entitlement.
 
@@ -31,7 +36,17 @@ Required concurrency regressions:
 2. Start payment finalization and publication concurrently for the same owner; verify the shared owner lock serializes them and publication observes the committed billing state.
 3. Start publication and a scheduled-cancellation update concurrently; a valid paid period remains publishable when `cancel_at_period_end = true`.
 4. Start publication and an immediate cancellation/account suspension concurrently; verify lock ordering and committed state prevent an invalid write.
-5. Verify no billing mutation path in the final package bypasses the owner lock. Any privileged administrative mutation must have an explicit, reviewed locking contract.
+5. Exercise every callable billing mutation, including legacy expiry helpers and administrative paths, and prove the shared owner lock or a reviewed equivalent serialization contract. The legacy grace-expiry helper above is currently unresolved.
+
+## Checkout guard is not an entitlement proof
+
+The current checkout contract migration's duplicate-checkout guard classifies an existing row as active using only `billing_status = 'active'` and `billing_period_end > now()`. It does not validate the paid predicate's period start, pricing version, plan/amount pair, currency, Razorpay references, or payment timestamp. This check does not itself grant publication access, but malformed/future-dated legacy rows can block a legitimate new checkout. The final package must distinguish a strictly valid paid entitlement from an inconsistent billing row and route the latter to manual review rather than treating it as paid or silently allowing a duplicate charge.
+
+Required checkout-guard cases:
+- Valid active one-time entitlement: reject duplicate checkout as already active.
+- Active row with future period start, missing/blank provider references, missing payment timestamp, wrong currency/pricing version, mismatched plan/amount, or subscription reference: manual review; do not classify as valid paid access.
+- Expired active row: allow a new checkout only under the reviewed renewal rules.
+- Legacy-review or subscription-backed row: manual review; do not start a one-time order.
 
 ## Required disposable Production-baseline regression cases
 
@@ -70,5 +85,6 @@ Also assert function ACLs: authenticated can execute the public RPC; anon cannot
 
 - The SQL has only been authored from a read-only inspection of the live Production RPC and billing constraints. It has not been parsed or executed by PostgreSQL.
 - The existing PR #9 PGlite fixtures are simplified and do not replay the complete Production baseline or invoke the actual publication RPC.
+- The complete scheduler inventory and the legacy grace-expiry helper's reachability are unresolved.
 - The full Production payment package, checkout guard, webhook evidence chain, account-deletion behavior, and five legal/business release gates remain separate blockers.
 - Do not install this proposal, enable public entitlement enforcement, enable private asset delivery, or deploy checkout Edge Functions based on this document.
