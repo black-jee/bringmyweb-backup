@@ -4,7 +4,6 @@ import { randomUUID } from "node:crypto";
 import path from "node:path";
 
 const workdir = process.env.SUPABASE_TEST_DIR;
-const sourceDir = process.env.PRODUCTION_BASELINE_SOURCE_DIR || path.resolve("supabase/production-baseline");
 if (!workdir) throw new Error("SUPABASE_TEST_DIR must point to the isolated local Supabase project.");
 
 function parseEnv(output) {
@@ -27,29 +26,6 @@ const databaseUrl = local.DB_URL;
 if (!apiUrl || !anonKey || !serviceKey || !databaseUrl) {
   throw new Error("Local Supabase status did not provide API_URL, ANON_KEY, SERVICE_ROLE_KEY and DB_URL.");
 }
-
-const modules = [
-  "001_identity.sql",
-  "002_account_state.sql",
-  "003_site_studio_core.sql",
-  "004_active_package_releases.sql",
-  "005_owner_access_and_publication_rpcs.sql",
-  "006_immutable_versions_and_unpublish.sql",
-  "007_private_site_asset_storage.sql",
-  "008_public_asset_proxy_budgets.sql",
-  "009_billing_entitlement_records.sql",
-  "010_private_asset_release_settings.sql",
-  "011_public_site_asset_entitlement.sql",
-  "012_public_site_read_entitlement.sql",
-  "013_unified_forms_privacy.sql",
-  "014_public_customer_reviews.sql",
-  "015_customer_support.sql",
-  "016_owner_billing_notification_reads.sql",
-  "017_platform_owner_aal2_operations.sql",
-  "018_entitlement_lifecycle_operations.sql",
-  "019_account_deletion_operations.sql",
-  "020_public_submission_privacy_release.sql",
-];
 
 function runSql(sql) {
   return execFileSync("psql", [
