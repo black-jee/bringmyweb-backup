@@ -398,3 +398,13 @@ Function secret values, or the actual request transaction isolation. Those
 remain separate verification tasks. Leaked-password protection should be
 enabled before public email/password signup, but requires a separate Auth
 configuration change and was not changed during this audit.
+
+### Hosting deployment boundary re-check — 2026-12-04
+
+A fresh Render read-only service/deploy inspection confirms the static site
+`bringmyweb-backup` remains on branch
+`fix/razorpay-testing001-preview-cors`, with auto-deploy disabled
+(`autoDeploy= no`, trigger `off`). Its latest live deployment is still
+commit `303295c459e1fee3b28273e82934dbad48818a4e` (message:
+`test: enforce login-first customer homepage`). The PR #9 and PR #10 code
+has not been deployed to this Render service. No deploy was triggered.
