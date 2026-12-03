@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
-const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration, expiryMigration, accountWriteGuardMigration, accountDeletionMigration, orderHistoryRetentionMigration, accountDeletionOrderGuardMigration] = await Promise.all([
+const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration, expiryMigration, accountWriteGuardMigration, accountDeletionMigration, accountDeletionOrderGuardMigration, orderHistoryRetentionMigration] = await Promise.all([
   readFile(new URL("supabase/proposals/20261203150000_strict_paid_site_publication_gate.sql", root), "utf8"),
   readFile(new URL("docs/production/STRICT_PAID_PUBLICATION_GATE_VALIDATION.md", root), "utf8"),
   readFile(new URL("supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", root), "utf8"),
@@ -19,7 +19,11 @@ const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration,
 function routine(source, signature, nextSignature) {
   const start = source.indexOf(signature);
   assert.ok(start >= 0, `missing SQL routine: ${signature}`);
-  const end = nextSignature ? source.indexOf(nextSignature, start) : source.indexOf("$function$;", start);
+  const functionEnd = source.indexOf("$function$;", start);
+  const dollarEnd = source.indexOf("$;", start);
+  const end = nextSignature
+    ? source.indexOf(nextSignature, start)
+    : [functionEnd, dollarEnd].filter((position) => position > start).sort((a, b) => a - b)[0] ?? -1;
   assert.ok(end > start, `unterminated SQL routine: ${signature}`);
   return source.slice(start, end);
 }
@@ -287,6 +291,6 @@ test("account deletion retains Site Studio payment history while gating unresolv
   assert.match(orderHistoryRetentionMigration, /intentionally not a foreign key so account deletion preserves payment evidence/i);
   assert.match(paymentEvidenceMigration, /order_id uuid not null[\s\S]*references private\.site_publishing_orders\(id\) on delete restrict/i);
 
-  assert.match(validation, /open provider order can remain payable after the customer's Auth account is deleted/i);
-  assert.match(validation, /No provider-order void, automatic refund, or operator refund workflow is implemented/i);
+  assert.match(validation, /blocks self-service deletion when an order is/i);
+  assert.match(validation, /No automatic provider-order void or refund workflow is included/i);
 });
