@@ -188,7 +188,7 @@ export default function SiteStudioApp() {
       authResolutionRef.current += 1;
       authSubscription?.unsubscribe();
     };
-  }, [canOpenSiteStudio, isPublicRoute, passwordRecovery]);
+  }, [canOpenSiteStudio, isPublicRoute, isPublicTemplateRoute, passwordRecovery]);
 
   useEffect(() => {
     if (!callbackNotice) return;
