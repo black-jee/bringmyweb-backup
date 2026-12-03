@@ -51,7 +51,7 @@ test("expiry discovers candidates without row locks and follows owner-project-pu
 
   assert.ok(candidateLoop >= 0 && candidateLoopEnd > candidateLoop);
   assert.doesNotMatch(candidateQuery, /for update/i);
-  assert.match(candidateQuery, /order by billing\\.owner_user_id, billing\\.project_id/i);
+  assert.match(candidateQuery, /order by billing\.owner_user_id, billing\.project_id/i);
   assert.ok(ownerLock > candidateLoopEnd && projectLock > ownerLock);
   assert.ok(publicationLock > projectLock && billingLock > publicationLock);
   assert.ok(projectRowLock > billingLock);
@@ -59,7 +59,7 @@ test("expiry discovers candidates without row locks and follows owner-project-pu
   assert.ok(rejectNotDue > eligibilityRecheck);
   assert.ok(billingWrite > rejectNotDue);
   assert.ok(publicationWrite > billingWrite && projectWrite > publicationWrite);
-  assert.match(expire, /private\\.account_deletion_jobs/);
+  assert.match(expire, /private\.account_deletion_jobs/);
   assert.doesNotMatch(expire, /for update skip locked/i);
   assert.match(expire, /for update/i);
   assert.match(expire, /set search_path = ''/i);
