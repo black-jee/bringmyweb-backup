@@ -408,3 +408,29 @@ A fresh Render read-only service/deploy inspection confirms the static site
 commit `303295c459e1fee3b28273e82934dbad48818a4e` (message:
 `test: enforce login-first customer homepage`). The PR #9 and PR #10 code
 has not been deployed to this Render service. No deploy was triggered.
+
+### PostgREST schema and private-table privilege re-check — 2026-12-04
+
+A fresh read-only Production catalog inspection returned:
+
+- `pgrst.db_schemas`, `pgrst.db_extra_search_path`, and
+  `pgrst.db_pre_request` are all NULL in the inspected SQL session. These
+  values do not reveal the API gateway's effective PostgREST configuration;
+  therefore the exposed schema list remains **unverified**. Do not infer
+  private API exposure from schema USAGE alone.
+- `anon` and `authenticated` have USAGE but not CREATE on the `private`
+  schema. `service_role` also has USAGE but not CREATE. `authenticator`
+  has neither USAGE nor CREATE.
+- All 16 Production private tables have RLS enabled. Fifteen have FORCE RLS;
+  the exception is `private.production_baseline_installations`, which has
+  no anon/authenticated table DML privileges.
+- None of the 16 private tables grants SELECT, INSERT, UPDATE, or DELETE to
+  either `anon` or `authenticated`.
+- Current `private.site_asset_release_settings` row confirms
+  `public_enforcement_enabled=false`,
+  `preview_publishing_enabled=false`, and
+  `private_asset_delivery_enabled=false`.
+
+No grants, schema settings, release switches, or Production data were changed.
+The actual PostgREST exposed-schema configuration still requires a dashboard
+or management-API check before claiming that `private` is or is not exposed.
