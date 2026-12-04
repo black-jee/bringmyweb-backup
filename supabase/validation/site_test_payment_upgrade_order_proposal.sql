@@ -127,6 +127,9 @@ begin
   if not coalesce(private.site_preview_publishing_release_ready(),false) then
     raise exception 'site_publishing_entitlements_not_released' using errcode='42501';
   end if;
+  if not coalesce(private.site_studio_schema_installation_ready(),false) then
+    raise exception 'site_studio_schema_not_ready' using errcode='55000';
+  end if;
   if not exists (
     select 1 from private.site_test_payment_lane_settings settings
      where settings.singleton=true and settings.enabled=true
