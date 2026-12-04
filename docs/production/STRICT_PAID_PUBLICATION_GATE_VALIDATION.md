@@ -870,7 +870,7 @@ The owner approved the exact nine-module Production SQL package. Those nine modu
 A separate expiry-scheduler migration was applied twice by the migration tool, producing two ledger rows with the same name at versions `20261204094657` and `20261204094911`. The repository now contains matching idempotent migration files for both recorded versions. Both scripts require the corrected worker marker and replace the job by name, leaving one scheduler job. This is a migration-history duplication, not a duplicate active job; do not remove or rewrite either applied ledger row.
 
 Fresh read-only Production verification:
-- Migration ledger: 35 rows (24 pre-install rows + nine package modules + two scheduler migration records).
+- Migration ledger: 34 rows (24 pre-install rows + nine package modules + one separate expiry-schedule migration).
 - Corrected expiry worker carries marker `site-studio-expiry-lock-protocol-v1`.
 - Exactly one active `site-entitlement-expiry` cron job exists, every minute, executing `select public.expire_site_publication_entitlements();` as postgres in the postgres database.
 - The scheduler has completed a successful run (`cron.job_run_details.status = succeeded`).
