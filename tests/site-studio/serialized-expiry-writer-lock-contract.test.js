@@ -7,7 +7,7 @@ const proposal = await readFile(
   "utf8",
 );
 
-test("expiry worker serializes owner, project, publication, billing, then project row", () => {
+test("expiry worker serializes owner, project, project row, publication, then billing", () => {
   const start = proposal.indexOf("create or replace function public.expire_site_publication_entitlements");
   const end = proposal.indexOf("$function$;", start) + "$function$;".length;
   assert.ok(start >= 0 && end > start);
@@ -20,9 +20,9 @@ test("expiry worker serializes owner, project, publication, billing, then projec
   const projectRowLock = worker.indexOf("select project.* into v_project");
   assert.ok(ownerLock >= 0);
   assert.ok(ownerLock < projectLock);
-  assert.ok(projectLock < publicationLock);
+  assert.ok(projectLock < projectRowLock);
+  assert.ok(projectRowLock < publicationLock);
   assert.ok(publicationLock < billingLock);
-  assert.ok(billingLock < projectRowLock);
   assert.match(worker, /for update/i);
   assert.doesNotMatch(worker, /for update skip locked/i);
   assert.match(worker, /private\.account_deletion_jobs/);
