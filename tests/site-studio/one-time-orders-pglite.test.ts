@@ -24,6 +24,22 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       create role service_role;
       create schema auth;
       create schema private;
+      -- The history RPC is installed alongside the separate upgrade-ledger
+      -- proposal; this lightweight fixture validates its union projection.
+      create table private.site_test_payment_upgrade_orders(
+        id uuid primary key default gen_random_uuid(),
+        project_id uuid not null,
+        owner_user_id uuid not null,
+        target_plan_id text not null,
+        amount_due_minor bigint not null,
+        target_duration_days integer not null,
+        status text not null,
+        receipt text not null,
+        provider_order_id text,
+        provider_payment_id text,
+        created_at timestamptz not null default now(),
+        paid_at timestamptz
+      );
 
       create table auth.users (id uuid primary key, banned_until timestamptz, raw_app_meta_data jsonb not null default '{}'::jsonb);
       create table private.account_deletion_jobs (user_id uuid primary key);
@@ -469,6 +485,14 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       ) values ($1::uuid,$2::uuid,'publish_1_month',30000,'INR',30,'dimw_other_owner_receipt')`,
       [otherProjectId, otherOwnerId],
     );
+    await db.query(
+      `insert into private.site_test_payment_upgrade_orders(
+        project_id,owner_user_id,target_plan_id,amount_due_minor,target_duration_days,
+        status,receipt,provider_order_id,provider_payment_id,paid_at
+      ) values ($1,$2,'publish_6_months',88889,180,'paid',
+        'upgrade_history_receipt','order_upgrade_history','pay_upgrade_history',now())`,
+      [projectId,userId],
+    );
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [userId]);
     const ownerHistory = await db.query(
       "select * from public.get_my_site_publishing_payment_history(null,50)",
@@ -479,6 +503,11 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     assert.ok(paidHistory, "a paid order should be visible with a masked payment reference");
     assert.equal(paidHistory.customer_payment_status, "paid");
     assert.notEqual(paidHistory.provider_payment_reference_masked, "pay_fixture_2");
+    const upgradeHistory = ownerHistory.rows.find((row: Record<string, any>) => row.order_kind === "upgrade");
+    assert.ok(upgradeHistory, "a completed upgrade should appear in customer payment history");
+    assert.equal(upgradeHistory.plan_id, "publish_6_months");
+    assert.equal(upgradeHistory.amount_minor, 88889, "show the prorated amount actually charged, not the target plan sticker price");
+    assert.equal(upgradeHistory.customer_payment_status, "paid");
     const projectHistory = await db.query(
       "select * from public.get_my_site_publishing_payment_history($1::uuid,10)",
       [projectId],
