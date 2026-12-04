@@ -1,0 +1,197 @@
+import { PGlite } from "npm:@electric-sql/pglite@0.3.14";
+import assert from "node:assert/strict";
+
+const ownerId = "11111111-1111-4111-8111-111111111111";
+const projectId = "22222222-2222-4222-8222-222222222222";
+const versionId = "33333333-3333-4333-8333-333333333333";
+const requestId = "44444444-4444-4444-8444-444444444444";
+
+function splitSqlStatements(source: string) {
+  const statements: string[] = [];
+  let current = "";
+  let singleQuoted = false;
+  let doubleQuoted = false;
+  let lineComment = false;
+  let dollarTag: string | null = null;
+  for (let index = 0; index < source.length; index += 1) {
+    const char = source[index];
+    const next = source[index + 1];
+    if (lineComment) { current += char; if (char === "\n") lineComment = false; continue; }
+    if (dollarTag) {
+      if (source.startsWith(dollarTag, index)) { current += dollarTag; index += dollarTag.length - 1; dollarTag = null; }
+      else current += char;
+      continue;
+    }
+    if (singleQuoted) {
+      current += char;
+      if (char === "'" && next === "'") { current += next; index += 1; }
+      else if (char === "'") singleQuoted = false;
+      continue;
+    }
+    if (doubleQuoted) {
+      current += char;
+      if (char === '"' && next === '"') { current += next; index += 1; }
+      else if (char === '"') doubleQuoted = false;
+      continue;
+    }
+    if (char === "-" && next === "-") { current += "--"; index += 1; lineComment = true; continue; }
+    if (char === "'") { singleQuoted = true; current += char; continue; }
+    if (char === '"') { doubleQuoted = true; current += char; continue; }
+    if (char === "$") {
+      const tag = source.slice(index).match(/^\$[A-Za-z0-9_]*\$/)?.[0];
+      if (tag) { dollarTag = tag; current += tag; index += tag.length - 1; continue; }
+    }
+    if (char === ";") { if (current.trim()) statements.push(current + ";"); current = ""; }
+    else current += char;
+  }
+  if (current.trim()) statements.push(current);
+  return statements;
+}
+
+async function applySql(db: any, source: string, stage: string) {
+  for (const [index, statement] of splitSqlStatements(source).entries()) {
+    try { await db.exec(statement); }
+    catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new Error(stage + "[" + index + "]: " + statement.slice(0, 220) + " :: " + message, { cause: error });
+    }
+  }
+}
+
+Deno.test("upgrade reservation, provider reconciliation, capture evidence and finalization are idempotent", async () => {
+  const db = new PGlite() as any;
+  try {
+    await db.exec(`
+      create role anon;
+      create role authenticated;
+      create role service_role;
+      create schema auth;
+      create schema private;
+      create table auth.users(id uuid primary key);
+      create function auth.uid() returns uuid language sql stable
+        as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+      create function private.is_active_account_for_write() returns boolean
+        language sql volatile as $$ select true $$;
+      create function private.site_preview_publishing_release_ready() returns boolean
+        language sql stable as $$ select true $$;
+      create table private.site_test_payment_lane_settings(singleton boolean primary key, enabled boolean not null);
+      create table public.site_projects(id uuid primary key, owner_user_id uuid not null references auth.users(id), status text not null);
+      create table public.site_versions(
+        id uuid primary key, project_id uuid not null references public.site_projects(id),
+        owner_user_id uuid not null references auth.users(id), package_id text not null,
+        package_version text not null, schema_version integer not null
+      );
+      create table public.site_publications(
+        project_id uuid primary key references public.site_projects(id),
+        owner_user_id uuid not null references auth.users(id),
+        is_published boolean not null, version_id uuid not null references public.site_versions(id)
+      );
+      create table public.site_billing_accounts(
+        project_id uuid primary key references public.site_projects(id),
+        owner_user_id uuid not null references auth.users(id),
+        billing_status text not null, amount_minor integer not null, currency text not null,
+        pricing_version text not null, billing_plan_id text not null,
+        billing_period_start timestamptz not null, billing_period_end timestamptz not null,
+        last_payment_at timestamptz not null, razorpay_order_id text not null,
+        razorpay_payment_id text not null, razorpay_subscription_id text,
+        razorpay_plan_id text, razorpay_subscription_status text,
+        grace_ends_at timestamptz, cancel_at_period_end boolean not null default false,
+        cancellation_requested_at timestamptz, cancelled_at timestamptz,
+        updated_at timestamptz not null default now()
+      );
+      insert into auth.users(id) values ('11111111-1111-4111-8111-111111111111');
+      insert into private.site_test_payment_lane_settings(singleton,enabled) values (true,true);
+      insert into public.site_projects(id,owner_user_id,status) values ('22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111','published');
+      insert into public.site_versions(id,project_id,owner_user_id,package_id,package_version,schema_version)
+        values ('33333333-3333-4333-8333-333333333333','22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111','tpl_serene_studio_v1','1.0.0',1);
+      insert into public.site_publications(project_id,owner_user_id,is_published,version_id)
+        values ('22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111',true,'33333333-3333-4333-8333-333333333333');
+    `);
+
+    const now = Date.now();
+    const periodStart = new Date(now - 50 * 86400_000).toISOString();
+    const periodEnd = new Date(now + 40 * 86400_000).toISOString();
+    await db.query(`
+      insert into public.site_billing_accounts(
+        project_id,owner_user_id,billing_status,amount_minor,currency,pricing_version,billing_plan_id,
+        billing_period_start,billing_period_end,last_payment_at,razorpay_order_id,razorpay_payment_id
+      ) values ($1,$2,'active',70000,'INR','dimw-test-one-time-v1','publish_3_months',$3,$4,$3,'order_source_123','pay_source_123')
+    `, [projectId, ownerId, periodStart, periodEnd]);
+
+    const quoteSql = await Deno.readTextFile(
+      new URL("../../supabase/validation/site_test_payment_upgrade_quote_proposal.sql", import.meta.url),
+    );
+    await applySql(db, quoteSql, "UPGRADE_QUOTE_SQL");
+    const orderSql = await Deno.readTextFile(
+      new URL("../../supabase/validation/site_test_payment_upgrade_order_proposal.sql", import.meta.url),
+    );
+    await applySql(db, orderSql, "UPGRADE_ORDER_SQL");
+
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [ownerId]);
+    const quote = (await db.query(
+      "select * from public.get_site_test_payment_upgrade_quote($1,'publish_6_months')",
+      [projectId],
+    )).rows[0];
+    assert.equal(Number(quote.unused_credit_minor), 31111);
+    assert.equal(Number(quote.amount_due_minor), 88889);
+
+    const reservation = (await db.query(
+      "select * from public.reserve_site_test_payment_upgrade_order($1,'publish_6_months',$2)",
+      [projectId, requestId],
+    )).rows[0];
+    assert.equal(Number(reservation.amount_minor), 88889);
+    assert.equal(reservation.order_status, "reserved");
+
+    await db.query("select public.mark_site_test_payment_upgrade_provider_unknown($1)", [reservation.upgrade_order_id]);
+    const attached = await db.query(
+      "select public.reconcile_site_test_payment_upgrade_provider_order($1,$2,$3,$4,'INR') as attached",
+      [reservation.upgrade_order_id, "order_upgrade_123", reservation.receipt, 88889],
+    );
+    assert.equal(attached.rows[0].attached, true);
+
+    const eventId = "evt_upgrade_paid_001";
+    const eventAt = new Date().toISOString();
+    const evidence = await db.query(
+      `select * from public.record_site_test_payment_upgrade_evidence(
+        $1,$2,$3,$4,88889,'INR',$5,$6,'webhook'
+      )`,
+      [reservation.upgrade_order_id, eventId, "order_upgrade_123", "pay_upgrade_123", eventAt, "a".repeat(64)],
+    );
+    assert.equal(evidence.rows[0].recorded, true);
+
+    const fulfilled = await db.query(
+      "select * from public.fulfill_site_test_payment_upgrade_evidence($1)",
+      [eventId],
+    );
+    assert.equal(fulfilled.rows[0].applied, true);
+    assert.equal(fulfilled.rows[0].target_plan_id, "publish_6_months");
+
+    const billing = (await db.query(
+      "select billing_plan_id,amount_minor,billing_period_start,billing_period_end from public.site_billing_accounts where project_id=$1",
+      [projectId],
+    )).rows[0];
+    assert.equal(billing.billing_plan_id, "publish_6_months");
+    assert.equal(billing.amount_minor, 120000);
+    assert.ok(new Date(billing.billing_period_end).getTime() - new Date(billing.billing_period_start).getTime() >= 180 * 86400_000 - 1000);
+
+    // Checkout verification and a later webhook can both prove the same payment.
+    // Separate event IDs are retained; the second finalizer is a no-op.
+    const duplicateEvidence = await db.query(
+      `select * from public.record_site_test_payment_upgrade_evidence(
+        $1,'evt_upgrade_paid_checkout',$2,$3,88889,'INR',$4,$5,'checkout_api'
+      )`,
+      [reservation.upgrade_order_id, "order_upgrade_123", "pay_upgrade_123", eventAt, "b".repeat(64)],
+    );
+    assert.equal(duplicateEvidence.rows[0].recorded, true);
+    const duplicateFulfillment = await db.query(
+      "select * from public.fulfill_site_test_payment_upgrade_evidence('evt_upgrade_paid_checkout')",
+    );
+    assert.equal(duplicateFulfillment.rows[0].applied, false);
+    assert.equal((await db.query(
+      "select status from private.site_test_payment_upgrade_orders where id=$1",
+      [reservation.upgrade_order_id],
+    )).rows[0].status, "paid");
+  } finally {
+    await db.close();
+  }
+});
