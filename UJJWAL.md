@@ -6,7 +6,7 @@
 
 - Repository: `black-jee/bringmyweb-backup`
 - Active working branch: `feat/payment-entitlements-proration`
-- Latest implementation checkpoint: `bf7176c13182ac05214fabcbf9461ca9bcb6ff13`  
+- Latest implementation checkpoint: `fc8e95e538f2ff0bdaaea25de82ae2c2d0b90b8a`  
 Handover refresh commit: `da65cf29208261304c6402faa3ccf43e46bd6d67`
 - Separate existing PR #11: [open, draft, unmerged](https://github.com/black-jee/bringmyweb-backup/pull/11). It targets `fix/production-gmail-workspace-access`; do not merge, close, or retarget it.
 - Preview/Test Supabase: Testing001 `vctyqqzedytovfsayqae`.
@@ -61,7 +61,11 @@ Business rules:
 - Customer payment history now includes both first-purchase publishing orders and prorated upgrade orders. It displays the actual amount charged for an upgrade, masks provider references, and distinguishes `preparing`, `awaiting_payment`, `checking_payment`, `failed`, and `paid` rather than collapsing every non-final state into generic processing. The RPC remains proposal-only and is gated off by default.
 - Upgrade source-credit eligibility now requires matching immutable paid-payment evidence from either the first-purchase ledger or a prior paid upgrade ledger. The internal integer-paise proration helper has direct execution revoked from API roles.
 - Upgrade reservation idempotency keys are now bound to one target plan. A cross-plan reuse returns a conflict; an already-paid retry returns a recoverable paid state; only a definitively rejected `failed` reservation is marked terminal so the browser can safely generate a new request key.
-- Added `.github/workflows/payment-upgrade-focused-validation.yml` for disposable PGlite SQL tests, UI/source contract tests, and upgrade Edge Function type-checking. The first run (`47402544115`) failed in the existing checkout-dismissal contract test because its regex was over-escaped; the regex was corrected in commit `bf7176c13182ac05214fabcbf9461ca9bcb6ff13`. That failed run skipped the PGlite and Edge type-check steps; the corrected run has not yet been observed. Do not treat validation as passed.
+- Upgrade finalization now permits a newer published content version of the same template package while checkout is open. It still rejects a missing publication or a changed template package. Captured payment fulfillment is not blocked by disabling future Test Mode orders, and an existing idempotent reservation remains retrievable after new-order gates change.
+- Customer payment history now returns a stable internal `order_id`; the UI keys rows by project, order kind and order ID, so masked receipt collisions cannot duplicate React keys. Provider references remain masked.
+- Added `.github/workflows/payment-upgrade-focused-validation.yml`. Latest focused run `47404025551` completed **successfully**: Node source-contract tests, all three disposable PGlite tests, and Deno type-checking for the four upgrade Edge Functions passed.
+- Added `.github/workflows/payment-upgrade-postgres17-validation.yml`. Latest PostgreSQL 17 run `47404219578` completed **successfully** against a disposable `postgres:17` service. It applied the three proposal SQL files and verified the quote, reservation, captured evidence, finalization, same-template republish, checkout-lane shutdown recovery, idempotent paid retry, and owner-scoped masked payment history.
+- Both validation workflows use synthetic fixtures and disposable databases only. No remote Supabase URL, API key, or Production credential is configured; no proposal was applied to Testing001 or Production.
 - Full payment receipt/history is not yet exposed in the customer workspace; the current billing overview shows the latest recorded payment only. Do not imply downloadable receipts exist.
 - Support is currently basic ticket intake/history. Server-derived payment/event snapshots, customer-agent replies, and advanced admin triage remain deferred.
 - Payment history UI is hidden unless `VITE_SITE_BILLING_HISTORY_ENABLED=true`; its RPC exists only in `supabase/validation/site_publishing_payment_history_rpc_proposal.sql`. Do not enable the flag until the exact proposal is approved, installed, and verified in that environment.
@@ -72,13 +76,12 @@ Business rules:
 
 ## Next work sequence
 
-1. Finish static review of upgrade reconciliation, webhook, checkout verification, SQL grants/constraints, and the frontend recovery flow.
-2. Validate quote/order/finalizer proposals against disposable PostgreSQL 17 using the repository's PGlite test; record actual results only.
-3. Fix any discovered schema or concurrency defects before enabling the upgrade UI in Preview.
-4. Review the owner-only payment-history RPC proposal and request approval for the exact SQL before any database change. Keep its frontend flag false until the RPC is installed and verified.
-5. Validate the quote/order/finalizer and payment-history proposals with the repository's disposable PostgreSQL 17/PGlite tests; record actual results only.
-6. Complete first-launch browser E2E in Preview only after the backend proposal is approved and installed there.
-7. Keep Production isolated until a separate Production readiness and migration approval.
+1. Keep the quote/order/finalizer and payment-history SQL proposals uninstalled. Prepare the exact combined SQL package and request explicit approval before any Testing001 or Production database write.
+2. Keep `VITE_SITE_BILLING_HISTORY_ENABLED=false` until the payment-history RPC is installed and verified in the relevant environment.
+3. After separate approval to install the proposal in Testing001, run Preview browser E2E for first purchase, upgrade proration, provider uncertainty/recovery, duplicate/delayed webhooks, same-template republish during checkout, and payment-history rendering.
+4. Independently review live Razorpay Test Mode credentials/webhook wiring and customer browser behavior without creating real customer charges.
+5. Prepare a separate Production snapshot/readiness report and exact Production SQL package. Do not install, enable live payments, or deploy without explicit Production approval.
+6. Tax invoices remain unimplemented; do not represent masked payment-history references as invoices.
 
 ---
 
