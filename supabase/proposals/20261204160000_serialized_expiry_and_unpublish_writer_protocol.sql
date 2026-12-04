@@ -157,8 +157,16 @@ begin
       hashtextextended('site-test-payment:' || v_candidate.project_id::text, 0)
     );
 
-    -- The publication trigger takes the billing lock after the publication
-    -- row is already held. Match that order for every expiry worker.
+    -- Match publication writers: project row -> publication row -> billing row.
+    -- Taking the project row first avoids an expiry/publication lock inversion.
+    select project.* into v_project
+      from public.site_projects project
+     where project.id = v_candidate.project_id
+     for update;
+    if not found then
+      continue;
+    end if;
+
     select publication.* into v_publication
       from public.site_publications publication
      where publication.project_id = v_candidate.project_id
@@ -168,14 +176,6 @@ begin
     select billing.* into v_billing
       from public.site_billing_accounts billing
      where billing.project_id = v_candidate.project_id
-     for update;
-    if not found then
-      continue;
-    end if;
-
-    select project.* into v_project
-      from public.site_projects project
-     where project.id = v_candidate.project_id
      for update;
     if not found then
       continue;
