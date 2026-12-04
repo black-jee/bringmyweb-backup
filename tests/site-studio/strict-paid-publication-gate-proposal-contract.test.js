@@ -334,3 +334,40 @@ test("account deletion payment barrier matches the live Production baseline sche
   }
   assert.match(accountDeletionOrderGuardMigration, /set search_path = ''/i);
 });
+
+
+test("payment evidence ingestion and fulfillment preserve the same owner-project-order-evidence lock order", () => {
+  const record = routine(paymentEvidenceMigration, "create or replace function public.record_site_publishing_payment_evidence(");
+  const fulfill = routine(paymentEvidenceMigration, "create or replace function public.fulfill_site_publishing_payment_evidence(");
+  const finalizer = routine(paymentEvidenceMigration, "create or replace function public.complete_site_publishing_order(");
+
+  const recordOwnerLock = record.indexOf("hashtextextended(v_lock_owner_id::text, 0)");
+  const recordProjectLock = record.indexOf("'site-test-payment:'");
+  const paymentMutex = record.indexOf("'razorpay-payment:'");
+  const recordOrderLock = record.indexOf("for update;");
+  const evidenceInsert = record.indexOf("insert into private.site_publishing_payment_evidence");
+  assert.ok(recordOwnerLock >= 0 && recordProjectLock > recordOwnerLock);
+  assert.ok(paymentMutex > recordProjectLock && recordOrderLock > paymentMutex);
+  assert.ok(evidenceInsert > recordOrderLock, "evidence ingestion must lock and validate the immutable order before recording evidence");
+
+  const fulfillOwnerLock = fulfill.indexOf("hashtextextended(v_owner_id::text, 0)");
+  const fulfillProjectLock = fulfill.indexOf("'site-test-payment:'");
+  const fulfillOrderLock = fulfill.indexOf("for update of o");
+  const fulfillEvidenceLock = fulfill.indexOf("for update;", fulfillOrderLock);
+  const complete = fulfill.indexOf("public.complete_site_publishing_order(");
+  const processed = fulfill.indexOf("set processing_status = 'processed'");
+  assert.ok(fulfillOwnerLock >= 0 && fulfillProjectLock > fulfillOwnerLock);
+  assert.ok(fulfillOrderLock > fulfillProjectLock && fulfillEvidenceLock > fulfillOrderLock);
+  assert.ok(complete > fulfillEvidenceLock && processed > complete, "fulfillment must lock order/evidence, finalize entitlement, then mark evidence processed");
+
+  const finalizerOwnerLock = finalizer.indexOf("hashtextextended(v_lock_owner_id::text, 0)");
+  const finalizerProjectLock = finalizer.indexOf("'site-test-payment:'");
+  const finalizerOrderLock = finalizer.indexOf("for update;");
+  const billingWrite = finalizer.indexOf("insert into public.site_billing_accounts");
+  assert.ok(finalizerOwnerLock >= 0 && finalizerProjectLock > finalizerOwnerLock);
+  assert.ok(finalizerOrderLock > finalizerProjectLock && billingWrite > finalizerOrderLock);
+  assert.match(record, /provider_event_id) do nothing/);
+  assert.match(record, /publishing_payment_event_id_collision/);
+  assert.match(record, /publishing_payment_id_order_collision/);
+  assert.match(fulfill, /account_unavailable|complete_site_publishing_order/);
+});
