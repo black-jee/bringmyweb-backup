@@ -161,6 +161,28 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       };
     };
 
+    const recordAndFulfill = async (
+      orderId: string,
+      providerOrderId: string,
+      paymentId: string,
+      amountMinor: number,
+      eventId: string,
+    ) => {
+      const recorded = await db.query(
+        `select * from public.record_site_publishing_payment_evidence(
+          $1::text, $2::text, $3::text, $4::integer, 'INR',
+          pg_catalog.clock_timestamp(), repeat('a', 64), 'checkout_api'
+        )`,
+        [eventId, providerOrderId, paymentId, amountMinor],
+      );
+      assert.equal(recorded.rows[0].recorded, true);
+      assert.equal(recorded.rows[0].order_id, orderId);
+      return await db.query(
+        "select * from public.fulfill_site_publishing_payment_evidence($1::text)",
+        [eventId],
+      );
+    };
+
     const first = await createOrder("publish_3_months", requestA);
     assert.equal(first.amount_minor, 70000);
     assert.equal(first.currency, "INR");
@@ -243,8 +265,12 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     assert.equal(attachedStatus.rows[0].status, "created");
     assert.equal(attachedStatus.rows[0].provider_order_id, "order_fixture_1");
 
-    const paid = await db.query(
-      "select * from public.complete_site_publishing_order('order_fixture_1', 'pay_fixture_1', 70000, 'INR')",
+    const paid = await recordAndFulfill(
+      first.order_id,
+      "order_fixture_1",
+      "pay_fixture_1",
+      70000,
+      "evt_fixture_1",
     );
     assert.equal(paid.rows[0].applied, true);
     const initialEnd = new Date(paid.rows[0].billing_period_end).getTime();
@@ -286,8 +312,12 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       [second.order_id],
     );
 
-    const secondPaid = await db.query(
-      "select * from public.complete_site_publishing_order('order_fixture_2', 'pay_fixture_2', 30000, 'INR')",
+    const secondPaid = await recordAndFulfill(
+      second.order_id,
+      "order_fixture_2",
+      "pay_fixture_2",
+      30000,
+      "evt_fixture_2",
     );
     assert.equal(secondPaid.rows[0].applied, true);
 
