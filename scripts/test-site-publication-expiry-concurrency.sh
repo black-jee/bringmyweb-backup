@@ -37,10 +37,19 @@ update public.site_billing_accounts
        razorpay_order_id = 'order_concurrency_5',
        razorpay_payment_id = 'pay_concurrency_5',
        razorpay_subscription_id = null,
-       billing_period_start = pg_catalog.clock_timestamp() - interval '1 minute',
-       billing_period_end = pg_catalog.clock_timestamp() + interval '90 seconds',
+       billing_period_start = (
+         select paid_order.paid_at from private.site_publishing_orders paid_order
+          where paid_order.provider_order_id = 'order_concurrency_5'
+       ),
+       billing_period_end = (
+         select paid_order.paid_at + interval '30 days' from private.site_publishing_orders paid_order
+          where paid_order.provider_order_id = 'order_concurrency_5'
+       ),
        grace_ends_at = null,
-       last_payment_at = pg_catalog.clock_timestamp() - interval '1 minute',
+       last_payment_at = (
+         select paid_order.paid_at from private.site_publishing_orders paid_order
+          where paid_order.provider_order_id = 'order_concurrency_5'
+       ),
        cancel_at_period_end = false,
        cancellation_requested_at = null,
        cancelled_at = null,
@@ -86,9 +95,15 @@ run_publish_race() {
     psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<SQL
 update public.site_billing_accounts
    set billing_status = 'active',
-       billing_period_start = pg_catalog.clock_timestamp() - interval '30 days',
+       billing_period_start = (
+         select paid_order.paid_at from private.site_publishing_orders paid_order
+          where paid_order.provider_order_id = 'order_concurrency_5'
+       ),
        billing_period_end = pg_catalog.clock_timestamp() - interval '1 second',
-       last_payment_at = pg_catalog.clock_timestamp() - interval '30 days',
+       last_payment_at = (
+         select paid_order.paid_at from private.site_publishing_orders paid_order
+          where paid_order.provider_order_id = 'order_concurrency_5'
+       ),
        updated_at = pg_catalog.clock_timestamp()
  where project_id = '$project_id';
 update public.site_projects set status = 'published' where id = '$project_id';
@@ -98,13 +113,22 @@ SQL
   else
     publish_expected="success"
     expiry_expected="0"
-    expiry_sql="select public.expire_site_publication_entitlements(pg_catalog.clock_timestamp() + interval '5 minutes', 50);"
+    expiry_sql="select public.expire_site_publication_entitlements(pg_catalog.clock_timestamp() + interval '31 days', 50);"
     psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<SQL
 update public.site_billing_accounts
    set billing_status = 'active',
-       billing_period_start = pg_catalog.clock_timestamp() - interval '1 minute',
-       billing_period_end = pg_catalog.clock_timestamp() + interval '90 seconds',
-       last_payment_at = pg_catalog.clock_timestamp() - interval '1 minute',
+       billing_period_start = (
+         select paid_order.paid_at from private.site_publishing_orders paid_order
+          where paid_order.provider_order_id = 'order_concurrency_5'
+       ),
+       billing_period_end = (
+         select paid_order.paid_at + interval '30 days' from private.site_publishing_orders paid_order
+          where paid_order.provider_order_id = 'order_concurrency_5'
+       ),
+       last_payment_at = (
+         select paid_order.paid_at from private.site_publishing_orders paid_order
+          where paid_order.provider_order_id = 'order_concurrency_5'
+       ),
        updated_at = pg_catalog.clock_timestamp()
  where project_id = '$project_id';
 update public.site_projects set status = 'published' where id = '$project_id';
