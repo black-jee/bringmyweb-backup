@@ -704,7 +704,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     } finally {
       setBillingLoading(false);
     }
-  }, []);
+  }, [user.id]);
 
   useEffect(() => {
     if (screen === "billing" || screen === "publish-plans") void loadBillingStatuses();
@@ -2107,16 +2107,16 @@ function SiteStudioWorkspace({ user, onSignOut }) {
                 : status === "grace"
                   ? { title: "Payment status needs attention", note: account.grace_ends_at ? "Current review window ends " + formatBillingDate(account.grace_ends_at) : "Payment status needs attention." }
                   : status === "paused"
-                    ? { title: "Publishing access paused", note: "Billing access controls are not enabled in this Preview." }
+                    ? { title: "Publishing access paused", note: "Public access is paused. Your saved website remains in your workspace." }
                     : status === "authorization_required"
-                      ? { title: "Billing setup pending", note: "No payment can be taken in this Preview." }
+                      ? { title: "Billing setup pending", note: "Billing setup is incomplete. No new publishing access has been granted." }
                       : status === "authorized"
                         ? { title: "Authorization complete · legacy record", note: "This old subscription authorization is not used by the one-time publishing plans." }
                         : status === "cancelled"
                           ? { title: "Legacy subscription record", note: account.cancelled_at ? "Cancelled " + formatBillingDate(account.cancelled_at) : "No active paid access is recorded." }
                           : status === "completed"
                             ? { title: "Subscription completed · legacy record", note: "This is a previous billing record, not a one-time publishing plan." }
-                            : { title: "Trial has not started", note: site.status === "published" ? "Billing record pending. No payment action is available." : "Your 24-hour trial begins when this website is first published." };
+                            : { title: "Trial has not started", note: site.status === "published" ? "Billing record pending. Contact support before paying again." : "Your 24-hour trial starts when the server confirms activation for your first eligible website." };
           const plan = PUBLISHING_PLANS.find((item) => item.id === account?.billing_plan_id);
           const periodStart = account?.billing_period_start || account?.first_published_at;
           const periodEnd = account?.billing_period_end || account?.trial_ends_at;
@@ -2133,7 +2133,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
               {periodStart ? <p>Started: {formatBillingDate(periodStart)}</p> : null}
               {periodEnd ? <p>Access ends: {formatBillingDate(periodEnd)}</p> : null}
               {Number.isFinite(remainingSeconds) ? <p>{remainingSeconds > 0 ? "Time remaining: " + formatTrialRemaining(remainingSeconds) : "Access period ended"}</p> : null}
-              {status === "active" && Number.isSafeInteger(latestAmount) && latestAmount > 0
+              {account?.last_payment_at && Number.isSafeInteger(latestAmount) && latestAmount > 0
                 ? <p>Latest recorded plan amount: ₹{(latestAmount / 100).toLocaleString("en-IN")} {account?.currency || "INR"}</p>
                 : null}
               {account?.last_payment_at ? <p>Latest payment recorded: {formatBillingDate(account.last_payment_at)}</p> : null}
@@ -2142,7 +2142,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             <span className={"studio-billing-status is-" + status}>{status === "not_started" ? "Not started" : status.replaceAll("_", " ")}</span>
           </article>;
         })}
-      </div> : <div className="studio-empty"><h2>No websites yet</h2><p>Create a website first. The planned 24-hour trial will begin on first publication after trial activation is enabled.</p><button className="studio-primary" type="button" onClick={() => setScreen("templates")}>Browse templates</button></div>}
+      </div> : <div className="studio-empty"><h2>No websites yet</h2><p>Create a website first, then choose the eligible 24-hour trial or a paid publishing plan.</p><button className="studio-primary" type="button" onClick={() => setScreen("templates")}>Browse templates</button></div>}
       {SITE_BILLING_HISTORY_ENABLED ? <section className="studio-billing-payment-history" aria-labelledby="studio-billing-payment-history-title">
         <div className="studio-billing-sites-heading"><h2 id="studio-billing-payment-history-title">Payment history</h2><p>Recent one-time orders across your websites. References are masked for safety.</p></div>
         {paymentHistoryError ? <div className="studio-alert" role="alert">{paymentHistoryError}<button className="studio-secondary" type="button" onClick={() => void loadPaymentHistory()} disabled={paymentHistoryLoading}>Try again</button></div> : null}
