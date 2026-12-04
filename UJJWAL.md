@@ -6,7 +6,7 @@
 
 - Repository: `black-jee/bringmyweb-backup`
 - Active working branch: `feat/payment-entitlements-proration`
-- Current branch head at this checkpoint: `cc726437fdb1e2b0c836e410f73cb9388209a97a`
+- Current branch head at this checkpoint: `652f13f68a342abea7dd965330142782aeaa49df`
 - Separate existing PR #11: [open, draft, unmerged](https://github.com/black-jee/bringmyweb-backup/pull/11). It targets `fix/production-gmail-workspace-access`; do not merge, close, or retarget it.
 - Preview/Test Supabase: Testing001 `vctyqqzedytovfsayqae`.
 - Production Supabase: `gttcbcmwibafbvkebhhh`. Keep it untouched.
@@ -33,6 +33,12 @@ Business rules:
 - `686ba909b3a7e8a2b1048aab297ac92be60e7203`: added Edit, Preview, Billing & Plans, and contextual Report a Problem entries to each website's three-dot menu.
 - `f9f0e7111e03fb6b53f27e17384050a679f59039` and `c3d1f591c6ecbbfb70ede1d93827b62d231fc4cf`: improved the customer Billing & Plans overview with owner-scoped billing detail reads, plan/dates, remaining time, latest recorded amount/date, and a Manage This Website action. Support opened from a website preselects that website.
 - `cc726437fdb1e2b0c836e410f73cb9388209a97a`: added static contract coverage for the first-launch billing and contextual support UI.
+- `e6c982464151d8842de022a8b6ee00523992f9bc` / `5c859a71ed5c90b861bee47e48a8ead793316de5`: confirm the exact server-created Razorpay amount if the proration quote changes before order creation; declining leaves the same order recoverable and does not open checkout.
+- `c1774439630ef7e0a4bdbde830179e0a85e5b032` / `2db6bfcac701d929074d036c12011619b5a3c221`: mark duplicate verified upgrade evidence as processed during idempotent replay, with a PGlite assertion.
+- `39926d5638d057b73471f5300c4a25105b21bb77`: removed the unsafe `abandoned` status from the upgrade order proposal.
+- `2e42a6f653281fe00dd25bc4285e7d3d89a6159a`: added proposal-only owner-scoped payment-history RPC with masked provider references.
+- `5781736ce978d808c181d36216268d030ada3cca`: added feature-gated payment history UI; keep `VITE_SITE_BILLING_HISTORY_ENABLED` false until the proposal is approved and installed in the intended environment.
+- `f78734231ee20aa311ca89cbef710192dc01ab38` / `652f13f68a342abea7dd965330142782aeaa49df`: added PGlite coverage for owner isolation and masked payment references. This test has **not** been run.
 
 ## Verified boundaries and outstanding work
 
@@ -43,6 +49,9 @@ Business rules:
 - The upgrade quote/order/finalizer SQL remains proposal-only and must be validated against the exact disposable PostgreSQL 17 schema before any approval request.
 - Full payment receipt/history is not yet exposed in the customer workspace; the current billing overview shows the latest recorded payment only. Do not imply downloadable receipts exist.
 - Support is currently basic ticket intake/history. Server-derived payment/event snapshots, customer-agent replies, and advanced admin triage remain deferred.
+- Payment history UI is hidden unless `VITE_SITE_BILLING_HISTORY_ENABLED=true`; its RPC exists only in `supabase/validation/site_publishing_payment_history_rpc_proposal.sql`. Do not enable the flag until the exact proposal is approved, installed, and verified in that environment.
+- Full downloadable tax invoices are not implemented. Payment history displays masked order/payment references only; do not call those references downloadable invoices.
+- Razorpay's documented Orders API exposes `created`, `attempted`, and `paid` states; `created` remains until a payment attempt and `attempted` remains until capture. The documented Orders API endpoint list does not provide an order-cancel operation. See [Razorpay Orders API](https://hdfcbank-collectnow-docs.razorpay.com/api/orders/). Once a provider order exists, keep that exact order recoverable and block a different payable plan; checkout dismissal is not a terminal failure. Do not introduce an `abandoned` state unless Razorpay provides a documented, verified non-payable terminal operation.
 - The new direct billing detail read selects from `public.site_billing_accounts` under its existing owner RLS policy; retain the owner filter and never expose provider secrets or raw payment payloads.
 - Continue only on `feat/payment-entitlements-proration`. Keep PR #11 open/draft/unmerged. Do not apply schema changes, change Production settings, enable live payments, or deploy without the corresponding explicit approval.
 
@@ -51,9 +60,10 @@ Business rules:
 1. Finish static review of upgrade reconciliation, webhook, checkout verification, SQL grants/constraints, and the frontend recovery flow.
 2. Validate quote/order/finalizer proposals against disposable PostgreSQL 17 using the repository's PGlite test; record actual results only.
 3. Fix any discovered schema or concurrency defects before enabling the upgrade UI in Preview.
-4. Prepare (but do not apply) a narrowly scoped owner-only payment-history/receipt RPC proposal if required for launch; request approval for the exact SQL before any database change.
-5. Complete first-launch browser E2E in Preview only after the backend proposal is approved and installed there.
-6. Keep Production isolated until a separate Production readiness and migration approval.
+4. Review the owner-only payment-history RPC proposal and request approval for the exact SQL before any database change. Keep its frontend flag false until the RPC is installed and verified.
+5. Validate the quote/order/finalizer and payment-history proposals with the repository's disposable PostgreSQL 17/PGlite tests; record actual results only.
+6. Complete first-launch browser E2E in Preview only after the backend proposal is approved and installed there.
+7. Keep Production isolated until a separate Production readiness and migration approval.
 
 ---
 
