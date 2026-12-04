@@ -6,9 +6,9 @@ This is the current evidence-based release checkpoint for PR #10. It supersedes 
 
 - Repository: `black-jee/bringmyweb-backup`
 - Branch: `fix/strict-paid-publication-gate`
-- PR #10: open, draft, unmerged. Current validated head: `9046c77d2f94c8d8d2205baaed82009da24928ec`.
-- Application build workflow [47330544087](https://github.com/black-jee/bringmyweb-backup/actions/runs/47330544087): passed. Complete prebuild suite: 1,310 tests passed, 0 failed; production frontend build passed.
-- PostgreSQL 17 workflow [47330544089](https://github.com/black-jee/bringmyweb-backup/actions/runs/47330544089): passed on disposable PostgreSQL 17.12. Frozen 20-module Production baseline replayed; all nine publishing modules applied in dependency order; catalog, privilege and fail-closed checks passed.
+- PR #10: open, draft, unmerged. Current validated head: `7090109823854616e142ab4d7053f808d04a8891`.
+- Application build workflow [47336307059](https://github.com/black-jee/bringmyweb-backup/actions/runs/47336307059): passed. Complete prebuild suite: 1,310 tests passed, 0 failed; production frontend build passed.
+- PostgreSQL 17 workflow [47336306860](https://github.com/black-jee/bringmyweb-backup/actions/runs/47336306860): passed on disposable PostgreSQL 17.12. Frozen 20-module Production baseline replayed; all nine publishing modules applied in dependency order; catalog, privilege and fail-closed checks passed.
 - All 20 real two-session concurrency races passed: 5 renewal-versus-expiry, 1 checkout-versus-finalization, 6 public-submission-versus-expiry, 4 provider-claim/attachment-versus-account-deletion, and 4 paid-publication-versus-expiry.
 - The expiry schedule was installed and verified only in the disposable validation database after checking the corrected worker marker.
 - All four customer payment Edge Functions type-checked. Deno tests: 34 passed, 0 failed (11 steps). Targeted Node source-contract tests: 48 passed, 0 failed. Disposable Supabase cleanup succeeded.
@@ -41,7 +41,7 @@ Fresh live SQL counts:
 - Publishing orders: 0
 - Payment-evidence rows: 0
 - Active `site-entitlement-expiry` cron jobs: 1
-- Cron executions in the last 24 hours: 130 succeeded, 0 failed
+- Cron executions in the last 24 hours at the latest read-only check: 221 succeeded, 0 failed
 - Enabled asset/publication switches: 0 of 3 (public enforcement, preview publishing, private asset delivery)
 - Enabled public-submission switches: 0 of 3 (enquiries, forms, reviews)
 
@@ -91,3 +91,14 @@ The following remain hard release gates:
 6. After the above gates pass, separately approve customer Edge Function deployment, frontend deployment and any public/preview/private-asset/submission release activation.
 
 PR #10 must remain draft/open/unmerged until the outstanding release gates are resolved. Do not initiate a live payment, deploy the four customer payment functions, deploy the frontend, enable release switches, or replay the already-recorded Production migrations as part of this checkpoint.
+
+
+## Follow-up live catalog and scheduler reconciliation — 2026-12-04
+
+The latest exact-head verification is commit `7090109823854616e142ab4d7053f808d04a8891`. The two workflow runs linked above were checked against that exact head: the PostgreSQL 17/concurrency workflow and the application build both succeeded. The branch remains PR #10, draft/open/unmerged.
+
+A fresh read-only Production catalog query counted 68 `SECURITY DEFINER` routines across the `public` and `private` schemas (36 public, 32 private). This is the full catalog inventory, not a claim that all 68 have undergone individual adversarial runtime testing. The Supabase advisor's narrower externally executable finding remains 3 anon-executable and 15 authenticated-executable public functions. Every inspected routine uses an empty search_path; continue function-by-function authorization and call-graph review rather than bulk revocation.
+
+A fresh private-table catalog query found 18 ordinary tables in schema `private`; all 18 have RLS enabled, and 11 currently have no RLS policies. This is not evidence that those tables are exposed through PostgREST. The live schema grants still show USAGE (not CREATE) for anon/authenticated on `private`; effective PostgREST exposed-schema configuration remains unverified. Do not change grants or policies based on these facts alone.
+
+The latest scheduler query returned exactly one active `site-entitlement-expiry` job, with 221 executions in the preceding 24 hours: 221 succeeded and 0 failed. These are read-only observations; no scheduler or database setting was changed.
