@@ -812,3 +812,17 @@ The two deployed Production Edge Functions remain:
 None of the four customer payment Edge Functions is deployed. The Render static site remains on branch `fix/razorpay-testing001-preview-cors`, with auto-deploy disabled; the latest live deployment is still base commit `303295c459e1fee3b28273e82934dbad48818a4e`. No deployment was triggered by this validation work.
 
 This snapshot is read-only evidence, not approval to install the proposed SQL package. Production still has no Site Publishing order/evidence schema, paid gate, corrected expiry worker, or expiry schedule. The nine-module proposal package still requires separate explicit Production installation approval after the remaining launch gates are resolved.
+
+#### Conditional Production installation approval — 2026-12-04
+
+The project owner explicitly approved installation of the exact nine-module Site Publishing SQL package into Production, **conditional on completion of the remaining validation and release gates documented above**. This approval does not authorize installing a changed package, deploying customer Edge Functions, enabling release switches, initiating payments, or deploying the frontend. If any of the nine SQL modules changes after this approval, obtain renewed approval for the revised package.
+
+The approval is recorded; installation has **not** started. Before applying any module, the operator must:
+1. Complete and pass the checkout-creation versus payment-finalization concurrency race and re-run the full disposable PostgreSQL 17 validation on the exact approved commit.
+2. Complete handler-specific payment Edge Function tests and the customer browser journey, including recovery after payment capture/publication failure.
+3. Verify Production secret names/presence and the five legal/business release approvals without exposing secret values; obtain the separate legal/business confirmations where still absent.
+4. Verify PostgREST exposed schemas, Auth provider/redirect configuration, and leaked-password protection.
+5. Take a fresh exact Production pre-install snapshot and confirm the migration ledger, object inventory, row counts, ACLs, and release switches still match this documented baseline.
+6. Apply the nine modules in the reviewed dependency order under a controlled, separately monitored Production change window; independently verify every object, ACL, trigger, constraint, and fail-closed switch before any customer payment or publication release.
+
+The separately approved `pg_cron` extension remains installed. The one-minute expiry schedule is not part of the nine-module approval and remains unscheduled until the corrected expiry worker is installed and verified; treat scheduling as a distinct controlled action.
