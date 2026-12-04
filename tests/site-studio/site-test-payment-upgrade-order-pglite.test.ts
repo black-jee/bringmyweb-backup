@@ -35,7 +35,7 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
       create function private.is_active_account_for_write() returns boolean
         language sql volatile as $$ select true $$;
       create function private.site_preview_publishing_release_ready() returns boolean
-        language sql stable as $ select true $;
+        language sql stable as $preview_ready$ select true $preview_ready$;
       create table private.site_studio_schema_installation_state(
         singleton boolean primary key default true, ready boolean not null,
         verified_at timestamptz
