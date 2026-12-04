@@ -543,12 +543,37 @@ set search_path = ''
 as $function$
 declare
   v_rows integer;
+  v_owner_id uuid;
+  v_project_id uuid;
 begin
-  update private.site_publishing_orders
+  if p_order_id is null then
+    return false;
+  end if;
+
+  select o.owner_user_id, o.project_id
+    into v_owner_id, v_project_id
+    from private.site_publishing_orders o
+   where o.id = p_order_id;
+  if not found or v_owner_id is null or v_project_id is null then
+    return false;
+  end if;
+
+  -- Match the owner -> project -> order lock protocol used by checkout,
+  -- evidence ingestion, fulfillment, expiry and account deletion.
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(v_owner_id::text, 0)
+  );
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended('site-test-payment:' || v_project_id::text, 0)
+  );
+
+  update private.site_publishing_orders o
      set status = 'failed'
-   where id = p_order_id
-     and status = 'requesting'
-     and paid_at is null;
+   where o.id = p_order_id
+     and o.owner_user_id = v_owner_id
+     and o.project_id = v_project_id
+     and o.status = 'requesting'
+     and o.paid_at is null;
   get diagnostics v_rows = row_count;
   return v_rows = 1;
 end;
