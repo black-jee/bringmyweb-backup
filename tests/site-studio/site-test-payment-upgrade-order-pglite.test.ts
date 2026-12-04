@@ -218,6 +218,9 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
     );
     assert.equal(evidence.rows[0].recorded, true);
 
+    // Closing the new-order lane after capture must not strand a paid customer.
+    await db.query("update private.site_test_payment_lane_settings set enabled=false");
+
     const fulfilled = await db.query(
       "select * from public.fulfill_site_test_payment_upgrade_evidence($1)",
       [eventId],
@@ -248,6 +251,7 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
     assert.equal(billing.billing_plan_id, "publish_6_months");
     assert.equal(billing.amount_minor, 120000);
     assert.ok(new Date(billing.billing_period_end).getTime() - new Date(billing.billing_period_start).getTime() >= 180 * 86400_000 - 1000);
+    await db.query("update private.site_test_payment_lane_settings set enabled=true");
 
     // Checkout verification and a later webhook can both prove the same payment.
     // Separate event IDs are retained; the second finalizer is a no-op.
