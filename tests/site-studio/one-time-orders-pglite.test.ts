@@ -493,6 +493,14 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
         'upgrade_history_receipt','order_upgrade_history','pay_upgrade_history',now())`,
       [projectId,userId],
     );
+    await db.query(
+      `insert into private.site_test_payment_upgrade_orders(
+        project_id,owner_user_id,target_plan_id,amount_due_minor,target_duration_days,
+        status,receipt,provider_order_id
+      ) values ($1,$2,'publish_6_months',88889,180,'provider_unknown',
+        'upgrade_unknown_receipt','order_upgrade_unknown')`,
+      [projectId,userId],
+    );
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [userId]);
     const ownerHistory = await db.query(
       "select * from public.get_my_site_publishing_payment_history(null,50)",
@@ -508,6 +516,9 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     assert.equal(upgradeHistory.plan_id, "publish_6_months");
     assert.equal(upgradeHistory.amount_minor, 88889, "show the prorated amount actually charged, not the target plan sticker price");
     assert.equal(upgradeHistory.customer_payment_status, "paid");
+    const uncertainUpgrade = ownerHistory.rows.find((row: Record<string, any>) => row.receipt_reference === "upgrade_…ceipt");
+    assert.ok(uncertainUpgrade, "an uncertain provider order should remain visible");
+    assert.equal(uncertainUpgrade.customer_payment_status, "checking_payment");
     const projectHistory = await db.query(
       "select * from public.get_my_site_publishing_payment_history($1::uuid,10)",
       [projectId],
