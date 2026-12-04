@@ -99,7 +99,7 @@ Deno.serve(async (req: Request) => {
         !["created", "attempted", "paid"].includes(providerOrder.status) ||
         !Number.isSafeInteger(providerOrder.amount_paid) ||
         providerOrder.amount_paid < 0 || providerOrder.amount_paid > providerOrder.amount) {
-      return reply(409, { error: "provider_order_requires_manual_review" });
+      return reply(origin, 409, { error: "provider_order_requires_manual_review" });
     }
 
     const { data: attached, error: attachError } = await admin.rpc(
@@ -137,7 +137,7 @@ Deno.serve(async (req: Request) => {
     if (typeof payment.id !== "string" || !/^pay_[A-Za-z0-9_-]{1,120}$/.test(payment.id) ||
         payment.amount !== providerOrder.amount || payment.currency !== "INR" ||
         !Number.isSafeInteger(payment.created_at) || payment.created_at <= 0) {
-      return reply(409, { error: "captured_payment_requires_manual_review" });
+      return reply(origin, 409, { error: "captured_payment_requires_manual_review" });
     }
 
     const hash = await razorpayPaymentEvidenceHash(payment);
