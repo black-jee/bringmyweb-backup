@@ -101,3 +101,42 @@ SQL role switching is necessary but insufficient. Against a disposable local Sup
 - Supabase advisor still reports leaked-password protection disabled; configure it separately through the supported Auth settings surface after reviewing impact.
 - Google OAuth and redirect URLs remain unverified.
 - Effective PostgREST exposed schemas remain unverified; SQL `current_setting('pgrst.db_schemas', true)` returned NULL and is inconclusive.
+
+
+## Live Production definition inspection — 2026-12-04 follow-up
+
+Read-only catalog inspection on the Production project confirmed the following exact call graph and properties:
+
+| Routine | Security mode | Owner | Direct API grants | Current dependency |
+|---|---|---|---|---|
+| `public.get_published_site(text)` | SECURITY DEFINER, STABLE, empty search_path | postgres | Existing public read RPC | Calls public entitlement wrapper |
+| `private.list_public_site_reviews(text,integer)` | SECURITY DEFINER, STABLE, empty search_path | postgres | EXECUTE to anon and authenticated | Calls public entitlement wrapper |
+| `public.site_project_has_public_entitlement(uuid)` | SECURITY DEFINER, STABLE, empty search_path | postgres | EXECUTE to anon, authenticated, service_role | Calls timestamped private predicate |
+| `private.site_project_has_public_entitlement_at(uuid,timestamptz)` | SECURITY DEFINER, empty search_path | postgres | Owner-only EXECUTE | Canonical entitlement decision |
+
+The anonymous policy on `public.site_privacy_config_versions` is named `public reads only active publication privacy snapshots`. Its current predicate requires a matching active publication and calls `site_project_has_public_entitlement(publication.project_id)`. The authenticated owner policy is separate and checks `owner_user_id = auth.uid()`.
+
+The timestamped private predicate itself verifies project status, publication/version owner consistency, release enforcement, and the existing legacy-review/trial/active/grace billing rules. This review must not rewrite those business rules.
+
+### Safer candidate call graph
+
+The likely narrow design is now more concrete:
+
+1. Add `private.site_project_has_current_public_entitlement(uuid)`, a SECURITY DEFINER STABLE wrapper that supplies `statement_timestamp()` internally and delegates to the existing timestamped private predicate. It must return only boolean and preserve the canonical entitlement logic.
+2. Change `public.get_published_site(text)` and `private.list_public_site_reviews(text,integer)` to call the new private current-time helper (or the timestamped predicate with `statement_timestamp()`) directly.
+3. Change the anonymous privacy snapshot policy to call the private current-time helper.
+4. Grant EXECUTE on that narrowly scoped private helper only to the roles that need to evaluate the RLS policy / internal read path. The existing private review RPC already has anon/authenticated EXECUTE.
+5. Revoke anon/authenticated/service_role EXECUTE on the public boolean wrapper only after all dependencies are replaced; remove any unneeded wrapper entirely only after a full dependency search.
+6. Keep direct EXECUTE on the timestamped private predicate owner-only.
+
+This design is conditional on proof that Production PostgREST does not expose the `private` schema. The repository's local `supabase/config.toml` exposes only `public` and `graphql_public`, and its extra search path is `public` and `extensions`; that is useful local-test configuration, **not proof of Production's effective Dashboard/Management API setting**. Production's runtime setting could not be established from SQL (`current_setting('pgrst.db_schemas', true)` returned NULL). Therefore no migration should be authored/applied and no private helper EXECUTE grant should be added until the live exposed-schema setting is independently verified.
+
+### Additional observation
+
+`private.list_public_site_reviews(text,integer)` currently has EXECUTE grants to anon and authenticated. That is intentional only if the private schema is excluded from PostgREST RPC exposure and this function is called through a trusted application path. The proposed HTTP tests must verify both (a) the intended application path still works and (b) direct `/rest/v1/rpc/list_public_site_reviews` is not exposed. Do not treat a schema name of `private` as sufficient evidence by itself.
+
+### Current read-only verification boundary
+
+- Catalog definitions, policy expression, function owner, SECURITY DEFINER flag, search_path and ACLs were inspected directly.
+- No Production function, grant, policy, schema setting, Auth setting, secret or release switch was changed.
+- No customer records were queried; Production Site Studio project, billing and publication tables remain empty per the earlier count verification.
