@@ -189,8 +189,8 @@ test("upgrade reconciliation recovers paid orders and searches Razorpay by exact
 
 test("closing upgrade checkout reconciles the same provider order and never treats dismissal as failure", async () => {
   const workspace = await read("../../src/site-studio/SiteStudioWorkspace.jsx");
-  assert.match(workspace, /Checkout closed\\. We could not confirm the provider state yet/);
-  assert.match(workspace, /await reconcileUpgradePayment\\(order\\.orderRecordId\\)/);
+  assert.match(workspace, /Checkout closed\. We could not confirm the provider state yet/);
+  assert.match(workspace, /await reconcileUpgradePayment\(order\.orderRecordId\)/);
   assert.match(workspace, /previous upgrade order is still open/);
   assert.match(workspace, /Resume same upgrade checkout/);
   assert.doesNotMatch(workspace, /ondismiss:[\s\S]{0,500}status:\s*["']abandoned["']/);
