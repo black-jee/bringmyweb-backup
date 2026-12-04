@@ -1843,6 +1843,35 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           <button className="studio-secondary" type="button" onClick={() => void startPaidCheckout(plan)} disabled={checkoutBusy || testPaymentLoading || Boolean(testPaymentError) || Boolean(blockedPlanOrder) || (IS_PRODUCTION_DEPLOYMENT ? !SITE_PRODUCTION_PAYMENT_LANE_ENABLED || !productionBillingChecked || billingLoading || Boolean(productionPublicationPending?.projectId === activeDraft.projectId) || billingByProject.get(activeDraft.projectId)?.billing_status === "active" : !SITE_TEST_PAYMENT_LANE_ENABLED)}>{checkoutBusy ? "Preparing secure checkout…" : testPaymentLoading ? "Checking existing orders…" : blockedPlanOrder ? "Resolve existing order first" : testPaymentError ? "Order status unavailable — retry check" : IS_PRODUCTION_DEPLOYMENT ? !SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Production checkout not released yet" : !productionBillingChecked || billingLoading ? "Checking existing publishing access…" : billingByProject.get(activeDraft.projectId)?.billing_status === "active" ? "Publishing access already active" : "Continue to secure checkout" : SITE_TEST_PAYMENT_LANE_ENABLED ? "Pay securely in Test Mode" : "Test Mode setup not enabled yet"}</button>
         </article>)}
       </div>
+      {!IS_PRODUCTION_DEPLOYMENT && SITE_TEST_PAYMENT_UPGRADES_ENABLED &&
+        billingByProject.get(activeDraft.projectId)?.billing_status === "active" && (
+        <section className="studio-billing-notice" aria-label="Upgrade publishing plan">
+          <strong>Upgrade this website's current plan</strong>
+          <span>Your unused paid time is credited against the higher plan. The server calculates the exact amount before checkout. The new full plan period begins only after successful payment verification.</span>
+          <div className="studio-billing-plans">
+            {PUBLISHING_PLANS.filter((plan) =>
+              plan.amountPaise > Number(billingByProject.get(activeDraft.projectId)?.amount_minor || 0)
+            ).map((plan) => (
+              <button className="studio-secondary" type="button" key={plan.id}
+                onClick={() => void startUpgradeCheckout(plan)}
+                disabled={upgradeBusy || checkoutBusy || Boolean(upgradePendingOrder)}>
+                {upgradeBusy ? "Preparing upgrade…" : "Upgrade to " + plan.label}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      {upgradePendingOrder && (
+        <div className="studio-billing-notice" role="status">
+          <strong>Upgrade order · Reconciliation pending</strong>
+          <span>Your existing publishing plan remains active until Razorpay confirms the upgrade. Do not create another payment.</span>
+          <button className="studio-primary" type="button"
+            onClick={() => void reconcileUpgradePayment(upgradePendingOrder.orderRecordId)}
+            disabled={upgradeBusy || checkoutBusy}>
+            Check same upgrade order
+          </button>
+        </div>
+      )}
       {error && <div className="studio-alert" role="alert">{error}</div>}
       {billingError && IS_PRODUCTION_DEPLOYMENT && <div className="studio-alert" role="alert">We could not verify existing Production billing access. Checkout is disabled until this check succeeds.</div>}
       {IS_PRODUCTION_DEPLOYMENT && activeDraft && productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && ["created", "verification", "fulfillment"].includes(productionPublicationPending.phase) && <div className="studio-billing-notice" role="status"><strong>Payment status · Confirmation pending</strong><span>Your existing payment is being checked with Razorpay and the secure server. Do not make another payment.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy}>{busy ? "Checking payment…" : "Check payment status"}</button></div>}
