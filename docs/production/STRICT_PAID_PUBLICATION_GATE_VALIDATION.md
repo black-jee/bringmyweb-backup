@@ -1,6 +1,6 @@
 # Strict paid publication gate — validation plan
 
-Status: proposal only. The companion SQL is not approved for Production installation.
+Status: proposal only. The companion SQL is not approved for Production installation. The latest disposable PostgreSQL 17 replay and 11 real concurrency races passed on 2026-12-04; Production remains unchanged apart from the separately approved pg_cron extension install.
 
 ## Intended authorization rule
 
@@ -723,3 +723,42 @@ unchanged as part of the Production package. The safe replacements are the
 new serialized expiry/unpublish, order anonymization, and schedule proposals.
 The payment-evidence migration now also carries a proposal-only header. These
 headers do not alter live Production objects.
+
+#### Latest PostgreSQL 17 replay and real concurrency results — 2026-12-04
+
+The repository now has a repeatable GitHub Actions workflow:
+`.github/workflows/site-publishing-pg17-validation.yml`.
+
+Successful run: https://github.com/black-jee/bringmyweb-backup/actions/runs/47294194704  
+Validated commit: `e0b784c11cf10181be05ef95c644236cd377cb51`  
+PR #10 remains open, draft, and unmerged.
+
+The workflow performed the following in an isolated local Supabase stack using PostgreSQL 17:
+
+1. Replayed the frozen 20-module Production baseline.
+2. Applied all nine dependency-ordered proposed Site Publishing SQL modules.
+3. Verified the paid-entitlement predicate, paid-gated publication RPC, payment-evidence RPC, corrected expiry-worker marker, privileges, and fail-closed release settings.
+4. Executed five actual two-session payment-fulfillment-versus-expiry races. Each race ran the real `fulfill_site_publishing_payment_evidence` path against the real `expire_site_publication_entitlements` worker. All five completed without deadlock and left a paid order, processed evidence, active billing, and a future billing-period end.
+5. Executed six actual two-session public-submission-versus-expiry races against the existing enquiry, form, and review BEFORE INSERT trigger chains: submit-first and expiry-first for each submission type. In submit-first cases the submission committed before expiry; in expiry-first cases the trigger rejected the submission after the worker unpublished the site. All six passed.
+6. Temporarily enabled only the three submission release flags inside the disposable database to exercise those triggers, then restored all three to false. The public-enforcement, preview-publication, and private-asset-delivery switches remained false throughout.
+7. Installed and verified the one-minute expiry schedule only inside the disposable database, after the concurrency tests. This did not create a Production cron job.
+8. Ran all 48 targeted Node source-contract tests: 48 passed, 0 failed.
+9. Stopped the disposable Supabase stack and completed cleanup successfully.
+
+The earlier statement in this document that no disposable PostgreSQL 17 replay, actual advisory-lock race test, or source-contract test execution had been run is superseded by this successful run. The old Testing001-only concurrency scripts were not used; the new scripts are:
+- `scripts/test-site-publishing-renewal-expiry-concurrency.sh`
+- `scripts/test-site-public-submission-expiry-concurrency.sh`
+
+#### Remaining validation and Production gates
+
+The latest run materially validates the combined SQL package, but it does not complete launch readiness or approve Production installation.
+
+Still outstanding:
+- Real PostgreSQL races for checkout versus payment finalization, account deletion versus provider-request claim/attachment, and paid publication versus expiry/cancellation.
+- Full Deno Edge Function tests and integration tests against deployed customer payment functions.
+- Browser E2E of signup/login, template selection, editing, checkout, verified callback/webhook, reconciliation, publication, retry after captured-but-not-published, unpublish, expiry, and account deletion.
+- Production verification of the four customer payment Edge Function secrets and five legal/business release flags. No secrets were read or changed.
+- Dashboard/Management API verification of effective PostgREST exposed schemas, Google OAuth settings, and leaked-password protection.
+- A final exact Production pre-install snapshot and a separate explicit Production SQL installation approval.
+
+Production has not received any of the nine proposed Site Publishing SQL modules. No Production expiry schedule was created, no payment Edge Function was deployed, no payment was initiated, and no publication/submission/asset release switch was enabled. The separately approved Production pg_cron extension remains installed with zero jobs. Render auto-deploy remains off and no deployment was triggered.
