@@ -98,7 +98,7 @@ test("Razorpay order payload derives amount, currency and duration from the serv
 
 test("approved ₹700 three-month price matches the SQL order allowlist and database contract", async () => {
   const { readFile } = await import("node:fs/promises");
-  const orderSql = await readFile(new URL("../../supabase/validation/site_studio_one_time_orders_proposal.sql", import.meta.url), "utf8");
+  const orderSql = await readFile(new URL("../../supabase/migrations/20261204094238_site_studio_one_time_publishing_orders.sql", import.meta.url), "utf8");
   const pgTap = await readFile(new URL("../../supabase/tests/site_studio_one_time_orders.test.sql", import.meta.url), "utf8");
   assert.equal(getPublishingPlan("publish_3_months").amountPaise, 70000);
   assert.match(orderSql, /publish_3_months' and amount_minor = 70000 and duration_days = 90/);
