@@ -79,6 +79,7 @@ declare
   v_target_amount integer;
   v_target_days integer;
   v_source_days integer;
+  v_expected_source_amount integer;
 begin
   if v_owner is null then
     raise exception 'site_authentication_required' using errcode = '28000';
@@ -130,6 +131,11 @@ begin
     when 'publish_3_months' then 90
     when 'publish_6_months' then 180
   end;
+  v_expected_source_amount := case v_billing.billing_plan_id
+    when 'publish_1_month' then 30000
+    when 'publish_3_months' then 70000
+    when 'publish_6_months' then 120000
+  end;
 
   -- A billing row alone is not sufficient proof of the source purchase.
   -- Require the exact latest paid one-time order and captured payment identity
@@ -166,11 +172,7 @@ begin
     raise exception 'test_payment_upgrade_source_payment_evidence_missing' using errcode = '55000';
   end if;
 
-  if v_billing.amount_minor is distinct from case v_billing.billing_plan_id
-       when 'publish_1_month' then 30000
-       when 'publish_3_months' then 70000
-       when 'publish_6_months' then 120000
-     end
+  if v_billing.amount_minor is distinct from v_expected_source_amount
      or v_billing.billing_period_end
        is distinct from v_billing.billing_period_start + make_interval(days => v_source_days)
      or v_billing.billing_period_end <= v_now
