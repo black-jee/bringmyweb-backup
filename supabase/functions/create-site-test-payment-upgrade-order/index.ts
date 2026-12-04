@@ -154,7 +154,7 @@ Deno.serve(async (req: Request) => {
     await admin.rpc("mark_site_test_payment_upgrade_provider_unknown", {
       p_upgrade_order_id: order.upgrade_order_id,
     });
-    return reply(origin, 503, { error: "test_payment_upgrade_reconciliation_pending" });
+    return reply(origin, 503, { error: "test_payment_upgrade_reconciliation_pending", orderRecordId: order.upgrade_order_id, reconciliationRequired: true });
   }
 
   if (!providerResponse.ok) {
@@ -169,7 +169,7 @@ Deno.serve(async (req: Request) => {
         p_upgrade_order_id: order.upgrade_order_id,
       });
     }
-    return reply(origin, 503, { error: "test_payment_upgrade_reconciliation_pending" });
+    return reply(origin, 503, { error: "test_payment_upgrade_reconciliation_pending", orderRecordId: order.upgrade_order_id, reconciliationRequired: true });
   }
 
   const provider = providerResponse.body && typeof providerResponse.body === "object" &&
@@ -183,7 +183,7 @@ Deno.serve(async (req: Request) => {
     await admin.rpc("mark_site_test_payment_upgrade_provider_unknown", {
       p_upgrade_order_id: order.upgrade_order_id,
     });
-    return reply(origin, 503, { error: "test_payment_upgrade_reconciliation_pending" });
+    return reply(origin, 503, { error: "test_payment_upgrade_reconciliation_pending", orderRecordId: order.upgrade_order_id, reconciliationRequired: true });
   }
 
   const { data: recorded, error: recordError } = await admin.rpc(
@@ -199,7 +199,7 @@ Deno.serve(async (req: Request) => {
     await admin.rpc("mark_site_test_payment_upgrade_provider_unknown", {
       p_upgrade_order_id: order.upgrade_order_id,
     });
-    return reply(origin, 503, { error: "test_payment_upgrade_reconciliation_pending" });
+    return reply(origin, 503, { error: "test_payment_upgrade_reconciliation_pending", orderRecordId: order.upgrade_order_id, reconciliationRequired: true });
   }
 
   return reply(origin, 200, {
