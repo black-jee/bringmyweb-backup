@@ -21,22 +21,6 @@ insert into private.site_publishing_orders(
   'publish_1_month', 30000, 'INR', 30, 'deletion-claim-first', 'pending'
 );
 
-insert into private.site_publishing_orders(
-  id, project_id, owner_user_id, plan_id, amount_minor, currency,
-  duration_days, receipt, status, provider_request_started_at
-) values (
-  'c0ffee00-0000-4000-8000-000000000006', '$project_id', '$owner_id',
-  'publish_1_month', 30000, 'INR', 30, 'deletion-claim-second', 'requesting',
-  pg_catalog.clock_timestamp()
-), (
-  'c0ffee00-0000-4000-8000-000000000007', '$project_id', '$owner_id',
-  'publish_1_month', 30000, 'INR', 30, 'deletion-attach-first', 'requesting',
-  pg_catalog.clock_timestamp()
-), (
-  'c0ffee00-0000-4000-8000-000000000008', '$project_id', '$owner_id',
-  'publish_1_month', 30000, 'INR', 30, 'deletion-attach-second', 'requesting',
-  pg_catalog.clock_timestamp()
-);
 SQL
 
 wait_for_advisory_wait() {
@@ -128,6 +112,7 @@ begin
 end
 $assert$;
 SQL
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "update private.site_publishing_orders set status = 'pending', provider_request_started_at = null where id = 'c0ffee00-0000-4000-8000-000000000005';"
 
 # Deletion wins: it creates the durable job; claim must refuse to open Razorpay.
 run_order_race claim deletion-first c0ffee00-0000-4000-8000-000000000005 \
@@ -149,6 +134,17 @@ end
 $assert$;
 SQL
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "delete from private.account_deletion_jobs where user_id = '$owner_id';"
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "delete from private.site_publishing_orders where id = 'c0ffee00-0000-4000-8000-000000000005';"
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<SQL
+insert into private.site_publishing_orders(
+  id, project_id, owner_user_id, plan_id, amount_minor, currency,
+  duration_days, receipt, status, provider_request_started_at
+) values (
+  'c0ffee00-0000-4000-8000-000000000007', '$project_id', '$owner_id',
+  'publish_1_month', 30000, 'INR', 30, 'deletion-attach-first', 'requesting',
+  pg_catalog.clock_timestamp()
+);
+SQL
 
 # Attach wins: it commits 'created'; deletion must reject the payable provider order.
 run_order_race attach first-wins c0ffee00-0000-4000-8000-000000000007 \
@@ -172,6 +168,17 @@ SQL
 
 # Deletion arrives first but is still blocked by the already-requesting order;
 # provider attachment may then finish, leaving the order deletion-blocking.
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "delete from private.site_publishing_orders where id = 'c0ffee00-0000-4000-8000-000000000007';"
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<SQL
+insert into private.site_publishing_orders(
+  id, project_id, owner_user_id, plan_id, amount_minor, currency,
+  duration_days, receipt, status, provider_request_started_at
+) values (
+  'c0ffee00-0000-4000-8000-000000000008', '$project_id', '$owner_id',
+  'publish_1_month', 30000, 'INR', 30, 'deletion-attach-second', 'requesting',
+  pg_catalog.clock_timestamp()
+);
+SQL
 run_order_race attach deletion-first c0ffee00-0000-4000-8000-000000000008 \
   "$prepare_sql" \
   "select public.attach_site_publishing_provider_order('c0ffee00-0000-4000-8000-000000000008', 'order_deletion_attach_second');"
@@ -190,5 +197,6 @@ begin
 end
 $assert$;
 SQL
+psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "delete from private.site_publishing_orders where id = 'c0ffee00-0000-4000-8000-000000000008';"
 
 echo "PASS four PostgreSQL 17 provider-claim/attachment versus account-deletion races."
