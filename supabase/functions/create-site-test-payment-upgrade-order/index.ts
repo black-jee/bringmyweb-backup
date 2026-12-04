@@ -98,6 +98,20 @@ Deno.serve(async (req: Request) => {
     return reply(origin, error === "account_unavailable" ? 403 : error.includes("reconciliation") ? 409 : 409, { error });
   }
 
+  if (order.order_status === "paid") {
+    return reply(origin, 200, {
+      status: "paid",
+      orderRecordId: order.upgrade_order_id,
+    });
+  }
+
+  if (order.order_status === "failed") {
+    return reply(origin, 409, {
+      error: "test_payment_upgrade_order_not_retryable",
+      terminal: true,
+    });
+  }
+
   if (order.order_status === "provider_unknown") {
     return reply(origin, 202, {
       orderRecordId: order.upgrade_order_id,
