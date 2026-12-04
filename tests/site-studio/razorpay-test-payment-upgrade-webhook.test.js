@@ -82,7 +82,9 @@ test("upgrade webhook is public at the gateway but requires its own Test Mode HM
   assert.match(source, /RAZORPAY_MODE/);
   assert.match(source, /RAZORPAY_TEST_WEBHOOK_SECRET/);
   assert.match(source, /readBodyLimited\(req, 1_000_000\)/);
-  assert.ok(source.indexOf("verifyRazorpayWebhookSignature") < source.indexOf("parseRazorpayOrderPaidEnvelope"));
+  const signatureCall = source.indexOf("if (!await verifyRazorpayWebhookSignature");
+  const parseCall = source.indexOf("event = parseRazorpayOrderPaidEnvelope");
+  assert.ok(signatureCall >= 0 && parseCall > signatureCall);
 });
 
 test("upgrade webhook records evidence before fulfillment and returns retryable failures", async () => {
