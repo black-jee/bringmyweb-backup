@@ -1,3 +1,62 @@
+# CURRENT AUTHORITATIVE CHECKPOINT — 2026-12-04
+
+**This section supersedes any conflicting branch, PR, deployment, payment, or database status in the historical handover below.** The older sections are retained as historical evidence and must not be treated as the current operating state.
+
+## Current working scope
+
+- Repository: `black-jee/bringmyweb-backup`
+- Active working branch: `feat/payment-entitlements-proration`
+- Current branch head at this checkpoint: `cc726437fdb1e2b0c836e410f73cb9388209a97a`
+- Separate existing PR #11: [open, draft, unmerged](https://github.com/black-jee/bringmyweb-backup/pull/11). It targets `fix/production-gmail-workspace-access`; do not merge, close, or retarget it.
+- Preview/Test Supabase: Testing001 `vctyqqzedytovfsayqae`.
+- Production Supabase: `gttcbcmwibafbvkebhhh`. Keep it untouched.
+- Vercel auto-deploy remains disabled. No deployment or live payment activation is authorized by the current first-launch work.
+
+## User-approved first-launch direction
+
+Ship the smallest reliable customer experience: My Websites, editor/save/preview, publish and republish, clear website-specific billing, safe one-time checkout and proration, basic profile/security, and basic support intake. Defer advanced analytics, duplication, AI support, advanced admin/SLA tooling, team collaboration, notification customization, and integrations marketplace.
+
+Business rules:
+- ₹300 / 30 days; ₹700 / 90 days; ₹1,200 / 180 days.
+- One account-wide 24-hour trial for the first eligible website only.
+- One entitlement is bound to one website/template. Editing and republishing do not reset or extend expiry.
+- No automatic renewal; manual renewal only.
+- Expiry pauses public publishing but preserves website content and editor access.
+- Upgrade credit is calculated server-side in integer paise from unused value; a successful upgrade starts a full new target duration. A failed upgrade preserves the current entitlement.
+- Closing Razorpay checkout is not proof of payment failure. Unknown provider state must remain recoverable; never create a second payable order until the original is reconciled.
+- Payment activation requires server-side verified captured-payment evidence. Browser callbacks alone are not proof.
+
+## Changes committed in this first-launch pass
+
+- `71028ce8def8323422682e74fa3b539ae9d48a12` and `03e97dd1d20002ec42acd10ab896d3bde1ca58f1`: corrected all upgrade-reconciliation response calls to pass the request origin, preserving the endpoint's CORS response contract.
+- `2ca8f24b20ee80c5a12e0e7ee5ea5638e4cb4352` and `3333ebcb6f5ceadefabeeda7373806de732d9c8b`: added and corrected a regression assertion for reconciliation response origin handling.
+- `686ba909b3a7e8a2b1048aab297ac92be60e7203`: added Edit, Preview, Billing & Plans, and contextual Report a Problem entries to each website's three-dot menu.
+- `f9f0e7111e03fb6b53f27e17384050a679f59039` and `c3d1f591c6ecbbfb70ede1d93827b62d231fc4cf`: improved the customer Billing & Plans overview with owner-scoped billing detail reads, plan/dates, remaining time, latest recorded amount/date, and a Manage This Website action. Support opened from a website preselects that website.
+- `cc726437fdb1e2b0c836e410f73cb9388209a97a`: added static contract coverage for the first-launch billing and contextual support UI.
+
+## Verified boundaries and outstanding work
+
+- No database migration or SQL proposal has been applied in this pass.
+- No Testing001 or Production data was written.
+- No deployment, live checkout, or payment activation was performed.
+- No GitHub Actions workflow was triggered. No build, unit test, PGlite test, or browser E2E result is claimed.
+- The upgrade quote/order/finalizer SQL remains proposal-only and must be validated against the exact disposable PostgreSQL 17 schema before any approval request.
+- Full payment receipt/history is not yet exposed in the customer workspace; the current billing overview shows the latest recorded payment only. Do not imply downloadable receipts exist.
+- Support is currently basic ticket intake/history. Server-derived payment/event snapshots, customer-agent replies, and advanced admin triage remain deferred.
+- The new direct billing detail read selects from `public.site_billing_accounts` under its existing owner RLS policy; retain the owner filter and never expose provider secrets or raw payment payloads.
+- Continue only on `feat/payment-entitlements-proration`. Keep PR #11 open/draft/unmerged. Do not apply schema changes, change Production settings, enable live payments, or deploy without the corresponding explicit approval.
+
+## Next work sequence
+
+1. Finish static review of upgrade reconciliation, webhook, checkout verification, SQL grants/constraints, and the frontend recovery flow.
+2. Validate quote/order/finalizer proposals against disposable PostgreSQL 17 using the repository's PGlite test; record actual results only.
+3. Fix any discovered schema or concurrency defects before enabling the upgrade UI in Preview.
+4. Prepare (but do not apply) a narrowly scoped owner-only payment-history/receipt RPC proposal if required for launch; request approval for the exact SQL before any database change.
+5. Complete first-launch browser E2E in Preview only after the backend proposal is approved and installed there.
+6. Keep Production isolated until a separate Production readiness and migration approval.
+
+---
+
 # UJJWAL — BringMyWeb Development Handover
 
 **Last updated:** 2026-11-30  
