@@ -22,7 +22,7 @@ test("upgrade checkout endpoints authenticate owners and keep amounts server-der
   assert.match(reconcile, /get_site_test_payment_upgrade_reconciliation_context/);
   assert.match(reconcile, /reconcile_site_test_payment_upgrade_provider_order/);
   assert.match(reconcile, /provider_reconciliation_temporarily_unavailable/);
-  assert.doesNotMatch(reconcile, /return reply\\((?!origin,)/, "every reconciliation response must preserve the request origin for CORS");
+  assert.doesNotMatch(reconcile, /return reply\((?!origin,)/, "every reconciliation response must preserve the request origin for CORS");
 });
 
 test("upgrade webhook verifies original bytes before parsing and records evidence before fulfillment", async () => {
