@@ -62,6 +62,18 @@ test("upgrade SQL is complete, deduplicated and service-role restricted", async 
   assert.doesNotMatch(sql, /or p_provider_order_id !~ '\^order_[^\n]*\n--/);
 });
 
+test("customer payment-history proposal is owner-scoped and read-only", async () => {
+  const sql = await read("../../supabase/validation/site_publishing_payment_history_rpc_proposal.sql");
+  assert.match(sql, /PROPOSAL ONLY/);
+  assert.match(sql, /security definer/);
+  assert.match(sql, /o\.owner_user_id = v_owner/);
+  assert.match(sql, /p\.owner_user_id = v_owner/);
+  assert.match(sql, /provider_order_reference_masked/);
+  assert.match(sql, /provider_payment_reference_masked/);
+  assert.doesNotMatch(sql, /\b(insert into|update|delete from)\b/i);
+  assert.match(sql, /grant execute on function public\.get_my_site_publishing_payment_history/);
+});
+
 test("first-launch workspace exposes per-website billing and contextual support actions", async () => {
   const [workspace, siteCard] = await Promise.all([
     read("../../src/site-studio/SiteStudioWorkspace.jsx"),
