@@ -20,7 +20,7 @@ test("Razorpay transport permits only immutable-order creation and required reco
     ["orders", "POST", { amount: 10000, currency: "INR", receipt: "upg_" + "a".repeat(32) }],
     ["orders/order_unit_123", "GET", undefined],
     ["orders/order_unit_123/payments", "GET", undefined],
-    ["orders?receipt=upg_" + "a".repeat(32) + "&count=100", "GET", undefined],
+    ["orders?count=100", "GET", undefined],
     ["payments/pay_unit_123", "GET", undefined],
   ];
   for (const [path, method, body] of paths) {
@@ -37,7 +37,7 @@ test("Razorpay transport rejects unbounded paths, wrong methods and non-Test cre
   for (const path of [
     "orders/order_unit_123/refunds",
     "orders?receipt=other_receipt&count=100",
-    "orders?receipt=upg_" + "a".repeat(32) + "&count=101",
+    "orders?count=101",
     "payments/pay_unit_123/capture",
     "https://attacker.example/",
   ]) {
