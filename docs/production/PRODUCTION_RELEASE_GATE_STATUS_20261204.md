@@ -131,3 +131,37 @@ The private SECURITY DEFINER functions with effective client-role EXECUTE includ
 The anonymous private functions are intended internal implementations behind public RPC wrappers; direct PostgREST exposure of the `private` schema could therefore bypass the intended public-wrapper boundary. Public wrappers exist for public review listing, review submission, enquiry submission and form submission. Do not revoke private EXECUTE grants or change schema USAGE until dependency/caller behavior is mapped and the effective PostgREST exposure is known.
 
 **Release disposition:** treat this as a high-priority conditional security blocker. Confirm the effective exposed schema list from the Supabase Management API/dashboard. If `private` is exposed, block release and prepare a narrowly scoped ACL/configuration fix with disposable-database and HTTP regression tests. If it is not exposed, record that configuration evidence and test the public wrappers and direct private-schema denial over the live Data API without changing data.
+
+
+## PostgREST / Auth / customer checkout follow-up — 2026-12-04
+
+### Repository configuration and HTTP regression probe
+
+The checked-in `supabase/config.toml` exposes exactly `public` and `graphql_public`; it does not list `private`. This is the intended safe configuration, but local config is not authoritative evidence of the deployed Production PostgREST setting.
+
+Added `scripts/test-production-postgrest-schema-boundary.mjs`, a read-only HTTP probe requiring `SUPABASE_URL` and a publishable/anon key supplied via environment. It:
+- calls public `list_public_site_reviews` with a synthetic nonexistent slug and expects HTTP 200 with an empty array;
+- calls the same SECURITY DEFINER implementation through the `private` schema and expects HTTP 406 / `PGRST106` (schema not exposed);
+- makes no writes and submits no customer content or payment.
+
+The script passed a local mocked-HTTP harness check. **It has not yet been run against Production.** A real Production HTTP run remains blocked on securely supplying the Production URL and public API key to an execution environment; no key value is committed or recorded in this document.
+
+### Effective Management API configuration remains unavailable
+
+The Supabase connector available to this session supports project/database operations, but does not expose the Supabase Management API read endpoints for PostgREST configuration, Auth configuration, or Edge Function secret names. The required authoritative read is `GET /v1/projects/gttcbcmwibafbvkebhhh/postgrest`; it requires a Supabase Management API personal access token. No token was available through the connected integration. Do not paste a PAT or secret into chat. Until a secure Management API connection or equivalent dashboard evidence is available, the effective exposed-schema list and server-side secret presence remain unverified.
+
+No conditional ACL fix was applied: the repository already configures only `public` and `graphql_public`, and changing private schema grants without the deployed configuration would risk breaking the public invoker wrappers that intentionally call private implementation routines.
+
+### Auth and Vercel environment metadata
+
+- Production Supabase project remains `ACTIVE_HEALTHY`, PostgreSQL 17.12, region `ap-south-1`.
+- The Auth security advisor still reports leaked-password protection disabled. This was not changed.
+- The `auth.instances` table has zero rows in this project's database, so its stored base config cannot be used to infer the live provider settings. Existing identity rows do not prove the current OAuth provider configuration or redirect allowlist.
+- Vercel Production environment metadata lists the frontend `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` plus Site Studio release flags. This does not verify Supabase Edge Function secrets, which are held by Supabase rather than Vercel. Values were not decrypted.
+- The Production Edge Function inventory still contains only `production-owner-bootstrap` and `site-public-asset`. The four customer publishing payment functions are not deployed. No customer checkout or payment was attempted.
+
+### PostgreSQL 17 validation applicability
+
+The last successful disposable PostgreSQL 17 replay/concurrency run remains attached to code head `7090109823854616e142ab4d7053f808d04a8891` (20 concurrency race cases, 34 Deno tests and 48 targeted Node contract tests; separate build run had 1,310 passing tests). Changes after that validated head are documentation and the new read-only HTTP probe only; no SQL migration or database function code changed. The newly added probe's mocked HTTP contract passed locally, but a real Production HTTP request and fresh workflow execution have not been completed. No claim is made that the new HTTP probe has passed against Production.
+
+**Release remains blocked** pending authoritative Management API configuration, real Production HTTP boundary test, Auth configuration and leaked-password protection decision, server-side secret presence/consistency, and deployed customer payment function plus full Test Mode browser journey verification.
