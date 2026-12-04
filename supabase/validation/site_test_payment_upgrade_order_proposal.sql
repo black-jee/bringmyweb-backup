@@ -39,6 +39,16 @@ create table if not exists private.site_test_payment_upgrade_orders (
     amount_due_minor = target_amount_minor::bigint - unused_credit_minor
     and unused_credit_minor < target_amount_minor
     and target_amount_minor > source_amount_minor
+    and (
+      (source_plan_id='publish_1_month' and source_amount_minor=30000)
+      or (source_plan_id='publish_3_months' and source_amount_minor=70000)
+      or (source_plan_id='publish_6_months' and source_amount_minor=120000)
+    )
+    and (
+      (target_plan_id='publish_1_month' and target_amount_minor=30000 and target_duration_days=30)
+      or (target_plan_id='publish_3_months' and target_amount_minor=70000 and target_duration_days=90)
+      or (target_plan_id='publish_6_months' and target_amount_minor=120000 and target_duration_days=180)
+    )
   ),
   constraint site_test_upgrade_period_consistent check (
     source_period_end > source_period_start
