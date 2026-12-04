@@ -158,18 +158,28 @@ Deno.serve(async (req: Request) => {
   }
 
   if (!providerResponse.ok) {
-    if (providerResponse.status >= 400 && providerResponse.status < 500) {
-      // Do not silently retry/release this reservation until a dedicated
-      // terminal-failure RPC has been implemented and provider state checked.
-      await admin.rpc("mark_site_test_payment_upgrade_provider_unknown", {
-        p_upgrade_order_id: order.upgrade_order_id,
-      });
-    } else {
-      await admin.rpc("mark_site_test_payment_upgrade_provider_unknown", {
-        p_upgrade_order_id: order.upgrade_order_id,
-      });
+    const definitiveRejection = providerResponse.status >= 400 &&
+      providerResponse.status < 500 &&
+      ![408, 409, 425, 429].includes(providerResponse.status);
+    if (definitiveRejection) {
+      const { data: failed, error: failError } = await admin.rpc(
+        "fail_site_test_payment_upgrade_provider_rejected",
+        { p_upgrade_order_id: order.upgrade_order_id },
+      );
+      if (!failError && failed === true) {
+        return reply(origin, 409, { error: "test_payment_upgrade_order_not_retryable", terminal: true });
+      }
     }
-    return reply(origin, 503, { error: "test_payment_upgrade_reconciliation_pending", orderRecordId: order.upgrade_order_id, reconciliationRequired: true });
+    // Ambiguous or unconfirmed provider outcomes must keep the reservation
+    // locked. Never retire an order based only on a timeout or generic 4xx.
+    await admin.rpc("mark_site_test_payment_upgrade_provider_unknown", {
+      p_upgrade_order_id: order.upgrade_order_id,
+    });
+    return reply(origin, 503, {
+      error: "test_payment_upgrade_reconciliation_pending",
+      orderRecordId: order.upgrade_order_id,
+      reconciliationRequired: true,
+    });
   }
 
   const provider = providerResponse.body && typeof providerResponse.body === "object" &&
