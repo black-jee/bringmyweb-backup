@@ -475,7 +475,7 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     );
     assert.ok(ownerHistory.rows.length >= 5);
     assert.ok(ownerHistory.rows.every((row: Record<string, any>) => row.project_id !== otherProjectId));
-    const paidHistory = ownerHistory.rows.find((row: Record<string, any>) => row.provider_payment_reference_masked === "pay_fi…ure_2");
+    const paidHistory = ownerHistory.rows.find((row: Record<string, any>) => row.provider_payment_reference_masked === "pay_fi…re_2");
     assert.ok(paidHistory, "a paid order should be visible with a masked payment reference");
     assert.equal(paidHistory.customer_payment_status, "paid");
     assert.notEqual(paidHistory.provider_payment_reference_masked, "pay_fixture_2");
