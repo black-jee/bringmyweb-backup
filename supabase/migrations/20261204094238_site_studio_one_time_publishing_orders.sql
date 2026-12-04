@@ -1,6 +1,6 @@
--- PROPOSAL ONLY — do not apply to Testing001 or Production yet.
--- One-time Razorpay Orders ledger for Site Studio publishing plans.
--- Validate on a disposable local Supabase stack and review legacy billing rows first.
+-- Production migration package module 1/9.
+-- Replay-validated on disposable PostgreSQL 17 against the frozen Production baseline.
+-- Apply only in package order. Public release switches remain fail-closed.
 
 begin;
 

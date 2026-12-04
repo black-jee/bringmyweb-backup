@@ -5,13 +5,14 @@ import { readFileSync } from "node:fs";
 const workspace = readFileSync(new URL("../../src/site-studio/SiteStudioWorkspace.jsx", import.meta.url), "utf8");
 const app = readFileSync(new URL("../../src/site-studio/SiteStudioApp.jsx", import.meta.url), "utf8");
 const customerRecovery = readFileSync(new URL("../../supabase/functions/reconcile-my-site-publishing-order/index.ts", import.meta.url), "utf8");
-const recoveryMigration = readFileSync(new URL("../../supabase/migrations/20261203140000_site_publishing_customer_order_recovery.sql", import.meta.url), "utf8");
+const recoveryMigration = readFileSync(new URL("../../supabase/migrations/20261204094311_site_publishing_customer_order_recovery.sql", import.meta.url), "utf8");
 const supabaseConfig = readFileSync(new URL("../../supabase/config.toml", import.meta.url), "utf8");
 const createOrderFunction = readFileSync(new URL("../../supabase/functions/create-site-publishing-order/index.ts", import.meta.url), "utf8");
-const orderContractMigration = readFileSync(new URL("../../supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", import.meta.url), "utf8");
-const orderProposal = readFileSync(new URL("../../supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql", import.meta.url), "utf8");
-const paymentEvidenceMigration = readFileSync(new URL("../../supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url), "utf8");
+const orderContractMigration = readFileSync(new URL("../../supabase/migrations/20261204094303_site_publishing_order_checkout_contract.sql", import.meta.url), "utf8");
+const orderProposal = readFileSync(new URL("../../supabase/migrations/20261204094238_site_studio_one_time_publishing_orders.sql", import.meta.url), "utf8");
+const paymentEvidenceMigration = readFileSync(new URL("../../supabase/migrations/20261204094255_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url), "utf8");
 const orderHistoryMigration = readFileSync(new URL("../../supabase/migrations/20261127050232_site_publishing_order_history_retention.sql", import.meta.url), "utf8");
+const orderAnonymizationMigration = readFileSync(new URL("../../supabase/migrations/20261204094348_anonymize_site_publishing_orders_on_account_deletion.sql", import.meta.url), "utf8");
 
 
 
@@ -87,7 +88,7 @@ test("Customer recovery never accepts client-supplied payment amount or provider
   assert.match(customerRecovery, /record_site_publishing_payment_evidence/);
   assert.match(customerRecovery, /fulfill_site_publishing_payment_evidence/);
   assert.doesNotMatch(customerRecovery, /DIMW_BILLING_RECONCILIATION_TOKEN/);
-  assert.match(customerRecovery, /RAZORPAY_MODE\) !== "test"/);
+  assert.match(customerRecovery, /Deno\.env\.get\("RAZORPAY_MODE"\) !== "test"/);
   // Existing-order recovery must remain available after new checkout is disabled.
   assert.doesNotMatch(customerRecovery, /DIMW_BILLING_(?:CHECKOUT|TERMS|TAX|ADULT|PUBLIC)/);
 });
@@ -105,10 +106,10 @@ test("Production order recovery survives checkout dismissal and browser restarts
 
 test("Production checkout RPC matches the Edge Function's idempotent order contract", () => {
   assert.match(createOrderFunction, /p_client_request_id: clientRequestId/);
-  assert.match(orderContractMigration, /create_site_publishing_order\([\s\S]*p_client_request_id uuid[\s\S]*returns table\([\s\S]*order_status text,[\s\S]*provider_order_id text/i);
+  assert.match(orderContractMigration, /create_site_publishing_order\([\s\S]*p_project_id uuid,[\s\S]*p_plan_id text,[\s\S]*p_client_request_id uuid[\s\S]*returns table\s*\([\s\S]*order_status text,[\s\S]*provider_order_id text/i);
   assert.match(orderContractMigration, /provider_request_started_at timestamptz/);
   assert.match(orderContractMigration, /'requesting', 'provider_unknown'/);
-  assert.match(orderContractMigration, /site_publishing_orders_one_open_per_project_uidx/);
+  assert.match(orderProposal, /create unique index site_publishing_orders_one_active_per_project_uidx[\s\S]*where status in \(\x27pending\x27, \x27requesting\x27, \x27provider_unknown\x27, \x27created\x27\)/i);
   assert.match(orderContractMigration, /publishing_order_plan_change_blocked/);
   assert.match(orderContractMigration, /multiple_open_site_publishing_orders_require_manual_review/);
 });
@@ -116,22 +117,24 @@ test("Production checkout RPC matches the Edge Function's idempotent order contr
 test("One-time order migration is independent of the legacy subscription webhook ledger", () => {
   assert.equal(orderProposal.includes("private.razorpay_webhook_events"), false);
   assert.match(orderProposal, /drop constraint if exists site_billing_accounts_billing_plan_id_check/);
-  assert.equal(orderProposal.trimStart().startsWith("-- PROPOSAL ONLY"), true);
+  assert.match(orderProposal, /^-- Production migration package module 1\/9[\s\S]*Replay-validated on disposable PostgreSQL 17/m);
   assert.match(orderProposal, /\nbegin;\s+[\s\S]*commit;\s*$/);
   assert.match(orderProposal, /add constraint site_billing_accounts_billing_plan_id_check/);
   assert.equal(paymentEvidenceMigration.includes("create table private.site_publishing_payment_evidence"), true);
   assert.match(paymentEvidenceMigration, /record_site_publishing_payment_evidence/);
   assert.match(paymentEvidenceMigration, /fulfill_site_publishing_payment_evidence/);
-  assert.match(orderHistoryMigration, /drop constraint if exists site_publishing_orders_owner_user_id_fkey/);
-  assert.match(orderHistoryMigration, /drop constraint if exists site_publishing_orders_project_id_fkey/);
-  assert.match(orderHistoryMigration, /site_publishing_order_history_foreign_key_remains/);
+  assert.match(orderHistoryMigration, /SUPERSEDED[\s\S]*do not apply/i);
+  assert.match(orderAnonymizationMigration, /alter column owner_user_id drop not null/);
+  assert.match(orderAnonymizationMigration, /alter column project_id drop not null/);
+  assert.match(orderAnonymizationMigration, /on delete set null/);
+  assert.match(orderAnonymizationMigration, /guard_site_publishing_order_anonymization/);
 });
 
 test("The one-time-order PGlite test executes the canonical migration, not a divergent validation copy", () => {
   const pgliteTest = readFileSync(new URL("./one-time-orders-pglite.test.ts", import.meta.url), "utf8");
   const staleValidation = readFileSync(new URL("../../supabase/validation/site_studio_one_time_orders_proposal.sql", import.meta.url), "utf8");
-  assert.equal(pgliteTest.includes("supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql"), true);
-  assert.equal(pgliteTest.includes("supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql"), true);
+  assert.equal(pgliteTest.includes("supabase/migrations/20261204094238_site_studio_one_time_publishing_orders.sql"), true);
+  assert.equal(pgliteTest.includes("supabase/migrations/20261204094303_site_publishing_order_checkout_contract.sql"), true);
   assert.equal(pgliteTest.includes("site_studio_one_time_orders_proposal.sql"), false);
   assert.match(staleValidation, /deprecated_one_time_orders_validation_copy_use_canonical_migration/);
 });
@@ -181,7 +184,7 @@ test("Publishing webhook accepts only captured order.paid evidence with exact IN
 });
 
 test("Captured payment evidence webhook is not disabled by new-checkout legal release flags", () => {
-  assert.match(publishingWebhook, /RAZORPAY_MODE\) !== "test"/);
+  assert.match(publishingWebhook, /Deno\.env\.get\("RAZORPAY_MODE"\) !== "test"/);
   assert.doesNotMatch(publishingWebhook, /DIMW_BILLING_(?:CHECKOUT|TERMS|TAX|ADULT|PUBLIC)/);
   assert.match(publishingWebhook, /record_site_publishing_payment_evidence/);
   assert.match(publishingWebhook, /fulfill_site_publishing_payment_evidence/);
@@ -204,5 +207,5 @@ test("Customer can resume an unclaimed order without retrying an in-flight provi
   assert.match(customerRecovery, /context\.order_status === "requesting"[\s\S]*?payment: "request_in_progress", resumable: false/);
   assert.match(workspace, /recovery\?\.payment === "order_creation_pending" && recovery\?\.resumable === true/);
   assert.match(workspace, /Keep the original clientRequestId in localStorage/);
-  assert.match(workspace, /Your saved order has not reached Razorpay yet[\\s\\S]*no duplicate order or payment will be created/);
+  assert.match(workspace, /Your saved order has not reached Razorpay yet[\s\S]*no duplicate order or payment will be created/);
 });

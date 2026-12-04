@@ -5,31 +5,34 @@ begin;
 -- project deletion; do not cascade-delete captured payment or trial history.
 -- site_test_payment_webhook_events.order_id intentionally retains its RESTRICT
 -- reference to site_test_payment_orders, preserving signed webhook evidence.
+-- These drops are deliberately idempotent: earlier account-deletion
+-- retention proposals may already have removed some of the same historical
+-- attribution FKs. The complete package must replay in timestamp order.
 alter table private.site_account_trial_claims
-  drop constraint site_account_trial_claims_owner_user_id_fkey,
-  drop constraint site_account_trial_claims_claimed_project_id_fkey;
+  drop constraint if exists site_account_trial_claims_owner_user_id_fkey,
+  drop constraint if exists site_account_trial_claims_claimed_project_id_fkey;
 
 alter table private.site_billing_agreements
-  drop constraint site_billing_agreements_project_id_fkey;
+  drop constraint if exists site_billing_agreements_project_id_fkey;
 
 alter table private.site_publishing_orders
-  drop constraint site_publishing_orders_owner_user_id_fkey,
-  drop constraint site_publishing_orders_project_id_fkey;
+  drop constraint if exists site_publishing_orders_owner_user_id_fkey,
+  drop constraint if exists site_publishing_orders_project_id_fkey;
 
 alter table private.site_test_payment_orders
-  drop constraint site_test_payment_orders_owner_user_id_fkey,
-  drop constraint site_test_payment_orders_project_id_fkey,
-  drop constraint site_test_payment_orders_finalized_version_id_fkey;
+  drop constraint if exists site_test_payment_orders_owner_user_id_fkey,
+  drop constraint if exists site_test_payment_orders_project_id_fkey,
+  drop constraint if exists site_test_payment_orders_finalized_version_id_fkey;
 
 -- Finance attribution remains a historical UUID. Deleting a user must not
 -- delete or block preservation of a finance entry.
 alter table public.platform_finance_entries
-  drop constraint platform_finance_entries_recorded_by_fkey;
+  drop constraint if exists platform_finance_entries_recorded_by_fkey;
 
 -- The fixture owner is paired with the fixture project. The project FK remains
 -- RESTRICT; a BEFORE DELETE trigger clears both pointers atomically first.
 alter table private.site_test_payment_lane_settings
-  drop constraint site_test_payment_lane_settings_fixture_owner_user_id_fkey;
+  drop constraint if exists site_test_payment_lane_settings_fixture_owner_user_id_fkey;
 
 create or replace function private.detach_site_test_payment_fixture_before_project_delete()
 returns trigger

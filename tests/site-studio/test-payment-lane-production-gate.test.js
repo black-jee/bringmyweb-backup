@@ -15,7 +15,7 @@ test("Production does not call Test Mode payment history RPC unless the sandbox 
   assert.ok(loaderStart >= 0, "payment history loader must exist");
   assert.ok(guard > loaderStart && guard < rpcCall, "sandbox gate must run before the RPC call");
   assert.ok(guardReturn > guard && guardReturn < rpcCall, "disabled sandbox lane must return before the RPC call");
-  assert.match(workspace, /const SITE_TEST_PAYMENT_LANE_ENABLED = import\.meta\.env\.VITE_SITE_TEST_PAYMENT_LANE_ENABLED === "true"/);
+  assert.match(workspace, /const SITE_TEST_PAYMENT_LANE_ENABLED = !IS_PRODUCTION_DEPLOYMENT && import\.meta\.env\.VITE_SITE_TEST_PAYMENT_LANE_ENABLED === "true"/);
 });
 
 test("Production does not call publishing entitlement status before trial activation is released", () => {

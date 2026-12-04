@@ -7,6 +7,9 @@ const trialProjectId = "77777777-7777-4777-8777-777777777777";
 const legacyProjectId = "88888888-8888-4888-8888-888888888888";
 const subscriptionProjectId = "99999999-9999-4999-8999-999999999999";
 const paidOnlyProjectId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const freshProjectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const unknownProjectId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const retryProjectId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const requestA = "33333333-3333-4333-8333-333333333333";
 const requestB = "44444444-4444-4444-8444-444444444444";
 const requestC = "55555555-5555-4555-8555-555555555555";
@@ -22,7 +25,8 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       create schema auth;
       create schema private;
 
-      create table auth.users (id uuid primary key);
+      create table auth.users (id uuid primary key, banned_until timestamptz, raw_app_meta_data jsonb not null default '{}'::jsonb);
+      create table private.account_deletion_jobs (user_id uuid primary key);
       create function auth.uid()
       returns uuid language sql stable
       as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
@@ -73,12 +77,17 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     `);
 
     const migration = await Deno.readTextFile(
-      new URL("../../supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql", import.meta.url),
+      new URL("../../supabase/migrations/20261204094238_site_studio_one_time_publishing_orders.sql", import.meta.url),
     );
     await db.exec(migration);
 
+    const paymentEvidenceMigration = await Deno.readTextFile(
+      new URL("../../supabase/migrations/20261204094255_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url),
+    );
+    await db.exec(paymentEvidenceMigration);
+
     const checkoutContractMigration = await Deno.readTextFile(
-      new URL("../../supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", import.meta.url),
+      new URL("../../supabase/migrations/20261204094303_site_publishing_order_checkout_contract.sql", import.meta.url),
     );
     await db.exec(checkoutContractMigration);
 
@@ -90,6 +99,18 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     await db.query(
       "insert into public.site_projects(id, owner_user_id, name, slug, status) values ($1::uuid, $2::uuid, 'Trial fixture', 'trial-fixture', 'published'), ($3::uuid, $2::uuid, 'Legacy fixture', 'legacy-fixture', 'published'), ($4::uuid, $2::uuid, 'Subscription fixture', 'subscription-fixture', 'published'), ($5::uuid, $2::uuid, 'Paid-only fixture', 'paid-only-fixture', 'published')",
       [trialProjectId, userId, legacyProjectId, subscriptionProjectId, paidOnlyProjectId],
+    );
+    await db.query(
+      "insert into public.site_projects(id, owner_user_id, name, slug, status) values ($1::uuid, $2::uuid, 'Fresh fixture', 'fresh-fixture', 'draft')",
+      [freshProjectId, userId],
+    );
+    await db.query(
+      "insert into public.site_projects(id, owner_user_id, name, slug, status) values ($1::uuid, $2::uuid, 'Unknown provider fixture', 'unknown-provider-fixture', 'draft')",
+      [unknownProjectId, userId],
+    );
+    await db.query(
+      "insert into public.site_projects(id, owner_user_id, name, slug, status) values ($1::uuid, $2::uuid, 'Retry fixture', 'retry-fixture', 'draft')",
+      [retryProjectId, userId],
     );
     await db.query(
       `insert into public.site_billing_accounts (
@@ -155,6 +176,28 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       };
     };
 
+    const recordAndFulfill = async (
+      orderId: string,
+      providerOrderId: string,
+      paymentId: string,
+      amountMinor: number,
+      eventId: string,
+    ) => {
+      const recorded = await db.query(
+        `select * from public.record_site_publishing_payment_evidence(
+          $1::text, $2::text, $3::text, $4::integer, 'INR',
+          pg_catalog.clock_timestamp(), repeat('a', 64), 'checkout_api'
+        )`,
+        [eventId, providerOrderId, paymentId, amountMinor],
+      );
+      assert.equal(recorded.rows[0].recorded, true);
+      assert.equal(recorded.rows[0].order_id, orderId);
+      return await db.query(
+        "select * from public.fulfill_site_publishing_payment_evidence($1::text)",
+        [eventId],
+      );
+    };
+
     const first = await createOrder("publish_3_months", requestA);
     assert.equal(first.amount_minor, 70000);
     assert.equal(first.currency, "INR");
@@ -165,7 +208,7 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     assert.equal(retry.order_id, first.order_id, "same client intent must reuse the same order");
     await assert.rejects(
       () => createOrder("publish_1_month", requestA),
-      /publishing_request_id_plan_conflict/,
+      /publishing_order_plan_change_blocked/,
     );
 
     const claimed = await db.query(
@@ -198,7 +241,7 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       [rejected.order_id],
     );
     assert.equal(rejectedStatus.rows[0].status, "failed");
-    const ambiguous = await createOrder("publish_1_month", "66666666-6666-4666-8666-666666666666", paidOnlyProjectId);
+    const ambiguous = await createOrder("publish_1_month", "66666666-6666-4666-8666-666666666666", freshProjectId);
     const ambiguousClaim = await db.query(
       "select public.claim_site_publishing_provider_request($1::uuid) as claimed",
       [ambiguous.order_id],
@@ -215,7 +258,7 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     );
     assert.equal(mustNotFailUnknown.rows[0].failed, false, "ambiguous provider outcomes must never be failed or retried blindly");
 
-    const cleanRetry = await createOrder("publish_1_month", requestC, trialProjectId);
+    const cleanRetry = await createOrder("publish_1_month", requestC, retryProjectId);
     assert.notEqual(cleanRetry.order_id, rejected.order_id);
     assert.equal(cleanRetry.order_status, "pending");
 
@@ -237,8 +280,12 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     assert.equal(attachedStatus.rows[0].status, "created");
     assert.equal(attachedStatus.rows[0].provider_order_id, "order_fixture_1");
 
-    const paid = await db.query(
-      "select * from public.complete_site_publishing_order('order_fixture_1', 'pay_fixture_1', 70000, 'INR')",
+    const paid = await recordAndFulfill(
+      first.order_id,
+      "order_fixture_1",
+      "pay_fixture_1",
+      70000,
+      "evt_fixture_1",
     );
     assert.equal(paid.rows[0].applied, true);
     const initialEnd = new Date(paid.rows[0].billing_period_end).getTime();
@@ -271,6 +318,16 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       /publishing_order_payment_collision/,
     );
 
+    // A new order is blocked while the paid period is active. Model a genuine
+    // expiry before asserting that a renewal can be opened.
+    await db.query(
+      "update public.site_billing_accounts set billing_period_end = pg_catalog.clock_timestamp() - interval '1 second' where project_id = $1::uuid",
+      [projectId],
+    );
+    const renewalBase = new Date((await db.query(
+      "select pg_catalog.clock_timestamp() as now",
+    )).rows[0].now).getTime();
+
     const second = await createOrder("publish_1_month", requestB);
     assert.equal(second.amount_minor, 30000);
     assert.equal(second.duration_days, 30);
@@ -280,8 +337,12 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       [second.order_id],
     );
 
-    const secondPaid = await db.query(
-      "select * from public.complete_site_publishing_order('order_fixture_2', 'pay_fixture_2', 30000, 'INR')",
+    const secondPaid = await recordAndFulfill(
+      second.order_id,
+      "order_fixture_2",
+      "pay_fixture_2",
+      30000,
+      "evt_fixture_2",
     );
     assert.equal(secondPaid.rows[0].applied, true);
 
@@ -296,10 +357,10 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     assert.equal(account.rows[0].razorpay_payment_id, "pay_fixture_2");
     const extendedEnd = new Date(account.rows[0].billing_period_end).getTime();
     const thirtyDays = 30 * 24 * 60 * 60 * 1000;
-    assert.ok(extendedEnd >= initialEnd + thirtyDays - 5_000);
-    assert.ok(extendedEnd <= initialEnd + thirtyDays + 5_000);
+    assert.ok(extendedEnd >= renewalBase + thirtyDays - 5_000);
+    assert.ok(extendedEnd <= renewalBase + thirtyDays + 5_000);
 
-    const third = await createOrder("publish_6_months", requestC);
+    const third = await createOrder("publish_6_months", requestC, unknownProjectId);
     assert.equal(third.amount_minor, 120000);
     assert.equal(third.duration_days, 180);
     const thirdClaim = await db.query(
@@ -307,11 +368,11 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       [third.order_id],
     );
     assert.equal(thirdClaim.rows[0].claimed, true);
-    const markedUnknown = await db.query(
+    const markedThirdUnknown = await db.query(
       "select public.mark_site_publishing_order_provider_unknown($1::uuid) as marked",
       [third.order_id],
     );
-    assert.equal(markedUnknown.rows[0].marked, true);
+    assert.equal(markedThirdUnknown.rows[0].marked, true);
     const cannotFailUnknown = await db.query(
       "select public.fail_site_publishing_order($1::uuid) as failed",
       [third.order_id],

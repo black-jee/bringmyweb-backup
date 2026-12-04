@@ -2,7 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const proposal = await readFile(new URL("../../supabase/validation/site_studio_one_time_orders_proposal.sql", import.meta.url), "utf8");
+const [orderMigration, checkoutMigration, paymentMigration] = await Promise.all([
+  readFile(new URL("../../supabase/migrations/20261204094238_site_studio_one_time_publishing_orders.sql", import.meta.url), "utf8"),
+  readFile(new URL("../../supabase/migrations/20261204094303_site_publishing_order_checkout_contract.sql", import.meta.url), "utf8"),
+  readFile(new URL("../../supabase/migrations/20261204094255_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url), "utf8"),
+]);
+const proposal = [orderMigration, checkoutMigration, paymentMigration].join("\\n");
 
 test("provider order attachment retries are idempotent for the same order reference", () => {
   const start = proposal.indexOf("create or replace function public.attach_site_publishing_provider_order(");

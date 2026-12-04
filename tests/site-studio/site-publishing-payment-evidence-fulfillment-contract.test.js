@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const migration = await readFile(
-  new URL("../../supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261204094255_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url),
   "utf8",
 );
 const webhook = await readFile(
-  new URL("../../supabase/functions/razorpay-order-webhook/index.ts", import.meta.url),
+  new URL("../../supabase/functions/razorpay-site-publishing-webhook/index.ts", import.meta.url),
   "utf8",
 );
 const checkout = await readFile(
@@ -52,7 +52,10 @@ test("canonical publishing finalizer rejects deleted, suspended and deletion-pen
   assert.match(body, /site-test-payment:/);
 });
 
-test("webhook persists signed evidence before fulfillment and acknowledges deletion-pending evidence", () => {
+test("the deployed Site Studio webhook persists signed evidence before fulfillment and acknowledges deletion-pending evidence", () => {
+  assert.match(webhook, /RAZORPAY_MODE/);
+  assert.match(webhook, /RAZORPAY_WEBHOOK_SECRET/);
+  assert.match(webhook, /verifyRazorpayWebhookSignature/);
   assert.ok(webhook.indexOf("record_site_publishing_payment_evidence") < webhook.indexOf("fulfill_site_publishing_payment_evidence"));
   assert.match(webhook, /evidenceRecorded: true/);
   assert.match(webhook, /fulfillmentPending: true/);

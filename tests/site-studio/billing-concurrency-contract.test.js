@@ -5,16 +5,21 @@ import { readFile } from "node:fs/promises";
 const root = new URL("../../", import.meta.url);
 const read = (path) => readFile(new URL(path, root), "utf8");
 
-const [trialSql, orderSql, webhookLedgerSql] = await Promise.all([
+const [trialSql, orderBaseSql, paymentEvidenceSql, checkoutSql] = await Promise.all([
   read("supabase/validation/site_studio_account_trial_claim_proposal.sql"),
-  read("supabase/validation/site_studio_one_time_orders_proposal.sql"),
-  read("supabase/migrations/20261124092716_site_billing_razorpay_webhook_ledger.sql"),
+  read("supabase/migrations/20261204094238_site_studio_one_time_publishing_orders.sql"),
+  read("supabase/migrations/20261204094255_split_site_publishing_payment_evidence_and_fulfillment.sql"),
+  read("supabase/migrations/20261204094303_site_publishing_order_checkout_contract.sql"),
 ]);
+const orderSql = [orderBaseSql, paymentEvidenceSql, checkoutSql].join("\n");
+const webhookLedgerSql = paymentEvidenceSql;
 
 function functionBody(source, signature) {
   const start = source.lastIndexOf(signature);
   assert.ok(start >= 0, `missing SQL routine: ${signature}`);
-  const end = source.indexOf("$$;", start);
+  const delimiter = source.slice(start).match(/\bas\s+(\$[A-Za-z_0-9]*\$)/i)?.[1];
+  assert.ok(delimiter, `missing SQL routine delimiter: ${signature}`);
+  const end = source.indexOf(`${delimiter};`, start);
   assert.ok(end > start, `unterminated SQL routine: ${signature}`);
   return source.slice(start, end);
 }
@@ -34,18 +39,18 @@ test("simultaneous order intents for one project serialize and reuse the same cl
   const createOrder = functionBody(orderSql, "create or replace function public.create_site_publishing_order(\n  p_project_id uuid,\n  p_plan_id text,\n  p_client_request_id uuid");
   const projectLock = createOrder.indexOf("for update");
   const intentLookup = createOrder.indexOf("o.client_request_id = p_client_request_id");
-  const activeCheck = createOrder.indexOf("publishing_order_already_in_progress");
+  const activeCheck = createOrder.indexOf("site_publishing_already_active");
   assert.ok(projectLock >= 0 && intentLookup > projectLock && activeCheck > intentLookup);
-  assert.match(createOrder, /publishing_request_id_plan_conflict/);
+  assert.match(createOrder, /publishing_order_plan_change_blocked/);
 });
 
 test("only one worker can claim the external provider-order request", () => {
   const claim = functionBody(orderSql, "create or replace function public.claim_site_publishing_provider_request(");
-  assert.match(claim, /set status = 'requesting'[\s\S]*provider_request_started_at = now\(\)[\s\S]*where id = p_order_id and status = 'pending'/);
-  const staleHandling = functionBody(orderSql, "create or replace function public.create_site_publishing_order(");
+  assert.match(claim, /set status = 'requesting'[\s\S]*provider_request_started_at = pg_catalog\.clock_timestamp\(\)[\s\S]*status = 'pending'/);
+  const staleHandling = functionBody(orderBaseSql, "create or replace function public.create_site_publishing_order(");
   assert.match(staleHandling, /status = 'requesting'[\s\S]*provider_request_started_at < now\(\) - interval '2 minutes'[\s\S]*set status = 'provider_unknown'/);
   const fail = functionBody(orderSql, "create or replace function public.fail_site_publishing_order(");
-  assert.match(fail, /where id = p_order_id and status = 'requesting'[\s\S]*provider_order_id is null/);
+  assert.match(fail, /where o\.id = p_order_id[\s\S]*o\.status = 'requesting'[\s\S]*o\.paid_at is null/);
   assert.doesNotMatch(fail, /status in \('pending', 'created'\)/);
 });
 
@@ -60,15 +65,17 @@ test("duplicate paid finalization locks the order and cannot extend entitlement 
   assert.doesNotMatch(finalize, /where public\.site_billing_accounts\.owner_user_id/);
 });
 
-test("concurrent duplicate order.paid webhook deliveries serialize on the event ID", () => {
+test("captured-payment evidence is idempotent and fulfillment is a separate locked step", () => {
   assert.match(webhookLedgerSql, /provider_event_id text primary key/);
-  const webhook = functionBody(orderSql, "create or replace function public.complete_site_publishing_order_from_webhook(");
-  assert.match(webhook, /on conflict \(provider_event_id\) do nothing/);
-  assert.match(webhook, /where e\.provider_event_id = btrim\(p_event_id\)[\s\S]*?for update/);
-  assert.match(webhook, /razorpay_webhook_event_id_collision/);
-  assert.match(webhook, /processing_status in \('processed', 'ignored'\)[\s\S]*?return query select false, true/);
-  assert.match(webhook, /complete_site_publishing_order\([\s\S]*?processing_status = 'processed'[\s\S]*?processed_at = now\(\)/);
-  assert.match(orderSql, /check \(event_type in \([\s\S]*?'order\.paid'/);
+  const record = functionBody(webhookLedgerSql, "create or replace function public.record_site_publishing_payment_evidence(");
+  const fulfill = functionBody(webhookLedgerSql, "create or replace function public.fulfill_site_publishing_payment_evidence(");
+  assert.match(record, /on conflict \(provider_event_id\) do nothing/);
+  assert.match(record, /where e\.provider_event_id = btrim\(p_event_id\)[\s\S]*?for update/);
+  assert.match(record, /publishing_payment_event_id_collision/);
+  assert.match(record, /delivery_count = evidence\.delivery_count \+ 1/);
+  assert.match(fulfill, /pg_advisory_xact_lock[\s\S]*site-test-payment:/);
+  assert.match(fulfill, /complete_site_publishing_order\([\s\S]*?processing_status = 'processed'/);
+  assert.match(fulfill, /processed_at = coalesce\(processed_at, statement_timestamp\(\)\)/);
 });
 
 test("provider order attachment accepts only the same provider reference on retry", () => {

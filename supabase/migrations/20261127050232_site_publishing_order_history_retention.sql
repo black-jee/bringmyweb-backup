@@ -1,6 +1,7 @@
--- PROPOSAL ONLY — part of the reviewed Production Site Studio payment package.
--- Preserve immutable order/payment history when a customer deletes an account
--- or a project. Do not delete or rewrite historical order rows.
+-- SUPERSEDED — do not apply this migration in the Production payment package.
+-- It removed owner/project foreign keys but retained the raw customer UUIDs.
+-- Replaced by proposal 20261204180000_anonymize_site_publishing_orders_on_account_deletion.sql,
+-- which preserves order/evidence rows while clearing those associations on deletion.
 begin;
 
 do $preflight$

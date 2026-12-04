@@ -11,7 +11,7 @@ const packageJson = JSON.parse(readFileSync(new URL("../../package.json", import
 
 test("Production Site Studio webhook is public only at the HTTP layer and verifies Razorpay signature", () => {
   assert.match(config, /\[functions\.razorpay-site-publishing-webhook\]\s+verify_jwt = false/);
-  assert.match(webhook, /RAZORPAY_MODE\) !== "test"/);
+  assert.match(webhook, /Deno\.env\.get\("RAZORPAY_MODE"\) !== "test"/);
   assert.match(webhook, /RAZORPAY_WEBHOOK_SECRET/);
   assert.match(webhook, /readBodyLimited\(req, 1_000_000\)/);
   assert.match(webhook, /verifyRazorpayWebhookSignature\(rawBody, signature, webhookSecret\)/);

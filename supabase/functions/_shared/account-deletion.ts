@@ -75,8 +75,12 @@ export async function completeAccountDeletion(admin: any, userId: string): Promi
   let siteAssetPaths: string[];
 
   if (prepared.error) {
-    // If a previous attempt already removed Auth, continue from the durable
-    // manifests. The resume RPC refuses to run while the Auth identity exists.
+    // This deliberate business gate is not evidence that Auth was already
+    // removed. Do not route it through post-Auth recovery.
+    if (String(prepared.error.message ?? "").includes("site_publishing_payment_pending")) {
+      throw new Error("site_publishing_payment_pending");
+    }
+    // If a previous attempt already removed Auth, continue from durable manifests.
     await resumeAccountDeletion(admin, userId);
     return;
   }

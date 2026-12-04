@@ -17,7 +17,7 @@ function json(status: number, body: Record<string, unknown>) {
   });
 }
 
-Deno.serve(async (req: Request) => {
+export async function handleRequest(req: Request) {
   if (req.method !== "POST") return json(405, { error: "method_not_allowed" });
 
   // The current Production checkout release is deliberately Test Mode only.
@@ -159,4 +159,6 @@ Deno.serve(async (req: Request) => {
     alreadyFinalized: result.applied === false,
     eventId: event.eventId,
   });
-});
+}
+
+if (import.meta.main) Deno.serve(handleRequest);

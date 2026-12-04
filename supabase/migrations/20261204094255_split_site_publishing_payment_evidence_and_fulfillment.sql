@@ -1,3 +1,7 @@
+-- Production migration package module 2/9.
+-- Replay-validated on disposable PostgreSQL 17 against the frozen Production baseline.
+-- Apply only in package order. Public release switches remain fail-closed.
+
 begin;
 
 create table private.site_publishing_payment_evidence (
@@ -75,6 +79,7 @@ declare
   v_period_end timestamptz;
   v_lock_project_id uuid;
   v_lock_owner_id uuid;
+  v_paid_at timestamptz;
 begin
   if p_provider_order_id is null
      or p_provider_order_id !~ '^order_[A-Za-z0-9_-]{1,120}$'
@@ -103,7 +108,7 @@ begin
     select 1
       from auth.users account
      where account.id = v_lock_owner_id
-       and (account.banned_until is null or account.banned_until <= now())
+       and (account.banned_until is null or account.banned_until <= pg_catalog.clock_timestamp())
        and coalesce(account.raw_app_meta_data ->> 'account_suspended', 'false') <> 'true'
        and not exists (
          select 1
@@ -158,10 +163,14 @@ begin
     raise exception 'legacy_billing_review_required' using errcode = '55000';
   end if;
 
+  -- Capture one timestamp only after owner/project/order locks are held.
+  -- Transaction-start timestamps may predate a long lock wait.
+  v_paid_at := pg_catalog.clock_timestamp();
+
   update private.site_publishing_orders
      set status = 'paid',
          provider_payment_id = p_provider_payment_id,
-         paid_at = now()
+         paid_at = v_paid_at
    where id = v_order.id;
 
   insert into public.site_billing_accounts as billing (
@@ -174,7 +183,7 @@ begin
     v_order.project_id, v_order.owner_user_id, 'active',
     v_order.amount_minor, 'INR', 'dimw-one-time-v1', v_order.plan_id,
     v_order.provider_order_id, p_provider_payment_id,
-    now(), now() + make_interval(days => v_order.duration_days), now()
+    v_paid_at, v_paid_at + make_interval(days => v_order.duration_days), v_paid_at
   )
   on conflict on constraint site_billing_accounts_pkey do update
     set billing_status = 'active',
@@ -186,22 +195,22 @@ begin
         razorpay_payment_id = excluded.razorpay_payment_id,
         billing_period_start =
           greatest(
-            coalesce(billing.billing_period_end, now()),
-            coalesce(billing.trial_ends_at, now()),
-            now()
+            coalesce(billing.billing_period_end, v_paid_at),
+            coalesce(billing.trial_ends_at, v_paid_at),
+            v_paid_at
           ),
         billing_period_end =
           greatest(
-            coalesce(billing.billing_period_end, now()),
-            coalesce(billing.trial_ends_at, now()),
-            now()
+            coalesce(billing.billing_period_end, v_paid_at),
+            coalesce(billing.trial_ends_at, v_paid_at),
+            v_paid_at
           ) + make_interval(days => v_order.duration_days),
         grace_ends_at = null,
         cancel_at_period_end = false,
         cancellation_requested_at = null,
         cancelled_at = null,
-        last_payment_at = now(),
-        updated_at = now()
+        last_payment_at = v_paid_at,
+        updated_at = v_paid_at
   where billing.owner_user_id = v_order.owner_user_id
   returning billing.billing_period_end into v_period_end;
 
@@ -242,6 +251,7 @@ declare
   v_event private.site_publishing_payment_evidence%rowtype;
   v_lock_project_id uuid;
   v_lock_owner_id uuid;
+  v_lock_order_id uuid;
   v_delivery_count integer;
   v_inserted integer := 0;
   v_duplicate boolean := false;
@@ -255,6 +265,7 @@ begin
      or p_amount_minor is null or p_amount_minor <= 0
      or p_currency is distinct from 'INR'
      or p_event_created_at is null
+     or p_event_created_at > pg_catalog.statement_timestamp() + interval '5 minutes'
      or p_payload_sha256 is null
      or p_payload_sha256 !~ '^[0-9a-f]{64}$'
      or p_verification_source is null
@@ -262,20 +273,31 @@ begin
     raise exception 'invalid_site_publishing_payment_evidence' using errcode = '22023';
   end if;
 
-  select o.project_id, o.owner_user_id
-    into v_lock_project_id, v_lock_owner_id
+  select o.id, o.project_id, o.owner_user_id
+    into v_lock_order_id, v_lock_project_id, v_lock_owner_id
     from private.site_publishing_orders o
    where o.provider_order_id = p_provider_order_id;
   if not found then
     raise exception 'publishing_payment_order_mismatch' using errcode = '23514';
   end if;
 
-  -- This path deliberately does not check Auth presence, account suspension or
-  -- deletion jobs: verified capture evidence must survive account deletion.
-  perform pg_advisory_xact_lock(hashtextextended(v_lock_owner_id::text, 0));
-  perform pg_advisory_xact_lock(
-    hashtextextended('site-test-payment:' || v_lock_project_id::text, 0)
-  );
+  -- Before deletion, use the shared owner -> project protocol so evidence
+  -- ingestion serializes with account deletion and entitlement fulfillment.
+  -- After anonymization, those associations are intentionally NULL: use a
+  -- stable order-ID mutex instead, while retaining the payment-global mutex.
+  -- This permits durable evidence capture without inventing/restoring identity.
+  if v_lock_owner_id is not null then
+    perform pg_advisory_xact_lock(hashtextextended(v_lock_owner_id::text, 0));
+  end if;
+  if v_lock_project_id is not null then
+    perform pg_advisory_xact_lock(
+      hashtextextended('site-test-payment:' || v_lock_project_id::text, 0)
+    );
+  else
+    perform pg_advisory_xact_lock(
+      hashtextextended('site-publishing-order-id:' || v_lock_order_id::text, 0)
+    );
+  end if;
   perform pg_advisory_xact_lock(
     hashtextextended('razorpay-payment:' || p_provider_payment_id, 0)
   );

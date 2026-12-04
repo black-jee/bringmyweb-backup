@@ -1,3 +1,9 @@
+-- HISTORICAL MIGRATION — DO NOT INSTALL UNCHANGED IN PRODUCTION.
+-- This file also creates authenticated-executable private publication writer
+-- RPCs without the strict paid-order/evidence predicate. Use the narrower
+-- proposal 20261204160000_serialized_expiry_and_unpublish_writer_protocol.sql
+-- for Production after full PostgreSQL replay and concurrency validation.
+
 begin;
 
 -- Keep every publication writer behind the guarded SECURITY DEFINER RPCs.
