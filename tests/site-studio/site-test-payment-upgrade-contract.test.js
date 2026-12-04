@@ -182,6 +182,16 @@ test("upgrade reservation binds each idempotency key to exactly one target plan"
   assert.match(edge, /"test_payment_upgrade_idempotency_conflict"/);
 });
 
+test("customer payment history uses stable order IDs despite masked receipt collisions", async () => {
+  const [sql, workspace] = await Promise.all([
+    read("../../supabase/validation/site_publishing_payment_history_rpc_proposal.sql"),
+    read("../../src/site-studio/SiteStudioWorkspace.jsx"),
+  ]);
+  assert.match(sql, /order_id uuid/);
+  assert.match(sql, /o\.id as order_id/);
+  assert.match(workspace, /item\.order_kind \+ ":" \+ item\.order_id/);
+});
+
 test("customer payment history distinguishes checkout preparation and provider uncertainty", async () => {
   const [sql, workspace] = await Promise.all([
     read("../../supabase/validation/site_publishing_payment_history_rpc_proposal.sql"),
