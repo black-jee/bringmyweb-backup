@@ -1496,6 +1496,23 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     }
   };
 
+  const rememberUpgradeOrder = (entry) => {
+    const pending = { ...(upgradePendingOrder || {}), ...entry, projectId: activeDraft?.projectId };
+    setUpgradePendingOrder(pending);
+    if (pending.projectId && pending.orderRecordId) {
+      try { window.localStorage.setItem("bringmyweb:upgrade-pending:" + pending.projectId, JSON.stringify(pending)); }
+      catch { /* server-side order remains recoverable through its request id */ }
+    }
+  };
+
+  const clearUpgradeOrder = () => {
+    setUpgradePendingOrder(null);
+    if (activeDraft?.projectId) {
+      try { window.localStorage.removeItem("bringmyweb:upgrade-pending:" + activeDraft.projectId); }
+      catch { /* best-effort local recovery cleanup */ }
+    }
+  };
+
   const reconcileUpgradePayment = async (orderRecordId) => {
     if (!orderRecordId) return false;
     const { data, error: reconcileError } = await supabase.functions.invoke(
@@ -1504,12 +1521,12 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     );
     if (reconcileError) throw reconcileError;
     if (data?.payment === "captured" && data?.entitlement === "active") {
-      setUpgradePendingOrder(null);
+      clearUpgradeOrder();
       setNotice("Upgrade payment verified. Your existing website now has the upgraded publishing period. Your website content and URL were not changed.");
       await loadBillingStatuses();
       return true;
     }
-    setUpgradePendingOrder({ orderRecordId });
+    rememberUpgradeOrder({ orderRecordId });
     setNotice(data?.payment === "not_paid_yet"
       ? "Razorpay confirms no payment attempt has been made yet. The same upgrade order remains available; no second order was created."
       : "The upgrade order is still being reconciled with Razorpay. Your existing publishing access remains unchanged. Do not pay again; retry this same order.");
