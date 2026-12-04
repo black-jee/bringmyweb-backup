@@ -358,11 +358,11 @@ function SiteCardLivePreview({ site, loadPreview, previewRevision }) {
 }
 
 
-function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut }) {
+function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialProjectId = "" }) {
   const [submissionKind, setSubmissionKind] = useState("review");
   const [rating, setRating] = useState(5);
   const [category, setCategory] = useState("general_feedback");
-  const [projectId, setProjectId] = useState("");
+  const [projectId, setProjectId] = useState(initialProjectId || "");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [tickets, setTickets] = useState([]);
@@ -594,6 +594,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileNotice, setProfileNotice] = useState("");
   const [profileError, setProfileError] = useState("");
+  const [supportProjectId, setSupportProjectId] = useState("");
   const [workspaceUpdatesOpen, setWorkspaceUpdatesOpen] = useState(false);
   const [workspaceProfileOpen, setWorkspaceProfileOpen] = useState(false);
 
@@ -680,9 +681,19 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     setBillingLoading(true);
     setBillingError("");
     try {
-      const { data, error: requestError } = await supabase.rpc("get_my_site_billing_statuses");
+      const [{ data, error: requestError }, { data: detailRows, error: detailError }] = await Promise.all([
+        supabase.rpc("get_my_site_billing_statuses"),
+        supabase.from("site_billing_accounts")
+          .select("project_id,billing_plan_id,billing_period_start,billing_period_end,amount_minor,currency,pricing_version,last_payment_at")
+          .eq("owner_user_id", user.id),
+      ]);
       if (requestError) throw requestError;
-      setBillingAccounts(Array.isArray(data) ? data : []);
+      const detailsByProject = new Map((Array.isArray(detailRows) ? detailRows : []).map((row) => [row.project_id, row]));
+      setBillingAccounts((Array.isArray(data) ? data : []).map((account) => ({
+        ...account,
+        ...(detailsByProject.get(account.project_id) || {}),
+      })));
+      if (detailError) setBillingError("Some plan details could not be loaded. Refresh before making a billing decision.");
       if (IS_PRODUCTION_DEPLOYMENT) setProductionBillingChecked(true);
     } catch (reason) {
       setBillingError(reason?.message || "Billing information is temporarily unavailable.");
@@ -1991,14 +2002,14 @@ function SiteStudioWorkspace({ user, onSignOut }) {
 
   if (screen === "billing") return <StudioRefreshShell className="studio-billing-page" activeScreen="billing" breadcrumb="Publishing plans" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     <section className="studio-dashboard studio-billing-dashboard">
-      <div id="studio-billing-plan-options" className="studio-billing-heading"><span className="studio-kicker">PLANNED PUBLISHING OFFER</span><h1>Publishing plans</h1><p>Each account may publish one website on a single 24-hour free trial. Additional websites and resuming an expired trial website require a paid plan. A paid plan becomes active only after the server verifies a successful payment. The free trial activates only after the server confirms the claim. Closing checkout leaves your current access unchanged.</p></div>
+      <div id="studio-billing-plan-options" className="studio-billing-heading"><span className="studio-kicker">BILLING &amp; PLANS</span><h1>Your website plans</h1><p>See each website's publishing status, plan period, expiry and latest recorded payment. Plans are tied to one website; editing and republishing do not restart the period.</p></div>
       <SiteTrialReminderPanel onUpgrade={() => document.getElementById("studio-billing-plan-options")?.scrollIntoView({ behavior: "smooth", block: "start" })}/>
-      <div className="studio-billing-notice" role="status"><strong>Razorpay Test Mode</strong><span>Live payments are disabled. A paid plan activates only after server-side verification confirms a captured payment. Closing or cancelling checkout does not activate a plan.sk for payment details. Paid plans are one-time payments with no automatic renewal. The account-wide trial claim and automatic expiry are not active in this Preview. Tax treatment is still being confirmed. Checkout is disabled, so no charges can be taken.</span></div>
+      <div className="studio-billing-notice" role="status"><strong>{IS_PRODUCTION_DEPLOYMENT ? "Production billing" : "Preview billing · Razorpay Test Mode"}</strong><span>{IS_PRODUCTION_DEPLOYMENT ? "Production checkout and live payments remain disabled until the separate Production release approvals are complete." : "Preview checkout uses Razorpay Test Mode only. A plan changes only after server-side payment verification. Live payments are disabled."} All paid plans are one-time payments with no automatic renewal. Closing checkout does not cancel an order or prove payment failure; check the same order before trying again.</span></div>
       <div className="studio-billing-trial" aria-label="Free publishing trial">
         <div className="studio-billing-trial__copy">
           <span className="studio-billing-plan__eyebrow">START WITHOUT PAYING</span>
-          <h2>Planned: publish free for one day</h2>
-          <p>The first eligible website gets one 24-hour trial per account. At expiry it must pause; a paid plan is required to resume it. A second website always requires a paid plan. Trial activation is not available in this Preview yet.</p>
+          <h2>One free 24-hour trial</h2>
+          <p>The first eligible website can claim one trial per account. The trial starts when the server confirms activation. At expiry, public access pauses while your saved website stays in your workspace.</p>
           <span className="studio-billing-plan__detail">One account · one website · one 24-hour trial</span>
         </div>
         <div className="studio-billing-trial__price">
@@ -2012,7 +2023,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       </div>
       <div className="studio-billing-plans" aria-label="One-time publishing plans">
         {PUBLISHING_PLANS.map((plan) => <article className={"studio-billing-plan" + (plan.id === "publish_6_months" ? " studio-billing-plan--best-value" : "")} key={plan.id}>
-          <span className="studio-billing-plan__eyebrow">PLANNED ONE-TIME PRICE</span>
+          <span className="studio-billing-plan__eyebrow">ONE-TIME PAYMENT</span>
           <h3>{plan.label}</h3>
           <strong className="studio-billing-plan__price">₹{plan.amountRupees.toLocaleString("en-IN")}</strong>
           <p>{plan.durationDays} days of publishing access.</p>
@@ -2045,13 +2056,29 @@ function SiteStudioWorkspace({ user, onSignOut }) {
                           : status === "completed"
                             ? { title: "Subscription completed · legacy record", note: "This is a previous billing record, not a one-time publishing plan." }
                             : { title: "Trial has not started", note: site.status === "published" ? "Billing record pending. No payment action is available." : "Your 24-hour trial begins when this website is first published." };
+          const plan = PUBLISHING_PLANS.find((item) => item.id === account?.billing_plan_id);
+          const periodStart = account?.billing_period_start || account?.first_published_at;
+          const periodEnd = account?.billing_period_end || account?.trial_ends_at;
+          const latestAmount = Number(account?.amount_minor);
           return <article className="studio-billing-card" key={site.id}>
-            <div className="studio-billing-card__main"><span className="studio-billing-card__site">{site.name}</span><strong>{details.title}</strong><p>{details.note}</p></div>
+            <div className="studio-billing-card__main">
+              <span className="studio-billing-card__site">{site.name}</span>
+              <strong>{details.title}</strong>
+              <p>{details.note}</p>
+              {plan ? <p>Plan: {plan.label} · {plan.durationDays} days</p> : null}
+              {periodStart ? <p>Started: {formatBillingDate(periodStart)}</p> : null}
+              {periodEnd ? <p>Access ends: {formatBillingDate(periodEnd)}</p> : null}
+              {status === "active" && Number.isSafeInteger(latestAmount) && latestAmount > 0
+                ? <p>Latest recorded plan amount: ₹{(latestAmount / 100).toLocaleString("en-IN")} {account?.currency || "INR"}</p>
+                : null}
+              {account?.last_payment_at ? <p>Latest payment recorded: {formatBillingDate(account.last_payment_at)}</p> : null}
+              <button className="studio-secondary" type="button" onClick={() => void openSite(site)} disabled={busy}>Manage this website</button>
+            </div>
             <span className={"studio-billing-status is-" + status}>{status === "not_started" ? "Not started" : status.replaceAll("_", " ")}</span>
           </article>;
         })}
       </div> : <div className="studio-empty"><h2>No websites yet</h2><p>Create a website first. The planned 24-hour trial will begin on first publication after trial activation is enabled.</p><button className="studio-primary" type="button" onClick={() => setScreen("templates")}>Browse templates</button></div>}
-      <p className="studio-billing-footnote">The planned trial will not convert into a paid plan automatically. Customers will choose a duration themselves. Once expiry enforcement is enabled, expired websites will be unpublished while saved content remains safe. Trial activation, checkout and automatic expiry enforcement are not available in this Preview yet.</p>
+      <p className="studio-billing-footnote">Paid plans do not auto-renew. Each plan belongs to one website and template. You can edit and republish that website while access is active; republishing does not reset expiry. To publish, renew or upgrade, choose Manage this website and continue through its publish and billing flow. The latest recorded payment is shown here; a full downloadable receipt history is a separate release item.</p>
     </section>
   </StudioRefreshShell>;
 
@@ -2126,7 +2153,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   </main>;
 
   if (screen === "help") return CUSTOMER_SUPPORT_ENABLED
-    ? <SiteCustomerSupportPage user={user} sites={sites} onNavigate={setScreen} onSignOut={onSignOut}/>
+    ? <SiteCustomerSupportPage user={user} sites={sites} initialProjectId={supportProjectId} onNavigate={setScreen} onSignOut={onSignOut}/>
     : <StudioRefreshShell className="studio-help-disabled" activeScreen="sites" breadcrumb="My workspace" onNavigate={setScreen} onSignOut={onSignOut}><section className="studio-empty" role="status"><h1>Help &amp; Feedback is not activated</h1><p>Customer support remains unavailable until its Production release gates are approved.</p></section></StudioRefreshShell>;
 
   if (screen === "profile") return <StudioRefreshShell className="studio-profile-page" activeScreen="profile" breadcrumb="Profile & security" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
@@ -2423,7 +2450,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           </div>
           {error && <div className="studio-alert studio-reference-alert" role="alert">{error} <button className="studio-secondary" type="button" onClick={()=>void loadSites()} disabled={loading}>Try again</button></div>}
           {sites.length ? sortedSites.length ? <div className="studio-site-grid studio-site-grid-v2 studio-reference-site-grid">
-            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} onUnpublish={unpublish} onRename={renameSite} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
+            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} onUnpublish={unpublish} onRename={renameSite} onBilling={() => setScreen("billing")} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
           </div> : <div className="studio-empty studio-workspace-no-results studio-reference-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching websites</h2><p>Try another name or change the selected status.</p><button className="studio-secondary" type="button" onClick={()=>{setSiteSearch("");setSiteFilter("all");}}>Clear search and filters</button></div> : <div className="studio-empty studio-reference-empty"><div className="studio-empty-icon"><LayoutDashboard size={24}/></div><h2>Your first website is waiting.</h2><p>Choose any available template, then customize your content in its editor.</p><button className="studio-secondary" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={18}/> Browse templates</button></div>}
           </>}
         </section>
