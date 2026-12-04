@@ -1484,6 +1484,179 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     }
   };
 
+  const reconcileUpgradePayment = async (orderRecordId) => {
+    if (!orderRecordId) return false;
+    const { data, error: reconcileError } = await supabase.functions.invoke(
+      "reconcile-site-test-payment-upgrade-order",
+      { body: { orderRecordId } },
+    );
+    if (reconcileError) throw reconcileError;
+    if (data?.payment === "captured" && data?.entitlement === "active") {
+      setUpgradePendingOrder(null);
+      setNotice("Upgrade payment verified. Your existing website now has the upgraded publishing period. Your website content and URL were not changed.");
+      await loadBillingStatuses();
+      return true;
+    }
+    setUpgradePendingOrder({ orderRecordId });
+    setNotice(data?.payment === "not_paid_yet"
+      ? "Razorpay confirms no payment attempt has been made yet. The same upgrade order remains available; no second order was created."
+      : "The upgrade order is still being reconciled with Razorpay. Your existing publishing access remains unchanged. Do not pay again; retry this same order.");
+    return false;
+  };
+
+  const startUpgradeCheckout = async (plan) => {
+    if (!SITE_TEST_PAYMENT_UPGRADES_ENABLED || IS_PRODUCTION_DEPLOYMENT ||
+        !activeDraft?.projectId || upgradeBusy || checkoutBusy) return;
+    setUpgradeBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { data: quoteRows, error: quoteError } = await supabase.rpc(
+        "get_site_test_payment_upgrade_quote",
+        { p_project_id: activeDraft.projectId, p_target_plan_id: plan.id },
+      );
+      if (quoteError) throw quoteError;
+      const quote = Array.isArray(quoteRows) ? quoteRows[0] : quoteRows;
+      const dueMinor = Number(quote?.amount_due_minor);
+      const creditMinor = Number(quote?.unused_credit_minor);
+      const sourceMinor = Number(quote?.source_amount_minor);
+      if (!quote || quote.target_plan_id !== plan.id ||
+          !Number.isSafeInteger(dueMinor) || dueMinor <= 0 ||
+          !Number.isSafeInteger(creditMinor) || creditMinor < 0 ||
+          !Number.isSafeInteger(sourceMinor) || sourceMinor <= 0) {
+        throw new Error("The server could not prepare a valid upgrade quote. Your current publishing access is unchanged.");
+      }
+      const money = (minor) => new Intl.NumberFormat("en-IN", {
+        style: "currency", currency: "INR", minimumFractionDigits: 2,
+      }).format(minor / 100);
+      const sourcePlan = PUBLISHING_PLANS.find((item) => item.id === quote.source_plan_id);
+      const approved = window.confirm(
+        "Upgrade " + (sourcePlan?.label || quote.source_plan_id) + " to " + plan.label + "?\n\n" +
+        "Unused-time credit: " + money(creditMinor) + "\n" +
+        "New plan price: " + money(Number(quote.target_amount_minor)) + "\n" +
+        "You pay now: " + money(dueMinor) + "\n\n" +
+        "The new full " + quote.target_duration_days + "-day period starts only after payment is verified. Your website content is unchanged."
+      );
+      if (!approved) return;
+
+      const storageKey = "bringmyweb:upgrade-order:" + activeDraft.projectId + ":" + plan.id;
+      let clientRequestId = "";
+      try {
+        clientRequestId = window.localStorage.getItem(storageKey) || "";
+        if (!clientRequestId) {
+          clientRequestId = crypto.randomUUID();
+          window.localStorage.setItem(storageKey, clientRequestId);
+        }
+      } catch { clientRequestId = crypto.randomUUID(); }
+
+      const requestBody = {
+        projectId: activeDraft.projectId,
+        planId: plan.id,
+        clientRequestId,
+      };
+      const { data: order, error: orderError } = await supabase.functions.invoke(
+        "create-site-test-payment-upgrade-order",
+        { body: requestBody },
+      );
+      if (orderError) {
+        let providerOrderRecordId = "";
+        try { providerOrderRecordId = (await orderError.context?.json())?.orderRecordId || ""; } catch { /* retain the idempotency key */ }
+        if (providerOrderRecordId) {
+          setUpgradePendingOrder({ orderRecordId: providerOrderRecordId });
+          setNotice("Razorpay order creation needs reconciliation. The original upgrade request is preserved; do not start another payment.");
+          return;
+        }
+        throw new Error("The upgrade checkout could not be confirmed. Your existing access remains active; retry the same request later.");
+      }
+      if (order?.status === "provider_unknown" && order?.orderRecordId) {
+        setUpgradePendingOrder({ orderRecordId: order.orderRecordId });
+        setNotice("Razorpay order creation timed out. We saved the same upgrade request and will reconcile it before allowing another checkout.");
+        return;
+      }
+      if (!order || order.mode !== "test" || order.upgrade !== true ||
+          typeof order.keyId !== "string" || !order.keyId.startsWith("rzp_test_") ||
+          !order.orderId || !order.orderRecordId ||
+          !Number.isSafeInteger(order.amount) || order.amount !== dueMinor ||
+          order.currency !== "INR") {
+        throw new Error("The server returned an invalid upgrade checkout order. Checkout was stopped for safety.");
+      }
+
+      setUpgradePendingOrder({ orderRecordId: order.orderRecordId });
+      const Razorpay = await loadRazorpayCheckout();
+      const completeUpgrade = async (payment) => {
+        const { data: verified, error: verifyError } = await supabase.functions.invoke(
+          "verify-site-test-payment-upgrade",
+          {
+            body: {
+              orderRecordId: order.orderRecordId,
+              paymentId: payment?.razorpay_payment_id,
+              signature: payment?.razorpay_signature,
+            },
+          },
+        );
+        if (!verifyError && verified?.payment === "captured" && verified?.entitlement === "active") {
+          setUpgradePendingOrder(null);
+          try { window.localStorage.removeItem(storageKey); } catch { /* best effort */ }
+          setNotice("Upgrade payment verified. Your " + plan.label + " publishing access is active; your website content and URL are unchanged.");
+          await loadBillingStatuses();
+          return;
+        }
+        await reconcileUpgradePayment(order.orderRecordId);
+      };
+
+      const checkout = new Razorpay({
+        key: order.keyId,
+        amount: order.amount,
+        currency: order.currency,
+        name: "Bring My Web",
+        description: plan.label + " publishing plan upgrade (Test Mode)",
+        order_id: order.orderId,
+        prefill: { email: user.email || "" },
+        notes: { publishing_plan_id: plan.id, order_kind: "site_entitlement_upgrade" },
+        theme: { color: "#6D5CE8" },
+        modal: {
+          ondismiss: async () => {
+            setCheckoutBusy(false);
+            setUpgradeBusy(false);
+            try {
+              await reconcileUpgradePayment(order.orderRecordId);
+            } catch {
+              setUpgradePendingOrder({ orderRecordId: order.orderRecordId });
+              setNotice("Checkout closed. We could not confirm the provider state yet. Your existing plan remains active; do not pay again.");
+            }
+          },
+        },
+        handler: async (payment) => {
+          try { await completeUpgrade(payment); }
+          catch {
+            setUpgradePendingOrder({ orderRecordId: order.orderRecordId });
+            setNotice("Payment confirmation is pending. Your existing access remains active until the server verifies the upgrade. Do not pay again.");
+          } finally {
+            setCheckoutBusy(false);
+            setUpgradeBusy(false);
+          }
+        },
+      });
+      checkout.on("payment.failed", async () => {
+        try { await reconcileUpgradePayment(order.orderRecordId); }
+        catch {
+          setUpgradePendingOrder({ orderRecordId: order.orderRecordId });
+          setNotice("Payment failure is not yet confirmed by Razorpay. The original order is preserved; do not pay again.");
+        } finally {
+          setCheckoutBusy(false);
+          setUpgradeBusy(false);
+        }
+      });
+      setCheckoutBusy(true);
+      checkout.open();
+    } catch (reason) {
+      setError(reason?.message || "The publishing plan upgrade could not be started.");
+      setCheckoutBusy(false);
+    } finally {
+      setUpgradeBusy(false);
+    }
+  };
+
   const retryProductionPublication = async () => {
     if (!IS_PRODUCTION_DEPLOYMENT || !activeDraft?.projectId || !activeDraft?.draftId || busy) return;
     const pendingMatches = productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId;
