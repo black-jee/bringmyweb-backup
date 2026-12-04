@@ -511,7 +511,7 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     assert.ok(paidHistory, "a paid order should be visible with a masked payment reference");
     assert.equal(paidHistory.customer_payment_status, "paid");
     assert.notEqual(paidHistory.provider_payment_reference_masked, "pay_fixture_2");
-    const upgradeHistory = ownerHistory.rows.find((row: Record<string, any>) => row.order_kind === "upgrade");
+    const upgradeHistory = ownerHistory.rows.find((row: Record<string, any>) => row.order_kind === "upgrade" && row.customer_payment_status === "paid");
     assert.ok(upgradeHistory, "a completed upgrade should appear in customer payment history");
     assert.equal(upgradeHistory.plan_id, "publish_6_months");
     assert.equal(upgradeHistory.amount_minor, 88889, "show the prorated amount actually charged, not the target plan sticker price");
