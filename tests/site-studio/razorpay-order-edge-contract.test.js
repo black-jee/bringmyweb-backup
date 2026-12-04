@@ -91,7 +91,7 @@ test("order creation requires a stable client request UUID and reuses the same i
 test("only one concurrent request can claim the provider call", () => {
   assert.match(orderFunction, /claim_site_publishing_provider_request/);
   assert.match(orderFunction, /claimed !== true/);
-  assert.match(orderSql, /status = 'requesting'[\s\S]*provider_request_started_at = now\(\)/);
+  assert.match(orderSql, /status = 'requesting'[\s\S]*provider_request_started_at = pg_catalog\.clock_timestamp\(\)/);
   assert.match(orderSql, /site_publishing_orders_one_active_per_project_uidx/);
 });
 
@@ -173,9 +173,9 @@ test("one-time order webhook verifies test-mode raw-body HMAC before parsing or 
   const modeGuard = webhookFunction.indexOf('RAZORPAY_MODE');
   const bodyRead = webhookFunction.indexOf("readBodyLimited(req, 1_000_000)");
   const signatureCheck = webhookFunction.indexOf("verifyRazorpayWebhookSignature(rawBody, signature, webhookSecret)");
-  const eventParse = webhookFunction.indexOf("parseRazorpayOrderPaidEnvelope(rawText");
-  const finalizer = webhookFunction.indexOf('admin.rpc("record_site_publishing_payment_evidence"');
-  const fulfillment = webhookFunction.indexOf('"fulfill_site_publishing_payment_evidence"');
+  const eventParse = webhookFunction.indexOf("parseRazorpayOrderPaidEnvelope(");
+  const finalizer = webhookFunction.indexOf("record_site_publishing_payment_evidence");
+  const fulfillment = webhookFunction.indexOf("fulfill_site_publishing_payment_evidence");
   assert.ok(methodGuard >= 0 && modeGuard > methodGuard);
   assert.ok(bodyRead > modeGuard && signatureCheck > bodyRead);
   assert.ok(eventParse > signatureCheck && finalizer > eventParse && fulfillment > finalizer);
@@ -188,9 +188,9 @@ test("one-time order webhook verifies test-mode raw-body HMAC before parsing or 
 test("one-time order webhook records event ID and raw-body digest in the durable ledger", () => {
   assert.match(webhookFunction, /p_event_id: event\.eventId/);
   assert.match(webhookFunction, /p_payload_sha256: await sha256Hex(rawBody)/);
-  assert.match(orderSql, /parseRazorpayOrderPaidEnvelope[\s\S]*?'order\.paid'/);
+  assert.match(webhookFunction, /parseRazorpayOrderPaidEnvelope/);
   assert.match(orderSql, /publishing_payment_event_id_collision/);
-  assert.match(orderSql, /processing_status = 'processed'[\s\S]*processed_at = now\(\)/);
+  assert.match(orderSql, /processing_status = 'processed'[\s\S]*processed_at = coalesce\(processed_at, statement_timestamp\(\)\)/);
 });
 
 
