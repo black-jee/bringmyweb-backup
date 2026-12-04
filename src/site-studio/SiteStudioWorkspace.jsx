@@ -1506,10 +1506,13 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   };
 
   const clearUpgradeOrder = () => {
+    const pending = upgradePendingOrder;
     setUpgradePendingOrder(null);
     if (activeDraft?.projectId) {
-      try { window.localStorage.removeItem("bringmyweb:upgrade-pending:" + activeDraft.projectId); }
-      catch { /* best-effort local recovery cleanup */ }
+      try {
+        window.localStorage.removeItem("bringmyweb:upgrade-pending:" + activeDraft.projectId);
+        if (pending?.planId) window.localStorage.removeItem("bringmyweb:upgrade-order:" + activeDraft.projectId + ":" + pending.planId);
+      } catch { /* best-effort local recovery cleanup */ }
     }
   };
 
@@ -1551,6 +1554,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         await reconcileUpgradePayment(savedPending.orderRecordId);
         setNotice("A previous upgrade order is still open. Resume or reconcile that same order before choosing a different plan; the provider order may still be payable.");
         return;
+      }
+      if (savedPending?.orderRecordId && savedPending.planId === plan.id) {
+        const alreadyCompleted = await reconcileUpgradePayment(savedPending.orderRecordId);
+        if (alreadyCompleted) return;
       }
       let quote = savedPending?.quote || null;
       if (!quote) {
