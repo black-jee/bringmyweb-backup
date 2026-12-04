@@ -35,7 +35,7 @@ test("timestamp-aware predicate preserves the canonical published-site state pol
   assert.match(proposal, /private\.site_asset_release_settings/i);
   assert.match(proposal, /settings\.singleton is true/i);
   assert.match(proposal, /if not coalesce\(v_enabled, false\) then return true/i);
-  assert.match(proposal, /project\.status is distinct from 'published'/i);
+  assert.match(proposal, /v_project_status is distinct from 'published'/i);
   assert.match(proposal, /publication\.is_published is true/i);
   assert.match(proposal, /version\.owner_user_id = v_project_owner/i);
   assert.match(proposal, /v_status = 'legacy_review' then return true/i);
