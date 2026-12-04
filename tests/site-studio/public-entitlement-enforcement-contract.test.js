@@ -55,7 +55,7 @@ const activeAccountWriteGuard = await readFile(
   "utf8"
 );
 const oneTimeOrders = await readFile(
-  new URL("../../supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261204094238_site_studio_one_time_publishing_orders.sql", import.meta.url),
   "utf8"
 );
 
