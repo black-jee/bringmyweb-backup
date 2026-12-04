@@ -2,6 +2,9 @@ name: Site Publishing PostgreSQL 17 replay
 run-name: Site Publishing PostgreSQL 17 / ${{ github.ref_name }}
 
 on:
+  pull_request:
+    branches: ["feat/production-customer-checkout-wiring"]
+    types: [opened, synchronize, reopened]
   push:
     branches: ["fix/strict-paid-publication-gate"]
     paths:
