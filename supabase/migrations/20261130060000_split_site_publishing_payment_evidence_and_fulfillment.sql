@@ -260,6 +260,7 @@ begin
      or p_amount_minor is null or p_amount_minor <= 0
      or p_currency is distinct from 'INR'
      or p_event_created_at is null
+     or p_event_created_at > pg_catalog.statement_timestamp() + interval '5 minutes'
      or p_payload_sha256 is null
      or p_payload_sha256 !~ '^[0-9a-f]{64}$'
      or p_verification_source is null
