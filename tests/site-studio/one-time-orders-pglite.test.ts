@@ -519,6 +519,7 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     const uncertainUpgrade = ownerHistory.rows.find((row: Record<string, any>) => row.order_kind === "upgrade" && row.customer_payment_status === "checking_payment");
     assert.ok(uncertainUpgrade, "an uncertain provider order should remain visible");
     assert.equal(uncertainUpgrade.customer_payment_status, "checking_payment");
+    assert.notEqual(uncertainUpgrade.order_id, upgradeHistory.order_id);
     const projectHistory = await db.query(
       "select * from public.get_my_site_publishing_payment_history($1::uuid,10)",
       [projectId],
