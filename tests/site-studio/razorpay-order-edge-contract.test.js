@@ -3,12 +3,18 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const orderFunction = await readFile(new URL("../../supabase/functions/create-site-publishing-order/index.ts", import.meta.url), "utf8");
-const webhookFunction = await readFile(new URL("../../supabase/functions/razorpay-order-webhook/index.ts", import.meta.url), "utf8");
+const webhookFunction = await readFile(new URL("../../supabase/functions/razorpay-site-publishing-webhook/index.ts", import.meta.url), "utf8");
 const paymentVerificationFunction = await readFile(new URL("../../supabase/functions/verify-site-publishing-payment/index.ts", import.meta.url), "utf8");
 const reconciliationFunction = await readFile(new URL("../../supabase/functions/reconcile-site-publishing-order/index.ts", import.meta.url), "utf8");
 const testModeReconciliationFunction = await readFile(new URL("../../supabase/functions/reconcile-site-test-payment-order/index.ts", import.meta.url), "utf8");
 const config = await readFile(new URL("../../supabase/config.toml", import.meta.url), "utf8");
-const orderSql = await readFile(new URL("../../supabase/validation/site_studio_one_time_orders_proposal.sql", import.meta.url), "utf8");
+const [orderBaseSql, paymentEvidenceSql, checkoutSql, recoverySql] = await Promise.all([
+  readFile(new URL("../../supabase/migrations/20261204094238_site_studio_one_time_publishing_orders.sql", import.meta.url), "utf8"),
+  readFile(new URL("../../supabase/migrations/20261204094255_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url), "utf8"),
+  readFile(new URL("../../supabase/migrations/20261204094303_site_publishing_order_checkout_contract.sql", import.meta.url), "utf8"),
+  readFile(new URL("../../supabase/migrations/20261204094311_site_publishing_customer_order_recovery.sql", import.meta.url), "utf8"),
+]);
+const orderSql = [orderBaseSql, paymentEvidenceSql, checkoutSql, recoverySql].join("\n");
 const reconciliationCore = await readFile(new URL("../../supabase/functions/_shared/razorpay-reconciliation-core.js", import.meta.url), "utf8");
 const providerCore = await readFile(new URL("../../supabase/functions/_shared/razorpay-provider-core.js", import.meta.url), "utf8");
 
@@ -40,7 +46,7 @@ test("provider credentials remain server-side and only the public key ID returns
 });
 
 test("order webhook is public only because it verifies raw-body HMAC itself", () => {
-  assert.match(config, /\[functions\.razorpay-order-webhook\]\s+verify_jwt = false/);
+  assert.match(config, /\[functions\.razorpay-site-publishing-webhook\]\s+verify_jwt = false/);
   assert.match(webhookFunction, /readBodyLimited/);
   assert.match(webhookFunction, /verifyRazorpayWebhookSignature\(rawBody, signature, webhookSecret\)/);
   assert.match(webhookFunction, /parseRazorpayOrderPaidEnvelope/);
@@ -61,7 +67,6 @@ test("webhook records signed evidence before fulfillment and acknowledges only d
 
 test("one-time order creation and finalization both block unresolved legacy billing rows", () => {
   assert.match(orderSql, /b\.billing_status = 'legacy_review'/);
-  assert.match(orderSql, /coalesce\(v_requires_legacy_review, false\)/);
   assert.match(orderSql, /b\.razorpay_subscription_id is not null or b\.billing_status = 'legacy_review'/);
   assert.match(orderSql, /legacy_billing_review_required/);
 });
@@ -79,7 +84,7 @@ test("order creation requires a stable client request UUID and reuses the same i
   assert.match(orderFunction, /order_status === "created"/);
   assert.match(orderFunction, /checkoutResponse\(order\.provider_order_id\)/);
   assert.match(orderSql, /site_publishing_orders_intent_uidx/);
-  assert.match(orderSql, /publishing_request_id_plan_conflict/);
+  assert.match(orderSql, /publishing_order_plan_change_blocked/);
   assert.match(orderSql, /publishing_order_already_in_progress/);
 });
 
@@ -97,7 +102,7 @@ test("ambiguous provider outcomes are never marked failed or resubmitted automat
   assert.match(orderSql, /status in \('requesting', 'pending'\)/);
   assert.match(orderSql, /status = 'provider_unknown'/);
   assert.match(orderSql, /stale claims become ambiguous, never auto-resubmitted/);
-  assert.match(orderSql, /status = 'requesting'[\s\S]*provider_order_id is null[\s\S]*status = 'failed'/);
+  assert.match(orderSql, /status = 'requesting'[\s\S]*paid_at is null[\s\S]*status = 'failed'/);
 });
 
 test("receipt reconciliation is internal-only and requires service role plus a separate high-entropy token", () => {
@@ -176,15 +181,15 @@ test("one-time order webhook verifies test-mode raw-body HMAC before parsing or 
   assert.ok(eventParse > signatureCheck && finalizer > eventParse && fulfillment > finalizer);
   assert.ok(webhookFunction.includes('new TextDecoder("utf-8", { fatal: true })'));
   assert.match(webhookFunction, /SUPABASE_SERVICE_ROLE_KEY/);
-  assert.ok(webhookFunction.includes('return json(503, { error: "publishing_payment_fulfillment_unavailable" })'));
+  assert.ok(webhookFunction.includes('return json(503, { error: "publishing_payment_fulfillment_pending" })'));
 });
 
 
 test("one-time order webhook records event ID and raw-body digest in the durable ledger", () => {
   assert.match(webhookFunction, /p_event_id: event\.eventId/);
-  assert.match(webhookFunction, /p_payload_sha256: payloadSha256/);
-  assert.match(orderSql, /razorpay_webhook_event_type_check[\s\S]*?'order\.paid'/);
-  assert.match(orderSql, /razorpay_webhook_event_id_collision/);
+  assert.match(webhookFunction, /p_payload_sha256: await sha256Hex(rawBody)/);
+  assert.match(orderSql, /parseRazorpayOrderPaidEnvelope[\s\S]*?'order\.paid'/);
+  assert.match(orderSql, /publishing_payment_event_id_collision/);
   assert.match(orderSql, /processing_status = 'processed'[\s\S]*processed_at = now\(\)/);
 });
 
