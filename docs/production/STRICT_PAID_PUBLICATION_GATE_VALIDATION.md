@@ -751,7 +751,7 @@ The earlier statement in this document that no disposable PostgreSQL 17 replay, 
 
 #### Remaining validation and Production gates
 
-The disposable PostgreSQL 17 replay, 20 concurrency races, Deno type-check, handler fail-closed tests and source-contract suite pass. They do not complete launch readiness or authorize an immediate Production installation.
+The disposable PostgreSQL 17 replay, 20 concurrency races, Deno type-check, handler tests and source-contract suite pass. They do not complete launch readiness or authorize an immediate Production installation.
 
 Still outstanding:
 - Success-path integration tests for the four payment handlers against a disposable/local Supabase instance and a mocked Razorpay provider. The new handler tests exercise six fail-closed paths (checkout flags, Test Mode, and missing credentials); they do not prove successful checkout creation, signature verification, webhook evidence, recovery, or fulfillment end to end.
@@ -764,12 +764,12 @@ The owner has explicitly approved the exact nine-module package listed in the pi
 
 Production has not received any of the nine proposed Site Publishing SQL modules. No Production expiry schedule was created, no customer payment Edge Function was deployed, no payment was initiated, and no publication/submission/asset release switch was enabled. The separately approved Production pg_cron extension remains installed with zero jobs. Render auto-deploy remains off and no deployment was triggered.
 
-#### Latest full replay, 20 concurrency races, handler fail-closed tests, and cleanup — 2026-12-04
+#### Latest full replay, 20 concurrency races, signed webhook handler test, and cleanup — 2026-12-04
 
-Successful workflow: https://github.com/black-jee/bringmyweb-backup/actions/runs/47300853800  
-Validated commit: `9ed25b699854fe5c6a42beede51a77ef772fb346`.
+Successful workflow: https://github.com/black-jee/bringmyweb-backup/actions/runs/47301892274  
+Validated commit: `8ff48774623ff217ecc386d3441c2b031f94d88f`.
 
-This run repeated the frozen 20-module Production baseline replay on PostgreSQL 17, applied the complete nine-module proposed Site Publishing package in dependency order, checked catalog/privileges/fail-closed switches, installed and verified the expiry schedule only in the disposable database, ran all 20 concurrency races, type-checked all four customer payment Edge Functions, passed 34 Deno tests (including six handler-specific fail-closed subtests), passed all 48 targeted Node source-contract tests, and completed disposable Supabase cleanup.
+This run repeated the frozen 20-module Production baseline replay on PostgreSQL 17, applied the complete nine-module proposed Site Publishing package in dependency order, checked catalog/privileges/fail-closed switches, installed and verified the expiry schedule only in the disposable database, ran all 20 concurrency races, type-checked all four customer payment Edge Functions, passed 34 Deno tests (including eight handler-specific subtests), passed all 48 targeted Node source-contract tests, and completed disposable Supabase cleanup.
 
 It ran **20 real two-session PostgreSQL concurrency races** against the actual database functions/triggers:
 
