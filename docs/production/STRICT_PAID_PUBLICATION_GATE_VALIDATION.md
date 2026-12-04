@@ -751,24 +751,30 @@ The earlier statement in this document that no disposable PostgreSQL 17 replay, 
 
 #### Remaining validation and Production gates
 
-The latest run materially validates the combined SQL package, but it does not complete launch readiness or approve Production installation.
+The successful disposable run validates the proposed SQL package and the relevant lock races, but it does not complete launch readiness or approve Production installation.
 
 Still outstanding:
-- Real PostgreSQL races for checkout versus payment finalization, account deletion versus provider-request claim/attachment, and paid publication versus expiry/cancellation.
-- Full Deno Edge Function tests and integration tests against deployed customer payment functions.
+- A dedicated PostgreSQL race for checkout creation versus payment finalization/cancellation. The five payment races tested fulfillment versus expiry; they do not prove checkout idempotency and payment finalization under the same simultaneous request.
+- Handler-level Deno unit tests specifically for the four new customer payment functions, plus integration tests against deployed customer payment functions. The current successful run type-checks all four functions and passes the existing shared Edge Function unit-test suite; it does not deploy or invoke the payment handlers against a live Razorpay/Supabase environment.
 - Browser E2E of signup/login, template selection, editing, checkout, verified callback/webhook, reconciliation, publication, retry after captured-but-not-published, unpublish, expiry, and account deletion.
-- Production verification of the four customer payment Edge Function secrets and five legal/business release flags. No secrets were read or changed.
+- Production verification of the four customer payment Edge Function secrets and five legal/business release flags. No secrets were read or changed. The five explicit flags remain a separate approval gate: checkout enabled, terms approved, tax treatment approved, adult representative verified, and public entitlement release approved.
 - Dashboard/Management API verification of effective PostgREST exposed schemas, Google OAuth settings, and leaked-password protection.
-- A final exact Production pre-install snapshot and a separate explicit Production SQL installation approval.
+- A final exact Production pre-install snapshot and a separate explicit approval of the exact nine-module Production SQL package.
 
-Production has not received any of the nine proposed Site Publishing SQL modules. No Production expiry schedule was created, no payment Edge Function was deployed, no payment was initiated, and no publication/submission/asset release switch was enabled. The separately approved Production pg_cron extension remains installed with zero jobs. Render auto-deploy remains off and no deployment was triggered.
+Production has not received any of the nine proposed Site Publishing SQL modules. No Production expiry schedule was created, no customer payment Edge Function was deployed, no payment was initiated, and no publication/submission/asset release switch was enabled. The separately approved Production pg_cron extension remains installed with zero jobs. Render auto-deploy remains off and no deployment was triggered.
 
 #### Latest full replay, 19 concurrency races, and cleanup — 2026-12-04
 
-Successful workflow: https://github.com/black-jee/bringmyweb-backup/actions/runs/47296360298  
-Validated commit: `52743795bc308cec5fefdc53e1bc6e36614198dc`.
+Successful workflow: https://github.com/black-jee/bringmyweb-backup/actions/runs/47298077667  
+Validated commit: `ea414e3142c9a6934332a017ce5fb44754f17f75`.
 
 This run repeated the frozen 20-module Production baseline replay on PostgreSQL 17, applied the complete nine-module proposed Site Publishing package in dependency order, checked catalog/privileges/fail-closed switches, installed and verified the expiry schedule only in the disposable database, ran the 48 targeted Node source-contract tests (48 passed, 0 failed), and completed disposable Supabase cleanup.
+
+In addition, the same run:
+- Type-checked all four customer payment Edge Functions with Deno 2.4 and automatic npm dependency resolution enabled.
+- Passed the existing Deno Edge Function unit-test suite (account-deletion shared helper, request-body helper, owner-bootstrap, public-asset, and problem-report tests). These are not handler-specific payment-function integration tests.
+- Passed all 48 targeted Node source-contract tests (48 passed, 0 failed).
+- Stopped the disposable Supabase stack and completed cleanup successfully.
 
 It also ran **19 real two-session PostgreSQL concurrency races** against the actual database functions/triggers:
 
@@ -779,4 +785,4 @@ It also ran **19 real two-session PostgreSQL concurrency races** against the act
 
 All release switches were left fail-closed in the disposable database. The Production public-enforcement, preview-publication and private-asset-delivery switches were not enabled. No Production expiry schedule or proposed Site Publishing SQL module was installed. The only Production change remains the separately approved pg_cron extension installation, with zero scheduled jobs.
 
-The earlier 11-race addendum and its run reference are superseded by this successful 19-race run. The workflow now runs on the open PR's synchronize events (plus manual workflow dispatch); the duplicate branch-push trigger was removed to avoid spending Actions minutes twice for each PR commit.
+The earlier 11-race addendum and its run reference are superseded by this successful 19-race run. The workflow now runs on relevant pull-request changes (plus manual workflow dispatch); path filters exclude documentation-only commits and the duplicate branch-push trigger remains removed to conserve Actions minutes.

@@ -5,6 +5,20 @@ on:
   pull_request:
     branches: ["feat/production-customer-checkout-wiring"]
     types: [opened, synchronize, reopened]
+    paths:
+      - ".github/workflows/site-publishing-pg17-validation.yml"
+      - "supabase/config.toml"
+      - "supabase/migrations/**"
+      - "supabase/proposals/**"
+      - "supabase/production-baseline/**"
+      - "supabase/functions/**"
+      - "scripts/install-production-baseline.mjs"
+      - "scripts/test-site-publishing-*-concurrency.sh"
+      - "scripts/test-site-publication-expiry-concurrency.sh"
+      - "tests/site-studio/**"
+      - "package.json"
+      - "deno.json"
+      - "deno.lock"
   workflow_dispatch:
 
 permissions:
