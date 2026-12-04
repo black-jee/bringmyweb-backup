@@ -33,8 +33,7 @@ export function getSiteStudioDeploymentAccess({
   deploymentEnvironment = "development",
   supabaseUrl = "",
   productionSupabaseUrl = "",
-  productionSchemaReady = false,
-  productionWorkspaceAccessEnabled = false
+  productionSchemaReady = false
 } = {}) {
   const testing001Url = `https://${TESTING001_PROJECT_REF}.supabase.co`;
   const isTesting001 = matchesSupabaseProjectUrl(supabaseUrl, testing001Url);
@@ -52,10 +51,9 @@ export function getSiteStudioDeploymentAccess({
       return { allowed: false, status: "production-target-mismatch" };
     }
     if (!productionSchemaReady) {
-      if (productionWorkspaceAccessEnabled) {
-        return { allowed: true, status: "production-workspace-limited", publishingAllowed: false };
-      }
-      return { allowed: false, status: "production-schema-pending" };
+      // The isolated customer workspace may open against the installed Production
+      // baseline. The separate readiness flag still keeps public publishing closed.
+      return { allowed: true, status: "production-workspace-limited", publishingAllowed: false };
     }
     return { allowed: true, status: "production" };
   }
