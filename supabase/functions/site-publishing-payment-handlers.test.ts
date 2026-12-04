@@ -373,4 +373,120 @@ Deno.test("customer payment handlers enforce their server-side fail-closed gates
     });
   });
 
+  await t.step("create handler claims one checkout request and attaches the validated Razorpay order", async () => {
+    const ownerId = "c0ffee00-0000-4000-8000-000000000051";
+    const projectId = "c0ffee00-0000-4000-8000-000000000052";
+    const orderRecordId = "c0ffee00-0000-4000-8000-000000000053";
+    const clientRequestId = "c0ffee00-0000-4000-8000-000000000054";
+    const receipt = "dimw_local_checkout_receipt_001";
+    const providerOrderId = "order_create_handler_001";
+    const keyId = "rzp_test_123456";
+    const calls: string[] = [];
+    const originalFetch = globalThis.fetch;
+
+    await withEnv({
+      DIMW_BILLING_CHECKOUT_ENABLED: "true",
+      DIMW_BILLING_TERMS_APPROVED: "true",
+      DIMW_BILLING_TAX_APPROVED: "true",
+      DIMW_BILLING_ADULT_REPRESENTATIVE_VERIFIED: "true",
+      DIMW_BILLING_PUBLIC_ENTITLEMENT_RELEASED: "true",
+      RAZORPAY_MODE: "test",
+      SUPABASE_URL: "https://supabase.test",
+      SUPABASE_ANON_KEY: "local-anon-key",
+      SUPABASE_SERVICE_ROLE_KEY: "local-service-role-key",
+      RAZORPAY_KEY_ID: keyId,
+      RAZORPAY_KEY_SECRET: "local-test-razorpay-secret",
+    }, async () => {
+      globalThis.fetch = async (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const parsedUrl = new URL(url);
+        const rpc = parsedUrl.pathname.split("/").at(-1) ?? "";
+        const requestBody = init?.body ??
+          (input instanceof Request ? await input.clone().text() : null);
+        const args = typeof requestBody === "string" ? JSON.parse(requestBody) : {};
+
+        if (parsedUrl.hostname === "supabase.test" && parsedUrl.pathname === "/auth/v1/user") {
+          calls.push("auth.getUser");
+          return new Response(JSON.stringify({ id: ownerId, aud: "authenticated", role: "authenticated" }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        }
+
+        if (parsedUrl.hostname === "supabase.test" && rpc === "create_site_publishing_order") {
+          calls.push(rpc);
+          equal(args.p_project_id, projectId, "checkout project id");
+          equal(args.p_plan_id, "publish_1_month", "checkout plan id");
+          equal(args.p_client_request_id, clientRequestId, "checkout client request id");
+          return new Response(JSON.stringify([{
+            order_id: orderRecordId,
+            receipt,
+            amount_minor: 30000,
+            currency: "INR",
+            duration_days: 30,
+            order_status: "pending",
+            provider_order_id: null,
+          }]), { status: 200, headers: { "content-type": "application/json" } });
+        }
+
+        if (parsedUrl.hostname === "supabase.test" && rpc === "claim_site_publishing_provider_request") {
+          calls.push(rpc);
+          equal(args.p_order_id, orderRecordId, "provider claim order id");
+          return new Response("true", { status: 200, headers: { "content-type": "application/json" } });
+        }
+
+        if (parsedUrl.hostname === "api.razorpay.com" && parsedUrl.pathname === "/v1/orders") {
+          calls.push("razorpay.createOrder");
+          const providerPayload = args;
+          equal(providerPayload.amount, 30000, "provider order amount");
+          equal(providerPayload.currency, "INR", "provider order currency");
+          equal(providerPayload.receipt, receipt, "provider order receipt");
+          return new Response(JSON.stringify({
+            id: providerOrderId,
+            status: "created",
+            amount: 30000,
+            currency: "INR",
+            receipt,
+          }), { status: 200, headers: { "content-type": "application/json" } });
+        }
+
+        if (parsedUrl.hostname === "supabase.test" && rpc === "attach_site_publishing_provider_order") {
+          calls.push(rpc);
+          equal(args.p_order_id, orderRecordId, "attach order id");
+          equal(args.p_provider_order_id, providerOrderId, "attach provider order id");
+          return new Response("true", { status: 200, headers: { "content-type": "application/json" } });
+        }
+
+        throw new Error(`unexpected_test_fetch:${parsedUrl.hostname}${parsedUrl.pathname}`);
+      };
+
+      try {
+        const request = new Request("https://edge-function.test", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: "Bearer local-test-user-token",
+          },
+          body: JSON.stringify({ projectId, planId: "publish_1_month", clientRequestId }),
+        });
+        const response = await createOrder(request);
+        equal(response.status, 200, "create checkout status");
+        const body = await response.json();
+        equal(body.orderRecordId, orderRecordId, "created order record id");
+        equal(body.orderId, providerOrderId, "provider order id");
+        equal(body.amount, 30000, "checkout amount");
+        equal(body.currency, "INR", "checkout currency");
+        equal(body.keyId, keyId, "public Test Mode key id");
+        equal(body.mode, "test", "checkout mode");
+        equal(
+          calls.join(","),
+          "auth.getUser,create_site_publishing_order,claim_site_publishing_provider_request,razorpay.createOrder,attach_site_publishing_provider_order",
+          "checkout creation and provider attachment order",
+        );
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+  });
+
 });
