@@ -1914,6 +1914,13 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             disabled={upgradeBusy || checkoutBusy}>
             Check same upgrade order
           </button>
+          {upgradePendingOrder.planId && PUBLISHING_PLANS.some((plan) => plan.id === upgradePendingOrder.planId) && (
+            <button className="studio-secondary" type="button"
+              onClick={() => void startUpgradeCheckout(PUBLISHING_PLANS.find((plan) => plan.id === upgradePendingOrder.planId))}
+              disabled={upgradeBusy || checkoutBusy}>
+              {upgradeBusy ? "Preparing existing checkout…" : "Resume same upgrade checkout"}
+            </button>
+          )}
         </div>
       )}
       {error && <div className="studio-alert" role="alert">{error}</div>}
