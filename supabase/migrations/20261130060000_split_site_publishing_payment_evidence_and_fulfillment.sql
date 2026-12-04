@@ -80,6 +80,7 @@ declare
   v_period_end timestamptz;
   v_lock_project_id uuid;
   v_lock_owner_id uuid;
+  v_paid_at timestamptz;
 begin
   if p_provider_order_id is null
      or p_provider_order_id !~ '^order_[A-Za-z0-9_-]{1,120}$'
@@ -108,7 +109,7 @@ begin
     select 1
       from auth.users account
      where account.id = v_lock_owner_id
-       and (account.banned_until is null or account.banned_until <= now())
+       and (account.banned_until is null or account.banned_until <= pg_catalog.clock_timestamp())
        and coalesce(account.raw_app_meta_data ->> 'account_suspended', 'false') <> 'true'
        and not exists (
          select 1
@@ -163,10 +164,14 @@ begin
     raise exception 'legacy_billing_review_required' using errcode = '55000';
   end if;
 
+  -- Capture one timestamp only after owner/project/order locks are held.
+  -- Transaction-start timestamps may predate a long lock wait.
+  v_paid_at := pg_catalog.clock_timestamp();
+
   update private.site_publishing_orders
      set status = 'paid',
          provider_payment_id = p_provider_payment_id,
-         paid_at = now()
+         paid_at = v_paid_at
    where id = v_order.id;
 
   insert into public.site_billing_accounts as billing (
@@ -179,7 +184,7 @@ begin
     v_order.project_id, v_order.owner_user_id, 'active',
     v_order.amount_minor, 'INR', 'dimw-one-time-v1', v_order.plan_id,
     v_order.provider_order_id, p_provider_payment_id,
-    now(), now() + make_interval(days => v_order.duration_days), now()
+    v_paid_at, v_paid_at + make_interval(days => v_order.duration_days), v_paid_at
   )
   on conflict on constraint site_billing_accounts_pkey do update
     set billing_status = 'active',
@@ -191,22 +196,22 @@ begin
         razorpay_payment_id = excluded.razorpay_payment_id,
         billing_period_start =
           greatest(
-            coalesce(billing.billing_period_end, now()),
-            coalesce(billing.trial_ends_at, now()),
-            now()
+            coalesce(billing.billing_period_end, v_paid_at),
+            coalesce(billing.trial_ends_at, v_paid_at),
+            v_paid_at
           ),
         billing_period_end =
           greatest(
-            coalesce(billing.billing_period_end, now()),
-            coalesce(billing.trial_ends_at, now()),
-            now()
+            coalesce(billing.billing_period_end, v_paid_at),
+            coalesce(billing.trial_ends_at, v_paid_at),
+            v_paid_at
           ) + make_interval(days => v_order.duration_days),
         grace_ends_at = null,
         cancel_at_period_end = false,
         cancellation_requested_at = null,
         cancelled_at = null,
-        last_payment_at = now(),
-        updated_at = now()
+        last_payment_at = v_paid_at,
+        updated_at = v_paid_at
   where billing.owner_user_id = v_order.owner_user_id
   returning billing.billing_period_end into v_period_end;
 
