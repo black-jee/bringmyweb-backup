@@ -763,29 +763,24 @@ Still outstanding:
 
 Production has not received any of the nine proposed Site Publishing SQL modules. No Production expiry schedule was created, no customer payment Edge Function was deployed, no payment was initiated, and no publication/submission/asset release switch was enabled. The separately approved Production pg_cron extension remains installed with zero jobs. Render auto-deploy remains off and no deployment was triggered.
 
-#### Latest full replay, 19 concurrency races, and cleanup — 2026-12-04
+#### Latest full replay, 20 concurrency races, and cleanup — 2026-12-04
 
-Successful workflow: https://github.com/black-jee/bringmyweb-backup/actions/runs/47298077667  
-Validated commit: `ea414e3142c9a6934332a017ce5fb44754f17f75`.
+Successful workflow: https://github.com/black-jee/bringmyweb-backup/actions/runs/47299733417  
+Validated commit: `2d04d34ade83718e115fc7830d73ee9ba07fab76`.
 
-This run repeated the frozen 20-module Production baseline replay on PostgreSQL 17, applied the complete nine-module proposed Site Publishing package in dependency order, checked catalog/privileges/fail-closed switches, installed and verified the expiry schedule only in the disposable database, ran the 48 targeted Node source-contract tests (48 passed, 0 failed), and completed disposable Supabase cleanup.
+This run repeated the frozen 20-module Production baseline replay on PostgreSQL 17, applied the complete nine-module proposed Site Publishing package in dependency order, checked catalog/privileges/fail-closed switches, installed and verified the expiry schedule only in the disposable database, ran all concurrency suites, type-checked all four customer payment Edge Functions, passed the existing Deno unit-test suite and all 48 targeted Node source-contract tests, and completed disposable Supabase cleanup.
 
-In addition, the same run:
-- Type-checked all four customer payment Edge Functions with Deno 2.4 and automatic npm dependency resolution enabled.
-- Passed the existing Deno Edge Function unit-test suite (account-deletion shared helper, request-body helper, owner-bootstrap, public-asset, and problem-report tests). These are not handler-specific payment-function integration tests.
-- Passed all 48 targeted Node source-contract tests (48 passed, 0 failed).
-- Stopped the disposable Supabase stack and completed cleanup successfully.
-
-It also ran **19 real two-session PostgreSQL concurrency races** against the actual database functions/triggers:
+It ran **20 real two-session PostgreSQL concurrency races** against the actual database functions/triggers:
 
 - **5 payment fulfillment versus expiry races:** real `fulfill_site_publishing_payment_evidence` versus `expire_site_publication_entitlements`; each left paid order/evidence and active future billing, with no deadlocks.
+- **1 checkout creation versus payment finalization race:** `create_site_publishing_order` ran concurrently with `fulfill_site_publishing_payment_evidence` for the same client request. Both lock orders completed without deadlock; the request remained idempotent with exactly one order, processed evidence and active paid billing.
 - **6 public submission versus expiry races:** enquiry, form and review trigger chains, each tested submit-first and expiry-first. Submit-first committed before expiry; expiry-first rejected the submission after unpublishing. Temporary submission release switches were restored to false.
 - **4 provider claim/attachment versus account-deletion races:** claim-first blocks deletion; deletion-first prevents claim; attach-first blocks deletion; deletion-first rejects while an already-requesting provider order is open and allows attachment to finish afterward.
 - **4 paid publication versus expiry races:** an expired paid period rejected publication in both lock orders; a still-valid paid period remained publishable in both lock orders even when the expiry worker's initial candidate timestamp was deliberately advanced by 31 days. The worker's post-lock wall-clock recheck correctly avoided expiring the still-valid entitlement.
 
 All release switches were left fail-closed in the disposable database. The Production public-enforcement, preview-publication and private-asset-delivery switches were not enabled. No Production expiry schedule or proposed Site Publishing SQL module was installed. The only Production change remains the separately approved pg_cron extension installation, with zero scheduled jobs.
 
-The earlier 11-race addendum and its run reference are superseded by this successful 19-race run. The workflow now runs on relevant pull-request changes (plus manual workflow dispatch); path filters exclude documentation-only commits and the duplicate branch-push trigger remains removed to conserve Actions minutes.
+This successful 20-race run supersedes the earlier 11- and 19-race addenda. The workflow now runs on relevant pull-request changes (plus manual workflow dispatch); path filters exclude documentation-only commits and the duplicate branch-push trigger remains removed to conserve Actions minutes.
 
 #### Read-only Production pre-install snapshot — 2026-12-04
 
