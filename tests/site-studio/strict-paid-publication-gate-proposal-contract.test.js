@@ -100,7 +100,7 @@ test("validation document supersedes historical proposal-only wording and preser
   assert.match(validation, /cancel_at_period_end = true/i);
   assert.match(validation, /Checkout guard is not an entitlement proof/i);
   assert.match(validation, /Active row with future period start[\s\S]*manual review/i);
-  assert.match(validation, /historical statements above/i);
+  assert.match(validation, /historical pre-install statements above/i);
   assert.match(validation, /Do not install this proposal/i);
 });
 
