@@ -39,7 +39,7 @@ test("simultaneous order intents for one project serialize and reuse the same cl
   const createOrder = functionBody(orderSql, "create or replace function public.create_site_publishing_order(\n  p_project_id uuid,\n  p_plan_id text,\n  p_client_request_id uuid");
   const projectLock = createOrder.indexOf("for update");
   const intentLookup = createOrder.indexOf("o.client_request_id = p_client_request_id");
-  const activeCheck = createOrder.indexOf("publishing_order_already_in_progress");
+  const activeCheck = createOrder.indexOf("site_publishing_already_active");
   assert.ok(projectLock >= 0 && intentLookup > projectLock && activeCheck > intentLookup);
   assert.match(createOrder, /publishing_order_plan_change_blocked/);
 });
