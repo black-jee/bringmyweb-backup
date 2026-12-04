@@ -122,6 +122,9 @@ begin
      and o.client_request_id=p_client_request_id
    for update;
   if found then
+    if v_existing.target_plan_id is distinct from p_target_plan_id then
+      raise exception 'test_payment_upgrade_idempotency_conflict' using errcode='23505';
+    end if;
     return query select v_existing.id,v_existing.receipt,v_existing.target_plan_id,
       v_existing.amount_due_minor,'INR'::text,v_existing.target_duration_days,
       v_existing.status,v_existing.provider_order_id,v_existing.quote_expires_at;
