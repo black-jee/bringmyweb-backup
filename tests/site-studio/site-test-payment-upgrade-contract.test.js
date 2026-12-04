@@ -57,8 +57,8 @@ test("upgrade SQL is complete, deduplicated and service-role restricted", async 
   assert.match(sql, /e\\.provider_payment_id=p_provider_payment_id[\\s\\S]*?e\\.upgrade_order_id<>v_order\\.id/);
   assert.match(sql, /if v_order\\.status='paid'[\\s\\S]*?provider_payment_id is distinct from v_event\\.provider_payment_id/);
   assert.match(sql, /fulfill_site_test_payment_upgrade_evidence/);
-  assert.match(sql, /processing_status='processed'[\\s\\S]*?processed_at=coalesce/);
-  assert.doesNotMatch(sql, /status in \\('reserved','provider_unknown','created','paid','failed','abandoned'\\)/);
+  assert.match(sql, /processing_status='processed'[\s\S]*?processed_at=coalesce/);
+  assert.doesNotMatch(sql, /status in \('reserved','provider_unknown','created','paid','failed','abandoned'\)/);
   assert.match(sql, /grant execute on function public\.reconcile_site_test_payment_upgrade_provider_order[\s\S]*?to service_role/i);
   assert.match(sql, /grant execute on function public\.fulfill_site_test_payment_upgrade_evidence[\s\S]*?to service_role/i);
   assert.doesNotMatch(sql, /or p_provider_order_id !~ '\^order_[^\n]*\n--/);
@@ -116,5 +116,5 @@ test("closing upgrade checkout reconciles the same provider order and never trea
   assert.match(workspace, /await reconcileUpgradePayment\\(order\\.orderRecordId\\)/);
   assert.match(workspace, /previous upgrade order is still open/);
   assert.match(workspace, /Resume same upgrade checkout/);
-  assert.doesNotMatch(workspace, /ondismiss:[\\s\\S]{0,500}status:\\s*["']abandoned["']/);
+  assert.doesNotMatch(workspace, /ondismiss:[\s\S]{0,500}status:\s*["']abandoned["']/);
 });
