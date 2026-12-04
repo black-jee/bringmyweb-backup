@@ -57,6 +57,24 @@ begin
     raise exception 'upgrade_reservation_mismatch';
   end if;
 
+  update private.site_studio_schema_installation_state set ready=false,verified_at=null;
+  begin
+    perform * from public.reserve_site_test_payment_upgrade_order(
+      '22222222-2222-4222-8222-222222222222','publish_6_months',
+      '55555555-5555-4555-8555-555555555555'
+    );
+    raise exception 'schema_readiness_gate_missing';
+  exception when others then
+    if sqlerrm <> 'site_studio_schema_not_ready' then raise; end if;
+  end;
+  select * into v_order
+    from public.reserve_site_test_payment_upgrade_order(
+      '22222222-2222-4222-8222-222222222222','publish_6_months',
+      '44444444-4444-4444-8444-444444444444'
+    );
+  if v_order.order_status <> 'reserved' then raise exception 'reserved_retry_blocked_by_schema_gate'; end if;
+  update private.site_studio_schema_installation_state set ready=true,verified_at=now();
+
   begin
     perform * from public.reserve_site_test_payment_upgrade_order(
       '22222222-2222-4222-8222-222222222222','publish_3_months',
@@ -90,6 +108,7 @@ begin
      set version_id='99999999-9999-4999-8999-999999999999'
    where project_id='22222222-2222-4222-8222-222222222222';
   update private.site_test_payment_lane_settings set enabled=false;
+  update private.site_studio_schema_installation_state set ready=false,verified_at=null;
 
   select * into v_finalized
     from public.fulfill_site_test_payment_upgrade_evidence('evt_upgrade_paid_001');
