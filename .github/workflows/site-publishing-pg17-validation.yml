@@ -1,0 +1,168 @@
+name: Site Publishing PostgreSQL 17 replay
+run-name: Site Publishing PostgreSQL 17 / ${{ github.ref_name }}
+
+on:
+  push:
+    branches: ["fix/strict-paid-publication-gate"]
+    paths:
+      - "supabase/production-baseline/**"
+      - "docs/PRODUCTION-BASELINE-MANIFEST-2026-12-02.md"
+      - "supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql"
+      - "supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql"
+      - "supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql"
+      - "supabase/migrations/20261203140000_site_publishing_customer_order_recovery.sql"
+      - "supabase/migrations/20261203160000_block_account_deletion_with_open_site_orders.sql"
+      - "supabase/proposals/20261203150000_strict_paid_site_publication_gate.sql"
+      - "supabase/proposals/20261204120000_serialized_public_submission_entitlement.sql"
+      - "supabase/proposals/20261204160000_serialized_expiry_and_unpublish_writer_protocol.sql"
+      - "supabase/proposals/20261204180000_anonymize_site_publishing_orders_on_account_deletion.sql"
+      - "supabase/proposals/20261204190000_schedule_site_publication_expiry.sql"
+      - ".github/workflows/site-publishing-pg17-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-publishing-pg17-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  replay:
+    name: Frozen baseline + complete proposed SQL package
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        timeout-minutes: 5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+        timeout-minutes: 5
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+        timeout-minutes: 5
+
+      - name: Prepare isolated local Supabase directory
+        run: |
+          test_dir="$(mktemp -d "${RUNNER_TEMP}/site-publishing-pg17.XXXXXX")"
+          mkdir -p "$test_dir/supabase/migrations"
+          cp supabase/config.toml "$test_dir/supabase/config.toml"
+          echo "SUPABASE_TEST_DIR=$test_dir" >> "$GITHUB_ENV"
+          echo "No Production URL, API key, secret, or remote project reference is configured in this job."
+
+      - name: Start disposable local Supabase PostgreSQL
+        run: |
+          cd "$SUPABASE_TEST_DIR"
+          npx --yes supabase@3.4.0 start --exclude studio,edge-runtime,logflare,vector,mailpit
+        timeout-minutes: 15
+
+      - name: Verify PostgreSQL major version 17
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: |
+          psql "$DATABASE_URL" -XAtq -v ON_ERROR_STOP=1 -c "show server_version_num" | awk '{ if ($1 < 170000 || $1 >= 180000) exit 1; print "PostgreSQL 17 verified: " $1 }'
+        timeout-minutes: 2
+
+      - name: Replay the frozen 20-module Production baseline into disposable database
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: node scripts/install-production-baseline.mjs --local-test
+        timeout-minutes: 10
+
+      - name: Apply complete proposed Site Publishing SQL package
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: |
+          set -euo pipefail
+          files=(
+            supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql
+            supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql
+            supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql
+            supabase/migrations/20261203140000_site_publishing_customer_order_recovery.sql
+            supabase/migrations/20261203160000_block_account_deletion_with_open_site_orders.sql
+            supabase/proposals/20261203150000_strict_paid_site_publication_gate.sql
+            supabase/proposals/20261204120000_serialized_public_submission_entitlement.sql
+            supabase/proposals/20261204160000_serialized_expiry_and_unpublish_writer_protocol.sql
+            supabase/proposals/20261204180000_anonymize_site_publishing_orders_on_account_deletion.sql
+          )
+          for file in "${files[@]}"; do
+            echo "APPLY disposable only: $file"
+            psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$file"
+          done
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "create extension if not exists pg_cron with schema pg_catalog;"
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261204190000_schedule_site_publication_expiry.sql
+        timeout-minutes: 15
+
+      - name: Verify package catalog, privileges and fail-closed release switches
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: |
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          do $verify$
+          declare
+            v_job_count integer;
+            v_marker text;
+          begin
+            if to_regprocedure('private.site_project_has_paid_publishing_entitlement(uuid,uuid,timestamp with time zone)') is null then
+              raise exception 'paid_entitlement_predicate_missing';
+            end if;
+            if to_regprocedure('public.publish_site_version(uuid,bigint)') is null then
+              raise exception 'paid_gated_publish_rpc_missing';
+            end if;
+            if to_regprocedure('public.record_site_publishing_payment_evidence(text,text,text,integer,text,timestamp with time zone,text,text)') is null then
+              raise exception 'payment_evidence_rpc_missing';
+            end if;
+            v_marker := pg_catalog.obj_description(
+              to_regprocedure('public.expire_site_publication_entitlements(timestamp with time zone,integer)'),
+              'pg_proc'
+            );
+            if v_marker is distinct from 'site-studio-expiry-lock-protocol-v1' then
+              raise exception 'corrected_expiry_worker_marker_missing';
+            end if;
+            select count(*) into v_job_count from cron.job where jobname='site-entitlement-expiry';
+            if v_job_count <> 1 then
+              raise exception 'expiry_schedule_missing_or_duplicated';
+            end if;
+            if exists (
+              select 1 from private.site_asset_release_settings
+               where singleton=true and public_enforcement_enabled
+            ) then
+              raise exception 'public_enforcement_must_remain_disabled';
+            end if;
+            if exists (
+              select 1 from private.site_billing_enforcement_settings
+               where singleton=true and (preview_publishing_enabled or private_asset_delivery_enabled)
+            ) then
+              raise exception 'preview_or_private_asset_release_must_remain_disabled';
+            end if;
+          end
+          $verify$;
+          SQL
+        timeout-minutes: 3
+
+      - name: Run targeted source-contract tests
+        run: |
+          node --test \
+            tests/site-studio/site-publishing-order-account-anonymization-contract.test.js \
+            tests/site-studio/site-publication-expiry-schedule-contract.test.js \
+            tests/site-studio/serialized-public-submission-entitlement-contract.test.js \
+            tests/site-studio/strict-paid-publication-gate-proposal-contract.test.js \
+            tests/site-studio/production-checkout-lane.test.js
+        timeout-minutes: 5
+
+      - name: Stop disposable local Supabase
+        if: always()
+        run: |
+          if [ -n "${SUPABASE_TEST_DIR:-}" ] && [ -d "$SUPABASE_TEST_DIR" ]; then
+            cd "$SUPABASE_TEST_DIR"
+            npx --yes supabase@3.4.0 stop --no-backup || true
+            rm -rf "$SUPABASE_TEST_DIR"
+          fi
+        timeout-minutes: 5
