@@ -489,4 +489,144 @@ Deno.test("customer payment handlers enforce their server-side fail-closed gates
     });
   });
 
+  await t.step("reconciliation recovers a captured payment, records evidence, and fulfills once", async () => {
+    const ownerId = "c0ffee00-0000-4000-8000-000000000061";
+    const orderRecordId = "c0ffee00-0000-4000-8000-000000000062";
+    const projectId = "c0ffee00-0000-4000-8000-000000000063";
+    const receipt = "dimw_recovery_receipt_001";
+    const providerOrderId = "order_recovery_handler_001";
+    const paymentId = "pay_recovery_handler_001";
+    const createdAt = Math.floor(Date.now() / 1000);
+    const calls: string[] = [];
+    const originalFetch = globalThis.fetch;
+
+    await withEnv({
+      RAZORPAY_MODE: "test",
+      SUPABASE_URL: "https://supabase.test",
+      SUPABASE_ANON_KEY: "local-anon-key",
+      SUPABASE_SERVICE_ROLE_KEY: "local-service-role-key",
+      RAZORPAY_KEY_ID: "rzp_test_123456",
+      RAZORPAY_KEY_SECRET: "local-test-razorpay-secret",
+    }, async () => {
+      globalThis.fetch = async (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const parsedUrl = new URL(url);
+        const rpc = parsedUrl.pathname.split("/").at(-1) ?? "";
+        const requestBody = init?.body ??
+          (input instanceof Request ? await input.clone().text() : null);
+        const args = typeof requestBody === "string" ? JSON.parse(requestBody) : {};
+
+        if (parsedUrl.hostname === "supabase.test" && parsedUrl.pathname === "/auth/v1/user") {
+          calls.push("auth.getUser");
+          return new Response(JSON.stringify({ id: ownerId, aud: "authenticated", role: "authenticated" }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        }
+
+        if (parsedUrl.hostname === "supabase.test" && rpc === "get_my_site_publishing_order_reconciliation_context") {
+          calls.push(rpc);
+          equal(args.p_order_id, orderRecordId, "recovery order reference");
+          equal(args.p_project_id, null, "recovery project reference");
+          equal(args.p_client_request_id, null, "recovery client request reference");
+          return new Response(JSON.stringify([{
+            order_id: orderRecordId,
+            project_id: projectId,
+            receipt,
+            amount_minor: 30000,
+            currency: "INR",
+            order_status: "provider_unknown",
+            provider_order_id: null,
+          }]), { status: 200, headers: { "content-type": "application/json" } });
+        }
+
+        if (parsedUrl.hostname === "api.razorpay.com" && parsedUrl.pathname === "/v1/orders") {
+          calls.push("razorpay.listOrders");
+          equal(parsedUrl.searchParams.get("receipt"), receipt, "provider receipt lookup");
+          return new Response(JSON.stringify({ items: [{
+            id: providerOrderId,
+            receipt,
+            amount: 30000,
+            amount_paid: 30000,
+            currency: "INR",
+            status: "paid",
+          }] }), { status: 200, headers: { "content-type": "application/json" } });
+        }
+
+        if (parsedUrl.hostname === "supabase.test" && rpc === "attach_site_publishing_provider_order") {
+          calls.push(rpc);
+          equal(args.p_order_id, orderRecordId, "recovery provider attach order");
+          equal(args.p_provider_order_id, providerOrderId, "recovery provider order");
+          return new Response("true", { status: 200, headers: { "content-type": "application/json" } });
+        }
+
+        if (parsedUrl.hostname === "api.razorpay.com" &&
+            parsedUrl.pathname === `/v1/orders/${providerOrderId}/payments`) {
+          calls.push("razorpay.listPayments");
+          return new Response(JSON.stringify({ items: [{
+            id: paymentId,
+            order_id: providerOrderId,
+            amount: 30000,
+            currency: "INR",
+            status: "captured",
+            captured: true,
+            created_at: createdAt,
+          }] }), { status: 200, headers: { "content-type": "application/json" } });
+        }
+
+        if (parsedUrl.hostname === "supabase.test" && rpc === "record_site_publishing_payment_evidence") {
+          calls.push(rpc);
+          equal(args.p_event_id, `r_${paymentId}`, "recovery evidence event id");
+          equal(args.p_provider_order_id, providerOrderId, "recovery evidence order id");
+          equal(args.p_provider_payment_id, paymentId, "recovery evidence payment id");
+          equal(args.p_amount_minor, 30000, "recovery evidence amount");
+          equal(args.p_currency, "INR", "recovery evidence currency");
+          equal(args.p_verification_source, "reconciliation_api", "recovery evidence source");
+          equal(args.p_event_created_at, new Date(createdAt * 1000).toISOString(), "recovery evidence timestamp");
+          return new Response(JSON.stringify([{
+            recorded: true,
+            duplicate_event: false,
+            order_id: orderRecordId,
+          }]), { status: 200, headers: { "content-type": "application/json" } });
+        }
+
+        if (parsedUrl.hostname === "supabase.test" && rpc === "fulfill_site_publishing_payment_evidence") {
+          calls.push(rpc);
+          equal(args.p_event_id, `r_${paymentId}`, "recovery fulfillment event id");
+          return new Response(JSON.stringify([{ applied: true, order_id: orderRecordId, project_id: projectId }]), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        }
+
+        throw new Error(`unexpected_recovery_fetch:${parsedUrl.hostname}${parsedUrl.pathname}`);
+      };
+
+      try {
+        const request = new Request("https://edge-function.test", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            origin: "https://bringmyweb-backup.vercel.app",
+            authorization: "Bearer local-test-user-token",
+          },
+          body: JSON.stringify({ orderRecordId }),
+        });
+        const response = await reconcile(request);
+        equal(response.status, 200, "recovery success status");
+        const body = await response.json();
+        equal(body.ok, true, "recovery success result");
+        equal(body.payment, "verified", "recovery payment result");
+        equal(body.duplicate, false, "recovery fulfillment result");
+        equal(
+          calls.join(","),
+          "auth.getUser,get_my_site_publishing_order_reconciliation_context,razorpay.listOrders,attach_site_publishing_provider_order,razorpay.listPayments,record_site_publishing_payment_evidence,fulfill_site_publishing_payment_evidence",
+          "recovery provider verification and evidence-before-fulfillment call order",
+        );
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+  });
+
 });
