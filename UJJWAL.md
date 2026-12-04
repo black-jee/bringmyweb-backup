@@ -6,7 +6,7 @@
 
 - Repository: `black-jee/bringmyweb-backup`
 - Active working branch: `feat/payment-entitlements-proration`
-- Latest implementation checkpoint: `90919e601b620f2ae5db3424f3c54e2801f6da09`  
+- Latest implementation checkpoint: `7f6d19d3381f19bff3d29b552b2ed247b40880ee`  
 Handover refresh commit: `da65cf29208261304c6402faa3ccf43e46bd6d67`
 - Separate existing PR #11: [open, draft, unmerged](https://github.com/black-jee/bringmyweb-backup/pull/11). It targets `fix/production-gmail-workspace-access`; do not merge, close, or retarget it.
 - Preview/Test Supabase: Testing001 `vctyqqzedytovfsayqae`.
@@ -46,6 +46,7 @@ Business rules:
 - `71e695df32d0a622dc4d57a2d2fd63a3ee0feb2f` / `518d7faa7aa53751c0048ce2fdfabe83cc31b7ea`: reconciliation now recognizes an already-paid upgrade after a lost browser response and searches Razorpay orders by exact receipt instead of only the newest 100 orders.
 - `0fe6af640dddbb93d84b83880776d981186e6a78`: upgrade quotes now require the exact source plan/amount/order/payment to match a paid row in `private.site_publishing_orders`; a billing row alone cannot generate proration credit.
 - `e60523dd061d67cd633974b5cb7aaa947f83e09b`, `c098daaff3a00e62e1e25b9847d8f8274261ca91`, `6c4a1c6b1e752e0c06182f0de81bda08bce7d449`, `ee752367173b7b31d02c0906f3384febd4ba3a1f`, `80e0bd49a2982efa6265c29e32e9db817a5a4f52`, and `90919e601b620f2ae5db3424f3c54e2801f6da09`: added PGlite and static contract coverage for paid-order recovery and rejection of proration when source payment evidence is missing. Tests remain **not run**.
+- `c95d8699190036895210fe4639f50aaa6f5c9235`, `b523b515bcd8f498143f5c9c64a6ba445560343c`, `2e1a937fed53ca51398cdad150043621b97f0676`, `ffa4ac168a29e449b61d661d6f3fb1e5af7e2a77`, and `7f6d19d3381f19bff3d29b552b2ed247b40880ee`: added upgrade entries to payment history, explicit recovery-state labels, and PGlite/static contract coverage. Tests remain **not run**.
 
 ## Verified boundaries and outstanding work
 
@@ -55,6 +56,7 @@ Business rules:
 - No GitHub Actions workflow was triggered for the latest checkpoint commit. Static source-contract checks were inspected and passed, but no build, Node unit test, PGlite test, or browser E2E result is claimed.
 - The upgrade quote/order/finalizer SQL remains proposal-only and must be validated against the exact disposable PostgreSQL 17 schema before any approval request. The quote now additionally requires a matching paid row in `private.site_publishing_orders` with the same owner, project, plan, amount, provider order ID, and provider payment ID.
 - Upgrade reconciliation context includes `paid` orders so a lost browser response after successful finalization can be recovered as active without another provider call. For provider-order creation timeouts, reconciliation filters Razorpay's Orders API by the unique local receipt rather than scanning only the newest 100 orders.
+- Customer payment history now includes both first-purchase publishing orders and prorated upgrade orders. It displays the actual amount charged for an upgrade, masks provider references, and distinguishes `preparing`, `awaiting_payment`, `checking_payment`, `failed`, and `paid` rather than collapsing every non-final state into generic processing. The RPC remains proposal-only and is gated off by default.
 - Full payment receipt/history is not yet exposed in the customer workspace; the current billing overview shows the latest recorded payment only. Do not imply downloadable receipts exist.
 - Support is currently basic ticket intake/history. Server-derived payment/event snapshots, customer-agent replies, and advanced admin triage remain deferred.
 - Payment history UI is hidden unless `VITE_SITE_BILLING_HISTORY_ENABLED=true`; its RPC exists only in `supabase/validation/site_publishing_payment_history_rpc_proposal.sql`. Do not enable the flag until the exact proposal is approved, installed, and verified in that environment.
