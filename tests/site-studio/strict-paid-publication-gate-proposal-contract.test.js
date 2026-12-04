@@ -366,7 +366,7 @@ test("payment evidence ingestion and fulfillment preserve the same owner-project
   const billingWrite = finalizer.indexOf("insert into public.site_billing_accounts");
   assert.ok(finalizerOwnerLock >= 0 && finalizerProjectLock > finalizerOwnerLock);
   assert.ok(finalizerOrderLock > finalizerProjectLock && billingWrite > finalizerOrderLock);
-  assert.match(record, /provider_event_id) do nothing/);
+  assert.match(record, /provider_event_id\) do nothing/);
   assert.match(record, /publishing_payment_event_id_collision/);
   assert.match(record, /publishing_payment_id_order_collision/);
   assert.match(fulfill, /account_unavailable|complete_site_publishing_order/);
