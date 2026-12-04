@@ -371,3 +371,14 @@ test("payment evidence ingestion and fulfillment preserve the same owner-project
   assert.match(record, /publishing_payment_id_order_collision/);
   assert.match(fulfill, /account_unavailable|complete_site_publishing_order/);
 });
+
+
+test("payment evidence rejects provider timestamps more than five minutes in the future", () => {
+  const record = routine(
+    paymentEvidenceMigration,
+    "create or replace function public.record_site_publishing_payment_evidence(",
+  );
+  assert.match(record, /p_event_created_at is null[\s\S]*p_event_created_at > pg_catalog\.statement_timestamp\(\) \+ interval '5 minutes'/);
+  assert.match(record, /invalid_site_publishing_payment_evidence/);
+  assert.match(proposal, /evidence\.event_created_at <= p_checked_at/);
+});
