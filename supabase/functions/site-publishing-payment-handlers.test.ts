@@ -240,4 +240,137 @@ Deno.test("customer payment handlers enforce their server-side fail-closed gates
       }
     });
   });
+  await t.step("verify handler validates a captured provider payment and records evidence before fulfillment", async () => {
+    const ownerId = "c0ffee00-0000-4000-8000-000000000041";
+    const orderRecordId = "c0ffee00-0000-4000-8000-000000000042";
+    const projectId = "c0ffee00-0000-4000-8000-000000000043";
+    const providerOrderId = "order_verify_handler_001";
+    const paymentId = "pay_verify_handler_001";
+    const keySecret = "local-test-razorpay-secret";
+    const eventTime = Math.floor(Date.now() / 1000);
+    const signingKey = await crypto.subtle.importKey(
+      "raw",
+      new TextEncoder().encode(keySecret),
+      { name: "HMAC", hash: "SHA-256" },
+      false,
+      ["sign"],
+    );
+    const signatureBytes = new Uint8Array(await crypto.subtle.sign(
+      "HMAC",
+      signingKey,
+      new TextEncoder().encode(providerOrderId + "|" + paymentId),
+    ));
+    const signature = Array.from(signatureBytes, (value) => value.toString(16).padStart(2, "0")).join("");
+    const calls: string[] = [];
+    const originalFetch = globalThis.fetch;
+
+    await withEnv({
+      DIMW_BILLING_CHECKOUT_ENABLED: "true",
+      DIMW_BILLING_TERMS_APPROVED: "true",
+      DIMW_BILLING_TAX_APPROVED: "true",
+      DIMW_BILLING_ADULT_REPRESENTATIVE_VERIFIED: "true",
+      DIMW_BILLING_PUBLIC_ENTITLEMENT_RELEASED: "true",
+      RAZORPAY_MODE: "test",
+      SUPABASE_URL: "https://supabase.test",
+      SUPABASE_ANON_KEY: "local-anon-key",
+      SUPABASE_SERVICE_ROLE_KEY: "local-service-role-key",
+      RAZORPAY_KEY_ID: "rzp_test_123456",
+      RAZORPAY_KEY_SECRET: keySecret,
+    }, async () => {
+      globalThis.fetch = async (input, init) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const parsedUrl = new URL(url);
+        const rpc = parsedUrl.pathname.split("/").at(-1) ?? "";
+        const requestBody = init?.body ??
+          (input instanceof Request ? await input.clone().text() : null);
+        const args = typeof requestBody === "string" ? JSON.parse(requestBody) : {};
+
+        if (parsedUrl.hostname === "supabase.test" && parsedUrl.pathname === "/auth/v1/user") {
+          calls.push("auth.getUser");
+          return new Response(JSON.stringify({ id: ownerId, aud: "authenticated", role: "authenticated" }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        }
+
+        if (parsedUrl.hostname === "supabase.test" && rpc === "get_site_publishing_order_checkout_context") {
+          calls.push(rpc);
+          equal(args.p_order_id, orderRecordId, "checkout context order id");
+          return new Response(JSON.stringify([{
+            provider_order_id: providerOrderId,
+            amount_minor: 30000,
+            currency: "INR",
+            order_status: "created",
+          }]), { status: 200, headers: { "content-type": "application/json" } });
+        }
+
+        if (parsedUrl.hostname === "api.razorpay.com" && parsedUrl.pathname === `/v1/payments/${paymentId}`) {
+          calls.push("razorpay.getPayment");
+          return new Response(JSON.stringify({
+            id: paymentId,
+            order_id: providerOrderId,
+            amount: 30000,
+            currency: "INR",
+            status: "captured",
+            captured: true,
+            created_at: eventTime,
+          }), { status: 200, headers: { "content-type": "application/json" } });
+        }
+
+        if (parsedUrl.hostname === "supabase.test" && rpc === "record_site_publishing_payment_evidence") {
+          calls.push(rpc);
+          equal(args.p_event_id, `c_${paymentId}`, "checkout evidence event id");
+          equal(args.p_provider_order_id, providerOrderId, "checkout evidence order id");
+          equal(args.p_provider_payment_id, paymentId, "checkout evidence payment id");
+          equal(args.p_amount_minor, 30000, "checkout evidence amount");
+          equal(args.p_currency, "INR", "checkout evidence currency");
+          equal(args.p_verification_source, "checkout_api", "checkout evidence source");
+          return new Response(JSON.stringify([{
+            recorded: true,
+            duplicate_event: false,
+            order_id: orderRecordId,
+          }]), { status: 200, headers: { "content-type": "application/json" } });
+        }
+
+        if (parsedUrl.hostname === "supabase.test" && rpc === "fulfill_site_publishing_payment_evidence") {
+          calls.push(rpc);
+          equal(args.p_event_id, `c_${paymentId}`, "checkout fulfillment event id");
+          return new Response(JSON.stringify([{ applied: true }]), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        }
+
+        throw new Error(`unexpected_test_fetch:${parsedUrl.hostname}${parsedUrl.pathname}`);
+      };
+
+      try {
+        const request = new Request("https://edge-function.test", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: "Bearer local-test-user-token",
+          },
+          body: JSON.stringify({
+            orderRecordId,
+            paymentId,
+            signature,
+          }),
+        });
+        const response = await verifyPayment(request);
+        equal(response.status, 200, "verify success status");
+        const body = await response.json();
+        equal(body.ok, true, "verify success result");
+        equal(body.alreadyFinalized, false, "verify finalization result");
+        equal(
+          calls.join(","),
+          "auth.getUser,get_site_publishing_order_checkout_context,razorpay.getPayment,record_site_publishing_payment_evidence,fulfill_site_publishing_payment_evidence",
+          "provider verification and evidence-before-fulfillment call order",
+        );
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+  });
+
 });
