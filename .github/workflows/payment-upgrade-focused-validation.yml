@@ -1,0 +1,70 @@
+name: Payment upgrade focused validation
+run-name: Payment upgrade validation / ${{ github.ref_name }}
+
+on:
+  push:
+    branches: ["feat/payment-entitlements-proration"]
+    paths:
+      - ".github/workflows/payment-upgrade-focused-validation.yml"
+      - "supabase/validation/site_test_payment_upgrade_*.sql"
+      - "supabase/validation/site_publishing_payment_history_rpc_proposal.sql"
+      - "supabase/functions/create-site-test-payment-upgrade-order/**"
+      - "supabase/functions/verify-site-test-payment-upgrade/**"
+      - "supabase/functions/reconcile-site-test-payment-upgrade-order/**"
+      - "supabase/functions/razorpay-test-payment-upgrade-webhook/**"
+      - "tests/site-studio/site-test-payment-upgrade-*.test.*"
+      - "tests/site-studio/one-time-orders-pglite.test.ts"
+      - "src/site-studio/SiteStudioWorkspace.jsx"
+      - "package.json"
+      - "deno.lock"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: payment-upgrade-focused-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  focused:
+    name: Disposable payment upgrade SQL, Edge and UI contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        timeout-minutes: 5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+        timeout-minutes: 5
+
+      - name: Set up Deno
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.9.6
+        timeout-minutes: 5
+
+      - name: Run payment upgrade source contract tests
+        run: node --test tests/site-studio/site-test-payment-upgrade-contract.test.js
+        timeout-minutes: 3
+
+      - name: Execute upgrade quote, order finalization and customer history SQL in disposable PGlite
+        run: >-
+          deno test --node-modules-dir=auto --allow-read --allow-env --allow-net
+          tests/site-studio/site-test-payment-upgrade-quote-pglite.test.ts
+          tests/site-studio/site-test-payment-upgrade-order-pglite.test.ts
+          tests/site-studio/one-time-orders-pglite.test.ts
+        timeout-minutes: 12
+
+      - name: Type-check upgrade payment Edge Functions
+        run: >-
+          deno check --node-modules-dir=auto
+          supabase/functions/create-site-test-payment-upgrade-order/index.ts
+          supabase/functions/verify-site-test-payment-upgrade/index.ts
+          supabase/functions/reconcile-site-test-payment-upgrade-order/index.ts
+          supabase/functions/razorpay-test-payment-upgrade-webhook/index.ts
+        timeout-minutes: 8
