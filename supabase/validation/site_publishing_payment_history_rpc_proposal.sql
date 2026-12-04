@@ -1,6 +1,7 @@
 -- PROPOSAL ONLY — owner-scoped customer payment history for first launch.
 -- Do not apply to Testing001 or Production without explicit approval.
--- This function reads the existing private one-time order ledger only.
+-- This function reads the one-time publishing ledger and the separate upgrade ledger.
+-- Install it together with the proposal that creates private.site_test_payment_upgrade_orders.
 -- It does not mutate orders, billing accounts, entitlements, or provider state.
 
 create or replace function public.get_my_site_publishing_payment_history(
@@ -9,6 +10,7 @@ create or replace function public.get_my_site_publishing_payment_history(
 )
 returns table (
   project_id uuid,
+  order_kind text,
   plan_id text,
   amount_minor integer,
   currency text,
@@ -45,36 +47,76 @@ begin
   end if;
 
   return query
-  select
-    o.project_id,
-    o.plan_id,
-    o.amount_minor,
-    o.currency,
-    o.duration_days,
-    o.status,
-    case
-      when o.status = 'paid' then 'paid'
-      when o.status = 'failed' then 'failed'
-      else 'processing'
-    end,
-    left(o.receipt, 8) || '…' || right(o.receipt, 4),
-    case when o.provider_order_id is null then null
-      else left(o.provider_order_id, 7) || '…' || right(o.provider_order_id, 4)
-    end,
-    case when o.provider_payment_id is null then null
-      else left(o.provider_payment_id, 6) || '…' || right(o.provider_payment_id, 4)
-    end,
-    o.created_at,
-    o.provider_order_created_at,
-    o.paid_at
-  from private.site_publishing_orders o
-  join public.site_projects p
-    on p.id = o.project_id
-   and p.owner_user_id = v_owner
-  where o.owner_user_id = v_owner
-    and (p_project_id is null or o.project_id = p_project_id)
-  order by o.created_at desc, o.id desc
-  limit v_limit;
+  select history.project_id,history.order_kind,history.plan_id,history.amount_minor,
+         history.currency,history.duration_days,history.order_status,
+         history.customer_payment_status,history.receipt_reference,
+         history.provider_order_reference_masked,history.provider_payment_reference_masked,
+         history.order_created_at,history.provider_order_created_at,history.paid_at
+    from (
+      select
+        o.project_id,
+        'publishing'::text as order_kind,
+        o.plan_id,
+        o.amount_minor,
+        o.currency,
+        o.duration_days,
+        o.status as order_status,
+        case
+          when o.status = 'paid' then 'paid'
+          when o.status = 'failed' then 'failed'
+          else 'processing'
+        end as customer_payment_status,
+        left(o.receipt, 8) || '…' || right(o.receipt, 4) as receipt_reference,
+        case when o.provider_order_id is null then null
+          else left(o.provider_order_id, 7) || '…' || right(o.provider_order_id, 4)
+        end as provider_order_reference_masked,
+        case when o.provider_payment_id is null then null
+          else left(o.provider_payment_id, 6) || '…' || right(o.provider_payment_id, 4)
+        end as provider_payment_reference_masked,
+        o.created_at as order_created_at,
+        o.provider_order_created_at,
+        o.paid_at
+      from private.site_publishing_orders o
+      join public.site_projects p
+        on p.id = o.project_id
+       and p.owner_user_id = v_owner
+      where o.owner_user_id = v_owner
+        and (p_project_id is null or o.project_id = p_project_id)
+
+      union all
+
+      select
+        o.project_id,
+        'upgrade'::text as order_kind,
+        o.target_plan_id as plan_id,
+        o.amount_due_minor::integer as amount_minor,
+        'INR'::text as currency,
+        o.target_duration_days as duration_days,
+        o.status as order_status,
+        case
+          when o.status = 'paid' then 'paid'
+          when o.status = 'failed' then 'failed'
+          else 'processing'
+        end as customer_payment_status,
+        left(o.receipt, 8) || '…' || right(o.receipt, 4) as receipt_reference,
+        case when o.provider_order_id is null then null
+          else left(o.provider_order_id, 7) || '…' || right(o.provider_order_id, 4)
+        end as provider_order_reference_masked,
+        case when o.provider_payment_id is null then null
+          else left(o.provider_payment_id, 6) || '…' || right(o.provider_payment_id, 4)
+        end as provider_payment_reference_masked,
+        o.created_at as order_created_at,
+        null::timestamptz as provider_order_created_at,
+        o.paid_at
+      from private.site_test_payment_upgrade_orders o
+      join public.site_projects p
+        on p.id = o.project_id
+       and p.owner_user_id = v_owner
+      where o.owner_user_id = v_owner
+        and (p_project_id is null or o.project_id = p_project_id)
+    ) history
+   order by history.order_created_at desc,history.receipt_reference desc
+   limit v_limit;
 end;
 $function$;
 
@@ -84,4 +126,4 @@ grant execute on function public.get_my_site_publishing_payment_history(uuid, in
   to authenticated;
 
 comment on function public.get_my_site_publishing_payment_history(uuid, integer) is
-  'Proposal-only authenticated owner-scoped read of one-time publishing orders. Returns masked provider references and no secrets or raw payment payloads; does not create an invoice or change payment state.';
+  'Proposal-only authenticated owner-scoped read of one-time publishing orders. Includes publishing and upgrade orders, reports the actual amount charged for an upgrade, returns masked provider references, and exposes no secrets or raw payment payloads; does not create an invoice or change payment state.';
