@@ -53,9 +53,9 @@ test("upgrade SQL is complete, deduplicated and service-role restricted", async 
   assert.match(sql, /get_site_test_payment_upgrade_reconciliation_context/);
   assert.match(sql, /get_site_test_payment_upgrade_webhook_context/);
   assert.match(sql, /record_site_test_payment_upgrade_evidence/);
-  assert.doesNotMatch(sql, /unique\\s*\\(\\s*upgrade_order_id\\s*,\\s*provider_payment_id\\s*\\)/i);
-  assert.match(sql, /e\\.provider_payment_id=p_provider_payment_id[\\s\\S]*?e\\.upgrade_order_id<>v_order\\.id/);
-  assert.match(sql, /if v_order\\.status='paid'[\\s\\S]*?provider_payment_id is distinct from v_event\\.provider_payment_id/);
+  assert.doesNotMatch(sql, /unique\s*\(\s*upgrade_order_id\s*,\s*provider_payment_id\s*\)/i);
+  assert.match(sql, /e\.provider_payment_id\s*=\s*p_provider_payment_id[\s\S]*?e\.upgrade_order_id\s*<>\s*v_order\.id/);
+  assert.match(sql, /if v_order\.status='paid'[\s\S]*?provider_payment_id is distinct from v_event\.provider_payment_id/);
   assert.match(sql, /fulfill_site_test_payment_upgrade_evidence/);
   assert.match(sql, /processing_status='processed'[\s\S]*?processed_at=coalesce/);
   assert.doesNotMatch(sql, /status in \('reserved','provider_unknown','created','paid','failed','abandoned'\)/);
@@ -99,7 +99,8 @@ test("first-launch workspace exposes per-website billing and contextual support 
   assert.match(workspace, /initialProjectId=\{supportProjectId\}/);
   assert.match(workspace, /billing_plan_id/);
   assert.match(workspace, /Time remaining:/);
-  assert.match(workspace, /Latest recorded payment:/);
+  assert.match(workspace, /Latest recorded plan amount:/);
+  assert.match(workspace, /Latest payment recorded:/);
   assert.match(workspace, /No automatic renewal/);
   assert.match(workspace, /Manage this website/);
 });
