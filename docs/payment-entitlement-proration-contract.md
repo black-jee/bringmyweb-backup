@@ -27,11 +27,12 @@ Status: implementation specification for Preview work only. This document does n
 
 - Closing/dismissing the checkout UI is not proof that the provider order is unpaid.
 - Before an order is marked abandoned/released, the server must query or reconcile the provider order/payment state and process any verified success.
-- Only a definitively unpaid/cancelled/expired provider order may be transitioned to a terminal abandoned state.
-- A terminal abandoned order must no longer block selection of another plan. Preserve its audit history; do not delete it.
-- A new plan selection creates a new order with a fresh idempotency key. Repeated clicks for the same active checkout request must not create duplicate provider orders.
+- Razorpay's documented Orders API states are `created`, `attempted`, and `paid`: `created` remains until a payment is attempted; `attempted` remains until a payment is captured; `paid` prevents further payment requests. The documented order lifecycle does not provide a customer-cancelled or expired order state.
+- Therefore, once a Razorpay order exists in `created` or `attempted`, checkout dismissal or zero amount paid is not enough to mark it abandoned or release the plan lock. Preserve the same provider order and let the customer resume/check that order. Do not offer a different payable plan while the old order may still accept payment.
+- A new plan selection may create a new order only before a provider order exists, or after a definitive provider rejection proves no provider order was created. If the provider later adds a documented terminal cancellation/expiry operation, review and test it before using it to release the lock.
+- Repeated clicks for the same active checkout request must not create duplicate provider orders.
 - If provider status is unknown or unavailable, retain a recoverable pending/unknown state and offer retry/status refresh; do not release the order or create a conflicting payable order until reconciliation resolves the ambiguity.
-- A late success for an order already treated as abandoned must be reconciled safely and must not double-grant entitlements.
+- Preserve every local order for audit; never delete an order to make another plan selectable.
 
 ## Required verification
 
