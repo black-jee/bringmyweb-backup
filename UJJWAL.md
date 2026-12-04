@@ -2035,7 +2035,7 @@ Role grants show `USAGE` on schema `private` for anon and authenticated, but no 
 
 Commit `d643666300ef7d6e51ca33e99557b7ca94012088` adds a mocked reconciliation success-path test. It exercises owner-authenticated order lookup, Razorpay receipt-order lookup, captured-payment lookup, provider-order attachment, evidence recording, and fulfillment in order. The existing test file also contains mocked success-path tests for checkout creation, checkout payment verification, and signed webhook evidence/fulfillment.
 
-Validation workflow run `47323152134` was started for the new commit and was still in progress at this checkpoint. Do not claim the new recovery test passed until the workflow completes successfully. Even after it passes, these are mocked handler tests, not browser E2E or a real Razorpay integration.
+Validation workflow run [47323406851](https://github.com/black-jee/bringmyweb-backup/actions/runs/47323406851) completed successfully on 2026-12-04. It replayed the frozen 20-module Production baseline and all nine publishing modules on disposable PostgreSQL 17.12; passed all 20 two-session concurrency races (5 renewal/expiry, 1 checkout/finalization, 6 public-submission/expiry, 4 provider-claim/attachment/account-deletion, 4 paid-publication/expiry); installed and verified the scheduler in the disposable database; type-checked all four customer payment Edge Functions; passed 34 Deno tests (0 failed, 11 steps), including the new successful reconciliation recovery test; passed 48 Node source-contract tests (0 failed); and cleaned up the disposable Supabase stack. These are mocked handler tests and disposable database tests, not browser E2E or a real Razorpay integration.
 
 ## Remaining release gates — unchanged
 
