@@ -2152,7 +2152,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             const siteName = sites.find((site) => site.id === item.project_id)?.name || "Website";
             const plan = PUBLISHING_PLANS.find((entry) => entry.id === item.plan_id);
             const statusLabel = item.customer_payment_status === "paid" ? "Paid / verified"
-              : item.customer_payment_status === "failed" ? "Failed" : "Processing";
+              : item.customer_payment_status === "failed" ? "Failed"
+              : item.customer_payment_status === "checking_payment" ? "Checking payment with provider"
+              : item.customer_payment_status === "awaiting_payment" ? "Awaiting payment"
+              : item.customer_payment_status === "preparing" ? "Preparing checkout"
+              : "Processing";
             return <article className="studio-billing-card" key={item.project_id + ":" + item.receipt_reference}>
               <div className="studio-billing-card__main">
                 <span className="studio-billing-card__site">{siteName}</span>
