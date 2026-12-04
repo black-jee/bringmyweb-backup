@@ -10,6 +10,7 @@ create or replace function public.get_my_site_publishing_payment_history(
 )
 returns table (
   project_id uuid,
+  order_id uuid,
   order_kind text,
   plan_id text,
   amount_minor integer,
@@ -55,6 +56,7 @@ begin
     from (
       select
         o.project_id,
+        o.id as order_id,
         'publishing'::text as order_kind,
         o.plan_id,
         o.amount_minor,
@@ -90,6 +92,7 @@ begin
 
       select
         o.project_id,
+        o.id as order_id,
         'upgrade'::text as order_kind,
         o.target_plan_id as plan_id,
         o.amount_due_minor::integer as amount_minor,
