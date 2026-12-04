@@ -2157,7 +2157,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
               : item.customer_payment_status === "awaiting_payment" ? "Awaiting payment"
               : item.customer_payment_status === "preparing" ? "Preparing checkout"
               : "Processing";
-            return <article className="studio-billing-card" key={item.project_id + ":" + item.receipt_reference}>
+            return <article className="studio-billing-card" key={item.project_id + ":" + item.order_kind + ":" + item.receipt_reference + ":" + item.order_created_at}>
               <div className="studio-billing-card__main">
                 <span className="studio-billing-card__site">{siteName}</span>
                 <strong>{item.order_kind === "upgrade" ? "Upgrade to " : ""}{plan?.label || item.plan_id || "Publishing plan"} · ₹{(Number(item.amount_minor || 0) / 100).toLocaleString("en-IN")}</strong>
