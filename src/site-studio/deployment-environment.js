@@ -6,7 +6,7 @@ function isCanonicalSupabaseProjectUrl(value) {
   try {
     const parsed = new URL(value);
     return parsed.protocol === "https:"
-      && /^[a-z0-9]+\\.supabase\\.co$/.test(parsed.hostname)
+      && /^[a-z0-9]+\.supabase\.co$/.test(parsed.hostname)
       && parsed.port === ""
       && parsed.username === ""
       && parsed.password === ""
@@ -40,27 +40,27 @@ export function getSiteStudioDeploymentAccess({
   const isTesting001 = matchesSupabaseProjectUrl(supabaseUrl, testing001Url);
 
   if (deploymentEnvironment === "development" && isTesting001) {
-    return { allowed: true, status: "development", publishingAllowed: true };
+    return { allowed: true, status: "development" };
   }
   if (deploymentEnvironment === "preview" && isTesting001) {
-    return { allowed: true, status: "preview", publishingAllowed: true };
+    return { allowed: true, status: "preview" };
   }
   if (deploymentEnvironment === "production") {
     if (!isCanonicalSupabaseProjectUrl(productionSupabaseUrl)
       || new URL(productionSupabaseUrl).hostname === `${TESTING001_PROJECT_REF}.supabase.co`
       || !matchesSupabaseProjectUrl(supabaseUrl, productionSupabaseUrl)) {
-      return { allowed: false, status: "production-target-mismatch", publishingAllowed: false };
+      return { allowed: false, status: "production-target-mismatch" };
     }
     if (!productionSchemaReady) {
       if (productionWorkspaceAccessEnabled) {
         return { allowed: true, status: "production-workspace-limited", publishingAllowed: false };
       }
-      return { allowed: false, status: "production-schema-pending", publishingAllowed: false };
+      return { allowed: false, status: "production-schema-pending" };
     }
-    return { allowed: true, status: "production", publishingAllowed: true };
+    return { allowed: true, status: "production" };
   }
   if (deploymentEnvironment === "preview") {
-    return { allowed: false, status: "preview-target-mismatch", publishingAllowed: false };
+    return { allowed: false, status: "preview-target-mismatch" };
   }
-  return { allowed: false, status: "unsupported-environment", publishingAllowed: false };
+  return { allowed: false, status: "unsupported-environment" };
 }
