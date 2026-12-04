@@ -8,8 +8,8 @@
 
 begin;
 
--- PROPOSAL ONLY: Test Mode upgrade ledger, provider reconciliation, evidence and finalization.
--- This file is not a migration and must not be applied to Testing001 or Production.
+-- APPROVAL-GATED COMPONENT: Test Mode upgrade ledger, provider reconciliation, evidence and finalization.
+-- Do not apply this component separately. Install only through the reviewed atomic install package after target-environment approval.
 -- SQL functions do not contact Razorpay or charge a customer. The entitlement changes
 -- only after a service-role caller records verified capture evidence and invokes the
 -- transactional finalizer. No website content or publication version is changed.
@@ -77,7 +77,7 @@ create unique index if not exists site_test_payment_one_open_upgrade_uidx
 alter table private.site_test_payment_upgrade_orders enable row level security;
 revoke all on table private.site_test_payment_upgrade_orders from public,anon,authenticated,service_role;
 comment on table private.site_test_payment_upgrade_orders is
-  'Proposal-only Test Mode upgrade reservation ledger. Immutable pricing/source/template snapshot; no entitlement is granted until separately verified finalization.';
+  'Approval-gated Test Mode upgrade reservation ledger. Immutable pricing/source/template snapshot; no entitlement is granted until separately verified finalization.';
 
 create or replace function public.reserve_site_test_payment_upgrade_order(
   p_project_id uuid,
@@ -196,7 +196,7 @@ grant execute on function public.reserve_site_test_payment_upgrade_order(uuid,te
   to authenticated;
 
 comment on function public.reserve_site_test_payment_upgrade_order(uuid,text,uuid) is
-  'Proposal-only reservation. Requotes server-side under project lock and snapshots source payment, target price, credit and published template. Does not call Razorpay or grant an entitlement.';
+  'Approval-gated reservation. Requotes server-side under project lock and snapshots source payment, target price, credit and published template. Does not call Razorpay or grant an entitlement.';
 
 
 -- Trusted Edge Function records the provider order only after validating the
@@ -820,11 +820,11 @@ grant execute on function public.fulfill_site_test_payment_upgrade_evidence(text
   to service_role;
 
 comment on function public.fulfill_site_test_payment_upgrade_evidence(text) is
-  'Proposal-only Test Mode upgrade finalizer. Requires committed Razorpay capture evidence, exact unchanged source entitlement and same published template; grants full target duration from finalization time without republishing or changing website data. Idempotent on the same captured payment.';
+  'Approval-gated Test Mode upgrade finalizer. Requires committed Razorpay capture evidence, exact unchanged source entitlement and same published template; grants full target duration from finalization time without republishing or changing website data. Idempotent on the same captured payment.';
 
--- PROPOSAL ONLY: server-side Test Mode upgrade quote primitives.
--- Do not apply to Testing001 or Production. This is intentionally separate
--- from the production publishing lane and does not create provider orders.
+-- APPROVAL-GATED COMPONENT: server-side Test Mode upgrade quote primitives.
+-- Do not apply this component separately. Install only through the reviewed atomic install package after target-environment approval.
+-- This is intentionally separate from the production publishing lane and does not create provider orders.
 --
 -- Install together with site_test_payment_upgrade_order_proposal.sql. The
 -- quote reads the source paid-order evidence from both first-purchase and
@@ -1066,8 +1066,8 @@ grant execute on function public.get_site_test_payment_upgrade_quote(uuid,text)
 comment on function public.get_site_test_payment_upgrade_quote(uuid,text) is
   'Read-only Test Mode upgrade quote. Never creates an order or changes billing. Order creation must re-quote and persist immutable source/template snapshots under the project lock.';
 
--- PROPOSAL ONLY — owner-scoped customer payment history for first launch.
--- Do not apply to Testing001 or Production without explicit approval.
+-- APPROVAL-GATED COMPONENT — owner-scoped customer payment history for first launch.
+-- Do not apply this component separately. Install only through the reviewed atomic install package after target-environment approval.
 -- This function reads the one-time publishing ledger and the separate upgrade ledger.
 -- Install it together with the proposal that creates private.site_test_payment_upgrade_orders.
 -- It does not mutate orders, billing accounts, entitlements, or provider state.
@@ -1203,7 +1203,7 @@ grant execute on function public.get_my_site_publishing_payment_history(uuid, in
   to authenticated;
 
 comment on function public.get_my_site_publishing_payment_history(uuid, integer) is
-  'Proposal-only authenticated owner-scoped read of one-time publishing orders. Includes publishing and upgrade orders, reports the actual amount charged for an upgrade, returns masked provider references, and exposes no secrets or raw payment payloads; does not create an invoice or change payment state.';
+  'Authenticated owner-scoped read of one-time publishing orders. Includes publishing and upgrade orders, reports the actual amount charged for an upgrade, returns masked provider references, and exposes no secrets or raw payment payloads; does not create an invoice or change payment state.';
 
 commit;
 
