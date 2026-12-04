@@ -84,7 +84,7 @@ Deno.serve(async (req: Request) => {
       if (!Array.isArray(collection.items)) throw new Error("provider_order_collection_invalid");
       const matches = collection.items.filter((item: unknown) => record(item) && item.receipt === context.receipt);
       if (matches.length !== 1) {
-        return reply(matches.length === 0 ? 202 : 409, {
+        return reply(origin, matches.length === 0 ? 202 : 409, {
           ok: true, status: matches.length === 0 ? "provider_order_not_found_yet" : "manual_review_required",
         });
       }
@@ -112,10 +112,10 @@ Deno.serve(async (req: Request) => {
         p_currency: "INR",
       },
     );
-    if (attachError || attached !== true) return reply(503, { error: "provider_order_attach_pending" });
+    if (attachError || attached !== true) return reply(origin, 503, { error: "provider_order_attach_pending" });
 
     if (providerOrder.status !== "paid" || providerOrder.amount_paid !== providerOrder.amount) {
-      return reply(202, {
+      return reply(origin, 202, {
         ok: true,
         reconciled: true,
         payment: providerOrder.status === "created" && providerOrder.amount_paid === 0
@@ -131,7 +131,7 @@ Deno.serve(async (req: Request) => {
       record(p) && p.order_id === providerOrder.id && p.status === "captured" && p.captured === true
     );
     if (captured.length !== 1) {
-      return reply(202, { ok: true, reconciled: true, payment: "captured_payment_evidence_pending" });
+      return reply(origin, 202, { ok: true, reconciled: true, payment: "captured_payment_evidence_pending" });
     }
     const payment = captured[0];
     if (typeof payment.id !== "string" || !/^pay_[A-Za-z0-9_-]{1,120}$/.test(payment.id) ||
@@ -157,18 +157,18 @@ Deno.serve(async (req: Request) => {
       },
     );
     const evidence = Array.isArray(evidenceRows) ? evidenceRows[0] : evidenceRows;
-    if (evidenceError || !evidence?.recorded) return reply(503, { error: "payment_evidence_pending" });
+    if (evidenceError || !evidence?.recorded) return reply(origin, 503, { error: "payment_evidence_pending" });
 
     const { data: fulfilledRows, error: fulfillError } = await admin.rpc(
       "fulfill_site_test_payment_upgrade_evidence", { p_event_id: eventId },
     );
     const fulfilled = Array.isArray(fulfilledRows) ? fulfilledRows[0] : fulfilledRows;
     if (fulfillError || !fulfilled || typeof fulfilled.applied !== "boolean") {
-      return reply(202, { ok: true, evidenceRecorded: true, payment: "captured_upgrade_fulfillment_pending", retryable: true });
+      return reply(origin, 202, { ok: true, evidenceRecorded: true, payment: "captured_upgrade_fulfillment_pending", retryable: true });
     }
-    return reply(200, { ok: true, reconciled: true, payment: "captured", entitlement: "active", alreadyApplied: !fulfilled.applied });
+    return reply(origin, 200, { ok: true, reconciled: true, payment: "captured", entitlement: "active", alreadyApplied: !fulfilled.applied });
   } catch {
     // Provider API errors/timeouts are unknown, never proof of non-payment.
-    return reply(503, { error: "provider_reconciliation_temporarily_unavailable" });
+    return reply(origin, 503, { error: "provider_reconciliation_temporarily_unavailable" });
   }
 });
