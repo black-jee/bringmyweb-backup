@@ -15,6 +15,8 @@ on:
       - "supabase/functions/razorpay-test-payment-upgrade-webhook/**"
       - "tests/site-studio/site-test-payment-upgrade-*.test.*"
       - "tests/site-studio/payment-upgrade-install-package.test.js"
+      - "tests/site-studio/razorpay-provider-core.test.js"
+      - "tests/site-studio/razorpay-test-payment-upgrade-webhook.test.js"
       - "tests/site-studio/one-time-orders-pglite.test.ts"
       - "src/site-studio/SiteStudioWorkspace.jsx"
       - "package.json"
@@ -51,7 +53,7 @@ jobs:
         timeout-minutes: 5
 
       - name: Run payment upgrade source contract tests
-        run: node --test tests/site-studio/site-test-payment-upgrade-contract.test.js tests/site-studio/payment-upgrade-install-package.test.js
+        run: node --test tests/site-studio/site-test-payment-upgrade-contract.test.js tests/site-studio/payment-upgrade-install-package.test.js tests/site-studio/razorpay-provider-core.test.js tests/site-studio/razorpay-test-payment-upgrade-webhook.test.js
         timeout-minutes: 3
 
       - name: Execute upgrade quote, order finalization and customer history SQL in disposable PGlite
