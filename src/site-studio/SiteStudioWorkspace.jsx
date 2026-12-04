@@ -1643,12 +1643,42 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (!order || order.mode !== "test" || order.upgrade !== true ||
           typeof order.keyId !== "string" || !order.keyId.startsWith("rzp_test_") ||
           !order.orderId || !order.orderRecordId ||
-          !Number.isSafeInteger(order.amount) || order.amount !== dueMinor ||
+          !Number.isSafeInteger(order.amount) || order.amount <= 0 ||
+          order.amount > Number(quote.target_amount_minor) ||
           order.currency !== "INR") {
         throw new Error("The server returned an invalid upgrade checkout order. Checkout was stopped for safety.");
       }
 
-      rememberUpgradeOrder({ orderRecordId: order.orderRecordId, planId: plan.id, clientRequestId, quote });
+      if (order.amount !== dueMinor) {
+        const creditInThisOrder = Number(quote.target_amount_minor) - order.amount;
+        if (!Number.isSafeInteger(creditInThisOrder) || creditInThisOrder < 0) {
+          throw new Error("The server-created upgrade amount could not be reconciled with the selected plan. Checkout was stopped for safety.");
+        }
+        const money = (minor) => new Intl.NumberFormat("en-IN", {
+          style: "currency", currency: "INR", minimumFractionDigits: 2,
+        }).format(minor / 100);
+        const approveLockedAmount = window.confirm(
+          "The unused-time credit changed while the secure order was being prepared.\n\n" +
+          "Credit locked into this order: " + money(creditInThisOrder) + "\n" +
+          "New plan price: " + money(Number(quote.target_amount_minor)) + "\n" +
+          "Exact amount in the existing Razorpay order: " + money(order.amount) + "\n\n" +
+          "The full " + quote.target_duration_days + "-day period starts only after successful payment verification. Continue with this exact amount?"
+        );
+        if (!approveLockedAmount) {
+          rememberUpgradeOrder({
+            orderRecordId: order.orderRecordId,
+            planId: plan.id,
+            clientRequestId,
+            quote,
+            amountMinor: order.amount,
+          });
+          setNotice("The existing upgrade order is saved but checkout was not opened. No payment was taken. Review and resume this same order when ready; do not create another order.");
+          return;
+        }
+        quote = { ...quote, unused_credit_minor: creditInThisOrder, amount_due_minor: order.amount };
+      }
+
+      rememberUpgradeOrder({ orderRecordId: order.orderRecordId, planId: plan.id, clientRequestId, quote, amountMinor: order.amount });
       const Razorpay = await loadRazorpayCheckout();
       const completeUpgrade = async (payment) => {
         const { data: verified, error: verifyError } = await supabase.functions.invoke(
