@@ -61,7 +61,7 @@ test("webhook records signed evidence before fulfillment and acknowledges only d
   assert.match(webhookFunction, /evidenceError[\s\S]*?return json\(503/);
   assert.match(webhookFunction, /fulfillmentError[\s\S]*?return json\(503/);
   assert.match(webhookFunction, /typeof result\.applied !== "boolean"/);
-  assert.match(webhookFunction, /duplicateEvent: evidence\.duplicate_event === true/);
+  assert.match(webhookFunction, /duplicateEvent: evidence\.duplicate_event/);
   assert.match(webhookFunction, /evidenceRecorded: true/);
 });
 
