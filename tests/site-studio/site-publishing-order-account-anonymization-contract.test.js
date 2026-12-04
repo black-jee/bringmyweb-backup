@@ -26,3 +26,21 @@ test("association anonymization is one-way and leaves order/evidence primary key
   assert.doesNotMatch(proposal, /drop constraint[^;]*site_publishing_orders_pkey/i);
   assert.doesNotMatch(proposal, /drop constraint[^;]*site_publishing_payment_evidence/i);
 });
+
+const evidenceMigration = await readFile(
+  new URL("../../supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url),
+  "utf8",
+);
+
+test("late verified evidence for anonymized orders uses stable locks without restoring identity", () => {
+  const start = evidenceMigration.indexOf("create or replace function public.record_site_publishing_payment_evidence(");
+  const end = evidenceMigration.indexOf("$function$;", start);
+  const body = evidenceMigration.slice(start, end);
+  assert.match(body, /select o\.id, o\.project_id, o\.owner_user_id[\\s\\S]*into v_lock_order_id, v_lock_project_id, v_lock_owner_id/i);
+  assert.match(body, /if v_lock_owner_id is not null then[\\s\\S]*hashtextextended\\(v_lock_owner_id::text, 0\\)/i);
+  assert.match(body, /if v_lock_project_id is not null then[\\s\\S]*site-test-payment:/i);
+  assert.match(body, /site-publishing-order-id:[\\s\\S]*v_lock_order_id::text/i);
+  assert.match(body, /razorpay-payment:[\\s\\S]*p_provider_payment_id/i);
+  assert.match(body, /v_order\.owner_user_id is distinct from v_lock_owner_id/i);
+  assert.match(body, /v_order\.project_id is distinct from v_lock_project_id/i);
+});
