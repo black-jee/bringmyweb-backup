@@ -247,6 +247,7 @@ declare
   v_event private.site_publishing_payment_evidence%rowtype;
   v_lock_project_id uuid;
   v_lock_owner_id uuid;
+  v_lock_order_id uuid;
   v_delivery_count integer;
   v_inserted integer := 0;
   v_duplicate boolean := false;
@@ -268,20 +269,31 @@ begin
     raise exception 'invalid_site_publishing_payment_evidence' using errcode = '22023';
   end if;
 
-  select o.project_id, o.owner_user_id
-    into v_lock_project_id, v_lock_owner_id
+  select o.id, o.project_id, o.owner_user_id
+    into v_lock_order_id, v_lock_project_id, v_lock_owner_id
     from private.site_publishing_orders o
    where o.provider_order_id = p_provider_order_id;
   if not found then
     raise exception 'publishing_payment_order_mismatch' using errcode = '23514';
   end if;
 
-  -- This path deliberately does not check Auth presence, account suspension or
-  -- deletion jobs: verified capture evidence must survive account deletion.
-  perform pg_advisory_xact_lock(hashtextextended(v_lock_owner_id::text, 0));
-  perform pg_advisory_xact_lock(
-    hashtextextended('site-test-payment:' || v_lock_project_id::text, 0)
-  );
+  -- Before deletion, use the shared owner -> project protocol so evidence
+  -- ingestion serializes with account deletion and entitlement fulfillment.
+  -- After anonymization, those associations are intentionally NULL: use a
+  -- stable order-ID mutex instead, while retaining the payment-global mutex.
+  -- This permits durable evidence capture without inventing/restoring identity.
+  if v_lock_owner_id is not null then
+    perform pg_advisory_xact_lock(hashtextextended(v_lock_owner_id::text, 0));
+  end if;
+  if v_lock_project_id is not null then
+    perform pg_advisory_xact_lock(
+      hashtextextended('site-test-payment:' || v_lock_project_id::text, 0)
+    );
+  else
+    perform pg_advisory_xact_lock(
+      hashtextextended('site-publishing-order-id:' || v_lock_order_id::text, 0)
+    );
+  end if;
   perform pg_advisory_xact_lock(
     hashtextextended('razorpay-payment:' || p_provider_payment_id, 0)
   );
