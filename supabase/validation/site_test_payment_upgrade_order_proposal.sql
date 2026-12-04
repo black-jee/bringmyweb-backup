@@ -765,6 +765,42 @@ grant execute on function public.reconcile_site_test_payment_upgrade_provider_or
   to service_role;
 
 
+-- Only a definitive provider-side 4xx rejection may retire an order
+-- reservation. Timeouts, 408, 409 and 429 remain unknown/retryable.
+create or replace function public.fail_site_test_payment_upgrade_provider_rejected(
+  p_upgrade_order_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_order private.site_test_payment_upgrade_orders%rowtype;
+begin
+  select o.* into v_order
+    from private.site_test_payment_upgrade_orders o
+   where o.id=p_upgrade_order_id;
+  if not found then return false; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_order.owner_user_id::text,0));
+  perform pg_advisory_xact_lock(hashtextextended('site-test-payment:'||v_order.project_id::text,0));
+
+  update private.site_test_payment_upgrade_orders
+     set status='failed',updated_at=statement_timestamp()
+   where id=p_upgrade_order_id
+     and status='reserved'
+     and provider_order_id is null;
+  return found;
+end;
+$function$;
+
+revoke all on function public.fail_site_test_payment_upgrade_provider_rejected(uuid)
+  from public,anon,authenticated;
+grant execute on function public.fail_site_test_payment_upgrade_provider_rejected(uuid)
+  to service_role;
+
+
 -- A network timeout while creating the provider order is not proof of failure.
 -- Mark the reservation unknown so it cannot be replaced until provider lookup.
 create or replace function public.mark_site_test_payment_upgrade_provider_unknown(
