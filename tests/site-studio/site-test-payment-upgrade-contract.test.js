@@ -181,7 +181,9 @@ test("new upgrade reservations respect the Site Studio schema-installation barri
   const reserveStart = sql.indexOf("create or replace function public.reserve_site_test_payment_upgrade_order");
   const reserveEnd = sql.indexOf("$function$;", reserveStart);
   const reserve = sql.slice(reserveStart, reserveEnd);
-  assert.ok(reserve.indexOf("v_existing.client_request_id") < reserve.indexOf("site_studio_schema_installation_ready") || reserve.includes("where o.client_request_id=p_client_request_id"));
+  const retryLookupIndex = reserve.indexOf("o.client_request_id=p_client_request_id");
+  const schemaGateIndex = reserve.indexOf("private.site_studio_schema_installation_ready");
+  assert.ok(retryLookupIndex >= 0 && schemaGateIndex > retryLookupIndex);
 });
 
 test("upgrade reservation binds each idempotency key to exactly one target plan", async () => {
