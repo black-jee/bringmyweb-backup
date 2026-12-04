@@ -143,6 +143,15 @@ test("internal proration arithmetic helper is not directly executable by API rol
   assert.match(sql, /from public,anon,authenticated,service_role/);
 });
 
+test("captured upgrade fulfillment is not blocked by disabling future Test Mode orders", async () => {
+  const sql = await read("../../supabase/validation/site_test_payment_upgrade_order_proposal.sql");
+  const start = sql.indexOf("create or replace function public.fulfill_site_test_payment_upgrade_evidence");
+  assert.ok(start >= 0);
+  const finalizer = sql.slice(start);
+  assert.doesNotMatch(finalizer, /site_test_payment_lane_settings/);
+  assert.doesNotMatch(finalizer, /site_preview_publishing_release_ready/);
+});
+
 test("upgrade reservation binds each idempotency key to exactly one target plan", async () => {
   const sql = await read("../../supabase/validation/site_test_payment_upgrade_order_proposal.sql");
   const edge = await read("../../supabase/functions/create-site-test-payment-upgrade-order/index.ts");
