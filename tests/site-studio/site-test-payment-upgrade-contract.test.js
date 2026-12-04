@@ -113,6 +113,19 @@ test("upgrade checkout confirms the authoritative Razorpay order amount when a q
   assert.match(workspace, /amountMinor: order\.amount/);
 });
 
+test("idempotent upgrade retries recover paid orders and release only definitively failed reservations", async () => {
+  const [edge, workspace] = await Promise.all([
+    read("../../supabase/functions/create-site-test-payment-upgrade-order/index.ts"),
+    read("../../src/site-studio/SiteStudioWorkspace.jsx"),
+  ]);
+  assert.match(edge, /order\.order_status === "paid"/);
+  assert.match(edge, /status: "paid"/);
+  assert.match(edge, /order\.order_status === "failed"/);
+  assert.match(edge, /terminal: true/);
+  assert.match(workspace, /order\?\.status === "paid"/);
+  assert.match(workspace, /await reconcileUpgradePayment\(order\.orderRecordId\)/);
+});
+
 test("upgrade reservation binds each idempotency key to exactly one target plan", async () => {
   const sql = await read("../../supabase/validation/site_test_payment_upgrade_order_proposal.sql");
   const edge = await read("../../supabase/functions/create-site-test-payment-upgrade-order/index.ts");
