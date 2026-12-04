@@ -6,7 +6,7 @@
 
 - Repository: `black-jee/bringmyweb-backup`
 - Active working branch: `feat/payment-entitlements-proration`
-- Current branch head at this checkpoint: `652f13f68a342abea7dd965330142782aeaa49df`
+- Current branch head at this checkpoint: `0db64eeb2034f5617259b320b3519c11e1e4160b`
 - Separate existing PR #11: [open, draft, unmerged](https://github.com/black-jee/bringmyweb-backup/pull/11). It targets `fix/production-gmail-workspace-access`; do not merge, close, or retarget it.
 - Preview/Test Supabase: Testing001 `vctyqqzedytovfsayqae`.
 - Production Supabase: `gttcbcmwibafbvkebhhh`. Keep it untouched.
@@ -39,13 +39,16 @@ Business rules:
 - `2e42a6f653281fe00dd25bc4285e7d3d89a6159a`: added proposal-only owner-scoped payment-history RPC with masked provider references.
 - `5781736ce978d808c181d36216268d030ada3cca`: added feature-gated payment history UI; keep `VITE_SITE_BILLING_HISTORY_ENABLED` false until the proposal is approved and installed in the intended environment.
 - `f78734231ee20aa311ca89cbef710192dc01ab38` / `652f13f68a342abea7dd965330142782aeaa49df`: added PGlite coverage for owner isolation and masked payment references. This test has **not** been run.
+- `5781736ce978d808c181d36216268d030ada3cca` and `80a4f3b1c768a6fdb215d7793ac92f48c411fa87`: added the gated Payment History section and corrected paused/trial billing copy.
+- `b585bfa4e656ec988407a95e5c96653c7500f4e2` / `bbe8bd2f461f41c83a608652486c9a7aa4660e78`: documented disabled-by-default billing-history and customer-support frontend release flags in `.env.example`.
+- `c0dfc3ba6c2f15cb61f3e9cd33f90dc049f6ead7` / `0db64eeb2034f5617259b320b3519c11e1e4160b`: documented the Razorpay order lifecycle constraint and the required confirmation when the authoritative proration amount differs.
 
 ## Verified boundaries and outstanding work
 
 - No database migration or SQL proposal has been applied in this pass.
 - No Testing001 or Production data was written.
 - No deployment, live checkout, or payment activation was performed.
-- No GitHub Actions workflow was triggered. No build, unit test, PGlite test, or browser E2E result is claimed.
+- No GitHub Actions workflow was triggered for the latest checkpoint commit. Static source-contract checks were inspected and passed, but no build, Node unit test, PGlite test, or browser E2E result is claimed.
 - The upgrade quote/order/finalizer SQL remains proposal-only and must be validated against the exact disposable PostgreSQL 17 schema before any approval request.
 - Full payment receipt/history is not yet exposed in the customer workspace; the current billing overview shows the latest recorded payment only. Do not imply downloadable receipts exist.
 - Support is currently basic ticket intake/history. Server-derived payment/event snapshots, customer-agent replies, and advanced admin triage remain deferred.
