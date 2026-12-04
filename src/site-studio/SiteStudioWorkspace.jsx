@@ -1540,12 +1540,27 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     setError("");
     setNotice("");
     try {
-      const { data: quoteRows, error: quoteError } = await supabase.rpc(
-        "get_site_test_payment_upgrade_quote",
-        { p_project_id: activeDraft.projectId, p_target_plan_id: plan.id },
-      );
-      if (quoteError) throw quoteError;
-      const quote = Array.isArray(quoteRows) ? quoteRows[0] : quoteRows;
+      let savedPending = upgradePendingOrder;
+      if (!savedPending) {
+        try {
+          const raw = window.localStorage.getItem("bringmyweb:upgrade-pending:" + activeDraft.projectId);
+          savedPending = raw ? JSON.parse(raw) : null;
+        } catch { savedPending = null; }
+      }
+      if (savedPending?.orderRecordId && savedPending.planId && savedPending.planId !== plan.id) {
+        await reconcileUpgradePayment(savedPending.orderRecordId);
+        setNotice("A previous upgrade order is still open. Resume or reconcile that same order before choosing a different plan; the provider order may still be payable.");
+        return;
+      }
+      let quote = savedPending?.quote || null;
+      if (!quote) {
+        const { data: quoteRows, error: quoteError } = await supabase.rpc(
+          "get_site_test_payment_upgrade_quote",
+          { p_project_id: activeDraft.projectId, p_target_plan_id: plan.id },
+        );
+        if (quoteError) throw quoteError;
+        quote = Array.isArray(quoteRows) ? quoteRows[0] : quoteRows;
+      }
       const dueMinor = Number(quote?.amount_due_minor);
       const creditMinor = Number(quote?.unused_credit_minor);
       const sourceMinor = Number(quote?.source_amount_minor);
@@ -1569,7 +1584,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (!approved) return;
 
       const storageKey = "bringmyweb:upgrade-order:" + activeDraft.projectId + ":" + plan.id;
-      let clientRequestId = "";
+      let clientRequestId = savedPending?.clientRequestId || "";
       try {
         clientRequestId = window.localStorage.getItem(storageKey) || "";
         if (!clientRequestId) {
@@ -1591,14 +1606,14 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         let providerOrderRecordId = "";
         try { providerOrderRecordId = (await orderError.context?.json())?.orderRecordId || ""; } catch { /* retain the idempotency key */ }
         if (providerOrderRecordId) {
-          setUpgradePendingOrder({ orderRecordId: providerOrderRecordId });
+          rememberUpgradeOrder({ orderRecordId: providerOrderRecordId, planId: plan.id, clientRequestId, quote });
           setNotice("Razorpay order creation needs reconciliation. The original upgrade request is preserved; do not start another payment.");
           return;
         }
         throw new Error("The upgrade checkout could not be confirmed. Your existing access remains active; retry the same request later.");
       }
       if (order?.status === "provider_unknown" && order?.orderRecordId) {
-        setUpgradePendingOrder({ orderRecordId: order.orderRecordId });
+        rememberUpgradeOrder({ orderRecordId: order.orderRecordId, planId: plan.id, clientRequestId, quote });
         setNotice("Razorpay order creation timed out. We saved the same upgrade request and will reconcile it before allowing another checkout.");
         return;
       }
@@ -1610,7 +1625,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         throw new Error("The server returned an invalid upgrade checkout order. Checkout was stopped for safety.");
       }
 
-      setUpgradePendingOrder({ orderRecordId: order.orderRecordId });
+      rememberUpgradeOrder({ orderRecordId: order.orderRecordId, planId: plan.id, clientRequestId, quote });
       const Razorpay = await loadRazorpayCheckout();
       const completeUpgrade = async (payment) => {
         const { data: verified, error: verifyError } = await supabase.functions.invoke(
@@ -1624,7 +1639,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           },
         );
         if (!verifyError && verified?.payment === "captured" && verified?.entitlement === "active") {
-          setUpgradePendingOrder(null);
+          clearUpgradeOrder();
           try { window.localStorage.removeItem(storageKey); } catch { /* best effort */ }
           setNotice("Upgrade payment verified. Your " + plan.label + " publishing access is active; your website content and URL are unchanged.");
           await loadBillingStatuses();
@@ -1650,7 +1665,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             try {
               await reconcileUpgradePayment(order.orderRecordId);
             } catch {
-              setUpgradePendingOrder({ orderRecordId: order.orderRecordId });
+              rememberUpgradeOrder({ orderRecordId: order.orderRecordId, planId: plan.id, clientRequestId, quote });
               setNotice("Checkout closed. We could not confirm the provider state yet. Your existing plan remains active; do not pay again.");
             }
           },
@@ -1658,7 +1673,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         handler: async (payment) => {
           try { await completeUpgrade(payment); }
           catch {
-            setUpgradePendingOrder({ orderRecordId: order.orderRecordId });
+            rememberUpgradeOrder({ orderRecordId: order.orderRecordId, planId: plan.id, clientRequestId, quote });
             setNotice("Payment confirmation is pending. Your existing access remains active until the server verifies the upgrade. Do not pay again.");
           } finally {
             setCheckoutBusy(false);
