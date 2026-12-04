@@ -260,13 +260,27 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
         billing_period_start,billing_period_end,last_payment_at,razorpay_order_id,razorpay_payment_id
       ) values ($1,$2,'active',70000,'INR','dimw-test-one-time-v1','publish_3_months',$3,$4,$3,'order_source_456','pay_source_456')
     `, [secondProjectId, ownerId, periodStart, periodEnd]);
+    // This source entitlement came from a prior 1->3 month upgrade, not a
+    // first-purchase row. It must still be eligible for a later 3->6 upgrade.
     await db.query(
-      `insert into private.site_publishing_orders(
-        project_id,owner_user_id,plan_id,amount_minor,currency,duration_days,
+      `insert into private.site_test_payment_upgrade_orders(
+        project_id,owner_user_id,client_request_id,
+        source_plan_id,source_amount_minor,source_period_start,source_period_end,
+        source_razorpay_order_id,source_razorpay_payment_id,
+        target_plan_id,target_amount_minor,target_duration_days,
+        unused_credit_minor,amount_due_minor,quote_as_of,quote_expires_at,
+        package_id,package_version,schema_version,published_version_id,
         receipt,provider_order_id,provider_payment_id,status,paid_at
-      ) values ($1,$2,'publish_3_months',70000,'INR',90,
-        'source_receipt_456','order_source_456','pay_source_456','paid',$3)`,
-      [secondProjectId, ownerId, periodStart],
+      ) values (
+        $1,$2,'88888888-8888-4888-8888-888888888888',
+        'publish_1_month',30000,$3::timestamptz - interval '90 days',$3::timestamptz - interval '60 days',
+        'order_prior_source','pay_prior_source',
+        'publish_3_months',70000,90,10000,60000,
+        $3::timestamptz - interval '60 days',$3::timestamptz - interval '60 days' + interval '10 minutes',
+        'tpl_serene_studio_v1','1.0.0',1,$4::uuid,
+        'prior_upgrade_receipt_456','order_source_456','pay_source_456','paid',$3
+      )`,
+      [secondProjectId, ownerId, periodStart, secondVersionId],
     );
     const secondReservation = (await db.query(
       "select * from public.reserve_site_test_payment_upgrade_order($1,'publish_6_months',$2)",
