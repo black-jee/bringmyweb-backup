@@ -1,5 +1,5 @@
--- PROPOSAL ONLY — owner-scoped customer payment history for first launch.
--- Do not apply to Testing001 or Production without explicit approval.
+-- APPROVAL-GATED COMPONENT — owner-scoped customer payment history for first launch.
+-- Do not apply this component separately. Install only through the reviewed atomic install package after target-environment approval.
 -- This function reads the one-time publishing ledger and the separate upgrade ledger.
 -- Install it together with the proposal that creates private.site_test_payment_upgrade_orders.
 -- It does not mutate orders, billing accounts, entitlements, or provider state.
@@ -135,4 +135,4 @@ grant execute on function public.get_my_site_publishing_payment_history(uuid, in
   to authenticated;
 
 comment on function public.get_my_site_publishing_payment_history(uuid, integer) is
-  'Proposal-only authenticated owner-scoped read of one-time publishing orders. Includes publishing and upgrade orders, reports the actual amount charged for an upgrade, returns masked provider references, and exposes no secrets or raw payment payloads; does not create an invoice or change payment state.';
+  'Authenticated owner-scoped read of one-time publishing orders. Includes publishing and upgrade orders, reports the actual amount charged for an upgrade, returns masked provider references, and exposes no secrets or raw payment payloads; does not create an invoice or change payment state.';
