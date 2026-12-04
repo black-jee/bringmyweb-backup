@@ -1,8 +1,8 @@
--- PROPOSAL ONLY: immutable Test Mode upgrade-order reservation.
+-- PROPOSAL ONLY: Test Mode upgrade ledger, provider reconciliation, evidence and finalization.
 -- This file is not a migration and must not be applied to Testing001 or Production.
--- It reserves a quote snapshot only; it does not contact Razorpay, charge, publish,
--- or mutate the current entitlement. Provider-order reconciliation and finalization
--- are separate follow-up stages.
+-- SQL functions do not contact Razorpay or charge a customer. The entitlement changes
+-- only after a service-role caller records verified capture evidence and invokes the
+-- transactional finalizer. No website content or publication version is changed.
 
 create table if not exists private.site_test_payment_upgrade_orders (
   id uuid primary key default gen_random_uuid(),
