@@ -1,0 +1,170 @@
+-- PROPOSAL ONLY: immutable Test Mode upgrade-order reservation.
+-- This file is not a migration and must not be applied to Testing001 or Production.
+-- It reserves a quote snapshot only; it does not contact Razorpay, charge, publish,
+-- or mutate the current entitlement. Provider-order reconciliation and finalization
+-- are separate follow-up stages.
+
+create table if not exists private.site_test_payment_upgrade_orders (
+  id uuid primary key default gen_random_uuid(),
+  project_id uuid not null references public.site_projects(id) on delete restrict,
+  owner_user_id uuid not null references auth.users(id) on delete restrict,
+  client_request_id uuid not null,
+  source_plan_id text not null check (source_plan_id in ('publish_1_month','publish_3_months','publish_6_months')),
+  source_amount_minor integer not null check (source_amount_minor in (30000,70000,120000)),
+  source_period_start timestamptz not null,
+  source_period_end timestamptz not null,
+  source_razorpay_order_id text not null,
+  source_razorpay_payment_id text not null,
+  target_plan_id text not null check (target_plan_id in ('publish_1_month','publish_3_months','publish_6_months')),
+  target_amount_minor integer not null check (target_amount_minor in (30000,70000,120000)),
+  target_duration_days integer not null check (target_duration_days in (30,90,180)),
+  unused_credit_minor bigint not null check (unused_credit_minor >= 0),
+  amount_due_minor bigint not null check (amount_due_minor > 0),
+  quote_as_of timestamptz not null,
+  quote_expires_at timestamptz not null,
+  package_id text not null,
+  package_version text not null,
+  schema_version integer not null,
+  published_version_id uuid not null references public.site_versions(id) on delete restrict,
+  receipt text not null unique,
+  provider_order_id text unique,
+  status text not null default 'reserved'
+    check (status in ('reserved','provider_unknown','created','paid','failed','abandoned')),
+  provider_payment_id text unique,
+  paid_at timestamptz,
+  created_at timestamptz not null default statement_timestamp(),
+  updated_at timestamptz not null default statement_timestamp(),
+  unique(owner_user_id,project_id,client_request_id),
+  constraint site_test_upgrade_amounts_consistent check (
+    amount_due_minor = target_amount_minor::bigint - unused_credit_minor
+    and unused_credit_minor < target_amount_minor
+    and target_amount_minor > source_amount_minor
+  ),
+  constraint site_test_upgrade_period_consistent check (
+    source_period_end > source_period_start
+    and quote_expires_at > quote_as_of
+  ),
+  constraint site_test_upgrade_paid_evidence check (
+    (status='paid' and provider_order_id is not null and provider_payment_id is not null and paid_at is not null)
+    or (status<>'paid' and paid_at is null)
+  )
+);
+
+create unique index if not exists site_test_payment_one_open_upgrade_uidx
+  on private.site_test_payment_upgrade_orders(owner_user_id,project_id)
+  where status in ('reserved','provider_unknown','created');
+
+alter table private.site_test_payment_upgrade_orders enable row level security;
+revoke all on table private.site_test_payment_upgrade_orders from public,anon,authenticated,service_role;
+comment on table private.site_test_payment_upgrade_orders is
+  'Proposal-only Test Mode upgrade reservation ledger. Immutable pricing/source/template snapshot; no entitlement is granted until separately verified finalization.';
+
+create or replace function public.reserve_site_test_payment_upgrade_order(
+  p_project_id uuid,
+  p_target_plan_id text,
+  p_client_request_id uuid
+)
+returns table(
+  upgrade_order_id uuid,
+  receipt text,
+  target_plan_id text,
+  amount_minor bigint,
+  currency text,
+  duration_days integer,
+  order_status text,
+  provider_order_id text,
+  quote_expires_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_owner uuid := auth.uid();
+  v_existing private.site_test_payment_upgrade_orders%rowtype;
+  v_quote record;
+  v_expires timestamptz := statement_timestamp() + interval '10 minutes';
+begin
+  if v_owner is null then
+    raise exception 'site_authentication_required' using errcode='28000';
+  end if;
+  if p_project_id is null or p_client_request_id is null then
+    raise exception 'test_payment_upgrade_request_required' using errcode='22023';
+  end if;
+  if not coalesce(private.is_active_account_for_write(),false) then
+    raise exception 'account_unavailable' using errcode='42501';
+  end if;
+  if not coalesce(private.site_preview_publishing_release_ready(),false) then
+    raise exception 'site_publishing_entitlements_not_released' using errcode='42501';
+  end if;
+  if not exists (
+    select 1 from private.site_test_payment_lane_settings settings
+     where settings.singleton=true and settings.enabled=true
+  ) then
+    raise exception 'test_payment_lane_not_enabled' using errcode='42501';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('site-test-payment:' || p_project_id::text,0));
+
+  select o.* into v_existing
+    from private.site_test_payment_upgrade_orders o
+   where o.owner_user_id=v_owner and o.project_id=p_project_id
+     and o.client_request_id=p_client_request_id
+   for update;
+  if found then
+    return query select v_existing.id,v_existing.receipt,v_existing.target_plan_id,
+      v_existing.amount_due_minor,'INR'::text,v_existing.target_duration_days,
+      v_existing.status,v_existing.provider_order_id,v_existing.quote_expires_at;
+    return;
+  end if;
+
+  select o.* into v_existing
+    from private.site_test_payment_upgrade_orders o
+   where o.owner_user_id=v_owner and o.project_id=p_project_id
+     and o.status in ('reserved','provider_unknown','created')
+   order by o.created_at desc limit 1
+   for update;
+  if found then
+    raise exception 'test_payment_upgrade_reconciliation_required' using errcode='55000';
+  end if;
+
+  select * into v_quote
+    from public.get_site_test_payment_upgrade_quote(p_project_id,p_target_plan_id);
+  if not found then
+    raise exception 'test_payment_upgrade_quote_unavailable' using errcode='55000';
+  end if;
+  if v_quote.amount_due_minor <= 0 then
+    raise exception 'test_payment_upgrade_no_amount_due' using errcode='55000';
+  end if;
+
+  insert into private.site_test_payment_upgrade_orders(
+    project_id,owner_user_id,client_request_id,
+    source_plan_id,source_amount_minor,source_period_start,source_period_end,
+    source_razorpay_order_id,source_razorpay_payment_id,
+    target_plan_id,target_amount_minor,target_duration_days,
+    unused_credit_minor,amount_due_minor,quote_as_of,quote_expires_at,
+    package_id,package_version,schema_version,published_version_id,receipt
+  ) values (
+    p_project_id,v_owner,p_client_request_id,
+    v_quote.source_plan_id,v_quote.source_amount_minor,v_quote.source_period_start,v_quote.source_period_end,
+    (select b.razorpay_order_id from public.site_billing_accounts b where b.project_id=p_project_id and b.owner_user_id=v_owner),
+    (select b.razorpay_payment_id from public.site_billing_accounts b where b.project_id=p_project_id and b.owner_user_id=v_owner),
+    v_quote.target_plan_id,v_quote.target_amount_minor,v_quote.target_duration_days,
+    v_quote.unused_credit_minor,v_quote.amount_due_minor,v_quote.quote_as_of,v_expires,
+    v_quote.package_id,v_quote.package_version,v_quote.schema_version,v_quote.published_version_id,
+    'upg_'||replace(gen_random_uuid()::text,'-','')
+  ) returning * into v_existing;
+
+  return query select v_existing.id,v_existing.receipt,v_existing.target_plan_id,
+    v_existing.amount_due_minor,'INR'::text,v_existing.target_duration_days,
+    v_existing.status,v_existing.provider_order_id,v_existing.quote_expires_at;
+end;
+$function$;
+
+revoke all on function public.reserve_site_test_payment_upgrade_order(uuid,text,uuid)
+  from public,anon;
+grant execute on function public.reserve_site_test_payment_upgrade_order(uuid,text,uuid)
+  to authenticated;
+
+comment on function public.reserve_site_test_payment_upgrade_order(uuid,text,uuid) is
+  'Proposal-only reservation. Requotes server-side under project lock and snapshots source payment, target price, credit and published template. Does not call Razorpay or grant an entitlement.';
