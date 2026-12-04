@@ -110,6 +110,15 @@ test("upgrade checkout confirms the authoritative Razorpay order amount when a q
   assert.match(workspace, /amountMinor: order\.amount/);
 });
 
+test("proration quote requires the matching paid source order and payment evidence", async () => {
+  const sql = await read("../../supabase/validation/site_test_payment_upgrade_quote_proposal.sql");
+  assert.match(sql, /private\.site_publishing_orders source_order/);
+  assert.match(sql, /source_order\.status = 'paid'/);
+  assert.match(sql, /source_order\.provider_order_id = v_billing\.razorpay_order_id/);
+  assert.match(sql, /source_order\.provider_payment_id = v_billing\.razorpay_payment_id/);
+  assert.match(sql, /test_payment_upgrade_source_payment_evidence_missing/);
+});
+
 test("upgrade reconciliation recovers paid orders and searches Razorpay by exact receipt", async () => {
   const [sql, endpoint] = await Promise.all([
     read("../../supabase/validation/site_test_payment_upgrade_order_proposal.sql"),
