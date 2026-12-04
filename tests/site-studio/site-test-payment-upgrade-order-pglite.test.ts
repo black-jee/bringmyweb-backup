@@ -169,6 +169,15 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
     assert.equal(fulfilled.rows[0].applied, true);
     assert.equal(fulfilled.rows[0].target_plan_id, "publish_6_months");
 
+    // A lost browser response after successful finalization must be recoverable:
+    // the owner-scoped reconciliation context must still report the paid order.
+    const paidContext = (await db.query(
+      "select * from public.get_site_test_payment_upgrade_reconciliation_context($1)",
+      [reservation.upgrade_order_id],
+    )).rows[0];
+    assert.equal(paidContext.order_status, "paid");
+    assert.equal(paidContext.provider_order_id, "order_upgrade_123");
+
     const billing = (await db.query(
       "select billing_plan_id,amount_minor,billing_period_start,billing_period_end from public.site_billing_accounts where project_id=$1",
       [projectId],
