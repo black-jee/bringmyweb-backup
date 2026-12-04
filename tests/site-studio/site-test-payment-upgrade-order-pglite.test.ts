@@ -9,48 +9,6 @@ const secondProjectId = "55555555-5555-4555-8555-555555555555";
 const secondVersionId = "66666666-6666-4666-8666-666666666666";
 const secondRequestId = "77777777-7777-4777-8777-777777777777";
 
-function splitSqlStatements(source: string) {
-  const statements: string[] = [];
-  let current = "";
-  let singleQuoted = false;
-  let doubleQuoted = false;
-  let lineComment = false;
-  let dollarTag: string | null = null;
-  for (let index = 0; index < source.length; index += 1) {
-    const char = source[index];
-    const next = source[index + 1];
-    if (lineComment) { current += char; if (char === "\n") lineComment = false; continue; }
-    if (dollarTag) {
-      if (source.startsWith(dollarTag, index)) { current += dollarTag; index += dollarTag.length - 1; dollarTag = null; }
-      else current += char;
-      continue;
-    }
-    if (singleQuoted) {
-      current += char;
-      if (char === "'" && next === "'") { current += next; index += 1; }
-      else if (char === "'") singleQuoted = false;
-      continue;
-    }
-    if (doubleQuoted) {
-      current += char;
-      if (char === '"' && next === '"') { current += next; index += 1; }
-      else if (char === '"') doubleQuoted = false;
-      continue;
-    }
-    if (char === "-" && next === "-") { current += "--"; index += 1; lineComment = true; continue; }
-    if (char === "'") { singleQuoted = true; current += char; continue; }
-    if (char === '"') { doubleQuoted = true; current += char; continue; }
-    if (char === "$") {
-      const tag = source.slice(index).match(/^\$[A-Za-z0-9_]*\$/)?.[0];
-      if (tag) { dollarTag = tag; current += tag; index += tag.length - 1; continue; }
-    }
-    if (char === ";") { if (current.trim()) statements.push(current + ";"); current = ""; }
-    else current += char;
-  }
-  if (current.trim()) statements.push(current);
-  return statements;
-}
-
 async function applySql(db: any, source: string, stage: string) {
   try {
     // PGlite's multi-statement executor handles PL/pgSQL dollar-quoted bodies
