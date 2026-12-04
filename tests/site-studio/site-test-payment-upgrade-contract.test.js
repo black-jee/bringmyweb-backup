@@ -113,6 +113,14 @@ test("upgrade checkout confirms the authoritative Razorpay order amount when a q
   assert.match(workspace, /amountMinor: order\.amount/);
 });
 
+test("upgrade reservation binds each idempotency key to exactly one target plan", async () => {
+  const sql = await read("../../supabase/validation/site_test_payment_upgrade_order_proposal.sql");
+  const edge = await read("../../supabase/functions/create-site-test-payment-upgrade-order/index.ts");
+  assert.match(sql, /v_existing\.target_plan_id is distinct from p_target_plan_id/);
+  assert.match(sql, /test_payment_upgrade_idempotency_conflict/);
+  assert.match(edge, /"test_payment_upgrade_idempotency_conflict"/);
+});
+
 test("customer payment history distinguishes checkout preparation and provider uncertainty", async () => {
   const [sql, workspace] = await Promise.all([
     read("../../supabase/validation/site_publishing_payment_history_rpc_proposal.sql"),
