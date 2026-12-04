@@ -62,6 +62,21 @@ test("upgrade SQL is complete, deduplicated and service-role restricted", async 
   assert.doesNotMatch(sql, /or p_provider_order_id !~ '\^order_[^\n]*\n--/);
 });
 
+test("first-launch workspace exposes per-website billing and contextual support actions", async () => {
+  const [workspace, siteCard] = await Promise.all([
+    read("../../src/site-studio/SiteStudioWorkspace.jsx"),
+    read("../../src/site-studio/refresh/StudioSiteCard.jsx"),
+  ]);
+  assert.match(siteCard, /Billing &amp; plans/);
+  assert.match(siteCard, /Report a problem/);
+  assert.match(workspace, /initialProjectId=\{supportProjectId\}/);
+  assert.match(workspace, /billing_plan_id/);
+  assert.match(workspace, /Time remaining:/);
+  assert.match(workspace, /Latest recorded payment:/);
+  assert.match(workspace, /No automatic renewal/);
+  assert.match(workspace, /Manage this website/);
+});
+
 test("closing upgrade checkout reconciles the same provider order and never treats dismissal as failure", async () => {
   const workspace = await read("../../src/site-studio/SiteStudioWorkspace.jsx");
   assert.match(workspace, /Checkout closed\\. We could not confirm the provider state yet/);
