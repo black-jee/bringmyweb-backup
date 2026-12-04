@@ -52,6 +52,9 @@ test("upgrade SQL is complete, deduplicated and service-role restricted", async 
   assert.match(sql, /get_site_test_payment_upgrade_reconciliation_context/);
   assert.match(sql, /get_site_test_payment_upgrade_webhook_context/);
   assert.match(sql, /record_site_test_payment_upgrade_evidence/);
+  assert.doesNotMatch(sql, /unique\\s*\\(\\s*upgrade_order_id\\s*,\\s*provider_payment_id\\s*\\)/i);
+  assert.match(sql, /e\\.provider_payment_id=p_provider_payment_id[\\s\\S]*?e\\.upgrade_order_id<>v_order\\.id/);
+  assert.match(sql, /if v_order\\.status='paid'[\\s\\S]*?provider_payment_id is distinct from v_event\\.provider_payment_id/);
   assert.match(sql, /fulfill_site_test_payment_upgrade_evidence/);
   assert.match(sql, /grant execute on function public\.reconcile_site_test_payment_upgrade_provider_order[\s\S]*?to service_role/i);
   assert.match(sql, /grant execute on function public\.fulfill_site_test_payment_upgrade_evidence[\s\S]*?to service_role/i);
