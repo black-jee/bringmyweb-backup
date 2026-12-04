@@ -53,3 +53,16 @@ test("upgrade SQL remains a proposal and grants reconciliation/finalization only
   assert.match(sql, /grant execute on function public\.reconcile_site_test_payment_upgrade_provider_order[\s\S]*?to service_role/i);
   assert.match(sql, /grant execute on function public\.fulfill_site_test_payment_upgrade_evidence[\s\S]*?to service_role/i);
 });
+
+test("workspace exposes upgrades only behind the explicit Preview feature flag", async () => {
+  const workspace = await read("../../src/site-studio/SiteStudioWorkspace.jsx");
+  assert.match(workspace, /SITE_TEST_PAYMENT_UPGRADES_ENABLED = SITE_TEST_PAYMENT_LANE_ENABLED/);
+  assert.match(workspace, /get_site_test_payment_upgrade_quote/);
+  assert.match(workspace, /Unused-time credit:/);
+  assert.match(workspace, /You pay now:/);
+  assert.match(workspace, /create-site-test-payment-upgrade-order/);
+  assert.match(workspace, /verify-site-test-payment-upgrade/);
+  assert.match(workspace, /reconcile-site-test-payment-upgrade-order/);
+  assert.match(workspace, /bringmyweb:upgrade-pending:/);
+  assert.match(workspace, /Resume same upgrade checkout/);
+});
