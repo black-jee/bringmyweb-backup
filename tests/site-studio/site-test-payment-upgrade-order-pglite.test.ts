@@ -177,6 +177,19 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
     );
     assert.equal(evidence.rows[0].recorded, true);
 
+    // Republishing a newer version of the same template while checkout is open
+    // must not strand the captured payment or transfer the entitlement.
+    const republishedVersionId = "99999999-9999-4999-8999-999999999999";
+    await db.query(
+      `insert into public.site_versions(id,project_id,owner_user_id,package_id,package_version,schema_version)
+       values ($1,$2,$3,'tpl_serene_studio_v1','1.1.0',2)`,
+      [republishedVersionId, projectId, ownerId],
+    );
+    await db.query(
+      "update public.site_publications set version_id=$1 where project_id=$2 and owner_user_id=$3",
+      [republishedVersionId, projectId, ownerId],
+    );
+
     // Closing the new-order lane after capture must not strand a paid customer.
     await db.query("update private.site_test_payment_lane_settings set enabled=false");
 
