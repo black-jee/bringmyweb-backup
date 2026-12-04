@@ -5,14 +5,14 @@ import { readFileSync } from "node:fs";
 const workspace = readFileSync(new URL("../../src/site-studio/SiteStudioWorkspace.jsx", import.meta.url), "utf8");
 const app = readFileSync(new URL("../../src/site-studio/SiteStudioApp.jsx", import.meta.url), "utf8");
 const customerRecovery = readFileSync(new URL("../../supabase/functions/reconcile-my-site-publishing-order/index.ts", import.meta.url), "utf8");
-const recoveryMigration = readFileSync(new URL("../../supabase/migrations/20261203140000_site_publishing_customer_order_recovery.sql", import.meta.url), "utf8");
+const recoveryMigration = readFileSync(new URL("../../supabase/migrations/20261204100300_site_publishing_customer_order_recovery.sql", import.meta.url), "utf8");
 const supabaseConfig = readFileSync(new URL("../../supabase/config.toml", import.meta.url), "utf8");
 const createOrderFunction = readFileSync(new URL("../../supabase/functions/create-site-publishing-order/index.ts", import.meta.url), "utf8");
-const orderContractMigration = readFileSync(new URL("../../supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql", import.meta.url), "utf8");
-const orderProposal = readFileSync(new URL("../../supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql", import.meta.url), "utf8");
-const paymentEvidenceMigration = readFileSync(new URL("../../supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url), "utf8");
+const orderContractMigration = readFileSync(new URL("../../supabase/migrations/20261204100200_site_publishing_order_checkout_contract.sql", import.meta.url), "utf8");
+const orderProposal = readFileSync(new URL("../../supabase/migrations/20261204100000_site_studio_one_time_publishing_orders.sql", import.meta.url), "utf8");
+const paymentEvidenceMigration = readFileSync(new URL("../../supabase/migrations/20261204100100_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url), "utf8");
 const orderHistoryMigration = readFileSync(new URL("../../supabase/migrations/20261127050232_site_publishing_order_history_retention.sql", import.meta.url), "utf8");
-const orderAnonymizationMigration = readFileSync(new URL("../../supabase/proposals/20261204180000_anonymize_site_publishing_orders_on_account_deletion.sql", import.meta.url), "utf8");
+const orderAnonymizationMigration = readFileSync(new URL("../../supabase/migrations/20261204100800_anonymize_site_publishing_orders_on_account_deletion.sql", import.meta.url), "utf8");
 
 
 
@@ -133,8 +133,8 @@ test("One-time order migration is independent of the legacy subscription webhook
 test("The one-time-order PGlite test executes the canonical migration, not a divergent validation copy", () => {
   const pgliteTest = readFileSync(new URL("./one-time-orders-pglite.test.ts", import.meta.url), "utf8");
   const staleValidation = readFileSync(new URL("../../supabase/validation/site_studio_one_time_orders_proposal.sql", import.meta.url), "utf8");
-  assert.equal(pgliteTest.includes("supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql"), true);
-  assert.equal(pgliteTest.includes("supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql"), true);
+  assert.equal(pgliteTest.includes("supabase/migrations/20261204100000_site_studio_one_time_publishing_orders.sql"), true);
+  assert.equal(pgliteTest.includes("supabase/migrations/20261204100200_site_publishing_order_checkout_contract.sql"), true);
   assert.equal(pgliteTest.includes("site_studio_one_time_orders_proposal.sql"), false);
   assert.match(staleValidation, /deprecated_one_time_orders_validation_copy_use_canonical_migration/);
 });

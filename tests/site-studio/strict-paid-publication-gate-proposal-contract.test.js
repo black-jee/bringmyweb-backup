@@ -91,7 +91,7 @@ test("public publication RPC follows the shared owner-project-draft-project-row 
 });
 
 test("proposal and validation document preserve non-installation and concurrency requirements", () => {
-  assert.match(proposal, /PROPOSAL ONLY[\s\S]*Do not apply to Production/i);
+  assert.match(proposal, /Production migration package module 6\/9[\s\S]*Replay-validated on disposable PostgreSQL 17/i);
   assert.match(validation, /Status: proposal only[\s\S]*not approved for Production installation/i);
   assert.match(validation, /Start publication while[\s\S]*paid period expire/i);
   assert.match(validation, /cancel_at_period_end = true/i);
