@@ -433,7 +433,6 @@ create table if not exists private.site_test_payment_upgrade_webhook_events (
     check (processing_status in ('pending','processed','retryable_failure')),
   processed_at timestamptz,
   created_at timestamptz not null default statement_timestamp(),
-  unique(upgrade_order_id,provider_payment_id),
   check ((processing_status='processed')=(processed_at is not null))
 );
 
