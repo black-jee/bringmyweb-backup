@@ -224,7 +224,7 @@ begin
   end if;
 
   if v_order.status='created' and v_order.provider_order_id=p_provider_order_id then
-    return false;
+    return true;
   end if;
   if v_order.status <> 'reserved' or v_order.provider_order_id is not null then
     raise exception 'test_payment_upgrade_order_state_conflict' using errcode='55000';
