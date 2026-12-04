@@ -1565,9 +1565,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       { body: { orderRecordId } },
     );
     if (reconcileError) throw reconcileError;
-    if (data?.payment === "captured" && data?.entitlement === "active") {
+    if (data?.payment === "captured" &&
+        (data?.entitlement === "active" || data?.entitlement === "applied")) {
       clearUpgradeOrder();
-      setNotice("Upgrade payment verified. Your existing website now has the upgraded publishing period. Your website content and URL were not changed.");
+      setNotice("Upgrade payment verified and applied. Your current publishing status and expiry have been refreshed below. Your website content and URL were not changed.");
       await loadBillingStatuses();
       return true;
     }
