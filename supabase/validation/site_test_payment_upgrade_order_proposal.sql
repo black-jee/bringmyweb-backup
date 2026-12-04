@@ -408,3 +408,43 @@ revoke all on function public.record_site_test_payment_upgrade_evidence(uuid,tex
   from public,anon,authenticated;
 grant execute on function public.record_site_test_payment_upgrade_evidence(uuid,text,text,text,bigint,text,timestamptz,text,text)
   to service_role;
+
+
+create or replace function public.get_site_test_payment_upgrade_checkout_context(
+  p_upgrade_order_id uuid
+)
+returns table(
+  upgrade_order_id uuid,
+  provider_order_id text,
+  amount_minor bigint,
+  currency text,
+  order_status text,
+  target_plan_id text,
+  duration_days integer,
+  quote_expires_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_owner uuid := auth.uid();
+begin
+  if v_owner is null then
+    raise exception 'site_authentication_required' using errcode='28000';
+  end if;
+  return query
+  select o.id,o.provider_order_id,o.amount_due_minor,'INR'::text,o.status,
+         o.target_plan_id,o.target_duration_days,o.quote_expires_at
+    from private.site_test_payment_upgrade_orders o
+   where o.id=p_upgrade_order_id
+     and o.owner_user_id=v_owner
+     and o.provider_order_id is not null
+     and o.status in ('created','paid');
+end;
+$function$;
+
+revoke all on function public.get_site_test_payment_upgrade_checkout_context(uuid)
+  from public,anon;
+grant execute on function public.get_site_test_payment_upgrade_checkout_context(uuid)
+  to authenticated;
