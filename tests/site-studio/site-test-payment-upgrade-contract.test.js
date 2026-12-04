@@ -140,7 +140,7 @@ test("idempotent upgrade retries recover paid orders and release only definitive
 test("internal proration arithmetic helper is not directly executable by API roles", async () => {
   const sql = await read("../../supabase/validation/site_test_payment_upgrade_quote_proposal.sql");
   assert.match(sql, /revoke all on function private\.calculate_site_upgrade_proration\(bigint,bigint,bigint,bigint\)/);
-  assert.match(sql, /from public,anon,authenticated,service_role/);
+  assert.match(sql, /from public,\s*anon,\s*authenticated,\s*service_role/);
 });
 
 test("captured upgrade fulfillment is not blocked by disabling future Test Mode orders", async () => {
