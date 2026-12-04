@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const proposal = await readFile(
-  new URL("../../supabase/proposals/20261204180000_anonymize_site_publishing_orders_on_account_deletion.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261204100800_anonymize_site_publishing_orders_on_account_deletion.sql", import.meta.url),
   "utf8",
 );
 
@@ -28,7 +28,7 @@ test("association anonymization is one-way and leaves order/evidence primary key
 });
 
 const evidenceMigration = await readFile(
-  new URL("../../supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261204100100_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url),
   "utf8",
 );
 

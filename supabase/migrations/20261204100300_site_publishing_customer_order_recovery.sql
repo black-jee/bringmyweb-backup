@@ -1,6 +1,7 @@
--- PROPOSAL ONLY — requires the reviewed one-time order and payment-evidence
--- migrations to be adapted and validated against the actual Production baseline.
--- Do not apply independently or to Production before the complete package gate.
+-- Production migration package module 4/9.
+-- Replay-validated on disposable PostgreSQL 17 against the frozen Production baseline.
+-- Apply only in package order. Public release switches remain fail-closed.
+
 begin;
 
 drop function if exists public.get_my_site_publishing_order_reconciliation_context(uuid, uuid, uuid);

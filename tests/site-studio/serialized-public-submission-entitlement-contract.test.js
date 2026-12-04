@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const proposal = await readFile(
-  new URL("../../supabase/proposals/20261204120000_serialized_public_submission_entitlement.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261204100600_serialized_public_submission_entitlement.sql", import.meta.url),
   "utf8",
 );
 

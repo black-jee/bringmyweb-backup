@@ -833,3 +833,21 @@ The approval is recorded; installation has **not** started. Before applying any 
 6. Apply the nine modules in the reviewed dependency order under a controlled, separately monitored Production change window; independently verify every object, ACL, trigger, constraint, and fail-closed switch before any customer payment or publication release.
 
 The separately approved `pg_cron` extension remains installed. The one-minute expiry schedule is not part of the nine-module approval and remains unscheduled until the corrected expiry worker is installed and verified; treat scheduling as a distinct controlled action.
+
+## Production migration timestamp reconciliation — 2026-12-04
+
+The approved nine-module SQL body is unchanged, but its five original `supabase/migrations/` filenames predated Production's latest migration-ledger entry (`20261203203802`). To keep future `supabase db push` ordering deterministic, the nine installable modules are now materialized under later, unique migration versions `20261204100000` through `20261204100800`. Each new migration contains the original module SQL from `BEGIN` through `COMMIT`; only the file timestamp and leading proposal header were changed. The four original `supabase/proposals/` drafts remain as review history.
+
+Canonical Production install order:
+
+1. `20261204100000_site_studio_one_time_publishing_orders.sql`
+2. `20261204100100_split_site_publishing_payment_evidence_and_fulfillment.sql`
+3. `20261204100200_site_publishing_order_checkout_contract.sql`
+4. `20261204100300_site_publishing_customer_order_recovery.sql`
+5. `20261204100400_block_account_deletion_with_open_site_orders.sql`
+6. `20261204100500_strict_paid_site_publication_gate.sql`
+7. `20261204100600_serialized_public_submission_entitlement.sql`
+8. `20261204100700_serialized_expiry_and_unpublish_writer_protocol.sql`
+9. `20261204100800_anonymize_site_publishing_orders_on_account_deletion.sql`
+
+The separate expiry schedule proposal remains `supabase/proposals/20261204190000_schedule_site_publication_expiry.sql`; it is not one of the nine modules and is not installed by this package. pg_cron is already installed separately, but the schedule remains absent until the corrected worker is present and separately verified.

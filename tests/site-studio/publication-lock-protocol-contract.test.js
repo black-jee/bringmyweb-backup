@@ -7,7 +7,7 @@ const migration = await readFile(
   "utf8",
 );
 const recoveryMigration = await readFile(
-  new URL("../../supabase/migrations/20261203140000_site_publishing_customer_order_recovery.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261204100300_site_publishing_customer_order_recovery.sql", import.meta.url),
   "utf8",
 );
 

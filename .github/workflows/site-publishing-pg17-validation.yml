@@ -83,15 +83,15 @@ jobs:
         run: |
           set -euo pipefail
           files=(
-            supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql
-            supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql
-            supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql
-            supabase/migrations/20261203140000_site_publishing_customer_order_recovery.sql
-            supabase/migrations/20261203160000_block_account_deletion_with_open_site_orders.sql
-            supabase/proposals/20261203150000_strict_paid_site_publication_gate.sql
-            supabase/proposals/20261204120000_serialized_public_submission_entitlement.sql
-            supabase/proposals/20261204160000_serialized_expiry_and_unpublish_writer_protocol.sql
-            supabase/proposals/20261204180000_anonymize_site_publishing_orders_on_account_deletion.sql
+            supabase/migrations/20261204100000_site_studio_one_time_publishing_orders.sql
+            supabase/migrations/20261204100100_split_site_publishing_payment_evidence_and_fulfillment.sql
+            supabase/migrations/20261204100200_site_publishing_order_checkout_contract.sql
+            supabase/migrations/20261204100300_site_publishing_customer_order_recovery.sql
+            supabase/migrations/20261204100400_block_account_deletion_with_open_site_orders.sql
+            supabase/migrations/20261204100500_strict_paid_site_publication_gate.sql
+            supabase/migrations/20261204100600_serialized_public_submission_entitlement.sql
+            supabase/migrations/20261204100700_serialized_expiry_and_unpublish_writer_protocol.sql
+            supabase/migrations/20261204100800_anonymize_site_publishing_orders_on_account_deletion.sql
           )
           for file in "${files[@]}"; do
             echo "APPLY disposable only: $file"

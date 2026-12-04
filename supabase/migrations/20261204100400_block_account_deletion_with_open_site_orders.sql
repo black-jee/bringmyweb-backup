@@ -1,8 +1,6 @@
--- PROPOSAL ONLY — Production-baseline-compatible account deletion payment barrier.
--- Replaces the live Production routine without referencing Testing001 legacy
--- organizer/event/payment-evidence tables or the legacy payment-evidence bucket.
--- Depends on the reviewed private.site_publishing_orders ledger being installed
--- first. Do not apply before the complete SQL package has passed replay/tests.
+-- Production migration package module 5/9.
+-- Replay-validated on disposable PostgreSQL 17 against the frozen Production baseline.
+-- Apply only in package order. Public release switches remain fail-closed.
 
 begin;
 

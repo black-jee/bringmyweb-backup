@@ -1,7 +1,6 @@
--- PROPOSAL ONLY — this forward migration is part of the Site Studio one-time
--- payment package. Do not apply to Testing001 or Production until the entire
--- package is reconciled to the actual Production baseline and replay-tested.
--- Depends on 20261127050231_site_studio_one_time_publishing_orders.sql.
+-- Production migration package module 3/9.
+-- Replay-validated on disposable PostgreSQL 17 against the frozen Production baseline.
+-- Apply only in package order. Public release switches remain fail-closed.
 
 begin;
 

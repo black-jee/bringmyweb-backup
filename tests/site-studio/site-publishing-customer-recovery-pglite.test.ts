@@ -30,7 +30,7 @@ Deno.test("customer publishing-order recovery is authenticated, owner-scoped, an
     `);
 
     const migration = await Deno.readTextFile(
-      new URL("../../supabase/migrations/20261203140000_site_publishing_customer_order_recovery.sql", import.meta.url),
+      new URL("../../supabase/migrations/20261204100300_site_publishing_customer_order_recovery.sql", import.meta.url),
     );
     await db.exec(migration);
 

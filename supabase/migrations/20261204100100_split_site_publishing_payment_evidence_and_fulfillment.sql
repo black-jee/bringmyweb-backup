@@ -1,7 +1,6 @@
--- PROPOSAL ONLY — private payment-evidence ledger and service-role RPCs.
--- This module depends on the reviewed one-time order ledger and Production
--- billing-constraint parity. Do not install independently or before the full
--- package has passed disposable PostgreSQL 17 replay and concurrency tests.
+-- Production migration package module 2/9.
+-- Replay-validated on disposable PostgreSQL 17 against the frozen Production baseline.
+-- Apply only in package order. Public release switches remain fail-closed.
 
 begin;
 
