@@ -73,13 +73,26 @@ Deno.serve(async (req: Request) => {
     return reply(origin, 404, { error: "upgrade_order_not_reconcilable" });
   }
 
+  if (context.order_status === "paid") {
+    return reply(origin, 200, {
+      ok: true,
+      reconciled: true,
+      payment: "captured",
+      entitlement: "active",
+      alreadyApplied: true,
+    });
+  }
+
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   try {
     let providerOrder: Record<string, any>;
     if (typeof context.provider_order_id === "string" && context.provider_order_id) {
       providerOrder = await providerGet(`orders/${encodeURIComponent(context.provider_order_id)}`, keyId, keySecret);
     } else {
-      const query = new URLSearchParams({ count: "100" });
+      // Razorpay supports exact receipt filtering. Avoid searching only the
+      // newest 100 account orders, which could leave an older timed-out order
+      // permanently undiscoverable after the account becomes active.
+      const query = new URLSearchParams({ count: "100", receipt: context.receipt });
       const collection = await providerGet(`orders?${query.toString()}`, keyId, keySecret);
       if (!Array.isArray(collection.items)) throw new Error("provider_order_collection_invalid");
       const matches = collection.items.filter((item: unknown) => record(item) && item.receipt === context.receipt);
