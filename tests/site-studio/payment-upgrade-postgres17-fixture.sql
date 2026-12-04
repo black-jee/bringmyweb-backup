@@ -16,7 +16,7 @@ language sql stable
 as $$ select true $$;
 create function private.site_preview_publishing_release_ready() returns boolean
 language sql stable
-as $ select true $;
+as $preview_ready$ select true $preview_ready$;
 
 create table private.site_studio_schema_installation_state(
   singleton boolean primary key default true,
