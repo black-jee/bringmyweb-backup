@@ -2155,7 +2155,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             return <article className="studio-billing-card" key={item.project_id + ":" + item.receipt_reference}>
               <div className="studio-billing-card__main">
                 <span className="studio-billing-card__site">{siteName}</span>
-                <strong>{plan?.label || item.plan_id || "Publishing plan"} · ₹{(Number(item.amount_minor || 0) / 100).toLocaleString("en-IN")}</strong>
+                <strong>{item.order_kind === "upgrade" ? "Upgrade to " : ""}{plan?.label || item.plan_id || "Publishing plan"} · ₹{(Number(item.amount_minor || 0) / 100).toLocaleString("en-IN")}</strong>
                 <p>{statusLabel} · Ordered {formatBillingDate(item.order_created_at)}</p>
                 {item.paid_at ? <p>Payment recorded: {formatBillingDate(item.paid_at)}</p> : null}
                 <p>Receipt reference: {item.receipt_reference || "Not available"}</p>
