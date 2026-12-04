@@ -304,6 +304,29 @@ create table if not exists private.site_test_payment_upgrade_webhook_events (
 alter table private.site_test_payment_upgrade_webhook_events enable row level security;
 revoke all on table private.site_test_payment_upgrade_webhook_events from public,anon,authenticated,service_role;
 
+-- Resolve only an already-attached provider order for the upgrade webhook.
+-- Unknown provider-order creation remains retryable; the webhook is not discarded.
+create or replace function public.get_site_test_payment_upgrade_webhook_context(
+  p_provider_order_id text
+)
+returns table(upgrade_order_id uuid, amount_minor bigint, currency text)
+language sql
+security definer
+set search_path = ''
+as $function$
+  select o.id,o.amount_due_minor,'INR'::text
+    from private.site_test_payment_upgrade_orders o
+   where o.provider_order_id=p_provider_order_id
+     and o.status in ('created','paid')
+   limit 1
+$function$;
+
+revoke all on function public.get_site_test_payment_upgrade_webhook_context(text)
+  from public,anon,authenticated;
+grant execute on function public.get_site_test_payment_upgrade_webhook_context(text)
+  to service_role;
+
+
 create or replace function public.record_site_test_payment_upgrade_evidence(
   p_upgrade_order_id uuid,
   p_event_id text,
