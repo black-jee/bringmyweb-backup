@@ -16,7 +16,19 @@ language sql stable
 as $$ select true $$;
 create function private.site_preview_publishing_release_ready() returns boolean
 language sql stable
-as $$ select true $$;
+as $ select true $;
+
+create table private.site_studio_schema_installation_state(
+  singleton boolean primary key default true,
+  ready boolean not null,
+  verified_at timestamptz
+);
+insert into private.site_studio_schema_installation_state(singleton,ready,verified_at)
+values(true,true,now());
+create function private.site_studio_schema_installation_ready() returns boolean
+language sql stable
+as $ select coalesce((select ready and verified_at is not null
+  from private.site_studio_schema_installation_state where singleton=true),false) $;
 
 create table private.site_test_payment_lane_settings(
   singleton boolean primary key,
