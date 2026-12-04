@@ -130,17 +130,14 @@ jobs:
             if v_job_count <> 1 then
               raise exception 'expiry_schedule_missing_or_duplicated';
             end if;
-            if exists (
+            if not exists (
               select 1 from private.site_asset_release_settings
-               where singleton=true and public_enforcement_enabled
+               where singleton=true
+                 and public_enforcement_enabled=false
+                 and preview_publishing_enabled=false
+                 and private_asset_delivery_enabled=false
             ) then
-              raise exception 'public_enforcement_must_remain_disabled';
-            end if;
-            if exists (
-              select 1 from private.site_billing_enforcement_settings
-               where singleton=true and (preview_publishing_enabled or private_asset_delivery_enabled)
-            ) then
-              raise exception 'preview_or_private_asset_release_must_remain_disabled';
+              raise exception 'all_publication_and_asset_release_switches_must_remain_disabled';
             end if;
           end
           $verify$;
