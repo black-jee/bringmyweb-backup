@@ -204,6 +204,7 @@ jobs:
         run: |
           deno test --allow-env --allow-read --allow-net \
             supabase/functions/_shared/account-deletion.test.ts \
+            supabase/functions/site-publishing-payment-handlers.test.ts \
             supabase/functions/_shared/request-body.test.ts \
             supabase/functions/production-owner-bootstrap/index_test.ts \
             supabase/functions/site-public-asset/index_test.ts \

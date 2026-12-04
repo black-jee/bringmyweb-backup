@@ -20,7 +20,7 @@ function reply(origin: string, status: number, body: Record<string, unknown>) {
   });
 }
 
-Deno.serve(async (req: Request) => {
+export async function handleRequest(req: Request) {
   const origin = req.headers.get("origin") ?? "";
   if (!isAllowedSitePublishingOrigin(origin)) return reply(origin, 403, { error: "origin_not_allowed" });
   if (req.method === "OPTIONS") {
@@ -208,4 +208,6 @@ Deno.serve(async (req: Request) => {
     ok: true,
     alreadyFinalized: result.applied === false,
   });
-});
+}
+
+if (import.meta.main) Deno.serve(handleRequest);

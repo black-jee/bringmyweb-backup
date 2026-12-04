@@ -43,7 +43,7 @@ async function providerGet(url: string, keyId: string, keySecret: string) {
   return parsed as Record<string, unknown>;
 }
 
-Deno.serve(async (req: Request) => {
+export async function handleRequest(req: Request) {
   const origin = req.headers.get("origin") ?? "";
   if (!isAllowedSitePublishingOrigin(origin)) return json(origin, 403, { error: "origin_not_allowed" });
   if (req.method === "OPTIONS") {
@@ -274,4 +274,6 @@ Deno.serve(async (req: Request) => {
     payment: "verified",
     duplicate: !final.applied,
   });
-});
+}
+
+if (import.meta.main) Deno.serve(handleRequest);
