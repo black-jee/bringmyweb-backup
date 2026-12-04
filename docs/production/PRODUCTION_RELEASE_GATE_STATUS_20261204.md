@@ -102,3 +102,19 @@ A fresh read-only Production catalog query counted 68 `SECURITY DEFINER` routine
 A fresh private-table catalog query found 18 ordinary tables in schema `private`; all 18 have RLS enabled, and 11 currently have no RLS policies. This is not evidence that those tables are exposed through PostgREST. The live schema grants still show USAGE (not CREATE) for anon/authenticated on `private`; effective PostgREST exposed-schema configuration remains unverified. Do not change grants or policies based on these facts alone.
 
 The latest scheduler query returned exactly one active `site-entitlement-expiry` job, with 221 executions in the preceding 24 hours: 221 succeeded and 0 failed. These are read-only observations; no scheduler or database setting was changed.
+
+
+## Additional private-schema SECURITY DEFINER EXECUTE inventory — 2026-12-04
+
+A further read-only catalog query counted SECURITY DEFINER routines with effective EXECUTE for API roles, grouped by schema and grantee:
+
+| Schema | anon | authenticated | service_role |
+|---|---:|---:|---:|
+| `public` | 3 | 15 | 25 |
+| `private` | 4 | 19 | (not material to client exposure) |
+
+The four `private` routines executable by `anon` and 19 executable by `authenticated` are an additional reason the effective PostgREST exposed-schema configuration is a hard blocker. Schema USAGE and function EXECUTE grants together mean that if `private` is included in the exposed schema list, private SECURITY DEFINER routines may become callable as RPCs. This is a conditional exposure risk, **not evidence that Production currently exposes `private`**. The Supabase advisor's 3/15 counts are specifically its public-schema findings and do not include this private-schema inventory.
+
+Do not respond by blanket-revoking the private function grants: some are intentional internal/application paths, and RLS policies or SECURITY DEFINER callers may depend on them. First obtain the actual effective exposed-schema list from the Supabase project configuration surface. If `private` is exposed, stop customer release and prepare a dependency-reviewed remediation that removes client exposure without breaking trusted internal callers, then validate it through disposable Postgres 17 and real PostgREST HTTP tests. If `private` is not exposed, retain the evidence and still test the boundary directly.
+
+The inventory was obtained using `has_function_privilege` for `anon`, `authenticated`, and `service_role`; it reports effective EXECUTE privileges, not merely explicit ACL text. No grants, policies, functions, or API settings were changed.
