@@ -2102,3 +2102,17 @@ The Supabase Management API documentation identifies read-only endpoints for:
 The connected Supabase tools still do not expose these endpoints. No Management API token was available in this session. Do not ask the user to paste tokens or secret values into chat; use an authorized read-only Management API connection with the minimum read scopes, and report secret names/presence only.
 
 No Production schema, migration, Auth setting, secret, Edge Function, hosting deployment, customer payment, or public release switch was changed in this continuation. The four customer payment functions remain undeployed, and browser E2E remains blocked pending a safe isolated Test Mode browser runner. Keep PR #10 draft/open/unmerged and keep Production release gates disabled until their independent evidence and approvals are complete.
+
+
+## Continued live inventory — 2026-12-04 (read-only)
+
+A fresh Supabase connector read against Production `gttcbcmwibafbvkebhhh` reconfirmed:
+- Project `bringmyweb-production` is `ACTIVE_HEALTHY`, PostgreSQL `17.12.0.002`, region `ap-south-1`.
+- Security Advisor remains complete and reports 3 anon-executable SECURITY DEFINER functions, 15 authenticated-executable SECURITY DEFINER functions, 11 private tables with RLS enabled/no policies, and leaked-password protection disabled. These findings require function-by-function authorization and exposure review; they do not justify blanket ACL revocation.
+- Exactly two Edge Functions are active: `production-owner-bootstrap` v3 (`verify_jwt=true`) and `site-public-asset` v1 (`verify_jwt=false`). The four customer publishing/payment handlers remain absent from Production.
+
+A fresh Render service read confirms `bringmyweb-backup` is a static site on branch `fix/razorpay-testing001-preview-cors`, URL `https://bringmyweb-backup.onrender.com`, with `autoDeploy=no` and `autoDeployTrigger=off`. No deploy was triggered. The Render connector exposes no read-only environment-variable inventory action, so Render server-side secret names/presence remain unverified.
+
+The documentation-only checkpoint commit `480940eb42d3d4b9988eca649511ff68d52f9379` is now the PR head. Its path is excluded from both PR workflow triggers, so no new Actions run was expected or claimed for that commit. The prior successful build and PostgreSQL 17 runs apply to the code head before this documentation-only commit.
+
+No Production database, Auth, PostgREST, secret, Edge Function, hosting configuration, deployment, payment, or release switch was changed during this continuation.
