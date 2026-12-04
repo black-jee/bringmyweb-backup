@@ -278,3 +278,133 @@ revoke all on function public.mark_site_test_payment_upgrade_provider_unknown(uu
   from public,anon,authenticated;
 grant execute on function public.mark_site_test_payment_upgrade_provider_unknown(uuid)
   to service_role;
+
+
+-- Separate evidence table is intentional: the existing evidence table has a
+-- foreign key to the first-purchase ledger and must not be weakened or repurposed.
+create table if not exists private.site_test_payment_upgrade_webhook_events (
+  id uuid primary key default gen_random_uuid(),
+  provider_event_id text not null unique,
+  upgrade_order_id uuid not null references private.site_test_payment_upgrade_orders(id) on delete restrict,
+  provider_payment_id text not null,
+  payload_sha256 text not null check (payload_sha256 ~ '^[0-9a-f]{64}$'),
+  event_created_at timestamptz not null,
+  verification_source text not null check (
+    verification_source in ('webhook','checkout_api','reconciliation_api')
+  ),
+  delivery_count integer not null default 1 check (delivery_count >= 1),
+  processing_status text not null default 'pending'
+    check (processing_status in ('pending','processed','retryable_failure')),
+  processed_at timestamptz,
+  created_at timestamptz not null default statement_timestamp(),
+  unique(upgrade_order_id,provider_payment_id),
+  check ((processing_status='processed')=(processed_at is not null))
+);
+
+alter table private.site_test_payment_upgrade_webhook_events enable row level security;
+revoke all on table private.site_test_payment_upgrade_webhook_events from public,anon,authenticated,service_role;
+
+create or replace function public.record_site_test_payment_upgrade_evidence(
+  p_upgrade_order_id uuid,
+  p_event_id text,
+  p_provider_order_id text,
+  p_provider_payment_id text,
+  p_amount_minor bigint,
+  p_currency text,
+  p_event_created_at timestamptz,
+  p_payload_sha256 text,
+  p_verification_source text default 'checkout_api'
+)
+returns table(recorded boolean, duplicate_event boolean, upgrade_order_id uuid, duplicate_count integer)
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_order private.site_test_payment_upgrade_orders%rowtype;
+  v_event private.site_test_payment_upgrade_webhook_events%rowtype;
+  v_inserted integer := 0;
+  v_duplicate boolean := false;
+begin
+  if p_upgrade_order_id is null
+     or p_event_id is null or length(btrim(p_event_id)) not between 1 and 128
+     or p_provider_order_id is null or p_provider_order_id !~ '^order_[A-Za-z0-9_-]{1,120}$'
+     or p_provider_payment_id is null or p_provider_payment_id !~ '^pay_[A-Za-z0-9_-]{1,120}$'
+     or p_amount_minor is null or p_amount_minor <= 0
+     or p_currency is distinct from 'INR'
+     or p_event_created_at is null
+     or p_payload_sha256 is null or p_payload_sha256 !~ '^[0-9a-f]{64}$'
+     or p_verification_source not in ('webhook','checkout_api','reconciliation_api') then
+    raise exception 'invalid_test_payment_upgrade_evidence' using errcode='22023';
+  end if;
+
+  select o.* into v_order
+    from private.site_test_payment_upgrade_orders o
+   where o.id=p_upgrade_order_id;
+  if not found
+     or v_order.provider_order_id is distinct from p_provider_order_id
+     or v_order.amount_due_minor is distinct from p_amount_minor
+     or v_order.status not in ('created','paid') then
+    raise exception 'test_payment_upgrade_evidence_order_mismatch' using errcode='23514';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_order.owner_user_id::text,0));
+  perform pg_advisory_xact_lock(hashtextextended('site-test-payment:'||v_order.project_id::text,0));
+  perform pg_advisory_xact_lock(hashtextextended('razorpay-payment:'||p_provider_payment_id,0));
+
+  select o.* into v_order
+    from private.site_test_payment_upgrade_orders o
+   where o.id=p_upgrade_order_id
+   for update;
+  if not found or v_order.provider_order_id is distinct from p_provider_order_id
+     or v_order.amount_due_minor is distinct from p_amount_minor then
+    raise exception 'test_payment_upgrade_evidence_order_mismatch' using errcode='23514';
+  end if;
+
+  if exists (
+    select 1 from private.site_test_payment_upgrade_webhook_events e
+     where e.provider_payment_id=p_provider_payment_id
+       and e.upgrade_order_id<>v_order.id
+  ) then
+    raise exception 'test_payment_upgrade_payment_collision' using errcode='23514';
+  end if;
+
+  insert into private.site_test_payment_upgrade_webhook_events(
+    provider_event_id,upgrade_order_id,provider_payment_id,payload_sha256,
+    event_created_at,verification_source
+  ) values (
+    btrim(p_event_id),v_order.id,p_provider_payment_id,p_payload_sha256,
+    p_event_created_at,p_verification_source
+  ) on conflict(provider_event_id) do nothing;
+  get diagnostics v_inserted=row_count;
+
+  select e.* into v_event
+    from private.site_test_payment_upgrade_webhook_events e
+   where e.provider_event_id=btrim(p_event_id)
+   for update;
+  if not found or v_event.upgrade_order_id is distinct from v_order.id
+     or v_event.provider_payment_id is distinct from p_provider_payment_id
+     or v_event.event_created_at is distinct from p_event_created_at
+     or v_event.verification_source is distinct from p_verification_source
+     or (p_verification_source='webhook' and v_event.payload_sha256 is distinct from p_payload_sha256) then
+    raise exception 'test_payment_upgrade_event_collision' using errcode='23514';
+  end if;
+
+  if v_inserted=0 then
+    update private.site_test_payment_upgrade_webhook_events
+       set delivery_count=delivery_count+1
+     where provider_event_id=btrim(p_event_id);
+    v_duplicate:=true;
+  end if;
+
+  return query
+  select true,v_duplicate,v_order.id,e.delivery_count
+    from private.site_test_payment_upgrade_webhook_events e
+   where e.provider_event_id=btrim(p_event_id);
+end;
+$function$;
+
+revoke all on function public.record_site_test_payment_upgrade_evidence(uuid,text,text,text,bigint,text,timestamptz,text,text)
+  from public,anon,authenticated;
+grant execute on function public.record_site_test_payment_upgrade_evidence(uuid,text,text,text,bigint,text,timestamptz,text,text)
+  to service_role;
