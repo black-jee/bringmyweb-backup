@@ -6,7 +6,7 @@
 
 - Repository: `black-jee/bringmyweb-backup`
 - Active working branch: `feat/payment-entitlements-proration`
-- Latest implementation checkpoint: `fc8e95e538f2ff0bdaaea25de82ae2c2d0b90b8a`  
+- Latest implementation checkpoint: `b77b8d3d88cbeb71e0de4b8b8c634b38b54d4583`  
 Handover refresh commit: `668d847e2fd97e4ba9b7a54786677207c55c885e`
 - Separate existing PR #11: [open, draft, unmerged](https://github.com/black-jee/bringmyweb-backup/pull/11). It has head `fix/production-gmail-workspace-access` and base `fix/strict-paid-publication-gate`; do not merge, close, or retarget it.
 - Preview/Test Supabase: Testing001 `vctyqqzedytovfsayqae`.
@@ -63,9 +63,10 @@ Business rules:
 - Upgrade reservation idempotency keys are now bound to one target plan. A cross-plan reuse returns a conflict; an already-paid retry returns a recoverable paid state; only a definitively rejected `failed` reservation is marked terminal so the browser can safely generate a new request key.
 - Upgrade finalization now permits a newer published content version of the same template package while checkout is open. It still rejects a missing publication or a changed template package. Captured payment fulfillment is not blocked by disabling future Test Mode orders, and an existing idempotent reservation remains retrievable after new-order gates change.
 - Customer payment history now returns a stable internal `order_id`; the UI keys rows by project, order kind and order ID, so masked receipt collisions cannot duplicate React keys. Provider references remain masked.
-- Added `.github/workflows/payment-upgrade-focused-validation.yml`. Latest focused run `47404025551` completed **successfully**: Node source-contract tests, all three disposable PGlite tests, and Deno type-checking for the four upgrade Edge Functions passed.
-- Added `.github/workflows/payment-upgrade-postgres17-validation.yml`. Latest PostgreSQL 17 run `47404219578` completed **successfully** against a disposable `postgres:17` service. It applied the three proposal SQL files and verified the quote, reservation, captured evidence, finalization, same-template republish, checkout-lane shutdown recovery, idempotent paid retry, and owner-scoped masked payment history.
+- Added `.github/workflows/payment-upgrade-focused-validation.yml`. Latest focused run `47405280497` completed **successfully**: Node source-contract tests, all three disposable PGlite tests, and Deno type-checking for the four upgrade Edge Functions passed.
+- Added `.github/workflows/payment-upgrade-postgres17-validation.yml`. Latest PostgreSQL 17 run `47405289974` completed **successfully** against a disposable `postgres:17` service. It applied the three proposal SQL files and verified the quote, reservation, captured evidence, finalization, same-template republish, checkout-lane shutdown recovery, idempotent paid retry, and owner-scoped masked payment history.
 - Both validation workflows use synthetic fixtures and disposable databases only. No remote Supabase URL, API key, or Production credential is configured; no proposal was applied to Testing001 or Production.
+- Read-only Testing001 catalog review confirmed the expected existing project/version/publication/billing/one-time-order columns and the existing `private.site_studio_schema_installation_ready()` barrier. Its readiness marker was true at inspection time. The new upgrade reservation RPC now enforces this barrier for new payable orders, but checks idempotent retries first so existing orders remain recoverable if readiness later closes. The two upgrade ledger tables are absent from Testing001; none of the proposal SQL has been applied.
 - Full payment receipt/history is not yet exposed in the customer workspace; the current billing overview shows the latest recorded payment only. Do not imply downloadable receipts exist.
 - Support is currently basic ticket intake/history. Server-derived payment/event snapshots, customer-agent replies, and advanced admin triage remain deferred.
 - Payment history UI is hidden unless `VITE_SITE_BILLING_HISTORY_ENABLED=true`; its RPC exists only in `supabase/validation/site_publishing_payment_history_rpc_proposal.sql`. Do not enable the flag until the exact proposal is approved, installed, and verified in that environment.
