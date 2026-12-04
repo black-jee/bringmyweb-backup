@@ -23,6 +23,7 @@ on:
       - "scripts/test-site-publishing-renewal-expiry-concurrency.sh"
       - "scripts/test-site-public-submission-expiry-concurrency.sh"
       - "scripts/test-site-publishing-account-deletion-concurrency.sh"
+      - "scripts/test-site-publication-expiry-concurrency.sh"
       - ".github/workflows/site-publishing-pg17-validation.yml"
   workflow_dispatch:
 
@@ -160,6 +161,12 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: bash scripts/test-site-publishing-account-deletion-concurrency.sh
+        timeout-minutes: 10
+
+      - name: Run paid publication versus expiry PostgreSQL races
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: bash scripts/test-site-publication-expiry-concurrency.sh
         timeout-minutes: 10
 
       - name: Install and verify expiry schedule after concurrency races
