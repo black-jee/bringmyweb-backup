@@ -1,6 +1,6 @@
 # Strict paid publication gate — validation plan
 
-Status: proposal only. The companion SQL is not approved for Production installation. The latest disposable PostgreSQL 17 replay and 19 real concurrency races passed on 2026-12-04; Production remains unchanged apart from the separately approved pg_cron extension install.
+Status: historical validation plan, superseded by the current Production reconciliation addendum at the end of this document. The nine-module publishing package and separate expiry schedule are now recorded in the live Production migration ledger and independently verified. Do not replay or reinstall them. All release switches remain disabled; customer payment Edge Functions remain undeployed.
 
 ## Intended authorization rule
 
@@ -884,3 +884,49 @@ Fresh read-only Production verification:
 The full disposable PostgreSQL 17 workflow passed on the exact pre-ledger-reconciliation PR #10 head `e7d58226fb694deafa07224099cfc5a276386fa3`: https://github.com/black-jee/bringmyweb-backup/actions/runs/47309643041. It replayed the frozen baseline and complete package, passed catalog/privilege/fail-closed checks, all 20 real concurrency races (including checkout/finalization and paid publication/expiry), Deno type-checks, Deno unit tests, targeted source-contract tests, and disposable-stack cleanup. The current branch then received commit `59f5bbf4f6935fecc216887f5a61b465e3ed9f99` adding the two ledger-matching scheduler migration files; a validation run for that new head is required before treating the repository head itself as green.
 
 Remaining release gates are unchanged: deploy/test the four customer payment Edge Functions only after verifying the required secrets and legal/business flags; verify effective PostgREST and Auth configuration; complete browser E2E; review the SECURITY DEFINER advisor findings function-by-function. Do not enable public release switches or deploy the frontend until these gates pass.
+
+
+---
+
+## Current Production and validation reconciliation — 2026-12-04 11:20 UTC
+
+This section supersedes the historical pre-install statements above. A fresh read-only inspection of Production project `gttcbcmwibafbvkebhhh` (ACTIVE_HEALTHY, PostgreSQL 17.12, ap-south-1) confirms:
+
+- The nine publishing modules are recorded in the live migration ledger at versions `20261204094238` through `20261204094348`.
+- The separate expiry schedule is recorded at `20261204094657`.
+- Order/evidence tables, paid-entitlement predicate, checkout and recovery RPCs, evidence recording and fulfillment RPCs exist.
+- The live `public.publish_site_version(uuid,bigint)` calls `site_project_has_paid_publishing_entitlement`; authenticated EXECUTE is allowed and anon EXECUTE is denied.
+- The expiry worker carries `site-studio-expiry-lock-protocol-v1`.
+- Exactly one active `site-entitlement-expiry` cron job runs every minute as `postgres` against database `postgres`; the job role can execute the worker. The latest ten executions succeeded; 87 executions were recorded in the last 24 hours with zero failures.
+- The public-submission tables have both release-gate triggers and entitlement-gate triggers. The entitlement trigger functions acquire owner and project advisory locks, then recheck the canonical entitlement after locks using `clock_timestamp()`. The separate enquiry/form/review release switches are all false.
+- Production has zero Site Studio projects, billing accounts, publishing orders, and payment-evidence rows.
+- Public enforcement, preview publishing, and private asset delivery remain false.
+
+The repository contained two byte-identical expiry scheduler migration files, `20261204094657` and unrecorded `20261204094911`. The live ledger records only `20261204094657`; the duplicate unrecorded executable migration `20261204094911` has been removed from the PR branch to prevent a redundant scheduler ledger entry.
+
+## Latest disposable validation result
+
+Workflow [47323406851](https://github.com/black-jee/bringmyweb-backup/actions/runs/47323406851) completed successfully for the current payment-handler recovery test and reconciliation documentation commit:
+
+- Frozen 20-module Production baseline replayed into disposable PostgreSQL 17.12.
+- All nine publishing modules applied in dependency order to the disposable database.
+- Catalog/ACL/fail-closed switch verification passed.
+- 20 real two-session concurrency races passed: 5 renewal/expiry, 1 checkout/finalization, 6 enquiry/form/review-versus-expiry, 4 provider claim/attachment-versus-account-deletion, and 4 paid-publication-versus-expiry.
+- Corrected expiry scheduler installed and verified in the disposable database after the worker marker check.
+- All four customer payment Edge Functions type-checked.
+- Deno tests: 34 passed, 0 failed, 11 steps. This includes mocked success paths for create-order, checkout verification, signed webhook evidence/fulfillment, and the new successful reconciliation recovery path.
+- Node source-contract tests: 48 passed, 0 failed.
+- Disposable Supabase stack cleanup succeeded.
+
+This is strong disposable database/concurrency and mocked-handler evidence. It does not prove Production Auth/PostgREST configuration, secret presence, a real Razorpay Test Mode provider session, or browser E2E.
+
+## Remaining hard release gates
+
+1. Effective Production PostgREST exposed schemas remain unverified. SQL shows `private` schema USAGE for anon/authenticated, but that alone does not prove it is exposed. No `pgrst.db_schemas` setting was visible in the database role settings; the effective API setting must be read through the supported Supabase project configuration surface.
+2. Auth provider/Google OAuth redirect URLs, MFA/AAL2 configuration, and leaked-password protection remain unverified or incomplete. The Security Advisor reports leaked-password protection disabled.
+3. Presence of required Edge Function secret names remains unverified; never read or disclose their values. The current Supabase connector has no Edge Function secret-listing action.
+4. Five independent business/legal approvals remain required before setting any `DIMW_BILLING_*` flags: checkout, terms, tax treatment, adult representative, and public entitlement release.
+5. Browser E2E in a safe Test Mode environment remains outstanding: signup/login, project/template editing, checkout, callback/webhook, reconciliation, publication, captured-but-unpublished retry, unpublish, expiry, and account deletion.
+6. The four customer payment Edge Functions remain undeployed. Vercel Production remains held and Render auto-deploy remains disabled.
+
+Do not merge PR #10, deploy the customer payment functions, deploy the frontend, initiate a payment, or enable any public/preview/private-asset/submission release switch until the above gates pass and the user separately approves deployment/release actions. Do not replay the already-recorded Production migrations.
