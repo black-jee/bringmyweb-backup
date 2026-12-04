@@ -373,6 +373,14 @@ test("payment evidence ingestion and fulfillment preserve the same owner-project
   const billingWrite = finalizer.indexOf("insert into public.site_billing_accounts");
   assert.ok(finalizerOwnerLock >= 0 && finalizerProjectLock > finalizerOwnerLock);
   assert.ok(finalizerOrderLock > finalizerProjectLock && billingWrite > finalizerOrderLock);
+  const paidTimestamp = finalizer.indexOf("v_paid_at := pg_catalog.clock_timestamp()");
+  const paidOrderWrite = finalizer.indexOf("paid_at = v_paid_at");
+  const billingPeriodWrite = finalizer.indexOf("billing_period_start =");
+  assert.ok(paidTimestamp > finalizerOrderLock, "paid timestamp must be captured only after the order row lock");
+  assert.ok(paidOrderWrite > paidTimestamp && billingPeriodWrite > paidTimestamp);
+  assert.match(finalizer, /v_paid_at \+ make_interval\(days => v_order\.duration_days\)/);
+  assert.match(finalizer, /last_payment_at = v_paid_at[\s\S]*updated_at = v_paid_at/);
+  assert.doesNotMatch(finalizer.slice(paidTimestamp), /now\(\)/, "entitlement dates must not use the transaction-start timestamp after lock waits");
   assert.match(record, /provider_event_id\) do nothing/);
   assert.match(record, /publishing_payment_event_id_collision/);
   assert.match(record, /publishing_payment_id_order_collision/);
