@@ -1963,3 +1963,20 @@ Supersedes the handler-test coverage wording in the checkpoint immediately above
 - Disposable Supabase stack cleanup passed.
 
 The successful webhook unit test does not substitute for full success-path tests of create-order, verify-payment and recovery, nor a real local Supabase/Razorpay simulator journey. Production secret presence, legal/business flags, effective PostgREST/Auth configuration and browser E2E remain outstanding. The nine-module SQL approval remains conditional and pinned; no Production installation, customer Edge Function deployment, expiry schedule, payment or release switch change has occurred.
+
+## Production SQL package approval and migration-order correction — 2026-12-04
+
+The user explicitly approved the exact nine-module Site Studio publishing SQL package. The Production pre-install snapshot was refreshed read-only immediately before installation planning:
+- Project `gttcbcmwibafbvkebhhh`, ACTIVE_HEALTHY, PostgreSQL 17.12, region `ap-south-1`.
+- Migration ledger: 24 rows; latest existing version `20261203203802`.
+- `pg_cron` 1.6.4 installed separately; zero cron jobs.
+- Site Studio projects and billing accounts both zero.
+- Publishing-order/evidence tables and paid-entitlement predicate absent.
+- Public enforcement, preview publishing and private asset delivery switches all false.
+- No customer payment Edge Functions deployed; only owner-bootstrap v3 and site-public-asset v1 active.
+
+The original nine draft SQL bodies had filenames earlier than Production's latest migration. To avoid out-of-order migrations, the package was copied into canonical installable files `20261204100000` through `20261204100800` in exact dependency order. Each copied body is unchanged from its original `BEGIN` through `COMMIT`; only the leading comment and filename were updated. The five old draft migration files were removed from `supabase/migrations`; the four `supabase/proposals` originals remain as review history. Tests and the PostgreSQL 17 workflow now use the canonical migration paths.
+
+Latest code commit: `9aaaaa0c244fae8012e5dff4a059153ad5a0182a`. PR #10 remains open/draft/unmerged. Latest PostgreSQL 17 validation is running as Actions run `47307770809`; the immediately preceding run `47307051513` passed replay/concurrency and Deno tests (34 passed) but failed two source-contract references after the filename change. Those two stale references were corrected in the latest commit.
+
+Do not install Production until run `47307770809` is fully successful. After the nine modules are installed through Supabase migration tooling, reconcile repository migration filenames to the actual recorded Production migration versions if the tool generates timestamps. Then independently verify all tables, functions, ACLs, triggers, constraints and release switches. Install the expiry schedule as a separate step only after the corrected worker is verified. Do not deploy customer payment functions or enable legal/business release flags without their separate configuration/approval gates. No merge, Render deploy, payment or release switch change is authorized by this package approval.
