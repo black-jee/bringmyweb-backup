@@ -5,6 +5,9 @@ const ownerId = "11111111-1111-4111-8111-111111111111";
 const projectId = "22222222-2222-4222-8222-222222222222";
 const versionId = "33333333-3333-4333-8333-333333333333";
 const requestId = "44444444-4444-4444-8444-444444444444";
+const secondProjectId = "55555555-5555-4555-8555-555555555555";
+const secondVersionId = "66666666-6666-4666-8666-666666666666";
+const secondRequestId = "77777777-7777-4777-8777-777777777777";
 
 function splitSqlStatements(source: string) {
   const statements: string[] = [];
@@ -191,6 +194,44 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
       "select status from private.site_test_payment_upgrade_orders where id=$1",
       [reservation.upgrade_order_id],
     )).rows[0].status, "paid");
+
+    // A source-plan/date mutation after quote creation invalidates finalization.
+    await db.exec(`
+      insert into public.site_projects(id,owner_user_id,status)
+        values ('55555555-5555-4555-8555-555555555555','11111111-1111-4111-8111-111111111111','published');
+      insert into public.site_versions(id,project_id,owner_user_id,package_id,package_version,schema_version)
+        values ('66666666-6666-4666-8666-666666666666','55555555-5555-4555-8555-555555555555','11111111-1111-4111-8111-111111111111','tpl_serene_studio_v1','1.0.0',1);
+      insert into public.site_publications(project_id,owner_user_id,is_published,version_id)
+        values ('55555555-5555-4555-8555-555555555555','11111111-1111-4111-8111-111111111111',true,'66666666-6666-4666-8666-666666666666');
+    `);
+    await db.query(`
+      insert into public.site_billing_accounts(
+        project_id,owner_user_id,billing_status,amount_minor,currency,pricing_version,billing_plan_id,
+        billing_period_start,billing_period_end,last_payment_at,razorpay_order_id,razorpay_payment_id
+      ) values ($1,$2,'active',70000,'INR','dimw-test-one-time-v1','publish_3_months',$3,$4,$3,'order_source_456','pay_source_456')
+    `, [secondProjectId, ownerId, periodStart, periodEnd]);
+    const secondReservation = (await db.query(
+      "select * from public.reserve_site_test_payment_upgrade_order($1,'publish_6_months',$2)",
+      [secondProjectId, secondRequestId],
+    )).rows[0];
+    await db.query(
+      "select public.record_site_test_payment_upgrade_provider_order($1,'order_upgrade_456',$2,'INR')",
+      [secondReservation.upgrade_order_id, Number(secondReservation.amount_minor)],
+    );
+    await db.query(
+      "update public.site_billing_accounts set billing_period_end=billing_period_end - interval '1 second' where project_id=$1",
+      [secondProjectId],
+    );
+    await db.query(
+      `select * from public.record_site_test_payment_upgrade_evidence(
+        $1,'evt_upgrade_stale_source','order_upgrade_456','pay_upgrade_456',$2,'INR',$3,$4,'webhook'
+      )`,
+      [secondReservation.upgrade_order_id, Number(secondReservation.amount_minor), eventAt, "c".repeat(64)],
+    );
+    await assert.rejects(
+      () => db.query("select * from public.fulfill_site_test_payment_upgrade_evidence('evt_upgrade_stale_source')"),
+      /test_payment_upgrade_source_entitlement_changed/,
+    );
   } finally {
     await db.close();
   }
