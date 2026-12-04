@@ -1,7 +1,7 @@
 import React from "react";
-import { ArrowRight, Bell, Clock3, ExternalLink, Globe2, MoreHorizontal, Orbit } from "lucide-react";
+import { ArrowRight, Bell, Clock3, CreditCard, ExternalLink, Globe2, LifeBuoy, MoreHorizontal, Orbit } from "lucide-react";
 
-export function StudioSiteCard({ site, Preview, loadPreview, previewRevision, busy, enquiryCount, onEdit, onPreview, onCopyLink, onOpenEnquiries, onUnpublish, onRename, formatUpdatedAt }) {
+export function StudioSiteCard({ site, Preview, loadPreview, previewRevision, busy, enquiryCount, onEdit, onPreview, onCopyLink, onOpenEnquiries, onUnpublish, onRename, onBilling, onReport, formatUpdatedAt }) {
   const published = site.status === "published";
   const countReady = Number.isInteger(enquiryCount);
   const countLabel = countReady ? enquiryCount : "—";
@@ -34,6 +34,10 @@ export function StudioSiteCard({ site, Preview, loadPreview, previewRevision, bu
           <details className="studio-site-card-everyday-flow__more">
             <summary aria-label={"More actions for " + site.name} title="More actions"><MoreHorizontal size={18}/></summary>
             <div className="studio-site-card-everyday-flow__menu">
+              <button type="button" onClick={() => onEdit(site)} disabled={busy}>Edit website</button>
+              <button type="button" onClick={() => onPreview(site)} disabled={busy}>Preview website</button>
+              <button type="button" onClick={() => onBilling(site)}><CreditCard size={14}/> Billing &amp; plans</button>
+              {onReport ? <button type="button" onClick={() => onReport(site)}><LifeBuoy size={14}/> Report a problem</button> : null}
               {published ? <>
                 <a href={"/site/" + site.slug} target="_blank" rel="noreferrer"><ExternalLink size={14}/> Open website</a>
                 <button type="button" onClick={() => onCopyLink(site.slug)}><Globe2 size={14}/> Copy link</button>
