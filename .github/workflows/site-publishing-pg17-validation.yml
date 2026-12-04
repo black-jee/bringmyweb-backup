@@ -21,6 +21,7 @@ on:
       - "supabase/proposals/20261204180000_anonymize_site_publishing_orders_on_account_deletion.sql"
       - "supabase/proposals/20261204190000_schedule_site_publication_expiry.sql"
       - "scripts/test-site-publishing-renewal-expiry-concurrency.sh"
+      - "scripts/test-site-public-submission-expiry-concurrency.sh"
       - ".github/workflows/site-publishing-pg17-validation.yml"
   workflow_dispatch:
 
@@ -147,6 +148,12 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: bash scripts/test-site-publishing-renewal-expiry-concurrency.sh
         timeout-minutes: 5
+
+      - name: Run enquiry, form and review submission-versus-expiry races
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: bash scripts/test-site-public-submission-expiry-concurrency.sh
+        timeout-minutes: 10
 
       - name: Install and verify expiry schedule after concurrency races
         env:
