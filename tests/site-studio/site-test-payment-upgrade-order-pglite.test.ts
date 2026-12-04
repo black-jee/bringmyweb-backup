@@ -161,6 +161,23 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
     assert.equal(Number(reservation.amount_minor), 88889);
     assert.equal(reservation.order_status, "reserved");
 
+    // The installation barrier blocks a new payable order but does not hide
+    // an already-reserved idempotent retry.
+    await db.query("update private.site_studio_schema_installation_state set ready=false,verified_at=null");
+    await assert.rejects(
+      () => db.query(
+        "select * from public.reserve_site_test_payment_upgrade_order($1,'publish_6_months',$2)",
+        [projectId, "99999999-9999-4999-8999-999999999998"],
+      ),
+      /site_studio_schema_not_ready/,
+    );
+    const reservedRetry = (await db.query(
+      "select * from public.reserve_site_test_payment_upgrade_order($1,'publish_6_months',$2)",
+      [projectId, requestId],
+    )).rows[0];
+    assert.equal(reservedRetry.order_status, "reserved");
+    await db.query("update private.site_studio_schema_installation_state set ready=true,verified_at=now()");
+
     // An idempotency key is bound to one target plan. Reusing it for another
     // plan must not silently return the first plan's provider order.
     await assert.rejects(
@@ -303,6 +320,14 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
       )`,
       [secondProjectId, ownerId, periodStart, secondVersionId],
     );
+    await assert.rejects(
+      () => db.query(
+        "select * from public.reserve_site_test_payment_upgrade_order($1,'publish_6_months',$2)",
+        [secondProjectId, secondRequestId],
+      ),
+      /site_studio_schema_not_ready/,
+    );
+    await db.query("update private.site_studio_schema_installation_state set ready=true,verified_at=now()");
     const secondReservation = (await db.query(
       "select * from public.reserve_site_test_payment_upgrade_order($1,'publish_6_months',$2)",
       [secondProjectId, secondRequestId],
