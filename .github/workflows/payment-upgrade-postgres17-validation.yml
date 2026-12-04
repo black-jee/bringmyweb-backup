@@ -8,6 +8,7 @@ on:
       - ".github/workflows/payment-upgrade-postgres17-validation.yml"
       - "supabase/validation/site_test_payment_upgrade_*.sql"
       - "supabase/validation/site_publishing_payment_history_rpc_proposal.sql"
+      - "supabase/validation/site_payment_upgrade_install_package.sql"
       - "tests/site-studio/payment-upgrade-postgres17-*.sql"
   workflow_dispatch:
 
@@ -59,11 +60,8 @@ jobs:
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f tests/site-studio/payment-upgrade-postgres17-fixture.sql
         timeout-minutes: 2
 
-      - name: Apply proposal-only upgrade and payment history SQL
-        run: |
-          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/validation/site_test_payment_upgrade_order_proposal.sql
-          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/validation/site_test_payment_upgrade_quote_proposal.sql
-          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/validation/site_publishing_payment_history_rpc_proposal.sql
+      - name: Apply the exact atomic proposal package
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/validation/site_payment_upgrade_install_package.sql
         timeout-minutes: 4
 
       - name: Run PostgreSQL 17 upgrade, recovery, republish and history assertions
