@@ -238,6 +238,9 @@ begin
 end;
 $function$;
 
+comment on function public.expire_site_publication_entitlements(timestamptz, integer)
+  is 'site-studio-expiry-lock-protocol-v1';
+
 revoke all on function public.expire_site_publication_entitlements(timestamptz,integer)
   from public, anon, authenticated;
 grant execute on function public.expire_site_publication_entitlements(timestamptz,integer)
