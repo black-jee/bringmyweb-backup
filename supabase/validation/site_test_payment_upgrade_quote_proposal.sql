@@ -42,9 +42,6 @@ $function$;
 revoke all on function private.calculate_site_upgrade_proration(bigint,bigint,bigint,bigint)
   from public, anon, authenticated, service_role;
 
-revoke all on function private.calculate_site_upgrade_proration(bigint,bigint,bigint,bigint)
-  from public,anon,authenticated,service_role;
-
 -- Authenticated, read-only quote. The caller supplies only project and target
 -- plan identifiers. All source price, dates, owner and template data are read
 -- from trusted database rows. A later order-creation RPC must re-run this
@@ -137,37 +134,34 @@ begin
   -- A billing row alone is not sufficient proof of the source purchase.
   -- Require the exact latest paid one-time order and captured payment identity
   -- to exist in the immutable publishing-order ledger before issuing credit.
-  if not (
-    exists (
-      select 1
-        from private.site_publishing_orders source_order
-       where source_order.project_id = p_project_id
-         and source_order.owner_user_id = v_owner
-         and source_order.status = 'paid'
-         and source_order.plan_id = v_billing.billing_plan_id
-         and source_order.amount_minor = v_billing.amount_minor
-         and source_order.currency = 'INR'
-         and source_order.duration_days = v_source_days
-         and source_order.provider_order_id = v_billing.razorpay_order_id
-         and source_order.provider_payment_id = v_billing.razorpay_payment_id
-         and source_order.paid_at is not null
-    )
-    or exists (
-      -- A prior upgrade is also a valid source purchase for a later upgrade.
-      -- The upgrade ledger records the target plan's full entitlement price,
-      -- while amount_due_minor records only the prior upgrade's prorated charge.
-      select 1
-        from private.site_test_payment_upgrade_orders prior_upgrade
-       where prior_upgrade.project_id = p_project_id
-         and prior_upgrade.owner_user_id = v_owner
-         and prior_upgrade.status = 'paid'
-         and prior_upgrade.target_plan_id = v_billing.billing_plan_id
-         and prior_upgrade.target_amount_minor = v_billing.amount_minor
-         and prior_upgrade.target_duration_days = v_source_days
-         and prior_upgrade.provider_order_id = v_billing.razorpay_order_id
-         and prior_upgrade.provider_payment_id = v_billing.razorpay_payment_id
-         and prior_upgrade.paid_at is not null
-    )
+  if not exists (
+    select 1
+      from private.site_publishing_orders source_order
+     where source_order.project_id = p_project_id
+       and source_order.owner_user_id = v_owner
+       and source_order.status = 'paid'
+       and source_order.plan_id = v_billing.billing_plan_id
+       and source_order.amount_minor = v_billing.amount_minor
+       and source_order.currency = 'INR'
+       and source_order.duration_days = v_source_days
+       and source_order.provider_order_id = v_billing.razorpay_order_id
+       and source_order.provider_payment_id = v_billing.razorpay_payment_id
+       and source_order.paid_at is not null
+  ) and not exists (
+    -- A prior upgrade is also a valid source purchase for a later upgrade.
+    -- The upgrade ledger records the target plan's full entitlement price,
+    -- while amount_due_minor records only the prior upgrade's prorated charge.
+    select 1
+      from private.site_test_payment_upgrade_orders prior_upgrade
+     where prior_upgrade.project_id = p_project_id
+       and prior_upgrade.owner_user_id = v_owner
+       and prior_upgrade.status = 'paid'
+       and prior_upgrade.target_plan_id = v_billing.billing_plan_id
+       and prior_upgrade.target_amount_minor = v_billing.amount_minor
+       and prior_upgrade.target_duration_days = v_source_days
+       and prior_upgrade.provider_order_id = v_billing.razorpay_order_id
+       and prior_upgrade.provider_payment_id = v_billing.razorpay_payment_id
+       and prior_upgrade.paid_at is not null
   ) then
     raise exception 'test_payment_upgrade_source_payment_evidence_missing' using errcode = '55000';
   end if;
