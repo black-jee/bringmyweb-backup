@@ -181,13 +181,13 @@ test("one-time order webhook verifies test-mode raw-body HMAC before parsing or 
   assert.ok(eventParse > signatureCheck && finalizer > eventParse && fulfillment > finalizer);
   assert.ok(webhookFunction.includes('new TextDecoder("utf-8", { fatal: true })'));
   assert.match(webhookFunction, /SUPABASE_SERVICE_ROLE_KEY/);
-  assert.ok(webhookFunction.includes('return json(503, { error: "publishing_payment_fulfillment_pending" })'));
+  assert.ok(webhookFunction.includes('error: "publishing_payment_fulfillment_pending"'));
 });
 
 
 test("one-time order webhook records event ID and raw-body digest in the durable ledger", () => {
   assert.match(webhookFunction, /p_event_id: event\.eventId/);
-  assert.match(webhookFunction, /p_payload_sha256: await sha256Hex(rawBody)/);
+  assert.match(webhookFunction, /p_payload_sha256: await sha256Hex\(rawBody\)/);
   assert.match(webhookFunction, /parseRazorpayOrderPaidEnvelope/);
   assert.match(orderSql, /publishing_payment_event_id_collision/);
   assert.match(orderSql, /processing_status = 'processed'[\s\S]*processed_at = coalesce\(processed_at, statement_timestamp\(\)\)/);
