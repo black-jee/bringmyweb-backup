@@ -1667,6 +1667,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         }
         throw new Error("The upgrade checkout could not be confirmed. Your existing access remains active; retry the same request later.");
       }
+      if (order?.status === "paid" && order?.orderRecordId) {
+        await reconcileUpgradePayment(order.orderRecordId);
+        return;
+      }
       if (order?.status === "provider_unknown" && order?.orderRecordId) {
         rememberUpgradeOrder({ orderRecordId: order.orderRecordId, planId: plan.id, clientRequestId, quote });
         setNotice("Razorpay order creation timed out. We saved the same upgrade request and will reconcile it before allowing another checkout.");
