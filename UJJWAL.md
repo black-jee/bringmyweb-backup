@@ -1948,3 +1948,18 @@ Project: `gttcbcmwibafbvkebhhh`, PostgreSQL 17.12, status healthy, region `ap-so
 5. Take a fresh exact Production pre-install snapshot immediately before the approved package is applied.
 
 After these gates pass: install only the nine pinned SQL modules in reviewed order, independently verify all objects/ACLs/triggers/constraints and fail-closed switches, then handle the expiry schedule separately. Customer Edge Function deployment, secret configuration, public release switches, and frontend deployment each remain separate controlled steps. No live Razorpay charge or Production deployment is authorized by the SQL-package approval alone.
+
+## Site Studio payment-handler test addendum — 2026-12-04
+
+Supersedes the handler-test coverage wording in the checkpoint immediately above.
+
+- Latest successful workflow: https://github.com/black-jee/bringmyweb-backup/actions/runs/47301892274
+- Validated code commit: `8ff48774623ff217ecc386d3441c2b031f94d88f`
+- All 20 PostgreSQL 17 two-session races passed again.
+- All four payment Edge Functions type-checked.
+- Deno suite: **34 passed, 0 failed** (8 handler-specific steps plus existing shared tests).
+- The webhook handler now has a signed success-path test using a locally generated HMAC and mocked PostgREST RPCs. It proves evidence recording is requested before fulfillment; invalid raw-body signatures are rejected before any database request.
+- Node source-contract suite: **48 passed, 0 failed**.
+- Disposable Supabase stack cleanup passed.
+
+The successful webhook unit test does not substitute for full success-path tests of create-order, verify-payment and recovery, nor a real local Supabase/Razorpay simulator journey. Production secret presence, legal/business flags, effective PostgREST/Auth configuration and browser E2E remain outstanding. The nine-module SQL approval remains conditional and pinned; no Production installation, customer Edge Function deployment, expiry schedule, payment or release switch change has occurred.
