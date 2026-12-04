@@ -25,7 +25,7 @@ export async function requestRazorpayApi({
     PAYMENT_ID.test(path.slice("payments/".length)) && method === "GET" && body === undefined;
   const validOrderReadRequest = typeof path === "string" && method === "GET" && body === undefined && (
     /^orders\/order_[A-Za-z0-9_-]{1,120}(?:\/payments)?$/.test(path) ||
-    /^orders\?receipt=upg_[a-f0-9]{32}&count=100$/.test(path)
+    /^orders\?count=100$/.test(path)
   );
   if (!validOrdersRequest && !validPaymentRequest && !validOrderReadRequest) throw new Error("razorpay_api_path_not_allowed");
 
