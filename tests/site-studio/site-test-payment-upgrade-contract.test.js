@@ -60,3 +60,12 @@ test("upgrade SQL is complete, deduplicated and service-role restricted", async 
   assert.match(sql, /grant execute on function public\.fulfill_site_test_payment_upgrade_evidence[\s\S]*?to service_role/i);
   assert.doesNotMatch(sql, /or p_provider_order_id !~ '\^order_[^\n]*\n--/);
 });
+
+test("closing upgrade checkout reconciles the same provider order and never treats dismissal as failure", async () => {
+  const workspace = await read("../../src/site-studio/SiteStudioWorkspace.jsx");
+  assert.match(workspace, /Checkout closed\\. We could not confirm the provider state yet/);
+  assert.match(workspace, /await reconcileUpgradePayment\\(order\\.orderRecordId\\)/);
+  assert.match(workspace, /previous upgrade order is still open/);
+  assert.match(workspace, /Resume same upgrade checkout/);
+  assert.doesNotMatch(workspace, /ondismiss:[\\s\\S]{0,500}status:\\s*["']abandoned["']/);
+});
