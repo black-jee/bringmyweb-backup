@@ -89,6 +89,15 @@ test("first-launch workspace exposes per-website billing and contextual support 
   assert.match(workspace, /Manage this website/);
 });
 
+test("upgrade checkout confirms the authoritative Razorpay order amount when a quote moves", async () => {
+  const workspace = await read("../../src/site-studio/SiteStudioWorkspace.jsx");
+  assert.match(workspace, /order\.amount !== dueMinor/);
+  assert.match(workspace, /Credit locked into this order/);
+  assert.match(workspace, /Exact amount in the existing Razorpay order/);
+  assert.match(workspace, /checkout was not opened/);
+  assert.match(workspace, /amountMinor: order\.amount/);
+});
+
 test("closing upgrade checkout reconciles the same provider order and never treats dismissal as failure", async () => {
   const workspace = await read("../../src/site-studio/SiteStudioWorkspace.jsx");
   assert.match(workspace, /Checkout closed\\. We could not confirm the provider state yet/);
