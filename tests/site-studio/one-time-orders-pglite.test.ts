@@ -78,6 +78,11 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     );
     await db.exec(migration);
 
+    const paymentEvidenceMigration = await Deno.readTextFile(
+      new URL("../../supabase/migrations/20261204094255_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url),
+    );
+    await db.exec(paymentEvidenceMigration);
+
     const checkoutContractMigration = await Deno.readTextFile(
       new URL("../../supabase/migrations/20261204094303_site_publishing_order_checkout_contract.sql", import.meta.url),
     );
