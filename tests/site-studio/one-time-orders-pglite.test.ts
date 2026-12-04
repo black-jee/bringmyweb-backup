@@ -9,6 +9,7 @@ const subscriptionProjectId = "99999999-9999-4999-8999-999999999999";
 const paidOnlyProjectId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const freshProjectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const unknownProjectId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const retryProjectId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const requestA = "33333333-3333-4333-8333-333333333333";
 const requestB = "44444444-4444-4444-8444-444444444444";
 const requestC = "55555555-5555-4555-8555-555555555555";
@@ -106,6 +107,10 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     await db.query(
       "insert into public.site_projects(id, owner_user_id, name, slug, status) values ($1::uuid, $2::uuid, 'Unknown provider fixture', 'unknown-provider-fixture', 'draft')",
       [unknownProjectId, userId],
+    );
+    await db.query(
+      "insert into public.site_projects(id, owner_user_id, name, slug, status) values ($1::uuid, $2::uuid, 'Retry fixture', 'retry-fixture', 'draft')",
+      [retryProjectId, userId],
     );
     await db.query(
       `insert into public.site_billing_accounts (
@@ -253,7 +258,7 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     );
     assert.equal(mustNotFailUnknown.rows[0].failed, false, "ambiguous provider outcomes must never be failed or retried blindly");
 
-    const cleanRetry = await createOrder("publish_1_month", requestC, trialProjectId);
+    const cleanRetry = await createOrder("publish_1_month", requestC, retryProjectId);
     assert.notEqual(cleanRetry.order_id, rejected.order_id);
     assert.equal(cleanRetry.order_status, "pending");
 
