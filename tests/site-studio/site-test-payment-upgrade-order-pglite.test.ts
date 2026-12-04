@@ -35,7 +35,18 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
       create function private.is_active_account_for_write() returns boolean
         language sql volatile as $$ select true $$;
       create function private.site_preview_publishing_release_ready() returns boolean
-        language sql stable as $$ select true $$;
+        language sql stable as $ select true $;
+      create table private.site_studio_schema_installation_state(
+        singleton boolean primary key default true, ready boolean not null,
+        verified_at timestamptz
+      );
+      insert into private.site_studio_schema_installation_state(singleton,ready,verified_at)
+        values(true,true,now());
+      create function private.site_studio_schema_installation_ready() returns boolean
+        language sql stable as $
+          select coalesce((select ready and verified_at is not null
+            from private.site_studio_schema_installation_state where singleton=true),false)
+        $;
       create table private.site_test_payment_lane_settings(singleton boolean primary key, enabled boolean not null);
       create table public.site_projects(id uuid primary key, owner_user_id uuid not null references auth.users(id), status text not null);
       create table public.site_versions(
@@ -224,6 +235,15 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
     assert.equal(billing.amount_minor, 120000);
     assert.ok(new Date(billing.billing_period_end).getTime() - new Date(billing.billing_period_start).getTime() >= 180 * 86400_000 - 1000);
     await db.query("update private.site_test_payment_lane_settings set enabled=true");
+
+    // The installation barrier blocks only new orders. Existing paid order
+    // retries remain retrievable even if readiness later becomes false.
+    await db.query("update private.site_studio_schema_installation_state set ready=false,verified_at=null");
+    const paidRetryAfterSchemaGate = (await db.query(
+      "select * from public.reserve_site_test_payment_upgrade_order($1,'publish_6_months',$2)",
+      [projectId, requestId],
+    )).rows[0];
+    assert.equal(paidRetryAfterSchemaGate.order_status, "paid");
 
     // Checkout verification and a later webhook can both prove the same payment.
     // Separate event IDs are retained; the second finalizer is a no-op.
