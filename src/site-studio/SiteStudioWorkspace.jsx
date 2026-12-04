@@ -1610,8 +1610,13 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         { body: requestBody },
       );
       if (orderError) {
-        let providerOrderRecordId = "";
-        try { providerOrderRecordId = (await orderError.context?.json())?.orderRecordId || ""; } catch { /* retain the idempotency key */ }
+        let errorPayload = {};
+        try { errorPayload = await orderError.context?.json() || {}; } catch { /* retain the idempotency key */ }
+        if (errorPayload.error === "test_payment_upgrade_order_not_retryable" && errorPayload.terminal === true) {
+          try { window.localStorage.removeItem(storageKey); } catch { /* a fresh key is generated if storage is unavailable */ }
+          throw new Error("Razorpay definitively rejected this upgrade order before creating a payable order. You can safely choose a plan and try again.");
+        }
+        const providerOrderRecordId = errorPayload.orderRecordId || "";
         if (providerOrderRecordId) {
           rememberUpgradeOrder({ orderRecordId: providerOrderRecordId, planId: plan.id, clientRequestId, quote });
           setNotice("Razorpay order creation needs reconciliation. The original upgrade request is preserved; do not start another payment.");
