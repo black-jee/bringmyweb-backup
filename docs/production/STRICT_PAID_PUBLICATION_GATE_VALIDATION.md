@@ -851,3 +851,36 @@ Canonical Production install order:
 9. `20261204094348_anonymize_site_publishing_orders_on_account_deletion.sql`
 
 The separate expiry schedule proposal remains `supabase/proposals/20261204190000_schedule_site_publication_expiry.sql`; it is not one of the nine modules and is not installed by this package. pg_cron is already installed separately, but the schedule remains absent until the corrected worker is present and separately verified.
+
+
+## Production installation and scheduler verification — 2026-12-04 (supersedes earlier proposal-only status)
+
+The owner approved the exact nine-module Production SQL package. Those nine modules have now been applied to Production in the dependency order recorded in the live migration ledger:
+
+- `20261204094238` site-studio one-time publishing orders
+- `20261204094255` payment evidence and fulfillment
+- `20261204094303` checkout contract
+- `20261204094311` customer order recovery
+- `20261204094318` open-order account-deletion guard
+- `20261204094325` strict paid publication gate
+- `20261204094333` serialized public-submission entitlement
+- `20261204094341` serialized expiry and unpublish writer protocol
+- `20261204094348` order anonymization on account deletion
+
+A separate expiry-scheduler migration was applied twice by the migration tool, producing two ledger rows with the same name at versions `20261204094657` and `20261204094911`. The repository now contains matching idempotent migration files for both recorded versions. Both scripts require the corrected worker marker and replace the job by name, leaving one scheduler job. This is a migration-history duplication, not a duplicate active job; do not remove or rewrite either applied ledger row.
+
+Fresh read-only Production verification:
+- Migration ledger: 35 rows (24 pre-install rows + nine package modules + two scheduler migration records).
+- Corrected expiry worker carries marker `site-studio-expiry-lock-protocol-v1`.
+- Exactly one active `site-entitlement-expiry` cron job exists, every minute, executing `select public.expire_site_publication_entitlements();` as postgres in the postgres database.
+- The scheduler has completed a successful run (`cron.job_run_details.status = succeeded`).
+- `public.site_projects` count: 0; `public.site_billing_accounts` count: 0.
+- The payment-evidence ingestion and fulfillment routines are executable by `service_role`, not by anon or authenticated.
+- `publish_site_version(uuid,bigint)` remains authenticated-only (not anon/service_role) and its installed body checks the private paid-publishing entitlement after the shared locks.
+- Public enforcement, preview publishing and private asset delivery remain `false / false / false`.
+- No customer payment Edge Functions were deployed. The two existing Production functions remain unchanged.
+- Render auto-deploy remains disabled and no frontend deployment was triggered.
+
+The full disposable PostgreSQL 17 workflow passed on the exact pre-ledger-reconciliation PR #10 head `e7d58226fb694deafa07224099cfc5a276386fa3`: https://github.com/black-jee/bringmyweb-backup/actions/runs/47309643041. It replayed the frozen baseline and complete package, passed catalog/privilege/fail-closed checks, all 20 real concurrency races (including checkout/finalization and paid publication/expiry), Deno type-checks, Deno unit tests, targeted source-contract tests, and disposable-stack cleanup. The current branch then received commit `59f5bbf4f6935fecc216887f5a61b465e3ed9f99` adding the two ledger-matching scheduler migration files; a validation run for that new head is required before treating the repository head itself as green.
+
+Remaining release gates are unchanged: deploy/test the four customer payment Edge Functions only after verifying the required secrets and legal/business flags; verify effective PostgREST and Auth configuration; complete browser E2E; review the SECURITY DEFINER advisor findings function-by-function. Do not enable public release switches or deploy the frontend until these gates pass.
