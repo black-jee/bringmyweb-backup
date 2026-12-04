@@ -81,6 +81,7 @@ declare
   v_project public.site_projects%rowtype;
   v_has_publication boolean;
   v_should_expire boolean;
+  v_checked_at timestamptz;
   v_paused integer := 0;
 begin
   if p_now is null or p_limit is null or p_limit not between 1 and 2000 then
@@ -181,31 +182,34 @@ begin
     end if;
 
     -- Recheck the due condition only after all locks have been acquired.
+    -- Use wall-clock time after lock waits; p_now may be the transaction's earlier snapshot.
+    v_checked_at := pg_catalog.clock_timestamp();
+
     v_should_expire :=
       (v_billing.billing_status = 'trialing'
        and v_billing.first_published_at is not null
        and v_billing.trial_ends_at = v_billing.first_published_at + interval '24 hours'
-       and v_billing.trial_ends_at <= p_now)
+       and v_billing.trial_ends_at <= v_checked_at)
       or (v_billing.billing_status in ('active', 'cancelled', 'completed')
           and v_billing.last_payment_at is not null
           and v_billing.billing_period_end is not null
-          and v_billing.billing_period_end <= p_now)
+          and v_billing.billing_period_end <= v_checked_at)
       or (v_billing.billing_status = 'grace'
           and v_billing.last_payment_at is not null
           and v_billing.grace_ends_at is not null
-          and v_billing.grace_ends_at <= p_now)
+          and v_billing.grace_ends_at <= v_checked_at)
       or (v_billing.billing_status = 'paused'
           and ((v_has_publication and v_publication.is_published = true)
                or v_project.status <> 'draft')
           and (
-            (v_billing.grace_ends_at is not null and v_billing.grace_ends_at <= p_now)
+            (v_billing.grace_ends_at is not null and v_billing.grace_ends_at <= v_checked_at)
             or (v_billing.billing_plan_id is null
                 and v_billing.razorpay_subscription_id is null
                 and v_billing.trial_ends_at is not null
-                and v_billing.trial_ends_at <= p_now)
+                and v_billing.trial_ends_at <= v_checked_at)
             or ((v_billing.billing_plan_id is not null or v_billing.razorpay_subscription_id is not null)
                 and v_billing.billing_period_end is not null
-                and v_billing.billing_period_end <= p_now)
+                and v_billing.billing_period_end <= v_checked_at)
           ));
 
     if not coalesce(v_should_expire, false) then
@@ -214,20 +218,20 @@ begin
 
     update public.site_billing_accounts billing
        set billing_status = 'paused',
-           updated_at = p_now
+           updated_at = v_checked_at
      where billing.project_id = v_candidate.project_id;
 
     if v_has_publication and v_publication.is_published = true then
       update public.site_publications publication
          set is_published = false,
-             updated_at = p_now
+             updated_at = v_checked_at
        where publication.project_id = v_candidate.project_id;
     end if;
 
     if v_project.status <> 'draft' then
       update public.site_projects project
          set status = 'draft',
-             updated_at = p_now
+             updated_at = v_checked_at
        where project.id = v_candidate.project_id;
     end if;
 
