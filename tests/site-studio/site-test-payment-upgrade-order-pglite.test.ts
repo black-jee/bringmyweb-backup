@@ -240,6 +240,14 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
         billing_period_start,billing_period_end,last_payment_at,razorpay_order_id,razorpay_payment_id
       ) values ($1,$2,'active',70000,'INR','dimw-test-one-time-v1','publish_3_months',$3,$4,$3,'order_source_456','pay_source_456')
     `, [secondProjectId, ownerId, periodStart, periodEnd]);
+    await db.query(
+      `insert into private.site_publishing_orders(
+        project_id,owner_user_id,plan_id,amount_minor,currency,duration_days,
+        receipt,provider_order_id,provider_payment_id,status,paid_at
+      ) values ($1,$2,'publish_3_months',70000,'INR',90,
+        'source_receipt_456','order_source_456','pay_source_456','paid',$3)`,
+      [secondProjectId, ownerId, periodStart],
+    );
     const secondReservation = (await db.query(
       "select * from public.reserve_site_test_payment_upgrade_order($1,'publish_6_months',$2)",
       [secondProjectId, secondRequestId],
