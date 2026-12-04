@@ -97,6 +97,14 @@ Deno.serve(async (req: Request) => {
     return reply(origin, error === "account_unavailable" ? 403 : error.includes("reconciliation") ? 409 : 409, { error });
   }
 
+  if (order.order_status === "provider_unknown") {
+    return reply(origin, 202, {
+      orderRecordId: order.upgrade_order_id,
+      status: "provider_unknown",
+      reconciliationRequired: true,
+    });
+  }
+
   if (order.order_status === "created" && typeof order.provider_order_id === "string") {
     return reply(origin, 200, {
       orderRecordId: order.upgrade_order_id,
