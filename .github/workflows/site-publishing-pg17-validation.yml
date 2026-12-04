@@ -173,7 +173,7 @@ jobs:
 
       - name: Type-check customer payment Edge Functions
         run: |
-          deno check \
+          deno check --node-modules-dir=auto \
             supabase/functions/create-site-publishing-order/index.ts \
             supabase/functions/verify-site-publishing-payment/index.ts \
             supabase/functions/razorpay-site-publishing-webhook/index.ts \
