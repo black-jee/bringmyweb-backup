@@ -46,7 +46,7 @@ test("simultaneous order intents for one project serialize and reuse the same cl
 
 test("only one worker can claim the external provider-order request", () => {
   const claim = functionBody(orderSql, "create or replace function public.claim_site_publishing_provider_request(");
-  assert.match(claim, /set status = 'requesting'[\s\S]*provider_request_started_at = pg_catalog.clock_timestamp\(\)[\s\S]*status = 'pending'/);
+  assert.match(claim, /set status = 'requesting'[\s\S]*provider_request_started_at = now\(\)[\s\S]*status = 'pending'/);
   const staleHandling = functionBody(orderSql, "create or replace function public.create_site_publishing_order(");
   assert.match(staleHandling, /status = 'requesting'[\s\S]*provider_request_started_at < now\(\) - interval '2 minutes'[\s\S]*set status = 'provider_unknown'/);
   const fail = functionBody(orderSql, "create or replace function public.fail_site_publishing_order(");
