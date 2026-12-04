@@ -35,7 +35,7 @@ The live Test Mode lane is configured as a global enabled lane for authenticated
 
 ## Validation evidence
 
-- Focused PGlite, Node contract, and Deno Edge Function type-check workflow: run `47405280497` passed.
+- Focused PGlite, Node contract (including package synchronization), and Deno Edge Function type-check workflow: run `47405559069` passed.
 - Disposable PostgreSQL 17 proposal replay and assertions: run `47405289974` passed.
 - Exact atomic package replay on disposable PostgreSQL 17: run `47405539362` passed.
 - Tests use synthetic fixtures only. No live Supabase URL, key, or Production credential is configured.
