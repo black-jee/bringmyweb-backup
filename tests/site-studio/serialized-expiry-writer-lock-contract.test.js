@@ -51,5 +51,5 @@ test("safe expiry proposal does not add authenticated private publication RPCs",
   assert.doesNotMatch(proposal, /private\.unpublish_site_internal/i);
   assert.match(proposal, /revoke all on function public\.expire_site_publication_entitlements\(timestamptz,integer\)[\s\S]*from public, anon, authenticated/i);
   assert.match(proposal, /grant execute on function public\.expire_site_publication_entitlements\(timestamptz,integer\)[\s\S]*to service_role/i);
-  assert.match(proposal, /pg_cron must be installed\/approved separately/i);
+  assert.doesNotMatch(proposal, /cron\\.schedule/i);
 });
