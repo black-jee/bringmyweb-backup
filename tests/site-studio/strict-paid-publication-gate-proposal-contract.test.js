@@ -90,14 +90,17 @@ test("public publication RPC follows the shared owner-project-draft-project-row 
   assert.match(proposal, /grant execute on function public\.publish_site_version\(uuid, bigint\) to authenticated/i);
 });
 
-test("proposal and validation document preserve non-installation and concurrency requirements", () => {
+test("validation document supersedes historical proposal-only wording and preserves concurrency requirements", () => {
   assert.match(proposal, /Production migration package module 6\/9[\s\S]*Replay-validated on disposable PostgreSQL 17/i);
-  assert.match(validation, /Status: proposal only[\s\S]*not approved for Production installation/i);
+  assert.match(validation, /Status: historical validation plan, superseded by the current Production reconciliation addendum/i);
+  assert.match(validation, /Do not replay or reinstall them/i);
+  assert.match(validation, /Current Production and validation reconciliation[\s\S]*20261204094657/i);
+  assert.match(validation, /20 real two-session concurrency races/i);
   assert.match(validation, /Start publication while[\s\S]*paid period expire/i);
   assert.match(validation, /cancel_at_period_end = true/i);
   assert.match(validation, /Checkout guard is not an entitlement proof/i);
   assert.match(validation, /Active row with future period start[\s\S]*manual review/i);
-  assert.match(validation, /has not been parsed or executed by PostgreSQL/i);
+  assert.match(validation, /historical statements above/i);
   assert.match(validation, /Do not install this proposal/i);
 });
 
