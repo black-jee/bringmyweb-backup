@@ -382,3 +382,28 @@ test("payment evidence rejects provider timestamps more than five minutes in the
   assert.match(record, /invalid_site_publishing_payment_evidence/);
   assert.match(proposal, /evidence\.event_created_at <= p_checked_at/);
 });
+
+
+test("anonymized paid orders retain late webhook evidence without restoring customer identity or entitlement", () => {
+  const record = routine(
+    paymentEvidenceMigration,
+    "create or replace function public.record_site_publishing_payment_evidence(",
+  );
+  const fulfill = routine(
+    paymentEvidenceMigration,
+    "create or replace function public.fulfill_site_publishing_payment_evidence(",
+  );
+  const finalizer = routine(
+    paymentEvidenceMigration,
+    "create or replace function public.complete_site_publishing_order(",
+  );
+
+  assert.match(orderAnonymizationProposal, /foreign key \(owner_user_id\) references auth\.users\(id\) on delete set null/i);
+  assert.match(orderAnonymizationProposal, /foreign key \(project_id\) references public\.site_projects\(id\) on delete set null/i);
+  assert.match(paymentEvidenceMigration, /order_id uuid not null[\s\S]*references private\.site_publishing_orders\(id\) on delete restrict/i);
+  assert.match(record, /v_order\.status not in \('created', 'paid'\)/);
+  assert.match(record, /This path deliberately does not check Auth presence, account suspension or deletion jobs/);
+  assert.match(fulfill, /complete_site_publishing_order\(/);
+  assert.match(finalizer, /where account\.id = v_lock_owner_id/);
+  assert.match(finalizer, /raise exception 'account_unavailable'/);
+});
