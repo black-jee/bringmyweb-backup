@@ -113,6 +113,9 @@ test("upgrade checkout confirms the authoritative Razorpay order amount when a q
 test("proration quote requires the matching paid source order and payment evidence", async () => {
   const sql = await read("../../supabase/validation/site_test_payment_upgrade_quote_proposal.sql");
   assert.match(sql, /private\.site_publishing_orders source_order/);
+  assert.match(sql, /private\.site_test_payment_upgrade_orders prior_upgrade/);
+  assert.match(sql, /prior_upgrade\.target_plan_id = v_billing\.billing_plan_id/);
+  assert.match(sql, /prior_upgrade\.provider_payment_id = v_billing\.razorpay_payment_id/);
   assert.match(sql, /source_order\.status = 'paid'/);
   assert.match(sql, /source_order\.provider_order_id = v_billing\.razorpay_order_id/);
   assert.match(sql, /source_order\.provider_payment_id = v_billing\.razorpay_payment_id/);
