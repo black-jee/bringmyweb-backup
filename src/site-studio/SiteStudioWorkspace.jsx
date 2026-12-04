@@ -33,6 +33,7 @@ const SITE_STUDIO_DEPLOYMENT_ENVIRONMENT = String(import.meta.env.VITE_SITE_STUD
 const IS_PRODUCTION_DEPLOYMENT = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "production";
 const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
 const CUSTOMER_SUPPORT_ENABLED = import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true";
+const SITE_BILLING_HISTORY_ENABLED = import.meta.env.VITE_SITE_BILLING_HISTORY_ENABLED === "true";
 const LEGACY_ASSET_BUCKET = "site-studio-assets";
 const PRIVATE_ASSET_BUCKET = "site-studio-assets-private";
 const ASSET_BUCKET = PRIVATE_ASSET_DELIVERY_ENABLED ? PRIVATE_ASSET_BUCKET : LEGACY_ASSET_BUCKET;
@@ -538,6 +539,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [billingAccounts, setBillingAccounts] = useState([]);
   const [billingLoading, setBillingLoading] = useState(false);
   const [billingError, setBillingError] = useState("");
+  const [paymentHistory, setPaymentHistory] = useState([]);
+  const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
+  const [paymentHistoryError, setPaymentHistoryError] = useState("");
   const [trialEntitlement, setTrialEntitlement] = useState({ status: "checking", type: null, expiresAt: null, error: false });
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [productionPublicationPending, setProductionPublicationPending] = useState(null);
@@ -707,6 +711,33 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   }, [screen, loadBillingStatuses]);
 
   const billingByProject = useMemo(() => new Map(billingAccounts.map((account) => [account.project_id, account])), [billingAccounts]);
+
+  const loadPaymentHistory = useCallback(async () => {
+    if (!SITE_BILLING_HISTORY_ENABLED) {
+      setPaymentHistory([]);
+      setPaymentHistoryError("");
+      setPaymentHistoryLoading(false);
+      return;
+    }
+    setPaymentHistoryLoading(true);
+    setPaymentHistoryError("");
+    try {
+      const { data, error: requestError } = await supabase.rpc("get_my_site_publishing_payment_history", {
+        p_project_id: null,
+        p_limit: 50,
+      });
+      if (requestError) throw requestError;
+      setPaymentHistory(Array.isArray(data) ? data : []);
+    } catch (reason) {
+      setPaymentHistoryError(reason?.message || "Payment history is temporarily unavailable. Do not repeat a payment while its status is uncertain.");
+    } finally {
+      setPaymentHistoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (screen === "billing" && SITE_BILLING_HISTORY_ENABLED) void loadPaymentHistory();
+  }, [screen, loadPaymentHistory]);
 
   useEffect(() => {
     if (!IS_PRODUCTION_DEPLOYMENT || !activeDraft?.projectId || !activeDraft?.draftId) return;
@@ -2112,7 +2143,31 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           </article>;
         })}
       </div> : <div className="studio-empty"><h2>No websites yet</h2><p>Create a website first. The planned 24-hour trial will begin on first publication after trial activation is enabled.</p><button className="studio-primary" type="button" onClick={() => setScreen("templates")}>Browse templates</button></div>}
-      <p className="studio-billing-footnote">Paid plans do not auto-renew. Each plan belongs to one website and template. You can edit and republish that website while access is active; republishing does not reset expiry. To publish, renew or upgrade, choose Manage this website and continue through its publish and billing flow. The latest recorded payment is shown here; a full downloadable receipt history is a separate release item.</p>
+      {SITE_BILLING_HISTORY_ENABLED ? <section className="studio-billing-payment-history" aria-labelledby="studio-billing-payment-history-title">
+        <div className="studio-billing-sites-heading"><h2 id="studio-billing-payment-history-title">Payment history</h2><p>Recent one-time orders across your websites. References are masked for safety.</p></div>
+        {paymentHistoryError ? <div className="studio-alert" role="alert">{paymentHistoryError}<button className="studio-secondary" type="button" onClick={() => void loadPaymentHistory()} disabled={paymentHistoryLoading}>Try again</button></div> : null}
+        {paymentHistoryLoading ? <StudioLoadingSkeleton variant="rows" count={2}/> : paymentHistory.length ? <div className="studio-billing-list">
+          {paymentHistory.map((item) => {
+            const siteName = sites.find((site) => site.id === item.project_id)?.name || "Website";
+            const plan = PUBLISHING_PLANS.find((entry) => entry.id === item.plan_id);
+            const statusLabel = item.customer_payment_status === "paid" ? "Paid / verified"
+              : item.customer_payment_status === "failed" ? "Failed" : "Processing";
+            return <article className="studio-billing-card" key={item.project_id + ":" + item.receipt_reference}>
+              <div className="studio-billing-card__main">
+                <span className="studio-billing-card__site">{siteName}</span>
+                <strong>{plan?.label || item.plan_id || "Publishing plan"} · ₹{(Number(item.amount_minor || 0) / 100).toLocaleString("en-IN")}</strong>
+                <p>{statusLabel} · Ordered {formatBillingDate(item.order_created_at)}</p>
+                {item.paid_at ? <p>Payment recorded: {formatBillingDate(item.paid_at)}</p> : null}
+                <p>Receipt reference: {item.receipt_reference || "Not available"}</p>
+                {item.provider_order_reference_masked ? <p>Order: {item.provider_order_reference_masked}</p> : null}
+                {item.provider_payment_reference_masked ? <p>Payment: {item.provider_payment_reference_masked}</p> : null}
+              </div>
+              <span className={"studio-billing-status is-" + (item.customer_payment_status || "processing")}>{statusLabel}</span>
+            </article>;
+          })}
+        </div> : <div className="studio-billing-notice"><strong>No payment orders yet</strong><span>When you place a publishing order, its status and masked references will appear here.</span></div>}
+      </section> : null}
+      <p className="studio-billing-footnote">Paid plans do not auto-renew. Each plan belongs to one website and template. You can edit and republish that website while access is active; republishing does not reset expiry. To publish, renew or upgrade, choose Manage this website and continue through its publish and billing flow. Downloadable tax invoices are not available in this first-launch view.</p>
     </section>
   </StudioRefreshShell>;
 
