@@ -113,6 +113,19 @@ test("upgrade checkout confirms the authoritative Razorpay order amount when a q
   assert.match(workspace, /amountMinor: order\.amount/);
 });
 
+test("customer payment history distinguishes checkout preparation and provider uncertainty", async () => {
+  const [sql, workspace] = await Promise.all([
+    read("../../supabase/validation/site_publishing_payment_history_rpc_proposal.sql"),
+    read("../../src/site-studio/SiteStudioWorkspace.jsx"),
+  ]);
+  assert.match(sql, /o\.status = 'provider_unknown' then 'checking_payment'/);
+  assert.match(sql, /o\.status = 'created' then 'awaiting_payment'/);
+  assert.match(sql, /o\.status = 'reserved' then 'preparing'/);
+  assert.match(workspace, /Checking payment with provider/);
+  assert.match(workspace, /Awaiting payment/);
+  assert.match(workspace, /Preparing checkout/);
+});
+
 test("proration quote requires the matching paid source order and payment evidence", async () => {
   const sql = await read("../../supabase/validation/site_test_payment_upgrade_quote_proposal.sql");
   assert.match(sql, /private\.site_publishing_orders source_order/);
