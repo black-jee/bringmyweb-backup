@@ -1980,3 +1980,71 @@ The original nine draft SQL bodies had filenames earlier than Production's lates
 Latest validation commit: `d2933b018e490e26f53f43ba6b3ab1ea92d522ff`. Successful PostgreSQL 17 validation: Actions run `47308411882` (20 concurrency races, Deno 34/34, source-contract 48/48, disposable cleanup). PR #10 remains open/draft/unmerged.
 
 Do not install Production until run `47307770809` is fully successful. After the nine modules are installed through Supabase migration tooling, reconcile repository migration filenames to the actual recorded Production migration versions if the tool generates timestamps. Then independently verify all tables, functions, ACLs, triggers, constraints and release switches. Install the expiry schedule as a separate step only after the corrected worker is verified. Do not deploy customer payment functions or enable legal/business release flags without their separate configuration/approval gates. No merge, Render deploy, payment or release switch change is authorized by this package approval.
+
+
+---
+
+# Production state reconciliation — live verification 2026-12-04 11:12 UTC
+
+This addendum supersedes the earlier pre-install snapshot and any statement above that the nine publishing modules or expiry schedule are absent. It is based on a fresh read-only query against Production project `gttcbcmwibafbvkebhhh` (ACTIVE_HEALTHY, PostgreSQL 17.12, ap-south-1), not on the historical checkpoint text.
+
+## Applied migration ledger and expiry worker
+
+The live `supabase_migrations.schema_migrations` ledger records all nine Site Publishing package modules:
+
+- `20261204094238 site_studio_one_time_publishing_orders`
+- `20261204094255 split_site_publishing_payment_evidence_and_fulfillment`
+- `20261204094303 site_publishing_order_checkout_contract`
+- `20261204094311 site_publishing_customer_order_recovery`
+- `20261204094318 block_account_deletion_with_open_site_orders`
+- `20261204094325 strict_paid_site_publication_gate`
+- `20261204094333 serialized_public_submission_entitlement`
+- `20261204094341 serialized_expiry_and_unpublish_writer_protocol`
+- `20261204094348 anonymize_site_publishing_orders_on_account_deletion`
+
+The separate expiry schedule migration `20261204094657 schedule_site_publication_expiry` is also recorded. Do not replay or reinstall these migrations.
+
+Fresh catalog verification confirms:
+- `private.site_publishing_orders` and `private.site_publishing_payment_evidence` exist.
+- `private.site_project_has_paid_publishing_entitlement(uuid,uuid,timestamptz)` exists.
+- `public.create_site_publishing_order(uuid,text,uuid)`, checkout context, owner-scoped recovery context, evidence recording, and fulfillment RPCs exist.
+- `public.publish_site_version(uuid,bigint)` calls the paid-publishing entitlement predicate; authenticated EXECUTE is true and anon EXECUTE is false.
+- The expiry worker carries exact marker `site-studio-expiry-lock-protocol-v1`.
+- Exactly one active `site-entitlement-expiry` cron job exists, scheduled `* * * * *`, invoking `select public.expire_site_publication_entitlements();`.
+- Latest ten recorded cron runs all succeeded.
+- Site Studio projects and billing accounts are both zero.
+- Public enforcement, preview publishing, and private asset delivery remain false.
+
+## Current Edge Function and security state
+
+The live function inventory remains exactly two active functions:
+- `production-owner-bootstrap` v3, JWT verification enabled.
+- `site-public-asset` v1, JWT verification disabled and fail-closed on the database asset-delivery switch.
+
+The four customer payment functions remain undeployed. No customer payment was initiated and no public release switch was enabled.
+
+The current Security Advisor reports:
+- 3 anonymous-executable SECURITY DEFINER public RPCs.
+- 15 authenticated-executable SECURITY DEFINER public RPCs.
+- 11 private tables with RLS enabled and no policies (private-schema tables; verify effective API schema exposure before treating this as an exposure).
+- Leaked-password protection disabled.
+
+Role grants show `USAGE` on schema `private` for anon and authenticated, but no CREATE. The database role settings contain no `pgrst.db_schemas` configuration; this does not establish the effective PostgREST exposed-schema list. Do not revoke schema grants or change PostgREST settings without confirming the actual API exposure and dependency impact.
+
+## Payment-handler success-path coverage update
+
+Commit `d643666300ef7d6e51ca33e99557b7ca94012088` adds a mocked reconciliation success-path test. It exercises owner-authenticated order lookup, Razorpay receipt-order lookup, captured-payment lookup, provider-order attachment, evidence recording, and fulfillment in order. The existing test file also contains mocked success-path tests for checkout creation, checkout payment verification, and signed webhook evidence/fulfillment.
+
+Validation workflow run `47323152134` was started for the new commit and was still in progress at this checkpoint. Do not claim the new recovery test passed until the workflow completes successfully. Even after it passes, these are mocked handler tests, not browser E2E or a real Razorpay integration.
+
+## Remaining release gates — unchanged
+
+1. Verify effective PostgREST exposed schemas using the supported Supabase API/dashboard configuration surface.
+2. Verify Auth provider/Google OAuth redirects, MFA/AAL2 requirements, and enable leaked-password protection through the supported Auth settings surface after reviewing impact.
+3. Verify Edge Function secret-name presence only (never reveal values); current Supabase connector has no secret-list action.
+4. Obtain and record the five independent legal/business approvals before setting any `DIMW_BILLING_*` release flags.
+5. Complete browser E2E in a safe Test Mode environment, including account lifecycle, checkout, webhook/recovery, publication, retry, unpublish and expiry.
+6. Independently reconcile repository migration history and this handover against the live migration ledger; the prior pre-install checkpoint is historical only.
+7. Obtain separate approval for customer Edge Function deployment, frontend deployment, and public release activation.
+
+Do not merge PR #10, deploy customer payment functions, deploy the frontend, perform a payment, or enable release switches as part of this reconciliation. Render auto-deploy remains disabled; Vercel Production remains held.
