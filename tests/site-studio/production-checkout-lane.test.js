@@ -88,7 +88,7 @@ test("Customer recovery never accepts client-supplied payment amount or provider
   assert.match(customerRecovery, /record_site_publishing_payment_evidence/);
   assert.match(customerRecovery, /fulfill_site_publishing_payment_evidence/);
   assert.doesNotMatch(customerRecovery, /DIMW_BILLING_RECONCILIATION_TOKEN/);
-  assert.match(customerRecovery, /RAZORPAY_MODE\) !== "test"/);
+  assert.match(customerRecovery, /Deno\.env\.get\("RAZORPAY_MODE"\) !== "test"/);
   // Existing-order recovery must remain available after new checkout is disabled.
   assert.doesNotMatch(customerRecovery, /DIMW_BILLING_(?:CHECKOUT|TERMS|TAX|ADULT|PUBLIC)/);
 });
@@ -106,7 +106,7 @@ test("Production order recovery survives checkout dismissal and browser restarts
 
 test("Production checkout RPC matches the Edge Function's idempotent order contract", () => {
   assert.match(createOrderFunction, /p_client_request_id: clientRequestId/);
-  assert.match(orderContractMigration, /create_site_publishing_order\([\s\S]*p_client_request_id uuid[\s\S]*returns table\([\s\S]*order_status text,[\s\S]*provider_order_id text/i);
+  assert.match(orderContractMigration, /create_site_publishing_order\([\s\S]*p_project_id uuid,[\s\S]*p_plan_id text,[\s\S]*p_client_request_id uuid[\s\S]*returns table\([\s\S]*order_status text,[\s\S]*provider_order_id text/i);
   assert.match(orderContractMigration, /provider_request_started_at timestamptz/);
   assert.match(orderContractMigration, /'requesting', 'provider_unknown'/);
   assert.match(orderContractMigration, /site_publishing_orders_one_open_per_project_uidx/);
@@ -184,7 +184,7 @@ test("Publishing webhook accepts only captured order.paid evidence with exact IN
 });
 
 test("Captured payment evidence webhook is not disabled by new-checkout legal release flags", () => {
-  assert.match(publishingWebhook, /RAZORPAY_MODE\) !== "test"/);
+  assert.match(publishingWebhook, /Deno\.env\.get\("RAZORPAY_MODE"\) !== "test"/);
   assert.doesNotMatch(publishingWebhook, /DIMW_BILLING_(?:CHECKOUT|TERMS|TAX|ADULT|PUBLIC)/);
   assert.match(publishingWebhook, /record_site_publishing_payment_evidence/);
   assert.match(publishingWebhook, /fulfill_site_publishing_payment_evidence/);
@@ -207,5 +207,5 @@ test("Customer can resume an unclaimed order without retrying an in-flight provi
   assert.match(customerRecovery, /context\.order_status === "requesting"[\s\S]*?payment: "request_in_progress", resumable: false/);
   assert.match(workspace, /recovery\?\.payment === "order_creation_pending" && recovery\?\.resumable === true/);
   assert.match(workspace, /Keep the original clientRequestId in localStorage/);
-  assert.match(workspace, /Your saved order has not reached Razorpay yet[\\s\\S]*no duplicate order or payment will be created/);
+  assert.match(workspace, /Your saved order has not reached Razorpay yet[\s\S]*no duplicate order or payment will be created/);
 });
