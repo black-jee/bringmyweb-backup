@@ -69,6 +69,7 @@ const formatTestPaymentDate = (value) => { if (!value) return "Not recorded"; co
 const SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED = import.meta.env.VITE_SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED === "true";
 // Test Mode is a separately gated sandbox lane. It must not depend on the live publishing entitlement rollout.
 const SITE_TEST_PAYMENT_LANE_ENABLED = !IS_PRODUCTION_DEPLOYMENT && import.meta.env.VITE_SITE_TEST_PAYMENT_LANE_ENABLED === "true";
+const SITE_TEST_PAYMENT_UPGRADES_ENABLED = SITE_TEST_PAYMENT_LANE_ENABLED && import.meta.env.VITE_SITE_TEST_PAYMENT_UPGRADES_ENABLED === "true";
 // Production checkout stays hidden unless deployment, private assets, public
 // entitlement enforcement and the explicit client release flag all agree.
 // Edge Functions independently enforce the legal/business release gates.
@@ -547,6 +548,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [testPaymentError, setTestPaymentError] = useState("");
   const [blockedPlanOrder, setBlockedPlanOrder] = useState(null);
   const [reconcilingTransactionId, setReconcilingTransactionId] = useState("");
+  const [upgradeBusy, setUpgradeBusy] = useState(false);
+  const [upgradePendingOrder, setUpgradePendingOrder] = useState(null);
   const [siteDraftIndex, setSiteDraftIndex] = useState({});
   const thumbnailPreviewCacheRef = React.useRef(new Map());
   const [enquiryCounts, setEnquiryCounts] = useState({});
@@ -689,7 +692,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   }, []);
 
   useEffect(() => {
-    if (screen === "billing" || (screen === "publish-plans" && IS_PRODUCTION_DEPLOYMENT)) void loadBillingStatuses();
+    if (screen === "billing" || screen === "publish-plans") void loadBillingStatuses();
   }, [screen, loadBillingStatuses]);
 
   const billingByProject = useMemo(() => new Map(billingAccounts.map((account) => [account.project_id, account])), [billingAccounts]);
