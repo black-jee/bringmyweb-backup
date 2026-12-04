@@ -130,7 +130,12 @@ begin
     when 'publish_6_months' then 180
   end;
 
-  if v_billing.billing_period_end
+  if v_billing.amount_minor is distinct from case v_billing.billing_plan_id
+       when 'publish_1_month' then 30000
+       when 'publish_3_months' then 70000
+       when 'publish_6_months' then 120000
+     end
+     or v_billing.billing_period_end
        is distinct from v_billing.billing_period_start + make_interval(days => v_source_days)
      or v_billing.billing_period_end <= v_now
      or v_target_amount <= v_billing.amount_minor then
