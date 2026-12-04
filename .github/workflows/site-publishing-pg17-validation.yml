@@ -145,6 +145,12 @@ jobs:
         run: bash scripts/test-site-publishing-renewal-expiry-concurrency.sh
         timeout-minutes: 5
 
+      - name: Run checkout creation versus payment finalization PostgreSQL race
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: bash scripts/test-site-publishing-checkout-finalization-concurrency.sh
+        timeout-minutes: 5
+
       - name: Run enquiry, form and review submission-versus-expiry races
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
