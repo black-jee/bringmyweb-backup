@@ -52,12 +52,13 @@ function splitSqlStatements(source: string) {
 }
 
 async function applySql(db: any, source: string, stage: string) {
-  for (const [index, statement] of splitSqlStatements(source).entries()) {
-    try { await db.exec(statement); }
-    catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new Error(stage + "[" + index + "]: " + statement.slice(0, 220) + " :: " + message, { cause: error });
-    }
+  try {
+    // PGlite's multi-statement executor handles PL/pgSQL dollar-quoted bodies
+    // directly; the local splitter can mis-segment nested function source.
+    await db.exec(source);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(stage + ": " + source.slice(-900) + " :: " + message, { cause: error });
   }
 }
 
