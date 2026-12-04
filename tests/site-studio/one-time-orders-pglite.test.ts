@@ -307,11 +307,11 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       [third.order_id],
     );
     assert.equal(thirdClaim.rows[0].claimed, true);
-    const markedUnknown = await db.query(
+    const markedThirdUnknown = await db.query(
       "select public.mark_site_publishing_order_provider_unknown($1::uuid) as marked",
       [third.order_id],
     );
-    assert.equal(markedUnknown.rows[0].marked, true);
+    assert.equal(markedThirdUnknown.rows[0].marked, true);
     const cannotFailUnknown = await db.query(
       "select public.fail_site_publishing_order($1::uuid) as failed",
       [third.order_id],
