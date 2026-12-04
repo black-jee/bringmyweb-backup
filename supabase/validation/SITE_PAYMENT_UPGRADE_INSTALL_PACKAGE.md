@@ -1,10 +1,10 @@
 # Site Payment Upgrade SQL Install Package
 
-**Status:** approval-gated proposal only  
+**Status:** approval-gated install package; user has approved Testing001 and Production installation, subject to separate pre-install snapshots and access  
 **Target for first installation review:** Testing001 (`vctyqqzedytovfsayqae`)  
-**Production:** not approved; do not install  
+**Production:** approved by user, but installation remains blocked until the Production Supabase connection grants access and a fresh snapshot passes  
 **Package:** `supabase/validation/site_payment_upgrade_install_package.sql`  
-**Package Git blob SHA:** `58cf4a81568950b8e2c4264168e3a19770933375`
+**Package Git blob SHA:** `1f8f6df453eb559c823dc97e9cb16a3dca55dcb8`
 
 ## What this package contains
 
@@ -40,9 +40,9 @@ The live Test Mode lane is configured as a global enabled lane for authenticated
 - Exact atomic package replay on disposable PostgreSQL 17: run `47405539362` passed.
 - Tests use synthetic fixtures only. No live Supabase URL, key, or Production credential is configured.
 
-## Installation procedure — not yet authorized
+## Installation procedure — approved, environment-gated
 
-1. Obtain explicit approval naming the target environment and this exact package Git blob SHA.
+1. Confirm the exact package Git blob SHA and target environment against the user's recorded approval. Testing001 is the first target; Production requires its own fresh snapshot.
 2. Take and retain a fresh read-only pre-install snapshot of the target schema, migration ledger, relevant function grants, and readiness state.
 3. Apply only `site_payment_upgrade_install_package.sql` as one transaction. Do not apply the three component files separately.
 4. Verify both new private tables, all expected RPC signatures, owner/service-role grants, helper ACLs, and the schema-readiness gate.
@@ -51,4 +51,4 @@ The live Test Mode lane is configured as a global enabled lane for authenticated
 
 If the transaction fails, PostgreSQL rolls back the package. If it succeeds but a post-install check fails, keep all customer-facing flags disabled and investigate. Do not drop upgrade ledgers or payment evidence as a rollback shortcut.
 
-**This document is not authorization to install the package. Testing001 installation and Production installation require separate explicit approval.**
+**The user has approved installation in Testing001 and Production. Approval does not waive the separate snapshot, access, compatibility, and post-install verification gates for either environment.**
