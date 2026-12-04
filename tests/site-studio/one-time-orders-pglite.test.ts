@@ -308,6 +308,16 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       /publishing_order_payment_collision/,
     );
 
+    // A new order is blocked while the paid period is active. Model a genuine
+    // expiry before asserting that a renewal can be opened.
+    await db.query(
+      "update public.site_billing_accounts set billing_period_end = pg_catalog.clock_timestamp() - interval '1 second' where project_id = $1::uuid",
+      [projectId],
+    );
+    const renewalBase = new Date((await db.query(
+      "select pg_catalog.clock_timestamp() as now",
+    )).rows[0].now).getTime();
+
     const second = await createOrder("publish_1_month", requestB);
     assert.equal(second.amount_minor, 30000);
     assert.equal(second.duration_days, 30);
@@ -337,8 +347,8 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     assert.equal(account.rows[0].razorpay_payment_id, "pay_fixture_2");
     const extendedEnd = new Date(account.rows[0].billing_period_end).getTime();
     const thirtyDays = 30 * 24 * 60 * 60 * 1000;
-    assert.ok(extendedEnd >= initialEnd + thirtyDays - 5_000);
-    assert.ok(extendedEnd <= initialEnd + thirtyDays + 5_000);
+    assert.ok(extendedEnd >= renewalBase + thirtyDays - 5_000);
+    assert.ok(extendedEnd <= renewalBase + thirtyDays + 5_000);
 
     const third = await createOrder("publish_6_months", requestC);
     assert.equal(third.amount_minor, 120000);
