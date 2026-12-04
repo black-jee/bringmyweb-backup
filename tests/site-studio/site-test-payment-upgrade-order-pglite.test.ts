@@ -148,6 +148,14 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
     );
     await applySql(db, orderSql, "UPGRADE_ORDER_SQL");
 
+    const helperPrivileges = (await db.query(
+      `select
+         has_function_privilege('authenticated','private.calculate_site_upgrade_proration(bigint,bigint,bigint,bigint)','EXECUTE') as authenticated_can_execute,
+         has_function_privilege('service_role','private.calculate_site_upgrade_proration(bigint,bigint,bigint,bigint)','EXECUTE') as service_can_execute`,
+    )).rows[0];
+    assert.equal(helperPrivileges.authenticated_can_execute, false);
+    assert.equal(helperPrivileges.service_can_execute, false);
+
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [ownerId]);
 
     // A billing row with no matching immutable paid-order/payment evidence must
@@ -216,6 +224,13 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
     );
     assert.equal(fulfilled.rows[0].applied, true);
     assert.equal(fulfilled.rows[0].target_plan_id, "publish_6_months");
+
+    const sameRequestAfterPayment = (await db.query(
+      "select * from public.reserve_site_test_payment_upgrade_order($1,'publish_6_months',$2)",
+      [projectId, requestId],
+    )).rows[0];
+    assert.equal(sameRequestAfterPayment.order_status, "paid");
+    assert.equal(sameRequestAfterPayment.provider_order_id, "order_upgrade_123");
 
     // A lost browser response after successful finalization must be recoverable:
     // the owner-scoped reconciliation context must still report the paid order.
