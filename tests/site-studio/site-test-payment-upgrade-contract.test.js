@@ -174,6 +174,16 @@ test("captured upgrade fulfillment is not blocked by disabling future Test Mode 
   assert.doesNotMatch(finalizer, /site_preview_publishing_release_ready/);
 });
 
+test("new upgrade reservations respect the Site Studio schema-installation barrier", async () => {
+  const sql = await read("../../supabase/validation/site_test_payment_upgrade_order_proposal.sql");
+  assert.match(sql, /private\.site_studio_schema_installation_ready\(\)/);
+  assert.match(sql, /raise exception 'site_studio_schema_not_ready'/);
+  const reserveStart = sql.indexOf("create or replace function public.reserve_site_test_payment_upgrade_order");
+  const reserveEnd = sql.indexOf("$function$;", reserveStart);
+  const reserve = sql.slice(reserveStart, reserveEnd);
+  assert.ok(reserve.indexOf("v_existing.client_request_id") < reserve.indexOf("site_studio_schema_installation_ready") || reserve.includes("where o.client_request_id=p_client_request_id"));
+});
+
 test("upgrade reservation binds each idempotency key to exactly one target plan", async () => {
   const sql = await read("../../supabase/validation/site_test_payment_upgrade_order_proposal.sql");
   const edge = await read("../../supabase/functions/create-site-test-payment-upgrade-order/index.ts");
