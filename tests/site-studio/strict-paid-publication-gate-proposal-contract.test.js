@@ -147,7 +147,7 @@ test("checkout locks and classifies existing billing before order creation", () 
   const evidenceProcessed = createOrder.indexOf("evidence.processing_status = 'processed'", evidenceJoin);
   const evidenceEventTime = createOrder.indexOf("evidence.event_created_at <= v_checked_at", evidenceProcessed);
   const evidenceProcessedTime = createOrder.indexOf("evidence.processed_at <= v_checked_at", evidenceEventTime);
-  assert.ok(paidOrderEvidence >= 0 && paidStatus > paidOrderEvidence && evidenceJoin > paidStatus);
+  assert.ok(paidOrderEvidence >= 0 && evidenceJoin > paidOrderEvidence && paidStatus > evidenceJoin);
   assert.ok(evidenceProcessed > evidenceJoin && evidenceEventTime > evidenceProcessed && evidenceProcessedTime > evidenceEventTime, "paid billing shape must be backed by processed, time-bounded payment evidence");
   assert.match(createOrder, /billing_record_manual_review_required/);
   assert.match(createOrder, /site_publishing_already_active/);
@@ -283,10 +283,11 @@ test("account deletion preparation serializes with checkout and payment using th
 
 test("account deletion blocks unresolved Site Studio provider orders under the shared owner lock", () => {
   const deletion = routine(accountDeletionOrderGuardMigration, "create or replace function public.prepare_account_deletion(");
-  const ownerLock = deletion.indexOf("pg_advisory_xact_lock(hashtextextended(p_user_id::text, 0))");
-  const openOrderCheck = deletion.indexOf("from private.site_publishing_orders as publishing_order");
+  const ownerLock = deletion.indexOf("pg_catalog.pg_advisory_xact_lock(");
+  const ownerLockKey = deletion.indexOf("pg_catalog.hashtextextended(p_user_id::text, 0)", ownerLock);
+  const openOrderCheck = deletion.indexOf("from private.site_publishing_orders publishing_order");
   const jobInsert = deletion.indexOf("insert into private.account_deletion_jobs");
-  assert.ok(ownerLock >= 0 && openOrderCheck > ownerLock && jobInsert > openOrderCheck);
+  assert.ok(ownerLock >= 0 && ownerLockKey > ownerLock && openOrderCheck > ownerLockKey && jobInsert > openOrderCheck);
   assert.match(deletion.slice(openOrderCheck, jobInsert), /site_publishing_payment_pending/);
   assert.match(deletion, /select job\.object_paths[\s\S]*for update/);
   assert.match(deletion, /status in \('requesting', 'provider_unknown', 'created'\)/);
