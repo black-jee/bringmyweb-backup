@@ -2066,3 +2066,17 @@ Production Edge Function inventory is still exactly two active functions: `produ
 Hosting remains held: Vercel project `bringmyweb-backup` reports `live=false` and its latest Production deployment is `CANCELED`; Render remains on `fix/razorpay-testing001-preview-cors` with `autoDeploy=no` and `autoDeployTrigger=off`. No deploy was triggered.
 
 Outstanding release gates remain unchanged: effective PostgREST exposed-schema configuration; Auth providers/redirects/MFA and leaked-password protection; Edge Function secret-name presence; five separate legal/business approvals; browser E2E in Test Mode; and function-by-function SECURITY DEFINER review. The available Supabase connector still does not expose Auth/PostgREST configuration or secret-presence listing. Do not infer these settings from SQL grants or function source. Keep PR #10 draft/open/unmerged and do not deploy customer payment functions, frontend, initiate payment, or enable release switches until the corresponding gates and approvals are complete.
+
+
+### Follow-up reconciliation — live ledger and frontend flags
+
+A fresh count of `supabase_migrations.schema_migrations` returns **34 rows**, latest version `20261204094657`: 24 pre-package rows (including the separately approved pg_cron extension), nine Site Publishing modules, and one expiry-schedule migration. The earlier statement in this document's validation history that described 35 rows / two scheduler migration records was inaccurate and has been corrected in `docs/production/STRICT_PAID_PUBLICATION_GATE_VALIDATION.md`.
+
+The Vercel Production environment metadata (values not decrypted) currently shows:
+- `VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY=false`
+- `VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY=true`
+- `VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED=true`
+- `VITE_SITE_TRIAL_ACTIVATION_ENABLED=false`
+- `VITE_SITE_TEST_PAYMENT_LANE_ENABLED=false`
+
+The corresponding live database public-enforcement, preview-publishing, private-asset-delivery, and public-submission release switches remain false. This is a frontend/database configuration mismatch, not a reason to toggle either side blindly. Vercel Production is currently held (`live=false`, latest deployment `CANCELED)); resolve the intended flag contract and verify the production build/runtime before any deployment.
