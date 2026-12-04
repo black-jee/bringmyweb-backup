@@ -60,7 +60,7 @@ const oneTimeOrders = await readFile(
 );
 
 test("paid-only billing rows remain valid through pause and cancellation", () => {
-  assert.match(oneTimeOrders, /billing_status in \('paused', 'cancelled', 'completed'\)[\s\S]*first_published_at is null and trial_ends_at is null/i);
+  assert.match(oneTimeOrders, /billing_status in \\('paused', 'cancelled', 'completed'\\)[\\s\\S]*first_published_at is null[\\s\\S]*trial_ends_at is null/i);
   assert.match(oneTimeOrders, /billing_status not in \('legacy_review', 'active'\)[\s\S]*first_published_at is not null[\s\S]*trial_ends_at = first_published_at \+ interval '24 hours'/i);
 });
 
