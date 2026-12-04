@@ -2048,3 +2048,21 @@ Validation workflow run [47323406851](https://github.com/black-jee/bringmyweb-ba
 7. Obtain separate approval for customer Edge Function deployment, frontend deployment, and public release activation.
 
 Do not merge PR #10, deploy customer payment functions, deploy the frontend, perform a payment, or enable release switches as part of this reconciliation. Render auto-deploy remains disabled; Vercel Production remains held.
+
+
+## Latest verified continuation — 2026-12-04 12:12 UTC
+
+PR #10 remains open, draft, and unmerged. Latest head at this checkpoint: `990e7f5999f6c48a60f26285a4528b7d76542a2b`.
+
+Both GitHub Actions workflows completed successfully on this exact PR head:
+
+- [BringMyWeb build](https://github.com/black-jee/bringmyweb-backup/actions/runs/47331414820): production frontend build and full prebuild validation passed; Node test summary is 1,310 passed, 0 failed.
+- [Site Publishing PostgreSQL 17](https://github.com/black-jee/bringmyweb-backup/actions/runs/47331414803): frozen 20-module Production baseline and proposed Site Publishing package replayed successfully on disposable PostgreSQL 17; catalog/ACL/fail-closed checks passed; all 20 two-session concurrency races passed (5 renewal/expiry, 1 checkout/finalization, 6 enquiry/form/review submission/expiry, 4 provider claim/attachment/account deletion, 4 paid publication/expiry); scheduler was installed and verified only in the disposable database after worker-marker verification; all four customer payment Edge Functions type-checked; 34 Deno tests passed, 0 failed; 48 targeted Node source-contract tests passed, 0 failed; disposable Supabase cleanup succeeded.
+
+Fresh read-only Production verification during this continuation confirms the nine Site Publishing SQL modules and separate expiry schedule are already recorded in the live migration ledger. Do not replay or reinstall them. The corrected expiry worker exists with marker `site-studio-expiry-lock-protocol-v1`; one active `site-entitlement-expiry` job runs every minute. The last 24 hours show 167 successful executions and no failed statuses. Production projects, billing accounts, publishing orders, and payment-evidence rows are all zero. Public enforcement, preview publishing, private asset delivery, and public-submission release gates remain false.
+
+Production Edge Function inventory is still exactly two active functions: `production-owner-bootstrap` v3 and `site-public-asset` v1. The four customer payment functions remain undeployed. No payment was initiated and no customer-facing deployment or release activation occurred.
+
+Hosting remains held: Vercel project `bringmyweb-backup` reports `live=false` and its latest Production deployment is `CANCELED`; Render remains on `fix/razorpay-testing001-preview-cors` with `autoDeploy=no` and `autoDeployTrigger=off`. No deploy was triggered.
+
+Outstanding release gates remain unchanged: effective PostgREST exposed-schema configuration; Auth providers/redirects/MFA and leaked-password protection; Edge Function secret-name presence; five separate legal/business approvals; browser E2E in Test Mode; and function-by-function SECURITY DEFINER review. The available Supabase connector still does not expose Auth/PostgREST configuration or secret-presence listing. Do not infer these settings from SQL grants or function source. Keep PR #10 draft/open/unmerged and do not deploy customer payment functions, frontend, initiate payment, or enable release switches until the corresponding gates and approvals are complete.
