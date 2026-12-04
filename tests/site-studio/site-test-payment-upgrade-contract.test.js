@@ -143,6 +143,16 @@ test("internal proration arithmetic helper is not directly executable by API rol
   assert.match(sql, /from public,\s*anon,\s*authenticated,\s*service_role/);
 });
 
+test("upgrade finalizer qualifies billing ownership columns against output variables", async () => {
+  const sql = await read("../../supabase/validation/site_test_payment_upgrade_order_proposal.sql");
+  const start = sql.indexOf("create or replace function public.fulfill_site_test_payment_upgrade_evidence");
+  const end = sql.indexOf("$function$;", start);
+  const finalizer = sql.slice(start, end);
+  assert.match(finalizer, /update public\.site_billing_accounts as billing/);
+  assert.match(finalizer, /where billing\.project_id=v_order\.project_id/);
+  assert.match(finalizer, /and billing\.owner_user_id=v_order\.owner_user_id/);
+});
+
 test("captured upgrade fulfillment is not blocked by disabling future Test Mode orders", async () => {
   const sql = await read("../../supabase/validation/site_test_payment_upgrade_order_proposal.sql");
   const start = sql.indexOf("create or replace function public.fulfill_site_test_payment_upgrade_evidence");
