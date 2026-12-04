@@ -178,3 +178,103 @@ grant execute on function public.reserve_site_test_payment_upgrade_order(uuid,te
 
 comment on function public.reserve_site_test_payment_upgrade_order(uuid,text,uuid) is
   'Proposal-only reservation. Requotes server-side under project lock and snapshots source payment, target price, credit and published template. Does not call Razorpay or grant an entitlement.';
+
+
+-- Trusted Edge Function records the provider order only after validating the
+-- Razorpay response against the immutable local quote.
+create or replace function public.record_site_test_payment_upgrade_provider_order(
+  p_upgrade_order_id uuid,
+  p_provider_order_id text,
+  p_amount_minor bigint,
+  p_currency text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_order private.site_test_payment_upgrade_orders%rowtype;
+begin
+  if p_upgrade_order_id is null
+     or p_provider_order_id is null
+     or p_provider_order_id !~ '^order_[A-Za-z0-9_-]{1,120}$'
+     or p_amount_minor is null or p_currency is distinct from 'INR' then
+    raise exception 'invalid_test_payment_upgrade_provider_order' using errcode='22023';
+  end if;
+
+  select o.* into v_order
+    from private.site_test_payment_upgrade_orders o
+   where o.id=p_upgrade_order_id;
+  if not found then
+    raise exception 'test_payment_upgrade_order_not_found' using errcode='P0002';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_order.owner_user_id::text,0));
+  perform pg_advisory_xact_lock(hashtextextended('site-test-payment:'||v_order.project_id::text,0));
+
+  select o.* into v_order
+    from private.site_test_payment_upgrade_orders o
+   where o.id=p_upgrade_order_id
+   for update;
+  if not found
+     or v_order.amount_due_minor is distinct from p_amount_minor
+     or v_order.quote_expires_at <= statement_timestamp() then
+    raise exception 'test_payment_upgrade_quote_expired_or_mismatched' using errcode='23514';
+  end if;
+
+  if v_order.status='created' and v_order.provider_order_id=p_provider_order_id then
+    return false;
+  end if;
+  if v_order.status <> 'reserved' or v_order.provider_order_id is not null then
+    raise exception 'test_payment_upgrade_order_state_conflict' using errcode='55000';
+  end if;
+
+  update private.site_test_payment_upgrade_orders
+     set provider_order_id=p_provider_order_id,
+         status='created',
+         updated_at=statement_timestamp()
+   where id=v_order.id;
+  return true;
+end;
+$function$;
+
+revoke all on function public.record_site_test_payment_upgrade_provider_order(uuid,text,bigint,text)
+  from public,anon,authenticated;
+grant execute on function public.record_site_test_payment_upgrade_provider_order(uuid,text,bigint,text)
+  to service_role;
+
+-- A network timeout while creating the provider order is not proof of failure.
+-- Mark the reservation unknown so it cannot be replaced until provider lookup.
+create or replace function public.mark_site_test_payment_upgrade_provider_unknown(
+  p_upgrade_order_id uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_order private.site_test_payment_upgrade_orders%rowtype;
+begin
+  select o.* into v_order
+    from private.site_test_payment_upgrade_orders o
+   where o.id=p_upgrade_order_id;
+  if not found then return false; end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_order.owner_user_id::text,0));
+  perform pg_advisory_xact_lock(hashtextextended('site-test-payment:'||v_order.project_id::text,0));
+
+  update private.site_test_payment_upgrade_orders
+     set status='provider_unknown',updated_at=statement_timestamp()
+   where id=p_upgrade_order_id
+     and status='reserved'
+     and provider_order_id is null;
+  return found;
+end;
+$function$;
+
+revoke all on function public.mark_site_test_payment_upgrade_provider_unknown(uuid)
+  from public,anon,authenticated;
+grant execute on function public.mark_site_test_payment_upgrade_provider_unknown(uuid)
+  to service_role;
