@@ -1,0 +1,190 @@
+-- PROPOSAL ONLY: server-side Test Mode upgrade quote primitives.
+-- Do not apply to Testing001 or Production. This is intentionally separate
+-- from the production publishing lane and does not create provider orders.
+--
+-- The next implementation stage must persist the returned quote snapshot in
+-- an immutable upgrade order and make the payment finalizer consume it.
+
+create or replace function private.calculate_site_upgrade_proration(
+  p_source_amount_minor bigint,
+  p_source_duration_seconds bigint,
+  p_remaining_seconds bigint,
+  p_target_amount_minor bigint
+)
+returns table(unused_credit_minor bigint, amount_due_minor bigint, remaining_seconds bigint)
+language plpgsql
+immutable
+set search_path = ''
+as $function$
+declare
+  v_remaining bigint;
+  v_credit bigint;
+begin
+  if p_source_amount_minor is null or p_source_amount_minor <= 0
+     or p_source_duration_seconds is null or p_source_duration_seconds <= 0
+     or p_remaining_seconds is null or p_remaining_seconds < 0
+     or p_target_amount_minor is null or p_target_amount_minor <= 0 then
+    raise exception 'invalid_site_upgrade_proration_input' using errcode = '22023';
+  end if;
+
+  v_remaining := least(p_remaining_seconds, p_source_duration_seconds);
+  -- All money is integer paise. Floor the credit; never over-credit.
+  v_credit := least(
+    p_target_amount_minor,
+    (p_source_amount_minor * v_remaining) / p_source_duration_seconds
+  );
+
+  return query select v_credit, p_target_amount_minor - v_credit, v_remaining;
+end;
+$function$;
+
+revoke all on function private.calculate_site_upgrade_proration(bigint,bigint,bigint,bigint)
+  from public, anon, authenticated, service_role;
+
+-- Authenticated, read-only quote. The caller supplies only project and target
+-- plan identifiers. All source price, dates, owner and template data are read
+-- from trusted database rows. A later order-creation RPC must re-run this
+-- calculation under the same project advisory lock and persist the snapshot.
+create or replace function public.get_site_test_payment_upgrade_quote(
+  p_project_id uuid,
+  p_target_plan_id text
+)
+returns table(
+  source_plan_id text,
+  source_amount_minor integer,
+  source_period_start timestamptz,
+  source_period_end timestamptz,
+  target_plan_id text,
+  target_amount_minor integer,
+  target_duration_days integer,
+  unused_credit_minor bigint,
+  amount_due_minor bigint,
+  quote_as_of timestamptz,
+  package_id text,
+  package_version text,
+  schema_version integer,
+  published_version_id uuid
+)
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_owner uuid := auth.uid();
+  v_billing public.site_billing_accounts%rowtype;
+  v_publication public.site_publications%rowtype;
+  v_version public.site_versions%rowtype;
+  v_now timestamptz := statement_timestamp();
+  v_target_amount integer;
+  v_target_days integer;
+  v_source_days integer;
+begin
+  if v_owner is null then
+    raise exception 'site_authentication_required' using errcode = '28000';
+  end if;
+  if p_project_id is null then
+    raise exception 'test_payment_request_required' using errcode = '22023';
+  end if;
+  if not coalesce(private.is_active_account_for_write(), false) then
+    raise exception 'account_unavailable' using errcode = '42501';
+  end if;
+
+  if p_target_plan_id = 'publish_1_month' then
+    v_target_amount := 30000; v_target_days := 30;
+  elsif p_target_plan_id = 'publish_3_months' then
+    v_target_amount := 70000; v_target_days := 90;
+  elsif p_target_plan_id = 'publish_6_months' then
+    v_target_amount := 120000; v_target_days := 180;
+  else
+    raise exception 'unsupported_publishing_plan' using errcode = '22023';
+  end if;
+
+  perform pg_advisory_xact_lock(
+    hashtextextended('site-test-payment:' || p_project_id::text, 0)
+  );
+
+  select b.* into v_billing
+    from public.site_billing_accounts b
+   where b.project_id = p_project_id
+     and b.owner_user_id = v_owner
+   for share;
+  if not found
+     or v_billing.billing_status <> 'active'
+     or v_billing.razorpay_subscription_id is not null
+     or v_billing.razorpay_plan_id is not null
+     or v_billing.razorpay_subscription_status is not null
+     or v_billing.billing_plan_id not in (
+       'publish_1_month','publish_3_months','publish_6_months'
+     )
+     or v_billing.billing_period_start is null
+     or v_billing.billing_period_end is null
+     or v_billing.last_payment_at is null
+     or v_billing.razorpay_order_id is null
+     or v_billing.razorpay_payment_id is null then
+    raise exception 'test_payment_upgrade_source_not_eligible' using errcode = '55000';
+  end if;
+
+  v_source_days := case v_billing.billing_plan_id
+    when 'publish_1_month' then 30
+    when 'publish_3_months' then 90
+    when 'publish_6_months' then 180
+  end;
+
+  if v_billing.billing_period_end
+       is distinct from v_billing.billing_period_start + make_interval(days => v_source_days)
+     or v_billing.billing_period_end <= v_now
+     or v_target_amount <= v_billing.amount_minor then
+    raise exception 'test_payment_upgrade_not_available' using errcode = '55000';
+  end if;
+
+  select p.* into v_publication
+    from public.site_publications p
+   where p.project_id = p_project_id
+     and p.owner_user_id = v_owner
+     and p.is_published = true
+   for share;
+  if not found then
+    raise exception 'test_payment_upgrade_publication_required' using errcode = '55000';
+  end if;
+
+  select version.* into v_version
+    from public.site_versions version
+   where version.id = v_publication.version_id
+     and version.project_id = p_project_id
+     and version.owner_user_id = v_owner;
+  if not found then
+    raise exception 'test_payment_upgrade_template_identity_missing' using errcode = '55000';
+  end if;
+
+  return query
+  select
+    v_billing.billing_plan_id,
+    v_billing.amount_minor,
+    v_billing.billing_period_start,
+    v_billing.billing_period_end,
+    p_target_plan_id,
+    v_target_amount,
+    v_target_days,
+    calculation.unused_credit_minor,
+    calculation.amount_due_minor,
+    v_now,
+    v_version.package_id,
+    v_version.package_version,
+    v_version.schema_version,
+    v_publication.version_id
+  from private.calculate_site_upgrade_proration(
+    v_billing.amount_minor::bigint,
+    (extract(epoch from (v_billing.billing_period_end - v_billing.billing_period_start)))::bigint,
+    greatest(0, floor(extract(epoch from (v_billing.billing_period_end - v_now)))::bigint),
+    v_target_amount::bigint
+  ) calculation;
+end;
+$function$;
+
+revoke all on function public.get_site_test_payment_upgrade_quote(uuid,text)
+  from public, anon;
+grant execute on function public.get_site_test_payment_upgrade_quote(uuid,text)
+  to authenticated;
+
+comment on function public.get_site_test_payment_upgrade_quote(uuid,text) is
+  'Read-only Test Mode upgrade quote. Never creates an order or changes billing. Order creation must re-quote and persist immutable source/template snapshots under the project lock.';
