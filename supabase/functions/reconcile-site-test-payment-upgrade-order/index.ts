@@ -78,7 +78,7 @@ Deno.serve(async (req: Request) => {
       ok: true,
       reconciled: true,
       payment: "captured",
-      entitlement: "active",
+      entitlement: "applied",
       alreadyApplied: true,
     });
   }
