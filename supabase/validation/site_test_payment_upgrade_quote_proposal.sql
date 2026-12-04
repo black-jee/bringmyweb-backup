@@ -1,6 +1,6 @@
--- PROPOSAL ONLY: server-side Test Mode upgrade quote primitives.
--- Do not apply to Testing001 or Production. This is intentionally separate
--- from the production publishing lane and does not create provider orders.
+-- APPROVAL-GATED COMPONENT: server-side Test Mode upgrade quote primitives.
+-- Do not apply this component separately. Install only through the reviewed atomic install package after target-environment approval.
+-- This is intentionally separate from the production publishing lane and does not create provider orders.
 --
 -- Install together with site_test_payment_upgrade_order_proposal.sql. The
 -- quote reads the source paid-order evidence from both first-purchase and
