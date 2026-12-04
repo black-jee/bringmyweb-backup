@@ -130,6 +130,26 @@ begin
     when 'publish_6_months' then 180
   end;
 
+  -- A billing row alone is not sufficient proof of the source purchase.
+  -- Require the exact latest paid one-time order and captured payment identity
+  -- to exist in the immutable publishing-order ledger before issuing credit.
+  if not exists (
+    select 1
+      from private.site_publishing_orders source_order
+     where source_order.project_id = p_project_id
+       and source_order.owner_user_id = v_owner
+       and source_order.status = 'paid'
+       and source_order.plan_id = v_billing.billing_plan_id
+       and source_order.amount_minor = v_billing.amount_minor
+       and source_order.currency = 'INR'
+       and source_order.duration_days = v_source_days
+       and source_order.provider_order_id = v_billing.razorpay_order_id
+       and source_order.provider_payment_id = v_billing.razorpay_payment_id
+       and source_order.paid_at is not null
+  ) then
+    raise exception 'test_payment_upgrade_source_payment_evidence_missing' using errcode = '55000';
+  end if;
+
   if v_billing.amount_minor is distinct from case v_billing.billing_plan_id
        when 'publish_1_month' then 30000
        when 'publish_3_months' then 70000
