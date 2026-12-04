@@ -23,6 +23,7 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       create schema private;
 
       create table auth.users (id uuid primary key, banned_until timestamptz, raw_app_meta_data jsonb not null default '{}'::jsonb);
+      create table private.account_deletion_jobs (user_id uuid primary key);
       create function auth.uid()
       returns uuid language sql stable
       as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
