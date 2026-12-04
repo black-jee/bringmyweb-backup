@@ -2116,3 +2116,44 @@ A fresh Render service read confirms `bringmyweb-backup` is a static site on bra
 The documentation-only checkpoint commit `480940eb42d3d4b9988eca649511ff68d52f9379` is now the PR head. Its path is excluded from both PR workflow triggers, so no new Actions run was expected or claimed for that commit. The prior successful build and PostgreSQL 17 runs apply to the code head before this documentation-only commit.
 
 No Production database, Auth, PostgREST, secret, Edge Function, hosting configuration, deployment, payment, or release switch was changed during this continuation.
+
+# Upgrade/proration implementation checkpoint — 2026-12-04
+
+## Current branch work
+
+- Active branch: `feat/payment-entitlements-proration`.
+- Added integer-paise proration calculation and a server-side upgrade quote. Example: ₹700 / 90 days with 40 days remaining gives ₹311.11 unused credit and ₹888.89 due toward ₹1,200.
+- Added a proposal-only upgrade-order ledger with immutable source entitlement, target plan, quote, amount, and published-template snapshots.
+- Added separate Test Mode upgrade create, verify, reconciliation, and Razorpay `order.paid` webhook Edge Functions.
+- Added owner-scoped checkout/reconciliation context RPCs, service-role evidence/finalization RPCs, and provider-order recovery by exact internal receipt and amount.
+- Frontend upgrade flow is present behind `VITE_SITE_TEST_PAYMENT_UPGRADES_ENABLED`; it displays unused-time credit and due-now amount, resumes the same pending order, and reconciles after modal dismissal/payment failure. The flag has not been enabled as part of this work.
+- The upgrade SQL proposal was repaired after a malformed insertion caused a truncated function and duplicated blocks. It now contains one reconciliation function and ten function definitions total. A regression contract test checks for duplicate/truncated definitions.
+- Added disposable PGlite integration coverage for quote math, order reservation, provider-order reconciliation, capture evidence, successful fulfillment, same-payment idempotency across checkout/webhook event IDs, and stale-source rejection.
+
+## Important provider limitation: abandoned checkout and plan switching
+
+Razorpay Orders are documented with the states `created`, `attempted`, and `paid`. The Orders API reference lists create, fetch-by-ID, and fetch-all operations; it does not document an order-cancel or order-expiry operation. A closed Checkout modal is therefore not proof that an existing provider order is no longer payable.
+
+- Do not mark a `created` or `attempted` order abandoned solely because the browser modal closed or a payment attempt failed.
+- Keep the same order recoverable and block a second plan/order while its provider state remains payable or unknown.
+- A plan switch is safe after a definitive provider-side rejection before an order exists, or if a future supported provider workflow can prove the old order is no longer payable.
+- Do not add a guessed `expire_by` field to the Orders API request; the current Orders create reference does not list it.
+
+References:
+- https://razorpay.com/docs/api/orders/
+- https://razorpay.com/docs/api/orders/fetch-with-id/
+
+## Validation and deployment status
+
+- No SQL proposal was applied to Testing001 or Production.
+- No Edge Function was deployed; no Supabase secrets, Auth settings, Razorpay settings, or Vercel environment variables were changed.
+- No GitHub Actions workflow was triggered. The disposable PGlite and Node source-contract tests were added to the package scripts but have **not yet been executed** in this continuation.
+- A local GitHub clone could not be obtained because the execution environment could not resolve `github.com`; the earlier `npx deno` attempt also timed out. Do not claim tests or type-checks passed.
+- Production Supabase remains untouched. Existing draft PRs remain unmerged.
+
+## Next safe gates
+
+1. Run the new PGlite order/finalizer test, the quote test, Node source-contract tests, and Deno type-checks in a network-enabled validation environment.
+2. Fix every failure and independently validate all referenced live schema columns and RPC signatures against a disposable PostgreSQL 17 replay.
+3. Review webhook retry behavior and the provider-order lookup pagination boundary.
+4. Only after the above pass, request explicit approval for the Preview/Test Mode SQL proposal and Preview Edge Function deployment. Keep Production isolated and disabled.
