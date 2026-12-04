@@ -43,10 +43,10 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
       insert into private.site_studio_schema_installation_state(singleton,ready,verified_at)
         values(true,true,now());
       create function private.site_studio_schema_installation_ready() returns boolean
-        language sql stable as $
+        language sql stable as $schema_ready$
           select coalesce((select ready and verified_at is not null
             from private.site_studio_schema_installation_state where singleton=true),false)
-        $;
+        $schema_ready$;
       create table private.site_test_payment_lane_settings(singleton boolean primary key, enabled boolean not null);
       create table public.site_projects(id uuid primary key, owner_user_id uuid not null references auth.users(id), status text not null);
       create table public.site_versions(
