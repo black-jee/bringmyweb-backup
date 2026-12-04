@@ -101,7 +101,6 @@ jobs:
             psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f "$file"
           done
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "create extension if not exists pg_cron with schema pg_catalog;"
-          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261204190000_schedule_site_publication_expiry.sql
         timeout-minutes: 15
 
       - name: Verify package catalog, privileges and fail-closed release switches
@@ -111,7 +110,6 @@ jobs:
           psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
           do $verify$
           declare
-            v_job_count integer;
             v_marker text;
           begin
             if to_regprocedure('private.site_project_has_paid_publishing_entitlement(uuid,uuid,timestamp with time zone)') is null then
@@ -129,10 +127,6 @@ jobs:
             );
             if v_marker is distinct from 'site-studio-expiry-lock-protocol-v1' then
               raise exception 'corrected_expiry_worker_marker_missing';
-            end if;
-            select count(*) into v_job_count from cron.job where jobname='site-entitlement-expiry';
-            if v_job_count <> 1 then
-              raise exception 'expiry_schedule_missing_or_duplicated';
             end if;
             if not exists (
               select 1 from private.site_asset_release_settings
@@ -153,6 +147,22 @@ jobs:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: bash scripts/test-site-publishing-renewal-expiry-concurrency.sh
         timeout-minutes: 5
+
+      - name: Install and verify expiry schedule after concurrency races
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: |
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f supabase/proposals/20261204190000_schedule_site_publication_expiry.sql
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          do $schedule$
+          begin
+            if (select count(*) from cron.job where jobname='site-entitlement-expiry') <> 1 then
+              raise exception 'expiry_schedule_missing_or_duplicated';
+            end if;
+          end
+          $schedule$;
+          SQL
+        timeout-minutes: 3
 
       - name: Run targeted source-contract tests
         run: |
