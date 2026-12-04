@@ -786,3 +786,29 @@ It also ran **19 real two-session PostgreSQL concurrency races** against the act
 All release switches were left fail-closed in the disposable database. The Production public-enforcement, preview-publication and private-asset-delivery switches were not enabled. No Production expiry schedule or proposed Site Publishing SQL module was installed. The only Production change remains the separately approved pg_cron extension installation, with zero scheduled jobs.
 
 The earlier 11-race addendum and its run reference are superseded by this successful 19-race run. The workflow now runs on relevant pull-request changes (plus manual workflow dispatch); path filters exclude documentation-only commits and the duplicate branch-push trigger remains removed to conserve Actions minutes.
+
+#### Read-only Production pre-install snapshot — 2026-12-04
+
+Project `gttcbcmwibafbvkebhhh` (`bringmyweb-production`) was confirmed `ACTIVE_HEALTHY` in `ap-south-1`, PostgreSQL `17.12`.
+
+| Check | Observed Production state |
+|---|---|
+| Migration ledger | 24 rows |
+| `pg_cron` | 1.6.4 installed |
+| Scheduled cron jobs | 0 |
+| Public enforcement / preview publishing / private asset delivery | `false / false / false` |
+| `private.site_publishing_orders` | Absent |
+| `private.site_publishing_payment_evidence` | Absent |
+| Paid-publishing entitlement predicate | Absent |
+| Payment-evidence RPC | Absent |
+| Current expiry worker | Existing legacy implementation only; corrected serialized worker not installed |
+| Site Studio projects | 0 |
+| Site billing accounts | 0 |
+
+The two deployed Production Edge Functions remain:
+- `production-owner-bootstrap`, ACTIVE version 3, JWT verification enabled.
+- `site-public-asset`, ACTIVE version 1, JWT verification disabled and fail-closed behind the asset-delivery switch.
+
+None of the four customer payment Edge Functions is deployed. The Render static site remains on branch `fix/razorpay-testing001-preview-cors`, with auto-deploy disabled; the latest live deployment is still base commit `303295c459e1fee3b28273e82934dbad48818a4e`. No deployment was triggered by this validation work.
+
+This snapshot is read-only evidence, not approval to install the proposed SQL package. Production still has no Site Publishing order/evidence schema, paid gate, corrected expiry worker, or expiry schedule. The nine-module proposal package still requires separate explicit Production installation approval after the remaining launch gates are resolved.
