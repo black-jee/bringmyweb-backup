@@ -709,6 +709,18 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     } catch { /* corrupted session recovery metadata is ignored safely */ }
   }, [activeDraft?.projectId, activeDraft?.draftId]);
 
+  useEffect(() => {
+    if (!activeDraft?.projectId) return;
+    try {
+      const raw = window.localStorage.getItem("bringmyweb:upgrade-pending:" + activeDraft.projectId);
+      if (!raw) return;
+      const pending = JSON.parse(raw);
+      if (pending?.projectId === activeDraft.projectId && pending?.orderRecordId) {
+        setUpgradePendingOrder(pending);
+      }
+    } catch { /* corrupted upgrade recovery metadata is ignored safely */ }
+  }, [activeDraft?.projectId]);
+
   const loadTestPaymentTransactions = useCallback(async () => {
     // The Test Mode ledger is not part of the Production baseline. Do not call
     // its RPC unless the separately gated sandbox lane is explicitly enabled.
