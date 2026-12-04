@@ -113,6 +113,16 @@ test("upgrade checkout confirms the authoritative Razorpay order amount when a q
   assert.match(workspace, /amountMinor: order\.amount/);
 });
 
+test("definitively rejected upgrade reservations are cleared for safe retry", async () => {
+  const [edge, workspace] = await Promise.all([
+    read("../../supabase/functions/create-site-test-payment-upgrade-order/index.ts"),
+    read("../../src/site-studio/SiteStudioWorkspace.jsx"),
+  ]);
+  assert.match(edge, /order\.order_status === "failed"[\s\S]*?terminal: true/);
+  assert.match(workspace, /errorPayload\.terminal === true/);
+  assert.match(workspace, /window\.localStorage\.removeItem\(storageKey\)/);
+});
+
 test("idempotent upgrade retries recover paid orders and release only definitively failed reservations", async () => {
   const [edge, workspace] = await Promise.all([
     read("../../supabase/functions/create-site-test-payment-upgrade-order/index.ts"),
@@ -124,6 +134,12 @@ test("idempotent upgrade retries recover paid orders and release only definitive
   assert.match(edge, /terminal: true/);
   assert.match(workspace, /order\?\.status === "paid"/);
   assert.match(workspace, /await reconcileUpgradePayment\(order\.orderRecordId\)/);
+});
+
+test("internal proration arithmetic helper is not directly executable by API roles", async () => {
+  const sql = await read("../../supabase/validation/site_test_payment_upgrade_quote_proposal.sql");
+  assert.match(sql, /revoke all on function private\.calculate_site_upgrade_proration\(bigint,bigint,bigint,bigint\)/);
+  assert.match(sql, /from public,anon,authenticated,service_role/);
 });
 
 test("upgrade reservation binds each idempotency key to exactly one target plan", async () => {
