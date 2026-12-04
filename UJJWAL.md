@@ -6,7 +6,7 @@
 
 - Repository: `black-jee/bringmyweb-backup`
 - Active working branch: `feat/payment-entitlements-proration`
-- Latest implementation checkpoint: `e7aaea7409dc66fdda55e18bc005568a0d5b6c57`  
+- Latest implementation checkpoint: `bf7176c13182ac05214fabcbf9461ca9bcb6ff13`  
 Handover refresh commit: `da65cf29208261304c6402faa3ccf43e46bd6d67`
 - Separate existing PR #11: [open, draft, unmerged](https://github.com/black-jee/bringmyweb-backup/pull/11). It targets `fix/production-gmail-workspace-access`; do not merge, close, or retarget it.
 - Preview/Test Supabase: Testing001 `vctyqqzedytovfsayqae`.
@@ -48,6 +48,7 @@ Business rules:
 - `e60523dd061d67cd633974b5cb7aaa947f83e09b`, `c098daaff3a00e62e1e25b9847d8f8274261ca91`, `6c4a1c6b1e752e0c06182f0de81bda08bce7d449`, `ee752367173b7b31d02c0906f3384febd4ba3a1f`, `80e0bd49a2982efa6265c29e32e9db817a5a4f52`, and `90919e601b620f2ae5db3424f3c54e2801f6da09`: added PGlite and static contract coverage for paid-order recovery and rejection of proration when source payment evidence is missing. Tests remain **not run**.
 - `c95d8699190036895210fe4639f50aaa6f5c9235`, `b523b515bcd8f498143f5c9c64a6ba445560343c`, `2e1a937fed53ca51398cdad150043621b97f0676`, `ffa4ac168a29e449b61d661d6f3fb1e5af7e2a77`, and `7f6d19d3381f19bff3d29b552b2ed247b40880ee`: added upgrade entries to payment history, explicit recovery-state labels, and PGlite/static contract coverage. Tests remain **not run**.
 - `e7aaea7409dc66fdda55e18bc005568a0d5b6c57`: made payment-history row keys distinguish publishing and upgrade entries even when masked receipt references collide.
+- `952a59e2af6dcc634d53aef58cd4fa2f65f3bb4b`, `16c4d202ff1920169597d0c30af15b01b0ce016b`, `ba0a330592ae551fd4383c88b9fb9318af762782`, `355cbe2cb1f6a1dbf1fb8d7e105c86bf332e5634`, `2517f865531b2c29e854e1184f6ed97b4a7d3ec4`, `3c96bb902a1be8d2c8a2701fb32ca79ebef1d529`, `43bd45e4344443855493db6c46899f3f983d611a`, `e13d153691136fa8f8fb34e637adcb0a54c62c0c`, `6f36d5550a1a22055f16d08b857878ceffe54c0a`, `4ef47aca0b93b51885a62162641537b58f86fb5d`, and `bf7176c13182ac05214fabcbf9461ca9bcb6ff13`: added idempotency conflict handling, paid/failed retry recovery, helper ACL hardening, regression coverage, a focused validation workflow, and its first contract-regex correction. The first workflow run failed before SQL/type-check stages; tests remain unverified.
 
 ## Verified boundaries and outstanding work
 
@@ -58,6 +59,9 @@ Business rules:
 - The upgrade quote/order/finalizer SQL remains proposal-only and must be validated against the exact disposable PostgreSQL 17 schema before any approval request. The quote now additionally requires a matching paid row in `private.site_publishing_orders` with the same owner, project, plan, amount, provider order ID, and provider payment ID.
 - Upgrade reconciliation context includes `paid` orders so a lost browser response after successful finalization can be recovered as active without another provider call. For provider-order creation timeouts, reconciliation filters Razorpay's Orders API by the unique local receipt rather than scanning only the newest 100 orders.
 - Customer payment history now includes both first-purchase publishing orders and prorated upgrade orders. It displays the actual amount charged for an upgrade, masks provider references, and distinguishes `preparing`, `awaiting_payment`, `checking_payment`, `failed`, and `paid` rather than collapsing every non-final state into generic processing. The RPC remains proposal-only and is gated off by default.
+- Upgrade source-credit eligibility now requires matching immutable paid-payment evidence from either the first-purchase ledger or a prior paid upgrade ledger. The internal integer-paise proration helper has direct execution revoked from API roles.
+- Upgrade reservation idempotency keys are now bound to one target plan. A cross-plan reuse returns a conflict; an already-paid retry returns a recoverable paid state; only a definitively rejected `failed` reservation is marked terminal so the browser can safely generate a new request key.
+- Added `.github/workflows/payment-upgrade-focused-validation.yml` for disposable PGlite SQL tests, UI/source contract tests, and upgrade Edge Function type-checking. The first run (`47402544115`) failed in the existing checkout-dismissal contract test because its regex was over-escaped; the regex was corrected in commit `bf7176c13182ac05214fabcbf9461ca9bcb6ff13`. That failed run skipped the PGlite and Edge type-check steps; the corrected run has not yet been observed. Do not treat validation as passed.
 - Full payment receipt/history is not yet exposed in the customer workspace; the current billing overview shows the latest recorded payment only. Do not imply downloadable receipts exist.
 - Support is currently basic ticket intake/history. Server-derived payment/event snapshots, customer-agent replies, and advanced admin triage remain deferred.
 - Payment history UI is hidden unless `VITE_SITE_BILLING_HISTORY_ENABLED=true`; its RPC exists only in `supabase/validation/site_publishing_payment_history_rpc_proposal.sql`. Do not enable the flag until the exact proposal is approved, installed, and verified in that environment.
