@@ -7,8 +7,8 @@
 - Repository: `black-jee/bringmyweb-backup`
 - Active working branch: `feat/payment-entitlements-proration`
 - Latest implementation checkpoint: `fc8e95e538f2ff0bdaaea25de82ae2c2d0b90b8a`  
-Handover refresh commit: `da65cf29208261304c6402faa3ccf43e46bd6d67`
-- Separate existing PR #11: [open, draft, unmerged](https://github.com/black-jee/bringmyweb-backup/pull/11). It targets `fix/production-gmail-workspace-access`; do not merge, close, or retarget it.
+Handover refresh commit: `680600195508bff0dd38de03c6dfe11ef189a47a`
+- Separate existing PR #11: [open, draft, unmerged](https://github.com/black-jee/bringmyweb-backup/pull/11). It has head `fix/production-gmail-workspace-access` and base `fix/strict-paid-publication-gate`; do not merge, close, or retarget it.
 - Preview/Test Supabase: Testing001 `vctyqqzedytovfsayqae`.
 - Production Supabase: `gttcbcmwibafbvkebhhh`. Keep it untouched.
 - Vercel auto-deploy remains disabled. No deployment or live payment activation is authorized by the current first-launch work.
