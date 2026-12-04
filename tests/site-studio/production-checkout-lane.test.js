@@ -117,7 +117,7 @@ test("Production checkout RPC matches the Edge Function's idempotent order contr
 test("One-time order migration is independent of the legacy subscription webhook ledger", () => {
   assert.equal(orderProposal.includes("private.razorpay_webhook_events"), false);
   assert.match(orderProposal, /drop constraint if exists site_billing_accounts_billing_plan_id_check/);
-  assert.equal(orderProposal.trimStart().startsWith("-- PROPOSAL ONLY"), true);
+  assert.match(orderProposal, /^-- Production migration package module 1\/9[\s\S]*Replay-validated on disposable PostgreSQL 17/m);
   assert.match(orderProposal, /\nbegin;\s+[\s\S]*commit;\s*$/);
   assert.match(orderProposal, /add constraint site_billing_accounts_billing_plan_id_check/);
   assert.equal(paymentEvidenceMigration.includes("create table private.site_publishing_payment_evidence"), true);
