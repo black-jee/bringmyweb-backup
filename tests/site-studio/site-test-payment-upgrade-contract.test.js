@@ -82,6 +82,9 @@ test("customer payment-history proposal is owner-scoped and read-only", async ()
   assert.match(sql, /p\.owner_user_id = v_owner/);
   assert.match(sql, /provider_order_reference_masked/);
   assert.match(sql, /provider_payment_reference_masked/);
+  assert.match(sql, /private\.site_test_payment_upgrade_orders o/);
+  assert.match(sql, /o\.amount_due_minor::integer as amount_minor/);
+  assert.match(sql, /'upgrade'::text as order_kind/);
   assert.doesNotMatch(sql, /\b(insert into|update|delete from)\b/i);
   assert.match(sql, /grant execute on function public\.get_my_site_publishing_payment_history/);
 });
