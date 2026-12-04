@@ -1881,3 +1881,70 @@ Verified the restored historical SQL files and all eight canonical migration pat
 Rechecked Testing001 after repository-only changes: migration ledger remains unchanged at 110 applied versions, latest 20261128205310. All six deployed payment handler versions remain unchanged (Test webhook v7, Test verify v12, Test reconcile v10; publishing webhook v10, verify v14, reconcile v11). No Edge Function deployments or SQL migrations occurred. GitHub Actions returned no workflow runs for the latest audit commit; no green test claim is made.
 
 Deployment bundle dependency inventory is now known: the six branch handlers depend on shared `request-body.ts`, `razorpay-webhook-core.js`, `razorpay-provider-core.js`, `site-publishing-cors.js`, and `razorpay-reconciliation-core.js` as appropriate. Existing live JWT settings are preserved: webhook handlers `verify_jwt=false`; authenticated verify/reconciliation handlers `verify_jwt=true`. The user's explicit Testing001 Edge Function deployment authorization is recorded, but remains gated on clean disposable replay, payment/storage/ACL/idempotency/recovery tests, and successful installation/verification of the two evidence-first SQL migrations. Production remains out of scope.
+
+---
+
+# Authoritative Site Studio Production Readiness Checkpoint — 2026-12-04
+
+This section supersedes older Site Studio/Testing001 readiness statements in earlier handover entries where they conflict with the current Production project and the facts below.
+
+## Current source and PR
+
+- Repository: `black-jee/bringmyweb-backup`
+- Working branch: `fix/strict-paid-publication-gate`
+- Current branch head at this checkpoint: `9ed25b699854fe5c6a42beede51a77ef772fb346`
+- PR #10: https://github.com/black-jee/bringmyweb-backup/pull/10
+- PR #10 remains **open, draft, and unmerged**. Do not merge without explicit approval.
+- Latest successful validation: https://github.com/black-jee/bringmyweb-backup/actions/runs/47300853800
+- Render auto-deploy remains disabled. No deployment was triggered by this work.
+
+## Verified disposable validation
+
+On PostgreSQL 17.12, the successful run:
+- Replayed the frozen 20-module Production baseline into a disposable local Supabase database.
+- Applied all nine pinned proposed Site Publishing SQL modules in dependency order.
+- Verified catalog objects, privileges and fail-closed release switches.
+- Passed **20 real two-session concurrency races**:
+  - 5 payment fulfillment versus expiry;
+  - 1 checkout creation versus payment finalization;
+  - 6 enquiry/form/review submission versus expiry;
+  - 4 provider claim/attachment versus account deletion;
+  - 4 paid publication versus expiry.
+- Type-checked all four customer payment Edge Functions.
+- Passed **34 Deno tests (0 failed)**, including six handler-specific fail-closed subtests for the four payment functions.
+- Passed **48 targeted Node source-contract tests (0 failed)**.
+- Stopped and cleaned up the disposable Supabase stack.
+
+The handler tests cover fail-closed gates and missing configuration. They do **not** yet prove successful checkout, provider signature verification, webhook evidence processing, recovery, or fulfillment against a mocked/local Supabase and Razorpay integration.
+
+## Conditional approval and frozen SQL package
+
+The project owner explicitly approved Production installation of the **exact nine-module SQL package**, conditional on the remaining launch gates. The exact file contents are pinned by Git blob SHA-1 in `docs/production/STRICT_PAID_PUBLICATION_GATE_VALIDATION.md`. Do not change any pinned SQL file under this approval; any changed SQL content requires renewed approval.
+
+Approval is recorded, but **no Site Publishing SQL module has been installed in Production**. Installation is deferred until the remaining gates below pass and the final pre-install snapshot confirms no drift.
+
+The expiry scheduler SQL is a separate controlled action, not part of the nine-module approval. The corrected expiry worker must first be installed and verified; Production currently has no expiry schedule.
+
+## Production state — read-only recheck after approval
+
+Project: `gttcbcmwibafbvkebhhh`, PostgreSQL 17.12, status healthy, region `ap-south-1`.
+
+- Migration ledger: 24 rows.
+- `pg_cron` 1.6.4 is installed under the separately approved extension change; `cron.job` count is 0.
+- Public enforcement, preview publishing and private asset delivery switches are all `false`.
+- `private.site_publishing_orders` and `private.site_publishing_payment_evidence` are absent.
+- Paid-publishing entitlement predicate is absent.
+- Only the existing legacy expiry worker is present; the corrected serialized worker is not installed.
+- Site Studio projects: 0; billing accounts: 0.
+- Active Edge Functions: `production-owner-bootstrap` v3 (JWT enabled) and `site-public-asset` v1 (JWT disabled, fail-closed). None of the four customer payment functions is deployed.
+- No payment was initiated, no customer entitlement was granted, and no public release switch was enabled.
+
+## Remaining launch gates
+
+1. Success-path integration tests for create-order, verify-payment, webhook and recovery against disposable/local Supabase with a mocked Razorpay provider.
+2. Browser E2E of signup/login, template selection, editing, checkout, callback/webhook, reconciliation, publication, captured-but-not-published retry, unpublish, expiry and account deletion.
+3. Verify Production presence of required Edge Function secret names without exposing values; confirm the five separate legal/business approvals (checkout enabled, terms approved, tax treatment approved, adult representative verified, public entitlement release approved). Do not set these flags without evidence and explicit authorization.
+4. Confirm effective PostgREST exposed schemas, Google OAuth settings and leaked-password protection through the Supabase dashboard/Management API. SQL inspection did not show a configured `pgrst.db_schemas` setting; runtime exposure remains unconfirmed.
+5. Take a fresh exact Production pre-install snapshot immediately before the approved package is applied.
+
+After these gates pass: install only the nine pinned SQL modules in reviewed order, independently verify all objects/ACLs/triggers/constraints and fail-closed switches, then handle the expiry schedule separately. Customer Edge Function deployment, secret configuration, public release switches, and frontend deployment each remain separate controlled steps. No live Razorpay charge or Production deployment is authorized by the SQL-package approval alone.
