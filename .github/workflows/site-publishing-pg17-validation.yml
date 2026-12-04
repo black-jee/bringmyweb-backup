@@ -147,6 +147,12 @@ jobs:
           SQL
         timeout-minutes: 3
 
+      - name: Run five real renewal-versus-expiry PostgreSQL concurrency races
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: bash scripts/test-site-publishing-renewal-expiry-concurrency.sh
+        timeout-minutes: 5
+
       - name: Run targeted source-contract tests
         run: |
           node --test \
