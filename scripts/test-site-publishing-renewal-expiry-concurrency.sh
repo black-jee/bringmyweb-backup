@@ -12,6 +12,10 @@ run_dir="$(mktemp -d "${RUNNER_TEMP:-/tmp}/site-publishing-concurrency.XXXXXX")"
 trap 'rm -rf "$run_dir"' EXIT
 
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<SQL
+-- The package's cron schedule is part of replay validation, but this harness
+-- calls the worker explicitly; prevent the disposable scheduler racing fixtures.
+delete from cron.job where jobname = 'site-entitlement-expiry';
+
 insert into auth.users (
   id, aud, role, email, raw_app_meta_data, raw_user_meta_data, created_at, updated_at
 ) values (
@@ -126,9 +130,9 @@ SQL
     >"$run_dir/fulfill-$iteration.log" 2>&1 &
   fulfill_pid=$!
 
-  wait "$blocker_pid"
-  wait "$expiry_pid"
-  wait "$fulfill_pid"
+  if ! wait "$blocker_pid"; then cat "$run_dir/blocker-$iteration.log"; exit 1; fi
+  if ! wait "$expiry_pid"; then cat "$run_dir/expiry-$iteration.log"; exit 1; fi
+  if ! wait "$fulfill_pid"; then cat "$run_dir/fulfill-$iteration.log"; exit 1; fi
 
   psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<SQL
 do \$assert\$
