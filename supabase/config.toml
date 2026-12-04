@@ -73,6 +73,15 @@ verify_jwt = false
 [functions.reconcile-site-test-payment-order]
 verify_jwt = true
 
+[functions.create-site-test-payment-upgrade-order]
+verify_jwt = true
+[functions.verify-site-test-payment-upgrade]
+verify_jwt = true
+[functions.reconcile-site-test-payment-upgrade-order]
+verify_jwt = true
+[functions.razorpay-test-payment-upgrade-webhook]
+verify_jwt = false
+
 [functions.payment-evidence-cleanup-worker]
 verify_jwt = false
 
