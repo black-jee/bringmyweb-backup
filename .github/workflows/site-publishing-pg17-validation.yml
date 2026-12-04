@@ -22,6 +22,7 @@ on:
       - "supabase/proposals/20261204190000_schedule_site_publication_expiry.sql"
       - "scripts/test-site-publishing-renewal-expiry-concurrency.sh"
       - "scripts/test-site-public-submission-expiry-concurrency.sh"
+      - "scripts/test-site-publishing-account-deletion-concurrency.sh"
       - ".github/workflows/site-publishing-pg17-validation.yml"
   workflow_dispatch:
 
@@ -153,6 +154,12 @@ jobs:
         env:
           DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
         run: bash scripts/test-site-public-submission-expiry-concurrency.sh
+        timeout-minutes: 10
+
+      - name: Run provider claim and attachment versus account-deletion races
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: bash scripts/test-site-publishing-account-deletion-concurrency.sh
         timeout-minutes: 10
 
       - name: Install and verify expiry schedule after concurrency races
