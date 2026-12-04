@@ -23,3 +23,24 @@ test("expiry schedule is idempotent and invokes only the expiry worker each minu
   assert.doesNotMatch(proposal, /enqueue_site_entitlement_notifications/);
   assert.doesNotMatch(proposal, /update private\.site_asset_release_settings/i);
 });
+
+test("expiry rechecks due state against wall clock only after owner, project and row locks", async () => {
+  const start = worker.indexOf("create or replace function public.expire_site_publication_entitlements(");
+  const end = worker.indexOf("$function$;", start);
+  const body = worker.slice(start, end);
+  const ownerLock = body.indexOf("pg_advisory_xact_lock(");
+  const projectLock = body.indexOf("'site-test-payment:'");
+  const publicationLock = body.indexOf("for update;", projectLock);
+  const billingLock = body.indexOf("for update;", publicationLock + 1);
+  const projectRowLock = body.indexOf("for update;", billingLock + 1);
+  const clockCheck = body.indexOf("v_checked_at := pg_catalog.clock_timestamp()");
+  const recheck = body.indexOf("v_should_expire :=", clockCheck);
+  const billingWrite = body.indexOf("update public.site_billing_accounts billing", recheck);
+  assert.ok(ownerLock >= 0 && projectLock > ownerLock);
+  assert.ok(publicationLock > projectLock && billingLock > publicationLock && projectRowLock > billingLock);
+  assert.ok(clockCheck > projectRowLock && recheck > clockCheck && billingWrite > recheck);
+  assert.match(body.slice(clockCheck), /billing_period_end <= v_checked_at/);
+  assert.match(body.slice(clockCheck), /grace_ends_at <= v_checked_at/);
+  assert.match(body.slice(clockCheck), /updated_at = v_checked_at/);
+  assert.doesNotMatch(body.slice(clockCheck), /\bp_now\b/, "post-lock expiry decision must not reuse the pre-wait timestamp");
+});
