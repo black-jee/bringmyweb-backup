@@ -165,6 +165,31 @@ jobs:
           SQL
         timeout-minutes: 3
 
+      - name: Set up Deno for Edge Function validation
+        uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2.0.5
+        with:
+          deno-version: v2.4.0
+        timeout-minutes: 5
+
+      - name: Type-check customer payment Edge Functions
+        run: |
+          deno check \
+            supabase/functions/create-site-publishing-order/index.ts \
+            supabase/functions/verify-site-publishing-payment/index.ts \
+            supabase/functions/razorpay-site-publishing-webhook/index.ts \
+            supabase/functions/reconcile-my-site-publishing-order/index.ts
+        timeout-minutes: 10
+
+      - name: Run Deno Edge Function unit tests
+        run: |
+          deno test --allow-env --allow-read --allow-net \
+            supabase/functions/_shared/account-deletion.test.ts \
+            supabase/functions/_shared/request-body.test.ts \
+            supabase/functions/production-owner-bootstrap/index_test.ts \
+            supabase/functions/site-public-asset/index_test.ts \
+            supabase/functions/submit-website-problem-report/index_test.ts
+        timeout-minutes: 10
+
       - name: Run targeted source-contract tests
         run: |
           node --test \
