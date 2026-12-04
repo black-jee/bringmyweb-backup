@@ -7,6 +7,7 @@ const trialProjectId = "77777777-7777-4777-8777-777777777777";
 const legacyProjectId = "88888888-8888-4888-8888-888888888888";
 const subscriptionProjectId = "99999999-9999-4999-8999-999999999999";
 const paidOnlyProjectId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const freshProjectId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const requestA = "33333333-3333-4333-8333-333333333333";
 const requestB = "44444444-4444-4444-8444-444444444444";
 const requestC = "55555555-5555-4555-8555-555555555555";
@@ -96,6 +97,10 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     await db.query(
       "insert into public.site_projects(id, owner_user_id, name, slug, status) values ($1::uuid, $2::uuid, 'Trial fixture', 'trial-fixture', 'published'), ($3::uuid, $2::uuid, 'Legacy fixture', 'legacy-fixture', 'published'), ($4::uuid, $2::uuid, 'Subscription fixture', 'subscription-fixture', 'published'), ($5::uuid, $2::uuid, 'Paid-only fixture', 'paid-only-fixture', 'published')",
       [trialProjectId, userId, legacyProjectId, subscriptionProjectId, paidOnlyProjectId],
+    );
+    await db.query(
+      "insert into public.site_projects(id, owner_user_id, name, slug, status) values ($1::uuid, $2::uuid, 'Fresh fixture', 'fresh-fixture', 'draft')",
+      [freshProjectId, userId],
     );
     await db.query(
       `insert into public.site_billing_accounts (
@@ -226,7 +231,7 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       [rejected.order_id],
     );
     assert.equal(rejectedStatus.rows[0].status, "failed");
-    const ambiguous = await createOrder("publish_1_month", "66666666-6666-4666-8666-666666666666", paidOnlyProjectId);
+    const ambiguous = await createOrder("publish_1_month", "66666666-6666-4666-8666-666666666666", freshProjectId);
     const ambiguousClaim = await db.query(
       "select public.claim_site_publishing_provider_request($1::uuid) as claimed",
       [ambiguous.order_id],
