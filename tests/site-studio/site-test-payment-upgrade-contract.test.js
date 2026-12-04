@@ -57,9 +57,21 @@ test("upgrade SQL is complete, deduplicated and service-role restricted", async 
   assert.match(sql, /e\\.provider_payment_id=p_provider_payment_id[\\s\\S]*?e\\.upgrade_order_id<>v_order\\.id/);
   assert.match(sql, /if v_order\\.status='paid'[\\s\\S]*?provider_payment_id is distinct from v_event\\.provider_payment_id/);
   assert.match(sql, /fulfill_site_test_payment_upgrade_evidence/);
+  assert.match(sql, /processing_status='processed'[\\s\\S]*?processed_at=coalesce/);
+  assert.doesNotMatch(sql, /status in \\('reserved','provider_unknown','created','paid','failed','abandoned'\\)/);
   assert.match(sql, /grant execute on function public\.reconcile_site_test_payment_upgrade_provider_order[\s\S]*?to service_role/i);
   assert.match(sql, /grant execute on function public\.fulfill_site_test_payment_upgrade_evidence[\s\S]*?to service_role/i);
   assert.doesNotMatch(sql, /or p_provider_order_id !~ '\^order_[^\n]*\n--/);
+});
+
+test("billing page only loads owner payment history behind its release flag", async () => {
+  const workspace = await read("../../src/site-studio/SiteStudioWorkspace.jsx");
+  assert.match(workspace, /SITE_BILLING_HISTORY_ENABLED/);
+  assert.match(workspace, /get_my_site_publishing_payment_history/);
+  assert.match(workspace, /Payment history/);
+  assert.match(workspace, /provider_order_reference_masked/);
+  assert.match(workspace, /provider_payment_reference_masked/);
+  assert.match(workspace, /Downloadable tax invoices are not available/);
 });
 
 test("customer payment-history proposal is owner-scoped and read-only", async () => {
