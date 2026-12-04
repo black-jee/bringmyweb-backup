@@ -2080,3 +2080,25 @@ The Vercel Production environment metadata (values not decrypted) currently show
 - `VITE_SITE_TEST_PAYMENT_LANE_ENABLED=false`
 
 The corresponding live database public-enforcement, preview-publishing, private-asset-delivery, and public-submission release switches remain false. This is a frontend/database configuration mismatch, not a reason to toggle either side blindly. Vercel Production is currently held (`live=false`, latest deployment `CANCELED)); resolve the intended flag contract and verify the production build/runtime before any deployment.
+
+
+## Read-only continuation checkpoint — 2026-12-04
+
+The current PR head before this documentation-only checkpoint was `9bd9e250a627c41ef965a3c76d7a4a391a6ddddd`. PR #10 was independently re-fetched and remains open, draft, and unmerged.
+
+Both Actions workflows for that exact PR head completed successfully:
+- [Build validation](https://github.com/black-jee/bringmyweb-backup/actions/runs/47346879839): locked dependency installation, complete prebuild validation, and production frontend build all succeeded.
+- [PostgreSQL 17 validation](https://github.com/black-jee/bringmyweb-backup/actions/runs/47346880179): disposable local Supabase startup, PostgreSQL 17 verification, frozen 20-module baseline replay, all nine proposed publishing SQL modules, fail-closed catalog/ACL checks, all 20 two-session concurrency races, disposable scheduler install/verification, four payment-handler type checks, Deno tests, targeted Node contract tests, and disposable cleanup all succeeded.
+
+These workflows are repository/disposable validation only. They do not establish live Production PostgREST HTTP behavior, live Auth configuration, secret presence, browser E2E, or Razorpay provider integration.
+
+The current `supabase/config.toml` still declares only `public` and `graphql_public` as local API schemas. The repository's Production PostgREST probe tests a synthetic slug against a public RPC and a direct private RPC, but its successful CI execution is against a deterministic loopback mock. The effective Production PostgREST `db_schema` setting remains unverified; do not infer it from local config or database role grants.
+
+The Supabase Management API documentation identifies read-only endpoints for:
+- PostgREST: `GET /v1/projects/{ref}/postgrest` (requires Data API config read permission).
+- Auth: `GET /v1/projects/{ref}/config/auth` (requires Auth config read permission).
+- Edge Function secret inventory: `GET /v1/projects/{ref}/secrets` (read-only secret-list permission).
+
+The connected Supabase tools still do not expose these endpoints. No Management API token was available in this session. Do not ask the user to paste tokens or secret values into chat; use an authorized read-only Management API connection with the minimum read scopes, and report secret names/presence only.
+
+No Production schema, migration, Auth setting, secret, Edge Function, hosting deployment, customer payment, or public release switch was changed in this continuation. The four customer payment functions remain undeployed, and browser E2E remains blocked pending a safe isolated Test Mode browser runner. Keep PR #10 draft/open/unmerged and keep Production release gates disabled until their independent evidence and approvals are complete.
