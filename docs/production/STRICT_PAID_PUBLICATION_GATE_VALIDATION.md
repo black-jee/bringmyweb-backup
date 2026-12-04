@@ -1,6 +1,6 @@
 # Strict paid publication gate — validation plan
 
-Status: proposal only. The companion SQL is not approved for Production installation. The latest disposable PostgreSQL 17 replay and 11 real concurrency races passed on 2026-12-04; Production remains unchanged apart from the separately approved pg_cron extension install.
+Status: proposal only. The companion SQL is not approved for Production installation. The latest disposable PostgreSQL 17 replay and 19 real concurrency races passed on 2026-12-04; Production remains unchanged apart from the separately approved pg_cron extension install.
 
 ## Intended authorization rule
 
@@ -762,3 +762,21 @@ Still outstanding:
 - A final exact Production pre-install snapshot and a separate explicit Production SQL installation approval.
 
 Production has not received any of the nine proposed Site Publishing SQL modules. No Production expiry schedule was created, no payment Edge Function was deployed, no payment was initiated, and no publication/submission/asset release switch was enabled. The separately approved Production pg_cron extension remains installed with zero jobs. Render auto-deploy remains off and no deployment was triggered.
+
+#### Latest full replay, 19 concurrency races, and cleanup — 2026-12-04
+
+Successful workflow: https://github.com/black-jee/bringmyweb-backup/actions/runs/47296360298  
+Validated commit: `52743795bc308cec5fefdc53e1bc6e36614198dc`.
+
+This run repeated the frozen 20-module Production baseline replay on PostgreSQL 17, applied the complete nine-module proposed Site Publishing package in dependency order, checked catalog/privileges/fail-closed switches, installed and verified the expiry schedule only in the disposable database, ran the 48 targeted Node source-contract tests (48 passed, 0 failed), and completed disposable Supabase cleanup.
+
+It also ran **19 real two-session PostgreSQL concurrency races** against the actual database functions/triggers:
+
+- **5 payment fulfillment versus expiry races:** real `fulfill_site_publishing_payment_evidence` versus `expire_site_publication_entitlements`; each left paid order/evidence and active future billing, with no deadlocks.
+- **6 public submission versus expiry races:** enquiry, form and review trigger chains, each tested submit-first and expiry-first. Submit-first committed before expiry; expiry-first rejected the submission after unpublishing. Temporary submission release switches were restored to false.
+- **4 provider claim/attachment versus account-deletion races:** claim-first blocks deletion; deletion-first prevents claim; attach-first blocks deletion; deletion-first rejects while an already-requesting provider order is open and allows attachment to finish afterward.
+- **4 paid publication versus expiry races:** an expired paid period rejected publication in both lock orders; a still-valid paid period remained publishable in both lock orders even when the expiry worker's initial candidate timestamp was deliberately advanced by 31 days. The worker's post-lock wall-clock recheck correctly avoided expiring the still-valid entitlement.
+
+All release switches were left fail-closed in the disposable database. The Production public-enforcement, preview-publication and private-asset-delivery switches were not enabled. No Production expiry schedule or proposed Site Publishing SQL module was installed. The only Production change remains the separately approved pg_cron extension installation, with zero scheduled jobs.
+
+The earlier 11-race addendum and its run reference are superseded by this successful 19-race run. The workflow now runs on the open PR's synchronize events (plus manual workflow dispatch); the duplicate branch-push trigger was removed to avoid spending Actions minutes twice for each PR commit.
