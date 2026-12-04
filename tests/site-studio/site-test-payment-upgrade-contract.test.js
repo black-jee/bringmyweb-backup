@@ -133,6 +133,7 @@ test("upgrade reconciliation recovers paid orders and searches Razorpay by exact
   assert.match(sql, /o\.status in \('reserved','provider_unknown','created','paid'\)/);
   assert.match(endpoint, /context\.order_status === "paid"/);
   assert.match(endpoint, /payment: "captured"/);
+  assert.match(endpoint, /entitlement: "applied"/);
   assert.match(endpoint, /receipt: context\.receipt/);
 });
 
