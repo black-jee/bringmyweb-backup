@@ -2060,6 +2060,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           const periodStart = account?.billing_period_start || account?.first_published_at;
           const periodEnd = account?.billing_period_end || account?.trial_ends_at;
           const latestAmount = Number(account?.amount_minor);
+          const remainingSeconds = periodEnd
+            ? Math.floor((new Date(periodEnd).getTime() - Date.now()) / 1000)
+            : null;
           return <article className="studio-billing-card" key={site.id}>
             <div className="studio-billing-card__main">
               <span className="studio-billing-card__site">{site.name}</span>
@@ -2068,6 +2071,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
               {plan ? <p>Plan: {plan.label} · {plan.durationDays} days</p> : null}
               {periodStart ? <p>Started: {formatBillingDate(periodStart)}</p> : null}
               {periodEnd ? <p>Access ends: {formatBillingDate(periodEnd)}</p> : null}
+              {Number.isFinite(remainingSeconds) ? <p>{remainingSeconds > 0 ? "Time remaining: " + formatTrialRemaining(remainingSeconds) : "Access period ended"}</p> : null}
               {status === "active" && Number.isSafeInteger(latestAmount) && latestAmount > 0
                 ? <p>Latest recorded plan amount: ₹{(latestAmount / 100).toLocaleString("en-IN")} {account?.currency || "INR"}</p>
                 : null}
