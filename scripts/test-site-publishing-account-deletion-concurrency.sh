@@ -43,6 +43,8 @@ run_order_race() {
   local order_id="$3"
   local first_sql="$4"
   local second_sql="$5"
+  local first_expected="$6"
+  local second_expected="$7"
   local prefix="site-delete-${case_name}-${order}"
   local first_app="${prefix}-first"
   local second_app="${prefix}-second"
@@ -72,20 +74,34 @@ SQL
 
   if ! wait "$blocker_pid"; then cat "$run_dir/blocker-$prefix.log"; return 1; fi
 
-  if [ "$order" = "first-wins" ]; then
+  if [ "$first_expected" = "success" ]; then
     if ! wait "$first_pid"; then cat "$run_dir/first-$prefix.log"; return 1; fi
-    if wait "$second_pid"; then
-      echo "Expected the second $case_name operation to be blocked by the committed first operation." >&2
-      cat "$run_dir/second-$prefix.log"
-      return 1
-    fi
   else
     if wait "$first_pid"; then
-      echo "Expected the first $case_name operation to be rejected by the open-order guard." >&2
+      echo "Expected the first $case_name operation to fail with the open-order guard." >&2
       cat "$run_dir/first-$prefix.log"
       return 1
     fi
+    if ! grep -q 'site_publishing_payment_pending' "$run_dir/first-$prefix.log"; then
+      echo "First $case_name operation failed for an unexpected reason." >&2
+      cat "$run_dir/first-$prefix.log"
+      return 1
+    fi
+  fi
+
+  if [ "$second_expected" = "success" ]; then
     if ! wait "$second_pid"; then cat "$run_dir/second-$prefix.log"; return 1; fi
+  else
+    if wait "$second_pid"; then
+      echo "Expected the second $case_name operation to fail with the open-order guard." >&2
+      cat "$run_dir/second-$prefix.log"
+      return 1
+    fi
+    if ! grep -q 'site_publishing_payment_pending' "$run_dir/second-$prefix.log"; then
+      echo "Second $case_name operation failed for an unexpected reason." >&2
+      cat "$run_dir/second-$prefix.log"
+      return 1
+    fi
   fi
 
   echo "PASS $case_name account-deletion race ($order)"
@@ -96,7 +112,7 @@ prepare_sql="select pg_catalog.set_config('request.jwt.claims', '{\"role\":\"ser
 # Claim wins: it commits 'requesting'; deletion must then reject and create no job.
 run_order_race claim first-wins c0ffee00-0000-4000-8000-000000000005 \
   "select public.claim_site_publishing_provider_request('c0ffee00-0000-4000-8000-000000000005');" \
-  "$prepare_sql"
+  "$prepare_sql" success failure
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 do $assert$
 begin
@@ -117,7 +133,7 @@ psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -c "update private.site_publishing_or
 # Deletion wins: it creates the durable job; claim must refuse to open Razorpay.
 run_order_race claim deletion-first c0ffee00-0000-4000-8000-000000000005 \
   "$prepare_sql" \
-  "select public.claim_site_publishing_provider_request('c0ffee00-0000-4000-8000-000000000005');"
+  "select public.claim_site_publishing_provider_request('c0ffee00-0000-4000-8000-000000000005');" success success
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 do $assert$
 begin
@@ -149,7 +165,7 @@ SQL
 # Attach wins: it commits 'created'; deletion must reject the payable provider order.
 run_order_race attach first-wins c0ffee00-0000-4000-8000-000000000007 \
   "select public.attach_site_publishing_provider_order('c0ffee00-0000-4000-8000-000000000007', 'order_deletion_attach_first');" \
-  "$prepare_sql"
+  "$prepare_sql" success failure
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 do $assert$
 begin
@@ -181,7 +197,7 @@ insert into private.site_publishing_orders(
 SQL
 run_order_race attach deletion-first c0ffee00-0000-4000-8000-000000000008 \
   "$prepare_sql" \
-  "select public.attach_site_publishing_provider_order('c0ffee00-0000-4000-8000-000000000008', 'order_deletion_attach_second');"
+  "select public.attach_site_publishing_provider_order('c0ffee00-0000-4000-8000-000000000008', 'order_deletion_attach_second');" failure success
 psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
 do $assert$
 begin
