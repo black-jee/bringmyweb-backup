@@ -160,8 +160,28 @@ No conditional ACL fix was applied: the repository already configures only `publ
 - Vercel Production environment metadata lists the frontend `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` plus Site Studio release flags. This does not verify Supabase Edge Function secrets, which are held by Supabase rather than Vercel. Values were not decrypted.
 - The Production Edge Function inventory still contains only `production-owner-bootstrap` and `site-public-asset`. The four customer publishing payment functions are not deployed. No customer checkout or payment was attempted.
 
-### PostgreSQL 17 validation applicability
+### PostgreSQL 17 and HTTP regression validation — latest completed runs
 
-The last successful disposable PostgreSQL 17 replay/concurrency run remains attached to code head `7090109823854616e142ab4d7053f808d04a8891` (20 concurrency race cases, 34 Deno tests and 48 targeted Node contract tests; separate build run had 1,310 passing tests). Changes after that validated head are documentation and the new read-only HTTP probe only; no SQL migration or database function code changed. The newly added probe's mocked HTTP contract passed locally, but a real Production HTTP request and fresh workflow execution have not been completed. No claim is made that the new HTTP probe has passed against Production.
+The latest full validation is attached to code head `8afc726ab1d1f59334b47c146a92bc6a8728dc6e` and completed successfully on 2026-12-04:
 
-**Release remains blocked** pending authoritative Management API configuration, real Production HTTP boundary test, Auth configuration and leaked-password protection decision, server-side secret presence/consistency, and deployed customer payment function plus full Test Mode browser journey verification.
+- Disposable Supabase/PostgreSQL 17.12 replay verified all 20 frozen Production baseline modules and their checksum ledger.
+- The complete proposed Site Publishing SQL package applied to the disposable database; catalog, privilege and fail-closed switch assertions passed.
+- All 20 real two-session PostgreSQL concurrency races passed:
+  - 5 renewal-versus-expiry;
+  - 1 checkout creation versus payment finalization;
+  - 6 enquiry/form/review submission versus expiry;
+  - 4 provider claim/attachment versus account deletion;
+  - 4 paid publication versus expiry.
+- 34 Deno Edge Function tests passed, 0 failed.
+- 48 targeted Node contract tests passed, 0 failed.
+- The isolated Supabase stack was stopped and its temporary directory removed during job cleanup.
+- Separate full release/build workflow passed. Its `prebuild` ran `test:release`, including the deterministic loopback HTTP regression for the PostgREST probe. The mock asserted exactly two synthetic RPC requests: public returns HTTP 200/empty array; private returns HTTP 406/`PGRST106`. The mock does not establish the actual Production exposed-schema configuration.
+- Production frontend Vite build completed successfully.
+
+Workflow evidence:
+- PostgreSQL 17 replay/concurrency: https://github.com/black-jee/bringmyweb-backup/actions/runs/47345936710
+- Release checks and frontend build: https://github.com/black-jee/bringmyweb-backup/actions/runs/47345936902
+
+These are disposable/local validation results, not Production HTTP verification. No Production schema, grants, functions, release switches, secrets, customer records, or payment data were changed. The new mocked HTTP test is part of `npm run test:release`; it is deliberately not represented as a live API test.
+
+**Release remains blocked** pending authoritative Management API configuration, real Production HTTP boundary test, Auth provider/redirect/MFA verification and leaked-password protection decision, server-side secret presence/consistency, deployed customer payment functions, and a full Test Mode browser checkout journey.
