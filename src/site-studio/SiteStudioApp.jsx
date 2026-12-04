@@ -48,8 +48,7 @@ export default function SiteStudioApp() {
     deploymentEnvironment,
     supabaseUrl: SUPABASE_URL,
     productionSupabaseUrl: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL || "https://gttcbcmwibafbvkebhhh.supabase.co",
-    productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true",
-    productionWorkspaceAccessEnabled: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_WORKSPACE_ACCESS_ENABLED === "true"
+    productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true"
   });
   const canOpenSiteStudio = deploymentAccess.allowed;
   const canResolveAuth = canOpenSiteStudio || deploymentAccess.status === "production-schema-pending";
