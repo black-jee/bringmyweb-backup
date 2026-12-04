@@ -185,3 +185,12 @@ Workflow evidence:
 These are disposable/local validation results, not Production HTTP verification. No Production schema, grants, functions, release switches, secrets, customer records, or payment data were changed. The new mocked HTTP test is part of `npm run test:release`; it is deliberately not represented as a live API test.
 
 **Release remains blocked** pending authoritative Management API configuration, real Production HTTP boundary test, Auth provider/redirect/MFA verification and leaked-password protection decision, server-side secret presence/consistency, deployed customer payment functions, and a full Test Mode browser checkout journey.
+
+
+### Private schema ACL provenance follow-up
+
+A read-only check of `pg_default_acl` found no schema-scoped default ACL entries for `private`. The live namespace ACL remains explicit: `anon:USAGE`, `authenticated:USAGE`, `postgres:CREATE/USAGE`, and `service_role:USAGE`.
+
+A targeted review of the later tracked migrations covering universal-form privacy ACLs, public-review wrapper hardening, customer support, entitlement administration, private asset release, account-deletion asset cleanup, and the new one-time publishing package found no later `GRANT USAGE ON SCHEMA private TO anon`. The customer-support migration explicitly grants schema USAGE to `authenticated`; the earlier RPC write-boundary migration revoked schema access from `public, anon`. This targeted review does not establish the complete origin of the live anon grant. It indicates a live ACL/repository-history discrepancy that must be resolved from authoritative migration history or project-level operations before remediation.
+
+No ACL change was made. In particular, do not assume revoking `anon` schema USAGE is sufficient or harmless until the actual exposed schema setting and public-wrapper behavior are confirmed.
