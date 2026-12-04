@@ -152,10 +152,6 @@ SQL
 
   if ! wait "$blocker_pid"; then cat "$run_dir/blocker-$prefix.log"; return 1; fi
 
-  if [ "$publish_expected" = "success" ]; then
-    if ! wait "$publish_pid_placeholder"; then :; fi
-  fi
-
   if [ "$order" = "publish-first" ]; then
     if [ "$publish_expected" = "success" ]; then
       if ! wait "$first_pid"; then cat "$run_dir/first-$prefix.log"; return 1; fi
