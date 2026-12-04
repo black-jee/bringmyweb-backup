@@ -23,7 +23,11 @@ export async function requestRazorpayApi({
   const validOrdersRequest = path === "orders" && method === "POST" && body && typeof body === "object";
   const validPaymentRequest = typeof path === "string" && path.startsWith("payments/") &&
     PAYMENT_ID.test(path.slice("payments/".length)) && method === "GET" && body === undefined;
-  if (!validOrdersRequest && !validPaymentRequest) throw new Error("razorpay_api_path_not_allowed");
+  const validOrderReadRequest = typeof path === "string" && method === "GET" && body === undefined && (
+    /^orders\/order_[A-Za-z0-9_-]{1,120}(?:\/payments)?$/.test(path) ||
+    /^orders\?receipt=upg_[a-f0-9]{32}&count=100$/.test(path)
+  );
+  if (!validOrdersRequest && !validPaymentRequest && !validOrderReadRequest) throw new Error("razorpay_api_path_not_allowed");
 
   const headers = { Authorization: `Basic ${btoa(`${keyId}:${keySecret}`)}` };
   const init = {
