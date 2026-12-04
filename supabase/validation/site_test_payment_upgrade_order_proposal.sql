@@ -702,12 +702,9 @@ begin
     raise exception 'test_payment_upgrade_order_not_created' using errcode='55000';
   end if;
 
-  if not exists (
-    select 1 from private.site_test_payment_lane_settings s
-     where s.singleton=true and s.enabled=true
-  ) or not coalesce(private.site_preview_publishing_release_ready(),false) then
-    raise exception 'test_payment_lane_not_enabled' using errcode='42501';
-  end if;
+  -- New-order release switches are checked at reservation time. A captured
+  -- payment must still be fulfilled if an operator disables new Test Mode
+  -- checkout after the provider has already captured the customer's payment.
 
   select b.* into v_billing
     from public.site_billing_accounts b
