@@ -448,3 +448,197 @@ revoke all on function public.get_site_test_payment_upgrade_checkout_context(uui
   from public,anon;
 grant execute on function public.get_site_test_payment_upgrade_checkout_context(uuid)
   to authenticated;
+
+
+-- Finalize a captured upgrade without republishing the site. The publication
+-- remains the same immutable website/template; only its billing entitlement is
+-- upgraded. Evidence was recorded in a separate committed transaction, so a
+-- failed finalizer can be retried without charging again.
+create or replace function public.fulfill_site_test_payment_upgrade_evidence(
+  p_event_id text
+)
+returns table(
+  applied boolean,
+  upgrade_order_id uuid,
+  project_id uuid,
+  billing_period_start timestamptz,
+  billing_period_end timestamptz,
+  target_plan_id text
+)
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  v_event private.site_test_payment_upgrade_webhook_events%rowtype;
+  v_order private.site_test_payment_upgrade_orders%rowtype;
+  v_billing public.site_billing_accounts%rowtype;
+  v_publication public.site_publications%rowtype;
+  v_version public.site_versions%rowtype;
+  v_owner uuid;
+  v_project uuid;
+  v_now timestamptz := statement_timestamp();
+  v_period_end timestamptz;
+begin
+  if p_event_id is null or length(btrim(p_event_id)) not between 1 and 128 then
+    raise exception 'invalid_test_payment_upgrade_event_id' using errcode='22023';
+  end if;
+
+  select o.owner_user_id,o.project_id
+    into v_owner,v_project
+    from private.site_test_payment_upgrade_webhook_events e
+    join private.site_test_payment_upgrade_orders o on o.id=e.upgrade_order_id
+   where e.provider_event_id=btrim(p_event_id);
+  if not found then
+    raise exception 'test_payment_upgrade_evidence_not_found' using errcode='P0002';
+  end if;
+
+  -- Match account-deletion, checkout, and payment lock order.
+  perform pg_advisory_xact_lock(hashtextextended(v_owner::text,0));
+  perform pg_advisory_xact_lock(hashtextextended('site-test-payment:'||v_project::text,0));
+
+  select o.* into v_order
+    from private.site_test_payment_upgrade_orders o
+    join private.site_test_payment_upgrade_webhook_events e on e.upgrade_order_id=o.id
+   where e.provider_event_id=btrim(p_event_id)
+   for update of o;
+  if not found or v_order.owner_user_id is distinct from v_owner
+     or v_order.project_id is distinct from v_project then
+    raise exception 'test_payment_upgrade_order_mismatch' using errcode='23514';
+  end if;
+
+  select e.* into v_event
+    from private.site_test_payment_upgrade_webhook_events e
+   where e.provider_event_id=btrim(p_event_id)
+   for update;
+  if not found or v_event.upgrade_order_id is distinct from v_order.id then
+    raise exception 'test_payment_upgrade_evidence_invalid' using errcode='23514';
+  end if;
+
+  -- Idempotent replay: the exact already-finalized payment is a no-op.
+  if v_order.status='paid' then
+    if v_order.provider_payment_id is distinct from v_event.provider_payment_id then
+      raise exception 'test_payment_upgrade_payment_id_collision' using errcode='23514';
+    end if;
+    return query select false,v_order.id,v_order.project_id,
+      v_order.paid_at,
+      v_order.paid_at + make_interval(days=>v_order.target_duration_days),
+      v_order.target_plan_id;
+    return;
+  end if;
+
+  if v_order.status<>'created'
+     or v_order.provider_order_id is null
+     or v_order.amount_due_minor<=0
+     or v_order.provider_payment_id is not null then
+    raise exception 'test_payment_upgrade_order_not_created' using errcode='55000';
+  end if;
+
+  if not exists (
+    select 1 from private.site_test_payment_lane_settings s
+     where s.singleton=true and s.enabled=true
+  ) or not coalesce(private.site_preview_publishing_release_ready(),false) then
+    raise exception 'test_payment_lane_not_enabled' using errcode='42501';
+  end if;
+
+  select b.* into v_billing
+    from public.site_billing_accounts b
+   where b.project_id=v_order.project_id
+     and b.owner_user_id=v_order.owner_user_id
+   for update;
+  if not found
+     or v_billing.billing_status<>'active'
+     or v_billing.billing_plan_id is distinct from v_order.source_plan_id
+     or v_billing.amount_minor is distinct from v_order.source_amount_minor
+     or v_billing.billing_period_start is distinct from v_order.source_period_start
+     or v_billing.billing_period_end is distinct from v_order.source_period_end
+     or v_billing.razorpay_order_id is distinct from v_order.source_razorpay_order_id
+     or v_billing.razorpay_payment_id is distinct from v_order.source_razorpay_payment_id
+     or v_billing.billing_period_end<=v_now then
+    raise exception 'test_payment_upgrade_source_entitlement_changed' using errcode='55000';
+  end if;
+
+  if v_billing.razorpay_subscription_id is not null
+     or v_billing.razorpay_plan_id is not null
+     or v_billing.razorpay_subscription_status is not null then
+    raise exception 'test_payment_upgrade_source_not_one_time' using errcode='55000';
+  end if;
+
+  select p.* into v_publication
+    from public.site_publications p
+   where p.project_id=v_order.project_id
+     and p.owner_user_id=v_order.owner_user_id
+     and p.is_published=true
+   for update;
+  if not found or v_publication.version_id is distinct from v_order.published_version_id then
+    raise exception 'test_payment_upgrade_published_site_changed' using errcode='55000';
+  end if;
+
+  select version.* into v_version
+    from public.site_versions version
+   where version.id=v_order.published_version_id
+     and version.project_id=v_order.project_id
+     and version.owner_user_id=v_order.owner_user_id;
+  if not found
+     or v_version.package_id is distinct from v_order.package_id
+     or v_version.package_version is distinct from v_order.package_version
+     or v_version.schema_version is distinct from v_order.schema_version then
+    raise exception 'test_payment_upgrade_template_identity_changed' using errcode='55000';
+  end if;
+
+  -- Check event evidence is tied to this exact provider order and payment.
+  if v_event.provider_payment_id is null
+     or v_event.processing_status not in ('pending','retryable_failure') then
+    raise exception 'test_payment_upgrade_evidence_already_consumed' using errcode='55000';
+  end if;
+
+  -- The full target duration begins at successful finalization. Old unused
+  -- value was already deducted from the checkout amount; it is not added to
+  -- the new period.
+  v_period_end := v_now + make_interval(days=>v_order.target_duration_days);
+
+  update public.site_billing_accounts
+     set billing_status='active',
+         amount_minor=v_order.target_amount_minor,
+         currency='INR',
+         pricing_version='dimw-test-one-time-v1',
+         billing_plan_id=v_order.target_plan_id,
+         razorpay_order_id=v_order.provider_order_id,
+         razorpay_payment_id=v_event.provider_payment_id,
+         billing_period_start=v_now,
+         billing_period_end=v_period_end,
+         grace_ends_at=null,
+         cancel_at_period_end=false,
+         cancellation_requested_at=null,
+         cancelled_at=null,
+         last_payment_at=v_now,
+         razorpay_subscription_id=null,
+         razorpay_plan_id=null,
+         razorpay_subscription_status=null,
+         updated_at=v_now
+   where project_id=v_order.project_id
+     and owner_user_id=v_order.owner_user_id;
+
+  update private.site_test_payment_upgrade_orders
+     set status='paid',
+         provider_payment_id=v_event.provider_payment_id,
+         paid_at=v_now,
+         updated_at=v_now
+   where id=v_order.id;
+
+  update private.site_test_payment_upgrade_webhook_events
+     set processing_status='processed',
+         processed_at=v_now
+   where provider_event_id=btrim(p_event_id);
+
+  return query select true,v_order.id,v_order.project_id,v_now,v_period_end,v_order.target_plan_id;
+end;
+$function$;
+
+revoke all on function public.fulfill_site_test_payment_upgrade_evidence(text)
+  from public,anon,authenticated;
+grant execute on function public.fulfill_site_test_payment_upgrade_evidence(text)
+  to service_role;
+
+comment on function public.fulfill_site_test_payment_upgrade_evidence(text) is
+  'Proposal-only Test Mode upgrade finalizer. Requires committed Razorpay capture evidence, exact unchanged source entitlement and same published template; grants full target duration from finalization time without republishing or changing website data. Idempotent on the same captured payment.';
