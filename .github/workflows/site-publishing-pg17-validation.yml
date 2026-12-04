@@ -20,6 +20,7 @@ on:
       - "supabase/proposals/20261204160000_serialized_expiry_and_unpublish_writer_protocol.sql"
       - "supabase/proposals/20261204180000_anonymize_site_publishing_orders_on_account_deletion.sql"
       - "supabase/proposals/20261204190000_schedule_site_publication_expiry.sql"
+      - "scripts/test-site-publishing-renewal-expiry-concurrency.sh"
       - ".github/workflows/site-publishing-pg17-validation.yml"
   workflow_dispatch:
 
