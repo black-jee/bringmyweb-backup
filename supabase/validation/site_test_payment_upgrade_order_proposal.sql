@@ -762,7 +762,7 @@ begin
   -- the new period.
   v_period_end := v_now + make_interval(days=>v_order.target_duration_days);
 
-  update public.site_billing_accounts
+  update public.site_billing_accounts as billing
      set billing_status='active',
          amount_minor=v_order.target_amount_minor,
          currency='INR',
@@ -781,8 +781,8 @@ begin
          razorpay_plan_id=null,
          razorpay_subscription_status=null,
          updated_at=v_now
-   where project_id=v_order.project_id
-     and owner_user_id=v_order.owner_user_id;
+   where billing.project_id=v_order.project_id
+     and billing.owner_user_id=v_order.owner_user_id;
 
   update private.site_test_payment_upgrade_orders
      set status='paid',
