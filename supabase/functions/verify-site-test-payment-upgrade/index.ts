@@ -148,13 +148,34 @@ Deno.serve(async (req: Request) => {
     return reply(origin, 503, { error: "test_payment_upgrade_evidence_unavailable" });
   }
 
-  // Evidence is persisted, but no entitlement is granted here. A separate,
-  // transactionally verified finalizer must consume this event before UI
-  // reports the upgrade as active.
-  return reply(origin, 202, {
+  // Consume the separately committed provider evidence through the
+  // service-role-only transaction. If this fails, evidence remains durable
+  // and the customer can safely retry without another charge.
+  const { data: fulfillmentRows, error: fulfillmentError } = await admin.rpc(
+    "fulfill_site_test_payment_upgrade_evidence",
+    { p_event_id: `c_${paymentId}` },
+  );
+  const fulfillment = Array.isArray(fulfillmentRows) ? fulfillmentRows[0] : fulfillmentRows;
+  if (fulfillmentError || !fulfillment || typeof fulfillment.applied !== "boolean") {
+    console.error("razorpay_upgrade_payment_fulfillment_failed", {
+      code: typeof fulfillmentError?.code === "string" ? fulfillmentError.code.slice(0, 16) : "unknown",
+    });
+    return reply(origin, 202, {
+      ok: true,
+      evidenceRecorded: true,
+      payment: "captured_upgrade_fulfillment_pending",
+      retryable: true,
+    });
+  }
+
+  return reply(origin, 200, {
     ok: true,
     evidenceRecorded: true,
-    payment: "captured_upgrade_fulfillment_pending",
-    retryable: true,
+    payment: "captured",
+    entitlement: "active",
+    planId: fulfillment.target_plan_id,
+    billingPeriodStart: fulfillment.billing_period_start,
+    billingPeriodEnd: fulfillment.billing_period_end,
+    alreadyApplied: fulfillment.applied === false,
   });
 });
