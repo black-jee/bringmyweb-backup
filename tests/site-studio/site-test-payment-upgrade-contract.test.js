@@ -110,6 +110,17 @@ test("upgrade checkout confirms the authoritative Razorpay order amount when a q
   assert.match(workspace, /amountMinor: order\.amount/);
 });
 
+test("upgrade reconciliation recovers paid orders and searches Razorpay by exact receipt", async () => {
+  const [sql, endpoint] = await Promise.all([
+    read("../../supabase/validation/site_test_payment_upgrade_order_proposal.sql"),
+    read("../../supabase/functions/reconcile-site-test-payment-upgrade-order/index.ts"),
+  ]);
+  assert.match(sql, /o\.status in \('reserved','provider_unknown','created','paid'\)/);
+  assert.match(endpoint, /context\.order_status === "paid"/);
+  assert.match(endpoint, /payment: "captured"/);
+  assert.match(endpoint, /receipt: context\.receipt/);
+});
+
 test("closing upgrade checkout reconciles the same provider order and never treats dismissal as failure", async () => {
   const workspace = await read("../../src/site-studio/SiteStudioWorkspace.jsx");
   assert.match(workspace, /Checkout closed\\. We could not confirm the provider state yet/);
