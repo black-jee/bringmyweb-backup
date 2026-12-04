@@ -7,7 +7,7 @@
 - Repository: `black-jee/bringmyweb-backup`
 - Active working branch: `feat/payment-entitlements-proration`
 - Latest implementation checkpoint: `fc8e95e538f2ff0bdaaea25de82ae2c2d0b90b8a`  
-Handover refresh commit: `680600195508bff0dd38de03c6dfe11ef189a47a`
+Handover refresh commit: `668d847e2fd97e4ba9b7a54786677207c55c885e`
 - Separate existing PR #11: [open, draft, unmerged](https://github.com/black-jee/bringmyweb-backup/pull/11). It has head `fix/production-gmail-workspace-access` and base `fix/strict-paid-publication-gate`; do not merge, close, or retarget it.
 - Preview/Test Supabase: Testing001 `vctyqqzedytovfsayqae`.
 - Production Supabase: `gttcbcmwibafbvkebhhh`. Keep it untouched.
