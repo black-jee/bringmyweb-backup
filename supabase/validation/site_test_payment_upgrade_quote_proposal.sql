@@ -42,6 +42,9 @@ $function$;
 revoke all on function private.calculate_site_upgrade_proration(bigint,bigint,bigint,bigint)
   from public, anon, authenticated, service_role;
 
+revoke all on function private.calculate_site_upgrade_proration(bigint,bigint,bigint,bigint)
+  from public,anon,authenticated,service_role;
+
 -- Authenticated, read-only quote. The caller supplies only project and target
 -- plan identifiers. All source price, dates, owner and template data are read
 -- from trusted database rows. A later order-creation RPC must re-run this
