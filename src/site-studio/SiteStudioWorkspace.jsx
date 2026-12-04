@@ -1684,7 +1684,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       checkout.on("payment.failed", async () => {
         try { await reconcileUpgradePayment(order.orderRecordId); }
         catch {
-          setUpgradePendingOrder({ orderRecordId: order.orderRecordId });
+          rememberUpgradeOrder({ orderRecordId: order.orderRecordId, planId: plan.id, clientRequestId, quote });
           setNotice("Payment failure is not yet confirmed by Razorpay. The original order is preserved; do not pay again.");
         } finally {
           setCheckoutBusy(false);
