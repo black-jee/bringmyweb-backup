@@ -101,19 +101,6 @@ begin
   if p_project_id is null or p_client_request_id is null then
     raise exception 'test_payment_upgrade_request_required' using errcode='22023';
   end if;
-  if not coalesce(private.is_active_account_for_write(),false) then
-    raise exception 'account_unavailable' using errcode='42501';
-  end if;
-  if not coalesce(private.site_preview_publishing_release_ready(),false) then
-    raise exception 'site_publishing_entitlements_not_released' using errcode='42501';
-  end if;
-  if not exists (
-    select 1 from private.site_test_payment_lane_settings settings
-     where settings.singleton=true and settings.enabled=true
-  ) then
-    raise exception 'test_payment_lane_not_enabled' using errcode='42501';
-  end if;
-
   perform pg_advisory_xact_lock(hashtextextended('site-test-payment:' || p_project_id::text,0));
 
   select o.* into v_existing
@@ -129,6 +116,22 @@ begin
       v_existing.amount_due_minor,'INR'::text,v_existing.target_duration_days,
       v_existing.status,v_existing.provider_order_id,v_existing.quote_expires_at;
     return;
+  end if;
+
+  -- Release/account gates apply only to creating a new payable order. An
+  -- idempotent retry must still retrieve its existing order after checkout is
+  -- disabled or an account's new-write gate changes.
+  if not coalesce(private.is_active_account_for_write(),false) then
+    raise exception 'account_unavailable' using errcode='42501';
+  end if;
+  if not coalesce(private.site_preview_publishing_release_ready(),false) then
+    raise exception 'site_publishing_entitlements_not_released' using errcode='42501';
+  end if;
+  if not exists (
+    select 1 from private.site_test_payment_lane_settings settings
+     where settings.singleton=true and settings.enabled=true
+  ) then
+    raise exception 'test_payment_lane_not_enabled' using errcode='42501';
   end if;
 
   select o.* into v_existing
