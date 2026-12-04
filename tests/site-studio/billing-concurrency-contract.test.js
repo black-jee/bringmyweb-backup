@@ -17,7 +17,7 @@ const webhookLedgerSql = paymentEvidenceSql;
 function functionBody(source, signature) {
   const start = source.lastIndexOf(signature);
   assert.ok(start >= 0, `missing SQL routine: ${signature}`);
-  const delimiter = source.slice(start).match(/\\bas\\s+(\\$[A-Za-z_0-9]*\\$)/i)?.[1];
+  const delimiter = source.slice(start).match(/\bas\s+(\$[A-Za-z_0-9]*\$)/i)?.[1];
   assert.ok(delimiter, `missing SQL routine delimiter: ${signature}`);
   const end = source.indexOf(`${delimiter};`, start);
   assert.ok(end > start, `unterminated SQL routine: ${signature}`);
