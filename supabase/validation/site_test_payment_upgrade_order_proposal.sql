@@ -614,10 +614,10 @@ grant execute on function public.get_site_test_payment_upgrade_checkout_context(
   to authenticated;
 
 
--- Finalize a captured upgrade without republishing the site. The publication
--- remains the same immutable website/template; only its billing entitlement is
--- upgraded. Evidence was recorded in a separate committed transaction, so a
--- failed finalizer can be retried without charging again.
+-- Finalize a captured upgrade without changing website content. The same
+-- website/template package must remain published, but a customer may save or
+-- republish a newer content version while checkout is open. Evidence was
+-- recorded separately, so a failed finalizer can be retried without charging.
 create or replace function public.fulfill_site_test_payment_upgrade_evidence(
   p_event_id text
 )
@@ -738,19 +738,17 @@ begin
      and p.owner_user_id=v_order.owner_user_id
      and p.is_published=true
    for update;
-  if not found or v_publication.version_id is distinct from v_order.published_version_id then
-    raise exception 'test_payment_upgrade_published_site_changed' using errcode='55000';
+  if not found then
+    raise exception 'test_payment_upgrade_published_site_missing' using errcode='55000';
   end if;
 
   select version.* into v_version
     from public.site_versions version
-   where version.id=v_order.published_version_id
+   where version.id=v_publication.version_id
      and version.project_id=v_order.project_id
      and version.owner_user_id=v_order.owner_user_id;
   if not found
-     or v_version.package_id is distinct from v_order.package_id
-     or v_version.package_version is distinct from v_order.package_version
-     or v_version.schema_version is distinct from v_order.schema_version then
+     or v_version.package_id is distinct from v_order.package_id then
     raise exception 'test_payment_upgrade_template_identity_changed' using errcode='55000';
   end if;
 
