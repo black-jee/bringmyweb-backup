@@ -149,6 +149,26 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
     await applySql(db, orderSql, "UPGRADE_ORDER_SQL");
 
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [ownerId]);
+
+    // A billing row with no matching immutable paid-order/payment evidence must
+    // never generate an upgrade credit.
+    await db.query("delete from private.site_publishing_orders where project_id=$1", [projectId]);
+    await assert.rejects(
+      () => db.query(
+        "select * from public.get_site_test_payment_upgrade_quote($1,'publish_6_months')",
+        [projectId],
+      ),
+      /test_payment_upgrade_source_payment_evidence_missing/,
+    );
+    await db.query(
+      `insert into private.site_publishing_orders(
+        project_id,owner_user_id,plan_id,amount_minor,currency,duration_days,
+        receipt,provider_order_id,provider_payment_id,status,paid_at
+      ) values ($1,$2,'publish_3_months',70000,'INR',90,
+        'source_receipt_123','order_source_123','pay_source_123','paid',$3)`,
+      [projectId, ownerId, periodStart],
+    );
+
     const quote = (await db.query(
       "select * from public.get_site_test_payment_upgrade_quote($1,'publish_6_months')",
       [projectId],
