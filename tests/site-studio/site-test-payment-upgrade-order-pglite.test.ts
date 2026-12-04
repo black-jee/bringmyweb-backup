@@ -191,6 +191,9 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
     );
     assert.equal(duplicateFulfillment.rows[0].applied, false);
     assert.equal((await db.query(
+      "select processing_status from private.site_test_payment_upgrade_webhook_events where provider_event_id='evt_upgrade_paid_checkout'",
+    )).rows[0].processing_status, "processed");
+    assert.equal((await db.query(
       "select status from private.site_test_payment_upgrade_orders where id=$1",
       [reservation.upgrade_order_id],
     )).rows[0].status, "paid");
