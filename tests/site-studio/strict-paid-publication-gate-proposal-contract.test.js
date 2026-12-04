@@ -402,7 +402,7 @@ test("anonymized paid orders retain late webhook evidence without restoring cust
   assert.match(orderAnonymizationProposal, /foreign key \(project_id\) references public\.site_projects\(id\) on delete set null/i);
   assert.match(paymentEvidenceMigration, /order_id uuid not null[\s\S]*references private\.site_publishing_orders\(id\) on delete restrict/i);
   assert.match(record, /v_order\.status not in \('created', 'paid'\)/);
-  assert.match(record, /This path deliberately does not check Auth presence, account suspension or deletion jobs/);
+  assert.match(record, /This permits durable evidence capture without inventing\/restoring identity/);
   assert.match(fulfill, /complete_site_publishing_order\(/);
   assert.match(finalizer, /where account\.id = v_lock_owner_id/);
   assert.match(finalizer, /raise exception 'account_unavailable'/);
