@@ -7,23 +7,23 @@ const productionUrl = "https://prodexample123.supabase.co";
 const legacyBackupUrl = "https://zkzgkovwktljfuuuhivk.supabase.co";
 
 test("Preview remains pinned to Testing001", () => {
-  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "preview", supabaseUrl: testingUrl }), { allowed: true, status: "preview", publishingAllowed: true });
-  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "preview", supabaseUrl: productionUrl }), { allowed: false, status: "preview-target-mismatch", publishingAllowed: false });
+  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "preview", supabaseUrl: testingUrl }), { allowed: true, status: "preview" });
+  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "preview", supabaseUrl: productionUrl }), { allowed: false, status: "preview-target-mismatch" });
   assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "preview", supabaseUrl: legacyBackupUrl }), { allowed: false, status: "preview-target-mismatch" });
 });
 
-test("Production requires a distinct explicit project and remains gated until schema approval", () => {
-  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: testingUrl, productionSupabaseUrl: testingUrl, productionSchemaReady: true }), { allowed: false, status: "production-target-mismatch", publishingAllowed: false });
-  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: productionUrl, productionSupabaseUrl: productionUrl }), { allowed: false, status: "production-schema-pending", publishingAllowed: false });
+test("Production requires its distinct project and separates workspace access from publishing readiness", () => {
+  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: testingUrl, productionSupabaseUrl: testingUrl, productionSchemaReady: true, productionWorkspaceAccessEnabled: true }), { allowed: false, status: "production-target-mismatch" });
+  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: productionUrl, productionSupabaseUrl: productionUrl }), { allowed: false, status: "production-schema-pending" });
   assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: productionUrl, productionSupabaseUrl: productionUrl, productionWorkspaceAccessEnabled: true }), { allowed: true, status: "production-workspace-limited", publishingAllowed: false });
-  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: productionUrl, productionSupabaseUrl: productionUrl, productionSchemaReady: true }), { allowed: true, status: "production", publishingAllowed: true });
+  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: productionUrl, productionSupabaseUrl: productionUrl, productionSchemaReady: true }), { allowed: true, status: "production" });
   assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: testingUrl, productionSupabaseUrl: productionUrl, productionSchemaReady: true }), { allowed: false, status: "production-target-mismatch" });
   assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: productionUrl, productionSchemaReady: true }), { allowed: false, status: "production-target-mismatch" });
 });
 
 test("local development is allowed on Testing001 only", () => {
-  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "development", supabaseUrl: testingUrl }), { allowed: true, status: "development", publishingAllowed: true });
-  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "development", supabaseUrl: productionUrl }), { allowed: false, status: "unsupported-environment", publishingAllowed: false });
+  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "development", supabaseUrl: testingUrl }), { allowed: true, status: "development" });
+  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "development", supabaseUrl: productionUrl }), { allowed: false, status: "unsupported-environment" });
 });
 
 test("unknown deployment environments fail closed", () => {
