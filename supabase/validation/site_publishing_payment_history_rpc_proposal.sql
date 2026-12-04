@@ -64,6 +64,9 @@ begin
         case
           when o.status = 'paid' then 'paid'
           when o.status = 'failed' then 'failed'
+          when o.status = 'provider_unknown' then 'checking_payment'
+          when o.status = 'reserved' then 'preparing'
+          when o.status = 'created' then 'awaiting_payment'
           else 'processing'
         end as customer_payment_status,
         left(o.receipt, 8) || '…' || right(o.receipt, 4) as receipt_reference,
@@ -96,6 +99,9 @@ begin
         case
           when o.status = 'paid' then 'paid'
           when o.status = 'failed' then 'failed'
+          when o.status = 'provider_unknown' then 'checking_payment'
+          when o.status = 'reserved' then 'preparing'
+          when o.status = 'created' then 'awaiting_payment'
           else 'processing'
         end as customer_payment_status,
         left(o.receipt, 8) || '…' || right(o.receipt, 4) as receipt_reference,
