@@ -29,7 +29,7 @@ create table if not exists private.site_test_payment_upgrade_orders (
   receipt text not null unique,
   provider_order_id text unique,
   status text not null default 'reserved'
-    check (status in ('reserved','provider_unknown','created','paid','failed','abandoned')),
+    check (status in ('reserved','provider_unknown','created','paid','failed')),
   provider_payment_id text unique,
   paid_at timestamptz,
   created_at timestamptz not null default statement_timestamp(),
