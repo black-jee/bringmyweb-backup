@@ -18,6 +18,7 @@ Status: implementation specification for Preview work only. This document does n
 - Formula: unused credit = floor(original plan price in minor currency units * remaining eligible seconds / original entitlement duration in seconds).
 - Amount due = max(0, target plan price - unused credit). Use integer paise throughout; never floating-point currency.
 - The quote is bound to the customer, website, source entitlement/version, target plan, calculated credit, amount due, and a short expiry. Revalidate all source state atomically when creating/finalizing the upgrade.
+- If the authoritative amount returned for the reserved Razorpay order differs from the earlier displayed quote, show the exact order amount and the credit locked into that order, then require explicit customer confirmation before opening Checkout. If declined, preserve and resume that same order; do not create another payable order.
 - The existing entitlement remains effective unless and until the upgrade payment is verified. A failed, cancelled, expired, or unpaid upgrade must not reduce or replace the existing entitlement.
 - On verified successful upgrade payment, activate the target plan for its full configured duration from the upgrade activation timestamp. Republish does not alter this timestamp or expiry.
 - Duplicate and delayed provider events must be idempotent. A payment for a stale quote must not overwrite a newer entitlement; reconcile or refund/escalate rather than silently granting inconsistent access.
