@@ -8,11 +8,13 @@ on:
       - ".github/workflows/payment-upgrade-focused-validation.yml"
       - "supabase/validation/site_test_payment_upgrade_*.sql"
       - "supabase/validation/site_publishing_payment_history_rpc_proposal.sql"
+      - "supabase/validation/site_payment_upgrade_install_package.sql"
       - "supabase/functions/create-site-test-payment-upgrade-order/**"
       - "supabase/functions/verify-site-test-payment-upgrade/**"
       - "supabase/functions/reconcile-site-test-payment-upgrade-order/**"
       - "supabase/functions/razorpay-test-payment-upgrade-webhook/**"
       - "tests/site-studio/site-test-payment-upgrade-*.test.*"
+      - "tests/site-studio/payment-upgrade-install-package.test.js"
       - "tests/site-studio/one-time-orders-pglite.test.ts"
       - "src/site-studio/SiteStudioWorkspace.jsx"
       - "package.json"
@@ -49,7 +51,7 @@ jobs:
         timeout-minutes: 5
 
       - name: Run payment upgrade source contract tests
-        run: node --test tests/site-studio/site-test-payment-upgrade-contract.test.js
+        run: node --test tests/site-studio/site-test-payment-upgrade-contract.test.js tests/site-studio/payment-upgrade-install-package.test.js
         timeout-minutes: 3
 
       - name: Execute upgrade quote, order finalization and customer history SQL in disposable PGlite
