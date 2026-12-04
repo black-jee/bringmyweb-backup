@@ -79,7 +79,7 @@ Deno.serve(async (req: Request) => {
     if (typeof context.provider_order_id === "string" && context.provider_order_id) {
       providerOrder = await providerGet(`orders/${encodeURIComponent(context.provider_order_id)}`, keyId, keySecret);
     } else {
-      const query = new URLSearchParams({ receipt: context.receipt, count: "100" });
+      const query = new URLSearchParams({ count: "100" });
       const collection = await providerGet(`orders?${query.toString()}`, keyId, keySecret);
       if (!Array.isArray(collection.items)) throw new Error("provider_order_collection_invalid");
       const matches = collection.items.filter((item: unknown) => record(item) && item.receipt === context.receipt);
