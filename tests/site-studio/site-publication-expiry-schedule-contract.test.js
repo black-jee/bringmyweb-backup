@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const [proposal, worker] = await Promise.all([
   readFile(new URL("../../supabase/proposals/20261204190000_schedule_site_publication_expiry.sql", import.meta.url), "utf8"),
-  readFile(new URL("../../supabase/migrations/20261204100700_serialized_expiry_and_unpublish_writer_protocol.sql", import.meta.url), "utf8"),
+  readFile(new URL("../../supabase/migrations/20261204094341_serialized_expiry_and_unpublish_writer_protocol.sql", import.meta.url), "utf8"),
 ]);
 
 test("expiry schedule fails closed unless pg_cron and corrected worker exist", () => {

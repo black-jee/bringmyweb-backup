@@ -840,14 +840,14 @@ The approved nine-module SQL body is unchanged, but its five original `supabase/
 
 Canonical Production install order:
 
-1. `20261204100000_site_studio_one_time_publishing_orders.sql`
-2. `20261204100100_split_site_publishing_payment_evidence_and_fulfillment.sql`
-3. `20261204100200_site_publishing_order_checkout_contract.sql`
-4. `20261204100300_site_publishing_customer_order_recovery.sql`
-5. `20261204100400_block_account_deletion_with_open_site_orders.sql`
-6. `20261204100500_strict_paid_site_publication_gate.sql`
-7. `20261204100600_serialized_public_submission_entitlement.sql`
-8. `20261204100700_serialized_expiry_and_unpublish_writer_protocol.sql`
-9. `20261204100800_anonymize_site_publishing_orders_on_account_deletion.sql`
+1. `20261204094238_site_studio_one_time_publishing_orders.sql`
+2. `20261204094255_split_site_publishing_payment_evidence_and_fulfillment.sql`
+3. `20261204094303_site_publishing_order_checkout_contract.sql`
+4. `20261204094311_site_publishing_customer_order_recovery.sql`
+5. `20261204094318_block_account_deletion_with_open_site_orders.sql`
+6. `20261204094325_strict_paid_site_publication_gate.sql`
+7. `20261204094333_serialized_public_submission_entitlement.sql`
+8. `20261204094341_serialized_expiry_and_unpublish_writer_protocol.sql`
+9. `20261204094348_anonymize_site_publishing_orders_on_account_deletion.sql`
 
 The separate expiry schedule proposal remains `supabase/proposals/20261204190000_schedule_site_publication_expiry.sql`; it is not one of the nine modules and is not installed by this package. pg_cron is already installed separately, but the schedule remains absent until the corrected worker is present and separately verified.

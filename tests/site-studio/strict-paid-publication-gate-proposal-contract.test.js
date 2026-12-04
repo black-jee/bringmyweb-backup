@@ -4,17 +4,17 @@ import { readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
 const [proposal, validation, checkout, paymentEvidenceMigration, orderMigration, expiryMigration, accountWriteGuardMigration, accountDeletionMigration, accountDeletionOrderGuardMigration, orderHistoryRetentionMigration, orderAnonymizationProposal] = await Promise.all([
-  readFile(new URL("supabase/migrations/20261204100500_strict_paid_site_publication_gate.sql", root), "utf8"),
+  readFile(new URL("supabase/migrations/20261204094325_strict_paid_site_publication_gate.sql", root), "utf8"),
   readFile(new URL("docs/production/STRICT_PAID_PUBLICATION_GATE_VALIDATION.md", root), "utf8"),
-  readFile(new URL("supabase/migrations/20261204100200_site_publishing_order_checkout_contract.sql", root), "utf8"),
-  readFile(new URL("supabase/migrations/20261204100100_split_site_publishing_payment_evidence_and_fulfillment.sql", root), "utf8"),
-  readFile(new URL("supabase/migrations/20261204100000_site_studio_one_time_publishing_orders.sql", root), "utf8"),
+  readFile(new URL("supabase/migrations/20261204094303_site_publishing_order_checkout_contract.sql", root), "utf8"),
+  readFile(new URL("supabase/migrations/20261204094255_split_site_publishing_payment_evidence_and_fulfillment.sql", root), "utf8"),
+  readFile(new URL("supabase/migrations/20261204094238_site_studio_one_time_publishing_orders.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261130094238_restore_publication_project_lock_protocol.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261113100000_site_studio_active_account_write_guards.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261030090000_retry_safe_account_deletion.sql", root), "utf8"),
-  readFile(new URL("supabase/migrations/20261204100400_block_account_deletion_with_open_site_orders.sql", root), "utf8"),
+  readFile(new URL("supabase/migrations/20261204094318_block_account_deletion_with_open_site_orders.sql", root), "utf8"),
   readFile(new URL("supabase/migrations/20261127050232_site_publishing_order_history_retention.sql", root), "utf8"),
-  readFile(new URL("supabase/migrations/20261204100800_anonymize_site_publishing_orders_on_account_deletion.sql", root), "utf8"),
+  readFile(new URL("supabase/migrations/20261204094348_anonymize_site_publishing_orders_on_account_deletion.sql", root), "utf8"),
 ]);
 
 function routine(source, signature, nextSignature) {
