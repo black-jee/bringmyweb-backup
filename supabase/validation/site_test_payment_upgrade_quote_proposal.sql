@@ -137,6 +137,16 @@ begin
     raise exception 'test_payment_upgrade_not_available' using errcode = '55000';
   end if;
 
+  perform 1
+    from public.site_projects project
+   where project.id = p_project_id
+     and project.owner_user_id = v_owner
+     and project.status = 'published'
+   for share;
+  if not found then
+    raise exception 'test_payment_upgrade_site_not_published' using errcode = '55000';
+  end if;
+
   select p.* into v_publication
     from public.site_publications p
    where p.project_id = p_project_id
