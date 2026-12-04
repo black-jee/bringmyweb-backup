@@ -812,6 +812,17 @@ This snapshot is read-only evidence, not approval to install the proposed SQL pa
 
 The project owner explicitly approved installation of the exact nine-module Site Publishing SQL package into Production, **conditional on completion of the remaining validation and release gates documented above**. This approval does not authorize installing a changed package, deploying customer Edge Functions, enabling release switches, initiating payments, or deploying the frontend. If any of the nine SQL modules changes after this approval, obtain renewed approval for the revised package.
 
+Approved package file manifest (Git blob SHA-1 pins the exact file contents):
+1. `supabase/migrations/20261127050231_site_studio_one_time_publishing_orders.sql` — `5a31764b0ef19a206992673a46e6e31984dd4b63`
+2. `supabase/migrations/20261130060000_split_site_publishing_payment_evidence_and_fulfillment.sql` — `b0cd1f283711121cb173929a9b74f349a0c0df6d`
+3. `supabase/migrations/20261203130000_site_publishing_order_checkout_contract.sql` — `d4fa7db8e168c3773e65dc3583c32bf58391e861`
+4. `supabase/migrations/20261203140000_site_publishing_customer_order_recovery.sql` — `e8da0d5f44ebfcffbd140975b780df7ce63be3b3`
+5. `supabase/migrations/20261203160000_block_account_deletion_with_open_site_orders.sql` — `ec9f9084ca595213e8543ad252e638325c8dc842`
+6. `supabase/proposals/20261203150000_strict_paid_site_publication_gate.sql` — `3e012240a72cfd6049aa5531782b0e80632f0e91`
+7. `supabase/proposals/20261204120000_serialized_public_submission_entitlement.sql` — `b3b131748982ec1c022fe4e74f90b2bd3c8ca253`
+8. `supabase/proposals/20261204160000_serialized_expiry_and_unpublish_writer_protocol.sql` — `7d0eb98f4db9543c583f49ec01ecf565a5b24b9a`
+9. `supabase/proposals/20261204180000_anonymize_site_publishing_orders_on_account_deletion.sql` — `083d69a1199ed2ed408a7f20b3e8630a7f243da3`
+
 The approval is recorded; installation has **not** started. Before applying any module, the operator must:
 1. Complete and pass the checkout-creation versus payment-finalization concurrency race and re-run the full disposable PostgreSQL 17 validation on the exact approved commit.
 2. Complete handler-specific payment Edge Function tests and the customer browser journey, including recovery after payment capture/publication failure.
