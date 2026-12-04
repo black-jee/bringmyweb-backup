@@ -91,6 +91,11 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     );
     await db.exec(checkoutContractMigration);
 
+    const paymentHistoryProposal = await Deno.readTextFile(
+      new URL("../../supabase/validation/site_publishing_payment_history_rpc_proposal.sql", import.meta.url),
+    );
+    await db.exec(paymentHistoryProposal);
+
     await db.query("insert into auth.users(id) values ($1::uuid)", [userId]);
     await db.query(
       "insert into public.site_projects(id, owner_user_id, name, slug, status) values ($1::uuid, $2::uuid, 'Fixture', 'fixture', 'draft')",
@@ -448,6 +453,45 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     );
     assert.ok(new Date(upgradedTrial.billing_period_start).getTime() >= new Date(upgradedTrial.trial_ends_at).getTime());
     assert.ok(new Date(upgradedTrial.billing_period_end).getTime() >= new Date(upgradedTrial.trial_ends_at).getTime() + 90 * 24 * 60 * 60 * 1000 - 5_000);
+
+    // The customer history RPC is read-only, scoped to the signed-in owner,
+    // and returns masked provider references rather than raw payment IDs.
+    const otherOwnerId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    const otherProjectId = "ffffffff-ffff-4fff-8fff-ffffffffffff";
+    await db.query("insert into auth.users(id) values ($1::uuid)", [otherOwnerId]);
+    await db.query(
+      "insert into public.site_projects(id,owner_user_id,name,slug,status) values ($1::uuid,$2::uuid,'Other owner site','other-owner-site','draft')",
+      [otherProjectId, otherOwnerId],
+    );
+    await db.query(
+      `insert into private.site_publishing_orders(
+        project_id,owner_user_id,plan_id,amount_minor,currency,duration_days,receipt
+      ) values ($1::uuid,$2::uuid,'publish_1_month',30000,'INR',30,'dimw_other_owner_receipt')`,
+      [otherProjectId, otherOwnerId],
+    );
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [userId]);
+    const ownerHistory = await db.query(
+      "select * from public.get_my_site_publishing_payment_history(null,50)",
+    );
+    assert.ok(ownerHistory.rows.length >= 5);
+    assert.ok(ownerHistory.rows.every((row: Record<string, any>) => row.project_id !== otherProjectId));
+    const paidHistory = ownerHistory.rows.find((row: Record<string, any>) => row.provider_payment_reference_masked === "pay_fi…ure_2");
+    assert.ok(paidHistory, "a paid order should be visible with a masked payment reference");
+    assert.equal(paidHistory.customer_payment_status, "paid");
+    assert.notEqual(paidHistory.provider_payment_reference_masked, "pay_fixture_2");
+    const projectHistory = await db.query(
+      "select * from public.get_my_site_publishing_payment_history($1::uuid,10)",
+      [projectId],
+    );
+    assert.ok(projectHistory.rows.length >= 2);
+    assert.ok(projectHistory.rows.every((row: Record<string, any>) => row.project_id === projectId));
+    await assert.rejects(
+      () => db.query(
+        "select * from public.get_my_site_publishing_payment_history($1::uuid,10)",
+        [otherProjectId],
+      ),
+      /site_operation_not_authorized/,
+    );
 
   } finally {
     await db.close();
