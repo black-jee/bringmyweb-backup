@@ -96,12 +96,6 @@ export default function SiteStudioApp() {
       setAuthStatus("checking");
       const isProductionOwner = deploymentEnvironment === "production"
         && nextUser.email?.trim().toLowerCase() === "bhavishyanamdeo23@gmail.com";
-      if (deploymentAccess.status === "production-schema-pending" && !isProductionOwner) {
-        setUser(nextUser);
-        setAccessMessage("Production workspace access is paused until the approved owner completes setup and the Production readiness gate is enabled.");
-        setAuthStatus("blocked");
-        return;
-      }
       if (isProductionOwner) {
         const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
         if (assuranceError) {
@@ -259,7 +253,7 @@ export default function SiteStudioApp() {
     if (current !== destination) window.location.replace(destination);
   }, [authStatus, passwordRecovery, isAuthRoute]);
 
-  // Keep the public entry point login-first; workspace routes remain behind auth and readiness checks.
+  // Keep the public entry point login-first; authenticated workspace routes remain behind account and RLS checks.
   if (isPublicHomeRoute) return <SiteStudioAuthExperience mode="signup" notice={callbackNotice}/>;
   if (!canResolveAuth || isPublicRoute) {
     const productionPending = deploymentAccess.status === "production-schema-pending";

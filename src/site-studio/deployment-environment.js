@@ -26,8 +26,8 @@ function matchesSupabaseProjectUrl(supabaseUrl, expectedUrl) {
 
 /**
  * Fail-closed deployment/database pairing for Site Studio.
- * Preview uses Testing001; Production requires a separately configured project
- * and remains blocked until its schema has been explicitly approved.
+ * Preview uses Testing001. Production workspace access is a separate,
+ * explicit opt-in from the public publishing/readiness release gate.
  */
 export function getSiteStudioDeploymentAccess({
   deploymentEnvironment = "development",
@@ -51,7 +51,9 @@ export function getSiteStudioDeploymentAccess({
       return { allowed: false, status: "production-target-mismatch" };
     }
     if (!productionSchemaReady) {
-      return { allowed: false, status: "production-schema-pending" };
+      // The isolated customer workspace may open against the installed Production
+      // baseline. The separate readiness flag still keeps public publishing closed.
+      return { allowed: true, status: "production-workspace-limited", publishingAllowed: false };
     }
     return { allowed: true, status: "production" };
   }

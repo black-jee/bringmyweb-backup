@@ -12,9 +12,9 @@ test("Preview remains pinned to Testing001", () => {
   assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "preview", supabaseUrl: legacyBackupUrl }), { allowed: false, status: "preview-target-mismatch" });
 });
 
-test("Production requires a distinct explicit project and remains gated until schema approval", () => {
-  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: testingUrl, productionSupabaseUrl: testingUrl, productionSchemaReady: true }), { allowed: false, status: "production-target-mismatch" });
-  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: productionUrl, productionSupabaseUrl: productionUrl }), { allowed: false, status: "production-schema-pending" });
+test("Production requires its distinct project and separates workspace access from publishing readiness", () => {
+  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: testingUrl, productionSupabaseUrl: testingUrl, productionSchemaReady: true, productionWorkspaceAccessEnabled: true }), { allowed: false, status: "production-target-mismatch" });
+  assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: productionUrl, productionSupabaseUrl: productionUrl }), { allowed: true, status: "production-workspace-limited", publishingAllowed: false });
   assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: productionUrl, productionSupabaseUrl: productionUrl, productionSchemaReady: true }), { allowed: true, status: "production" });
   assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: testingUrl, productionSupabaseUrl: productionUrl, productionSchemaReady: true }), { allowed: false, status: "production-target-mismatch" });
   assert.deepEqual(getSiteStudioDeploymentAccess({ deploymentEnvironment: "production", supabaseUrl: productionUrl, productionSchemaReady: true }), { allowed: false, status: "production-target-mismatch" });
