@@ -352,7 +352,6 @@ create table if not exists private.site_test_payment_upgrade_webhook_events (
     check (processing_status in ('pending','processed','retryable_failure')),
   processed_at timestamptz,
   created_at timestamptz not null default statement_timestamp(),
-  unique(upgrade_order_id,provider_payment_id),
   check ((processing_status='processed')=(processed_at is not null))
 );
 
@@ -598,6 +597,10 @@ begin
     if v_order.provider_payment_id is distinct from v_event.provider_payment_id then
       raise exception 'test_payment_upgrade_payment_id_collision' using errcode='23514';
     end if;
+    update private.site_test_payment_upgrade_webhook_events
+       set processing_status='processed',
+           processed_at=coalesce(processed_at,v_order.paid_at)
+     where provider_event_id=btrim(p_event_id);
     return query select false,v_order.id,v_order.project_id,
       v_order.paid_at,
       v_order.paid_at + make_interval(days=>v_order.target_duration_days),
