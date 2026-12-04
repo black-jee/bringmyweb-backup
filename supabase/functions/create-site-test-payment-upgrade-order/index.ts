@@ -88,6 +88,7 @@ Deno.serve(async (req: Request) => {
       "test_payment_upgrade_reconciliation_required",
       "test_payment_upgrade_not_available",
       "test_payment_upgrade_source_not_eligible",
+      "test_payment_upgrade_idempotency_conflict",
       "test_payment_upgrade_no_amount_due",
       "test_payment_upgrade_quote_unavailable",
       "account_unavailable",
