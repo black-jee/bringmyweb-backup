@@ -115,3 +115,16 @@ Do not deploy the four payment functions or enable the asset-delivery/publicatio
 - No Production SQL, grants, policies, Auth settings, secrets, Edge Functions, cron jobs, or release switches were changed.
 - No live or Test Mode Razorpay payment was initiated.
 - No deployment, merge, or workflow run was triggered.
+
+
+---
+
+## Live Production state reconciliation — 2026-12-04 11:12 UTC
+
+The earlier pre-install state described in the historical UJJWAL checkpoint is superseded by a fresh read-only Production verification. The nine publishing modules are recorded in the live migration ledger under versions `20261204094238` through `20261204094348`; the separate expiry schedule is recorded as `20261204094657`. The order/evidence tables, paid-entitlement predicate, checkout/recovery RPCs, and evidence/fulfillment RPCs are present.
+
+The live `publish_site_version(uuid,bigint)` definition calls `site_project_has_paid_publishing_entitlement`; authenticated EXECUTE is granted and anon EXECUTE is not. The corrected expiry worker marker is present. Exactly one active `site-entitlement-expiry` job runs every minute; the latest ten job runs succeeded. Projects and billing accounts remain zero. All three public/preview/private-asset release switches remain disabled.
+
+The current PR branch includes mocked success-path handler tests for checkout creation, checkout payment verification, signed webhook processing, and (added in commit `d643666300ef7d6e51ca33e99557b7ca94012088`) successful customer reconciliation. The new test's workflow run `47323152134` was still in progress when this addendum was written; its result must be checked before claiming it passed.
+
+The four customer payment Edge Functions remain undeployed. Production secret-name presence, effective PostgREST exposed schemas, Auth provider/redirect/MFA configuration, leaked-password protection setting, legal/business approvals, and browser E2E remain unverified or incomplete. No secret values were read. No payment, customer Edge Function deployment, frontend deployment, merge, or public release-switch change was performed.
