@@ -2,8 +2,9 @@
 -- Do not apply to Testing001 or Production. This is intentionally separate
 -- from the production publishing lane and does not create provider orders.
 --
--- The next implementation stage must persist the returned quote snapshot in
--- an immutable upgrade order and make the payment finalizer consume it.
+-- Install together with site_test_payment_upgrade_order_proposal.sql. The
+-- quote reads the source paid-order evidence from both first-purchase and
+-- prior-upgrade ledgers before any proration credit is issued.
 
 create or replace function private.calculate_site_upgrade_proration(
   p_source_amount_minor bigint,
