@@ -270,7 +270,7 @@ begin
   select o.id,o.receipt,o.amount_due_minor,'INR'::text,o.status,o.provider_order_id
     from private.site_test_payment_upgrade_orders o
    where o.id=p_upgrade_order_id and o.owner_user_id=v_owner
-     and o.status in ('reserved','provider_unknown','created');
+     and o.status in ('reserved','provider_unknown','created','paid');
 end;
 $function$;
 
