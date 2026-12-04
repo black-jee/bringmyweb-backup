@@ -183,6 +183,16 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
     assert.equal(Number(reservation.amount_minor), 88889);
     assert.equal(reservation.order_status, "reserved");
 
+    // An idempotency key is bound to one target plan. Reusing it for another
+    // plan must not silently return the first plan's provider order.
+    await assert.rejects(
+      () => db.query(
+        "select * from public.reserve_site_test_payment_upgrade_order($1,'publish_3_months',$2)",
+        [projectId, requestId],
+      ),
+      /test_payment_upgrade_idempotency_conflict/,
+    );
+
     await db.query("select public.mark_site_test_payment_upgrade_provider_unknown($1)", [reservation.upgrade_order_id]);
     const attached = await db.query(
       "select public.reconcile_site_test_payment_upgrade_provider_order($1,$2,$3,$4,'INR') as attached",
