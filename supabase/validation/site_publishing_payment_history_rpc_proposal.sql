@@ -48,7 +48,7 @@ begin
   end if;
 
   return query
-  select history.project_id,history.order_kind,history.plan_id,history.amount_minor,
+  select history.project_id,history.order_id,history.order_kind,history.plan_id,history.amount_minor,
          history.currency,history.duration_days,history.order_status,
          history.customer_payment_status,history.receipt_reference,
          history.provider_order_reference_masked,history.provider_payment_reference_masked,
