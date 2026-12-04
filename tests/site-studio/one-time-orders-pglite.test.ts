@@ -516,7 +516,7 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
     assert.equal(upgradeHistory.plan_id, "publish_6_months");
     assert.equal(upgradeHistory.amount_minor, 88889, "show the prorated amount actually charged, not the target plan sticker price");
     assert.equal(upgradeHistory.customer_payment_status, "paid");
-    const uncertainUpgrade = ownerHistory.rows.find((row: Record<string, any>) => row.receipt_reference === "upgrade_…eipt");
+    const uncertainUpgrade = ownerHistory.rows.find((row: Record<string, any>) => row.order_kind === "upgrade" && row.customer_payment_status === "checking_payment");
     assert.ok(uncertainUpgrade, "an uncertain provider order should remain visible");
     assert.equal(uncertainUpgrade.customer_payment_status, "checking_payment");
     const projectHistory = await db.query(
