@@ -118,3 +118,16 @@ The four `private` routines executable by `anon` and 19 executable by `authentic
 Do not respond by blanket-revoking the private function grants: some are intentional internal/application paths, and RLS policies or SECURITY DEFINER callers may depend on them. First obtain the actual effective exposed-schema list from the Supabase project configuration surface. If `private` is exposed, stop customer release and prepare a dependency-reviewed remediation that removes client exposure without breaking trusted internal callers, then validate it through disposable Postgres 17 and real PostgREST HTTP tests. If `private` is not exposed, retain the evidence and still test the boundary directly.
 
 The inventory was obtained using `has_function_privilege` for `anon`, `authenticated`, and `service_role`; it reports effective EXECUTE privileges, not merely explicit ACL text. No grants, policies, functions, or API settings were changed.
+
+
+### Follow-up: effective schema USAGE and private RPC names
+
+A subsequent read-only ACL expansion confirmed explicit `USAGE` grants on schema `private` to both `anon` and `authenticated` (as well as `service_role` and `postgres`). This is a stronger prerequisite for concern than inherited/default access, but still does **not** prove PostgREST exposes the schema. The effective exposed-schema configuration remains unknown.
+
+The private SECURITY DEFINER functions with effective client-role EXECUTE include:
+- `anon` and `authenticated`: `list_public_site_reviews`, `submit_site_customer_review`, `submit_site_enquiry_internal`, `submit_site_form_internal`.
+- `authenticated` only: customer-support ticket/note functions, review moderation/listing helpers, account/AAL2 predicates, and privacy-config helper functions (see live catalog inventory for exact signatures).
+
+The anonymous private functions are intended internal implementations behind public RPC wrappers; direct PostgREST exposure of the `private` schema could therefore bypass the intended public-wrapper boundary. Public wrappers exist for public review listing, review submission, enquiry submission and form submission. Do not revoke private EXECUTE grants or change schema USAGE until dependency/caller behavior is mapped and the effective PostgREST exposure is known.
+
+**Release disposition:** treat this as a high-priority conditional security blocker. Confirm the effective exposed schema list from the Supabase Management API/dashboard. If `private` is exposed, block release and prepare a narrowly scoped ACL/configuration fix with disposable-database and HTTP regression tests. If it is not exposed, record that configuration evidence and test the public wrappers and direct private-schema denial over the live Data API without changing data.
