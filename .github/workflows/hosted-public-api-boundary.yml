@@ -1,0 +1,22 @@
+name: Hosted public API boundary
+on:
+  push:
+    branches: [fix/launch-dashboard-actions]
+    paths:
+      - 'scripts/check-hosted-public-api-boundary.py'
+      - '.github/workflows/hosted-public-api-boundary.yml'
+permissions:
+  contents: read
+concurrency:
+  group: hosted-public-api-boundary
+  cancel-in-progress: true
+jobs:
+  anonymous-http:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Non-mutating anonymous REST boundary checks
+        run: python3 scripts/check-hosted-public-api-boundary.py
