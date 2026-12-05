@@ -1435,11 +1435,13 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             " Continue that existing order first. This lock prevents two payable Razorpay orders for one website. No new order or payment was created.");
         }
         if (code === "test_payment_site_has_billing_or_publication_history") throw new Error("This website already has billing or publication history and cannot start a new first-publishing checkout.");
-        if (productionCheckout) throw new Error("Production checkout could not prepare a verified Razorpay Test Mode order. " + (code || orderError.message || "Please try again later."));
+        if (productionCheckout) throw new Error("Production checkout could not prepare a verified Razorpay Live Mode order. " + (code || orderError.message || "Please try again later."));
         throw new Error("The Preview could not prepare a verified Razorpay Test Mode order. " + (code || orderError.message || "Please try again later."));
       }
-      if (!order || order.mode !== "test" || typeof order.keyId !== "string" || !order.keyId.startsWith("rzp_test_") || !order.orderId || !order.orderRecordId || !Number.isSafeInteger(order.amount) || order.amount !== plan.amountPaise || order.currency !== "INR") {
-        throw new Error("The server returned an invalid or non-Test-Mode checkout order. Checkout was stopped for safety.");
+      const expectedPaymentMode = productionCheckout ? "live" : "test";
+      const expectedKeyPrefix = productionCheckout ? "rzp_live_" : "rzp_test_";
+      if (!order || order.mode !== expectedPaymentMode || typeof order.keyId !== "string" || !order.keyId.startsWith(expectedKeyPrefix) || !order.orderId || !order.orderRecordId || !Number.isSafeInteger(order.amount) || order.amount !== plan.amountPaise || order.currency !== "INR") {
+        throw new Error("The server returned an invalid or wrong-mode checkout order. Checkout was stopped for safety.");
       }
       if (productionCheckout) {
         const recoveryMarker = { projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision, orderRecordId: order.orderRecordId, planId: plan.id, phase: "created" };
@@ -1451,7 +1453,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         amount: order.amount,
         currency: order.currency,
         name: "Bring My Web",
-        description: plan.label + " website publishing (Test Mode)",
+        description: plan.label + " website publishing" + (productionCheckout ? "" : " (Test Mode)"),
         order_id: order.orderId,
         prefill: { email: user.email || "" },
         notes: { publishing_plan_id: plan.id },
@@ -1586,7 +1588,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       checkout.on("payment.failed", (event) => {
         setCheckoutBusy(false);
         setError(event?.error?.description || (productionCheckout
-          ? "Razorpay Test Mode payment did not complete. No publishing access was activated; your existing website access is unchanged."
+          ? "Razorpay Live Mode payment did not complete. No publishing access was activated; your existing website access is unchanged."
           : "Razorpay Test Mode payment did not complete. Your existing website access is unchanged."));
         setNotice("");
         setScreen("publish-plans");
@@ -1596,7 +1598,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       checkout.open();
     } catch (reason) {
       setCheckoutBusy(false);
-      setError(reason.message || (productionCheckout ? "Production Test Mode checkout could not be started." : "Razorpay Test Mode checkout could not be started."));
+      setError(reason.message || (productionCheckout ? "Production Live Mode checkout could not be started." : "Razorpay Test Mode checkout could not be started."));
       // The Edge Function may have created a provider order even if the
       // browser lost its response or failed to load the Checkout SDK. Refresh
       // owner-scoped history so the customer can resume/reconcile that order.
