@@ -93,6 +93,46 @@ begin
       select
         o.project_id,
         o.id as order_id,
+        'publishing'::text as order_kind,
+        o.plan_id,
+        o.amount_minor,
+        o.currency,
+        o.duration_days,
+        o.status as order_status,
+        case
+          when o.status = 'paid' and o.verification_status = 'verified' then 'paid'
+          when o.status = 'paid' then 'checking_payment'
+          when o.status = 'failed' then 'failed'
+          when o.status = 'provider_unknown' then 'checking_payment'
+          when o.status = 'reserved' then 'preparing'
+          when o.status = 'created' then 'awaiting_payment'
+          else 'processing'
+        end as customer_payment_status,
+        left(o.receipt, 8) || '…' || right(o.receipt, 4) as receipt_reference,
+        case when o.provider_order_id is null then null
+          else left(o.provider_order_id, 7) || '…' || right(o.provider_order_id, 4)
+        end as provider_order_reference_masked,
+        case when o.provider_payment_id is null then null
+          else left(o.provider_payment_id, 6) || '…' || right(o.provider_payment_id, 4)
+        end as provider_payment_reference_masked,
+        o.created_at as order_created_at,
+        o.provider_order_created_at,
+        o.paid_at
+      from private.site_test_payment_orders o
+      join public.site_projects p
+        on p.id = o.project_id
+       and p.owner_user_id = v_owner
+      where o.owner_user_id = v_owner
+        and (p_project_id is null or o.project_id = p_project_id)
+        and not exists (select 1 from private.site_publishing_orders legacy
+          where legacy.owner_user_id = v_owner and legacy.project_id = o.project_id
+            and (legacy.id = o.id or (o.provider_order_id is not null and legacy.provider_order_id = o.provider_order_id)))
+
+      union all
+
+      select
+        o.project_id,
+        o.id as order_id,
         'upgrade'::text as order_kind,
         o.target_plan_id as plan_id,
         o.amount_due_minor::integer as amount_minor,

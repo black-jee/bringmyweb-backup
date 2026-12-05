@@ -83,6 +83,9 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
         provider_order_created_at timestamptz, paid_at timestamptz
       );
       create table private.site_test_payment_orders(
+  receipt text not null default 'test_receipt_001',
+  created_at timestamptz not null default now(),
+  provider_order_created_at timestamptz,
         id uuid primary key,
         project_id uuid not null references public.site_projects(id),
         owner_user_id uuid not null references auth.users(id),

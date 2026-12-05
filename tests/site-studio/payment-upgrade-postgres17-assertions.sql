@@ -151,6 +151,12 @@ begin
     from public.fulfill_site_test_payment_upgrade_evidence('evt_upgrade_checkout_duplicate');
   if v_finalized.applied then raise exception 'duplicate_payment_applied_twice'; end if;
 
+  if (select count(*) from public.get_my_site_publishing_payment_history(
+    '22222222-2222-4222-8222-222222222222',50)
+    where order_kind='publishing' and customer_payment_status='paid'
+      and amount_minor=70000 and provider_payment_reference_masked <> 'pay_source_123') <> 1 then
+    raise exception 'test_first_purchase_history_missing';
+  end if;
   select * into v_history
     from public.get_my_site_publishing_payment_history(
       '22222222-2222-4222-8222-222222222222',50
