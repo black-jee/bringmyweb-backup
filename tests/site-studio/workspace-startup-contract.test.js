@@ -21,6 +21,10 @@ test("trial entitlement state is owned by the workspace that reads and updates i
   const reminderPanel = workspace.slice(workspace.indexOf("function SiteTrialReminderPanel"), workspace.indexOf("function ", workspace.indexOf("function SiteTrialReminderPanel") + 10));
   const workspaceComponent = workspace.slice(workspace.indexOf("function SiteStudioWorkspace"));
   assert.doesNotMatch(reminderPanel, /setTrialEntitlement/);
-  assert.ok(workspaceComponent.includes('const [trialEntitlement, setTrialEntitlement] = useState('));
-  assert.ok(workspaceComponent.includes('setTrialEntitlement({ status: "checking"'));
+  assert.ok(workspaceComponent.includes('const [entitlementResult, setTrialEntitlement] = useState(null)'));
+  assert.ok(workspaceComponent.includes('put({ status: "checking"'));
+  assert.match(workspaceComponent, /entitlementResult\?\.projectId === activeDraft\?\.projectId && entitlementResult\?\.ownerId === user\.id/);
+  assert.match(workspaceComponent, /setTrialEntitlement\(\{ \.\.\.state, projectId, ownerId \}\)/);
+  assert.match(workspaceComponent, /if \(current\) put\(normalizeEntitlement/);
+  assert.match(workspaceComponent, /return \(\) => \{ current = false; \}/);
 });

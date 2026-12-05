@@ -37,6 +37,7 @@ const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_
 const CUSTOMER_SUPPORT_ENABLED = import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true";
 const SITE_BILLING_HISTORY_ENABLED = import.meta.env.VITE_SITE_BILLING_HISTORY_ENABLED === "true";
 const SITE_ACCOUNT_DELETION_ENABLED = import.meta.env.VITE_SITE_ACCOUNT_DELETION_ENABLED === "true";
+const SITE_PRODUCTION_ENTITLEMENT_STATUS_READY = import.meta.env.VITE_SITE_PRODUCTION_ENTITLEMENT_STATUS_READY === "true";
 const LEGACY_ASSET_BUCKET = "site-studio-assets";
 const PRIVATE_ASSET_BUCKET = "site-studio-assets-private";
 const ASSET_BUCKET = PRIVATE_ASSET_DELIVERY_ENABLED ? PRIVATE_ASSET_BUCKET : LEGACY_ASSET_BUCKET;
@@ -1001,7 +1002,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     const projectId = activeDraft.projectId;
     const ownerId = user.id;
     const put = (state) => setTrialEntitlement({ ...state, projectId, ownerId });
-    if (!SITE_TRIAL_ACTIVATION_ENABLED && !SITE_PRODUCTION_PAYMENT_LANE_ENABLED && !SITE_TEST_PAYMENT_LANE_ENABLED) {
+    if ((IS_PRODUCTION_DEPLOYMENT && !SITE_PRODUCTION_ENTITLEMENT_STATUS_READY) || (!SITE_TRIAL_ACTIVATION_ENABLED && !SITE_PRODUCTION_PAYMENT_LANE_ENABLED && !SITE_TEST_PAYMENT_LANE_ENABLED)) {
       put({ status: "not_released", type: null, expiresAt: null, error: false });
       return undefined;
     }
@@ -1293,8 +1294,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     setNotice("");
     try {
       // Production must claim explicitly; generic publication uses existing access.
-      const rpc = IS_PRODUCTION_DEPLOYMENT && action === "activate" ? "start_site_free_trial" : "publish_site_version";
-      const { data, error: publishError } = await supabase.rpc(rpc, {p_site_draft_id: draft.draftId, p_expected_revision: draft.revision});
+      const args = {p_site_draft_id: draft.draftId, p_expected_revision: draft.revision};
+      const { data, error: publishError } = await (IS_PRODUCTION_DEPLOYMENT && action === "activate"
+        ? supabase.rpc("start_site_free_trial", args)
+        : supabase.rpc("publish_site_version", args));
       if (publishError) {
         const message = String(publishError.message || publishError.details || "");
         if (/free_trial_not_released|site_publishing_entitlements_not_released/.test(message)) throw new Error("Publishing protection is not released yet. Your draft is safe.");

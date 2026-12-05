@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
+const entitlement = await readFile(new URL("../../src/site-studio/entitlement-ui.js", import.meta.url), "utf8");
 const workspace = await readFile(
   new URL("../../src/site-studio/SiteStudioWorkspace.jsx", import.meta.url),
   "utf8",
@@ -18,9 +19,15 @@ test("every editor Publish callback is routed through the shared plan-selection 
   const trialEnd = workspace.indexOf("const startPaidCheckout =", trialStart);
   const trialHandler = workspace.slice(trialStart, trialEnd);
   assert.match(trialHandler, /supabase\.rpc\("publish_site_version"/);
+  assert.match(trialHandler, /IS_PRODUCTION_DEPLOYMENT && action === "activate"/);
+  assert.match(trialHandler, /supabase\.rpc\("start_site_free_trial"/);
+  assert.match(trialHandler, /if \(!action && !paidAccess\)/);
+  assert.match(trialHandler, /trialPublishLock\.current = true/);
   assert.match(workspace, /if \(screen === "publish-plans" && activeDraft\)/);
   assert.match(workspace, /onClick=\{\(\) => void startTrialActivation\(\)\}/);
-  assert.match(workspace, /trialEntitlement\.status !== "eligible"/);
+  assert.match(workspace, /trialAction\(trialEntitlement, SITE_TRIAL_ACTIVATION_ENABLED\)/);
+  assert.match(entitlement, /enabled&&state\.status==='eligible'&&state\.type==='trial'/);
+  assert.match(entitlement, /activeEntitlement\(state,now\)&&state\.type==='trial'/);
   assert.match(workspace, /!SITE_TRIAL_ACTIVATION_ENABLED/);
   assert.match(workspace, /create-site-test-payment-order/);
   assert.match(workspace, /verify-site-test-payment/);
@@ -70,13 +77,19 @@ test("publishing offer states one 24-hour trial website per account and paid sec
 
 test("publish chooser displays server-verified trial eligibility states and remains fail-closed", () => {
   assert.match(workspace, /get_my_site_publishing_entitlement/);
-  assert.match(workspace, /\["eligible", "active", "expired", "unavailable"\]/);
+  assert.match(entitlement, /\['eligible','active','expired','unavailable'\]/);
+  assert.match(workspace, /normalizeEntitlement\(data, statusError\)/);
+  assert.match(workspace, /confirmedPublication\(data, draft\.projectId\)/);
+  assert.match(workspace, /get_my_site_publishing_entitlement", \{p_project_id: draft\.projectId\}/);
+  assert.doesNotMatch(workspace, /fallbackExpiry/);
   assert.match(workspace, /Trial eligible/);
   assert.match(workspace, /Trial active/);
   assert.match(workspace, /Trial expired/);
   assert.match(workspace, /Trial unavailable/);
   assert.match(workspace, /onClick=\{\(\) => void startTrialActivation\(\)\}/);
-  assert.match(workspace, /trialEntitlement\.status !== "eligible"/);
+  assert.match(workspace, /trialAction\(trialEntitlement, SITE_TRIAL_ACTIVATION_ENABLED\)/);
+  assert.match(entitlement, /enabled&&state\.status==='eligible'&&state\.type==='trial'/);
+  assert.match(entitlement, /activeEntitlement\(state,now\)&&state\.type==='trial'/);
   assert.match(workspace, /!SITE_TRIAL_ACTIVATION_ENABLED/);
   assert.match(workspace, /Trial activation not released yet/);
   assert.match(workspace, /site_publishing_entitlements_not_released/);

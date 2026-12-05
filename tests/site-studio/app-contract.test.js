@@ -71,7 +71,10 @@ test("editor uses the revision-checked draft service and routes Publish through 
   const publishHandler = workspace.slice(publishStart, trialStart);
   const trialHandler = workspace.slice(trialStart, trialEnd);
   assert.ok(!publishHandler.includes('rpc("publish_site_version"'), "editor callback must not bypass the plan gate");
-  assert.ok(trialHandler.includes('supabase.rpc("publish_site_version"'), "only the owner-scoped trial handler may publish directly");
+  assert.ok(trialHandler.includes('supabase.rpc("publish_site_version"'), "only the guarded entitlement handler may publish directly");
+  assert.match(trialHandler, /IS_PRODUCTION_DEPLOYMENT && action === "activate"\s*\? supabase\.rpc\("start_site_free_trial", args\)\s*: supabase\.rpc\("publish_site_version", args\)/);
+  assert.ok(!publishHandler.includes('rpc("start_site_free_trial"'), "editor callback must not consume a trial");
+  assert.match(trialHandler, /if \(!action && !paidAccess\)/);
   assert.ok(app.includes('setScreen("publish-plans")'));
   assert.ok(app.includes("service.saveDraft"));
 });

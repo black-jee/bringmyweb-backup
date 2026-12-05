@@ -27,6 +27,8 @@ on:
       - 'src/site-studio/refund-review-ui.js'
       - 'src/site-studio/entitlement-ui.js'
       - 'tests/site-studio/entitlement-ui.test.js'
+      - 'tests/site-studio/production-trial-lifecycle.pg17.sql'
+      - 'scripts/test-production-trial-lifecycle-pg17.py'
       - 'tests/site-studio/refund-review-ui.test.js'
       - 'scripts/check-supabase-edge-contract.mjs'
       - 'package.json'
@@ -108,3 +110,13 @@ jobs:
           npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/delete-account/index.ts supabase/functions/manage-user-accounts/index.ts supabase/functions/create-site-test-payment-upgrade-order/index.ts supabase/functions/create-site-live-payment-upgrade-order/index.ts
       - name: Full repository release validation and frontend compilation
         run: npm run build
+  production-trial-replay:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[full-validation]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Replay pinned Production baseline and trial candidate (disposable PG17)
+        run: python3 scripts/test-production-trial-lifecycle-pg17.py

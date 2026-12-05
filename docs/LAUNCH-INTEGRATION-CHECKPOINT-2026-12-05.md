@@ -27,3 +27,7 @@ Run #16: focused payment validation passed; full release checks and Deno type ch
 ## Fifth tranche: server-confirmed entitlement UI
 
 Run #17 fully green: 1362/1362 Site Studio tests, Deno and build. Integrate the trial UI with server-confirmed dates and owner/project binding. Production activation uses explicit start_site_free_trial; the Production status contract must be installed and validated before any release flag is enabled. Test lane first purchase checks remain in place until coordinated renewal backend validation. Trial/paid republish uses existing entitlement; no client-generated 24h expiry, no additional payment. All existing environment release gates unchanged.
+
+## Sixth tranche: Production trial and renewal candidate
+
+Adds supabase/proposals/production-payment-trial-entitlement.sql, after the six existing review modules, with zero-price account-scoped trial, immutable claim/timestamps/template, Live-proof-based active and expired access, trial-to-paid bridge, owner-scoped status, and base checkout gate/claim rechecks. New trial and status grants remain closed. The original six-module manifest is not the complete release package. Separate full-baseline PG17 replay verifies the trial candidate against the pinned baseline, not actual hosted data. No Production or Testing001 SQL is installed. The remaining retention, operator review, Test renewal and coordinated final release checks are not complete.
