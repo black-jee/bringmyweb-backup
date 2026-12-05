@@ -1,0 +1,10 @@
+@import "./design-tokens.css";
+.bmw-workspace-loading{background:var(--bmw-cream);color:var(--bmw-text);font-family:var(--bmw-body)}
+.bmw-workspace-loading .bmw-loading-heading{display:grid;justify-items:center;gap:10px;text-align:center;padding:12px 0}
+.bmw-workspace-loading .studio-loading-state__brand{gap:10px}
+.bmw-workspace-loading .studio-loading-state__brand strong{font:750 17px var(--bmw-heading)}
+.bmw-workspace-loading .bmw-loading-heading h1{font:750 clamp(20px,3vw,28px) var(--bmw-heading);margin:0}
+.bmw-workspace-loading .bmw-loading-heading p{font-size:13px;color:var(--bmw-muted);margin:0}
+.bmw-workspace-loading .studio-skeleton-card{border-color:var(--bmw-border);border-radius:var(--bmw-radius-card);box-shadow:var(--bmw-shadow)}
+.bmw-workspace-loading .studio-skeleton-media,.bmw-workspace-loading .studio-skeleton-line,.bmw-workspace-loading .studio-skeleton-footer{animation:none;background:var(--bmw-lavender-strong)}
+.studio-loading-state--public{background:#fff}
