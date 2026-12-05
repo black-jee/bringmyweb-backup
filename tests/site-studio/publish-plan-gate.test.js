@@ -28,6 +28,9 @@ test("every editor Publish callback is routed through the shared plan-selection 
   assert.match(workspace, /const expectedPaymentMode = productionCheckout \? "live" : "test"/);
   assert.match(workspace, /const expectedKeyPrefix = productionCheckout \? "rzp_live_" : "rzp_test_"/);
   assert.match(workspace, /order\.mode !== expectedPaymentMode/);
+  assert.match(workspace, /const liveUpgrade = IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED/);
+  assert.match(workspace, /create-site-live-payment-upgrade-order/);
+  assert.match(workspace, /verify-site-live-payment-upgrade/);
   assert.match(workspace, /Razorpay Test Mode credentials or the Testing001 server configuration are missing/);
   assert.match(workspace, /test_payment_lane_not_enabled/);
   assert.match(workspace, /This website is not eligible for Test Mode checkout/);

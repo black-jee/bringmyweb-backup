@@ -1628,8 +1628,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
 
   const reconcileUpgradePayment = async (orderRecordId) => {
     if (!orderRecordId) return false;
+    const liveUpgrade = IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED;
     const { data, error: reconcileError } = await supabase.functions.invoke(
-      "reconcile-site-test-payment-upgrade-order",
+      liveUpgrade ? "reconcile-site-live-payment-upgrade-order" : "reconcile-site-test-payment-upgrade-order",
       { body: { orderRecordId } },
     );
     if (reconcileError) throw reconcileError;
@@ -1648,7 +1649,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   };
 
   const startUpgradeCheckout = async (plan) => {
-    if (!SITE_TEST_PAYMENT_UPGRADES_ENABLED || IS_PRODUCTION_DEPLOYMENT ||
+    const liveUpgrade = IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED;
+    const testUpgrade = !IS_PRODUCTION_DEPLOYMENT && SITE_TEST_PAYMENT_UPGRADES_ENABLED;
+    if ((!liveUpgrade && !testUpgrade) ||
         !activeDraft?.projectId || upgradeBusy || checkoutBusy) return;
     setUpgradeBusy(true);
     setError("");
@@ -1673,7 +1676,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       let quote = savedPending?.quote || null;
       if (!quote) {
         const { data: quoteRows, error: quoteError } = await supabase.rpc(
-          "get_site_test_payment_upgrade_quote",
+          liveUpgrade ? "get_site_live_payment_upgrade_quote" : "get_site_test_payment_upgrade_quote",
           { p_project_id: activeDraft.projectId, p_target_plan_id: plan.id },
         );
         if (quoteError) throw quoteError;
@@ -1717,13 +1720,13 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         clientRequestId,
       };
       const { data: order, error: orderError } = await supabase.functions.invoke(
-        "create-site-test-payment-upgrade-order",
+        liveUpgrade ? "create-site-live-payment-upgrade-order" : "create-site-test-payment-upgrade-order",
         { body: requestBody },
       );
       if (orderError) {
         let errorPayload = {};
         try { errorPayload = await orderError.context?.json() || {}; } catch { /* retain the idempotency key */ }
-        if (errorPayload.error === "test_payment_upgrade_order_not_retryable" && errorPayload.terminal === true) {
+        if ((errorPayload.error === (liveUpgrade ? "live_payment_upgrade_order_not_retryable" : "test_payment_upgrade_order_not_retryable")) && errorPayload.terminal === true) {
           try { window.localStorage.removeItem(storageKey); } catch { /* a fresh key is generated if storage is unavailable */ }
           throw new Error("Razorpay definitively rejected this upgrade order before creating a payable order. You can safely choose a plan and try again.");
         }
@@ -1744,8 +1747,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         setNotice("Razorpay order creation timed out. We saved the same upgrade request and will reconcile it before allowing another checkout.");
         return;
       }
-      if (!order || order.mode !== "test" || order.upgrade !== true ||
-          typeof order.keyId !== "string" || !order.keyId.startsWith("rzp_test_") ||
+      const expectedUpgradeMode = liveUpgrade ? "live" : "test";
+      const expectedUpgradeKeyPrefix = liveUpgrade ? "rzp_live_" : "rzp_test_";
+      if (!order || order.mode !== expectedUpgradeMode || order.upgrade !== true ||
+          typeof order.keyId !== "string" || !order.keyId.startsWith(expectedUpgradeKeyPrefix) ||
           !order.orderId || !order.orderRecordId ||
           !Number.isSafeInteger(order.amount) || order.amount <= 0 ||
           order.amount > Number(quote.target_amount_minor) ||
@@ -1786,7 +1791,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       const Razorpay = await loadRazorpayCheckout();
       const completeUpgrade = async (payment) => {
         const { data: verified, error: verifyError } = await supabase.functions.invoke(
-          "verify-site-test-payment-upgrade",
+          liveUpgrade ? "verify-site-live-payment-upgrade" : "verify-site-test-payment-upgrade",
           {
             body: {
               orderRecordId: order.orderRecordId,
@@ -1810,7 +1815,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         amount: order.amount,
         currency: order.currency,
         name: "Bring My Web",
-        description: plan.label + " publishing plan upgrade (Test Mode)",
+        description: plan.label + " publishing plan upgrade" + (liveUpgrade ? "" : " (Test Mode)"),
         order_id: order.orderId,
         prefill: { email: user.email || "" },
         notes: { publishing_plan_id: plan.id, order_kind: "site_entitlement_upgrade" },
@@ -2057,7 +2062,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           <button className="studio-secondary" type="button" onClick={() => void startPaidCheckout(plan)} disabled={checkoutBusy || testPaymentLoading || Boolean(testPaymentError) || Boolean(blockedPlanOrder) || (IS_PRODUCTION_DEPLOYMENT ? !SITE_PRODUCTION_PAYMENT_LANE_ENABLED || !productionBillingChecked || billingLoading || Boolean(productionPublicationPending?.projectId === activeDraft.projectId) || billingByProject.get(activeDraft.projectId)?.billing_status === "active" : (!SITE_TEST_PAYMENT_LANE_ENABLED || billingByProject.get(activeDraft.projectId)?.billing_status === "active"))}>{checkoutBusy ? "Preparing secure checkout…" : testPaymentLoading ? "Checking existing orders…" : blockedPlanOrder ? "Resolve existing order first" : testPaymentError ? "Order status unavailable — retry check" : IS_PRODUCTION_DEPLOYMENT ? !SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Production checkout not released yet" : !productionBillingChecked || billingLoading ? "Checking existing publishing access…" : billingByProject.get(activeDraft.projectId)?.billing_status === "active" ? "Publishing access already active" : "Continue to secure checkout" : billingByProject.get(activeDraft.projectId)?.billing_status === "active" ? "Publishing access already active" : SITE_TEST_PAYMENT_LANE_ENABLED ? "Pay securely in Test Mode" : "Test Mode setup not enabled yet"}</button>
         </article>)}
       </div>
-      {!IS_PRODUCTION_DEPLOYMENT && SITE_TEST_PAYMENT_UPGRADES_ENABLED &&
+      {(SITE_TEST_PAYMENT_UPGRADES_ENABLED || (IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED)) &&
         billingByProject.get(activeDraft.projectId)?.billing_status === "active" && (
         <section className="studio-billing-notice" aria-label="Upgrade publishing plan">
           <strong>Upgrade this website's current plan</strong>
