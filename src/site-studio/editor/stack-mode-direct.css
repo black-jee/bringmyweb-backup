@@ -334,13 +334,75 @@
 }
 
 
-/* The contextual editor is a floating control surface, not a second page scroller.
-   Let it grow with its content so vertical gestures remain with the website canvas. */
+/* Bound the contextual surface to the visual viewport. Internal scrolling is
+   necessary when an expanded carousel editor cannot fit on a small display. */
 .ss-direct-context-menu {
-  max-height: none;
-  overflow: visible;
+  max-height: min(52dvh, 470px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: #24283b;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.ss-direct-topbar {
+  background: #24283bf5;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .ss-direct-context-menu .ss-stack-carousel-manager {
   max-height: none;
   overflow: visible;
+}
+.ss-direct-context-menu .ss-direct-context-close {
+  width: 44px;
+  height: 44px;
+  flex-basis: 44px;
+}
+.ss-direct-context-menu .ss-direct-context-tools button,
+.ss-direct-context-menu .ss-direct-carousel-manage,
+.ss-direct-top-actions button,
+.ss-direct-hidden-sections button {
+  min-height: 44px;
+  font-size: 12px;
+}
+.ss-direct-design {
+  opacity: 1;
+  border-radius: 18px;
+  background: #34394f;
+}
+.ss-direct-design.is-active {
+  border-color: #A5B4FC;
+  background: #414669;
+}
+.ss-direct-design-meta em,
+.ss-direct-rail-heading small,
+.ss-direct-context-title small {
+  color: #D5D8EA;
+}
+.ss-direct-design-meta small {
+  color: #C7CAE0;
+}
+.ss-direct-design:hover {
+  transform: none;
+}
+.ss-direct-idle-hint {
+  max-width: calc(100% - 24px);
+  white-space: normal;
+  text-align: center;
+  box-sizing: border-box;
+  background: #24283bf5;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+@media(max-width:760px){
+  .ss-direct-context-menu {
+    max-height: min(49dvh, 440px);
+    bottom: max(8px, env(safe-area-inset-bottom));
+  }
+  .ss-direct-context-title small,.ss-direct-design-meta em{font-size:11px}
+  .ss-direct-context-tools button,.ss-direct-carousel-manage{font-size:12px}
+}
+@media(max-height:460px){
+  .ss-direct-context-menu{max-height:65dvh}
+  .ss-direct-workspace[data-editing-section]:not([data-editing-section="none"]) .ss-direct-hidden-sections{visibility:hidden}
 }
