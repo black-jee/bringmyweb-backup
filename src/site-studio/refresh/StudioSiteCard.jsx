@@ -1,51 +1,15 @@
-import React from "react";
-import { ArrowRight, Bell, Clock3, CreditCard, ExternalLink, Globe2, LifeBuoy, MoreHorizontal, Orbit } from "lucide-react";
-
+import React, { useEffect, useRef } from "react";
+import { ArrowRight, Bell, Clock3, CreditCard, ExternalLink, Globe2, LifeBuoy, MoreHorizontal, Eye } from "lucide-react";
+import "../reconstruction/library.css";
 export function StudioSiteCard({ site, Preview, loadPreview, previewRevision, busy, enquiryCount, onEdit, onPreview, onCopyLink, onOpenEnquiries, onUnpublish, onRename, onBilling, onReport, formatUpdatedAt }) {
-  const published = site.status === "published";
-  const countReady = Number.isInteger(enquiryCount);
-  const countLabel = countReady ? enquiryCount : "—";
-  return (
-    <article className="studio-site-card studio-site-card-v2 studio-reference-site-card studio-site-card-polished studio-site-card-playful studio-site-card-everyday-flow" data-site-id={site.id}>
-      <div className="studio-site-art studio-reference-site-art studio-site-card-polished__art">
-        <Preview site={site} loadPreview={loadPreview} previewRevision={previewRevision}/>
-        <div className="studio-reference-browser-bar"><span/><span/><span/><small>WEBSITE PREVIEW</small></div>
-        <span className={published ? "studio-site-status is-published" : "studio-site-status"}>
-          <span aria-hidden="true" className="studio-site-card-polished__status-dot"/>
-          {published ? "PUBLISHED" : "PRIVATE DRAFT"}
-        </span>
-        <span className="studio-site-card-everyday-flow__spark" aria-hidden="true"><Orbit size={18}/></span>
-      </div>
-      <div className="studio-site-info studio-site-card-polished__info">
-        <div className="studio-site-meta studio-site-card-polished__meta">
-          <span className="studio-site-card-everyday-flow__status-note">{published ? "Ready to visit" : "Private draft"}</span>
-        </div>
-        <h2 title={site.name}>{site.name}</h2>
-        <div className="studio-site-card-polished__details">
-          <span className="studio-site-updated"><Clock3 size={13}/><span>Updated {formatUpdatedAt(site.updated_at)}</span></span>
-          {site.slug ? <span className="studio-site-address" title={"/site/" + site.slug}><Globe2 size={13}/><span>{site.slug}</span></span> : null}
-        </div>
-        <div className="studio-site-card-everyday-flow__actions">
-          <button className="studio-site-card-polished__edit" type="button" onClick={() => onEdit(site)} disabled={busy}>Edit website <ArrowRight size={15}/></button>
-          <button className="studio-site-card-polished__preview" type="button" onClick={() => onPreview(site)} disabled={busy}>Preview</button>
-          <button className={"studio-site-card-polished__inbox" + (countReady && enquiryCount > 0 ? " has-enquiries" : "")} type="button" onClick={() => onOpenEnquiries(site)} disabled={busy} aria-label={countReady ? enquiryCount + " total enquiries for " + site.name + ". Open enquiries" : "Total enquiry count unavailable for " + site.name + ". Open enquiries"} title="Total enquiries · Open inbox">
-            <Bell size={17}/><span>{countLabel}</span>
-          </button>
-          <details className="studio-site-card-everyday-flow__more">
-            <summary aria-label={"More actions for " + site.name} title="More actions"><MoreHorizontal size={18}/></summary>
-            <div className="studio-site-card-everyday-flow__menu">
-              <button type="button" onClick={() => onBilling(site)}><CreditCard size={14}/> Billing &amp; plans</button>
-              {onReport ? <button type="button" onClick={() => onReport(site)}><LifeBuoy size={14}/> Report a problem</button> : null}
-              {published ? <>
-                <a href={"/site/" + site.slug} target="_blank" rel="noreferrer"><ExternalLink size={14}/> Open website</a>
-                <button type="button" onClick={() => onCopyLink(site.slug)}><Globe2 size={14}/> Copy link</button>
-                <button type="button" onClick={() => onUnpublish(site)} disabled={busy}>Make website private</button>
-              </> : null}
-              <button type="button" onClick={() => onRename(site)} disabled={busy}>Rename</button>
-            </div>
-          </details>
-        </div>
-      </div>
-    </article>
-  );
+ const published=site.status==="published", countReady=Number.isInteger(enquiryCount);
+ const menu=useRef(null);
+ useEffect(()=>{const close=e=>{if(menu.current?.open&&!menu.current.contains(e.target))menu.current.open=false;};const key=e=>{if(e.key==="Escape"&&menu.current?.open){menu.current.open=false;menu.current.querySelector("summary")?.focus();}};document.addEventListener("pointerdown",close);document.addEventListener("keydown",key);return()=>{document.removeEventListener("pointerdown",close);document.removeEventListener("keydown",key);};},[]);
+ const act=fn=>()=>{if(menu.current)menu.current.open=false;fn();};
+ return <article className="bmw-library-card" data-site-id={site.id}>
+  <div className="bmw-library-art"><Preview site={site} loadPreview={loadPreview} previewRevision={previewRevision}/><span className={"bmw-site-state"+(published?" is-live":"")}>{published?"Live":"Draft"}</span><button type="button" className="bmw-art-preview" disabled={busy} onClick={()=>onPreview(site)} aria-label={"Preview "+site.name}><Eye size={16}/> Quick preview</button></div>
+  <div className="bmw-library-body"><h2 title={site.name}>{site.name}</h2><div className="bmw-library-meta">{site.slug&&<span title={"/site/"+site.slug}><Globe2 size={14}/><span>{site.slug}</span></span>}<span><Clock3 size={14}/> Updated {formatUpdatedAt(site.updated_at)}</span></div>
+  <div className="bmw-library-actions"><button type="button" className="bmw-library-edit" onClick={()=>onEdit(site)} disabled={busy}>Edit website <ArrowRight size={15}/></button><button type="button" onClick={()=>onPreview(site)} disabled={busy}>Preview</button><button type="button" onClick={()=>onOpenEnquiries(site)} disabled={busy} aria-label={"Open enquiries for "+site.name+(countReady?", "+enquiryCount+" total":"")}><Bell size={16}/><span>{countReady?enquiryCount:"—"}</span></button>
+  <details ref={menu} className="bmw-library-more"><summary aria-label={"More actions for "+site.name}><MoreHorizontal size={20}/></summary><div className="bmw-library-menu"><button type="button" disabled={busy} onClick={act(()=>onBilling(site))}><CreditCard size={15}/> Billing &amp; plans</button>{onReport&&<button type="button" disabled={busy} onClick={act(()=>onReport(site))}><LifeBuoy size={15}/> Report a problem</button>}{published&&site.slug&&<><a href={"/site/"+site.slug} target="_blank" rel="noreferrer" onClick={()=>{if(menu.current)menu.current.open=false;}}><ExternalLink size={15}/> Open website</a><button type="button" onClick={act(()=>onCopyLink(site.slug))}><Globe2 size={15}/> Copy link</button><button type="button" disabled={busy} onClick={act(()=>onUnpublish(site))}>Make website private</button></>}<button type="button" disabled={busy} onClick={act(()=>onRename(site))}>Rename</button></div></details></div></div>
+ </article>;
 }
