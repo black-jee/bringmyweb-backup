@@ -26,6 +26,8 @@ on:
       - 'src/site-studio/SiteStudioWorkspace.jsx'
       - 'src/site-studio/refund-review-ui.js'
       - 'src/site-studio/entitlement-ui.js'
+      - 'src/site-studio/test-payment-history.js'
+      - 'tests/site-studio/test-payment-history.test.js'
       - 'tests/site-studio/entitlement-ui.test.js'
       - 'tests/site-studio/testing001-renewal-schema.fixture.sql'
       - 'tests/site-studio/testing001-renewal.pg17.sql'
@@ -74,8 +76,8 @@ jobs:
         run: npx --yes deno@2.9.6 test supabase/functions/_shared/account-deletion.test.ts
       - name: Test upgrade mocked provider claim
         run: node --experimental-strip-types --test tests/site-studio/test-upgrade-provider-claim.test.mjs
-      - name: Server entitlement state regression
-        run: node --test tests/site-studio/entitlement-ui.test.js
+      - name: Server entitlement and renewal history regression
+        run: node --test tests/site-studio/entitlement-ui.test.js tests/site-studio/test-payment-history.test.js
       - name: Refund review state regression
         run: node --test tests/site-studio/refund-review-ui.test.js
       - name: Mocked Razorpay transport tests
