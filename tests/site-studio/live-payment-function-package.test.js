@@ -47,4 +47,5 @@ test("the Production client calls only the independently named Live functions", 
   assert.match(workspace, /get_my_site_live_refund_reviews/);
   assert.match(workspace, /request_my_site_live_refund_review/);
   assert.match(workspace, /Request refund review/);
+  assert.match(workspace, /const BILLING_HISTORY_AVAILABLE = SITE_BILLING_HISTORY_ENABLED \|\| SITE_PRODUCTION_PAYMENT_LANE_ENABLED/);
 });

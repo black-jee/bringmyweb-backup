@@ -78,6 +78,7 @@ const SITE_TEST_PAYMENT_UPGRADES_ENABLED = SITE_TEST_PAYMENT_LANE_ENABLED && imp
 const SITE_PRODUCTION_PAYMENT_LANE_ENABLED = IS_PRODUCTION_DEPLOYMENT
   && PUBLISHING_ENTITLEMENTS_RELEASED
   && import.meta.env.VITE_SITE_PRODUCTION_PAYMENT_LANE_ENABLED === "true";
+const BILLING_HISTORY_AVAILABLE = SITE_BILLING_HISTORY_ENABLED || SITE_PRODUCTION_PAYMENT_LANE_ENABLED;
 const RAZORPAY_CHECKOUT_SCRIPT_URL = "https://checkout.razorpay.com/v1/checkout.js";
 let razorpayCheckoutScriptPromise = null;
 function loadRazorpayCheckout() {
@@ -714,7 +715,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const billingByProject = useMemo(() => new Map(billingAccounts.map((account) => [account.project_id, account])), [billingAccounts]);
 
   const loadPaymentHistory = useCallback(async () => {
-    if (!SITE_BILLING_HISTORY_ENABLED) {
+    if (!BILLING_HISTORY_AVAILABLE) {
       setPaymentHistory([]);
       setPaymentHistoryError("");
       setPaymentHistoryLoading(false);
@@ -775,7 +776,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   };
 
   useEffect(() => {
-    if (screen === "billing" && SITE_BILLING_HISTORY_ENABLED) void loadPaymentHistory();
+    if (screen === "billing" && BILLING_HISTORY_AVAILABLE) void loadPaymentHistory();
   }, [screen, loadPaymentHistory]);
 
   useEffect(() => {
@@ -2265,7 +2266,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           </article>;
         })}
       </div> : <div className="studio-empty"><h2>No websites yet</h2><p>Create a website first, then choose the eligible 24-hour trial or a paid publishing plan.</p><button className="studio-primary" type="button" onClick={() => setScreen("templates")}>Browse templates</button></div>}
-      {SITE_BILLING_HISTORY_ENABLED ? <section className="studio-billing-payment-history" aria-labelledby="studio-billing-payment-history-title">
+      {BILLING_HISTORY_AVAILABLE ? <section className="studio-billing-payment-history" aria-labelledby="studio-billing-payment-history-title">
         <div className="studio-billing-sites-heading"><h2 id="studio-billing-payment-history-title">Payment history</h2><p>Recent one-time orders across your websites. References are masked for safety.</p></div>
         {paymentHistoryError ? <div className="studio-alert" role="alert">{paymentHistoryError}<button className="studio-secondary" type="button" onClick={() => void loadPaymentHistory()} disabled={paymentHistoryLoading}>Try again</button></div> : null}
         {paymentHistoryLoading ? <StudioLoadingSkeleton variant="rows" count={2}/> : paymentHistory.length ? <div className="studio-billing-list">
