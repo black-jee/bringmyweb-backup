@@ -1,6 +1,7 @@
 import { assertPrivateSiteAssetDelivery, resolveOwnerSiteAssetUrls, resolvePublicSiteAssetUrls } from "./site-asset-urls.js";
 import { StudioLoadingSkeleton, StudioLoadingState } from "./StudioLoadingSkeleton.jsx";
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { normalizeEntitlement, activeEntitlement, activePaid, trialAction, confirmedPublication } from "./entitlement-ui.js";
 import { attachRefundReviews, canRequestLiveRefundReview, normalizeRefundReason, reviewPresentation, isReviewId } from "./refund-review-ui.js";
 import { StudioRefreshShell } from "./refresh/StudioRefreshShell.jsx";
 import { StudioSiteCard } from "./refresh/StudioSiteCard.jsx";
@@ -547,7 +548,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
   const refundRequestLock = React.useRef(false);
   const [paymentHistoryError, setPaymentHistoryError] = useState("");
-  const [trialEntitlement, setTrialEntitlement] = useState({ status: "checking", type: null, expiresAt: null, error: false });
+  const [entitlementResult, setTrialEntitlement] = useState(null);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [productionPublicationPending, setProductionPublicationPending] = useState(null);
   const [productionBillingChecked, setProductionBillingChecked] = useState(false);
@@ -574,6 +575,13 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [templatePaletteSelections, setTemplatePaletteSelections] = useState({});
   const [screen, setScreen] = useState(() => { const requested = new URLSearchParams(window.location.search).get("page"); const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return IS_PRODUCTION_DEPLOYMENT && requested === "test-payments" ? "sites" : allowed.includes(requested) ? requested : "sites"; });
   const [activeDraft, setActiveDraft] = useState(null);
+  const [entitlementRefresh, setEntitlementRefresh] = useState(0);
+  const trialPublishLock = React.useRef(false);
+  const trialEntitlement = entitlementResult?.projectId === activeDraft?.projectId && entitlementResult?.ownerId === user.id
+    ? entitlementResult : { status: "checking", type: null, expiresAt: null, error: false };
+  const currentTrialAction = trialAction(trialEntitlement, SITE_TRIAL_ACTIVATION_ENABLED);
+  const currentPaidAccess = activePaid(trialEntitlement);
+  const statusChecked = !trialEntitlement.error && !["checking", "not_released"].includes(trialEntitlement.status);
   const [selectedTemplateId, setSelectedTemplateId] = useState(() => { const requested = new URLSearchParams(window.location.search).get("template"); return activeTemplatePackages.some((item) => item.manifest.packageId === requested) ? requested : activeTemplatePackages[0]?.manifest.packageId || ""; });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -709,7 +717,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         ...(detailsByProject.get(account.project_id) || {}),
       })));
       if (detailError) setBillingError("Some plan details could not be loaded. Refresh before making a billing decision.");
-      if (IS_PRODUCTION_DEPLOYMENT) setProductionBillingChecked(true);
+      if (IS_PRODUCTION_DEPLOYMENT) setProductionBillingChecked(!detailError && Array.isArray(data) && Array.isArray(detailRows));
     } catch (reason) {
       setBillingError(reason?.message || "Billing information is temporarily unavailable.");
     } finally {
@@ -983,42 +991,27 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   }, []);
 
 
-  // Read the trial state from an owner-scoped server RPC. A missing RPC or
-  // failed request is displayed as unavailable; it never unlocks publishing.
+  // A server result belongs to one account and one selected website.
+  // Paid access is independent of new trial activation. Fail closed on errors.
   useEffect(() => {
     if (screen !== "publish-plans" || !activeDraft?.projectId) {
-      setTrialEntitlement({ status: "checking", type: null, expiresAt: null, error: false });
+      setTrialEntitlement(null);
       return undefined;
     }
-    // The owner entitlement RPC belongs to the separately gated publishing
-    // rollout. Production must not call it before that contract is installed.
-    if (!SITE_TRIAL_ACTIVATION_ENABLED) {
-      setTrialEntitlement({ status: "not_released", type: null, expiresAt: null, error: false });
+    const projectId = activeDraft.projectId;
+    const ownerId = user.id;
+    const put = (state) => setTrialEntitlement({ ...state, projectId, ownerId });
+    if (!SITE_TRIAL_ACTIVATION_ENABLED && !SITE_PRODUCTION_PAYMENT_LANE_ENABLED && !SITE_TEST_PAYMENT_LANE_ENABLED) {
+      put({ status: "not_released", type: null, expiresAt: null, error: false });
       return undefined;
     }
     let current = true;
-    setTrialEntitlement({ status: "checking", type: null, expiresAt: null, error: false });
-    Promise.resolve(supabase.rpc("get_my_site_publishing_entitlement", {
-      p_project_id: activeDraft.projectId,
-    })).then(({ data, error: statusError }) => {
-      if (!current) return;
-      const row = Array.isArray(data) ? data[0] : data;
-      const allowed = ["eligible", "active", "expired", "unavailable"];
-      if (statusError || !row || !allowed.includes(row.entitlement_status)) {
-        setTrialEntitlement({ status: "unavailable", type: null, expiresAt: null, error: true });
-        return;
-      }
-      setTrialEntitlement({
-        status: row.entitlement_status,
-        type: row.entitlement_type || null,
-        expiresAt: row.expires_at || null,
-        error: false,
-      });
-    }).catch(() => {
-      if (current) setTrialEntitlement({ status: "unavailable", type: null, expiresAt: null, error: true });
-    });
+    put({ status: "checking", type: null, expiresAt: null, error: false });
+    Promise.resolve(supabase.rpc("get_my_site_publishing_entitlement", {p_project_id: projectId}))
+      .then(({ data, error: statusError }) => { if (current) put(normalizeEntitlement(data, statusError)); })
+      .catch((reason) => { if (current) put(normalizeEntitlement(null, reason)); });
     return () => { current = false; };
-  }, [screen, activeDraft?.projectId]);
+  }, [screen, activeDraft?.projectId, user.id, entitlementRefresh]);
 
   // Keep in-app screens in browser history so Android/browser Back returns to
   // the previous Site Studio screen instead of leaving the workspace.
@@ -1285,56 +1278,51 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   };
 
   const startTrialActivation = async () => {
-    if (!activeDraft?.projectId || !activeDraft?.draftId || trialActivationBusy) return;
-    if (!SITE_TRIAL_ACTIVATION_ENABLED) {
-      setError("Free-trial publishing is held until public expiry protection and private asset delivery are released. Your saved draft remains private.");
+    if (!activeDraft?.projectId || !activeDraft?.draftId || trialPublishLock.current || checkoutBusy || upgradeBusy || productionPublicationPending || upgradePendingOrder) return;
+    const action = trialAction(trialEntitlement, SITE_TRIAL_ACTIVATION_ENABLED);
+    const paidAccess = activePaid(trialEntitlement);
+    if (blockedPlanOrder && (blockedPlanOrder.order_status !== "paid" || !paidAccess)) return;
+    if (!action && !paidAccess) {
+      setError("The server has not confirmed active access or free-trial eligibility. Refresh and try again.");
       return;
     }
-    if (trialEntitlement.status !== "eligible") {
-      setError("The server has not confirmed that this website is eligible for the account's one free trial.");
-      return;
-    }
+    const draft = activeDraft;
+    trialPublishLock.current = true;
     setTrialActivationBusy(true);
     setError("");
     setNotice("");
     try {
-      const { data, error: publishError } = await supabase.rpc("publish_site_version", {
-        p_site_draft_id: activeDraft.draftId,
-        p_expected_revision: activeDraft.revision,
-      });
+      // Production must claim explicitly; generic publication uses existing access.
+      const rpc = IS_PRODUCTION_DEPLOYMENT && action === "activate" ? "start_site_free_trial" : "publish_site_version";
+      const { data, error: publishError } = await supabase.rpc(rpc, {p_site_draft_id: draft.draftId, p_expected_revision: draft.revision});
       if (publishError) {
         const message = String(publishError.message || publishError.details || "");
-        if (message.includes("site_publishing_entitlements_not_released")) {
-          throw new Error("Publishing protection is not released yet. Your website remains private and your draft is safe.");
-        }
-        if (message.includes("account_trial_already_claimed_for_another_site")) {
-          throw new Error("This account has already used its free trial on another website. Choose a paid plan for this website.");
-        }
-        if (message.includes("account_trial_reconciliation_required")) {
-          throw new Error("This account has previous billing or publication history that needs reconciliation before a trial can be claimed.");
-        }
-        if (message.includes("site_draft_revision_conflict")) {
-          throw new Error("Your saved draft changed. Return to the editor, save the latest changes, and try publishing again.");
-        }
+        if (/free_trial_not_released|site_publishing_entitlements_not_released/.test(message)) throw new Error("Publishing protection is not released yet. Your draft is safe.");
+        if (/account_trial_already_claimed|account_trial_reconciliation_required/.test(message)) throw new Error("This account has already used its trial or has existing billing history. Check Billing before choosing a plan.");
+        if (/site_draft_revision_conflict|site draft revision conflict/.test(message)) throw new Error("Your saved draft changed. Return to the editor and save before publishing.");
+        if (/trial_expired_or_unavailable|publishing_entitlement_expired|paid publishing entitlement required/.test(message)) throw new Error("Publishing access could not be verified. Refresh the entitlement status before choosing a plan.");
         throw publishError;
       }
-      const row = Array.isArray(data) ? data[0] : data;
-      if (!row?.project_id || row.project_id !== activeDraft.projectId || typeof row.slug !== "string") {
-        throw new Error("The server did not confirm publication of the selected website. Your draft remains saved.");
-      }
-      const url = window.location.origin + "/site/" + row.slug;
-      const fallbackExpiry = row.published_at
-        ? new Date(new Date(row.published_at).getTime() + 24 * 60 * 60 * 1000).toISOString()
-        : null;
-      setPublishedUrl(url);
-      setActiveDraft({ ...activeDraft, siteStatus: "published" });
-      setTrialEntitlement({ status: "active", type: "trial", expiresAt: fallbackExpiry, error: false });
+      const row = confirmedPublication(data, draft.projectId);
+      if (!row) throw new Error("The server did not confirm the selected website. Check My Websites before retrying.");
+      let verified = normalizeEntitlement(null, true);
+      try {
+        const refreshed = await supabase.rpc("get_my_site_publishing_entitlement", {p_project_id: draft.projectId});
+        verified = normalizeEntitlement(refreshed.data, refreshed.error);
+      } catch { /* Publication is confirmed; expiry is not. Never invent a date. */ }
+      setTrialEntitlement({...verified, projectId: draft.projectId, ownerId: user.id});
+      setPublishedUrl(window.location.origin + "/site/" + row.slug);
+      setActiveDraft({...draft, siteStatus: "published"});
       await loadSites();
       setScreen("sites");
-      setNotice("Your website is now public. Its 24-hour free trial ends at " + formatBillingDate(fallbackExpiry) + ".");
+      setNotice(activeEntitlement(verified)
+        ? "Website published. Existing access ends at " + formatBillingDate(verified.expiresAt) + ". No additional payment was made."
+        : "Publication confirmed. Check Billing for the server-confirmed access period before paying again.");
     } catch (reason) {
-      setError(reason.message || "The free trial could not be activated. Your saved draft remains private.");
+      setError(reason?.message || "Publication could not be confirmed. Check My Websites before retrying.");
+      setEntitlementRefresh(value => value + 1);
     } finally {
+      trialPublishLock.current = false;
       setTrialActivationBusy(false);
     }
   };
@@ -1393,8 +1381,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     const testCheckout = !IS_PRODUCTION_DEPLOYMENT && SITE_TEST_PAYMENT_LANE_ENABLED;
     if (!activeDraft?.projectId || checkoutBusy || testPaymentLoading || Boolean(testPaymentError) || (!productionCheckout && !testCheckout)) return;
     const pendingForActiveSite = productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId;
-    if (productionCheckout && (!productionBillingChecked || billingLoading || pendingForActiveSite)) return;
-    if (productionCheckout && billingByProject.get(activeDraft.projectId)?.billing_status === "active") {
+    if (productionCheckout && (!productionBillingChecked || billingLoading || pendingForActiveSite || !statusChecked)) return;
+    if (trialPublishLock.current || upgradeBusy || upgradePendingOrder) return;
+    if (productionCheckout && currentPaidAccess) {
       setProductionPublicationPending({ projectId: activeDraft.projectId, draftId: activeDraft.draftId, revision: activeDraft.revision });
       setNotice("This website already has paid publishing access. Continue publishing the saved draft; no new payment is needed.");
       return;
@@ -1911,7 +1900,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     if (!IS_PRODUCTION_DEPLOYMENT || !activeDraft?.projectId || !activeDraft?.draftId || busy) return;
     const pendingMatches = productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId;
     const pending = pendingMatches ? productionPublicationPending : null;
-    const hasPaidAccess = billingByProject.get(activeDraft.projectId)?.billing_status === "active";
+    const hasPaidAccess = currentPaidAccess;
     if (!pending && !hasPaidAccess) return;
     setBusy(true);
     setError("");
@@ -2124,12 +2113,14 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     <section className="studio-dashboard studio-billing-dashboard">
       <button className="studio-back" type="button" onClick={() => setScreen("site-preview")}><ArrowLeft size={16}/> Back to website</button>
       <div className="studio-billing-heading"><span className="studio-kicker">PUBLISH YOUR WEBSITE</span><h1>Choose how to publish</h1><p>One account can publish only one website on its free trial. That first website gets 24 hours; every additional website requires a paid plan.</p></div>
-      <div className="studio-billing-notice" role="status"><strong>{trialEntitlement.status === "not_released" ? "Publishing not released yet" : trialEntitlement.status === "checking" ? "Checking trial eligibility" : trialEntitlement.status === "eligible" ? "Trial eligible" : trialEntitlement.status === "active" ? (trialEntitlement.type === "trial" ? "Trial active" : "Publishing access active") : trialEntitlement.status === "expired" ? "Publishing period expired" : trialEntitlement.error ? "Eligibility check unavailable" : "Trial unavailable"}</strong><span>{trialEntitlement.status === "not_released" ? "Publishing entitlement checks and activation are not enabled in this environment. Your saved draft remains private." : trialEntitlement.status === "checking" ? "Checking this website's eligibility with the server…" : trialEntitlement.status === "eligible" ? (SITE_TRIAL_ACTIVATION_ENABLED ? "This account can claim its one 24-hour trial for this website. Activation publishes the saved draft immediately." : "This account is eligible, but activation is held until public expiry protection and private asset delivery are released. Your draft remains private.") : trialEntitlement.status === "active" ? (trialEntitlement.expiresAt ? (trialEntitlement.type === "trial" ? "This website's trial is active until " : "This website's publishing access is active until ") + formatBillingDate(trialEntitlement.expiresAt) + "." : "This website has an active publishing entitlement.") : trialEntitlement.status === "expired" ? "This website's publishing period has ended. A verified paid plan is required to resume it; saved content remains private." : trialEntitlement.error ? "The Preview entitlement-status service is not installed or could not be reached. This is a system-check failure, not a decision that your account has already used its trial. Your draft remains private." : "This account or website is not eligible for the free trial. Your draft remains private."}</span></div>
-      {IS_PRODUCTION_DEPLOYMENT ? <div className="studio-billing-notice" role="status"><strong>Production publishing checkout</strong><span>{SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Razorpay Test Mode is temporarily used for the Production checkout integration. Payment is verified by the server before publishing; live charges are disabled." : "Production checkout is not released yet. Your saved website stays private until payment, entitlement and publishing checks are enabled."}</span></div> : <div className="studio-billing-notice" role="status"><strong>Razorpay Test Mode · Preview</strong><span>Preview uses Razorpay Test Mode only. A test payment cannot grant Production publishing access. Live Mode payments are disabled.</span></div>}
+      <div className="studio-billing-notice" role="status"><strong>{trialEntitlement.status === "not_released" ? "Publishing not released yet" : trialEntitlement.status === "checking" ? "Checking trial eligibility" : trialEntitlement.status === "eligible" ? "Trial eligible" : trialEntitlement.status === "active" ? (trialEntitlement.type === "trial" ? "Trial active" : "Publishing access active") : trialEntitlement.status === "expired" ? "Publishing period expired" : trialEntitlement.error ? "Eligibility check unavailable" : "Trial unavailable"}</strong><span>{trialEntitlement.status === "not_released" ? "Publishing entitlement checks and activation are not enabled in this environment. Your saved draft remains private." : trialEntitlement.status === "checking" ? "Checking this website's eligibility with the server…" : trialEntitlement.status === "eligible" ? (SITE_TRIAL_ACTIVATION_ENABLED ? "This account can claim its one 24-hour trial for this website. Activation publishes the saved draft immediately." : "This account is eligible, but activation is held until public expiry protection and private asset delivery are released. Your draft remains private.") : trialEntitlement.status === "active" ? (trialEntitlement.expiresAt ? (trialEntitlement.type === "trial" ? "This website's trial is active until " : "This website's publishing access is active until ") + formatBillingDate(trialEntitlement.expiresAt) + "." : "This website has an active publishing entitlement.") : trialEntitlement.status === "expired" ? "This website's publishing period has ended. A verified paid plan is required to resume it; saved content remains private." : trialEntitlement.error ? "The server entitlement-status service is not installed or could not be reached. This is a system-check failure, not a decision that your account has already used its trial. Your draft remains private." : "This account or website is not eligible for the free trial. Your draft remains private."}</span></div>
+      {IS_PRODUCTION_DEPLOYMENT ? <div className="studio-billing-notice" role="status"><strong>Production publishing checkout</strong><span>{SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Razorpay Live Mode uses real payments. Publishing access is granted only after server verification. No automatic renewal." : "Production checkout is not released yet. Your saved website stays private until payment, entitlement and publishing checks are enabled."}</span></div> : <div className="studio-billing-notice" role="status"><strong>Razorpay Test Mode · Preview</strong><span>Preview uses Razorpay Test Mode only. A test payment cannot grant Production publishing access. Live Mode payments are disabled.</span></div>}
+      {trialEntitlement.error && <button className="studio-secondary" type="button" onClick={() => setEntitlementRefresh(value => value + 1)}>Retry access check</button>}
+      {currentPaidAccess && !IS_PRODUCTION_DEPLOYMENT && <button className="studio-primary" type="button" onClick={() => void startTrialActivation()} disabled={trialActivationBusy || checkoutBusy || upgradeBusy || Boolean(upgradePendingOrder) || Boolean(blockedPlanOrder && blockedPlanOrder.order_status !== "paid")}>Republish with existing access</button>}
       <article className="studio-billing-trial" aria-label="24-hour free trial">
         <div className="studio-billing-trial__copy"><span className="studio-billing-plan__eyebrow">NO PAYMENT DETAILS REQUIRED</span><h2>1-day free trial</h2><p>Only your first website can use this account's one free trial. It stays public for 24 hours, then pauses automatically. A second website or resuming after expiry requires a paid plan.</p><span className="studio-billing-plan__detail">One website per account · 24 hours · ₹0</span></div>
         <div className="studio-billing-trial__price"><strong>₹0</strong><span>for 24 hours</span></div>
-        <button className="studio-primary" type="button" onClick={() => void startTrialActivation()} disabled={trialActivationBusy || trialEntitlement.status !== "eligible" || !SITE_TRIAL_ACTIVATION_ENABLED}>{trialActivationBusy ? "Publishing your website…" : trialEntitlement.status === "active" && trialEntitlement.type === "trial" ? "Trial already active" : trialEntitlement.status === "expired" ? "Trial expired" : trialEntitlement.status === "not_released" ? "Publishing not released yet" : trialEntitlement.status === "checking" ? "Checking eligibility…" : trialEntitlement.status === "eligible" ? SITE_TRIAL_ACTIVATION_ENABLED ? "Start free 24-hour trial" : "Trial activation not released yet" : "Trial unavailable"}</button>
+        <button className="studio-primary" type="button" onClick={() => void startTrialActivation()} disabled={trialActivationBusy || checkoutBusy || upgradeBusy || !currentTrialAction || Boolean(productionPublicationPending) || Boolean(upgradePendingOrder) || Boolean(blockedPlanOrder)}>{trialActivationBusy ? "Publishing your website…" : currentTrialAction === "republish" ? "Republish — no charge" : trialEntitlement.status === "active" && trialEntitlement.type === "trial" ? "Trial access requires refresh" : trialEntitlement.status === "expired" ? "Trial expired" : trialEntitlement.status === "not_released" ? "Publishing not released yet" : trialEntitlement.status === "checking" ? "Checking eligibility…" : trialEntitlement.status === "eligible" ? SITE_TRIAL_ACTIVATION_ENABLED ? "Start free 24-hour trial" : "Trial activation not released yet" : "Trial unavailable"}</button>
       </article>
       <div className="studio-billing-paid-heading"><h2>One-time publishing plans</h2><p>Publishing starts only after payment is verified. No automatic renewal.</p></div>
       <div className="studio-billing-plans" aria-label="Paid publishing plans">
@@ -2139,11 +2130,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           <p>{plan.durationDays} days of publishing access.</p>
           {plan.savingsRupees > 0 ? <span className="studio-billing-plan__saving">Save ₹{plan.savingsRupees} vs monthly</span> : <span className="studio-billing-plan__detail">Flexible short-term option</span>}
           <span className="studio-billing-plan__detail">No automatic renewal</span>
-          <button className="studio-secondary" type="button" onClick={() => void startPaidCheckout(plan)} disabled={checkoutBusy || testPaymentLoading || Boolean(testPaymentError) || Boolean(blockedPlanOrder) || (IS_PRODUCTION_DEPLOYMENT ? !SITE_PRODUCTION_PAYMENT_LANE_ENABLED || !productionBillingChecked || billingLoading || Boolean(productionPublicationPending?.projectId === activeDraft.projectId) || billingByProject.get(activeDraft.projectId)?.billing_status === "active" : (!SITE_TEST_PAYMENT_LANE_ENABLED || billingByProject.get(activeDraft.projectId)?.billing_status === "active"))}>{checkoutBusy ? "Preparing secure checkout…" : testPaymentLoading ? "Checking existing orders…" : blockedPlanOrder ? "Resolve existing order first" : testPaymentError ? "Order status unavailable — retry check" : IS_PRODUCTION_DEPLOYMENT ? !SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Production checkout not released yet" : !productionBillingChecked || billingLoading ? "Checking existing publishing access…" : billingByProject.get(activeDraft.projectId)?.billing_status === "active" ? "Publishing access already active" : "Continue to secure checkout" : billingByProject.get(activeDraft.projectId)?.billing_status === "active" ? "Publishing access already active" : SITE_TEST_PAYMENT_LANE_ENABLED ? "Pay securely in Test Mode" : "Test Mode setup not enabled yet"}</button>
+          <button className="studio-secondary" type="button" onClick={() => void startPaidCheckout(plan)} disabled={checkoutBusy || trialActivationBusy || upgradeBusy || Boolean(upgradePendingOrder) || testPaymentLoading || Boolean(testPaymentError) || Boolean(blockedPlanOrder) || (IS_PRODUCTION_DEPLOYMENT ? !statusChecked || !SITE_PRODUCTION_PAYMENT_LANE_ENABLED || !productionBillingChecked || billingLoading || Boolean(productionPublicationPending?.projectId === activeDraft.projectId) || (IS_PRODUCTION_DEPLOYMENT ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active") : (!SITE_TEST_PAYMENT_LANE_ENABLED || (IS_PRODUCTION_DEPLOYMENT ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active")))}>{checkoutBusy ? "Preparing secure checkout…" : testPaymentLoading ? "Checking existing orders…" : blockedPlanOrder ? "Resolve existing order first" : testPaymentError ? "Order status unavailable — retry check" : IS_PRODUCTION_DEPLOYMENT ? !SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Production checkout not released yet" : !statusChecked || !productionBillingChecked || billingLoading ? "Checking existing publishing access…" : (IS_PRODUCTION_DEPLOYMENT ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active") ? "Publishing access already active" : "Continue to secure checkout" : (IS_PRODUCTION_DEPLOYMENT ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active") ? "Publishing access already active" : SITE_TEST_PAYMENT_LANE_ENABLED ? "Pay securely in Test Mode" : "Test Mode setup not enabled yet"}</button>
         </article>)}
       </div>
       {(SITE_TEST_PAYMENT_UPGRADES_ENABLED || (IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED)) &&
-        billingByProject.get(activeDraft.projectId)?.billing_status === "active" && (
+        (IS_PRODUCTION_DEPLOYMENT ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active") && (
         <section className="studio-billing-notice" aria-label="Upgrade publishing plan">
           <strong>Upgrade this website's current plan</strong>
           <span>Your unused paid time is credited against the higher plan. The server calculates the exact amount before checkout. The new full plan period begins only after successful payment verification.</span>
@@ -2153,7 +2144,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             ).map((plan) => (
               <button className="studio-secondary" type="button" key={plan.id}
                 onClick={() => void startUpgradeCheckout(plan)}
-                disabled={upgradeBusy || checkoutBusy || Boolean(upgradePendingOrder)}>
+                disabled={upgradeBusy || checkoutBusy || trialActivationBusy || Boolean(upgradePendingOrder)}>
                 {upgradeBusy ? "Preparing upgrade…" : "Upgrade to " + plan.label}
               </button>
             ))}
@@ -2181,7 +2172,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       {error && <div className="studio-alert" role="alert">{error}</div>}
       {billingError && IS_PRODUCTION_DEPLOYMENT && <div className="studio-alert" role="alert">We could not verify existing Production billing access. Checkout is disabled until this check succeeds.</div>}
       {IS_PRODUCTION_DEPLOYMENT && activeDraft && productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && ["created", "verification", "fulfillment"].includes(productionPublicationPending.phase) && <div className="studio-billing-notice" role="status"><strong>Payment status · Confirmation pending</strong><span>Your existing payment is being checked with Razorpay and the secure server. Do not make another payment.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy}>{busy ? "Checking payment…" : "Check payment status"}</button></div>}
-      {IS_PRODUCTION_DEPLOYMENT && activeDraft && ((productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && productionPublicationPending.phase === "publish") || billingByProject.get(activeDraft.projectId)?.billing_status === "active") && <div className="studio-billing-notice" role="status"><strong>Paid publishing access · Continue publishing</strong><span>Your payment entitlement is active. Do not make another payment while publishing is being completed.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy || billingLoading}>{busy ? "Retrying publish…" : billingLoading ? "Checking paid access…" : "Retry publishing"}</button></div>}
+      {IS_PRODUCTION_DEPLOYMENT && activeDraft && ((productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && productionPublicationPending.phase === "publish") || (IS_PRODUCTION_DEPLOYMENT ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active")) && <div className="studio-billing-notice" role="status"><strong>Paid publishing access · Continue publishing</strong><span>Your payment entitlement is active. Do not make another payment while publishing is being completed.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy || billingLoading}>{busy ? "Retrying publish…" : billingLoading ? "Checking paid access…" : "Retry publishing"}</button></div>}
       {testPaymentError && <div className="studio-alert" role="alert">{testPaymentError}<button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()} disabled={testPaymentLoading}>{testPaymentLoading ? "Checking…" : "Retry order check"}</button></div>}
       {blockedPlanOrder && <div className="studio-billing-notice" role="status">
         <strong>Existing order: {blockedPlanOrder.plan?.label || blockedPlanOrder.plan_id || "Test Mode plan"}</strong>
@@ -2198,7 +2189,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         {["requesting", "provider_unknown"].includes(blockedPlanOrder.order_status) && <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>Check existing order status</button>}
       </div>}
       {!IS_PRODUCTION_DEPLOYMENT && <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>View Test Mode transaction details</button>}
-      <p className="studio-billing-footnote">{IS_PRODUCTION_DEPLOYMENT ? "Production checkout is fail-closed until its release approvals and public entitlement protections are active. No live payment is enabled." : "This Preview workspace is configured for Razorpay Test Mode. Test payments do not activate Production access."}</p>
+      <p className="studio-billing-footnote">{IS_PRODUCTION_DEPLOYMENT ? "Production checkout requires approved Live payment configuration and public entitlement protection. Do not repeat an uncertain payment." : "This Preview workspace is configured for Razorpay Test Mode. Test payments do not activate Production access."}</p>
     </section>
   </StudioRefreshShell>;
 

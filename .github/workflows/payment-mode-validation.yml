@@ -25,6 +25,8 @@ on:
       - 'supabase/config.toml'
       - 'src/site-studio/SiteStudioWorkspace.jsx'
       - 'src/site-studio/refund-review-ui.js'
+      - 'src/site-studio/entitlement-ui.js'
+      - 'tests/site-studio/entitlement-ui.test.js'
       - 'tests/site-studio/refund-review-ui.test.js'
       - 'scripts/check-supabase-edge-contract.mjs'
       - 'package.json'
@@ -66,6 +68,8 @@ jobs:
         run: npx --yes deno@2.9.6 test supabase/functions/_shared/account-deletion.test.ts
       - name: Test upgrade mocked provider claim
         run: node --experimental-strip-types --test tests/site-studio/test-upgrade-provider-claim.test.mjs
+      - name: Server entitlement state regression
+        run: node --test tests/site-studio/entitlement-ui.test.js
       - name: Refund review state regression
         run: node --test tests/site-studio/refund-review-ui.test.js
       - name: Mocked Razorpay transport tests

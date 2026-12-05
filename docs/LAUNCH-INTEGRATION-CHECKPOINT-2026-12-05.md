@@ -23,3 +23,7 @@ Customer refund-review state is separated from payment state and review lookup f
 Run #15: focused PostgreSQL/payment validation and changed Edge Function Deno type checks passed. Full build stopped on the stale source contract for auth_time. Updated the contract to verify the authenticated AMR gate, exact identity, nonanonymous session, ten-minute boundary and ordering before destructive work. Retained the Deno behavior tests. Re-running full validation; frontend compilation is not yet proven.
 
 Run #16: focused payment validation passed; full release checks and Deno type checks advanced to Site Studio tests, where the only reported failure was the profile sign-out button's source attribute ordering. Restored the existing onClick source contract while preserving deletionBusy disabling; full validation rerun requested.
+
+## Fifth tranche: server-confirmed entitlement UI
+
+Run #17 fully green: 1362/1362 Site Studio tests, Deno and build. Integrate the trial UI with server-confirmed dates and owner/project binding. Production activation uses explicit start_site_free_trial; the Production status contract must be installed and validated before any release flag is enabled. Test lane first purchase checks remain in place until coordinated renewal backend validation. Trial/paid republish uses existing entitlement; no client-generated 24h expiry, no additional payment. All existing environment release gates unchanged.
