@@ -47,7 +47,8 @@ test("provider API transport allows only Test Mode orders and payment reads", as
 
 test("upgrade SQL is complete, deduplicated and service-role restricted", async () => {
   const sql = await read("../../supabase/validation/site_test_payment_upgrade_order_proposal.sql");
-  assert.match(sql, /PROPOSAL ONLY/);
+  assert.match(sql, /APPROVAL-GATED COMPONENT/);
+  assert.match(sql, /Do not apply this component separately/);
   assert.equal((sql.match(/create or replace function public\.reconcile_site_test_payment_upgrade_provider_order/g) || []).length, 1);
   assert.match(sql, /p_provider_order_id !~ '\^order_\[A-Za-z0-9_\-\]\{1,120\}\$'/);
   assert.match(sql, /get_site_test_payment_upgrade_reconciliation_context/);
