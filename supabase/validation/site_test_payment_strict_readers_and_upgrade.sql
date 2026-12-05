@@ -189,6 +189,20 @@ begin
 end;$fn$;
 revoke all on function public.get_my_site_publishing_entitlement(uuid) from public,anon;
 grant execute on function public.get_my_site_publishing_entitlement(uuid) to authenticated;
+-- Snapshot existing visibility before replacing the readers. Locks prevent a
+-- concurrent billing/publication/evidence change from invalidating the check.
+-- A busy deployment fails safely instead of waiting indefinitely.
+set local lock_timeout='5s';
+lock table public.site_projects,public.site_versions,public.site_publications,public.site_billing_accounts,
+ private.site_account_trial_claims,private.site_billing_enforcement_settings,
+ private.site_test_payment_orders,private.site_test_payment_webhook_events,
+ private.site_test_payment_upgrade_orders,private.site_test_payment_upgrade_webhook_events
+ in share row exclusive mode;
+create temporary table bmw_test_visibility_before on commit drop as
+select p.id,
+ private.site_project_has_preview_entitlement(p.id) as preview_visible,
+ public.site_project_has_public_entitlement(p.id) as public_visible
+from public.site_projects p where p.status='published';
 -- Preserve existing grandfathering. No shape-only grace or fabricated payment.
 create or replace function private.site_project_has_preview_entitlement(p_project_id uuid)
 returns boolean language sql stable security definer set search_path='' as $fn$
@@ -211,4 +225,12 @@ begin
  if not coalesce((select s.public_enforcement_enabled from private.site_billing_enforcement_settings s where s.singleton),false) then return true;end if;
  return private.site_project_has_preview_entitlement(p_project_id);
 end;$fn$;
+do $visibility_guard$
+declare v_count bigint;
+begin
+ select count(*) into v_count from pg_temp.bmw_test_visibility_before x
+ where (x.preview_visible and not coalesce(private.site_project_has_preview_entitlement(x.id),false))
+ or (x.public_visible and not coalesce(public.site_project_has_public_entitlement(x.id),false));
+ if v_count>0 then raise exception 'test_visibility_reconciliation_required' using errcode='55000',detail=format('%s existing visible project(s) would lose access; no changes committed',v_count);end if;
+end;$visibility_guard$;
 commit;

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "review-only; ten-module Production and five-module Testing001 candidate; hosted installation not approved",
+  "status": "review-only; ten Production modules, five Testing001 modules with transactional visibility guard; hosted installation not approved",
   "source_commit": "3c51447366385b4cdb862c09d9e87a131bffd817",
   "production": [
     {
@@ -55,7 +55,7 @@
     },
     {
       "path": "supabase/validation/site_test_payment_strict_readers_and_upgrade.sql",
-      "git_blob": "c26bdd7fda37a188e56a04d3c78b6a024af71256"
+      "git_blob": "24f6b22038bd7bbb232656f4032c17f84fc657ef"
     },
     {
       "path": "supabase/validation/site_test_payment_deletion_barrier.sql",

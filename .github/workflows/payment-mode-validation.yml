@@ -34,6 +34,8 @@ on:
       - 'tests/site-studio/entitlement-ui.test.js'
       - 'tests/site-studio/testing001-renewal-schema.fixture.sql'
       - 'tests/site-studio/testing001-renewal.pg17.sql'
+      - 'tests/site-studio/testing001-visibility-preflight-seed.pg17.sql'
+      - 'tests/site-studio/testing001-visibility-preflight-assert.pg17.sql'
       - 'supabase/validation/site_test_payment_trial_renewal.sql'
       - 'supabase/validation/site_test_payment_strict_readers_and_upgrade.sql'
       - 'supabase/validation/site_test_payment_deletion_barrier.sql'
@@ -136,6 +138,21 @@ jobs:
             sed 's/test_trial_renewal_fixture/test_atomic_package_fixture/g' "tests/site-studio/$fixture" > /tmp/bringmyweb-atomic-fixture.sql
             psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_atomic_package_fixture -v ON_ERROR_STOP=1 -f /tmp/bringmyweb-atomic-fixture.sql
           done
+      - name: Reject installation that would hide an existing website
+        env:
+          PGPASSWORD: disposable_fixture_only
+        run: |
+          set -euo pipefail
+          createdb -h 127.0.0.1 -p 5432 -U postgres test_visibility_guard_fixture
+          psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_visibility_guard_fixture -v ON_ERROR_STOP=1 -f tests/site-studio/testing001-renewal-schema.fixture.sql
+          psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_visibility_guard_fixture -v ON_ERROR_STOP=1 -f tests/site-studio/testing001-visibility-preflight-seed.pg17.sql
+          python3 scripts/assemble-launch-payment-candidate.py --lane testing001 > /tmp/bringmyweb-visibility-candidate.sql
+          if psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_visibility_guard_fixture -v ON_ERROR_STOP=1 -f /tmp/bringmyweb-visibility-candidate.sql > /tmp/bringmyweb-visibility-result.log 2>&1; then
+            echo "Unexpected successful installation" >&2
+            exit 1
+          fi
+          grep -F 'ERROR:  test_visibility_reconciliation_required' /tmp/bringmyweb-visibility-result.log
+          psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_visibility_guard_fixture -v ON_ERROR_STOP=1 -f tests/site-studio/testing001-visibility-preflight-assert.pg17.sql
       - name: Test upgrade claim PostgreSQL 17 multi-session race
         run: bash scripts/test-test-upgrade-provider-claim-concurrency.sh
   full-release-build:
