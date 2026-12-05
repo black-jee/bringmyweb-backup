@@ -1,0 +1,17 @@
+@import "./design-tokens.css";
+.bmw-template-card{display:flex;flex-direction:column;min-width:0;border:1px solid var(--bmw-border);background:white;border-radius:24px;overflow:hidden;box-shadow:var(--bmw-shadow);color:var(--bmw-text)}
+.bmw-template-card-art{position:relative;aspect-ratio:16/10;overflow:hidden;background:var(--bmw-lavender)}
+.bmw-template-card-art .studio-template-gallery-live-preview{position:absolute;inset:0;width:100%;height:100%}
+.bmw-template-cover{width:100%;height:100%;object-fit:cover;display:block}
+.bmw-template-preview-label{position:absolute;top:12px;left:12px;background:#fffffff2;color:var(--bmw-primary-hover);border-radius:99px;padding:5px 9px;font-size:10px;font-weight:700}
+.bmw-template-card-content{display:flex;flex:1;flex-direction:column;gap:12px;padding:18px;min-width:0}
+.bmw-template-card-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10px;font-weight:700;color:var(--bmw-muted)}
+.bmw-template-card-meta span:first-child{padding:5px 9px;border-radius:99px;background:var(--bmw-lavender);color:var(--bmw-primary-hover)}
+.bmw-template-card-content h3{font:750 17px var(--bmw-heading);margin:0;color:var(--bmw-text)}
+.bmw-template-card-content p{font:400 13px/1.6 var(--bmw-body);margin:0;color:var(--bmw-muted)}
+.bmw-template-palettes{display:grid;gap:8px}.bmw-template-palettes-heading{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--bmw-muted)}
+.bmw-template-palette-options{display:flex;gap:6px;flex-wrap:wrap}.bmw-template-palette-options button{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:44px;padding:6px;border:1px solid var(--bmw-border);border-radius:12px;background:white;color:var(--bmw-text);font-size:10px;cursor:pointer}.bmw-template-palette-options button.is-active{border-color:var(--bmw-primary);background:var(--bmw-lavender)}
+.bmw-template-palette-swatches{display:flex;gap:2px}.bmw-template-palette-swatches i{width:13px;height:13px;border-radius:50%;border:1px solid #00000012}
+.bmw-template-tags,.bmw-template-card-benefits{display:flex;flex-wrap:wrap;gap:6px}.bmw-template-tags span{background:var(--bmw-cream);border-radius:99px;padding:5px 9px;font-size:11px;color:var(--bmw-muted)}.bmw-template-card-benefits span{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--bmw-muted)}.bmw-template-card-benefits svg{color:var(--bmw-green)}
+.bmw-template-card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;border-top:1px solid var(--bmw-border);padding-top:12px}
+.bmw-template-card-actions button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid var(--bmw-border);border-radius:16px;background:var(--bmw-cream);color:var(--bmw-text);font:650 12px var(--bmw-body);cursor:pointer}.bmw-template-card-actions .bmw-template-use{background:var(--bmw-primary-hover);border-color:transparent;color:white}.bmw-template-card-actions button:disabled{opacity:.6;cursor:wait}
