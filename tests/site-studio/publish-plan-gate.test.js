@@ -61,7 +61,7 @@ test("publishing offer states one 24-hour trial website per account and paid sec
   assert.match(plans, /expiredTrialRequiresPaidPlanToResume:\s*true/);
   assert.match(workspace, /Only your first website can use this account's one free trial/);
   assert.match(workspace, /every additional website requires a paid plan/);
-  assert.match(workspace, /A second website always requires a paid plan/);
+  assert.match(workspace, /A second website or resuming after expiry requires a paid plan/);
 });
 
 test("publish chooser displays server-verified trial eligibility states and remains fail-closed", () => {
@@ -78,7 +78,7 @@ test("publish chooser displays server-verified trial eligibility states and rema
   assert.match(workspace, /site_publishing_entitlements_not_released/);
   assert.match(workspace, /VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED/);
   assert.match(workspace, /VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY/);
-  assert.match(workspace, /Trial activation, checkout and automatic expiry enforcement are not available in this Preview yet/);
+  assert.match(workspace, /Publishing entitlement checks and activation are not enabled in this environment/);
 });
 
 test("Razorpay checkout and verification require Test Mode and every release approval", async () => {

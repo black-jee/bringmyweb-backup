@@ -2125,7 +2125,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
                 : status === "grace"
                   ? { title: "Payment status needs attention", note: account.grace_ends_at ? "Current review window ends " + formatBillingDate(account.grace_ends_at) : "Payment status needs attention." }
                   : status === "paused"
-                    ? { title: "Publishing access paused", note: "Public access is paused. Your saved website remains in your workspace." }
+                    ? { title: "Billing paused", note: "Your saved website remains in your workspace. Check its current publication status in My Websites." }
                     : status === "authorization_required"
                       ? { title: "Billing setup pending", note: "Billing setup is incomplete. No new publishing access has been granted." }
                       : status === "authorized"

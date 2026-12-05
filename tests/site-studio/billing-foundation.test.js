@@ -44,9 +44,9 @@ test("Site Studio billing page is read-only and does not activate checkout", asy
   assert.ok(billingStart >= 0 && billingEnd > billingStart, "read-only billing page boundary exists");
   const billingPage = workspace.slice(billingStart, billingEnd);
   assert.match(workspace, /if \(screen === "billing"\)/);
-  assert.match(workspace, /Tax treatment is still being confirmed/);
-  assert.match(workspace, /Checkout is disabled, so no charges can be taken/);
-  assert.match(workspace, /account-wide trial claim and automatic expiry are not active in this Preview/);
+  assert.match(workspace, /Downloadable tax invoices are not available/);
+  assert.match(workspace, /Preview checkout uses Razorpay Test Mode only/);
+  assert.match(workspace, /The trial starts when the server confirms activation/);
   assert.match(workspace, /Trial has not started/);
   assert.match(workspace, /No trial date has been assumed/);
   assert.match(workspace, /"billing",\s*"test-payments"\]/);

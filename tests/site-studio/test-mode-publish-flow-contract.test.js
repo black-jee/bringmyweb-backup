@@ -228,11 +228,11 @@ test("captured checkout automatically retries provider-backed reconciliation bef
 
 
 test("publishing plans explain that checkout attempts do not activate a plan", () => {
-  assert.match(workspace, /A paid plan becomes active only after the server verifies a successful payment/);
-  assert.match(workspace, /The free trial activates only after the server confirms the claim/);
-  assert.match(workspace, /Closing checkout leaves your current access unchanged/);
-  assert.match(workspace, /<strong>Razorpay Test Mode<\/strong>/);
-  assert.match(workspace, /Closing or cancelling checkout does not activate a plan/);
+  assert.match(workspace, /A plan changes only after server-side payment verification/);
+  assert.match(workspace, /The trial starts when the server confirms activation/);
+  assert.match(workspace, /Closing checkout does not cancel an order or prove payment failure/);
+  assert.match(workspace, /<strong>Razorpay Test Mode · Preview<\/strong>/);
+  assert.match(workspace, /Checkout closed. No new plan was activated/);
 });
 
 

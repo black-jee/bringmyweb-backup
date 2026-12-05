@@ -57,7 +57,7 @@ test("a paused billing account does not imply public website access has been dis
   const workspacePath = new URL("../../src/site-studio/SiteStudioWorkspace.jsx", import.meta.url);
   const workspace = await readFile(workspacePath, "utf8");
   assert.ok(workspace.includes('status === "paused"'));
-  assert.ok(workspace.includes("Billing access controls are not enabled in this Preview."));
+  assert.ok(workspace.includes("Check its current publication status in My Websites."));
   const sql = await readFile(migrationPath, "utf8");
   assert.ok(!sql.includes("is_published = false"));
   assert.ok(!sql.includes("update public.site_projects"));
