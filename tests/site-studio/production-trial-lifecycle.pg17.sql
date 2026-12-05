@@ -56,6 +56,8 @@ begin
  -- use explicit checked time for the proof, not the earlier statement snapshot.
  if not private.site_billing_has_live_period_proof(p,owner_id,clock_timestamp()) then raise exception 'Live proof missing'; end if;
  if private.live_checkout_state(p,owner_id,exp+interval '30 days')<>'renewal' then raise exception 'expired paid renewal denied'; end if;
+ -- A paid period deferred until the trial expires is not available for proration.
+ begin perform public.get_site_live_payment_upgrade_quote(p,'publish_3_months');raise exception 'future-start upgrade quote allowed';exception when sqlstate '55000' then if sqlerrm<>'live_payment_upgrade_source_not_eligible' then raise;end if;end;
  -- Customer requests manual investigation of the captured payment, never an automatic refund.
  review:=public.request_my_site_live_refund_review(o.order_id,'publishing','Synthetic payment investigation');
  if public.request_my_site_live_refund_review(o.order_id,'publishing','Duplicate review request')<>review then raise exception 'review request not idempotent';end if;

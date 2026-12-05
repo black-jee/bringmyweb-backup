@@ -34,7 +34,7 @@ supabase/migrations/20261204094325_strict_paid_site_publication_gate.sql cc8b158
 supabase/migrations/20261204094333_serialized_public_submission_entitlement.sql ef69aef6d9ad1755c690a7068e29e15558dc1ec8
 supabase/migrations/20261204094341_serialized_expiry_and_unpublish_writer_protocol.sql 29f2aef027bd83d41cafe662eb2513d42db81d31
 supabase/migrations/20261204094348_anonymize_site_publishing_orders_on_account_deletion.sql 45d5aa1baaa28c7e8ba1fc461c6e96ee0cb230ae"""
-MODULES=['production-payment-mode-boundary.sql','production-payment-legacy-mode-guards.sql','production-payment-live-rpcs.sql','production-payment-live-upgrades.sql','production-payment-live-history-refund-review.sql','production-payment-live-upgrade-claim.sql','production-payment-trial-entitlement.sql','production-payment-live-retention.sql','production-payment-live-refund-operator.sql','production-payment-legacy-closure.sql']
+MODULES=['production-payment-mode-boundary.sql','production-payment-legacy-mode-guards.sql','production-payment-live-rpcs.sql','production-payment-live-upgrades.sql','production-payment-live-history-refund-review.sql','production-payment-live-upgrade-claim.sql','production-payment-trial-entitlement.sql','production-payment-live-retention.sql','production-payment-live-refund-operator.sql','production-payment-legacy-closure.sql','production-payment-live-upgrade-integrity.sql']
 def run():
  if os.environ.get('GITHUB_ACTIONS')!='true':raise RuntimeError('Only disposable CI execution is supported')
  original=[]
@@ -61,9 +61,10 @@ def run():
    print('REPLAY '+path,flush=True);psql(body)
   # Validate the actual all-or-nothing installation, not merely individual commits.
   assembly=runpy.run_path(str(ROOT/'scripts/assemble-launch-payment-candidate.py'))['assemble']
-  print('REPLAY atomic ten-module Production candidate',flush=True)
+  print('REPLAY atomic eleven-module Production candidate',flush=True)
   psql(assembly('production').encode())
   psql((ROOT/'tests/site-studio/production-trial-lifecycle.pg17.sql').read_bytes())
   psql((ROOT/'tests/site-studio/production-payment-api-roles.pg17.sql').read_bytes())
+  psql((ROOT/'tests/site-studio/production-live-upgrade-integrity.pg17.sql').read_bytes())
  finally:docker('rm','-f',name,stdout=subprocess.DEVNULL)
 if __name__=='__main__':run()

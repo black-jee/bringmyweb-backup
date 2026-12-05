@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "status": "review-only; ten Production modules, five Testing001 modules with transactional visibility guard; hosted installation not approved",
+  "status": "review-only; eleven Production modules, five Testing001 modules; hosted installation not approved",
   "source_commit": "3c51447366385b4cdb862c09d9e87a131bffd817",
   "production": [
     {
@@ -42,6 +42,10 @@
     {
       "path": "supabase/proposals/production-payment-legacy-closure.sql",
       "git_blob": "f4fa740dc7c992d5db1dea393eae0a82e77fe040"
+    },
+    {
+      "path": "supabase/proposals/production-payment-live-upgrade-integrity.sql",
+      "git_blob": "14ebe3bd9a11004aaadf79ef8218a294df879ff7"
     }
   ],
   "testing001": [
