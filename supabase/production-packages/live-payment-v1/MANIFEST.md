@@ -32,3 +32,6 @@ journey check has succeeded.
 
 This package never copies customers, orders, payments, websites, subscriptions
 or Storage objects between Testing001 and Production.
+
+Deploy the matching handlers listed in [FUNCTIONS.md](FUNCTIONS.md) only after
+the SQL package has passed its isolated PostgreSQL validation.
