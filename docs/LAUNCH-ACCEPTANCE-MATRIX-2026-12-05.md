@@ -30,6 +30,16 @@ have the Live SQL RPCs or the independently named Live functions. The Live
 functions are intentionally locked to the Production project and Razorpay Live
 Mode, so Testing001 cannot be used for a positive Live-charge test.
 
+## Read-only Testing001 boundary check
+
+On 5 December 2026, anonymous execution was denied for both Test Mode payment
+history and refund-review RPCs; authenticated execution was granted. The
+installed `private.site_publishing_orders` constraints contain the fixed plan,
+amount, currency, duration, provider-reference and status checks, but no
+`payment_mode` constraint. This confirms that the Live package is not
+installed in Testing001 and that no Test Mode payment can be mistaken for an
+installed Live entitlement lane.
+
 Before the Production Live rows may start, deploy the separately named Live
 functions and install the SHA-pinned Live payment package in the approved
 Production procedure. Keep all release flags false until the Test Mode rows
