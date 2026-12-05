@@ -64,5 +64,6 @@ def run():
   print('REPLAY atomic ten-module Production candidate',flush=True)
   psql(assembly('production').encode())
   psql((ROOT/'tests/site-studio/production-trial-lifecycle.pg17.sql').read_bytes())
+  psql((ROOT/'tests/site-studio/production-payment-api-roles.pg17.sql').read_bytes())
  finally:docker('rm','-f',name,stdout=subprocess.DEVNULL)
 if __name__=='__main__':run()

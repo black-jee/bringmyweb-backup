@@ -1,0 +1,161 @@
+{
+  "status": "review only: no hosted grants approved",
+  "baseline_commit": "57a943478f42aaf59c2295d12952e4f463558347",
+  "release_blockers": [
+    "Base Live handler still calls fail_site_live_publishing_order after generic 4xx; harden before release.",
+    "Hosted PostgREST effective exposed schemas and HTTP boundaries unverified.",
+    "Operator endpoint requires an approved owner with AAL2 and separate release flag; no operator UI yet."
+  ],
+  "entries": [
+    {
+      "sig": "create_site_live_publishing_order(uuid,text,uuid)",
+      "role": "authenticated",
+      "scope": "customer"
+    },
+    {
+      "sig": "get_my_site_live_publishing_order_reconciliation_context(uuid,uuid,uuid)",
+      "role": "authenticated",
+      "scope": "customer"
+    },
+    {
+      "sig": "get_site_live_publishing_order_checkout_context(uuid)",
+      "role": "authenticated",
+      "scope": "customer"
+    },
+    {
+      "sig": "get_site_live_payment_upgrade_quote(uuid,text)",
+      "role": "authenticated",
+      "scope": "customer"
+    },
+    {
+      "sig": "reserve_site_live_payment_upgrade_order(uuid,text,uuid)",
+      "role": "authenticated",
+      "scope": "customer"
+    },
+    {
+      "sig": "get_site_live_payment_upgrade_reconciliation_context(uuid)",
+      "role": "authenticated",
+      "scope": "customer"
+    },
+    {
+      "sig": "get_site_live_payment_upgrade_checkout_context(uuid)",
+      "role": "authenticated",
+      "scope": "customer"
+    },
+    {
+      "sig": "get_my_site_live_payment_history(uuid,integer)",
+      "role": "authenticated",
+      "scope": "customer"
+    },
+    {
+      "sig": "request_my_site_live_refund_review(uuid,text,text)",
+      "role": "authenticated",
+      "scope": "customer"
+    },
+    {
+      "sig": "get_my_site_live_refund_reviews(uuid[])",
+      "role": "authenticated",
+      "scope": "customer"
+    },
+    {
+      "sig": "start_site_free_trial(uuid,bigint)",
+      "role": "authenticated",
+      "scope": "customer"
+    },
+    {
+      "sig": "get_my_site_publishing_entitlement(uuid)",
+      "role": "authenticated",
+      "scope": "customer"
+    },
+    {
+      "sig": "list_site_live_refund_reviews(text,integer,timestamptz,uuid)",
+      "role": "authenticated",
+      "scope": "operator_aal2"
+    },
+    {
+      "sig": "transition_site_live_refund_review(uuid,text,text)",
+      "role": "authenticated",
+      "scope": "operator_aal2"
+    },
+    {
+      "sig": "attach_site_live_publishing_provider_order(uuid,text)",
+      "role": "service_role",
+      "scope": "edge_only"
+    },
+    {
+      "sig": "claim_site_live_publishing_provider_request(uuid)",
+      "role": "service_role",
+      "scope": "edge_only"
+    },
+    {
+      "sig": "fulfill_site_live_publishing_payment_evidence(text)",
+      "role": "service_role",
+      "scope": "edge_only"
+    },
+    {
+      "sig": "get_site_live_publishing_order_reconciliation_context(uuid)",
+      "role": "service_role",
+      "scope": "edge_only"
+    },
+    {
+      "sig": "mark_site_live_publishing_order_provider_unknown(uuid)",
+      "role": "service_role",
+      "scope": "edge_only"
+    },
+    {
+      "sig": "record_site_live_publishing_payment_evidence(text,text,text,integer,text,timestamptz,text,text)",
+      "role": "service_role",
+      "scope": "edge_only"
+    },
+    {
+      "sig": "record_site_live_payment_upgrade_provider_order(uuid,text,bigint,text)",
+      "role": "service_role",
+      "scope": "edge_only"
+    },
+    {
+      "sig": "reconcile_site_live_payment_upgrade_provider_order(uuid,text,text,bigint,text)",
+      "role": "service_role",
+      "scope": "edge_only"
+    },
+    {
+      "sig": "get_site_live_payment_upgrade_webhook_context(text)",
+      "role": "service_role",
+      "scope": "edge_only"
+    },
+    {
+      "sig": "record_site_live_payment_upgrade_evidence(uuid,text,text,text,bigint,text,timestamptz,text,text)",
+      "role": "service_role",
+      "scope": "edge_only"
+    },
+    {
+      "sig": "fulfill_site_live_payment_upgrade_evidence(text)",
+      "role": "service_role",
+      "scope": "edge_only"
+    },
+    {
+      "sig": "claim_site_live_payment_upgrade_provider_request(uuid)",
+      "role": "service_role",
+      "scope": "edge_only"
+    },
+    {
+      "sig": "complete_site_live_publishing_order(text,text,integer,text)",
+      "role": null,
+      "scope": "internal_or_retired"
+    },
+    {
+      "sig": "fail_site_live_payment_upgrade_provider_rejected(uuid)",
+      "role": null,
+      "scope": "internal_or_retired"
+    },
+    {
+      "sig": "mark_site_live_payment_upgrade_provider_unknown(uuid)",
+      "role": null,
+      "scope": "internal_or_retired"
+    },
+    {
+      "sig": "fail_site_live_publishing_order(uuid)",
+      "role": null,
+      "scope": "blocked_until_base_handler_hardened"
+    }
+  ]
+}

@@ -39,6 +39,8 @@ on:
       - 'tests/site-studio/testing001-deletion-barrier.pg17.sql'
       - 'tests/site-studio/production-trial-lifecycle.pg17.sql'
       - 'scripts/test-production-trial-lifecycle-pg17.py'
+      - 'tests/site-studio/production-payment-api-roles.pg17.sql'
+      - 'supabase/production-packages/live-payment-v1/API-ROLE-REVIEW.json'
       - 'scripts/assemble-launch-payment-candidate.py'
       - 'tests/site-studio/refund-review-ui.test.js'
       - 'scripts/check-supabase-edge-contract.mjs'
