@@ -75,14 +75,18 @@ export async function completeAccountDeletion(admin: any, userId: string): Promi
   let siteAssetPaths: string[];
 
   if (prepared.error) {
-    // This deliberate business gate is not evidence that Auth was already
-    // removed. Do not route it through post-Auth recovery.
-    if (String(prepared.error.message ?? "").includes("site_publishing_payment_pending")) {
+    // Only an exact, known payment barrier may become a conflict response.
+    // Recovery is allowed only when SQL reports a missing target account;
+    // resumeAccountDeletion independently proves Auth absence and a durable job.
+    const message = String(prepared.error.message ?? "");
+    if (["site_publishing_payment_pending", "site_upgrade_payment_pending", "site_payment_resolution_required_before_deletion"].includes(message)) {
       throw new Error("site_publishing_payment_pending");
     }
-    // If a previous attempt already removed Auth, continue from durable manifests.
-    await resumeAccountDeletion(admin, userId);
-    return;
+    if (prepared.error.code === "P0002" && message === "target account does not exist") {
+      await resumeAccountDeletion(admin, userId);
+      return;
+    }
+    throw new Error("Account deletion preparation could not be confirmed; no cleanup was started.");
   }
 
   const preparedPaymentPaths: unknown = prepared.data;

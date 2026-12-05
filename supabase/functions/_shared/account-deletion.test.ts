@@ -1,4 +1,5 @@
 import { completeAccountDeletion, resumeAccountDeletion } from "./account-deletion.ts";
+import { hasRecentInteractiveSignIn } from "./recent-sign-in.ts";
 
 function assertEquals(actual: unknown, expected: unknown, message = "Values differ") {
   if (JSON.stringify(actual) !== JSON.stringify(expected)) {
@@ -40,7 +41,7 @@ function makeAdmin(options: {
       if (name === "prepare_account_deletion") {
         return {
           data: options.paths ?? ["organizer-a/proof.png"],
-          error: options.preparedError ? { message: options.preparedErrorMessage ?? "target account does not exist" } : null,
+          error: options.preparedError ? { code: options.preparedErrorMessage ? "55000" : "P0002", message: options.preparedErrorMessage ?? "target account does not exist" } : null,
         };
       }
       if (name === "resume_account_deletion_storage") {
@@ -301,4 +302,25 @@ Deno.test("open Site Studio provider payment blocks deletion without entering Au
   });
   await assertRejects(() => completeAccountDeletion(admin, "user-a"), "site_publishing_payment_pending");
   assertEquals(calls, ["rpc:prepare_account_deletion:user-a"]);
+});
+
+Deno.test("new payment-resolution barriers never enter deletion recovery", async () => {
+  for (const message of ["site_upgrade_payment_pending", "site_payment_resolution_required_before_deletion"]) {
+    const {admin,calls} = makeAdmin({preparedError:true,preparedErrorMessage:message});
+    await assertRejects(() => completeAccountDeletion(admin,"user-a"),"site_publishing_payment_pending");
+    assertEquals(calls,["rpc:prepare_account_deletion:user-a"]);
+  }
+});
+Deno.test("unrelated preparation failure does not enter deletion recovery", async () => {
+  const {admin,calls} = makeAdmin({preparedError:true,preparedErrorMessage:"platform owner accounts are protected"});
+  await assertRejects(() => completeAccountDeletion(admin,"user-a"),"preparation could not be confirmed");
+  assertEquals(calls,["rpc:prepare_account_deletion:user-a"]);
+});
+Deno.test("fresh interactive sign-in is required; token refresh cannot replace it", () => {
+  const now = 1800000000;
+  const base = {sub:"qa-user",role:"authenticated",is_anonymous:false,session_id:"00000000-0000-4000-8000-000000000001",iat:now};
+  const token = (amr: unknown) => "header."+btoa(JSON.stringify({...base,amr})).replace(/=+$/,"")+".signature";
+  assertEquals(hasRecentInteractiveSignIn(token([{method:"oauth",timestamp:now-30}]),"qa-user",now),true);
+  assertEquals(hasRecentInteractiveSignIn(token([{method:"oauth",timestamp:now-601},{method:"token_refresh",timestamp:now}]),"qa-user",now),false);
+  assertEquals(hasRecentInteractiveSignIn(token([{method:"totp",timestamp:now}]),"qa-user",now),false);
 });

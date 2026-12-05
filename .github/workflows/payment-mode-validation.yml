@@ -14,6 +14,10 @@ on:
       - 'supabase/functions/reconcile-my-site-live-*/**'
       - 'supabase/functions/razorpay-live-*/**'
       - 'supabase/functions/_shared/razorpay-provider-core.js'
+      - 'supabase/functions/_shared/account-deletion*'
+      - 'supabase/functions/_shared/recent-sign-in.ts'
+      - 'supabase/functions/delete-account/**'
+      - 'supabase/functions/manage-user-accounts/**'
       - 'supabase/config.toml'
       - 'src/site-studio/SiteStudioWorkspace.jsx'
       - 'tests/site-studio/razorpay-provider-core.test.js'
@@ -28,7 +32,7 @@ concurrency:
 jobs:
   payment-mode:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     services:
       postgres:
         image: postgres:17
@@ -49,6 +53,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Account deletion regression tests (isolated local mocks)
+        run: npx --yes deno@2.9.6 test supabase/functions/_shared/account-deletion.test.ts
       - name: Mocked Razorpay transport tests
         run: node --test tests/site-studio/razorpay-provider-core.test.js
       - name: Live payment package contracts

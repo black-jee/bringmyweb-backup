@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { readBodyLimited } from "../_shared/request-body.ts";
 import { completeAccountDeletion } from "../_shared/account-deletion.ts";
+import { hasRecentInteractiveSignIn } from "../_shared/recent-sign-in.ts";
 import {
   getSitePublishingCorsHeaders,
   isAllowedSitePublishingOrigin,
@@ -50,22 +51,9 @@ Deno.serve(async (req: Request) => {
     const { data: userResult, error: userError } = await admin.auth.getUser(token);
     if (userError || !userResult.user) return response(origin, 401, { error: "Your session is invalid or expired. Please sign in again." });
     const user = userResult.user;
-    // getUser() verifies the JWT signature; auth_time then enforces a fresh
-    // interactive sign-in before this destructive operation is allowed.
-    let authTime: number | null = null;
-    try {
-      const payloadPart = token.split(".")[1];
-      if (payloadPart) {
-        const normalized = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
-        const decoded = JSON.parse(atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=")));
-        if (Number.isFinite(decoded.auth_time)) authTime = decoded.auth_time;
-      }
-    } catch {
-      authTime = null;
-    }
-    const now = Math.floor(Date.now() / 1000);
-    if (authTime === null || authTime > now + 60 || now - authTime > 10 * 60) {
-      return response(origin, 401, { error: "For security, sign in again before deleting your account." });
+    // The exact token has already been authenticated by Auth getUser(token).
+    if (!hasRecentInteractiveSignIn(token, user.id)) {
+      return response(origin, 401, { error: "For security, sign in again before deleting your account.", code: "fresh_sign_in_required" });
     }
 
     const bodyBytes = await readBodyLimited(req, 4_096);
@@ -78,7 +66,7 @@ Deno.serve(async (req: Request) => {
     } catch {
       return response(origin, 400, { error: "Invalid request." });
     }
-    if (body.confirmation !== "DELETE" || typeof body.email !== "string" ||
+    if (body.confirmation !== "DELETE" || !user.email || typeof body.email !== "string" ||
       body.email.trim().toLowerCase() !== (user.email ?? "").trim().toLowerCase()) {
       return response(origin, 400, { error: "Confirm the deletion and enter the email address for this account." });
     }
@@ -93,7 +81,8 @@ Deno.serve(async (req: Request) => {
   } catch (error) {
     if (error instanceof Error && error.message === "site_publishing_payment_pending") {
       return response(origin, 409, {
-        error: "A Site Studio payment is still awaiting confirmation. Reconcile or finish that payment before deleting this account. If you cannot access the payment, contact support.",
+        error: "A Site Studio payment needs resolution before account deletion. Open Billing to check the existing payment or contact support. No account cleanup was started. Do not make another payment just to delete your account.",
+        code: "site_publishing_payment_pending",
       });
     }
     console.error("delete-account failed", error);

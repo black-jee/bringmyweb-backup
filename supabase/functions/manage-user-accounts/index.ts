@@ -208,6 +208,9 @@ Deno.serve(async (req: Request) => {
     await completeAccountDeletion(admin, targetId);
     return response(origin, 200, { ok: true, deleted: true, message: "Account and linked organiser data permanently deleted." });
   } catch (error) {
+    if (error instanceof Error && error.message === "site_publishing_payment_pending") {
+      return response(origin, 409, { error: "This account has an unresolved Site Studio payment. Reconcile the existing payment before attempting deletion. No account cleanup was started.", code: "site_publishing_payment_pending" });
+    }
     console.error("manage-user-accounts failed", error);
     return response(origin, 500, { error: "Account management failed. Refresh the account list and check the result before retrying." });
   }
