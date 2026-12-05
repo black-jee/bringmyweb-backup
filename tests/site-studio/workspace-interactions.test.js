@@ -193,7 +193,7 @@ test("My Sites follows the original Familiar Flow visual system", () => {
   assert.match(overview, /Your ideas deserve/);
   assert.match(overview, /Your ideas deserve/);
   assert.doesNotMatch(overview, /All in one place/);
-  assert.match(overview, /COMPANY—001 \/ YOUR WORKSPACE/);
+  assert.match(overview, /BRINGMYWEB \/ YOUR WORKSPACE/);
   assert.match(siteCard, /studio-reference-browser-bar/);
   assert.match(siteCard, /studio-site-card-everyday-flow/);
   assert.ok(refreshShell.includes("studio-reference-shell studio-refresh-shell"));

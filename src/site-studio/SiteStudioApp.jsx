@@ -23,7 +23,7 @@ function SiteStudioAccessBlocked({ message, onSignOut }) {
     <h1>Site Studio access is restricted</h1>
     <p>{message}</p>
     <button className="studio-primary" type="button" onClick={onSignOut}>Sign out</button>
-    <a href="/">Back to Company-001</a>
+    <a href="/">Back to BringMyWeb</a>
   </section></main>;
 }
 

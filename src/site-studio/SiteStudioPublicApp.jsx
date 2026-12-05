@@ -144,7 +144,7 @@ export default function SiteStudioPublicApp() {
       <h1>Website unavailable</h1>
       <p>{error}</p>
       <button type="button" onClick={() => setAttempt((value) => value + 1)}>Try again</button>
-      <a href="/">Company-001</a>
+      <a href="/">BringMyWeb</a>
     </main>
   );
   if (!record || !Renderer) return <StudioLoadingState title="Loading your website" description="Preparing the published website and its content…" variant="public"/>;

@@ -225,7 +225,7 @@
 .studio-my-sites-shell.studio-everyday-flow-shell .studio-site-card-everyday-flow__more>summary:hover{
   border-color:#AEBDF2!important;background:#EDF1FF!important;transform:translateY(-1px)
 }
-.studio-my-sites-shell.studio-everyday-flow-shell .studio-site-card-everyday-flow__actions>button:disabled{opacity:.55;cursor:wait}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-site-card-everyday-flow__actions>button:disabled{opacity:.55;cursor:not-allowed}
 .studio-my-sites-shell.studio-everyday-flow-shell .studio-site-card-everyday-flow__menu{
   position:absolute!important;z-index:50!important;right:0!important;bottom:calc(100% + 9px)!important;
   display:grid!important;gap:4px!important;width:min(232px,78vw)!important;min-width:190px!important;padding:8px!important;
@@ -356,6 +356,48 @@
  .studio-my-sites-shell.studio-everyday-flow-shell .studio-sites-overview__stage-orbit{animation:none!important}
  .studio-my-sites-shell.studio-everyday-flow-shell *,.studio-my-sites-shell.studio-everyday-flow-shell *:before,.studio-my-sites-shell.studio-everyday-flow-shell *:after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation:none!important}
 }
+
+/* BringMyWeb workspace alignment: My Sites shares the lavender system used by
+   Templates, Billing and the editing surfaces. */
+.studio-my-sites-shell.studio-everyday-flow-shell{
+  --flow-ink:#211936;--flow-muted:#6F6682;--flow-paper:#FAF8FF;--flow-line:#E5D9F8;
+  --flow-blue:#6D28D9;--flow-blue-deep:#4C1D95;--flow-blue-soft:#F2EBFF;
+}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-brand,
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-sites-overview__create,
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-site-card-everyday-flow__actions>.studio-site-card-polished__edit{
+  border-color:#5B21B6!important;background:linear-gradient(135deg,#8B5CF6,#6D28D9)!important;box-shadow:0 7px 18px rgba(109,40,217,.22)!important;
+}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main{
+  background:radial-gradient(ellipse at 90% 0%,rgba(196,165,255,.25),transparent 32%),#FAF8FF!important;
+}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-sites-overview__hero{
+  border-color:#DED0FA!important;background:radial-gradient(ellipse at 92% 8%,#E9DEFF 0%,transparent 38%),linear-gradient(118deg,#fff 0%,#FAF8FF 62%,#F2EBFF 100%)!important;
+}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-sites-overview__hero:before{border-color:rgba(167,139,250,.45)!important;box-shadow:0 0 0 24px rgba(167,139,250,.08),0 0 0 48px rgba(167,139,250,.04)!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-sites-overview__hero:after{background:linear-gradient(90deg,transparent,#C4A5FF,#6D28D9)!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-sites-overview__hero h1 span{background:linear-gradient(95deg,#6D28D9 0%,#8B5CF6 62%,#B99AEF 100%)!important;-webkit-background-clip:text!important;background-clip:text!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-sites-overview__eyebrow,
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-reference-list-heading .studio-reference-eyebrow,
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-kicker{color:#6D28D9!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-sites-overview__hero-stage{border-color:#DED0FA!important;background:radial-gradient(circle at 50% 45%,#fff 0%,#F2EBFF 54%,#E9DEFF 100%)!important;box-shadow:inset 0 1px 0 #fff,0 12px 28px rgba(109,40,217,.08)!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-sites-overview__featured-template-label,
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-sites-overview__hero-stage>.studio-template-gallery-live-preview{border-color:#DED0FA!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-sites-overview__browse{border-color:#DED0FA!important;color:#5B21B6!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-sites-overview__metric.is-selected{border-color:#C4A5FF!important;background:#F7F2FF!important;box-shadow:inset 0 0 0 1px #E7DAFF!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-sites-overview__metric-icon{background:#F2EBFF!important;color:#6D28D9!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-reference-site-card:hover{border-color:#C4A5FF!important;box-shadow:0 16px 32px rgba(76,29,149,.11)!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-reference-site-art{border-bottom-color:#DED0FA!important;background:linear-gradient(145deg,#F2EBFF,#E7DAFF)!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-site-card-polished__meta span:first-child,
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-site-card-polished__details svg,
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-site-card-everyday-flow__actions>.studio-site-card-polished__inbox{color:#6D28D9!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-site-card-everyday-flow__actions>button:hover:not(:disabled),
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-site-card-everyday-flow__more>summary:hover{border-color:#C4A5FF!important;background:#F5F0FF!important;color:#5B21B6!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-reference-refresh:hover,
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-reference-template-strip .studio-template-chip:hover{border-color:#C4A5FF!important;background:#F5F0FF!important;color:#5B21B6!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-nav button.is-active{background:#F2EBFF!important;color:#5B21B6!important;box-shadow:inset 3px 0 0 #6D28D9!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-reference-template-strip{border-color:#E5D9F8!important;background:linear-gradient(105deg,#fff 0%,#F7F2FF 72%,#F2EBFF 100%)!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-reference-template-strip .studio-template-chip{border-color:#DED0FA!important;color:#5B21B6!important}
 
 
 /* Familiar Flow refinement pass — hierarchy, touch comfort and responsive polish. */

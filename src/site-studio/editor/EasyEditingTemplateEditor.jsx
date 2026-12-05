@@ -298,7 +298,7 @@ export default function EasyEditingTemplateEditor({
   return <main className="easy-editing" data-easy-editing-root data-theme="light">
     <header className="easy-editing__bar">
       <button type="button" className="easy-editing__back" onClick={onExit} disabled={saving || Boolean(uploading)}>← Back</button>
-      <div className="easy-editing__identity"><span>COMPANY—001</span><strong>Easy Editing</strong><small>{templateName}</small></div>
+      <div className="easy-editing__identity"><span>BringMyWeb</span><strong>Easy Editing</strong><small>{templateName}</small></div>
       <div className="easy-editing__status" role="status" aria-live="polite">{saving ? "Saving…" : isDirty ? "Unsaved changes" : notice || "All changes saved"}</div>
       <div className="easy-editing__actions">
         <button type="button" onClick={undo} disabled={!canUndo || saving}>Undo</button>

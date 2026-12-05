@@ -281,7 +281,7 @@ export const SOLSTICE_ROASTERY_DEFAULT_DOCUMENT = Object.freeze({
       "props": {
         "brandName": "Solstice Roastery & Bakehouse",
         "tagline": "© 2026 Solstice Craft Hospitality.",
-        "copyrightText": "Built on Company-001 Declarative Template Engine.",
+        "copyrightText": "Built with BringMyWeb.",
         "socialLinks": [
           {
             "id": "social_1",

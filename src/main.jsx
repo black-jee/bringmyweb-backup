@@ -19,10 +19,9 @@ class AppErrorBoundary extends Component {
     if (!this.state.error) return this.props.children;
     return (
       <main className="public-entry-error" role="alert">
-        <h1>Bring My Web could not open</h1>
-        <p>The page encountered an unexpected error while opening.</p>
-        <p><strong>Details:</strong> {this.state.error?.message || "Unknown rendering error"}</p>
-        <button type="button" onClick={() => window.location.reload()}>Reload website</button>
+        <h1>BringMyWeb could not open</h1>
+        <p>Please refresh the page. If this keeps happening, return to the homepage and try again.</p>
+        <button type="button" onClick={() => window.location.reload()}>Refresh page</button>
       </main>
     );
   }
@@ -95,10 +94,9 @@ appLoad
     console.error("Application module failed to load:", error);
     root.render(
       <main className="public-entry-error" role="alert">
-        <h1>Bring My Web could not load</h1>
+        <h1>BringMyWeb could not load</h1>
         <p>Please check your connection and refresh the page.</p>
-        <p><strong>Details:</strong> {error?.message || "The application module could not be loaded."}</p>
-        <button type="button" onClick={() => window.location.reload()}>Try again</button>
+        <button type="button" onClick={() => window.location.reload()}>Refresh page</button>
       </main>
     );
   })

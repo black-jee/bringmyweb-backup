@@ -128,7 +128,7 @@ export default function VibeCardRenderer({ document, preview = false, assetUrls 
         if (section.type === "inquiry") return <Inquiry key={section.id} section={section}/>;
         return null;
       })}
-      <footer className="vc-footer">Made with <strong>Site Studio</strong></footer>
+      <footer className="vc-footer">Made with <strong>BringMyWeb</strong></footer>
     </div>
   </main>;
 }

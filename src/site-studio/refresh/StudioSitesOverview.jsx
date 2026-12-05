@@ -13,7 +13,7 @@ export function StudioSitesOverview({ totalSites, publishedSites, draftSites, to
     <section className="studio-sites-overview" aria-label="My Sites dashboard overview">
       <div className="studio-sites-overview__hero">
         <div className="studio-sites-overview__hero-copy">
-          <span className="studio-sites-overview__eyebrow"><Sparkles size={15}/> COMPANY—001 / YOUR WORKSPACE</span>
+          <span className="studio-sites-overview__eyebrow"><Sparkles size={15}/> BRINGMYWEB / YOUR WORKSPACE</span>
           <h1>Your ideas deserve<br/><span>a website.</span></h1>
           <p>Start with a template, make it yours, and publish when it feels right.</p>
           <div className="studio-sites-overview__hero-actions">

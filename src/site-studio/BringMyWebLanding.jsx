@@ -24,14 +24,15 @@ const features = [
 ];
 
 const steps = [
-  ["Choose", "Find a starting design that fits your business."],
-  ["Create", "Personalise the pages and details that matter."],
-  ["Share", "Review your website and get it ready to publish."]
+  ["Choose a template", "Sign in and pick a design that fits your business."],
+  ["Make it yours", "Add your content and preview your website on different screens."],
+  ["Publish", "Choose an available publishing option, then share your website."]
 ];
 
 export default function BringMyWebLanding() {
   return (
     <main className="bmw-landing">
+      <a className="bmw-skip-link" href="#main-content">Skip to main content</a>
       <header className="bmw-header">
         <a className="bmw-brand" href="/" aria-label="Bring My Web home">
           <span className="bmw-brand-mark"><span /></span>
@@ -47,16 +48,16 @@ export default function BringMyWebLanding() {
         </div>
       </header>
 
-      <section className="bmw-hero">
+      <section className="bmw-hero" id="main-content">
         <div className="bmw-hero-copy">
           <div className="bmw-eyebrow"><span className="bmw-eyebrow-dot"/> A clearer way to build your website</div>
           <h1>Your next website<br/>starts <em>right here.</em></h1>
-          <p className="bmw-hero-description">Bring your ideas online with beautiful starting designs and a workspace that helps you make every detail your own.</p>
+          <p className="bmw-hero-description">Choose a template, add your content, preview your website and publish when you're ready.</p>
           <div className="bmw-hero-actions">
             <a className="bmw-primary-cta" href="/signup">Create your workspace <ArrowRight size={17}/></a>
             <a className="bmw-secondary-cta" href="#how-it-works">See how it works</a>
           </div>
-          <div className="bmw-hero-note"><ShieldCheck size={16}/> Your workspace. Your creative direction.</div>
+          <div className="bmw-hero-note"><ShieldCheck size={16}/> Sign in to create and manage your website.</div>
         </div>
 
         <div className="bmw-hero-art" aria-label="Illustration of a website being created">
@@ -122,7 +123,7 @@ export default function BringMyWebLanding() {
 
       <section className="bmw-final-cta">
         <div><span className="bmw-section-kicker">Your idea deserves a home</span><h2>Ready when<br/><em>you are.</em></h2></div>
-        <div className="bmw-final-cta-side"><p>Start with a workspace and take your next step at your own pace.</p><a className="bmw-primary-cta" href="/signup">Get started <ArrowRight size={17}/></a></div>
+        <div className="bmw-final-cta-side"><p>Create an account, choose a template and build before you decide when to publish.</p><a className="bmw-primary-cta" href="/signup">Get started <ArrowRight size={17}/></a></div>
         <div className="bmw-cta-decoration" aria-hidden="true">b.</div>
       </section>
 

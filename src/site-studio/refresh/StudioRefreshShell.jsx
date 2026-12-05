@@ -14,7 +14,7 @@ const NAV_ITEMS = [
 export function StudioRefreshShell({ activeScreen="sites", breadcrumb, onNavigate, onSignOut, search, actions, error, className="", children }) {
   return <main className={`studio-app studio-reference-shell studio-refresh-shell ${className}`}>
     <aside className="studio-refresh-sidebar" aria-label="Site Studio navigation">
-      <a className="studio-refresh-brand" href="/" aria-label="Company-001 home" title="Company-001"><Sparkles size={19}/></a>
+      <a className="studio-refresh-brand" href="/" aria-label="BringMyWeb home" title="BringMyWeb"><Sparkles size={19}/></a>
       <nav className="studio-refresh-nav" aria-label="Workspace navigation">
         {NAV_ITEMS.filter(({id}) => id !== "help" || CUSTOMER_SUPPORT_ENABLED).map(({id,label,Icon})=><button key={id} type="button" className={activeScreen===id?"is-active":""} aria-current={activeScreen===id?"page":undefined} aria-label={label} title={label} onClick={()=>onNavigate?.(id)}><Icon size={19}/><span>{label}</span></button>)}
       </nav>
