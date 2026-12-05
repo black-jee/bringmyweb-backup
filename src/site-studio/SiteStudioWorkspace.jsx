@@ -1450,11 +1450,13 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           return;
         }
         if (productionCheckout && code === "payment_order_not_retryable") {
-          // The server only returns this for a definite terminal order (for example, a provider 4xx rejection).
-          // Retire this idempotency key so the next explicit customer attempt gets a fresh intent;
-          // ambiguous provider outcomes use the reconciliation-pending code and keep their key.
+          // A closed order cannot reopen checkout. It may already have been paid;
+          // do not describe a terminal state as proof that no payment was taken.
+          // Uncertain provider responses keep their original intent and recovery marker.
           try { window.localStorage.removeItem(requestStorageKey); } catch { /* a fresh key is generated if storage is unavailable */ }
-          throw new Error("The previous Production order was definitively rejected and cannot be reused. You can safely try checkout again; no second payment was taken.");
+          setEntitlementRefresh(value => value + 1);
+          await loadBillingStatuses();
+          throw new Error("The previous Production order cannot reopen checkout. Review its payment status in Billing before attempting another payment.");
         }
         if (testCheckout && code === "test_payment_order_not_retryable") {
           try { window.localStorage.removeItem(requestStorageKey); } catch { /* Storage is optional. */ }
@@ -1466,7 +1468,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         if (code === "site_not_available") throw new Error("This website is not eligible for Test Mode checkout. It must be your own website and use a registered template.");
         if (code === "razorpay_test_mode_required" || code === "razorpay_test_credentials_required") throw new Error("Razorpay Test Mode is not configured in Testing001. No payment was attempted.");
         if (code === "test_payment_checkout_not_configured" || code === "test_payment_verification_not_configured") throw new Error("Razorpay Test Mode credentials or the Testing001 server configuration are missing. Ask the authorized adult account holder to configure them privately.");
-        if (code === "test_payment_order_reconciliation_pending") throw new Error("The previous Test Mode order has an uncertain provider result. It must be reconciled before another checkout can be created.");
+        if (code === "test_payment_order_reconciliation_pending") {
+          await loadTestPaymentTransactions();
+          throw new Error("The previous Test Mode order has an uncertain provider result. It must be reconciled before another checkout can be created.");
+        }
         if (code === "test_payment_paid_order_reconciliation_required") throw new Error("This website already has a paid Test Mode order awaiting provider reconciliation and publication repair. Do not make another payment; the existing order must be safely reconciled first.");
         if (code === "test_payment_order_plan_change_blocked") {
           let existingOrder = null;

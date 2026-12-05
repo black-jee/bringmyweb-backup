@@ -22,6 +22,8 @@ const functions = [
 test("Live payment functions are deployable, separately named, and fail closed", async () => {
   const config = await read("supabase/config.toml");
   const manifest = await read("supabase/production-packages/live-payment-v1/FUNCTIONS.md");
+  const sharedBaseClaim = await read("supabase/functions/_shared/claimed-base-order.ts");
+  assert.ok(manifest.includes(createHash("sha256").update(sharedBaseClaim).digest("hex")), "shared base provider claim must be source-pinned");
   for (const [name, verifyJwt] of functions) {
     const source = await read(`supabase/functions/${name}/index.ts`);
     assert.match(config, new RegExp(`\\[functions\\.${name}\\]\\s*\\nverify_jwt = ${verifyJwt}`));

@@ -136,10 +136,20 @@ test("The one-time-order PGlite test executes the canonical migration, not a div
   assert.match(staleValidation, /deprecated_one_time_orders_validation_copy_use_canonical_migration/);
 });
 
-test("Definite provider rejection retires the client intent only after the DB marks the order failed", () => {
-  assert.match(createOrderFunction, /const failDefiniteOrder = async \(\) => \{[\s\S]*return !error && data === true/);
-  assert.match(createOrderFunction, /const markedFailed = await failDefiniteOrder\(\)/);
-  assert.match(createOrderFunction, /if \(!markedFailed\)[\s\S]*payment_order_reconciliation_pending/);
+test("Uncertain provider results preserve the original client intent until reconciliation", () => {
+  const shared = readFileSync(new URL("../../supabase/functions/_shared/claimed-base-order.ts", import.meta.url), "utf8");
+  assert.match(createOrderFunction, /createClaimedBaseOrder\("live", admin, order/);
+  assert.doesNotMatch(createOrderFunction, /\.rpc\("fail_site_live_publishing_order"/);
+  assert.match(shared, /if \(claim\.error \|\| claim\.data !== true\) return/);
+  assert.ok(shared.indexOf("await admin.rpc(claimName, args)") < shared.indexOf("await post()"));
+  assert.match(shared, /if \(!result\.ok\) return await uncertain\(\)/);
+  assert.match(shared, /orderRecordId: order\.order_id, reconciliationRequired: true/);
+  assert.match(shared, /await admin\.rpc\(unknownName,args\)/);
+  assert.doesNotMatch(shared, /fail_site_(?:live_publishing|test_payment)_order/);
+  const pendingBranch = workspace.slice(workspace.indexOf('if (productionCheckout && ["payment_order_reconciliation_pending"'), workspace.indexOf('if (productionCheckout && code === "payment_order_not_retryable")'));
+  assert.match(pendingBranch, /setProductionPublicationPending/);
+  assert.match(pendingBranch, /clientRequestId/);
+  assert.doesNotMatch(pendingBranch, /removeItem/);
   assert.match(createOrderFunction, /return reply\(origin, 409, \{ error: "payment_order_not_retryable" \}\)/);
 });
 

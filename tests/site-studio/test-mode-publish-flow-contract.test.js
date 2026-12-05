@@ -343,8 +343,12 @@ test("late webhook processing cannot revive a definitively failed Test Mode orde
   // Finalization is limited to a still-created order (or an already-paid,
   // same-payment idempotent replay); failed rows cannot be promoted.
   assert.match(migration, /if\s+v_order\.status\s*=\s*'paid'\s+then[\s\S]*?if\s+v_order\.status\s*<>\s*'created'\s+then/i);
-  assert.match(testOrderFunction, /providerResponse\.status >= 400 && providerResponse\.status < 500[\s\S]*?failDefiniteOrder\(\)/);
-  assert.match(testOrderFunction, /if \(providerResponse\.status >= 400 && providerResponse\.status < 500\)[\s\S]*?await failDefiniteOrder\(\)[\s\S]*?await markAmbiguousOrder\(\)/);
+  const shared = readFileSync(new URL("../../supabase/functions/_shared/claimed-base-order.ts", import.meta.url), "utf8");
+  assert.match(testOrderFunction, /createClaimedBaseOrder\("test", admin, order/);
+  assert.doesNotMatch(testOrderFunction, /\.rpc\("fail_site_test_payment_order"/);
+  assert.match(shared, /if \(!result\.ok\) return await uncertain\(\)/);
+  assert.match(shared, /mark_site_test_payment_order_provider_unknown/);
+  assert.match(shared, /orderRecordId: order\.order_id, reconciliationRequired: true/);
   assert.match(testOrderFunction, /order\.order_status === "provider_unknown" \|\| order\.order_status === "requesting"/);
   assert.ok(webhook.indexOf("record_site_test_payment_webhook_evidence") < webhook.indexOf("fulfill_site_test_payment_webhook_evidence"));
 });
