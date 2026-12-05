@@ -2,9 +2,13 @@
 -- Run in a fresh database with psql -X -v ON_ERROR_STOP=1 -f this_file.
 create schema auth;
 create schema private;
-create role anon;
-create role authenticated;
-create role service_role;
+do $roles$
+begin
+ if not exists(select 1 from pg_roles where rolname='anon') then create role anon; end if;
+ if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated; end if;
+ if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role; end if;
+end;
+$roles$;
 create table auth.users(id uuid primary key,banned_until timestamptz,raw_app_meta_data jsonb default '{}');
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create table private.account_deletion_jobs(user_id uuid primary key);
