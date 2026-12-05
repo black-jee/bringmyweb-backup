@@ -253,26 +253,26 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
       <div className="studio-auth-layout">
         <aside className="studio-auth-story">
           <a className="studio-auth-brand" href="/" aria-label="BringMyWeb home">
-            <span className="studio-auth-brand-mark">BW</span>
-            <span><strong>BringMyWeb</strong><small>WEBSITE BUILDER</small></span>
+            <span className="studio-auth-brand-mark"><Sparkles size={22} aria-hidden="true"/></span>
+            <span><strong>Bring My Web</strong><small>Studio Builder</small></span>
           </a>
           <div className="studio-auth-story-copy">
             <span className="studio-auth-eyebrow"><i /> YOUR SPACE TO CREATE</span>
-            <h2>Good ideas deserve <em>a beautiful place.</em></h2>
-            <p>Bring your website, content and next big idea together in one calm, considered workspace.</p>
+            <h2>Build something <em>beautiful.</em></h2>
+            <p>Create, customize and publish your website in one simple workspace.</p>
             <div className="studio-auth-trust">
               <span><ShieldCheck size={16} /> Private by design</span>
               <span><Sparkles size={16} /> Made to feel simple</span>
             </div>
           </div>
           <div className="studio-auth-story-foot"><span>DESIGN WITH INTENTION</span><span>BUILT FOR WHAT'S NEXT ↗</span></div>
-          <div className="studio-auth-orb studio-auth-orb-one" aria-hidden="true" />
-          <div className="studio-auth-orb studio-auth-orb-two" aria-hidden="true" />
+          
+          
         </aside>
 
         <section className="studio-auth-panel" aria-labelledby="studio-auth-title">
           <div className="studio-auth-mobile-brand">
-            <span className="studio-auth-brand-mark">BW</span><strong>BringMyWeb</strong>
+            <span className="studio-auth-brand-mark"><Sparkles size={22} aria-hidden="true"/></span><strong>Bring My Web</strong>
           </div>
           <div className="studio-auth-panel-top">
             <span className="studio-auth-kicker">SITE STUDIO <span>·</span> SECURE ACCESS</span>
