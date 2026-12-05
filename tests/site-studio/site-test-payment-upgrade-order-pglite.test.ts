@@ -82,6 +82,31 @@ Deno.test("upgrade reservation, provider reconciliation, capture evidence and fi
         status text not null, created_at timestamptz not null default now(),
         provider_order_created_at timestamptz, paid_at timestamptz
       );
+      create table private.site_test_payment_orders(
+        id uuid primary key,
+        project_id uuid not null references public.site_projects(id),
+        owner_user_id uuid not null references auth.users(id),
+        plan_id text not null,
+        amount_minor integer not null,
+        currency text not null,
+        duration_days integer not null,
+        provider_order_id text not null,
+        provider_payment_id text not null,
+        status text not null,
+        verification_status text not null,
+        paid_at timestamptz,
+        checkout_verified_at timestamptz
+      );
+      create table private.site_test_payment_webhook_events(
+        provider_event_id text primary key,
+        order_id uuid not null references private.site_test_payment_orders(id),
+        provider_payment_id text not null,
+        processing_status text not null,
+        processed_at timestamptz,
+        verification_source text not null
+      );
+      
+      
       insert into auth.users(id) values ('11111111-1111-4111-8111-111111111111');
       insert into private.site_test_payment_lane_settings(singleton,enabled) values (true,true);
       insert into public.site_projects(id,owner_user_id,status) values ('22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111','published');
