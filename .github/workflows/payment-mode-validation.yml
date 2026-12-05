@@ -16,6 +16,10 @@ on:
       - 'supabase/functions/_shared/razorpay-provider-core.js'
       - 'supabase/functions/_shared/account-deletion*'
       - 'supabase/functions/_shared/recent-sign-in.ts'
+      - 'supabase/functions/create-site-test-payment-upgrade-order/**'
+      - 'supabase/validation/site_test_payment_upgrade_provider_claim.sql'
+      - 'scripts/test-test-upgrade-provider-claim-concurrency.sh'
+      - 'tests/site-studio/test-upgrade-provider-claim.test.mjs'
       - 'supabase/functions/delete-account/**'
       - 'supabase/functions/manage-user-accounts/**'
       - 'supabase/config.toml'
@@ -55,6 +59,8 @@ jobs:
           node-version: '22'
       - name: Account deletion regression tests (isolated local mocks)
         run: npx --yes deno@2.9.6 test supabase/functions/_shared/account-deletion.test.ts
+      - name: Test upgrade mocked provider claim
+        run: node --experimental-strip-types --test tests/site-studio/test-upgrade-provider-claim.test.mjs
       - name: Mocked Razorpay transport tests
         run: node --test tests/site-studio/razorpay-provider-core.test.js
       - name: Live payment package contracts
@@ -70,3 +76,5 @@ jobs:
         run: |
           createdb -h 127.0.0.1 -U postgres payment_rpc_fixture
           psql -X -h 127.0.0.1 -U postgres -d payment_rpc_fixture -v ON_ERROR_STOP=1 -f supabase/proposals/production-payment-rpc-isolation.test.sql
+      - name: Test upgrade claim PostgreSQL 17 multi-session race
+        run: bash scripts/test-test-upgrade-provider-claim-concurrency.sh

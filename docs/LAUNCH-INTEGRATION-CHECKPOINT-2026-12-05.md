@@ -11,3 +11,7 @@ Original exact-source local handler and helper validation was recorded in checkp
 ## Second tranche
 
 Live upgrade request now uses the source-pinned, locally tested claim-before-POST handler. Added a sixth review SQL module (SHA-256 a0e30e606d8e9c1aa31f232561ddb532f6d9a9e53155ef8d7317571374f4c58c), with closed API grants, disabled checkout gate, exact captured-payment evidence and template/source revalidation. The disposable fixture tests closed gates, deletion barrier, unclaimed attachment denial and duplicate claim denial. This increment must be consolidated with the remaining entitlement, trial, retention and release modules before deployment. No Production activation.
+
+## Third tranche
+
+Test upgrade handler and service-only atomic claim proposal, with locally mocked transport tests and a real eight-session PostgreSQL 17 concurrency fixture. The handler now reconciles the exact receipt instead of reopening an uncertain order. This is a staged increment: full source-proof revalidation, reciprocal base/upgrade exclusion, retention and renewed entitlement modules must be consolidated before Testing001 deployment. No automatic migration or deployment.

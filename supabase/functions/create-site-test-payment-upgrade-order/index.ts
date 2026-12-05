@@ -2,6 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { readBodyLimited } from "../_shared/request-body.ts";
 import { requestRazorpayApi } from "../_shared/razorpay-provider-core.js";
+import { createClaimedTestUpgrade } from "./upgrade-provider-step.ts";
 import { getSitePublishingCorsHeaders, isAllowedSitePublishingOrigin } from "../_shared/site-publishing-cors.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -63,7 +64,7 @@ Deno.serve(async (req: Request) => {
   const projectId = typeof body.projectId === "string" ? body.projectId.trim() : "";
   const targetPlanId = typeof body.planId === "string" ? body.planId.trim() : "";
   const clientRequestId = typeof body.clientRequestId === "string" ? body.clientRequestId.trim() : "";
-  if (!UUID.test(projectId) || !UUID.test(clientRequestId) || !PLAN_DAYS[targetPlanId]) {
+  if (!UUID.test(projectId) || !UUID.test(clientRequestId) || !Object.hasOwn(PLAN_DAYS, targetPlanId)) {
     return reply(origin, 400, { error: "valid_upgrade_request_required" });
   }
 
@@ -82,7 +83,7 @@ Deno.serve(async (req: Request) => {
     p_client_request_id: clientRequestId,
   });
   const order = Array.isArray(rows) ? rows[0] : rows;
-  if (reserveError || !order?.upgrade_order_id || !order?.receipt) {
+  if (reserveError || !order?.upgrade_order_id || !UUID.test(order.upgrade_order_id) || typeof order.receipt !== "string" || !/^upg_[0-9a-f]{32}$/.test(order.receipt)) {
     const message = typeof reserveError?.message === "string" ? reserveError.message : "";
     const safe = new Set([
       "test_payment_upgrade_reconciliation_required",
@@ -120,7 +121,9 @@ Deno.serve(async (req: Request) => {
     });
   }
 
-  if (order.order_status === "created" && typeof order.provider_order_id === "string") {
+  const validQuote = Number.isSafeInteger(Number(order.amount_minor)) && Number(order.amount_minor) > 0 &&
+    order.currency === "INR" && order.target_plan_id === targetPlanId && order.duration_days === PLAN_DAYS[targetPlanId];
+  if (order.order_status === "created" && validQuote && typeof order.provider_order_id === "string" && /^order_[A-Za-z0-9_-]{1,120}$/.test(order.provider_order_id)) {
     return reply(origin, 200, {
       orderRecordId: order.upgrade_order_id,
       orderId: order.provider_order_id,
@@ -133,10 +136,10 @@ Deno.serve(async (req: Request) => {
       upgrade: true,
     });
   }
-  if (order.order_status !== "reserved" || Number(order.amount_minor) <= 0 ||
-      !Number.isSafeInteger(Number(order.amount_minor)) ||
-      order.currency !== "INR" || order.target_plan_id !== targetPlanId ||
-      order.duration_days !== PLAN_DAYS[targetPlanId]) {
+  if (order.order_status === "created") {
+    return reply(origin, 503, { error: "test_payment_upgrade_reconciliation_pending", orderRecordId: order.upgrade_order_id, reconciliationRequired: true });
+  }
+  if (order.order_status !== "reserved" || !validQuote) {
     return reply(origin, 409, { error: "test_payment_upgrade_order_not_retryable" });
   }
 
@@ -156,80 +159,14 @@ Deno.serve(async (req: Request) => {
     },
   };
 
-  let providerResponse;
-  try {
-    providerResponse = await requestRazorpayApi({
-      path: "orders",
-      method: "POST",
-      body: payload,
-      keyId,
-      keySecret,
-    });
-  } catch {
-    await admin.rpc("mark_site_test_payment_upgrade_provider_unknown", {
-      p_upgrade_order_id: order.upgrade_order_id,
-    });
-    return reply(origin, 503, { error: "test_payment_upgrade_reconciliation_pending", orderRecordId: order.upgrade_order_id, reconciliationRequired: true });
-  }
-
-  if (!providerResponse.ok) {
-    const definitiveRejection = providerResponse.status >= 400 &&
-      providerResponse.status < 500 &&
-      ![408, 409, 425, 429].includes(providerResponse.status);
-    if (definitiveRejection) {
-      const { data: failed, error: failError } = await admin.rpc(
-        "fail_site_test_payment_upgrade_provider_rejected",
-        { p_upgrade_order_id: order.upgrade_order_id },
-      );
-      if (!failError && failed === true) {
-        return reply(origin, 409, { error: "test_payment_upgrade_order_not_retryable", terminal: true });
-      }
-    }
-    // Ambiguous or unconfirmed provider outcomes must keep the reservation
-    // locked. Never retire an order based only on a timeout or generic 4xx.
-    await admin.rpc("mark_site_test_payment_upgrade_provider_unknown", {
-      p_upgrade_order_id: order.upgrade_order_id,
-    });
-    return reply(origin, 503, {
-      error: "test_payment_upgrade_reconciliation_pending",
-      orderRecordId: order.upgrade_order_id,
-      reconciliationRequired: true,
-    });
-  }
-
-  const provider = providerResponse.body && typeof providerResponse.body === "object" &&
-    !Array.isArray(providerResponse.body) ? providerResponse.body as Record<string, unknown> : null;
-  if (!provider || typeof provider.id !== "string" ||
-      !/^order_[A-Za-z0-9_-]{1,120}$/.test(provider.id) ||
-      provider.status !== "created" ||
-      provider.amount !== Number(order.amount_minor) ||
-      provider.currency !== "INR" ||
-      provider.receipt !== order.receipt) {
-    await admin.rpc("mark_site_test_payment_upgrade_provider_unknown", {
-      p_upgrade_order_id: order.upgrade_order_id,
-    });
-    return reply(origin, 503, { error: "test_payment_upgrade_reconciliation_pending", orderRecordId: order.upgrade_order_id, reconciliationRequired: true });
-  }
-
-  const { data: recorded, error: recordError } = await admin.rpc(
-    "record_site_test_payment_upgrade_provider_order",
-    {
-      p_upgrade_order_id: order.upgrade_order_id,
-      p_provider_order_id: provider.id,
-      p_amount_minor: Number(order.amount_minor),
-      p_currency: "INR",
-    },
-  );
-  if (recordError || recorded !== true) {
-    await admin.rpc("mark_site_test_payment_upgrade_provider_unknown", {
-      p_upgrade_order_id: order.upgrade_order_id,
-    });
-    return reply(origin, 503, { error: "test_payment_upgrade_reconciliation_pending", orderRecordId: order.upgrade_order_id, reconciliationRequired: true });
-  }
+  const outcome = await createClaimedTestUpgrade(admin, order, payload, (body) => requestRazorpayApi({
+    mode: "test", path: "orders", method: "POST", body, keyId, keySecret,
+  }));
+  if (outcome.status !== 200) return reply(origin, outcome.status, outcome.body);
 
   return reply(origin, 200, {
     orderRecordId: order.upgrade_order_id,
-    orderId: provider.id,
+    orderId: outcome.providerId,
     amount: Number(order.amount_minor),
     currency: "INR",
     planId: targetPlanId,
