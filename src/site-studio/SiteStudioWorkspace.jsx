@@ -723,16 +723,17 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     setPaymentHistoryLoading(true);
     setPaymentHistoryError("");
     try {
-      const { data, error: requestError } = await supabase.rpc("get_my_site_publishing_payment_history", {
+      const liveHistory = IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED;
+      const { data, error: requestError } = await supabase.rpc(liveHistory ? "get_my_site_live_payment_history" : "get_my_site_publishing_payment_history", {
         p_project_id: null,
         p_limit: 50,
       });
       if (requestError) throw requestError;
       const orders = Array.isArray(data) ? data : [];
-      const failedOrderIds = orders.filter((item) => item.order_status === "failed").map((item) => item.order_id);
-      if (SITE_TEST_PAYMENT_REPLACEMENT_ENABLED && failedOrderIds.length) {
-        const { data: reviews, error: reviewError } = await supabase.rpc("get_my_test_refund_reviews", {
-          p_order_ids: failedOrderIds,
+      const reviewOrderIds = orders.filter((item) => item.customer_payment_status === "paid" || item.order_status === "failed").map((item) => item.order_id);
+      if ((liveHistory || SITE_TEST_PAYMENT_REPLACEMENT_ENABLED) && reviewOrderIds.length) {
+        const { data: reviews, error: reviewError } = await supabase.rpc(liveHistory ? "get_my_site_live_refund_reviews" : "get_my_test_refund_reviews", {
+          p_order_ids: reviewOrderIds,
         });
         if (reviewError) throw reviewError;
         const reviewsByOrder = new Map((reviews || []).map((review) => [review.order_id, review]));
@@ -746,6 +747,32 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       setPaymentHistoryLoading(false);
     }
   }, []);
+
+  const requestLiveRefundReview = async (item) => {
+    if (!IS_PRODUCTION_DEPLOYMENT || !SITE_PRODUCTION_PAYMENT_LANE_ENABLED || !item?.order_id) return;
+    const reason = window.prompt("Tell us why you need a refund review (10–1000 characters). This requests a manual review and does not issue an automatic refund.");
+    if (reason === null) return;
+    if (reason.trim().length < 10 || reason.trim().length > 1000) {
+      setPaymentHistoryError("Describe the issue in 10 to 1000 characters so support can review it.");
+      return;
+    }
+    setPaymentHistoryLoading(true);
+    setPaymentHistoryError("");
+    try {
+      const { error: requestError } = await supabase.rpc("request_my_site_live_refund_review", {
+        p_order_id: item.order_id,
+        p_order_kind: item.order_kind,
+        p_reason: reason.trim(),
+      });
+      if (requestError) throw requestError;
+      setNotice("Your refund review request was recorded. We will update its status in Billing.");
+      await loadPaymentHistory();
+    } catch (reasonError) {
+      setPaymentHistoryError(reasonError?.message || "The refund review request could not be recorded. Do not submit the same request repeatedly.");
+    } finally {
+      setPaymentHistoryLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (screen === "billing" && SITE_BILLING_HISTORY_ENABLED) void loadPaymentHistory();
@@ -2259,14 +2286,15 @@ function SiteStudioWorkspace({ user, onSignOut }) {
                 <strong>{item.order_kind === "upgrade" ? "Upgrade to " : ""}{plan?.label || item.plan_id || "Publishing plan"} · ₹{(Number(item.amount_minor || 0) / 100).toLocaleString("en-IN")}</strong>
                 <p>{statusLabel} · Ordered {formatBillingDate(item.order_created_at)}</p>
                 {refundReview && <>
-                  <p>Payment captured {formatBillingDate(refundReview.captured_at)} · {refundReview.payment_reference}</p>
-                  <p>Support reference {refundReview.ticket_id} · {refundReview.ticket_status.replaceAll("_", " ")}</p>
+                  <p>Refund review: {(refundReview.review_status || refundReview.ticket_status || "requested").replaceAll("_", " ")} · requested {formatBillingDate(refundReview.requested_at || refundReview.captured_at)}</p>
+                  {refundReview.ticket_id ? <p>Support reference {refundReview.ticket_id}</p> : null}
                   {CUSTOMER_SUPPORT_ENABLED && <button className="studio-secondary" type="button" onClick={() => setScreen("help")}>Open support history</button>}
                 </>}
                 {item.paid_at ? <p>Payment recorded: {formatBillingDate(item.paid_at)}</p> : null}
                 <p>Receipt reference: {item.receipt_reference || "Not available"}</p>
                 {item.provider_order_reference_masked ? <p>Order: {item.provider_order_reference_masked}</p> : null}
                 {item.provider_payment_reference_masked ? <p>Payment: {item.provider_payment_reference_masked}</p> : null}
+                {IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED && item.customer_payment_status === "paid" && !refundReview ? <button className="studio-secondary" type="button" onClick={() => void requestLiveRefundReview(item)} disabled={paymentHistoryLoading}>Request refund review</button> : null}
               </div>
               <span className={"studio-billing-status is-" + (item.customer_payment_status || "processing")}>{statusLabel}</span>
             </article>;

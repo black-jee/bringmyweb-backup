@@ -39,4 +39,8 @@ test("the Production client calls only the independently named Live functions", 
     "verify-site-live-payment-upgrade",
     "reconcile-site-live-payment-upgrade-order",
   ]) assert.match(workspace, new RegExp(name));
+  assert.match(workspace, /get_my_site_live_payment_history/);
+  assert.match(workspace, /get_my_site_live_refund_reviews/);
+  assert.match(workspace, /request_my_site_live_refund_review/);
+  assert.match(workspace, /Request refund review/);
 });
