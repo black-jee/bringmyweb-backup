@@ -1,11 +1,20 @@
 const RAZORPAY_API = "https://api.razorpay.com/v1";
 const TEST_KEY_ID = /^rzp_test_[A-Za-z0-9]+$/;
+const LIVE_KEY_ID = /^rzp_live_[A-Za-z0-9]+$/;
 const PAYMENT_ID = /^pay_[A-Za-z0-9_-]{1,120}$/;
+
+/** Explicit mode matching; never infer the mode from a supplied key. */
+export function razorpayKeyMatchesMode(mode, keyId) {
+  return typeof keyId === "string" && (
+    (mode === "test" && TEST_KEY_ID.test(keyId)) ||
+    (mode === "live" && LIVE_KEY_ID.test(keyId))
+  );
+}
 
 /**
  * Small injectable Razorpay API transport. Production uses global fetch;
  * automated tests inject a fake fetch and never contact Razorpay.
- * @param {{ path: string; method?: string; body?: unknown; keyId: string; keySecret: string; fetchImpl?: typeof fetch; timeoutMs?: number }} options
+ * @param {{ path: string; method?: string; body?: unknown; keyId: string; keySecret: string; mode?: "test" | "live"; fetchImpl?: typeof fetch; timeoutMs?: number }} options
  */
 export async function requestRazorpayApi({
   path,
@@ -13,11 +22,13 @@ export async function requestRazorpayApi({
   body = undefined,
   keyId,
   keySecret,
+  mode = "test",
   fetchImpl = fetch,
   timeoutMs = 12_000,
 }) {
-  if (typeof keyId !== "string" || !TEST_KEY_ID.test(keyId) || typeof keySecret !== "string" || !keySecret) {
-    throw new Error("razorpay_test_credentials_required");
+  if (mode !== "test" && mode !== "live") throw new Error("razorpay_invalid_mode");
+  if (!razorpayKeyMatchesMode(mode, keyId) || typeof keySecret !== "string" || !keySecret) {
+    throw new Error(mode === "test" ? "razorpay_test_credentials_required" : "razorpay_live_credentials_required");
   }
 
   const validOrdersRequest = path === "orders" && method === "POST" && body && typeof body === "object";
