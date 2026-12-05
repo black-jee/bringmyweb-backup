@@ -1809,6 +1809,19 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         const { data: recovery, error: recoveryError } = await supabase.functions.invoke("reconcile-my-site-publishing-order", {
           body: recoveryBody,
         });
+        if (recoveryError?.context?.status === 409) {
+          let result;
+          try { result = await recoveryError.context.json(); } catch { /* Keep uncertain orders recoverable. */ }
+          if (result?.error === "publishing_order_failed" && result.payment === "not_paid") {
+            setProductionPublicationPending(null);
+            try {
+              window.localStorage.removeItem("bringmyweb:production-payment-pending:" + pending.projectId);
+              if (pending.planId) window.localStorage.removeItem("bringmyweb:publishing-order:" + pending.projectId + ":" + pending.planId);
+            } catch { /* Recovery can be repeated if storage is unavailable. */ }
+            setNotice("The previous order failed before checkout completed. Choose a plan to try again.");
+            return;
+          }
+        }
         if (!recoveryError && recovery?.payment === "order_creation_pending" && recovery?.resumable === true) {
           // The local order is still pending and no Razorpay request was claimed.
           // Keep the original clientRequestId in localStorage so the next plan
