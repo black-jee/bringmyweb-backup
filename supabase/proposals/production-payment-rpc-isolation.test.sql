@@ -42,6 +42,7 @@ create table public.site_billing_accounts(
 \ir production-payment-legacy-mode-guards.sql
 \ir production-payment-live-rpcs.sql
 \ir production-payment-live-upgrades.sql
+\ir production-payment-live-history-refund-review.sql
 begin;
 do $fixture$
 declare
@@ -169,8 +170,60 @@ begin
  or result.billing_period_end is distinct from replay.billing_period_end then raise exception 'upgrade replay incorrect'; end if;
  if (select billing_plan_id from public.site_billing_accounts where project_id=live_project) is distinct from 'publish_6_months'
  or (select version_id from public.site_publications where project_id=live_project) is distinct from fixture_version_id then raise exception 'upgrade changed wrong entitlement or publication'; end if;
+ -- Both ledgers must show the exact actual charge, not the full upgrade list price.
+ if (select count(*) from public.get_my_site_live_payment_history(live_project,50))<>2
+ or not exists(select 1 from public.get_my_site_live_payment_history(live_project,50) h where h.order_kind='upgrade' and h.amount_minor=reservation.amount_minor and h.customer_payment_status='paid') then
+   raise exception 'combined live billing history is incorrect';
+ end if;
 end;
 $upgrade$;
+do $refund$
+declare
+ owner_id constant uuid:='11111111-1111-4111-8111-111111111111';
+ stranger_id constant uuid:='88888888-8888-4888-8888-888888888888';
+ live_project constant uuid:='33333333-3333-4333-8333-333333333333';
+ live_order uuid;
+ test_order uuid;
+ upgrade_order uuid;
+ review_id uuid;
+ repeated_id uuid;
+begin
+ perform set_config('request.jwt.claim.sub',owner_id::text,true);
+ select id into strict live_order from private.site_publishing_orders where payment_mode='live';
+ select id into strict test_order from private.site_publishing_orders where payment_mode='test';
+ select id into strict upgrade_order from private.site_live_payment_upgrade_orders;
+ if exists(select 1 from public.get_my_site_live_payment_history(null,100) h where h.order_id=test_order) then
+   raise exception 'test order leaked to live history';
+ end if;
+ select public.request_my_site_live_refund_review(live_order,'publishing','Fixture: investigate this charge') into review_id;
+ select public.request_my_site_live_refund_review(live_order,'publishing','Fixture: duplicate request') into repeated_id;
+ if review_id is null or review_id is distinct from repeated_id then raise exception 'refund review is not idempotent'; end if;
+ perform public.request_my_site_live_refund_review(upgrade_order,'upgrade','Fixture: review upgrade charge');
+ if (select count(*) from public.get_my_site_live_refund_reviews(array[live_order,upgrade_order]))<>2 then
+   raise exception 'refund review history incorrect';
+ end if;
+ begin
+   perform public.request_my_site_live_refund_review(test_order,'publishing','Fixture: reject test charge');
+   raise exception 'test order accepted by live review';
+ exception when insufficient_privilege then null;
+ end;
+ perform set_config('request.jwt.claim.sub',stranger_id::text,true);
+ if exists(select 1 from public.get_my_site_live_payment_history(null,100))
+ or exists(select 1 from public.get_my_site_live_refund_reviews(array[live_order,upgrade_order])) then
+   raise exception 'cross-owner data exposed';
+ end if;
+ begin
+   perform public.request_my_site_live_refund_review(live_order,'publishing','Fixture: unauthorized request');
+   raise exception 'cross-owner refund review accepted';
+ exception when insufficient_privilege then null;
+ end;
+ if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+ where n.nspname='public' and p.proname in ('get_my_site_live_payment_history','request_my_site_live_refund_review','get_my_site_live_refund_reviews')
+ and (has_function_privilege('anon',p.oid,'execute') or has_function_privilege('authenticated',p.oid,'execute') or has_function_privilege('service_role',p.oid,'execute'))) then
+   raise exception 'live billing API unexpectedly open';
+ end if;
+end;
+$refund$;
 rollback;
 -- A test purchase with genuine processed test evidence is not live credit.
 select * from public.fulfill_site_publishing_payment_evidence('evt_test_fixture');
