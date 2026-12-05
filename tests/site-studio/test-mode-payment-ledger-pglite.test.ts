@@ -318,6 +318,9 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
         throw new Error("TEST_CANONICAL_FINALIZER_SQL_STAGE[" + index + "]: " + statement.slice(0, 240) + " :: " + message, { cause: error });
       }
     }
+    await db.exec(await Deno.readTextFile(new URL(
+      "../../supabase/migrations/20261205020000_cancel_unclaimed_test_order.sql", import.meta.url,
+    )));
     const publicationPrivileges = await db.query(
       `select
         has_table_privilege('service_role','public.site_publications','SELECT') as can_select,
@@ -448,6 +451,19 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     );
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [ownerId]);
 
+    const unclaimed = (await db.query(
+      "select * from public.create_site_test_payment_order($1::uuid,'publish_1_month',$2::uuid)",
+      [projectId, "e4af9398-f992-49f6-96d6-f5e4bf251fde"],
+    )).rows[0];
+    const cancel = async (order: string) => (await db.query(
+      "select public.cancel_my_unclaimed_test_order($1::uuid,$2::uuid) as closed",
+      [order, projectId],
+    )).rows[0].closed;
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [otherOwnerId]);
+    assert.equal(await cancel(unclaimed.order_id), false);
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [ownerId]);
+    assert.equal(await cancel(unclaimed.order_id), true);
+    assert.equal((await db.query("select public.claim_site_test_payment_provider_request($1::uuid) as ok", [unclaimed.order_id])).rows[0].ok, false);
     const created = (await db.query(
       "select * from public.create_site_test_payment_order($1::uuid,'publish_3_months',$2::uuid)",
       [projectId, requestId],
@@ -475,6 +491,7 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
       "select public.claim_site_test_payment_provider_request($1::uuid) as ok",
       [created.order_id],
     )).rows[0].ok, true);
+    assert.equal(await cancel(created.order_id), false, "a provider claim wins over later cancellation");
     assert.equal((await db.query(
       "select public.claim_site_test_payment_provider_request($1::uuid) as ok",
       [created.order_id],

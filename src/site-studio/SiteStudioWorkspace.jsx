@@ -1283,6 +1283,30 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     }
   };
 
+  const cancelUnclaimedTestOrder = async () => {
+    if (!SITE_TEST_PAYMENT_LANE_ENABLED || checkoutBusy || blockedPlanOrder?.order_status !== "pending") return;
+    setCheckoutBusy(true);
+    setError("");
+    try {
+      const { data, error } = await supabase.rpc("cancel_my_unclaimed_test_order", {
+        p_order_id: blockedPlanOrder.transaction_id,
+        p_project_id: activeDraft.projectId,
+      });
+      if (error) throw error;
+      if (data === true) {
+        try { window.localStorage.removeItem("bringmyweb:publishing-order:" + activeDraft.projectId + ":" + blockedPlanOrder.plan_id); } catch { /* Storage is optional. */ }
+        setNotice("The old order was closed before reaching Razorpay. Choose your publishing plan.");
+      } else {
+        setNotice("The order status changed. Check its current status before choosing a plan.");
+      }
+    } catch {
+      setError("Order cancellation could not be confirmed. Check its status before trying again.");
+    } finally {
+      await loadTestPaymentTransactions();
+      setCheckoutBusy(false);
+    }
+  };
+
   const startPaidCheckout = async (plan) => {
     const productionCheckout = IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED;
     const testCheckout = !IS_PRODUCTION_DEPLOYMENT && SITE_TEST_PAYMENT_LANE_ENABLED;
@@ -1333,6 +1357,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           // ambiguous provider outcomes use the reconciliation-pending code and keep their key.
           try { window.localStorage.removeItem(requestStorageKey); } catch { /* a fresh key is generated if storage is unavailable */ }
           throw new Error("The previous Production order was definitively rejected and cannot be reused. You can safely try checkout again; no second payment was taken.");
+        }
+        if (testCheckout && code === "test_payment_order_not_retryable") {
+          try { window.localStorage.removeItem(requestStorageKey); } catch { /* Storage is optional. */ }
+          await loadTestPaymentTransactions();
+          throw new Error("This order can no longer open checkout. Review your current payment status before choosing a plan.");
         }
         if (code === "test_payment_lane_not_enabled") throw new Error("Test Mode checkout is not enabled in this Preview. No order or payment was created.");
         if (code === "account_unavailable") throw new Error("This account is temporarily unavailable for new checkout. Resolve the account restriction before trying again.");
@@ -2037,6 +2066,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           const existingPlan = PUBLISHING_PLANS.find((entry) => entry.id === blockedPlanOrder.plan_id);
           if (existingPlan) void startPaidCheckout(existingPlan);
         }} disabled={checkoutBusy}>{checkoutBusy ? "Preparing existing order…" : "Continue existing ₹" + (Number(blockedPlanOrder.amount_minor || 0) / 100).toLocaleString("en-IN") + " order"}</button>}
+        {blockedPlanOrder.order_status === "pending" && <button className="studio-secondary" type="button" onClick={cancelUnclaimedTestOrder} disabled={checkoutBusy || testPaymentLoading}>Cancel unstarted order and choose a plan</button>}
         {blockedPlanOrder.order_status === "paid" && <button className="studio-primary" type="button" onClick={() => void reconcileTestPaymentTransaction(blockedPlanOrder.transaction_id)} disabled={Boolean(reconcilingTransactionId)}>{reconcilingTransactionId === blockedPlanOrder.transaction_id ? "Verifying payment and publication…" : "Reconcile paid order"}</button>}
         {["requesting", "provider_unknown"].includes(blockedPlanOrder.order_status) && <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>Check existing order status</button>}
       </div>}
