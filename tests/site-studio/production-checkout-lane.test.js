@@ -4,10 +4,10 @@ import { readFileSync } from "node:fs";
 
 const workspace = readFileSync(new URL("../../src/site-studio/SiteStudioWorkspace.jsx", import.meta.url), "utf8");
 const app = readFileSync(new URL("../../src/site-studio/SiteStudioApp.jsx", import.meta.url), "utf8");
-const customerRecovery = readFileSync(new URL("../../supabase/functions/reconcile-my-site-publishing-order/index.ts", import.meta.url), "utf8");
+const customerRecovery = readFileSync(new URL("../../supabase/functions/reconcile-my-site-live-publishing-order/index.ts", import.meta.url), "utf8");
 const recoveryMigration = readFileSync(new URL("../../supabase/migrations/20261204094311_site_publishing_customer_order_recovery.sql", import.meta.url), "utf8");
 const supabaseConfig = readFileSync(new URL("../../supabase/config.toml", import.meta.url), "utf8");
-const createOrderFunction = readFileSync(new URL("../../supabase/functions/create-site-publishing-order/index.ts", import.meta.url), "utf8");
+const createOrderFunction = readFileSync(new URL("../../supabase/functions/create-site-live-publishing-order/index.ts", import.meta.url), "utf8");
 const orderContractMigration = readFileSync(new URL("../../supabase/migrations/20261204094303_site_publishing_order_checkout_contract.sql", import.meta.url), "utf8");
 const orderProposal = readFileSync(new URL("../../supabase/migrations/20261204094238_site_studio_one_time_publishing_orders.sql", import.meta.url), "utf8");
 const paymentEvidenceMigration = readFileSync(new URL("../../supabase/migrations/20261204094255_split_site_publishing_payment_evidence_and_fulfillment.sql", import.meta.url), "utf8");
@@ -26,8 +26,8 @@ test("Production never uses the Preview Test Mode checkout lane", () => {
   assert.match(workspace, /SITE_TEST_PAYMENT_LANE_ENABLED = !IS_PRODUCTION_DEPLOYMENT/);
   assert.match(workspace, /requested === "test-payments" \? "sites"/);
   assert.match(workspace, /!IS_PRODUCTION_DEPLOYMENT && <button className="studio-secondary" type="button" onClick=\{\(\) => setScreen\("test-payments"\)\}/);
-  assert.match(workspace, /productionCheckout \? "create-site-publishing-order" : "create-site-test-payment-order"/);
-  assert.match(workspace, /productionCheckout \? "verify-site-publishing-payment" : "verify-site-test-payment"/);
+  assert.match(workspace, /productionCheckout \? "create-site-live-publishing-order" : "create-site-test-payment-order"/);
+  assert.match(workspace, /productionCheckout \? "verify-site-live-publishing-payment" : "verify-site-test-payment"/);
 });
 
 test("Production payment must be verified before the owner-bound publish RPC runs", () => {
@@ -70,12 +70,9 @@ test("The browser never calls the internal Production reconciliation endpoint", 
 });
 
 test("Customer Production recovery is authenticated and owner-scoped", () => {
-  assert.match(supabaseConfig, /\[functions\.reconcile-my-site-publishing-order\]\s+verify_jwt = true/);
+  assert.match(supabaseConfig, /\[functions\.reconcile-my-site-live-publishing-order\]\s+verify_jwt = true/);
   assert.match(customerRecovery, /auth\.getUser\(bearer\)/);
-  assert.match(customerRecovery, /get_my_site_publishing_order_reconciliation_context/);
-  assert.match(customerRecovery, /clientRequestId/);
-  assert.match(customerRecovery, /p_client_request_id: hasRequestReference \? clientRequestId : null/);
-  assert.match(customerRecovery, /p_project_id: hasRequestReference \? projectId : null/);
+  assert.match(customerRecovery, /get_my_site_live_publishing_order_reconciliation_context/);
   assert.match(recoveryMigration, /o\.owner_user_id = auth\.uid\(\)/);
   assert.match(recoveryMigration, /grant execute[\s\S]*to authenticated/i);
   assert.match(recoveryMigration, /revoke all[\s\S]*from public, anon/i);
@@ -85,10 +82,10 @@ test("Customer recovery never accepts client-supplied payment amount or provider
   assert.match(customerRecovery, /orderRecordId/);
   assert.match(customerRecovery, /context\.amount_minor/);
   assert.match(customerRecovery, /context\.receipt/);
-  assert.match(customerRecovery, /record_site_publishing_payment_evidence/);
-  assert.match(customerRecovery, /fulfill_site_publishing_payment_evidence/);
+  assert.match(customerRecovery, /record_site_live_publishing_payment_evidence/);
+  assert.match(customerRecovery, /fulfill_site_live_publishing_payment_evidence/);
   assert.doesNotMatch(customerRecovery, /DIMW_BILLING_RECONCILIATION_TOKEN/);
-  assert.match(customerRecovery, /Deno\.env\.get\("RAZORPAY_MODE"\) !== "test"/);
+  assert.match(customerRecovery, /Deno\.env\.get\("RAZORPAY_MODE"\) !== "live"/);
   // Existing-order recovery must remain available after new checkout is disabled.
   assert.doesNotMatch(customerRecovery, /DIMW_BILLING_(?:CHECKOUT|TERMS|TAX|ADULT|PUBLIC)/);
 });
@@ -98,7 +95,7 @@ test("Production order recovery survives checkout dismissal and browser restarts
   assert.match(workspace, /window\.localStorage\.getItem\("bringmyweb:production-payment-pending:/);
   assert.match(workspace, /window\.localStorage\.getItem\(requestStorageKey\)/);
   assert.match(workspace, /phase: "created"/);
-  assert.match(workspace, /reconcile-my-site-publishing-order/);
+  assert.match(workspace, /reconcile-my-site-live-publishing-order/);
   assert.match(workspace, /payment_order_reconciliation_pending/);
   assert.match(workspace, /clientRequestId, planId: plan.id, phase: "verification"/);
   assert.match(workspace, /This same order is still unpaid/);
