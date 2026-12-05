@@ -2458,7 +2458,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         {deletionPaymentBlocked && CUSTOMER_SUPPORT_ENABLED && <button className="studio-secondary" type="button" onClick={()=>setScreen("help")}>Contact support</button>}
         <button className="studio-secondary" type="submit" disabled={deletionBusy || profileSaving || !user.email || deletionEmail.trim().toLowerCase() !== user.email.trim().toLowerCase() || deletionConfirmation !== "DELETE"}>{deletionBusy ? "Deleting…" : "Permanently delete account"}</button>
       </form>}
-      <button className="studio-back studio-profile-signout" type="button" disabled={deletionBusy} onClick={onSignOut}><LogOut size={16}/> Sign out</button>
+      <button className="studio-back studio-profile-signout" type="button" onClick={onSignOut} disabled={deletionBusy}><LogOut size={16}/> Sign out</button>
     </section>
   </StudioRefreshShell>;
 
