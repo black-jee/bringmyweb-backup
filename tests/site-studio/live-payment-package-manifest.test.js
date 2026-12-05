@@ -11,6 +11,7 @@ const modules = [
   ["supabase/proposals/production-payment-live-rpcs.sql", "fe74fdf1fef430b32e249c36f5159c19fd836f8ee1c750b08d9bcdfc265b13e9"],
   ["supabase/proposals/production-payment-live-upgrades.sql", "da1d35180b2c072a82676a188e1cf8ad7bc14b70e62b7c887612a32b3b6c062d"],
   ["supabase/proposals/production-payment-live-history-refund-review.sql", "a44956fe362d2600f0f9daa6f45e5c2595dfbe62f2befa735f16fc341ab4aad1"],
+  ["supabase/proposals/production-payment-live-upgrade-claim.sql", "a0e30e606d8e9c1aa31f232561ddb532f6d9a9e53155ef8d7317571374f4c58c"],
 ];
 
 test("Live payment installation manifest pins the reviewed module order and bytes", async () => {

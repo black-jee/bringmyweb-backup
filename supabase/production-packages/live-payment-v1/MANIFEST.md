@@ -17,13 +17,18 @@ journey check has succeeded.
 | 4 | `supabase/proposals/production-payment-live-upgrades.sql` | `da1d35180b2c072a82676a188e1cf8ad7bc14b70e62b7c887612a32b3b6c062d` | Adds the locked proration quote and Live upgrade ledger. |
 | 5 | `supabase/proposals/production-payment-live-history-refund-review.sql` | `a44956fe362d2600f0f9daa6f45e5c2595dfbe62f2befa735f16fc341ab4aad1` | Adds owner-scoped billing history and non-executing refund reviews. |
 
+| 6 | `supabase/proposals/production-payment-live-upgrade-claim.sql` | `a0e30e606d8e9c1aa31f232561ddb532f6d9a9e53155ef8d7317571374f4c58c` | Adds a closed atomic provider claim and rechecks captured Live evidence immediately before provider POST. |
+
+This is an intermediate validation package, not the complete approved launch installation. Later trial, retention, grant and frontend modules remain pending. Never activate this package in isolation.
+
 ## Required verification
 
 1. Check every source file against the SHA-256 value above before installation.
 2. Run `production-payment-mode-boundary.test.sql` and
    `production-payment-rpc-isolation.test.sql` on a fresh PostgreSQL 17 fixture.
-3. Deploy the matching ten Live functions only to Testing001, with separate
-   Live-mode test credentials and release gates still false.
+3. Validate Live-only functions in isolated runtime tests with mocked provider
+   transport. Their Production project lock deliberately denies Testing001.
+   Use the separately named Test Mode lane for Testing001 customer acceptance.
 4. Execute the customer test matrix: payment-mode isolation, cancellation and
    recovery, duplicate-payment prevention, proration, history, refund review,
    expiry and deletion.

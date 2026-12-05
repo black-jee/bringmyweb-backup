@@ -7,3 +7,7 @@ First tranche: account-deletion preparation failures, payment-resolution conflic
 The consolidated SQL packages, frontend changes and Live upgrade integration are still pending remote integration. No Production migrations, payment activation, account deletion or deployment are authorized by this commit. The validation workflow uses a disposable PostgreSQL service and mock deletion tests only. A passing workflow is not customer acceptance.
 
 Original exact-source local handler and helper validation was recorded in checkpoint 13; GitHub validation is pending for this commit.
+
+## Second tranche
+
+Live upgrade request now uses the source-pinned, locally tested claim-before-POST handler. Added a sixth review SQL module (SHA-256 a0e30e606d8e9c1aa31f232561ddb532f6d9a9e53155ef8d7317571374f4c58c), with closed API grants, disabled checkout gate, exact captured-payment evidence and template/source revalidation. The disposable fixture tests closed gates, deletion barrier, unclaimed attachment denial and duplicate claim denial. This increment must be consolidated with the remaining entitlement, trial, retention and release modules before deployment. No Production activation.

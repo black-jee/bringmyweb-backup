@@ -42,7 +42,10 @@ create table public.site_billing_accounts(
 \ir production-payment-legacy-mode-guards.sql
 \ir production-payment-live-rpcs.sql
 \ir production-payment-live-upgrades.sql
+create table private.site_asset_release_settings(singleton boolean primary key,public_enforcement_enabled boolean not null default false,private_asset_delivery_enabled boolean not null default false);
+insert into private.site_asset_release_settings(singleton) values(true);
 \ir production-payment-live-history-refund-review.sql
+\ir production-payment-live-upgrade-claim.sql
 begin;
 do $fixture$
 declare
@@ -154,6 +157,30 @@ begin
  update private.site_live_upgrade_release_settings set enabled=true;
  select * into strict reservation from public.reserve_site_live_payment_upgrade_order(live_project,'publish_6_months',request_id);
  if reservation.amount_minor is distinct from quote.amount_due_minor then raise exception 'reservation quote mismatch'; end if;
+ if public.claim_site_live_payment_upgrade_provider_request(reservation.upgrade_order_id) is distinct from false then
+   raise exception 'closed checkout gate permitted provider request';
+ end if;
+ update private.site_live_checkout_release_settings set enabled=true;
+ if public.claim_site_live_payment_upgrade_provider_request(reservation.upgrade_order_id) is distinct from false then
+   raise exception 'closed asset release gates permitted provider request';
+ end if;
+ update private.site_asset_release_settings set public_enforcement_enabled=true,private_asset_delivery_enabled=true;
+ begin
+   perform public.record_site_live_payment_upgrade_provider_order(reservation.upgrade_order_id,'order_live_upgrade_fixture',reservation.amount_minor,'INR');
+   raise exception 'unclaimed order attached';
+ exception when sqlstate '55000' then null;
+ end;
+ insert into private.account_deletion_jobs values(owner_id);
+ if public.claim_site_live_payment_upgrade_provider_request(reservation.upgrade_order_id) is distinct from false then
+   raise exception 'deletion-pending account claimed provider request';
+ end if;
+ delete from private.account_deletion_jobs where user_id=owner_id;
+ if public.claim_site_live_payment_upgrade_provider_request(reservation.upgrade_order_id) is distinct from true then
+   raise exception 'valid claim denied';
+ end if;
+ if public.claim_site_live_payment_upgrade_provider_request(reservation.upgrade_order_id) is distinct from false then
+   raise exception 'duplicate provider claim accepted';
+ end if;
  perform public.record_site_live_payment_upgrade_provider_order(reservation.upgrade_order_id,'order_live_upgrade_fixture',reservation.amount_minor,'INR');
  perform public.record_site_live_payment_upgrade_evidence(reservation.upgrade_order_id,'evt_live_upgrade_fixture','order_live_upgrade_fixture','pay_live_upgrade_fixture',reservation.amount_minor,'INR',statement_timestamp(),repeat('c',64),'webhook');
  update private.site_live_upgrade_release_settings set enabled=false;
