@@ -564,6 +564,14 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     }
     assert.equal((await db.query("select count(*)::int as n from private.site_customer_support_tickets")).rows[0].n,1);
     assert.equal((await db.query("select billing_plan_id from public.site_billing_accounts where project_id=$1",[projectId])).rows[0].billing_plan_id,"publish_1_month");
+    const refundReviews = () => db.query("select * from public.get_my_test_refund_reviews(array[$1]::uuid[])", [created.order_id]);
+    const reviewRows = (await refundReviews()).rows;
+    assert.equal(reviewRows.length, 1);
+    assert.equal(reviewRows[0].ticket_id, firstTicket);
+    assert.equal(reviewRows[0].ticket_status, "new");
+    assert.equal(reviewRows[0].payment_reference, "pay_la…late");
+    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [otherOwnerId]);
+    assert.equal((await refundReviews()).rows.length, 0);
     await db.exec("rollback");
 
     const verified = (await db.query(

@@ -69,4 +69,21 @@ end;
 $$;
 revoke all on function public.review_replaced_test_capture(text) from public,anon,authenticated;
 grant execute on function public.review_replaced_test_capture(text) to service_role;
+create function public.get_my_test_refund_reviews(p_order_ids uuid[])
+returns table(order_id uuid, ticket_id uuid, ticket_status text, captured_at timestamptz, payment_reference text)
+language sql stable security definer set search_path = '' as $$
+  select distinct on (o.id)
+    o.id, t.id, t.status, e.event_created_at,
+    left(e.provider_payment_id, 6) || '…' || right(e.provider_payment_id, 4)
+  from private.site_test_payment_orders o
+  join private.site_test_payment_webhook_events e on e.order_id = o.id
+  join private.site_customer_support_tickets t
+    on t.test_refund_payment_id = e.provider_payment_id
+   and t.owner_user_id = o.owner_user_id
+  where o.owner_user_id = auth.uid() and o.replaced_by is not null
+    and o.id = any(p_order_ids) and cardinality(p_order_ids) <= 50
+  order by o.id, e.event_created_at, e.provider_event_id
+$$;
+revoke all on function public.get_my_test_refund_reviews(uuid[]) from public, anon;
+grant execute on function public.get_my_test_refund_reviews(uuid[]) to authenticated;
 commit;

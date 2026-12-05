@@ -70,6 +70,7 @@ const formatTestPaymentDate = (value) => { if (!value) return "Not recorded"; co
 const SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED = import.meta.env.VITE_SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED === "true";
 // Test Mode is a separately gated sandbox lane. It must not depend on the live publishing entitlement rollout.
 const SITE_TEST_PAYMENT_LANE_ENABLED = !IS_PRODUCTION_DEPLOYMENT && import.meta.env.VITE_SITE_TEST_PAYMENT_LANE_ENABLED === "true";
+const SITE_TEST_PAYMENT_REPLACEMENT_ENABLED = SITE_TEST_PAYMENT_LANE_ENABLED && import.meta.env.VITE_SITE_TEST_PAYMENT_REPLACEMENT_ENABLED === "true";
 const SITE_TEST_PAYMENT_UPGRADES_ENABLED = SITE_TEST_PAYMENT_LANE_ENABLED && import.meta.env.VITE_SITE_TEST_PAYMENT_UPGRADES_ENABLED === "true";
 // Production checkout stays hidden unless deployment, private assets, public
 // entitlement enforcement and the explicit client release flag all agree.
@@ -727,7 +728,18 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         p_limit: 50,
       });
       if (requestError) throw requestError;
-      setPaymentHistory(Array.isArray(data) ? data : []);
+      const orders = Array.isArray(data) ? data : [];
+      const failedOrderIds = orders.filter((item) => item.order_status === "failed").map((item) => item.order_id);
+      if (SITE_TEST_PAYMENT_REPLACEMENT_ENABLED && failedOrderIds.length) {
+        const { data: reviews, error: reviewError } = await supabase.rpc("get_my_test_refund_reviews", {
+          p_order_ids: failedOrderIds,
+        });
+        if (reviewError) throw reviewError;
+        const reviewsByOrder = new Map((reviews || []).map((review) => [review.order_id, review]));
+        setPaymentHistory(orders.map((order) => ({ ...order, refundReview: reviewsByOrder.get(order.order_id) })));
+      } else {
+        setPaymentHistory(orders);
+      }
     } catch (reason) {
       setPaymentHistoryError(reason?.message || "Payment history is temporarily unavailable. Do not repeat a payment while its status is uncertain.");
     } finally {
@@ -1308,7 +1320,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   };
 
   const switchCreatedTestOrder = async (plan) => {
-    if (!SITE_TEST_PAYMENT_LANE_ENABLED || checkoutBusy || testPaymentLoading ||
+    if (!SITE_TEST_PAYMENT_REPLACEMENT_ENABLED || checkoutBusy || testPaymentLoading ||
         blockedPlanOrder?.order_status !== "created" || plan.id === blockedPlanOrder.plan_id) return;
     if (!window.confirm("Switch to " + plan.label + " for ₹" + plan.amountRupees +
       "? If the earlier payment arrives later, support will review it for a manual refund.")) return;
@@ -2091,7 +2103,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           const existingPlan = PUBLISHING_PLANS.find((entry) => entry.id === blockedPlanOrder.plan_id);
           if (existingPlan) void startPaidCheckout(existingPlan);
         }} disabled={checkoutBusy}>{checkoutBusy ? "Preparing existing order…" : "Continue existing ₹" + (Number(blockedPlanOrder.amount_minor || 0) / 100).toLocaleString("en-IN") + " order"}</button>}
-        {blockedPlanOrder.order_status === "created" && PUBLISHING_PLANS.filter((plan) => plan.id !== blockedPlanOrder.plan_id).map((plan) =>
+        {SITE_TEST_PAYMENT_REPLACEMENT_ENABLED && blockedPlanOrder.order_status === "created" && PUBLISHING_PLANS.filter((plan) => plan.id !== blockedPlanOrder.plan_id).map((plan) =>
           <button key={plan.id} className="studio-secondary" type="button" disabled={checkoutBusy || testPaymentLoading}
             onClick={() => void switchCreatedTestOrder(plan)}>Switch to {plan.label} · ₹{plan.amountRupees}</button>)}
         {blockedPlanOrder.order_status === "pending" && <button className="studio-secondary" type="button" onClick={cancelUnclaimedTestOrder} disabled={checkoutBusy || testPaymentLoading}>Cancel unstarted order and choose a plan</button>}
@@ -2226,7 +2238,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           {paymentHistory.map((item) => {
             const siteName = sites.find((site) => site.id === item.project_id)?.name || "Website";
             const plan = PUBLISHING_PLANS.find((entry) => entry.id === item.plan_id);
-            const statusLabel = item.customer_payment_status === "paid" ? "Paid / verified"
+            const refundReview = item.refundReview;
+            const statusLabel = refundReview ? "Payment captured · refund review"
+              : item.customer_payment_status === "paid" ? "Paid / verified"
               : item.customer_payment_status === "failed" ? "Failed"
               : item.customer_payment_status === "checking_payment" ? "Checking payment with provider"
               : item.customer_payment_status === "awaiting_payment" ? "Awaiting payment"
@@ -2237,6 +2251,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
                 <span className="studio-billing-card__site">{siteName}</span>
                 <strong>{item.order_kind === "upgrade" ? "Upgrade to " : ""}{plan?.label || item.plan_id || "Publishing plan"} · ₹{(Number(item.amount_minor || 0) / 100).toLocaleString("en-IN")}</strong>
                 <p>{statusLabel} · Ordered {formatBillingDate(item.order_created_at)}</p>
+                {refundReview && <>
+                  <p>Payment captured {formatBillingDate(refundReview.captured_at)} · {refundReview.payment_reference}</p>
+                  <p>Support reference {refundReview.ticket_id} · {refundReview.ticket_status.replaceAll("_", " ")}</p>
+                  {CUSTOMER_SUPPORT_ENABLED && <button className="studio-secondary" type="button" onClick={() => setScreen("help")}>Open support history</button>}
+                </>}
                 {item.paid_at ? <p>Payment recorded: {formatBillingDate(item.paid_at)}</p> : null}
                 <p>Receipt reference: {item.receipt_reference || "Not available"}</p>
                 {item.provider_order_reference_masked ? <p>Order: {item.provider_order_reference_masked}</p> : null}
