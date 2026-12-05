@@ -24,11 +24,12 @@ export function StudioLoadingSkeleton({ variant = "cards", count = 3 }) {
   </div>;
 }
 
-// Keep the loading announcement available to assistive technology, but never
-// render visible loading copy. All visual loading feedback is shimmer-only.
+// Keep the loading announcement available to assistive technology. The visible
+// mark anchors the wait without competing with the incoming page content.
 export function StudioLoadingState({ title = "Loading your workspace", variant = "cards", count = 3 }) {
   return <main className="studio-loading-state" role="status" aria-live="polite" aria-label={title}>
     <section className="studio-loading-state__content">
+      <div className="studio-loading-state__brand" aria-hidden="true"><span>✦</span><i/></div>
       <StudioLoadingSkeleton variant={variant} count={count}/>
     </section>
   </main>;

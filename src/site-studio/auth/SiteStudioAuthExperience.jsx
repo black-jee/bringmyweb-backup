@@ -241,7 +241,7 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
 
   const heading = isReset ? "Choose a new password." : isForgot ? "Let's get you back in." : isSignup ? "Create your workspace." : "Welcome back.";
   const description = isReset
-    ? "Choose a new password for your Company-001 account."
+    ? "Choose a new password for your BringMyWeb account."
     : isForgot
       ? "Enter the email address connected to your account and we'll send a reset link if it exists."
       : isSignup
@@ -252,9 +252,9 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
     <main className="studio-auth-page">
       <div className="studio-auth-layout">
         <aside className="studio-auth-story">
-          <a className="studio-auth-brand" href="/" aria-label="Company-001 home">
-            <span className="studio-auth-brand-mark">001</span>
-            <span><strong>COMPANY—001</strong><small>INDEPENDENT DIGITAL STUDIO</small></span>
+          <a className="studio-auth-brand" href="/" aria-label="BringMyWeb home">
+            <span className="studio-auth-brand-mark">BW</span>
+            <span><strong>BringMyWeb</strong><small>WEBSITE BUILDER</small></span>
           </a>
           <div className="studio-auth-story-copy">
             <span className="studio-auth-eyebrow"><i /> YOUR SPACE TO CREATE</span>
@@ -272,7 +272,7 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
 
         <section className="studio-auth-panel" aria-labelledby="studio-auth-title">
           <div className="studio-auth-mobile-brand">
-            <span className="studio-auth-brand-mark">001</span><strong>COMPANY—001</strong>
+            <span className="studio-auth-brand-mark">BW</span><strong>BringMyWeb</strong>
           </div>
           <div className="studio-auth-panel-top">
             <span className="studio-auth-kicker">SITE STUDIO <span>·</span> SECURE ACCESS</span>
@@ -290,7 +290,7 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
                 <a role="tab" aria-selected={!isSignup} className={!isSignup ? "active" : ""} href={authHref("/login")}>Sign in</a>
                 <a role="tab" aria-selected={isSignup} className={isSignup ? "active" : ""} href={authHref("/signup")}>Create account</a>
               </div>
-              <button className="studio-auth-google" type="button" onClick={signInWithGoogle} disabled={busy}>
+              <button className="studio-auth-google" type="button" onClick={signInWithGoogle} disabled={busy} aria-busy={busy}>
                 <span className="studio-auth-google-mark" aria-hidden="true">G</span>
                 <span>{busy ? "Connecting securely…" : "Continue with Google"}</span>
                 <ArrowRight size={16} aria-hidden="true" />
@@ -311,7 +311,7 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
               ) : null}
               <AuthField id="owner-authenticator-code" label="AUTHENTICATOR CODE" value={ownerCode} onChange={event => setOwnerCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6-digit code" autoComplete="one-time-code" minLength={6} maxLength={6} inputMode="numeric" disabled={busy}/>
               {error ? <div className="studio-auth-message error" role="alert">{error}</div> : null}
-              <button className="studio-auth-submit" type="submit" disabled={busy || ownerCode.length !== 6}>{busy ? "Verifying…" : "Verify and continue"} <ArrowRight size={17} aria-hidden="true"/></button>
+              <button className="studio-auth-submit" type="submit" disabled={busy || ownerCode.length !== 6} aria-busy={busy}>{busy ? "Verifying…" : "Verify and continue"} <ArrowRight size={17} aria-hidden="true"/></button>
             </form>
           ) : isReset && !recoverySession ? (
             <div className="studio-auth-message error" role="alert">
@@ -335,7 +335,7 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
               {isForgot ? <p className="studio-auth-helper">We'll show the same confirmation either way to protect account privacy.</p> : null}
               {error ? <div className="studio-auth-message error" role="alert">{error}</div> : null}
               {success ? <div className="studio-auth-message success" role="status">{success}</div> : null}
-              <button className="studio-auth-submit" type="submit" disabled={busy || (isReset && !recoverySession)}>
+              <button className="studio-auth-submit" type="submit" disabled={busy || (isReset && !recoverySession)} aria-busy={busy}>
                 {busy ? "Please wait…" : isForgot ? "Send reset link" : isReset ? "Update password" : isSignup ? "Create account" : "Sign in"}
                 <ArrowRight size={17} aria-hidden="true"/>
               </button>
@@ -352,10 +352,10 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
 
           {!isForgot && !isReset ? (
             <p className="studio-auth-bottom-link">
-              {isSignup ? <>Already have an account? <a href={authHref("/login")}>Sign in</a></> : <>New to Company-001? <a href={authHref("/signup")}>Create an account</a></>}
+              {isSignup ? <>Already have an account? <a href={authHref("/login")}>Sign in</a></> : <>New to BringMyWeb? <a href={authHref("/signup")}>Create an account</a></>}
             </p>
           ) : null}
-          <div className="studio-auth-legal"><ShieldCheck size={14}/> Your sign-in is protected by Company-001's secure authentication service.</div>
+          <div className="studio-auth-legal"><ShieldCheck size={14}/> Your sign-in is protected by BringMyWeb's secure authentication service.</div>
         </section>
       </div>
     </main>
