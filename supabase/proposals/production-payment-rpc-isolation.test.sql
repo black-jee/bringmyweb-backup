@@ -13,7 +13,9 @@ create table auth.users(id uuid primary key,banned_until timestamptz,raw_app_met
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
 create table private.account_deletion_jobs(user_id uuid primary key);
 create function private.is_active_account_for_write() returns boolean language sql as $$ select auth.uid() is not null $$;
-create table public.site_projects(id uuid primary key,owner_user_id uuid not null);
+create table public.site_projects(id uuid primary key,owner_user_id uuid not null,status text not null default 'published');
+create table public.site_versions(id uuid primary key,project_id uuid not null references public.site_projects(id),owner_user_id uuid not null,package_id text not null,package_version text not null,schema_version integer not null);
+create table public.site_publications(project_id uuid primary key,owner_user_id uuid not null,is_published boolean not null,version_id uuid not null references public.site_versions(id));
 create table private.site_publishing_orders(
  id uuid primary key default gen_random_uuid(),project_id uuid,owner_user_id uuid,plan_id text not null,
  amount_minor integer not null,currency text not null default 'INR',duration_days integer not null,receipt text unique not null,
@@ -31,7 +33,7 @@ create table private.site_publishing_payment_evidence(
 create table public.site_billing_accounts(
  project_id uuid primary key,owner_user_id uuid not null,billing_status text not null,
  amount_minor integer not null,currency text not null,pricing_version text not null,billing_plan_id text,
- razorpay_order_id text,razorpay_payment_id text,razorpay_subscription_id text,trial_ends_at timestamptz,
+ razorpay_order_id text,razorpay_payment_id text,razorpay_subscription_id text,razorpay_plan_id text,razorpay_subscription_status text,trial_ends_at timestamptz,
  billing_period_start timestamptz,billing_period_end timestamptz,grace_ends_at timestamptz,
  cancel_at_period_end boolean not null default false,cancellation_requested_at timestamptz,cancelled_at timestamptz,
  last_payment_at timestamptz,updated_at timestamptz default now()
@@ -39,6 +41,7 @@ create table public.site_billing_accounts(
 \ir production-payment-mode-boundary.sql
 \ir production-payment-legacy-mode-guards.sql
 \ir production-payment-live-rpcs.sql
+\ir production-payment-live-upgrades.sql
 begin;
 do $fixture$
 declare
@@ -61,7 +64,7 @@ begin
      or has_function_privilege('service_role',p.oid,'execute'))
  ) then raise exception 'live RPC API grant unexpectedly open'; end if;
  insert into auth.users(id) values(owner_id);
- insert into public.site_projects values(test_project,owner_id),(live_project,owner_id);
+ insert into public.site_projects(id,owner_user_id) values(test_project,owner_id),(live_project,owner_id);
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
  select order_id into strict test_order from public.create_site_publishing_order(test_project,'publish_1_month','44444444-4444-4444-8444-444444444444');
  select order_id into strict live_order from public.create_site_live_publishing_order(live_project,'publish_3_months','55555555-5555-4555-8555-555555555555');
@@ -112,4 +115,73 @@ begin
  if exists(select 1 from public.site_billing_accounts where project_id=test_project) then raise exception 'test order fulfilled unexpectedly'; end if;
 end;
 $fixture$;
+commit;
+
+-- Separate statements ensure the quote timestamp follows first-purchase fulfillment.
+begin;
+do $upgrade$
+declare
+ owner_id constant uuid := '11111111-1111-4111-8111-111111111111';
+ test_project constant uuid := '22222222-2222-4222-8222-222222222222';
+ live_project constant uuid := '33333333-3333-4333-8333-333333333333';
+ fixture_version_id constant uuid := '66666666-6666-4666-8666-666666666666';
+ request_id constant uuid := '77777777-7777-4777-8777-777777777777';
+ quote record;
+ reservation record;
+ result record;
+ replay record;
+begin
+ if exists (
+   select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+   where n.nspname='public' and p.proname like '%site_live_payment_upgrade%'
+   and (has_function_privilege('anon',p.oid,'execute')
+     or has_function_privilege('authenticated',p.oid,'execute')
+     or has_function_privilege('service_role',p.oid,'execute'))
+ ) then raise exception 'live upgrade API grant unexpectedly open'; end if;
+ perform set_config('request.jwt.claim.sub',owner_id::text,true);
+ insert into public.site_versions values(fixture_version_id,live_project,owner_id,'fixture_template','1.0.0',1);
+ insert into public.site_publications values(live_project,owner_id,true,fixture_version_id);
+ select * into strict quote from public.get_site_live_payment_upgrade_quote(live_project,'publish_6_months');
+ if quote.amount_due_minor <> 120000-quote.unused_credit_minor
+ or quote.unused_credit_minor<=0 or quote.unused_credit_minor>70000 then raise exception 'invalid proration'; end if;
+ begin
+   perform public.reserve_site_live_payment_upgrade_order(live_project,'publish_6_months',request_id);
+   raise exception 'disabled release gate accepted upgrade';
+ exception when insufficient_privilege then null;
+ end;
+ -- Disposable test database only: activate this switch inside rollback.
+ update private.site_live_upgrade_release_settings set enabled=true;
+ select * into strict reservation from public.reserve_site_live_payment_upgrade_order(live_project,'publish_6_months',request_id);
+ if reservation.amount_minor is distinct from quote.amount_due_minor then raise exception 'reservation quote mismatch'; end if;
+ perform public.record_site_live_payment_upgrade_provider_order(reservation.upgrade_order_id,'order_live_upgrade_fixture',reservation.amount_minor,'INR');
+ perform public.record_site_live_payment_upgrade_evidence(reservation.upgrade_order_id,'evt_live_upgrade_fixture','order_live_upgrade_fixture','pay_live_upgrade_fixture',reservation.amount_minor,'INR',statement_timestamp(),repeat('c',64),'webhook');
+ update private.site_live_upgrade_release_settings set enabled=false;
+ insert into private.account_deletion_jobs values(owner_id);
+ begin
+   perform public.fulfill_site_live_payment_upgrade_evidence('evt_live_upgrade_fixture');
+   raise exception 'deletion-pending account received upgrade';
+ exception when insufficient_privilege then null;
+ end;
+ delete from private.account_deletion_jobs where user_id=owner_id;
+ select * into strict result from public.fulfill_site_live_payment_upgrade_evidence('evt_live_upgrade_fixture');
+ select * into strict replay from public.fulfill_site_live_payment_upgrade_evidence('evt_live_upgrade_fixture');
+ if result.applied is distinct from true or replay.applied is distinct from false
+ or result.billing_period_end is distinct from replay.billing_period_end then raise exception 'upgrade replay incorrect'; end if;
+ if (select billing_plan_id from public.site_billing_accounts where project_id=live_project) is distinct from 'publish_6_months'
+ or (select version_id from public.site_publications where project_id=live_project) is distinct from fixture_version_id then raise exception 'upgrade changed wrong entitlement or publication'; end if;
+end;
+$upgrade$;
 rollback;
+-- A test purchase with genuine processed test evidence is not live credit.
+select * from public.fulfill_site_publishing_payment_evidence('evt_test_fixture');
+do $crossmode$
+begin
+ perform set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+ begin
+   perform public.get_site_live_payment_upgrade_quote('22222222-2222-4222-8222-222222222222','publish_6_months');
+   raise exception 'test purchase accepted for live upgrade';
+ exception when sqlstate '55000' then
+   if sqlerrm <> 'live_payment_upgrade_source_payment_evidence_missing' then raise; end if;
+ end;
+end;
+$crossmode$;
