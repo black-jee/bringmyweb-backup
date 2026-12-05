@@ -1,0 +1,34 @@
+# Live payment package v1
+
+This is the ordered, approval-gated SQL package for the Live payment lane. It
+is deliberately outside `supabase/migrations`: copying these modules into an
+automatic migration stream or applying one module in isolation is unsupported.
+
+The installer must run every module in this exact order, inside the reviewed
+Production installation procedure, and must stop on the first error. Keep all
+Live release flags false until every module, function deployment and Testing001
+journey check has succeeded.
+
+| Order | Source module | SHA-256 | Purpose |
+| --- | --- | --- | --- |
+| 1 | `supabase/proposals/production-payment-mode-boundary.sql` | `41c24d085515a49eaab83adee29ba63f2b78e6a9fd7d2a1851f466139705f036` | Adds immutable payment-mode separation and prevents cross-mode evidence. |
+| 2 | `supabase/proposals/production-payment-legacy-mode-guards.sql` | `ddb61dae68dfb05d7629bdfa264d68ce09f9464ebd33561b6f70d70a74f36f16` | Keeps legacy/Test payment procedures from accepting Live records. |
+| 3 | `supabase/proposals/production-payment-live-rpcs.sql` | `fe74fdf1fef430b32e249c36f5159c19fd836f8ee1c750b08d9bcdfc265b13e9` | Creates the Live publishing order, evidence and entitlement RPC boundaries. |
+| 4 | `supabase/proposals/production-payment-live-upgrades.sql` | `da1d35180b2c072a82676a188e1cf8ad7bc14b70e62b7c887612a32b3b6c062d` | Adds the locked proration quote and Live upgrade ledger. |
+| 5 | `supabase/proposals/production-payment-live-history-refund-review.sql` | `a44956fe362d2600f0f9daa6f45e5c2595dfbe62f2befa735f16fc341ab4aad1` | Adds owner-scoped billing history and non-executing refund reviews. |
+
+## Required verification
+
+1. Check every source file against the SHA-256 value above before installation.
+2. Run `production-payment-mode-boundary.test.sql` and
+   `production-payment-rpc-isolation.test.sql` on a fresh PostgreSQL 17 fixture.
+3. Deploy the matching ten Live functions only to Testing001, with separate
+   Live-mode test credentials and release gates still false.
+4. Execute the customer test matrix: payment-mode isolation, cancellation and
+   recovery, duplicate-payment prevention, proration, history, refund review,
+   expiry and deletion.
+5. Re-check grants, RLS, `SECURITY DEFINER` search paths and direct PostgREST
+   denial. Only then prepare the target-specific Production install approval.
+
+This package never copies customers, orders, payments, websites, subscriptions
+or Storage objects between Testing001 and Production.
