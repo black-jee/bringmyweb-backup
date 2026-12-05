@@ -77,7 +77,8 @@ test("billing page only loads owner payment history behind its release flag", as
 
 test("customer payment-history proposal is owner-scoped and read-only", async () => {
   const sql = await read("../../supabase/validation/site_publishing_payment_history_rpc_proposal.sql");
-  assert.match(sql, /PROPOSAL ONLY/);
+  assert.match(sql, /APPROVAL-GATED COMPONENT/);
+  assert.match(sql, /Do not apply this component separately/);
   assert.match(sql, /security definer/);
   assert.match(sql, /o\.owner_user_id = v_owner/);
   assert.match(sql, /p\.owner_user_id = v_owner/);
