@@ -10,7 +10,7 @@ import sys
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST = ROOT / "supabase/production-packages/live-payment-v1/ATOMIC-CANDIDATE.json"
 PREFIX = {"production":"supabase/proposals/production-payment-", "testing001":"supabase/validation/site_test_payment_"}
-EXPECTED_COUNTS = {"production":9, "testing001":5}
+EXPECTED_COUNTS = {"production":10, "testing001":5}
 
 def blob_hash(data):
     return hashlib.sha1(f"blob {len(data)}\0".encode()+data).hexdigest()

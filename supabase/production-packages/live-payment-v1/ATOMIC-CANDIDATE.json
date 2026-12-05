@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "status": "review-only; not approved for hosted installation",
-  "source_commit": "28a2f0edd6f50577ebc1670da9a73adfe1a5d51f",
+  "status": "review-only; ten-module Production and five-module Testing001 candidate; hosted installation not approved",
+  "source_commit": "3c51447366385b4cdb862c09d9e87a131bffd817",
   "production": [
     {
       "path": "supabase/proposals/production-payment-mode-boundary.sql",
@@ -38,6 +38,10 @@
     {
       "path": "supabase/proposals/production-payment-live-refund-operator.sql",
       "git_blob": "eb4d91808de6e0b6ff7645b3da7a2093a794364a"
+    },
+    {
+      "path": "supabase/proposals/production-payment-legacy-closure.sql",
+      "git_blob": "f4fa740dc7c992d5db1dea393eae0a82e77fe040"
     }
   ],
   "testing001": [
