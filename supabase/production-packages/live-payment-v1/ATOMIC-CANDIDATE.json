@@ -59,7 +59,7 @@
     },
     {
       "path": "supabase/validation/site_test_payment_strict_readers_and_upgrade.sql",
-      "git_blob": "24f6b22038bd7bbb232656f4032c17f84fc657ef"
+      "git_blob": "b9a340b787058ba3b0c74bf518c9dc34bb5b5de7"
     },
     {
       "path": "supabase/validation/site_test_payment_deletion_barrier.sql",

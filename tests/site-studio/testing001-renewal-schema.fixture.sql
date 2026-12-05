@@ -1938,3 +1938,543 @@ begin
   return v_paths;
 end;
 $function$;
+
+-- Actual hosted Test upgrade functions, captured as schema only.
+CREATE OR REPLACE FUNCTION private.calculate_site_upgrade_proration(p_source_amount_minor bigint, p_source_duration_seconds bigint, p_remaining_seconds bigint, p_target_amount_minor bigint)
+ RETURNS TABLE(unused_credit_minor bigint, amount_due_minor bigint, remaining_seconds bigint)
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+declare
+  v_remaining bigint;
+  v_credit bigint;
+begin
+  if p_source_amount_minor is null or p_source_amount_minor <= 0
+     or p_source_duration_seconds is null or p_source_duration_seconds <= 0
+     or p_remaining_seconds is null or p_remaining_seconds < 0
+     or p_target_amount_minor is null or p_target_amount_minor <= 0 then
+    raise exception 'invalid_site_upgrade_proration_input' using errcode = '22023';
+  end if;
+
+  v_remaining := least(p_remaining_seconds, p_source_duration_seconds);
+  -- All money is integer paise. Floor the credit; never over-credit.
+  v_credit := least(
+    p_target_amount_minor,
+    (p_source_amount_minor * v_remaining) / p_source_duration_seconds
+  );
+
+  return query select v_credit, p_target_amount_minor - v_credit, v_remaining;
+end;
+$function$;
+CREATE OR REPLACE FUNCTION public.fulfill_site_test_payment_upgrade_evidence(p_event_id text)
+ RETURNS TABLE(applied boolean, upgrade_order_id uuid, project_id uuid, billing_period_start timestamp with time zone, billing_period_end timestamp with time zone, target_plan_id text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_event private.site_test_payment_upgrade_webhook_events%rowtype;
+  v_order private.site_test_payment_upgrade_orders%rowtype;
+  v_billing public.site_billing_accounts%rowtype;
+  v_publication public.site_publications%rowtype;
+  v_version public.site_versions%rowtype;
+  v_owner uuid;
+  v_project uuid;
+  v_now timestamptz := statement_timestamp();
+  v_period_end timestamptz;
+begin
+  if p_event_id is null or length(btrim(p_event_id)) not between 1 and 128 then
+    raise exception 'invalid_test_payment_upgrade_event_id' using errcode='22023';
+  end if;
+
+  select o.owner_user_id,o.project_id
+    into v_owner,v_project
+    from private.site_test_payment_upgrade_webhook_events e
+    join private.site_test_payment_upgrade_orders o on o.id=e.upgrade_order_id
+   where e.provider_event_id=btrim(p_event_id);
+  if not found then
+    raise exception 'test_payment_upgrade_evidence_not_found' using errcode='P0002';
+  end if;
+
+  -- Match account-deletion, checkout, and payment lock order.
+  perform pg_advisory_xact_lock(hashtextextended(v_owner::text,0));
+  perform pg_advisory_xact_lock(hashtextextended('site-test-payment:'||v_project::text,0));
+
+  select o.* into v_order
+    from private.site_test_payment_upgrade_orders o
+    join private.site_test_payment_upgrade_webhook_events e on e.upgrade_order_id=o.id
+   where e.provider_event_id=btrim(p_event_id)
+   for update of o;
+  if not found or v_order.owner_user_id is distinct from v_owner
+     or v_order.project_id is distinct from v_project then
+    raise exception 'test_payment_upgrade_order_mismatch' using errcode='23514';
+  end if;
+
+  select e.* into v_event
+    from private.site_test_payment_upgrade_webhook_events e
+   where e.provider_event_id=btrim(p_event_id)
+   for update;
+  if not found or v_event.upgrade_order_id is distinct from v_order.id then
+    raise exception 'test_payment_upgrade_evidence_invalid' using errcode='23514';
+  end if;
+
+  -- Idempotent replay: the exact already-finalized payment is a no-op.
+  if v_order.status='paid' then
+    if v_order.provider_payment_id is distinct from v_event.provider_payment_id then
+      raise exception 'test_payment_upgrade_payment_id_collision' using errcode='23514';
+    end if;
+    -- A second verified delivery for the same already-paid order is a valid
+    -- idempotent replay; mark this evidence row consumed as well.
+    update private.site_test_payment_upgrade_webhook_events
+       set processing_status='processed',
+           processed_at=coalesce(processed_at,v_now)
+     where provider_event_id=btrim(p_event_id)
+       and processing_status in ('pending','retryable_failure');
+    return query select false,v_order.id,v_order.project_id,
+      v_order.paid_at,
+      v_order.paid_at + make_interval(days=>v_order.target_duration_days),
+      v_order.target_plan_id;
+    return;
+  end if;
+
+  if v_order.status<>'created'
+     or v_order.provider_order_id is null
+     or v_order.amount_due_minor<=0
+     or v_order.provider_payment_id is not null then
+    raise exception 'test_payment_upgrade_order_not_created' using errcode='55000';
+  end if;
+
+  -- New-order release switches are checked at reservation time. A captured
+  -- payment must still be fulfilled if an operator disables new Test Mode
+  -- checkout after the provider has already captured the customer's payment.
+
+  select b.* into v_billing
+    from public.site_billing_accounts b
+   where b.project_id=v_order.project_id
+     and b.owner_user_id=v_order.owner_user_id
+   for update;
+  if not found
+     or v_billing.billing_status<>'active'
+     or v_billing.billing_plan_id is distinct from v_order.source_plan_id
+     or v_billing.amount_minor is distinct from v_order.source_amount_minor
+     or v_billing.billing_period_start is distinct from v_order.source_period_start
+     or v_billing.billing_period_end is distinct from v_order.source_period_end
+     or v_billing.razorpay_order_id is distinct from v_order.source_razorpay_order_id
+     or v_billing.razorpay_payment_id is distinct from v_order.source_razorpay_payment_id
+     or v_billing.billing_period_end<=v_now then
+    raise exception 'test_payment_upgrade_source_entitlement_changed' using errcode='55000';
+  end if;
+
+  if v_billing.razorpay_subscription_id is not null
+     or v_billing.razorpay_plan_id is not null
+     or v_billing.razorpay_subscription_status is not null then
+    raise exception 'test_payment_upgrade_source_not_one_time' using errcode='55000';
+  end if;
+
+  select p.* into v_publication
+    from public.site_publications p
+   where p.project_id=v_order.project_id
+     and p.owner_user_id=v_order.owner_user_id
+     and p.is_published=true
+   for update;
+  if not found then
+    raise exception 'test_payment_upgrade_published_site_missing' using errcode='55000';
+  end if;
+
+  select version.* into v_version
+    from public.site_versions version
+   where version.id=v_publication.version_id
+     and version.project_id=v_order.project_id
+     and version.owner_user_id=v_order.owner_user_id;
+  if not found
+     or v_version.package_id is distinct from v_order.package_id then
+    raise exception 'test_payment_upgrade_template_identity_changed' using errcode='55000';
+  end if;
+
+  -- Check event evidence is tied to this exact provider order and payment.
+  if v_event.provider_payment_id is null
+     or v_event.processing_status not in ('pending','retryable_failure') then
+    raise exception 'test_payment_upgrade_evidence_already_consumed' using errcode='55000';
+  end if;
+
+  -- The full target duration begins at successful finalization. Old unused
+  -- value was already deducted from the checkout amount; it is not added to
+  -- the new period.
+  v_period_end := v_now + make_interval(days=>v_order.target_duration_days);
+
+  update public.site_billing_accounts as billing
+     set billing_status='active',
+         amount_minor=v_order.target_amount_minor,
+         currency='INR',
+         pricing_version='dimw-test-one-time-v1',
+         billing_plan_id=v_order.target_plan_id,
+         razorpay_order_id=v_order.provider_order_id,
+         razorpay_payment_id=v_event.provider_payment_id,
+         billing_period_start=v_now,
+         billing_period_end=v_period_end,
+         grace_ends_at=null,
+         cancel_at_period_end=false,
+         cancellation_requested_at=null,
+         cancelled_at=null,
+         last_payment_at=v_now,
+         razorpay_subscription_id=null,
+         razorpay_plan_id=null,
+         razorpay_subscription_status=null,
+         updated_at=v_now
+   where billing.project_id=v_order.project_id
+     and billing.owner_user_id=v_order.owner_user_id;
+
+  update private.site_test_payment_upgrade_orders
+     set status='paid',
+         provider_payment_id=v_event.provider_payment_id,
+         paid_at=v_now,
+         updated_at=v_now
+   where id=v_order.id;
+
+  update private.site_test_payment_upgrade_webhook_events
+     set processing_status='processed',
+         processed_at=v_now
+   where provider_event_id=btrim(p_event_id);
+
+  return query select true,v_order.id,v_order.project_id,v_now,v_period_end,v_order.target_plan_id;
+end;
+$function$;
+CREATE OR REPLACE FUNCTION public.get_site_test_payment_upgrade_quote(p_project_id uuid, p_target_plan_id text)
+ RETURNS TABLE(source_plan_id text, source_amount_minor integer, source_period_start timestamp with time zone, source_period_end timestamp with time zone, target_plan_id text, target_amount_minor integer, target_duration_days integer, unused_credit_minor bigint, amount_due_minor bigint, quote_as_of timestamp with time zone, package_id text, package_version text, schema_version integer, published_version_id uuid)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_owner uuid := auth.uid();
+  v_billing public.site_billing_accounts%rowtype;
+  v_publication public.site_publications%rowtype;
+  v_version public.site_versions%rowtype;
+  v_now timestamptz := statement_timestamp();
+  v_target_amount integer;
+  v_target_days integer;
+  v_source_days integer;
+  v_expected_source_amount integer;
+begin
+  if v_owner is null then
+    raise exception 'site_authentication_required' using errcode = '28000';
+  end if;
+  if p_project_id is null then
+    raise exception 'test_payment_request_required' using errcode = '22023';
+  end if;
+  if not coalesce(private.is_active_account_for_write(), false) then
+    raise exception 'account_unavailable' using errcode = '42501';
+  end if;
+
+  if p_target_plan_id = 'publish_1_month' then
+    v_target_amount := 30000; v_target_days := 30;
+  elsif p_target_plan_id = 'publish_3_months' then
+    v_target_amount := 70000; v_target_days := 90;
+  elsif p_target_plan_id = 'publish_6_months' then
+    v_target_amount := 120000; v_target_days := 180;
+  else
+    raise exception 'unsupported_publishing_plan' using errcode = '22023';
+  end if;
+
+  perform pg_advisory_xact_lock(
+    hashtextextended('site-test-payment:' || p_project_id::text, 0)
+  );
+
+  select b.* into v_billing
+    from public.site_billing_accounts b
+   where b.project_id = p_project_id
+     and b.owner_user_id = v_owner
+   for share;
+  if not found
+     or v_billing.billing_status <> 'active'
+     or v_billing.razorpay_subscription_id is not null
+     or v_billing.razorpay_plan_id is not null
+     or v_billing.razorpay_subscription_status is not null
+     or v_billing.billing_plan_id not in (
+       'publish_1_month','publish_3_months','publish_6_months'
+     )
+     or v_billing.billing_period_start is null
+     or v_billing.billing_period_end is null
+     or v_billing.last_payment_at is null
+     or v_billing.razorpay_order_id is null
+     or v_billing.razorpay_payment_id is null then
+    raise exception 'test_payment_upgrade_source_not_eligible' using errcode = '55000';
+  end if;
+
+  v_source_days := case v_billing.billing_plan_id
+    when 'publish_1_month' then 30
+    when 'publish_3_months' then 90
+    when 'publish_6_months' then 180
+  end;
+  v_expected_source_amount := case v_billing.billing_plan_id
+    when 'publish_1_month' then 30000
+    when 'publish_3_months' then 70000
+    when 'publish_6_months' then 120000
+  end;
+
+  -- A billing row alone is not sufficient proof of the source purchase.
+  -- Accept the exact captured order from either the legacy one-time publishing
+  -- ledger, the Test Mode first-purchase ledger plus its processed payment
+  -- evidence, or a prior paid Test Mode upgrade. Test Mode first purchases do
+  -- not live in site_publishing_orders, so that ledger alone is insufficient.
+  if not exists (
+    select 1
+      from private.site_publishing_orders source_order
+     where source_order.project_id = p_project_id
+       and source_order.owner_user_id = v_owner
+       and source_order.status = 'paid'
+       and source_order.plan_id = v_billing.billing_plan_id
+       and source_order.amount_minor = v_billing.amount_minor
+       and source_order.currency = 'INR'
+       and source_order.duration_days = v_source_days
+       and source_order.provider_order_id = v_billing.razorpay_order_id
+       and source_order.provider_payment_id = v_billing.razorpay_payment_id
+       and source_order.paid_at is not null
+       and source_order.paid_at <= v_now
+  ) and not exists (
+    select 1
+      from private.site_test_payment_orders source_test_order
+     where source_test_order.project_id = p_project_id
+       and source_test_order.owner_user_id = v_owner
+       and source_test_order.status = 'paid'
+       and source_test_order.verification_status = 'verified'
+       and source_test_order.plan_id = v_billing.billing_plan_id
+       and source_test_order.amount_minor = v_billing.amount_minor
+       and source_test_order.currency = 'INR'
+       and source_test_order.duration_days = v_source_days
+       and source_test_order.provider_order_id = v_billing.razorpay_order_id
+       and source_test_order.provider_payment_id = v_billing.razorpay_payment_id
+       and source_test_order.paid_at is not null
+       and source_test_order.paid_at <= v_now
+       and exists (
+         select 1
+           from private.site_test_payment_webhook_events source_evidence
+          where source_evidence.order_id = source_test_order.id
+            and source_evidence.provider_payment_id = source_test_order.provider_payment_id
+            and source_evidence.processing_status = 'processed'
+            and source_evidence.processed_at is not null
+            and source_evidence.processed_at <= v_now
+            and source_evidence.verification_source in ('checkout_api','webhook','reconciliation_api')
+       )
+  ) and not exists (
+    -- A prior upgrade is also a valid source purchase for a later upgrade.
+    -- The upgrade ledger records the target plan's full entitlement price,
+    -- while amount_due_minor records only the prior upgrade's prorated charge.
+    select 1
+      from private.site_test_payment_upgrade_orders prior_upgrade
+     where prior_upgrade.project_id = p_project_id
+       and prior_upgrade.owner_user_id = v_owner
+       and prior_upgrade.status = 'paid'
+       and prior_upgrade.target_plan_id = v_billing.billing_plan_id
+       and prior_upgrade.target_amount_minor = v_billing.amount_minor
+       and prior_upgrade.target_duration_days = v_source_days
+       and prior_upgrade.provider_order_id = v_billing.razorpay_order_id
+       and prior_upgrade.provider_payment_id = v_billing.razorpay_payment_id
+       and prior_upgrade.paid_at is not null
+       and prior_upgrade.paid_at <= v_now
+  ) then
+    raise exception 'test_payment_upgrade_source_payment_evidence_missing' using errcode = '55000';
+  end if;
+
+  if v_billing.amount_minor is distinct from v_expected_source_amount
+     or v_billing.billing_period_end
+       is distinct from v_billing.billing_period_start + make_interval(days => v_source_days)
+     or v_billing.billing_period_end <= v_now
+     or v_target_amount <= v_billing.amount_minor then
+    raise exception 'test_payment_upgrade_not_available' using errcode = '55000';
+  end if;
+
+  perform 1
+    from public.site_projects project
+   where project.id = p_project_id
+     and project.owner_user_id = v_owner
+     and project.status = 'published'
+   for share;
+  if not found then
+    raise exception 'test_payment_upgrade_site_not_published' using errcode = '55000';
+  end if;
+
+  select p.* into v_publication
+    from public.site_publications p
+   where p.project_id = p_project_id
+     and p.owner_user_id = v_owner
+     and p.is_published = true
+   for share;
+  if not found then
+    raise exception 'test_payment_upgrade_publication_required' using errcode = '55000';
+  end if;
+
+  select version.* into v_version
+    from public.site_versions version
+   where version.id = v_publication.version_id
+     and version.project_id = p_project_id
+     and version.owner_user_id = v_owner;
+  if not found then
+    raise exception 'test_payment_upgrade_template_identity_missing' using errcode = '55000';
+  end if;
+
+  return query
+  select
+    v_billing.billing_plan_id,
+    v_billing.amount_minor,
+    v_billing.billing_period_start,
+    v_billing.billing_period_end,
+    p_target_plan_id,
+    v_target_amount,
+    v_target_days,
+    calculation.unused_credit_minor,
+    calculation.amount_due_minor,
+    v_now,
+    v_version.package_id,
+    v_version.package_version,
+    v_version.schema_version,
+    v_publication.version_id
+  from private.calculate_site_upgrade_proration(
+    v_billing.amount_minor::bigint,
+    (extract(epoch from (v_billing.billing_period_end - v_billing.billing_period_start)))::bigint,
+    greatest(0, floor(extract(epoch from (v_billing.billing_period_end - v_now)))::bigint),
+    v_target_amount::bigint
+  ) calculation;
+end;
+$function$;
+CREATE OR REPLACE FUNCTION public.reconcile_site_test_payment_upgrade_provider_order(p_upgrade_order_id uuid, p_provider_order_id text, p_receipt text, p_amount_minor bigint, p_currency text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_order private.site_test_payment_upgrade_orders%rowtype;
+begin
+  if p_upgrade_order_id is null
+     or p_provider_order_id is null
+     or p_provider_order_id !~ '^order_[A-Za-z0-9_-]{1,120}$'
+     or p_receipt is null or p_amount_minor is null
+     or p_currency is distinct from 'INR' then
+    raise exception 'invalid_test_payment_upgrade_reconciliation' using errcode='22023';
+  end if;
+
+  select o.* into v_order
+    from private.site_test_payment_upgrade_orders o
+   where o.id=p_upgrade_order_id;
+  if not found then
+    raise exception 'test_payment_upgrade_order_not_found' using errcode='P0002';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_order.owner_user_id::text,0));
+  perform pg_advisory_xact_lock(hashtextextended('site-test-payment:'||v_order.project_id::text,0));
+
+  select o.* into v_order
+    from private.site_test_payment_upgrade_orders o
+   where o.id=p_upgrade_order_id
+   for update;
+
+  if v_order.receipt is distinct from p_receipt
+     or v_order.amount_due_minor is distinct from p_amount_minor then
+    raise exception 'test_payment_upgrade_provider_order_mismatch' using errcode='23514';
+  end if;
+
+  if v_order.status='created' and v_order.provider_order_id=p_provider_order_id then
+    return true;
+  end if;
+  if v_order.status not in ('reserved','provider_unknown')
+     or (v_order.provider_order_id is not null and v_order.provider_order_id<>p_provider_order_id) then
+    raise exception 'test_payment_upgrade_reconciliation_state_conflict' using errcode='55000';
+  end if;
+
+  update private.site_test_payment_upgrade_orders
+     set provider_order_id=p_provider_order_id,status='created',updated_at=statement_timestamp()
+   where id=v_order.id;
+  return true;
+end;
+$function$;
+CREATE OR REPLACE FUNCTION public.record_site_test_payment_upgrade_evidence(p_upgrade_order_id uuid, p_event_id text, p_provider_order_id text, p_provider_payment_id text, p_amount_minor bigint, p_currency text, p_event_created_at timestamp with time zone, p_payload_sha256 text, p_verification_source text DEFAULT 'checkout_api'::text)
+ RETURNS TABLE(recorded boolean, duplicate_event boolean, upgrade_order_id uuid, duplicate_count integer)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_order private.site_test_payment_upgrade_orders%rowtype;
+  v_event private.site_test_payment_upgrade_webhook_events%rowtype;
+  v_inserted integer := 0;
+  v_duplicate boolean := false;
+begin
+  if p_upgrade_order_id is null
+     or p_event_id is null or length(btrim(p_event_id)) not between 1 and 128
+     or p_provider_order_id is null or p_provider_order_id !~ '^order_[A-Za-z0-9_-]{1,120}$'
+     or p_provider_payment_id is null or p_provider_payment_id !~ '^pay_[A-Za-z0-9_-]{1,120}$'
+     or p_amount_minor is null or p_amount_minor <= 0
+     or p_currency is distinct from 'INR'
+     or p_event_created_at is null
+     or p_payload_sha256 is null or p_payload_sha256 !~ '^[0-9a-f]{64}$'
+     or p_verification_source not in ('webhook','checkout_api','reconciliation_api') then
+    raise exception 'invalid_test_payment_upgrade_evidence' using errcode='22023';
+  end if;
+
+  select o.* into v_order
+    from private.site_test_payment_upgrade_orders o
+   where o.id=p_upgrade_order_id;
+  if not found
+     or v_order.provider_order_id is distinct from p_provider_order_id
+     or v_order.amount_due_minor is distinct from p_amount_minor
+     or v_order.status not in ('created','paid') then
+    raise exception 'test_payment_upgrade_evidence_order_mismatch' using errcode='23514';
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(v_order.owner_user_id::text,0));
+  perform pg_advisory_xact_lock(hashtextextended('site-test-payment:'||v_order.project_id::text,0));
+  perform pg_advisory_xact_lock(hashtextextended('razorpay-payment:'||p_provider_payment_id,0));
+
+  select o.* into v_order
+    from private.site_test_payment_upgrade_orders o
+   where o.id=p_upgrade_order_id
+   for update;
+  if not found or v_order.provider_order_id is distinct from p_provider_order_id
+     or v_order.amount_due_minor is distinct from p_amount_minor then
+    raise exception 'test_payment_upgrade_evidence_order_mismatch' using errcode='23514';
+  end if;
+
+  if exists (
+    select 1 from private.site_test_payment_upgrade_webhook_events e
+     where e.provider_payment_id=p_provider_payment_id
+       and e.upgrade_order_id<>v_order.id
+  ) then
+    raise exception 'test_payment_upgrade_payment_collision' using errcode='23514';
+  end if;
+
+  insert into private.site_test_payment_upgrade_webhook_events(
+    provider_event_id,upgrade_order_id,provider_payment_id,payload_sha256,
+    event_created_at,verification_source
+  ) values (
+    btrim(p_event_id),v_order.id,p_provider_payment_id,p_payload_sha256,
+    p_event_created_at,p_verification_source
+  ) on conflict(provider_event_id) do nothing;
+  get diagnostics v_inserted=row_count;
+
+  select e.* into v_event
+    from private.site_test_payment_upgrade_webhook_events e
+   where e.provider_event_id=btrim(p_event_id)
+   for update;
+  if not found or v_event.upgrade_order_id is distinct from v_order.id
+     or v_event.provider_payment_id is distinct from p_provider_payment_id
+     or v_event.event_created_at is distinct from p_event_created_at
+     or v_event.verification_source is distinct from p_verification_source
+     or (p_verification_source='webhook' and v_event.payload_sha256 is distinct from p_payload_sha256) then
+    raise exception 'test_payment_upgrade_event_collision' using errcode='23514';
+  end if;
+
+  if v_inserted=0 then
+    update private.site_test_payment_upgrade_webhook_events
+       set delivery_count=delivery_count+1
+     where provider_event_id=btrim(p_event_id);
+    v_duplicate:=true;
+  end if;
+
+  return query
+  select true,v_duplicate,v_order.id,e.delivery_count
+    from private.site_test_payment_upgrade_webhook_events e
+   where e.provider_event_id=btrim(p_event_id);
+end;
+$function$;

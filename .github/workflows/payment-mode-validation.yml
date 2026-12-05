@@ -34,6 +34,7 @@ on:
       - 'tests/site-studio/entitlement-ui.test.js'
       - 'tests/site-studio/testing001-renewal-schema.fixture.sql'
       - 'tests/site-studio/testing001-renewal.pg17.sql'
+      - 'tests/site-studio/testing001-upgrade-integrity.pg17.sql'
       - 'tests/site-studio/testing001-visibility-preflight-seed.pg17.sql'
       - 'tests/site-studio/testing001-visibility-preflight-assert.pg17.sql'
       - 'supabase/validation/site_test_payment_trial_renewal.sql'
@@ -140,7 +141,7 @@ jobs:
           psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_atomic_package_fixture -v ON_ERROR_STOP=1 -f tests/site-studio/testing001-renewal-schema.fixture.sql
           python3 scripts/assemble-launch-payment-candidate.py --lane testing001 > /tmp/bringmyweb-test-candidate.sql
           psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_atomic_package_fixture -v ON_ERROR_STOP=1 -f /tmp/bringmyweb-test-candidate.sql
-          for fixture in testing001-renewal.pg17.sql testing001-deletion-barrier.pg17.sql testing001-payment-retention.pg17.sql; do
+          for fixture in testing001-renewal.pg17.sql testing001-deletion-barrier.pg17.sql testing001-payment-retention.pg17.sql testing001-upgrade-integrity.pg17.sql; do
             # Only the existing synthetic fixture database-name guard changes.
             sed 's/test_trial_renewal_fixture/test_atomic_package_fixture/g' "tests/site-studio/$fixture" > /tmp/bringmyweb-atomic-fixture.sql
             psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_atomic_package_fixture -v ON_ERROR_STOP=1 -f /tmp/bringmyweb-atomic-fixture.sql
