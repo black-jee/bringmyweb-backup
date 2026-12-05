@@ -13,6 +13,7 @@ import { StudioWorkspaceAccountMenu } from "./refresh/StudioWorkspaceAccountMenu
 import EasyEditingTemplateEditor from "./editor/EasyEditingTemplateEditor.jsx";
 import SitePrivacySettings from "./forms/SitePrivacySettings.jsx";
 import "./forms/unified-responses-inbox.css";
+import "./reconstruction/customer-pages.css";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Bell, CheckCircle2, ChevronRight, CreditCard, ExternalLink, Globe2, LayoutDashboard, LayoutGrid, List, LogOut, Plus, RefreshCw, Search, Settings, ShieldCheck, Sparkles, X } from "lucide-react";
 import { supabase } from "../services/supabase/client.js";
 import { SUPABASE_URL } from "../services/supabase/config.js";
@@ -468,13 +469,13 @@ ${message.trim()}` : message.trim();
   };
 
   return <StudioRefreshShell className="studio-support-page" activeScreen="help" breadcrumb="Help & Feedback" onNavigate={onNavigate} onSignOut={onSignOut}>
-    <section className="studio-dashboard studio-support-dashboard">
+    <section className="studio-dashboard bmw-support-layout">
       <span className="studio-kicker">WE'RE HERE TO HELP</span>
       <h1>Help &amp; Feedback</h1>
       <p className="studio-support-intro">Tell us what you need help with or share an idea to improve Bring My Web.</p>
       <>
-        <div className="studio-support-grid">
-          <form className="studio-support-form" onSubmit={submitTicket}>
+        <div className="bmw-support-grid">
+          <form className="bmw-support-card" onSubmit={submitTicket}>
             <h2>Share your experience</h2>
             <p>Your review goes privately to the Bring My Web team. It is not published publicly.</p>
             <label htmlFor="studio-support-kind">What would you like to send?
@@ -528,7 +529,7 @@ ${message.trim()}` : message.trim();
             <button className="studio-primary studio-support-submit" type="submit" disabled={busy} aria-live="polite">{busy ? "Sending your review…" : submissionKind === "review" ? "Submit private review" : "Send message"}</button>
             <small>Signed in as {user.email}. Please don't include passwords, verification codes or payment card details.</small>
           </form>
-          <section className="studio-support-history" aria-labelledby="studio-support-history-title">
+          <section className="bmw-support-card" aria-labelledby="studio-support-history-title">
             <h2 id="studio-support-history-title">Your support history</h2>
             {loading ? <p role="status">Loading your messages…</p> : tickets.length ? <ul>
               {tickets.map((ticket) => <li key={ticket.ticket_id}>
@@ -2152,35 +2153,35 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   if (routeRestoring && !activeDraft && !inboxSite) return <StudioLoadingState title="Restoring your page" description="Reopening your website and saved work…" variant="rows" count={3}/>;
 
   if (screen === "publish-plans" && activeDraft) return <StudioRefreshShell className="studio-billing-page studio-publish-choice-page" activeScreen="billing" breadcrumb="Choose a publishing plan" onNavigate={(next) => { if (next === "sites") { setScreen("sites"); return; } setScreen(next); }} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
-    <section className="studio-dashboard studio-billing-dashboard">
+    <section className="studio-dashboard bmw-billing-layout">
       <button className="studio-back" type="button" onClick={() => setScreen("site-preview")}><ArrowLeft size={16}/> Back to website</button>
-      <div className="studio-billing-heading"><span className="studio-kicker">PUBLISH YOUR WEBSITE</span><h1>Choose how to publish</h1><p>One account can publish only one website on its free trial. That first website gets 24 hours; every additional website requires a paid plan.</p></div>
-      <div className="studio-billing-notice" role="status"><strong>{trialEntitlement.status === "not_released" ? "Publishing not released yet" : trialEntitlement.status === "checking" ? "Checking trial eligibility" : trialEntitlement.status === "eligible" ? "Trial eligible" : trialEntitlement.status === "active" ? (trialEntitlement.type === "trial" ? "Trial active" : "Publishing access active") : trialEntitlement.status === "expired" ? "Publishing period expired" : trialEntitlement.error ? "Eligibility check unavailable" : "Trial unavailable"}</strong><span>{trialEntitlement.status === "not_released" ? "Publishing entitlement checks and activation are not enabled in this environment. Your saved draft remains private." : trialEntitlement.status === "checking" ? "Checking this website's eligibility with the server…" : trialEntitlement.status === "eligible" ? (SITE_TRIAL_ACTIVATION_ENABLED ? "This account can claim its one 24-hour trial for this website. Activation publishes the saved draft immediately." : "This account is eligible, but activation is held until public expiry protection and private asset delivery are released. Your draft remains private.") : trialEntitlement.status === "active" ? (trialEntitlement.expiresAt ? (trialEntitlement.type === "trial" ? "This website's trial is active until " : "This website's publishing access is active until ") + formatBillingDate(trialEntitlement.expiresAt) + "." : "This website has an active publishing entitlement.") : trialEntitlement.status === "expired" ? "This website's publishing period has ended. A verified paid plan is required to resume it; saved content remains private." : trialEntitlement.error ? "The server entitlement-status service is not installed or could not be reached. This is a system-check failure, not a decision that your account has already used its trial. Your draft remains private." : "This account or website is not eligible for the free trial. Your draft remains private."}</span></div>
-      {IS_PRODUCTION_DEPLOYMENT ? <div className="studio-billing-notice" role="status"><strong>Production publishing checkout</strong><span>{SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Razorpay Live Mode uses real payments. Publishing access is granted only after server verification. No automatic renewal." : "Production checkout is not released yet. Your saved website stays private until payment, entitlement and publishing checks are enabled."}</span></div> : <div className="studio-billing-notice" role="status"><strong>Razorpay Test Mode · Preview</strong><span>Preview uses Razorpay Test Mode only. A test payment cannot grant Production publishing access. Live Mode payments are disabled.</span></div>}
+      <div className="bmw-page-heading"><span className="studio-kicker">PUBLISH YOUR WEBSITE</span><h1>Choose how to publish</h1><p>One account can publish only one website on its free trial. That first website gets 24 hours; every additional website requires a paid plan.</p></div>
+      <div className="bmw-billing-message" role="status"><strong>{trialEntitlement.status === "not_released" ? "Publishing not released yet" : trialEntitlement.status === "checking" ? "Checking trial eligibility" : trialEntitlement.status === "eligible" ? "Trial eligible" : trialEntitlement.status === "active" ? (trialEntitlement.type === "trial" ? "Trial active" : "Publishing access active") : trialEntitlement.status === "expired" ? "Publishing period expired" : trialEntitlement.error ? "Eligibility check unavailable" : "Trial unavailable"}</strong><span>{trialEntitlement.status === "not_released" ? "Publishing entitlement checks and activation are not enabled in this environment. Your saved draft remains private." : trialEntitlement.status === "checking" ? "Checking this website's eligibility with the server…" : trialEntitlement.status === "eligible" ? (SITE_TRIAL_ACTIVATION_ENABLED ? "This account can claim its one 24-hour trial for this website. Activation publishes the saved draft immediately." : "This account is eligible, but activation is held until public expiry protection and private asset delivery are released. Your draft remains private.") : trialEntitlement.status === "active" ? (trialEntitlement.expiresAt ? (trialEntitlement.type === "trial" ? "This website's trial is active until " : "This website's publishing access is active until ") + formatBillingDate(trialEntitlement.expiresAt) + "." : "This website has an active publishing entitlement.") : trialEntitlement.status === "expired" ? "This website's publishing period has ended. A verified paid plan is required to resume it; saved content remains private." : trialEntitlement.error ? "The server entitlement-status service is not installed or could not be reached. This is a system-check failure, not a decision that your account has already used its trial. Your draft remains private." : "This account or website is not eligible for the free trial. Your draft remains private."}</span></div>
+      {IS_PRODUCTION_DEPLOYMENT ? <div className="bmw-billing-message" role="status"><strong>Production publishing checkout</strong><span>{SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Razorpay Live Mode uses real payments. Publishing access is granted only after server verification. No automatic renewal." : "Production checkout is not released yet. Your saved website stays private until payment, entitlement and publishing checks are enabled."}</span></div> : <div className="bmw-billing-message" role="status"><strong>Razorpay Test Mode · Preview</strong><span>Preview uses Razorpay Test Mode only. A test payment cannot grant Production publishing access. Live Mode payments are disabled.</span></div>}
       {trialEntitlement.error && <button className="studio-secondary" type="button" onClick={() => setEntitlementRefresh(value => value + 1)}>Retry access check</button>}
       {currentPaidAccess && !IS_PRODUCTION_DEPLOYMENT && <button className="studio-primary" type="button" onClick={() => void startTrialActivation()} disabled={trialActivationBusy || checkoutBusy || upgradeBusy || Boolean(upgradePendingOrder) || Boolean(blockedPlanOrder && blockedPlanOrder.order_status !== "paid")}>Republish with existing access</button>}
-      <article className="studio-billing-trial" aria-label="24-hour free trial">
-        <div className="studio-billing-trial__copy"><span className="studio-billing-plan__eyebrow">NO PAYMENT DETAILS REQUIRED</span><h2>1-day free trial</h2><p>Only your first website can use this account's one free trial. It stays public for 24 hours, then pauses automatically. A second website or resuming after expiry requires a paid plan.</p><span className="studio-billing-plan__detail">One website per account · 24 hours · ₹0</span></div>
-        <div className="studio-billing-trial__price"><strong>₹0</strong><span>for 24 hours</span></div>
+      <article className="bmw-billing-trial" aria-label="24-hour free trial">
+        <div className="bmw-billing-trial__copy"><span className="bmw-billing-plan__eyebrow">NO PAYMENT DETAILS REQUIRED</span><h2>1-day free trial</h2><p>Only your first website can use this account's one free trial. It stays public for 24 hours, then pauses automatically. A second website or resuming after expiry requires a paid plan.</p><span className="bmw-billing-plan__detail">One website per account · 24 hours · ₹0</span></div>
+        <div className="bmw-billing-trial__price"><strong>₹0</strong><span>for 24 hours</span></div>
         <button className="studio-primary" type="button" onClick={() => void startTrialActivation()} disabled={trialActivationBusy || checkoutBusy || upgradeBusy || !currentTrialAction || Boolean(productionPublicationPending) || Boolean(upgradePendingOrder) || Boolean(blockedPlanOrder)}>{trialActivationBusy ? "Publishing your website…" : currentTrialAction === "republish" ? "Republish — no charge" : trialEntitlement.status === "active" && trialEntitlement.type === "trial" ? "Trial access requires refresh" : trialEntitlement.status === "expired" ? "Trial expired" : trialEntitlement.status === "not_released" ? "Publishing not released yet" : trialEntitlement.status === "checking" ? "Checking eligibility…" : trialEntitlement.status === "eligible" ? SITE_TRIAL_ACTIVATION_ENABLED ? "Start free 24-hour trial" : "Trial activation not released yet" : "Trial unavailable"}</button>
       </article>
-      <div className="studio-billing-paid-heading"><h2>One-time publishing plans</h2><p>Publishing starts only after payment is verified. No automatic renewal.</p></div>
-      <div className="studio-billing-plans" aria-label="Paid publishing plans">
-        {PUBLISHING_PLANS.map((plan) => <article className={"studio-billing-plan" + (plan.id === "publish_6_months" ? " studio-billing-plan--best-value" : "")} key={plan.id}>
-          <span className="studio-billing-plan__eyebrow">ONE-TIME PAYMENT</span><h3>{plan.label}</h3>
-          <strong className="studio-billing-plan__price">₹{plan.amountRupees.toLocaleString("en-IN")}</strong>
+      <div className="bmw-billing-section-title"><h2>One-time publishing plans</h2><p>Publishing starts only after payment is verified. No automatic renewal.</p></div>
+      <div className="bmw-billing-plans" aria-label="Paid publishing plans">
+        {PUBLISHING_PLANS.map((plan) => <article className={"bmw-billing-plan" + (plan.id === "publish_6_months" ? " bmw-billing-plan--best-value" : "")} key={plan.id}>
+          <span className="bmw-billing-plan__eyebrow">ONE-TIME PAYMENT</span><h3>{plan.label}</h3>
+          <strong className="bmw-billing-plan__price">₹{plan.amountRupees.toLocaleString("en-IN")}</strong>
           <p>{plan.durationDays} days of publishing access.</p>
-          {plan.savingsRupees > 0 ? <span className="studio-billing-plan__saving">Save ₹{plan.savingsRupees} vs monthly</span> : <span className="studio-billing-plan__detail">Flexible short-term option</span>}
-          <span className="studio-billing-plan__detail">No automatic renewal</span>
+          {plan.savingsRupees > 0 ? <span className="bmw-billing-plan__saving">Save ₹{plan.savingsRupees} vs monthly</span> : <span className="bmw-billing-plan__detail">Flexible short-term option</span>}
+          <span className="bmw-billing-plan__detail">No automatic renewal</span>
           <button className="studio-secondary" type="button" onClick={() => void startPaidCheckout(plan)} disabled={checkoutBusy || trialActivationBusy || upgradeBusy || Boolean(upgradePendingOrder) || testPaymentLoading || Boolean(testPaymentError) || Boolean(blockedPlanOrder) || (IS_PRODUCTION_DEPLOYMENT ? !statusChecked || !SITE_PRODUCTION_PAYMENT_LANE_ENABLED || !productionBillingChecked || billingLoading || Boolean(productionPublicationPending?.projectId === activeDraft.projectId) || (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active") : (!SITE_TEST_PAYMENT_LANE_ENABLED || !testHistoryReady || !renewalChecksReady || (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active")))}>{checkoutBusy ? "Preparing secure checkout…" : testPaymentLoading ? "Checking existing orders…" : blockedPlanOrder ? "Resolve existing order first" : testPaymentError ? "Order status unavailable — retry check" : IS_PRODUCTION_DEPLOYMENT ? !SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Production checkout not released yet" : !statusChecked || !productionBillingChecked || billingLoading ? "Checking existing publishing access…" : (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active") ? "Publishing access already active" : "Continue to secure checkout" : (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active") ? "Publishing access already active" : SITE_TEST_PAYMENT_LANE_ENABLED ? !testHistoryReady || !renewalChecksReady ? "Checking existing access…" : SITE_TEST_RENEWAL_READY && trialEntitlement.status === "expired" ? "Renew securely in Test Mode" : "Pay securely in Test Mode" : "Test Mode setup not enabled yet"}</button>
         </article>)}
       </div>
       {(SITE_TEST_PAYMENT_UPGRADES_ENABLED || (IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED)) &&
         (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active") && (
-        <section className="studio-billing-notice" aria-label="Upgrade publishing plan">
+        <section className="bmw-billing-message" aria-label="Upgrade publishing plan">
           <strong>Upgrade this website's current plan</strong>
           <span>Your unused paid time is credited against the higher plan. The server calculates the exact amount before checkout. The new full plan period begins only after successful payment verification.</span>
-          <div className="studio-billing-plans">
+          <div className="bmw-billing-plans">
             {PUBLISHING_PLANS.filter((plan) =>
               plan.amountPaise > Number(billingByProject.get(activeDraft.projectId)?.amount_minor || 0)
             ).map((plan) => (
@@ -2194,7 +2195,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         </section>
       )}
       {upgradePendingOrder && (
-        <div className="studio-billing-notice" role="status">
+        <div className="bmw-billing-message" role="status">
           <strong>Upgrade order · Reconciliation pending</strong>
           <span>Your existing publishing plan remains active until Razorpay confirms the upgrade. Do not create another payment.</span>
           <button className="studio-primary" type="button"
@@ -2213,10 +2214,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       )}
       {error && <div className="studio-alert" role="alert">{error}</div>}
       {billingError && IS_PRODUCTION_DEPLOYMENT && <div className="studio-alert" role="alert">We could not verify existing Production billing access. Checkout is disabled until this check succeeds.</div>}
-      {IS_PRODUCTION_DEPLOYMENT && activeDraft && productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && ["created", "verification", "fulfillment"].includes(productionPublicationPending.phase) && <div className="studio-billing-notice" role="status"><strong>Payment status · Confirmation pending</strong><span>Your existing payment is being checked with Razorpay and the secure server. Do not make another payment.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy}>{busy ? "Checking payment…" : "Check payment status"}</button></div>}
-      {IS_PRODUCTION_DEPLOYMENT && activeDraft && ((productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && productionPublicationPending.phase === "publish") || (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active")) && <div className="studio-billing-notice" role="status"><strong>Paid publishing access · Continue publishing</strong><span>Your payment entitlement is active. Do not make another payment while publishing is being completed.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy || billingLoading}>{busy ? "Retrying publish…" : billingLoading ? "Checking paid access…" : "Retry publishing"}</button></div>}
+      {IS_PRODUCTION_DEPLOYMENT && activeDraft && productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && ["created", "verification", "fulfillment"].includes(productionPublicationPending.phase) && <div className="bmw-billing-message" role="status"><strong>Payment status · Confirmation pending</strong><span>Your existing payment is being checked with Razorpay and the secure server. Do not make another payment.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy}>{busy ? "Checking payment…" : "Check payment status"}</button></div>}
+      {IS_PRODUCTION_DEPLOYMENT && activeDraft && ((productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && productionPublicationPending.phase === "publish") || (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active")) && <div className="bmw-billing-message" role="status"><strong>Paid publishing access · Continue publishing</strong><span>Your payment entitlement is active. Do not make another payment while publishing is being completed.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy || billingLoading}>{busy ? "Retrying publish…" : billingLoading ? "Checking paid access…" : "Retry publishing"}</button></div>}
       {testPaymentError && <div className="studio-alert" role="alert">{testPaymentError}<button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()} disabled={testPaymentLoading}>{testPaymentLoading ? "Checking…" : "Retry order check"}</button></div>}
-      {blockedPlanOrder && <div className="studio-billing-notice" role="status">
+      {blockedPlanOrder && <div className="bmw-billing-message" role="status">
         <strong>Existing order: {blockedPlanOrder.plan?.label || blockedPlanOrder.plan_id || "Test Mode plan"}</strong>
         <span>₹{(Number(blockedPlanOrder.amount_minor || 0) / 100).toLocaleString("en-IN")} · {blockedPlanOrder.plan?.durationDays || "Plan duration unavailable"} days · {String(blockedPlanOrder.order_status).replaceAll("_", " ")}</span>
         {["pending", "created"].includes(blockedPlanOrder.order_status) && <button className="studio-primary" type="button" onClick={() => {
@@ -2231,16 +2232,16 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         {["requesting", "provider_unknown"].includes(blockedPlanOrder.order_status) && <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>Check existing order status</button>}
       </div>}
       {!IS_PRODUCTION_DEPLOYMENT && <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>View Test Mode transaction details</button>}
-      <p className="studio-billing-footnote">{IS_PRODUCTION_DEPLOYMENT ? "Production checkout requires approved Live payment configuration and public entitlement protection. Do not repeat an uncertain payment." : "This Preview workspace is configured for Razorpay Test Mode. Test payments do not activate Production access."}</p>
+      <p className="bmw-billing-footnote">{IS_PRODUCTION_DEPLOYMENT ? "Production checkout requires approved Live payment configuration and public entitlement protection. Do not repeat an uncertain payment." : "This Preview workspace is configured for Razorpay Test Mode. Test payments do not activate Production access."}</p>
     </section>
   </StudioRefreshShell>;
 
 
   if (screen === "test-payments" && activeDraft) return <StudioRefreshShell className="studio-billing-page studio-test-payments-page" activeScreen="billing" breadcrumb="Test Mode transactions" onNavigate={(next) => { if (next === "sites") { setScreen("sites"); return; } setScreen(next); }} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error || testPaymentError} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
-    <section className="studio-dashboard studio-billing-dashboard studio-test-payments">
+    <section className="studio-dashboard bmw-billing-layout studio-test-payments">
       <button className="studio-back" type="button" onClick={() => { setTestPaymentLoading(true); setScreen("publish-plans"); }}><ArrowLeft size={16}/> Back to plans</button>
-      <div className="studio-billing-heading"><span className="studio-kicker">RAZORPAY TEST MODE</span><h1>Test transactions</h1><p>Order and payment records for this website, including server verification and webhook delivery.</p></div>
-      <div className="studio-billing-notice" role="status"><strong>Test Mode payment records · Owner only</strong><span>Only the signed-in owner can view these records. A verified captured payment activates the selected plan and publishes the website.</span></div>
+      <div className="bmw-page-heading"><span className="studio-kicker">RAZORPAY TEST MODE</span><h1>Test transactions</h1><p>Order and payment records for this website, including server verification and webhook delivery.</p></div>
+      <div className="bmw-billing-message" role="status"><strong>Test Mode payment records · Owner only</strong><span>Only the signed-in owner can view these records. A verified captured payment activates the selected plan and publishes the website.</span></div>
       {testPaymentError && <div className="studio-alert" role="alert">{testPaymentError}<button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()}>Try again</button></div>}
       {testPaymentLoading || (!testHistoryReady && !testPaymentError) ? <StudioLoadingSkeleton variant="rows" count={2}/> : testPaymentTransactions.length ? <div className="studio-test-payment-list">
         {testPaymentTransactions.map((item) => {
@@ -2264,45 +2265,45 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             </dl>
           </article>;
         })}
-      </div> : <div className="studio-billing-notice"><strong>No Test Mode transactions yet</strong><span>When you place a Test Mode order, its provider status and reconciliation history will appear here.</span></div>}
+      </div> : <div className="bmw-billing-message"><strong>No Test Mode transactions yet</strong><span>When you place a Test Mode order, its provider status and reconciliation history will appear here.</span></div>}
       <button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()} disabled={testPaymentLoading}>Refresh transaction details</button>
     </section>
   </StudioRefreshShell>;
 
   if (screen === "billing") return <StudioRefreshShell className="studio-billing-page" activeScreen="billing" breadcrumb="Publishing plans" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
-    <section className="studio-dashboard studio-billing-dashboard">
-      <div id="studio-billing-plan-options" className="studio-billing-heading"><span className="studio-kicker">BILLING &amp; PLANS</span><h1>Your website plans</h1><p>See each website's publishing status, plan period, expiry and latest recorded payment. Plans are tied to one website; editing and republishing do not restart the period.</p></div>
+    <section className="studio-dashboard bmw-billing-layout">
+      <div id="studio-billing-plan-options" className="bmw-page-heading"><span className="studio-kicker">BILLING &amp; PLANS</span><h1>Your website plans</h1><p>See each website's publishing status, plan period, expiry and latest recorded payment. Plans are tied to one website; editing and republishing do not restart the period.</p></div>
       <SiteTrialReminderPanel onUpgrade={() => document.getElementById("studio-billing-plan-options")?.scrollIntoView({ behavior: "smooth", block: "start" })}/>
-      <div className="studio-billing-notice" role="status"><strong>{IS_PRODUCTION_DEPLOYMENT ? "Production billing" : "Preview billing · Razorpay Test Mode"}</strong><span>{IS_PRODUCTION_DEPLOYMENT ? "Production checkout and live payments remain disabled until the separate Production release approvals are complete." : "Preview checkout uses Razorpay Test Mode only. A plan changes only after server-side payment verification. Live payments are disabled."} All paid plans are one-time payments with no automatic renewal. Closing checkout does not cancel an order or prove payment failure; check the same order before trying again.</span></div>
-      <div className="studio-billing-trial" aria-label="Free publishing trial">
-        <div className="studio-billing-trial__copy">
-          <span className="studio-billing-plan__eyebrow">START WITHOUT PAYING</span>
+      <div className="bmw-billing-message" role="status"><strong>{IS_PRODUCTION_DEPLOYMENT ? "Production billing" : "Preview billing · Razorpay Test Mode"}</strong><span>{IS_PRODUCTION_DEPLOYMENT ? "Production checkout and live payments remain disabled until the separate Production release approvals are complete." : "Preview checkout uses Razorpay Test Mode only. A plan changes only after server-side payment verification. Live payments are disabled."} All paid plans are one-time payments with no automatic renewal. Closing checkout does not cancel an order or prove payment failure; check the same order before trying again.</span></div>
+      <div className="bmw-billing-trial" aria-label="Free publishing trial">
+        <div className="bmw-billing-trial__copy">
+          <span className="bmw-billing-plan__eyebrow">START WITHOUT PAYING</span>
           <h2>One free 24-hour trial</h2>
           <p>The first eligible website can claim one trial per account. The trial starts when the server confirms activation. At expiry, public access pauses while your saved website stays in your workspace.</p>
-          <span className="studio-billing-plan__detail">One account · one website · one 24-hour trial</span>
+          <span className="bmw-billing-plan__detail">One account · one website · one 24-hour trial</span>
         </div>
-        <div className="studio-billing-trial__price">
+        <div className="bmw-billing-trial__price">
           <strong>₹0</strong>
           <span>for 24 hours</span>
         </div>
       </div>
-      <div className="studio-billing-paid-heading">
+      <div className="bmw-billing-section-title">
         <h2>Need more time?</h2>
         <p>Choose a one-time publishing duration. No subscription and no automatic renewal.</p>
       </div>
-      <div className="studio-billing-plans" aria-label="One-time publishing plans">
-        {PUBLISHING_PLANS.map((plan) => <article className={"studio-billing-plan" + (plan.id === "publish_6_months" ? " studio-billing-plan--best-value" : "")} key={plan.id}>
-          <span className="studio-billing-plan__eyebrow">ONE-TIME PAYMENT</span>
+      <div className="bmw-billing-plans" aria-label="One-time publishing plans">
+        {PUBLISHING_PLANS.map((plan) => <article className={"bmw-billing-plan" + (plan.id === "publish_6_months" ? " bmw-billing-plan--best-value" : "")} key={plan.id}>
+          <span className="bmw-billing-plan__eyebrow">ONE-TIME PAYMENT</span>
           <h3>{plan.label}</h3>
-          <strong className="studio-billing-plan__price">₹{plan.amountRupees.toLocaleString("en-IN")}</strong>
+          <strong className="bmw-billing-plan__price">₹{plan.amountRupees.toLocaleString("en-IN")}</strong>
           <p>{plan.durationDays} days of publishing access.</p>
-          {plan.savingsRupees > 0 ? <span className="studio-billing-plan__saving">Save ₹{plan.savingsRupees} vs monthly</span> : <span className="studio-billing-plan__detail">Flexible short-term option</span>}
-          <span className="studio-billing-plan__detail">No automatic renewal</span>
+          {plan.savingsRupees > 0 ? <span className="bmw-billing-plan__saving">Save ₹{plan.savingsRupees} vs monthly</span> : <span className="bmw-billing-plan__detail">Flexible short-term option</span>}
+          <span className="bmw-billing-plan__detail">No automatic renewal</span>
         </article>)}
       </div>
       {billingError && <div className="studio-alert" role="alert">{billingError} <button className="studio-secondary" type="button" onClick={() => void loadBillingStatuses()}>Try again</button></div>}
-      <div className="studio-billing-sites-heading"><h2>Your website access</h2><p>Trial and paid access status for your websites.</p></div>
-      {billingLoading ? <StudioLoadingSkeleton variant="rows" count={3}/> : sites.length ? <div className="studio-billing-list">
+      <div className="bmw-billing-section-title"><h2>Your website access</h2><p>Trial and paid access status for your websites.</p></div>
+      {billingLoading ? <StudioLoadingSkeleton variant="rows" count={3}/> : sites.length ? <div className="bmw-billing-list">
         {sites.map((site) => {
           const account = billingByProject.get(site.id);
           const status = account?.billing_status || "not_started";
@@ -2332,9 +2333,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           const remainingSeconds = periodEnd
             ? Math.floor((new Date(periodEnd).getTime() - Date.now()) / 1000)
             : null;
-          return <article className="studio-billing-card" key={site.id}>
-            <div className="studio-billing-card__main">
-              <span className="studio-billing-card__site">{site.name}</span>
+          return <article className="bmw-billing-record" key={site.id}>
+            <div className="bmw-billing-record__main">
+              <span className="bmw-billing-record__site">{site.name}</span>
               <strong>{details.title}</strong>
               <p>{details.note}</p>
               {plan ? <p>Plan: {plan.label} · {plan.durationDays} days</p> : null}
@@ -2347,14 +2348,14 @@ function SiteStudioWorkspace({ user, onSignOut }) {
               {account?.last_payment_at ? <p>Latest payment recorded: {formatBillingDate(account.last_payment_at)}</p> : null}
               <button className="studio-secondary" type="button" onClick={() => void openSite(site)} disabled={busy}>Manage this website</button>
             </div>
-            <span className={"studio-billing-status is-" + status}>{status === "not_started" ? "Not started" : status.replaceAll("_", " ")}</span>
+            <span className={"bmw-billing-status is-" + status}>{status === "not_started" ? "Not started" : status.replaceAll("_", " ")}</span>
           </article>;
         })}
       </div> : <div className="studio-empty"><h2>No websites yet</h2><p>Create a website first, then choose the eligible 24-hour trial or a paid publishing plan.</p><button className="studio-primary" type="button" onClick={() => setScreen("templates")}>Browse templates</button></div>}
-      {BILLING_HISTORY_AVAILABLE ? <section className="studio-billing-payment-history" aria-labelledby="studio-billing-payment-history-title">
-        <div className="studio-billing-sites-heading"><h2 id="studio-billing-payment-history-title">Payment history</h2><p>Recent one-time orders across your websites. References are masked for safety.</p></div>
+      {BILLING_HISTORY_AVAILABLE ? <section className="bmw-billing-payment-history" aria-labelledby="studio-billing-payment-history-title">
+        <div className="bmw-billing-section-title"><h2 id="studio-billing-payment-history-title">Payment history</h2><p>Recent one-time orders across your websites. References are masked for safety.</p></div>
         {paymentHistoryError ? <div className="studio-alert" role="alert">{paymentHistoryError}<button className="studio-secondary" type="button" onClick={() => void loadPaymentHistory()} disabled={paymentHistoryLoading}>Try again</button></div> : null}
-        {paymentHistoryLoading ? <StudioLoadingSkeleton variant="rows" count={2}/> : paymentHistory.length ? <div className="studio-billing-list">
+        {paymentHistoryLoading ? <StudioLoadingSkeleton variant="rows" count={2}/> : paymentHistory.length ? <div className="bmw-billing-list">
           {paymentHistory.map((item) => {
             const siteName = sites.find((site) => site.id === item.project_id)?.name || "Website";
             const plan = PUBLISHING_PLANS.find((entry) => entry.id === item.plan_id);
@@ -2366,9 +2367,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
               : item.customer_payment_status === "awaiting_payment" ? "Awaiting payment"
               : item.customer_payment_status === "preparing" ? "Preparing checkout"
               : "Processing";
-            return <article className="studio-billing-card" key={item.project_id + ":" + item.order_kind + ":" + item.order_id}>
-              <div className="studio-billing-card__main">
-                <span className="studio-billing-card__site">{siteName}</span>
+            return <article className="bmw-billing-record" key={item.project_id + ":" + item.order_kind + ":" + item.order_id}>
+              <div className="bmw-billing-record__main">
+                <span className="bmw-billing-record__site">{siteName}</span>
                 <strong>{item.order_kind === "upgrade" ? "Upgrade to " : ""}{plan?.label || item.plan_id || "Publishing plan"} · ₹{(Number(item.amount_minor || 0) / 100).toLocaleString("en-IN")}</strong>
                 <p>{statusLabel} · Ordered {formatBillingDate(item.order_created_at)}</p>
                 {refundReview && <>
@@ -2384,12 +2385,12 @@ function SiteStudioWorkspace({ user, onSignOut }) {
                 {item.provider_payment_reference_masked ? <p>Payment: {item.provider_payment_reference_masked}</p> : null}
                 {IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED && canRequestLiveRefundReview(item) ? <button className="studio-secondary" type="button" onClick={() => void requestLiveRefundReview(item)} disabled={paymentHistoryLoading}>Request refund review</button> : null}
               </div>
-              <span className={"studio-billing-status is-" + (item.customer_payment_status || "processing")}>{statusLabel}</span>
+              <span className={"bmw-billing-status is-" + (item.customer_payment_status || "processing")}>{statusLabel}</span>
             </article>;
           })}
-        </div> : <div className="studio-billing-notice"><strong>No payment orders yet</strong><span>When you place a publishing order, its status and masked references will appear here.</span></div>}
+        </div> : <div className="bmw-billing-message"><strong>No payment orders yet</strong><span>When you place a publishing order, its status and masked references will appear here.</span></div>}
       </section> : null}
-      <p className="studio-billing-footnote">Paid plans do not auto-renew. Each plan belongs to one website and template. You can edit and republish that website while access is active; republishing does not reset expiry. To publish, renew or upgrade, choose Manage this website and continue through its publish and billing flow. Downloadable tax invoices are not available in this first-launch view.</p>
+      <p className="bmw-billing-footnote">Paid plans do not auto-renew. Each plan belongs to one website and template. You can edit and republish that website while access is active; republishing does not reset expiry. To publish, renew or upgrade, choose Manage this website and continue through its publish and billing flow. Downloadable tax invoices are not available in this first-launch view.</p>
     </section>
   </StudioRefreshShell>;
 
@@ -2468,10 +2469,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     : <StudioRefreshShell className="studio-help-disabled" activeScreen="sites" breadcrumb="My workspace" onNavigate={setScreen} onSignOut={onSignOut}><section className="studio-empty" role="status"><h1>Help &amp; Feedback is not activated</h1><p>Customer support remains unavailable until its Production release gates are approved.</p></section></StudioRefreshShell>;
 
   if (screen === "profile") return <StudioRefreshShell className="studio-profile-page" activeScreen="profile" breadcrumb="Profile & security" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
-    <section className="studio-dashboard studio-profile">
-      <span className="studio-kicker">YOUR ACCOUNT</span><h1>Profile & security</h1>
-      <p className="studio-profile-email">Signed in as <strong>{user.email}</strong></p>
-      <form className="studio-profile-form" onSubmit={updatePassword}>
+    <section className="studio-dashboard bmw-account-layout">
+      <div className="bmw-page-heading"><span className="studio-kicker">YOUR ACCOUNT</span><h1>Profile &amp; security</h1><p>Manage your password and account access.</p></div>
+      <div className="bmw-account-identity"><span><ShieldCheck size={22}/></span><div><small>Signed in as</small><strong>{user.email}</strong></div></div>
+      <form className="bmw-account-card" onSubmit={updatePassword}>
         <h2>Change password</h2>
         <label htmlFor="studio-profile-new-password">New password<input id="studio-profile-new-password" type="password" autoComplete="new-password" aria-describedby="studio-profile-password-hint" minLength="8" required value={profilePassword} onChange={e=>setProfilePassword(e.target.value)} /></label>
         <p className="studio-profile-password-hint" id="studio-profile-password-hint">Use at least 8 characters for your new password.</p>
@@ -2481,7 +2482,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         {profileNotice && <div className="studio-success" role="status">{profileNotice}</div>}
         <button className="studio-primary" type="submit" disabled={profileSaving}>{profileSaving ? "Updating…" : "Update password"}</button>
       </form>
-      {SITE_ACCOUNT_DELETION_ENABLED && <form className="studio-profile-form" onSubmit={deleteMyAccount}>
+      {SITE_ACCOUNT_DELETION_ENABLED && <form className="bmw-account-card bmw-account-card--danger" onSubmit={deleteMyAccount}>
         <h2>Delete account permanently</h2>
         <p>This removes your account and websites. Required financial records may be retained separately. This action cannot be undone. Sign in again before confirming if your session is not recent.</p>
         <label htmlFor="studio-delete-email">Confirm your email<input id="studio-delete-email" type="email" autoComplete="email" required value={deletionEmail} onChange={e=>setDeletionEmail(e.target.value)} disabled={deletionBusy}/></label>
