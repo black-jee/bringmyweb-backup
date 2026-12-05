@@ -24,6 +24,8 @@ on:
       - 'supabase/functions/manage-user-accounts/**'
       - 'supabase/config.toml'
       - 'src/site-studio/SiteStudioWorkspace.jsx'
+      - 'src/site-studio/refund-review-ui.js'
+      - 'tests/site-studio/refund-review-ui.test.js'
       - 'tests/site-studio/razorpay-provider-core.test.js'
       - 'tests/site-studio/live-payment-function-package.test.js'
       - 'tests/site-studio/live-payment-package-manifest.test.js'
@@ -61,6 +63,8 @@ jobs:
         run: npx --yes deno@2.9.6 test supabase/functions/_shared/account-deletion.test.ts
       - name: Test upgrade mocked provider claim
         run: node --experimental-strip-types --test tests/site-studio/test-upgrade-provider-claim.test.mjs
+      - name: Refund review state regression
+        run: node --test tests/site-studio/refund-review-ui.test.js
       - name: Mocked Razorpay transport tests
         run: node --test tests/site-studio/razorpay-provider-core.test.js
       - name: Live payment package contracts
@@ -78,3 +82,22 @@ jobs:
           psql -X -h 127.0.0.1 -U postgres -d payment_rpc_fixture -v ON_ERROR_STOP=1 -f supabase/proposals/production-payment-rpc-isolation.test.sql
       - name: Test upgrade claim PostgreSQL 17 multi-session race
         run: bash scripts/test-test-upgrade-provider-claim-concurrency.sh
+  full-release-build:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[full-validation]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Changed Edge Function Deno type checks
+        run: |
+          npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/delete-account/index.ts supabase/functions/manage-user-accounts/index.ts supabase/functions/create-site-test-payment-upgrade-order/index.ts supabase/functions/create-site-live-payment-upgrade-order/index.ts
+      - name: Full repository release validation and frontend compilation
+        run: npm run build

@@ -1,6 +1,7 @@
 import { assertPrivateSiteAssetDelivery, resolveOwnerSiteAssetUrls, resolvePublicSiteAssetUrls } from "./site-asset-urls.js";
 import { StudioLoadingSkeleton, StudioLoadingState } from "./StudioLoadingSkeleton.jsx";
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import { attachRefundReviews, canRequestLiveRefundReview, normalizeRefundReason, reviewPresentation, isReviewId } from "./refund-review-ui.js";
 import { StudioRefreshShell } from "./refresh/StudioRefreshShell.jsx";
 import { StudioSiteCard } from "./refresh/StudioSiteCard.jsx";
 import { StudioTemplateCard } from "./refresh/StudioTemplateCard.jsx";
@@ -34,6 +35,7 @@ const IS_PRODUCTION_DEPLOYMENT = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "product
 const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
 const CUSTOMER_SUPPORT_ENABLED = import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true";
 const SITE_BILLING_HISTORY_ENABLED = import.meta.env.VITE_SITE_BILLING_HISTORY_ENABLED === "true";
+const SITE_ACCOUNT_DELETION_ENABLED = import.meta.env.VITE_SITE_ACCOUNT_DELETION_ENABLED === "true";
 const LEGACY_ASSET_BUCKET = "site-studio-assets";
 const PRIVATE_ASSET_BUCKET = "site-studio-assets-private";
 const ASSET_BUCKET = PRIVATE_ASSET_DELIVERY_ENABLED ? PRIVATE_ASSET_BUCKET : LEGACY_ASSET_BUCKET;
@@ -543,6 +545,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [billingError, setBillingError] = useState("");
   const [paymentHistory, setPaymentHistory] = useState([]);
   const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
+  const refundRequestLock = React.useRef(false);
   const [paymentHistoryError, setPaymentHistoryError] = useState("");
   const [trialEntitlement, setTrialEntitlement] = useState({ status: "checking", type: null, expiresAt: null, error: false });
   const [checkoutBusy, setCheckoutBusy] = useState(false);
@@ -600,6 +603,12 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [profileSaving, setProfileSaving] = useState(false);
   const [profileNotice, setProfileNotice] = useState("");
   const [profileError, setProfileError] = useState("");
+  const [deletionEmail, setDeletionEmail] = useState("");
+  const [deletionConfirmation, setDeletionConfirmation] = useState("");
+  const [deletionBusy, setDeletionBusy] = useState(false);
+  const [deletionMessage, setDeletionMessage] = useState("");
+  const [deletionPaymentBlocked, setDeletionPaymentBlocked] = useState(false);
+  const deletionLock = React.useRef(false);
   const [supportProjectId, setSupportProjectId] = useState("");
   const [workspaceUpdatesOpen, setWorkspaceUpdatesOpen] = useState(false);
   const [workspaceProfileOpen, setWorkspaceProfileOpen] = useState(false);
@@ -723,54 +732,61 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     }
     setPaymentHistoryLoading(true);
     setPaymentHistoryError("");
+    setPaymentHistory(previous => previous.map(order => ({ ...order, refundReviewChecked: false })));
     try {
       const liveHistory = IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED;
       const { data, error: requestError } = await supabase.rpc(liveHistory ? "get_my_site_live_payment_history" : "get_my_site_publishing_payment_history", {
         p_project_id: null,
         p_limit: 50,
       });
-      if (requestError) throw requestError;
-      const orders = Array.isArray(data) ? data : [];
-      const reviewOrderIds = orders.filter((item) => item.customer_payment_status === "paid" || item.order_status === "failed").map((item) => item.order_id);
+      if (requestError || !Array.isArray(data)) throw new Error("Payment history could not be verified.");
+      const orders = data;
+      const reviewOrderIds = [...new Set(orders.filter(item => item.customer_payment_status === "paid" || item.order_status === "failed").map(item => item.order_id))];
       if ((liveHistory || SITE_TEST_PAYMENT_REPLACEMENT_ENABLED) && reviewOrderIds.length) {
-        const { data: reviews, error: reviewError } = await supabase.rpc(liveHistory ? "get_my_site_live_refund_reviews" : "get_my_test_refund_reviews", {
-          p_order_ids: reviewOrderIds,
-        });
-        if (reviewError) throw reviewError;
-        const reviewsByOrder = new Map((reviews || []).map((review) => [review.order_id, review]));
-        setPaymentHistory(orders.map((order) => ({ ...order, refundReview: reviewsByOrder.get(order.order_id) })));
+        // Preserve payment history even if the separate review lookup fails.
+        setPaymentHistory(attachRefundReviews(orders, null, {live: liveHistory, confirmed: false}));
+        try {
+          const { data: reviews, error: reviewError } = await supabase.rpc(liveHistory ? "get_my_site_live_refund_reviews" : "get_my_test_refund_reviews", {p_order_ids: reviewOrderIds});
+          const attached = attachRefundReviews(orders, reviews, {live: liveHistory, confirmed: !reviewError});
+          setPaymentHistory(attached);
+          if (attached.some(item => !item.refundReviewChecked)) setPaymentHistoryError("Review status could not be verified. Your payment history is still shown. Refresh Billing before requesting a review.");
+        } catch {
+          setPaymentHistoryError("Review status could not be verified. Your payment history is still shown. Refresh Billing before requesting a review.");
+        }
       } else {
-        setPaymentHistory(orders);
+        setPaymentHistory(attachRefundReviews(orders, [], {live: liveHistory, confirmed: false}));
       }
-    } catch (reason) {
-      setPaymentHistoryError(reason?.message || "Payment history is temporarily unavailable. Do not repeat a payment while its status is uncertain.");
+    } catch {
+      setPaymentHistoryError("Payment history is temporarily unavailable. Do not repeat a payment while its status is uncertain.");
     } finally {
       setPaymentHistoryLoading(false);
     }
   }, []);
 
   const requestLiveRefundReview = async (item) => {
-    if (!IS_PRODUCTION_DEPLOYMENT || !SITE_PRODUCTION_PAYMENT_LANE_ENABLED || !item?.order_id) return;
-    const reason = window.prompt("Tell us why you need a refund review (10–1000 characters). This requests a manual review and does not issue an automatic refund.");
-    if (reason === null) return;
-    if (reason.trim().length < 10 || reason.trim().length > 1000) {
+    if (!IS_PRODUCTION_DEPLOYMENT || !SITE_PRODUCTION_PAYMENT_LANE_ENABLED || refundRequestLock.current || paymentHistoryLoading || !canRequestLiveRefundReview(item)) return;
+    const raw = window.prompt("Describe the issue in 10–1000 characters. This is a manual review, not an automatic refund. Do not include passwords, OTPs, card details or other sensitive information.");
+    if (raw === null) return;
+    const reason = normalizeRefundReason(raw);
+    if (!reason) {
       setPaymentHistoryError("Describe the issue in 10 to 1000 characters so support can review it.");
       return;
     }
+    refundRequestLock.current = true;
     setPaymentHistoryLoading(true);
     setPaymentHistoryError("");
+    setPaymentHistory(previous => previous.map(order => order.order_id === item.order_id && order.order_kind === item.order_kind ? {...order, refundReviewChecked: false} : order));
     try {
-      const { error: requestError } = await supabase.rpc("request_my_site_live_refund_review", {
-        p_order_id: item.order_id,
-        p_order_kind: item.order_kind,
-        p_reason: reason.trim(),
-      });
-      if (requestError) throw requestError;
-      setNotice("Your refund review request was recorded. We will update its status in Billing.");
+      const { data: reviewId, error: requestError } = await supabase.rpc("request_my_site_live_refund_review", {p_order_id: item.order_id, p_order_kind: item.order_kind, p_reason: reason});
+      if (requestError || !isReviewId(reviewId)) throw new Error("review_unconfirmed");
+      setNotice("Review request recorded. It does not confirm a refund. Check Billing for updates.");
       await loadPaymentHistory();
-    } catch (reasonError) {
-      setPaymentHistoryError(reasonError?.message || "The refund review request could not be recorded. Do not submit the same request repeatedly.");
+    } catch {
+      await loadPaymentHistory();
+      setPaymentHistory(previous => previous.map(order => order.order_id === item.order_id && order.order_kind === item.order_kind && !order.refundReview ? {...order, refundReviewChecked: false} : order));
+      setPaymentHistoryError("The review request could not be confirmed. Check Billing before submitting again; contact support if it is still unavailable.");
     } finally {
+      refundRequestLock.current = false;
       setPaymentHistoryLoading(false);
     }
   };
@@ -2036,6 +2052,42 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     } finally { setProfileSaving(false); }
   };
 
+  const deleteMyAccount = async (event) => {
+    event.preventDefault();
+    if (!SITE_ACCOUNT_DELETION_ENABLED || deletionLock.current || profileSaving || !user.email || deletionEmail.trim().toLowerCase() !== user.email.trim().toLowerCase() || deletionConfirmation !== "DELETE") return;
+    deletionLock.current = true;
+    setDeletionBusy(true);
+    setDeletionMessage("");
+    setDeletionPaymentBlocked(false);
+    try {
+      const {data,error: deletionError} = await supabase.functions.invoke("delete-account", {body:{email:deletionEmail.trim(),confirmation:"DELETE"}});
+      if (deletionError) {
+        let response = null;
+        try { response = await deletionError.context?.json(); } catch { /* safe fallback */ }
+        if (deletionError.context?.status === 409 && response?.code === "site_publishing_payment_pending") {
+          setDeletionPaymentBlocked(true);
+          setDeletionMessage("An existing payment needs resolution. No cleanup was started. Check Billing or contact support; do not pay again just to delete your account.");
+        } else if (deletionError.context?.status === 401) {
+          setDeletionMessage("For security, sign out and sign in again, then return here within ten minutes to confirm deletion.");
+        } else if (deletionError.context?.status === 403) {
+          setDeletionMessage("Self-service deletion is unavailable for this account. Contact support.");
+        } else {
+          setDeletionMessage("Deletion could not be confirmed. Refresh your account status before retrying or contact support.");
+        }
+        return;
+      }
+      if (data?.deleted !== true) throw new Error("deletion_unconfirmed");
+      setDeletionEmail("");
+      setDeletionConfirmation("");
+      await onSignOut();
+    } catch {
+      setDeletionMessage("Deletion or sign-out could not be confirmed. Check account status before retrying; contact support if needed.");
+    } finally {
+      deletionLock.current = false;
+      setDeletionBusy(false);
+    }
+  };
+
   const copyPublicLink = async (slug) => {
     const url = window.location.origin + "/site/" + slug;
     const fallbackCopy = () => {
@@ -2274,8 +2326,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             const siteName = sites.find((site) => site.id === item.project_id)?.name || "Website";
             const plan = PUBLISHING_PLANS.find((entry) => entry.id === item.plan_id);
             const refundReview = item.refundReview;
-            const statusLabel = refundReview ? "Payment captured · refund review"
-              : item.customer_payment_status === "paid" ? "Paid / verified"
+            const reviewCopy = refundReview ? reviewPresentation(refundReview) : null;
+            const statusLabel = item.customer_payment_status === "paid" ? "Paid / verified"
               : item.customer_payment_status === "failed" ? "Failed"
               : item.customer_payment_status === "checking_payment" ? "Checking payment with provider"
               : item.customer_payment_status === "awaiting_payment" ? "Awaiting payment"
@@ -2287,7 +2339,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
                 <strong>{item.order_kind === "upgrade" ? "Upgrade to " : ""}{plan?.label || item.plan_id || "Publishing plan"} · ₹{(Number(item.amount_minor || 0) / 100).toLocaleString("en-IN")}</strong>
                 <p>{statusLabel} · Ordered {formatBillingDate(item.order_created_at)}</p>
                 {refundReview && <>
-                  <p>Refund review: {(refundReview.review_status || refundReview.ticket_status || "requested").replaceAll("_", " ")} · requested {formatBillingDate(refundReview.requested_at || refundReview.captured_at)}</p>
+                  <p>Refund review: {reviewCopy.label} · requested {formatBillingDate(refundReview.requested_at || refundReview.captured_at)}</p>
+                  <p>{reviewCopy.detail}</p>
+                  {refundReview.review_id ? <p>Review reference: {refundReview.review_id}</p> : null}
                   {refundReview.ticket_id ? <p>Support reference {refundReview.ticket_id}</p> : null}
                   {CUSTOMER_SUPPORT_ENABLED && <button className="studio-secondary" type="button" onClick={() => setScreen("help")}>Open support history</button>}
                 </>}
@@ -2295,7 +2349,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
                 <p>Receipt reference: {item.receipt_reference || "Not available"}</p>
                 {item.provider_order_reference_masked ? <p>Order: {item.provider_order_reference_masked}</p> : null}
                 {item.provider_payment_reference_masked ? <p>Payment: {item.provider_payment_reference_masked}</p> : null}
-                {IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED && item.customer_payment_status === "paid" && !refundReview ? <button className="studio-secondary" type="button" onClick={() => void requestLiveRefundReview(item)} disabled={paymentHistoryLoading}>Request refund review</button> : null}
+                {IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED && canRequestLiveRefundReview(item) ? <button className="studio-secondary" type="button" onClick={() => void requestLiveRefundReview(item)} disabled={paymentHistoryLoading}>Request refund review</button> : null}
               </div>
               <span className={"studio-billing-status is-" + (item.customer_payment_status || "processing")}>{statusLabel}</span>
             </article>;
@@ -2394,7 +2448,17 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         {profileNotice && <div className="studio-success" role="status">{profileNotice}</div>}
         <button className="studio-primary" type="submit" disabled={profileSaving}>{profileSaving ? "Updating…" : "Update password"}</button>
       </form>
-      <button className="studio-back studio-profile-signout" type="button" onClick={onSignOut}><LogOut size={16}/> Sign out</button>
+      {SITE_ACCOUNT_DELETION_ENABLED && <form className="studio-profile-form" onSubmit={deleteMyAccount}>
+        <h2>Delete account permanently</h2>
+        <p>This removes your account and websites. Required financial records may be retained separately. This action cannot be undone. Sign in again before confirming if your session is not recent.</p>
+        <label htmlFor="studio-delete-email">Confirm your email<input id="studio-delete-email" type="email" autoComplete="email" required value={deletionEmail} onChange={e=>setDeletionEmail(e.target.value)} disabled={deletionBusy}/></label>
+        <label htmlFor="studio-delete-confirmation">Type DELETE<input id="studio-delete-confirmation" autoComplete="off" required value={deletionConfirmation} onChange={e=>setDeletionConfirmation(e.target.value)} disabled={deletionBusy}/></label>
+        {deletionMessage && <p className="studio-alert" role="alert">{deletionMessage}</p>}
+        {deletionPaymentBlocked && <button className="studio-secondary" type="button" onClick={()=>setScreen("billing")}>Check Billing</button>}
+        {deletionPaymentBlocked && CUSTOMER_SUPPORT_ENABLED && <button className="studio-secondary" type="button" onClick={()=>setScreen("help")}>Contact support</button>}
+        <button className="studio-secondary" type="submit" disabled={deletionBusy || profileSaving || !user.email || deletionEmail.trim().toLowerCase() !== user.email.trim().toLowerCase() || deletionConfirmation !== "DELETE"}>{deletionBusy ? "Deleting…" : "Permanently delete account"}</button>
+      </form>}
+      <button className="studio-back studio-profile-signout" type="button" disabled={deletionBusy} onClick={onSignOut}><LogOut size={16}/> Sign out</button>
     </section>
   </StudioRefreshShell>;
 

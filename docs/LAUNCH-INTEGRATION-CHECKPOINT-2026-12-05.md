@@ -15,3 +15,7 @@ Live upgrade request now uses the source-pinned, locally tested claim-before-POS
 ## Third tranche
 
 Test upgrade handler and service-only atomic claim proposal, with locally mocked transport tests and a real eight-session PostgreSQL 17 concurrency fixture. The handler now reconciles the exact receipt instead of reopening an uncertain order. This is a staged increment: full source-proof revalidation, reciprocal base/upgrade exclusion, retention and renewed entitlement modules must be consolidated before Testing001 deployment. No automatic migration or deployment.
+
+## Fourth tranche
+
+Customer refund-review state is separated from payment state and review lookup failure does not erase receipts. The account-deletion form requires exact email and DELETE confirmation, handles pending-payment conflicts, and is default-off through VITE_SITE_ACCOUNT_DELETION_ENABLED. Full-build job runs only on explicitly marked full-validation pushes or manual dispatch to conserve CI minutes; all existing focused checks still run. No release environment variables changed. Trial and renewal integration, complete installation package and customer acceptance remain pending.
