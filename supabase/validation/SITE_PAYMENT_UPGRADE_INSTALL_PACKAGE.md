@@ -2,9 +2,9 @@
 
 **Status:** approval-gated install package; user has approved Testing001 and Production installation, subject to separate pre-install snapshots and access  
 **Target for first installation review:** Testing001 (`vctyqqzedytovfsayqae`)  
-**Production:** approved by user, but installation remains blocked until the Production Supabase connection grants access and a fresh snapshot passes  
+**Production:** accessible for read-only review, but this Test Mode package is not applicable to Production; Production has a separate clean one-time publishing ledger and requires a separate live-payment upgrade design  
 **Package:** `supabase/validation/site_payment_upgrade_install_package.sql`  
-**Package Git blob SHA:** `1f8f6df453eb559c823dc97e9cb16a3dca55dcb8`
+**Package Git blob SHA:** `REPLACE_PACKAGE_SHA`
 
 ## What this package contains
 
@@ -27,9 +27,9 @@ The package is kept byte-for-byte synchronized with those three proposal sources
 - The SQL does not delete, rewrite, or reset original payment/order history.
 - The payment-history UI remains disabled until its RPC is installed and verified; downloadable tax invoices are not part of this package.
 
-## Read-only Testing001 compatibility review
+## Testing001 installation and independent verification
 
-The existing Testing001 catalog was inspected without writes. The current project, publication, version, billing, one-time publishing-order, Test Mode lane, and schema-readiness objects match the columns used by the proposals. The existing schema-readiness marker was true at inspection time. The two upgrade ledger tables were absent, and the proposal RPCs were not installed.
+The Testing001 pre-install snapshot confirmed schema readiness true, 132 migrations, six existing Test Mode orders, 37 billing accounts and 118 projects; upgrade tables/RPCs were absent. The package was installed atomically as migration `install_site_payment_upgrade_package_20261205`. Independent post-install checks confirmed 133 migrations, both private upgrade tables with RLS enabled and no direct API-role table privileges, owner-scoped quote/reservation/history RPC grants, service-role-only provider/evidence/finalizer RPCs, and unchanged existing order/billing/project counts. A follow-up correction now adds verified Test Mode first-purchase order evidence to the quote eligibility rule.
 
 The live Test Mode lane is configured as a global enabled lane for authenticated owners of eligible registered templates; the retained fixture columns are not owner/project allowlists, as documented by the existing multi-owner migration.
 
@@ -51,4 +51,4 @@ The live Test Mode lane is configured as a global enabled lane for authenticated
 
 If the transaction fails, PostgreSQL rolls back the package. If it succeeds but a post-install check fails, keep all customer-facing flags disabled and investigate. Do not drop upgrade ledgers or payment evidence as a rollback shortcut.
 
-**The user has approved installation in Testing001 and Production. Approval does not waive the separate snapshot, access, compatibility, and post-install verification gates for either environment.**
+**The user has approved Testing001 and Production work. The Test Mode package was installed only in Testing001. It must not be installed in Production: Production has no Test Mode lane and uses the separate `site_publishing_orders` one-time ledger. Production requires its own live-payment implementation and independent release gates.**

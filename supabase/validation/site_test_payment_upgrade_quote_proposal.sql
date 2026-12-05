@@ -138,8 +138,10 @@ begin
   end;
 
   -- A billing row alone is not sufficient proof of the source purchase.
-  -- Require the exact latest paid one-time order and captured payment identity
-  -- to exist in the immutable publishing-order ledger before issuing credit.
+  -- Accept the exact captured order from either the legacy one-time publishing
+  -- ledger, the Test Mode first-purchase ledger plus its processed payment
+  -- evidence, or a prior paid Test Mode upgrade. Test Mode first purchases do
+  -- not live in site_publishing_orders, so that ledger alone is insufficient.
   if not exists (
     select 1
       from private.site_publishing_orders source_order
@@ -153,6 +155,32 @@ begin
        and source_order.provider_order_id = v_billing.razorpay_order_id
        and source_order.provider_payment_id = v_billing.razorpay_payment_id
        and source_order.paid_at is not null
+       and source_order.paid_at <= v_now
+  ) and not exists (
+    select 1
+      from private.site_test_payment_orders source_test_order
+     where source_test_order.project_id = p_project_id
+       and source_test_order.owner_user_id = v_owner
+       and source_test_order.status = 'paid'
+       and source_test_order.verification_status = 'verified'
+       and source_test_order.plan_id = v_billing.billing_plan_id
+       and source_test_order.amount_minor = v_billing.amount_minor
+       and source_test_order.currency = 'INR'
+       and source_test_order.duration_days = v_source_days
+       and source_test_order.provider_order_id = v_billing.razorpay_order_id
+       and source_test_order.provider_payment_id = v_billing.razorpay_payment_id
+       and source_test_order.paid_at is not null
+       and source_test_order.paid_at <= v_now
+       and exists (
+         select 1
+           from private.site_test_payment_webhook_events source_evidence
+          where source_evidence.order_id = source_test_order.id
+            and source_evidence.provider_payment_id = source_test_order.provider_payment_id
+            and source_evidence.processing_status = 'processed'
+            and source_evidence.processed_at is not null
+            and source_evidence.processed_at <= v_now
+            and source_evidence.verification_source in ('checkout_api','webhook','reconciliation_api')
+       )
   ) and not exists (
     -- A prior upgrade is also a valid source purchase for a later upgrade.
     -- The upgrade ledger records the target plan's full entitlement price,
@@ -168,6 +196,7 @@ begin
        and prior_upgrade.provider_order_id = v_billing.razorpay_order_id
        and prior_upgrade.provider_payment_id = v_billing.razorpay_payment_id
        and prior_upgrade.paid_at is not null
+       and prior_upgrade.paid_at <= v_now
   ) then
     raise exception 'test_payment_upgrade_source_payment_evidence_missing' using errcode = '55000';
   end if;

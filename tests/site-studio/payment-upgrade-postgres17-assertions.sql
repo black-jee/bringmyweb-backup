@@ -15,13 +15,20 @@ insert into public.site_billing_accounts(
   now()-interval '50 days',now()+interval '40 days',now()-interval '50 days',
   'order_source_123','pay_source_123'
 );
-insert into private.site_publishing_orders(
-  project_id,owner_user_id,plan_id,amount_minor,currency,duration_days,
-  receipt,provider_order_id,provider_payment_id,status,paid_at
+insert into private.site_test_payment_orders(
+  id,project_id,owner_user_id,plan_id,amount_minor,currency,duration_days,
+  provider_order_id,provider_payment_id,status,verification_status,paid_at,checkout_verified_at
 ) values (
+  '77777777-7777-4777-8777-777777777777',
   '22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111',
-  'publish_3_months',70000,'INR',90,'source_receipt_123',
-  'order_source_123','pay_source_123','paid',now()-interval '50 days'
+  'publish_3_months',70000,'INR',90,'order_source_123','pay_source_123',
+  'paid','verified',now()-interval '50 days',now()-interval '50 days'
+);
+insert into private.site_test_payment_webhook_events(
+  provider_event_id,order_id,provider_payment_id,processing_status,processed_at,verification_source
+) values (
+  'evt_source_paid_123','77777777-7777-4777-8777-777777777777','pay_source_123',
+  'processed',now()-interval '50 days','checkout_api'
 );
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',false);
 

@@ -222,6 +222,11 @@ test("customer payment history distinguishes checkout preparation and provider u
 test("proration quote requires the matching paid source order and payment evidence", async () => {
   const sql = await read("../../supabase/validation/site_test_payment_upgrade_quote_proposal.sql");
   assert.match(sql, /private\.site_publishing_orders source_order/);
+  assert.match(sql, /private\.site_test_payment_orders source_test_order/);
+  assert.match(sql, /source_test_order\.verification_status = 'verified'/);
+  assert.match(sql, /private\.site_test_payment_webhook_events source_evidence/);
+  assert.match(sql, /source_evidence\.processing_status = 'processed'/);
+  assert.match(sql, /source_evidence\.verification_source in \('checkout_api','webhook','reconciliation_api'\)/);
   assert.match(sql, /private\.site_test_payment_upgrade_orders prior_upgrade/);
   assert.match(sql, /prior_upgrade\.target_plan_id = v_billing\.billing_plan_id/);
   assert.match(sql, /prior_upgrade\.provider_payment_id = v_billing\.razorpay_payment_id/);

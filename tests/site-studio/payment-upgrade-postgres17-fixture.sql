@@ -36,6 +36,30 @@ create table private.site_test_payment_lane_settings(
 );
 insert into private.site_test_payment_lane_settings(singleton,enabled) values(true,true);
 
+create table private.site_test_payment_orders(
+  id uuid primary key,
+  project_id uuid not null references public.site_projects(id),
+  owner_user_id uuid not null references auth.users(id),
+  plan_id text not null,
+  amount_minor integer not null,
+  currency text not null,
+  duration_days integer not null,
+  provider_order_id text not null,
+  provider_payment_id text not null,
+  status text not null,
+  verification_status text not null,
+  paid_at timestamptz,
+  checkout_verified_at timestamptz
+);
+create table private.site_test_payment_webhook_events(
+  provider_event_id text primary key,
+  order_id uuid not null references private.site_test_payment_orders(id),
+  provider_payment_id text not null,
+  processing_status text not null,
+  processed_at timestamptz,
+  verification_source text not null
+);
+
 create table public.site_projects(
   id uuid primary key,
   owner_user_id uuid not null references auth.users(id),
