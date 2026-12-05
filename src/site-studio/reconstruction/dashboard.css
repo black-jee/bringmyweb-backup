@@ -33,3 +33,10 @@ button.bmw-metric{cursor:pointer}.bmw-metric.is-selected{border-color:var(--bmw-
 @media(hover:hover){.bmw-showcase-tile:hover,.bmw-start-tile:hover{transform:translateY(-3px)}}
 @media(max-width:760px){.bmw-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.bmw-showcase-focus{flex-wrap:wrap}.bmw-showcase-actions{width:100%}.bmw-showcase-actions button{flex:1;padding-inline:8px}.bmw-showcase-tile{flex-basis:218px}.bmw-start-tile{flex-basis:164px}.bmw-metric{padding:13px}}
 @media(prefers-reduced-motion:reduce){.bmw-dashboard-overview *{transition:none!important;scroll-behavior:auto!important}}
+
+/* A single selectable control per tile; only the selected tile mounts a live preview. */
+.bmw-showcase-tile{position:relative;cursor:default}
+.bmw-showcase-tile>.bmw-showcase-caption{border:0;background:white;text-align:left;min-height:48px;cursor:pointer;font-family:var(--bmw-body)}
+.bmw-showcase-tile>.bmw-showcase-caption::after{content:"";position:absolute;inset:0;border-radius:22px}
+.bmw-showcase-tile:focus-within{outline:2px solid var(--bmw-primary);outline-offset:2px}
+.bmw-showcase-art{color:var(--bmw-primary-hover)}
