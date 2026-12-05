@@ -182,7 +182,7 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
     setSuccess("");
     try {
       const normalizedEmail = email.trim();
-      if (!normalizedEmail) throw new Error("Enter your email address.");
+      if (!isReset && !normalizedEmail) throw new Error("Enter your email address.");
 
       if (isForgot) {
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
