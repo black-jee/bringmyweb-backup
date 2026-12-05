@@ -67,6 +67,16 @@ declare previous jsonb:=to_jsonb(old); proposed jsonb:=to_jsonb(new); col text; 
 begin
  foreach col in array tg_argv loop
    if proposed->col is distinct from previous->col then
+     -- First successful base finalization assigns its version exactly once.
+     -- A detached or already paid order can never use this exception.
+     if tg_table_name='site_test_payment_orders' and col='finalized_version_id'
+        and previous->col='null'::jsonb and proposed->col is distinct from 'null'::jsonb
+        and old.status='created' and new.status='paid'
+        and new.owner_user_id is not null and new.project_id is not null
+        and (new.owner_user_id,new.project_id)=(old.owner_user_id,old.project_id)
+        and exists(select 1 from public.site_versions v
+          where v.id=(proposed->>col)::uuid and v.owner_user_id=new.owner_user_id and v.project_id=new.project_id)
+     then continue;end if;
      if proposed->col is distinct from 'null'::jsonb then
        raise exception 'financial_association_immutable' using errcode='23514';
      end if;
