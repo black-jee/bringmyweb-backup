@@ -93,3 +93,26 @@ verify_jwt = true
 
 [functions.razorpay-site-publishing-webhook]
 verify_jwt = false
+
+# Live Mode uses independent function names so Testing001 can keep its Test
+# Mode lane available while the Live package is installed and verified.
+[functions.create-site-live-publishing-order]
+verify_jwt = true
+[functions.verify-site-live-publishing-payment]
+verify_jwt = true
+[functions.reconcile-site-live-publishing-order]
+verify_jwt = true
+[functions.reconcile-my-site-live-publishing-order]
+verify_jwt = true
+[functions.razorpay-live-order-webhook]
+verify_jwt = false
+[functions.razorpay-live-site-publishing-webhook]
+verify_jwt = false
+[functions.create-site-live-payment-upgrade-order]
+verify_jwt = true
+[functions.verify-site-live-payment-upgrade]
+verify_jwt = true
+[functions.reconcile-site-live-payment-upgrade-order]
+verify_jwt = true
+[functions.razorpay-live-payment-upgrade-webhook]
+verify_jwt = false

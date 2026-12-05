@@ -1372,7 +1372,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       } catch {
         clientRequestId = crypto.randomUUID();
       }
-      const createFunction = productionCheckout ? "create-site-publishing-order" : "create-site-test-payment-order";
+      const createFunction = productionCheckout ? "create-site-live-publishing-order" : "create-site-test-payment-order";
       const { data: order, error: orderError } = await supabase.functions.invoke(createFunction, {
         body: { projectId: activeDraft.projectId, planId: plan.id, clientRequestId },
       });
@@ -1478,7 +1478,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         },
         handler: async (payment) => {
           try {
-            const verifyFunction = productionCheckout ? "verify-site-publishing-payment" : "verify-site-test-payment";
+            const verifyFunction = productionCheckout ? "verify-site-live-publishing-payment" : "verify-site-test-payment";
             const { data: verification, error: verificationError } = await supabase.functions.invoke(verifyFunction, {
               body: {
                 orderRecordId: order.orderRecordId,
@@ -1879,7 +1879,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         const recoveryBody = pending.orderRecordId
           ? { orderRecordId: pending.orderRecordId }
           : { projectId: pending.projectId, clientRequestId: pending.clientRequestId };
-        const { data: recovery, error: recoveryError } = await supabase.functions.invoke("reconcile-my-site-publishing-order", {
+        const { data: recovery, error: recoveryError } = await supabase.functions.invoke(IS_PRODUCTION_DEPLOYMENT ? "reconcile-my-site-live-publishing-order" : "reconcile-my-site-publishing-order", {
           body: recoveryBody,
         });
         if (recoveryError?.context?.status === 409) {
