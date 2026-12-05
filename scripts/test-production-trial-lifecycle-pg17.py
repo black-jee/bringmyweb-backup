@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Run a new isolated PG17 container. No remote database connection is accepted."""
-import hashlib, os, subprocess, time, uuid
+import hashlib, os, subprocess, time, uuid, runpy
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent
 PINS="""scripts/production-baseline-postgres17-bootstrap.sql f7604257feb26154e5297acda266e9cdedac5710
@@ -59,8 +59,10 @@ def run():
   psql(b"alter table auth.users add column email_confirmed_at timestamptz, add column is_sso_user boolean default false; create function auth.role() returns text language sql stable as $$ select auth.jwt()->>'role' $$;")
   for path,body in original[1:]:
    print('REPLAY '+path,flush=True);psql(body)
-  for module in MODULES:
-   print('REVIEW '+module,flush=True);psql((ROOT/'supabase/proposals'/module).read_bytes())
+  # Validate the actual all-or-nothing installation, not merely individual commits.
+  assembly=runpy.run_path(str(ROOT/'scripts/assemble-launch-payment-candidate.py'))['assemble']
+  print('REPLAY atomic nine-module Production candidate',flush=True)
+  psql(assembly('production').encode())
   psql((ROOT/'tests/site-studio/production-trial-lifecycle.pg17.sql').read_bytes())
  finally:docker('rm','-f',name,stdout=subprocess.DEVNULL)
 if __name__=='__main__':run()

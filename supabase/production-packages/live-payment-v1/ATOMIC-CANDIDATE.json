@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "status": "review-only; not approved for hosted installation",
+  "source_commit": "28a2f0edd6f50577ebc1670da9a73adfe1a5d51f",
+  "production": [
+    {
+      "path": "supabase/proposals/production-payment-mode-boundary.sql",
+      "git_blob": "3f4d1c1489a844825d5a7d4f3a74c997a2bde957"
+    },
+    {
+      "path": "supabase/proposals/production-payment-legacy-mode-guards.sql",
+      "git_blob": "a7541acde33e7d2d08c23f33f3e50579f4b93b4a"
+    },
+    {
+      "path": "supabase/proposals/production-payment-live-rpcs.sql",
+      "git_blob": "76f6802e070ba726e0b6a585d9f616cc74122c6f"
+    },
+    {
+      "path": "supabase/proposals/production-payment-live-upgrades.sql",
+      "git_blob": "11dfe010461d66af6f12f7afed8cc8806db9baae"
+    },
+    {
+      "path": "supabase/proposals/production-payment-live-history-refund-review.sql",
+      "git_blob": "d0dcec379f9623da7c180d6564bdff86a3b094de"
+    },
+    {
+      "path": "supabase/proposals/production-payment-live-upgrade-claim.sql",
+      "git_blob": "e8be7145716e1925971b706d418cdebfb4d3ab45"
+    },
+    {
+      "path": "supabase/proposals/production-payment-trial-entitlement.sql",
+      "git_blob": "d3c66a99a953b149200d04b458698ad90bab50fc"
+    },
+    {
+      "path": "supabase/proposals/production-payment-live-retention.sql",
+      "git_blob": "8a07ce235923f6158eab37ccd8ccdc595f9ee2b6"
+    },
+    {
+      "path": "supabase/proposals/production-payment-live-refund-operator.sql",
+      "git_blob": "eb4d91808de6e0b6ff7645b3da7a2093a794364a"
+    }
+  ],
+  "testing001": [
+    {
+      "path": "supabase/validation/site_test_payment_upgrade_provider_claim.sql",
+      "git_blob": "7802dfa886825b61c2606e4a82a6f4393111e736"
+    },
+    {
+      "path": "supabase/validation/site_test_payment_trial_renewal.sql",
+      "git_blob": "d5c180f5fbe4fb498cbe3d35fd42217c696972be"
+    },
+    {
+      "path": "supabase/validation/site_test_payment_strict_readers_and_upgrade.sql",
+      "git_blob": "c26bdd7fda37a188e56a04d3c78b6a024af71256"
+    },
+    {
+      "path": "supabase/validation/site_test_payment_deletion_barrier.sql",
+      "git_blob": "d5df30b03866b73829b01c46c5d4aca5ff1de5d6"
+    },
+    {
+      "path": "supabase/validation/site_test_payment_retention.sql",
+      "git_blob": "3e34898e8a2b4636678b9a03ac1264efc12d5dd6"
+    }
+  ]
+}

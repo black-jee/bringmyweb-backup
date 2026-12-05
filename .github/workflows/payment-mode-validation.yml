@@ -39,6 +39,7 @@ on:
       - 'tests/site-studio/testing001-deletion-barrier.pg17.sql'
       - 'tests/site-studio/production-trial-lifecycle.pg17.sql'
       - 'scripts/test-production-trial-lifecycle-pg17.py'
+      - 'scripts/assemble-launch-payment-candidate.py'
       - 'tests/site-studio/refund-review-ui.test.js'
       - 'scripts/check-supabase-edge-contract.mjs'
       - 'package.json'
@@ -113,6 +114,20 @@ jobs:
           psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_trial_renewal_fixture -v ON_ERROR_STOP=1 -f tests/site-studio/testing001-deletion-barrier.pg17.sql
           psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_trial_renewal_fixture -v ON_ERROR_STOP=1 -f supabase/validation/site_test_payment_retention.sql
           psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_trial_renewal_fixture -v ON_ERROR_STOP=1 -f tests/site-studio/testing001-payment-retention.pg17.sql
+      - name: Atomic Testing001 installation replay (fresh disposable database)
+        env:
+          PGPASSWORD: disposable_fixture_only
+        run: |
+          set -euo pipefail
+          createdb -h 127.0.0.1 -p 5432 -U postgres test_atomic_package_fixture
+          psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_atomic_package_fixture -v ON_ERROR_STOP=1 -f tests/site-studio/testing001-renewal-schema.fixture.sql
+          python3 scripts/assemble-launch-payment-candidate.py --lane testing001 > /tmp/bringmyweb-test-candidate.sql
+          psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_atomic_package_fixture -v ON_ERROR_STOP=1 -f /tmp/bringmyweb-test-candidate.sql
+          for fixture in testing001-renewal.pg17.sql testing001-deletion-barrier.pg17.sql testing001-payment-retention.pg17.sql; do
+            # Only the existing synthetic fixture database-name guard changes.
+            sed 's/test_trial_renewal_fixture/test_atomic_package_fixture/g' "tests/site-studio/$fixture" > /tmp/bringmyweb-atomic-fixture.sql
+            psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_atomic_package_fixture -v ON_ERROR_STOP=1 -f /tmp/bringmyweb-atomic-fixture.sql
+          done
       - name: Test upgrade claim PostgreSQL 17 multi-session race
         run: bash scripts/test-test-upgrade-provider-claim-concurrency.sh
   full-release-build:

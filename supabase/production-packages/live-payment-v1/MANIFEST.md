@@ -40,3 +40,7 @@ or Storage objects between Testing001 and Production.
 
 Deploy the matching handlers listed in [FUNCTIONS.md](FUNCTIONS.md) only after
 the SQL package has passed its isolated PostgreSQL validation.
+
+## Nine-module atomic review candidate
+
+The historical six-module SHA-256 table above remains a regression contract. The extended ordered inventory is pinned by exact Git blob IDs in [ATOMIC-CANDIDATE.json](ATOMIC-CANDIDATE.json). It includes trial entitlement, financial retention and manual refund-review operator SQL. The same manifest lists the separate five-module Testing001 lane. `scripts/assemble-launch-payment-candidate.py --lane production` emits one review-only transaction; it never connects to a database. The CI runner replays the atomic transaction against the pinned disposable baseline. These are not final release approvals. Legacy closure, grant review, existing Test history reconciliation, hosted installation and customer acceptance remain required.
