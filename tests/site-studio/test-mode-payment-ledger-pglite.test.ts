@@ -539,40 +539,52 @@ Deno.test("verified Test Mode payment atomically grants a Preview entitlement an
     )));
     // Exercise the alternative checkout path, then restore the fixture for
     // the existing normal-payment and duplicate-callback assertions.
-    await db.exec("begin");
-    const replace = async () => (await db.query(
-      "select public.replace_my_test_checkout($1,$2,'publish_1_month',$3) as id",
-      [projectId, created.order_id, "fff40000-0000-4000-8000-000000000001"],
-    )).rows[0].id;
-    const replacementId = await replace();
-    assert.equal(await replace(), replacementId);
-    await db.query("select public.claim_site_test_payment_provider_request($1)", [replacementId]);
-    await db.query("select public.attach_site_test_payment_provider_order($1,'order_replacement')", [replacementId]);
-    const replacementPaid = await db.query(
-      "select * from public.complete_site_test_payment_order('order_replacement','pay_selected',30000,'INR')",
-    );
-    assert.equal(replacementPaid.rows[0].applied, true);
-    let firstTicket;
-    for (const eventId of ["old_webhook","old_reconciliation"]) {
-      await db.query(`insert into private.site_test_payment_webhook_events
-        (provider_event_id,order_id,provider_payment_id,payload_sha256,event_created_at)
-        values ($1,$2,'pay_late',repeat('0',64),now())`, [eventId,created.order_id]);
-      const ticket = (await db.query("select public.review_replaced_test_capture($1) as id", [eventId])).rows[0].id;
-      assert.ok(ticket);
-      if (firstTicket) assert.equal(ticket,firstTicket);
-      firstTicket = ticket;
+    for (const replacementPaysFirst of [true, false]) {
+      await db.exec("begin");
+      const replace = async () => (await db.query(
+        "select public.replace_my_test_checkout($1,$2,'publish_1_month',$3) as id",
+        [projectId, created.order_id, "fff40000-0000-4000-8000-000000000001"],
+      )).rows[0].id;
+      const replacementId = await replace();
+      assert.equal(await replace(), replacementId);
+      await db.query("select public.claim_site_test_payment_provider_request($1)", [replacementId]);
+      await db.query("select public.attach_site_test_payment_provider_order($1,'order_replacement')", [replacementId]);
+      const payReplacement = async () => {
+        const result = await db.query(
+          "select * from public.complete_site_test_payment_order('order_replacement','pay_selected',30000,'INR')",
+        );
+        assert.equal(result.rows[0].applied, true);
+      };
+      if (replacementPaysFirst) await payReplacement();
+      let firstTicket;
+      for (const eventId of ["old_webhook","old_reconciliation"]) {
+        await db.query(`insert into private.site_test_payment_webhook_events
+          (provider_event_id,order_id,provider_payment_id,payload_sha256,event_created_at)
+          values ($1,$2,'pay_late',repeat('0',64),now())`, [eventId,created.order_id]);
+        const ticket = (await db.query("select public.review_replaced_test_capture($1) as id", [eventId])).rows[0].id;
+        assert.ok(ticket);
+        if (firstTicket) assert.equal(ticket,firstTicket);
+        firstTicket = ticket;
+      }
+      assert.equal((await db.query("select count(*)::int as n from private.site_customer_support_tickets")).rows[0].n,1);
+      if (!replacementPaysFirst) {
+        const beforeReplacementPayment = await db.query(
+          "select billing_plan_id from public.site_billing_accounts where project_id = $1", [projectId],
+        );
+        assert.equal(beforeReplacementPayment.rows.length, 0, "the old capture cannot grant publishing access");
+        await payReplacement();
+      }
+      assert.equal((await db.query("select billing_plan_id from public.site_billing_accounts where project_id=$1",[projectId])).rows[0].billing_plan_id,"publish_1_month");
+      const refundReviews = () => db.query("select * from public.get_my_test_refund_reviews(array[$1]::uuid[])", [created.order_id]);
+      const reviewRows = (await refundReviews()).rows;
+      assert.equal(reviewRows.length, 1);
+      assert.equal(reviewRows[0].ticket_id, firstTicket);
+      assert.equal(reviewRows[0].ticket_status, "new");
+      assert.equal(reviewRows[0].payment_reference, "pay_la…late");
+      await db.query("select set_config('request.jwt.claim.sub',$1,false)", [otherOwnerId]);
+      assert.equal((await refundReviews()).rows.length, 0);
+      await db.exec("rollback");
     }
-    assert.equal((await db.query("select count(*)::int as n from private.site_customer_support_tickets")).rows[0].n,1);
-    assert.equal((await db.query("select billing_plan_id from public.site_billing_accounts where project_id=$1",[projectId])).rows[0].billing_plan_id,"publish_1_month");
-    const refundReviews = () => db.query("select * from public.get_my_test_refund_reviews(array[$1]::uuid[])", [created.order_id]);
-    const reviewRows = (await refundReviews()).rows;
-    assert.equal(reviewRows.length, 1);
-    assert.equal(reviewRows[0].ticket_id, firstTicket);
-    assert.equal(reviewRows[0].ticket_status, "new");
-    assert.equal(reviewRows[0].payment_reference, "pay_la…late");
-    await db.query("select set_config('request.jwt.claim.sub',$1,false)", [otherOwnerId]);
-    assert.equal((await refundReviews()).rows.length, 0);
-    await db.exec("rollback");
 
     const verified = (await db.query(
       "select * from public.complete_site_test_payment_order('order_test_fixture','pay_test_fixture',70000,'INR')",
