@@ -1307,6 +1307,31 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     }
   };
 
+  const switchCreatedTestOrder = async (plan) => {
+    if (!SITE_TEST_PAYMENT_LANE_ENABLED || checkoutBusy || testPaymentLoading ||
+        blockedPlanOrder?.order_status !== "created" || plan.id === blockedPlanOrder.plan_id) return;
+    if (!window.confirm("Switch to " + plan.label + " for ₹" + plan.amountRupees +
+      "? If the earlier payment arrives later, support will review it for a manual refund.")) return;
+    const projectId = activeDraft.projectId;
+    const clientRequestId = crypto.randomUUID();
+    setCheckoutBusy(true);
+    setError("");
+    try {
+      const { data, error } = await supabase.rpc("replace_my_test_checkout", {
+        p_project_id: projectId, p_old_order_id: blockedPlanOrder.transaction_id,
+        p_plan_id: plan.id, p_client_request_id: clientRequestId,
+      });
+      if (error || !data) throw new Error();
+      try { window.localStorage.setItem("bringmyweb:publishing-order:" + projectId + ":" + plan.id, clientRequestId); } catch { /* Server retains the active order. */ }
+      setNotice("Plan changed. Continue the new order below to open checkout.");
+    } catch {
+      setError("The switch could not be confirmed. Check the current order before paying.");
+    } finally {
+      await loadTestPaymentTransactions();
+      setCheckoutBusy(false);
+    }
+  };
+
   const startPaidCheckout = async (plan) => {
     const productionCheckout = IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED;
     const testCheckout = !IS_PRODUCTION_DEPLOYMENT && SITE_TEST_PAYMENT_LANE_ENABLED;
@@ -2066,6 +2091,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           const existingPlan = PUBLISHING_PLANS.find((entry) => entry.id === blockedPlanOrder.plan_id);
           if (existingPlan) void startPaidCheckout(existingPlan);
         }} disabled={checkoutBusy}>{checkoutBusy ? "Preparing existing order…" : "Continue existing ₹" + (Number(blockedPlanOrder.amount_minor || 0) / 100).toLocaleString("en-IN") + " order"}</button>}
+        {blockedPlanOrder.order_status === "created" && PUBLISHING_PLANS.filter((plan) => plan.id !== blockedPlanOrder.plan_id).map((plan) =>
+          <button key={plan.id} className="studio-secondary" type="button" disabled={checkoutBusy || testPaymentLoading}
+            onClick={() => void switchCreatedTestOrder(plan)}>Switch to {plan.label} · ₹{plan.amountRupees}</button>)}
         {blockedPlanOrder.order_status === "pending" && <button className="studio-secondary" type="button" onClick={cancelUnclaimedTestOrder} disabled={checkoutBusy || testPaymentLoading}>Cancel unstarted order and choose a plan</button>}
         {blockedPlanOrder.order_status === "paid" && <button className="studio-primary" type="button" onClick={() => void reconcileTestPaymentTransaction(blockedPlanOrder.transaction_id)} disabled={Boolean(reconcilingTransactionId)}>{reconcilingTransactionId === blockedPlanOrder.transaction_id ? "Verifying payment and publication…" : "Reconcile paid order"}</button>}
         {["requesting", "provider_unknown"].includes(blockedPlanOrder.order_status) && <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>Check existing order status</button>}

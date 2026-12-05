@@ -159,6 +159,20 @@ Deno.serve(async (req: Request) => {
     return json(503, { error: "test_payment_evidence_unavailable" });
   }
 
+  const { data: refundTicketId, error: reviewError } = await admin.rpc(
+    "review_replaced_test_capture", { p_event_id: event.eventId },
+  );
+  if (reviewError) {
+    return json(503, { error: "test_payment_review_unavailable", evidenceRecorded: true });
+  }
+  if (refundTicketId) {
+    return json(200, {
+      ok: true, evidenceRecorded: true, published: false,
+      payment: "manual_refund_review", ticketId: refundTicketId,
+      duplicateEvent: evidence.duplicate_event, eventId: event.eventId,
+    });
+  }
+
   // Fulfillment is a second transaction. If deletion has started, the
   // captured-payment evidence remains durable and the event is acknowledged;
   // an operator/reconciliation pass can retry fulfillment after resolution.
