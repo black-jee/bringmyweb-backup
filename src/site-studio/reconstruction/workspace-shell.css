@@ -32,3 +32,10 @@
 .bmw-reconstructed-shell .studio-refresh-main .studio-refresh-breadcrumb{display:none!important}
 }
 @media(prefers-reduced-motion:reduce){.bmw-reconstructed-shell .studio-refresh-sidebar{transition:none!important}}
+
+.bmw-reconstructed-shell .bmw-account-tools{display:flex;align-items:center;gap:8px}
+.bmw-reconstructed-shell .bmw-account-tools .studio-reference-popover{box-sizing:border-box;background:#fff!important;border:1px solid var(--bmw-border)!important;border-radius:20px!important;box-shadow:0 12px 32px #1E1B4B20!important;width:min(320px,calc(100vw - 24px));max-height:min(65dvh,480px);overflow:auto;overflow-wrap:anywhere;color:var(--bmw-text)!important}
+.bmw-reconstructed-shell .bmw-account-tools :is(.studio-reference-avatar,.studio-reference-icon-button){min-width:44px;min-height:44px;border-radius:14px!important}
+.bmw-reconstructed-shell .bmw-account-tools .studio-reference-profile button{min-height:44px;border-radius:12px}
+.bmw-reconstructed-shell .bmw-account-tools button:focus-visible{outline:2px solid var(--bmw-primary);outline-offset:2px}
+@media(max-width:600px){.bmw-reconstructed-shell .bmw-account-tools .studio-reference-popover{position:fixed!important;top:76px!important;right:12px!important;left:auto!important}}
