@@ -98,3 +98,18 @@ test("upgrade webhook records evidence before fulfillment and returns retryable 
   assert.match(source, /error: "upgrade_fulfillment_pending",[\s\S]*evidenceRecorded: true/);
   assert.match(source, /upgradeApplied: fulfillment\.applied/);
 });
+
+test("existing Test Mode webhook routes signed upgrades without changing ordinary purchase fulfillment", async () => {
+  const source = await readFile(new URL("../../supabase/functions/razorpay-test-order-webhook/index.ts", import.meta.url), "utf8");
+  const signature = source.indexOf("if (!await verifyRazorpayWebhookSignature");
+  const lookup = source.indexOf('"get_site_test_payment_upgrade_webhook_context"');
+  const upgradeEvidence = source.indexOf('"record_site_test_payment_upgrade_evidence"');
+  const upgradeFulfill = source.indexOf('"fulfill_site_test_payment_upgrade_evidence"');
+  const originalEvidence = source.indexOf('"record_site_test_payment_webhook_evidence"');
+  const originalFulfill = source.indexOf('"fulfill_site_test_payment_webhook_evidence"');
+  assert.ok(signature >= 0 && signature < lookup && lookup < upgradeEvidence && upgradeEvidence < upgradeFulfill && upgradeFulfill < originalEvidence && originalEvidence < originalFulfill);
+  assert.match(source, /if \(upgradeLookupError\) \{\s*return json\(503/);
+  assert.match(source, /if \(context\) \{/);
+  assert.match(source, /Number\(context.amount_minor\) !== event.amountPaise/);
+  assert.match(source, /upgradeApplied: fulfillment\.applied/);
+});

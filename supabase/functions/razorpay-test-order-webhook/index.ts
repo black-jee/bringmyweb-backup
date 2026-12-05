@@ -61,6 +61,70 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  // Route authenticated provider events by the exact attached order ID.
+  // Lookup failures must never fall through to the original purchase ledger.
+  const { data: upgradeRows, error: upgradeLookupError } = await admin.rpc(
+    "get_site_test_payment_upgrade_webhook_context",
+    { p_provider_order_id: event.orderId },
+  );
+  if (upgradeLookupError) {
+    return json(503, { error: "upgrade_order_lookup_unavailable" });
+  }
+  const context = Array.isArray(upgradeRows) ? upgradeRows[0] : upgradeRows;
+  if (context) {
+    if (Number(context.amount_minor) !== event.amountPaise ||
+        context.currency !== "INR" || event.currency !== "INR") {
+      return json(409, { error: "upgrade_webhook_amount_or_currency_mismatch" });
+    }
+  
+    const payloadHash = await sha256Hex(rawBody);
+    const { data: evidenceRows, error: evidenceError } = await admin.rpc(
+      "record_site_test_payment_upgrade_evidence",
+      {
+        p_upgrade_order_id: context.upgrade_order_id,
+        p_event_id: event.eventId,
+        p_provider_order_id: event.orderId,
+        p_provider_payment_id: event.paymentId,
+        p_amount_minor: event.amountPaise,
+        p_currency: event.currency,
+        p_event_created_at: event.eventCreatedAt,
+        p_payload_sha256: payloadHash,
+        p_verification_source: "webhook",
+      },
+    );
+    const evidence = Array.isArray(evidenceRows) ? evidenceRows[0] : evidenceRows;
+    if (evidenceError || !evidence || evidence.recorded !== true) {
+      console.error("razorpay_upgrade_webhook_evidence_failed", {
+        code: typeof evidenceError?.code === "string" ? evidenceError.code.slice(0, 16) : "unknown",
+      });
+      return json(503, { error: "upgrade_payment_evidence_unavailable" });
+    }
+  
+    const { data: fulfillmentRows, error: fulfillmentError } = await admin.rpc(
+      "fulfill_site_test_payment_upgrade_evidence",
+      { p_event_id: event.eventId },
+    );
+    const fulfillment = Array.isArray(fulfillmentRows) ? fulfillmentRows[0] : fulfillmentRows;
+    if (fulfillmentError || !fulfillment || typeof fulfillment.applied !== "boolean") {
+      console.error("razorpay_upgrade_webhook_fulfillment_pending", {
+        code: typeof fulfillmentError?.code === "string" ? fulfillmentError.code.slice(0, 16) : "unknown",
+      });
+      return json(503, {
+        error: "upgrade_fulfillment_pending",
+        evidenceRecorded: true,
+        eventId: event.eventId,
+      });
+    }
+  
+    return json(200, {
+      ok: true,
+      evidenceRecorded: true,
+      upgradeApplied: fulfillment.applied,
+      duplicateEvent: evidence.duplicate_event,
+      eventId: event.eventId,
+    });
+  }
+
   const payloadSha256 = await sha256Hex(rawBody);
   const evidenceArgs = {
     p_event_id: event.eventId,
