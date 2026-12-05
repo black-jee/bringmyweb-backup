@@ -21,6 +21,9 @@ begin
  perform public.attach_site_live_publishing_provider_order(o.order_id,'order_upgrade_base_fixture');
  perform public.record_site_live_publishing_payment_evidence('evt_upgrade_base_fixture','order_upgrade_base_fixture','pay_upgrade_base_fixture',30000,'INR',clock_timestamp(),repeat('a',64),'checkout_api');
  select * into strict rr from public.fulfill_site_live_publishing_payment_evidence('evt_upgrade_base_fixture');
+ if not rr.applied or not private.site_project_has_paid_publishing_entitlement(p,u,clock_timestamp()) then raise exception 'base entitlement not granted';end if;
+ -- Production grants paid access first; the owner then publishes the saved draft.
+ perform public.publish_site_version(d,1);
  select version_id into strict v from public.site_publications where project_id=p;
  select last_payment_at,billing_period_end into strict saved_paid,previous_end from public.site_billing_accounts where project_id=p;
  -- A shape-valid row with a mismatched capture timestamp is not eligible.
