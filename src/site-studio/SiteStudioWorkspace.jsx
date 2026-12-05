@@ -13,7 +13,7 @@ import { StudioWorkspaceAccountMenu } from "./refresh/StudioWorkspaceAccountMenu
 import EasyEditingTemplateEditor from "./editor/EasyEditingTemplateEditor.jsx";
 import SitePrivacySettings from "./forms/SitePrivacySettings.jsx";
 import "./forms/unified-responses-inbox.css";
-import { ArrowLeft, ArrowRight, ArrowUpRight, Bell, CheckCircle2, ChevronRight, CreditCard, ExternalLink, Globe2, LayoutDashboard, LogOut, Plus, RefreshCw, Search, Settings, ShieldCheck, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, ArrowUpRight, Bell, CheckCircle2, ChevronRight, CreditCard, ExternalLink, Globe2, LayoutDashboard, LayoutGrid, List, LogOut, Plus, RefreshCw, Search, Settings, ShieldCheck, Sparkles, X } from "lucide-react";
 import { supabase } from "../services/supabase/client.js";
 import { SUPABASE_URL } from "../services/supabase/config.js";
 import { FREE_PUBLISHING_TRIAL, PUBLISHING_PLANS } from "../../supabase/functions/_shared/site-publishing-plans.js";
@@ -573,6 +573,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [siteSearch, setSiteSearch] = useState("");
   const [siteFilter, setSiteFilter] = useState("all");
   const [siteSort, setSiteSort] = useState("recent");
+  const [siteView, setSiteView] = useState("grid");
   const [templateSearch, setTemplateSearch] = useState("");
   const [templateCategory, setTemplateCategory] = useState("all");
   const [templateTier, setTemplateTier] = useState("all");
@@ -2764,12 +2765,13 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           <div className="studio-reference-list-heading studio-my-sites-library-heading">
             <div><span className="studio-reference-eyebrow">YOUR PROJECTS</span><h2>Your websites</h2><p>{sortedSites.length} of {sites.length} websites shown{siteFilter !== "all" ? " · " + (siteFilter === "published" ? "Published" : "Private drafts") : ""}</p></div>
             <div className="studio-workspace-list-tools studio-reference-list-tools">
+              <div className="bmw-library-view" role="group" aria-label="Website layout"><button type="button" aria-label="Grid view" aria-pressed={siteView==="grid"} onClick={()=>setSiteView("grid")}><LayoutGrid size={17}/></button><button type="button" aria-label="List view" aria-pressed={siteView==="list"} onClick={()=>setSiteView("list")}><List size={17}/></button></div>
               <label className="studio-workspace-sort studio-reference-sort"><span>Sort</span><select aria-label="Sort websites" value={siteSort} onChange={(event)=>setSiteSort(event.target.value)}><option value="recent">Recently updated</option><option value="oldest">Oldest updated</option><option value="name">Name A–Z</option></select></label>
               <button className="studio-workspace-refresh studio-reference-refresh" type="button" onClick={()=>void loadSites()} disabled={loading} aria-label="Refresh websites" title="Refresh websites"><RefreshCw size={15}/><span>Refresh</span></button>
             </div>
           </div>
           {error && <div className="studio-alert studio-reference-alert" role="alert">{error} <button className="studio-secondary" type="button" onClick={()=>void loadSites()} disabled={loading}>Try again</button></div>}
-          {sites.length ? sortedSites.length ? <div className="studio-site-grid studio-site-grid-v2 studio-reference-site-grid">
+          {sites.length ? sortedSites.length ? <div className={"studio-site-grid studio-site-grid-v2 studio-reference-site-grid"+(siteView==="list"?" bmw-library-list":"")}>
             {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} onUnpublish={unpublish} onRename={renameSite} onBilling={() => setScreen("billing")} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
           </div> : <div className="studio-empty studio-workspace-no-results studio-reference-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching websites</h2><p>Try another name or change the selected status.</p><button className="studio-secondary" type="button" onClick={()=>{setSiteSearch("");setSiteFilter("all");}}>Clear search and filters</button></div> : <div className="studio-empty studio-reference-empty"><div className="studio-empty-icon"><LayoutDashboard size={24}/></div><h2>Your first website is waiting.</h2><p>Choose any available template, then customize your content in its editor.</p><button className="studio-secondary" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={18}/> Browse templates</button></div>}
           </>}
