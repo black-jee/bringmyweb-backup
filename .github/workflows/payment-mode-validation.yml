@@ -48,6 +48,10 @@ on:
       - 'tests/site-studio/production-live-upgrade-integrity.pg17.sql'
       - 'supabase/production-packages/live-payment-v1/API-ROLE-REVIEW.json'
       - 'scripts/assemble-launch-payment-candidate.py'
+      - 'scripts/check-testing001-edge-candidate.py'
+      - 'supabase/functions/_shared/request-body.ts'
+      - 'supabase/functions/_shared/site-publishing-cors.js'
+      - 'supabase/functions/_shared/site-publishing-plans.js'
       - 'tests/site-studio/refund-review-ui.test.js'
       - 'scripts/check-supabase-edge-contract.mjs'
       - 'package.json'
@@ -98,6 +102,8 @@ jobs:
         run: node --experimental-strip-types --test tests/site-studio/claimed-base-order.test.mjs
       - name: Mocked Razorpay transport tests
         run: node --test tests/site-studio/razorpay-provider-core.test.js
+      - name: Pinned Testing001 Edge dependency closure
+        run: python3 scripts/check-testing001-edge-candidate.py
       - name: Live payment package contracts
         run: node --test tests/site-studio/live-payment-function-package.test.js tests/site-studio/live-payment-package-manifest.test.js tests/site-studio/production-checkout-lane.test.js
       - name: Disposable PostgreSQL 17 constraint tests
