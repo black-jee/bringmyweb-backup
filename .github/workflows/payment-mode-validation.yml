@@ -27,6 +27,9 @@ on:
       - 'src/site-studio/refund-review-ui.js'
       - 'src/site-studio/entitlement-ui.js'
       - 'tests/site-studio/entitlement-ui.test.js'
+      - 'tests/site-studio/testing001-renewal-schema.fixture.sql'
+      - 'tests/site-studio/testing001-renewal.pg17.sql'
+      - 'supabase/validation/site_test_payment_trial_renewal.sql'
       - 'tests/site-studio/production-trial-lifecycle.pg17.sql'
       - 'scripts/test-production-trial-lifecycle-pg17.py'
       - 'tests/site-studio/refund-review-ui.test.js'
@@ -89,6 +92,15 @@ jobs:
         run: |
           createdb -h 127.0.0.1 -U postgres payment_rpc_fixture
           psql -X -h 127.0.0.1 -U postgres -d payment_rpc_fixture -v ON_ERROR_STOP=1 -f supabase/proposals/production-payment-rpc-isolation.test.sql
+      - name: Testing001 trial conversion and renewal on catalog-derived fixture
+        env:
+          PGPASSWORD: disposable_fixture_only
+        run: |
+          createdb -h 127.0.0.1 -p 5432 -U postgres test_trial_renewal_fixture
+          psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_trial_renewal_fixture -v ON_ERROR_STOP=1 -f tests/site-studio/testing001-renewal-schema.fixture.sql
+          psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_trial_renewal_fixture -v ON_ERROR_STOP=1 -f supabase/validation/site_test_payment_upgrade_provider_claim.sql
+          psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_trial_renewal_fixture -v ON_ERROR_STOP=1 -f supabase/validation/site_test_payment_trial_renewal.sql
+          psql -X -h 127.0.0.1 -p 5432 -U postgres -d test_trial_renewal_fixture -v ON_ERROR_STOP=1 -f tests/site-studio/testing001-renewal.pg17.sql
       - name: Test upgrade claim PostgreSQL 17 multi-session race
         run: bash scripts/test-test-upgrade-provider-claim-concurrency.sh
   full-release-build:
