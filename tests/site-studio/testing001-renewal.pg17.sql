@@ -4,7 +4,7 @@ begin;
 do $test$
 declare u constant uuid:='11111111-1111-4111-8111-111111111111';u2 constant uuid:='99999999-9999-4999-8999-999999999999';
 p constant uuid:='22222222-2222-4222-8222-222222222222';p2 constant uuid:='33333333-3333-4333-8333-333333333333';v constant uuid:='44444444-4444-4444-8444-444444444444';
-o record;rr record;deadline timestamptz;oldpub timestamptz;
+o record;rr record;deadline timestamptz;oldpub timestamptz;old_order uuid;old_version uuid;old_paid_at timestamptz;
 begin
  insert into auth.users(id,raw_app_meta_data) values(u,'{}'),(u2,'{}');
  insert into public.site_package_releases(package_id,package_version,schema_version) values('tpl_serene_studio_v1','1.0.0',1);
@@ -43,7 +43,46 @@ begin
  select * into strict rr from public.fulfill_site_test_payment_webhook_evidence('evt_fresh_fixture');
  if not rr.applied or (select billing_period_end-billing_period_start from public.site_billing_accounts where project_id=p2)<>interval '180 days' then raise exception 'first paid purchase failed';end if;
  if exists(select 1 from private.site_account_trial_claims where owner_user_id=u2) then raise exception 'paid purchase consumed trial';end if;
+ -- Shift only synthetic first-purchase fixture timestamps to an expired term.
+ old_order:=o.order_id;
+ old_paid_at:=clock_timestamp()-interval '181 days';
+ select version_id into strict old_version from public.site_publications where project_id=p2;
+ update private.site_test_payment_orders set paid_at=old_paid_at,checkout_verified_at=old_paid_at where id=old_order;
+ update private.site_test_payment_webhook_events set event_created_at=old_paid_at,processed_at=old_paid_at where order_id=old_order;
+ update public.site_billing_accounts set billing_status='paused',last_payment_at=old_paid_at,billing_period_start=old_paid_at,billing_period_end=old_paid_at+interval '180 days' where project_id=p2;
+ update public.site_publications set is_published=false where project_id=p2;
+ update public.site_projects set status='draft' where id=p2;
+ perform set_config('request.jwt.claims','{"role":"authenticated"}',true);
+ select * into strict rr from public.get_my_site_publishing_entitlement(p2);
+ if rr.entitlement_status<>'expired' or rr.entitlement_type<>'paid' then raise exception 'expired verified paid status unavailable';end if;
+ select * into strict o from public.create_site_test_payment_order(p2,'publish_3_months','12121212-1212-4212-8212-121212121212');
+ if o.order_id=old_order then raise exception 'renewal reused old paid order';end if;
+ begin perform public.reserve_site_test_payment_upgrade_order(p2,'publish_6_months','13131313-1313-4313-8313-131313131313');raise exception 'base and upgrade simultaneously permitted';exception when sqlstate '55000' then if sqlerrm<>'test_payment_upgrade_reconciliation_required' then raise;end if;end;
+ perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+ if not public.claim_site_test_payment_provider_request(o.order_id) then raise exception 'renewal provider claim denied';end if;
+ update private.site_test_payment_orders set status='created',verification_status='pending',provider_order_id='order_renewal_fixture' where id=o.order_id;
+ insert into private.site_test_payment_webhook_events(provider_event_id,order_id,provider_payment_id,payload_sha256,event_created_at,verification_source) values('evt_renewal_fixture',o.order_id,'pay_renewal_fixture',repeat('c',64),clock_timestamp(),'webhook');
+ select * into strict rr from public.fulfill_site_test_payment_webhook_evidence('evt_renewal_fixture');
+ if not rr.applied or (select billing_period_end-billing_period_start from public.site_billing_accounts where project_id=p2)<>interval '90 days' or (select version_id from public.site_publications where project_id=p2)<>old_version then raise exception 'paid renewal failed';end if;
+ if (select count(*) from private.site_test_payment_orders where project_id=p2 and status='paid')<>2 then raise exception 'old financial evidence was lost';end if;
+ select * into strict rr from public.fulfill_site_test_payment_webhook_evidence('evt_renewal_fixture');
+ if rr.applied then raise exception 'renewal replay extended access';end if;
+ begin perform public.fulfill_site_test_payment_webhook_evidence('evt_fresh_fixture');raise exception 'old paid replay accepted after renewal';exception when sqlstate '55000' then if sqlerrm<>'test_payment_paid_order_reconciliation_required' then raise;end if;end;
  if has_function_privilege('authenticated','private.test_billing_has_verified_capture(uuid,uuid,timestamptz)','execute') or has_function_privilege('anon','public.complete_site_test_payment_order(text,text,integer,text)','execute') then raise exception 'ACL violation';end if;
 end;$test$;
+-- A separate statement sees the completed payment's wall-clock timestamp.
+do $readers$
+declare p constant uuid:='33333333-3333-4333-8333-333333333333';u constant uuid:='99999999-9999-4999-8999-999999999999'; e record;
+begin
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ perform set_config('request.jwt.claims','{"role":"authenticated"}',true);
+ if not public.site_project_has_public_entitlement(p) or not private.site_project_has_preview_entitlement(p) then raise exception 'verified renewed public access denied';end if;
+ select * into strict e from public.get_my_site_publishing_entitlement(p);
+ if e.entitlement_status<>'active' or e.entitlement_type<>'paid' then raise exception 'verified renewed status missing';end if;
+ update private.site_test_payment_webhook_events set processing_status='failed' where provider_event_id='evt_renewal_fixture';
+ if public.site_project_has_public_entitlement(p) then raise exception 'shape-only public access granted';end if;
+ select * into strict e from public.get_my_site_publishing_entitlement(p);
+ if e.entitlement_status<>'unavailable' then raise exception 'shape-only access reported as verified';end if;
+end;$readers$;
 rollback;
-select 'PASS: Test trial conversion, first paid purchase, exact renewal boundary, immutable publication, duplicate evidence and ACL' as result;
+select 'PASS: Test trial conversion, first paid purchase, expired paid renewal completion, reciprocal checkout exclusion, strict readers, immutable publication, duplicate evidence and ACL' as result;

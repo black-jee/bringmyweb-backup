@@ -1602,3 +1602,199 @@ end;
 $function$;
 create trigger site_billing_trial_timestamps_immutable before update on public.site_billing_accounts for each row execute function private.prevent_site_billing_trial_reset();
 create trigger site_billing_trial_on_first_publication after insert or update of is_published,project_id,owner_user_id,version_id on public.site_publications for each row execute function private.create_site_billing_trial_on_first_publication();
+
+-- Public entitlement setting is projected for this focused fixture.
+create table private.site_billing_enforcement_settings(singleton boolean primary key,public_enforcement_enabled boolean not null);
+insert into private.site_billing_enforcement_settings values(true,true);
+CREATE OR REPLACE FUNCTION private.site_project_has_preview_entitlement(p_project_id uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_project_status text;
+  v_project_owner uuid;
+  v_status text;
+  v_first_published_at timestamptz;
+  v_trial_ends_at timestamptz;
+  v_period_start timestamptz;
+  v_period_end timestamptz;
+  v_grace_end timestamptz;
+  v_last_payment_at timestamptz;
+  v_subscription_id text;
+  v_order_id text;
+  v_payment_id text;
+begin
+  if p_project_id is null then return false; end if;
+
+  select project.status, project.owner_user_id
+    into v_project_status, v_project_owner
+    from public.site_projects project
+   where project.id = p_project_id;
+  if not found or v_project_status is distinct from 'published' then return false; end if;
+
+  -- Public visibility must use the same owner binding as the parent project.
+  -- This also fails closed for any legacy publication row with mismatched ownership.
+  if not exists (
+    select 1
+      from public.site_publications publication
+      join public.site_versions version
+        on version.id = publication.version_id
+       and version.project_id = publication.project_id
+     where publication.project_id = p_project_id
+       and publication.owner_user_id = v_project_owner
+       and publication.is_published = true
+       and version.owner_user_id = v_project_owner
+  ) then
+    return false;
+  end if;
+
+
+  select billing.billing_status, billing.first_published_at, billing.trial_ends_at,
+         billing.billing_period_start, billing.billing_period_end, billing.grace_ends_at,
+         billing.last_payment_at, billing.razorpay_subscription_id,
+         billing.razorpay_order_id, billing.razorpay_payment_id
+    into v_status, v_first_published_at, v_trial_ends_at, v_period_start,
+         v_period_end, v_grace_end, v_last_payment_at,
+         v_subscription_id, v_order_id, v_payment_id
+    from public.site_billing_accounts billing
+   where billing.project_id = p_project_id
+     and billing.owner_user_id = v_project_owner;
+
+  if not found then return false; end if;
+
+  -- Preserve all sites explicitly awaiting legacy reconciliation.
+  -- Do not change this branch until grandfathering policy is approved.
+  if v_status = 'legacy_review' then return true; end if;
+
+  if v_status = 'trialing' then
+    return v_first_published_at is not null
+       and v_trial_ends_at is not null
+       and v_trial_ends_at = v_first_published_at + interval '24 hours'
+       and v_trial_ends_at > statement_timestamp();
+  elsif v_status = 'active' then
+    return coalesce((v_last_payment_at is not null
+       and v_period_start is not null
+       and v_period_end is not null
+       and v_period_end > v_period_start
+       and v_period_end > statement_timestamp()
+       and v_subscription_id is null
+       and v_order_id is not null
+       and v_payment_id is not null), false);
+  elsif v_status = 'grace' then
+    return coalesce((v_last_payment_at is not null
+       and v_period_start is not null
+       and v_period_end is not null
+       and v_period_end > v_period_start
+       and v_subscription_id is null
+       and v_order_id is not null
+       and v_payment_id is not null
+       and v_grace_end is not null
+       and v_grace_end > statement_timestamp()), false);
+  end if;
+
+  -- authorization_required, authorized, paused, cancelled, unknown states and missing periods fail closed.
+  return false;
+end;
+$function$;
+CREATE OR REPLACE FUNCTION public.site_project_has_public_entitlement(p_project_id uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_enabled boolean;
+  v_project_status text;
+  v_project_owner uuid;
+  v_status text;
+  v_first_published_at timestamptz;
+  v_trial_ends_at timestamptz;
+  v_period_start timestamptz;
+  v_period_end timestamptz;
+  v_grace_end timestamptz;
+  v_last_payment_at timestamptz;
+  v_subscription_id text;
+  v_order_id text;
+  v_payment_id text;
+begin
+  if p_project_id is null then return false; end if;
+
+  select project.status, project.owner_user_id
+    into v_project_status, v_project_owner
+    from public.site_projects project
+   where project.id = p_project_id;
+  if not found or v_project_status is distinct from 'published' then return false; end if;
+
+  -- Public visibility must use the same owner binding as the parent project.
+  -- This also fails closed for any legacy publication row with mismatched ownership.
+  if not exists (
+    select 1
+      from public.site_publications publication
+      join public.site_versions version
+        on version.id = publication.version_id
+       and version.project_id = publication.project_id
+     where publication.project_id = p_project_id
+       and publication.owner_user_id = v_project_owner
+       and publication.is_published = true
+       and version.owner_user_id = v_project_owner
+  ) then
+    return false;
+  end if;
+
+  select settings.public_enforcement_enabled
+    into v_enabled
+    from private.site_billing_enforcement_settings settings
+   where settings.singleton = true;
+
+  -- Safe rollout switch: no change to existing public behavior until approved.
+  if not coalesce(v_enabled, false) then return true; end if;
+
+  select billing.billing_status, billing.first_published_at, billing.trial_ends_at,
+         billing.billing_period_start, billing.billing_period_end, billing.grace_ends_at,
+         billing.last_payment_at, billing.razorpay_subscription_id,
+         billing.razorpay_order_id, billing.razorpay_payment_id
+    into v_status, v_first_published_at, v_trial_ends_at, v_period_start,
+         v_period_end, v_grace_end, v_last_payment_at,
+         v_subscription_id, v_order_id, v_payment_id
+    from public.site_billing_accounts billing
+   where billing.project_id = p_project_id
+     and billing.owner_user_id = v_project_owner;
+
+  if not found then return false; end if;
+
+  -- Preserve all sites explicitly awaiting legacy reconciliation.
+  -- Do not change this branch until grandfathering policy is approved.
+  if v_status = 'legacy_review' then return true; end if;
+
+  if v_status = 'trialing' then
+    return v_first_published_at is not null
+       and v_trial_ends_at is not null
+       and v_trial_ends_at = v_first_published_at + interval '24 hours'
+       and v_trial_ends_at > statement_timestamp();
+  elsif v_status = 'active' then
+    return coalesce((v_last_payment_at is not null
+       and v_period_start is not null
+       and v_period_end is not null
+       and v_period_end > v_period_start
+       and v_period_end > statement_timestamp()
+       and v_subscription_id is null
+       and v_order_id is not null
+       and v_payment_id is not null), false);
+  elsif v_status = 'grace' then
+    return coalesce((v_last_payment_at is not null
+       and v_period_start is not null
+       and v_period_end is not null
+       and v_period_end > v_period_start
+       and v_subscription_id is null
+       and v_order_id is not null
+       and v_payment_id is not null
+       and v_grace_end is not null
+       and v_grace_end > statement_timestamp()), false);
+  end if;
+
+  -- authorization_required, authorized, paused, cancelled, unknown states and missing periods fail closed.
+  return false;
+end;
+$function$;
