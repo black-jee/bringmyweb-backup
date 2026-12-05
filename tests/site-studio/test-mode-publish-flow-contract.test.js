@@ -334,7 +334,7 @@ test("plan entry starts in an unknown/loading state and checkout refuses to star
 });
 
 
-test("late webhook processing cannot revive a definitively failed Test Mode order", () => {
+test("late webhook processing cannot revive a definitively failed Test Mode order", async () => {
   // This endpoint accepts only order.paid, not payment.failed browser/provider
   // notifications. Its parser requires a paid order and a captured payment.
   assert.match(webhookCore, /if \(payload\.event !== "order\.paid"\)/);
@@ -343,7 +343,7 @@ test("late webhook processing cannot revive a definitively failed Test Mode orde
   // Finalization is limited to a still-created order (or an already-paid,
   // same-payment idempotent replay); failed rows cannot be promoted.
   assert.match(migration, /if\s+v_order\.status\s*=\s*'paid'\s+then[\s\S]*?if\s+v_order\.status\s*<>\s*'created'\s+then/i);
-  const shared = readFileSync(new URL("../../supabase/functions/_shared/claimed-base-order.ts", import.meta.url), "utf8");
+  const shared = await readFile(new URL("../../supabase/functions/_shared/claimed-base-order.ts", import.meta.url), "utf8");
   assert.match(testOrderFunction, /createClaimedBaseOrder\("test", admin, order/);
   assert.doesNotMatch(testOrderFunction, /\.rpc\("fail_site_test_payment_order"/);
   assert.match(shared, /if \(!result\.ok\) return await uncertain\(\)/);
