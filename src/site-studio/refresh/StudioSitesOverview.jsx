@@ -13,9 +13,9 @@ export function StudioSitesOverview({ totalSites, publishedSites, draftSites, to
     <section className="studio-sites-overview" aria-label="My Sites dashboard overview">
       <div className="studio-sites-overview__hero">
         <div className="studio-sites-overview__hero-copy">
-          <span className="studio-sites-overview__eyebrow"><Sparkles size={15}/> COMPANY—001 / YOUR WORKSPACE</span>
-          <h1>Your ideas deserve<br/><span>a website.</span></h1>
-          <p>Start with a template, make it yours, and publish when it feels right.</p>
+          <span className="studio-sites-overview__eyebrow"><Sparkles size={15}/> BRINGMYWEB / YOUR WORKSPACE</span>
+          <h1>Continue building<br/><span>something brilliant.</span></h1>
+          <p>Choose a template, shape every detail, and publish only when your website feels ready.</p>
           <div className="studio-sites-overview__hero-actions">
             <button className="studio-sites-overview__create" type="button" onClick={onBrowseTemplates} disabled={busy}><Plus size={18}/> Create a website</button>
           </div>

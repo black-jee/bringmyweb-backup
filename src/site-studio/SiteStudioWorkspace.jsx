@@ -2429,7 +2429,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
                   onUse={createSite} busy={busy}/>;
               })}
             </div> : <div className="studio-empty studio-reference-empty studio-template-gallery-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching templates</h2><p>Try another search or choose a different category.</p><button className="studio-secondary" type="button" onClick={() => {setTemplateSearch("");setTemplateCategory("all");setTemplateTier("all");}}>Clear filters</button></div>}
-            <footer className="studio-template-gallery-footer"><span>COMPANY—001 / SITE STUDIO</span><span>{visibleTemplates.length} templates shown</span></footer>
+            <footer className="studio-template-gallery-footer"><span>BRINGMYWEB / SITE STUDIO</span><span>{visibleTemplates.length} templates shown</span></footer>
           </section>
     </StudioRefreshShell>;
   }
@@ -2601,7 +2601,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   }
 
   if (screen === "editor-mode" && activeDraft) return <main className="studio-app av-mode-choice studio-editor-mode-page">
-    <header className="studio-nav"><button className="studio-back" type="button" onClick={exitEditor}><ArrowLeft size={16}/> My Sites</button><span className="studio-brand"><Sparkles size={17}/> COMPANY—001 SITE STUDIO</span><span className="studio-user">{user.email}</span></header>
+    <header className="studio-nav"><button className="studio-back" type="button" onClick={exitEditor}><ArrowLeft size={16}/> My Sites</button><span className="studio-brand"><Sparkles size={17}/> BRINGMYWEB SITE STUDIO</span><span className="studio-user">{user.email}</span></header>
     <section className="av-mode-choice__content">
       <span className="studio-kicker">YOUR WEBSITE · {getSiteStudioTemplate(activeDraft.packageId)?.metadata.name || "SITE STUDIO"}</span>
       <h1>Easy Editing is the active editor</h1>
@@ -2730,7 +2730,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   }
 
   if (screen === "editor" && activeDraft) return <div className="studio-app">
-    <header className="studio-nav"><button className="studio-back" type="button" onClick={exitEditor}><ArrowLeft size={16}/> My Sites</button><span className="studio-brand"><Sparkles size={17}/> COMPANY—001</span><span className="studio-user">{user.email}</span></header>
+    <header className="studio-nav"><button className="studio-back" type="button" onClick={exitEditor}><ArrowLeft size={16}/> My Sites</button><span className="studio-brand"><Sparkles size={17}/> BRINGMYWEB</span><span className="studio-user">{user.email}</span></header>
     {(() => { const TemplateEditor = getSiteStudioTemplate(activeDraft.packageId)?.Editor; return TemplateEditor ? <TemplateEditor
       initialDocument={activeDraft.document}
       initialRevision={activeDraft.revision}
@@ -2749,7 +2749,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     {error && <div className="studio-toast studio-toast--error" role="alert">{error}</div>}
   </div>;
 
-  return <StudioRefreshShell className="studio-my-sites-shell studio-everyday-flow-shell" activeScreen="sites" breadcrumb="My workspace" onNavigate={setScreen} onSignOut={onSignOut}  search={<div className="studio-workspace-search studio-reference-search"><Search size={17}/><input aria-label="Search your sites by name or link" type="search" placeholder="Search websites…" value={siteSearch} onChange={(event)=>setSiteSearch(event.target.value)}/>{siteSearch && <button type="button" aria-label="Clear site search" onClick={()=>setSiteSearch("")}><X size={15}/></button>}</div>} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>} >
+  return <StudioRefreshShell className="studio-my-sites-shell studio-everyday-flow-shell" activeScreen="sites" breadcrumb="My workspace" onNavigate={setScreen} onSignOut={onSignOut}  search={<div className="studio-workspace-search studio-reference-search"><Search size={17}/><input aria-label="Search your sites by name or link" type="search" placeholder="Search websites…" value={siteSearch} onChange={(event)=>setSiteSearch(event.target.value)}/>{siteSearch && <button type="button" aria-label="Clear site search" onClick={()=>setSiteSearch("")}><X size={15}/></button>}</div>} primaryAction={<button className="studio-workspace-create" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={16}/><span>Create website</span></button>} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>} >
     
     
       

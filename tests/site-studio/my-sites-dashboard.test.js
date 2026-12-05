@@ -9,11 +9,11 @@ const workspacePath = new URL("../../src/site-studio/SiteStudioWorkspace.jsx", i
 
 test("Familiar Flow overview uses plain-language labels while retaining live dashboard controls", async () => {
   const source = await readFile(overviewPath, "utf8");
-  assert.match(source, /COMPANY—001 \/ YOUR WORKSPACE/);
-  assert.match(source, /Your ideas deserve/);
-  assert.match(source, /a website\./);
+  assert.match(source, /BRINGMYWEB \/ YOUR WORKSPACE/);
+  assert.match(source, /Continue building/);
+  assert.match(source, /something brilliant\./);
   assert.doesNotMatch(source, /All in one place/);
-  assert.match(source, /Start with a template, make it yours, and publish when it feels right\./);
+  assert.match(source, /Choose a template, shape every detail, and publish only when your website feels ready\./);
   assert.match(source, /featuredTemplate, TemplatePreview/);
   assert.match(source, /<TemplatePreview templatePackage=\{featuredTemplate\}\/\>/);
   assert.doesNotMatch(source, /yourbrand\.site|YOUR NEXT BIG THING|studio-sites-overview__site-preview/);
