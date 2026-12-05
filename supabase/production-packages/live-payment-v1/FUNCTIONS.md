@@ -7,7 +7,7 @@ from the raw request body and therefore do not require a Supabase JWT.
 
 | Function | JWT | SHA-256 |
 | --- | --- | --- |
-| `create-site-live-publishing-order` | required | `ff1e1ffb19abef815fec6810a5af1bcd88b708edb876d1f7e03805e4dace439d` |
+| `create-site-live-publishing-order` | required | `8a8a85f785d2b4f9eff492240b641841896b3a87ecd47bb32e00b150792dd49a` |
 | `verify-site-live-publishing-payment` | required | `8552b91d56a3ea2d771f8abe4a22826a3bf6843ed4727c2496456123c8b4ae7d` |
 | `reconcile-site-live-publishing-order` | required | `71556109df1f75a51c48a44be18083bfd6a570fca32a4086176d92820e1f49a4` |
 | `reconcile-my-site-live-publishing-order` | required | `7083d80ad9426c909042d68448373c72d3af096ef27fca78ad503f9c723ecf91` |
@@ -22,3 +22,5 @@ All ten handlers fail closed unless the target is the Production project,
 Razorpay is in Live Mode, required secrets are present, and the relevant
 server-side release gates are explicitly enabled. Deploying source alone does
 not enable charges.
+
+Base checkout now imports the shared `supabase/functions/_shared/claimed-base-order.ts` (SHA-256 `6fa9ebe462916a356f9dd2e124590051a4f84943338acde31965340e0bee0630`). Include it in both lane deployments; an ambiguous HTTP result or lost attach response retains the same durable claim. The retired base-fail RPC must not be granted to the new Live handlers.

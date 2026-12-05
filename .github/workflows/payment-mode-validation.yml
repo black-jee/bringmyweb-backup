@@ -16,6 +16,9 @@ on:
       - 'supabase/functions/_shared/razorpay-provider-core.js'
       - 'supabase/functions/_shared/account-deletion*'
       - 'supabase/functions/_shared/recent-sign-in.ts'
+      - 'supabase/functions/_shared/claimed-base-order.ts'
+      - 'tests/site-studio/claimed-base-order.test.mjs'
+      - 'supabase/functions/create-site-test-payment-order/**'
       - 'supabase/functions/create-site-test-payment-upgrade-order/**'
       - 'supabase/validation/site_test_payment_upgrade_provider_claim.sql'
       - 'scripts/test-test-upgrade-provider-claim-concurrency.sh'
@@ -87,6 +90,8 @@ jobs:
         run: node --test tests/site-studio/entitlement-ui.test.js tests/site-studio/test-payment-history.test.js
       - name: Refund review state regression
         run: node --test tests/site-studio/refund-review-ui.test.js
+      - name: Base checkout claim and uncertain provider recovery
+        run: node --experimental-strip-types --test tests/site-studio/claimed-base-order.test.mjs
       - name: Mocked Razorpay transport tests
         run: node --test tests/site-studio/razorpay-provider-core.test.js
       - name: Live payment package contracts
@@ -148,7 +153,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Changed Edge Function Deno type checks
         run: |
-          npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/delete-account/index.ts supabase/functions/manage-user-accounts/index.ts supabase/functions/create-site-test-payment-upgrade-order/index.ts supabase/functions/create-site-live-payment-upgrade-order/index.ts
+          npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/delete-account/index.ts supabase/functions/manage-user-accounts/index.ts supabase/functions/create-site-test-payment-upgrade-order/index.ts supabase/functions/create-site-live-payment-upgrade-order/index.ts supabase/functions/create-site-live-publishing-order/index.ts supabase/functions/create-site-test-payment-order/index.ts
       - name: Full repository release validation and frontend compilation
         run: npm run build
   production-trial-replay:

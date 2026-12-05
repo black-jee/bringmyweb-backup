@@ -1,8 +1,7 @@
 {
-  "status": "review only: no hosted grants approved",
+  "status": "review only: no hosted grants approved; generic provider rejection cannot reopen checkout",
   "baseline_commit": "57a943478f42aaf59c2295d12952e4f463558347",
   "release_blockers": [
-    "Base Live handler still calls fail_site_live_publishing_order after generic 4xx; harden before release.",
     "Hosted PostgREST effective exposed schemas and HTTP boundaries unverified.",
     "Operator endpoint requires an approved owner with AAL2 and separate release flag; no operator UI yet."
   ],
@@ -155,7 +154,7 @@
     {
       "sig": "fail_site_live_publishing_order(uuid)",
       "role": null,
-      "scope": "blocked_until_base_handler_hardened"
+      "scope": "retired_provider_rejection"
     }
   ]
 }

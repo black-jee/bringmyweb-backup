@@ -35,7 +35,7 @@ insert into fixture_role_contract values
 ('public.complete_site_live_publishing_order(text,text,integer,text)',null,'internal_or_retired'),
 ('public.fail_site_live_payment_upgrade_provider_rejected(uuid)',null,'internal_or_retired'),
 ('public.mark_site_live_payment_upgrade_provider_unknown(uuid)',null,'internal_or_retired'),
-('public.fail_site_live_publishing_order(uuid)',null,'blocked_until_base_handler_hardened');
+('public.fail_site_live_publishing_order(uuid)',null,'retired_provider_rejection');
 do $preflight$
 declare x record; role_name text; table_name text;
 begin

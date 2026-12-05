@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { readBodyLimited } from "../_shared/request-body.ts";
 import { buildRazorpayOrderPayload, getPublishingPlan } from "../_shared/site-publishing-plans.js";
 import { requestRazorpayApi } from "../_shared/razorpay-provider-core.js";
+import { createClaimedBaseOrder } from "../_shared/claimed-base-order.ts";
 import { getSitePublishingCorsHeaders, isAllowedSitePublishingOrigin } from "../_shared/site-publishing-cors.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -101,7 +102,7 @@ Deno.serve(async (req: Request) => {
     p_client_request_id: clientRequestId,
   });
   const order = Array.isArray(orderRows) ? orderRows[0] : orderRows;
-  if (createError || !order?.order_id || !order?.receipt || !order?.order_status) {
+  if (createError || !order?.order_id || !UUID.test(order.order_id) || typeof order.receipt !== "string" || !/^[A-Za-z0-9_-]{1,40}$/.test(order.receipt) || !order?.order_status) {
     // PostgREST preserves the PL/pgSQL exception message. Return only a small
     // allowlist so the browser can explain recoverable order states without
     // leaking database details or raw provider responses.
@@ -110,6 +111,8 @@ Deno.serve(async (req: Request) => {
       "test_payment_site_not_available",
       "test_payment_template_not_registered",
       "test_payment_site_has_billing_or_publication_history",
+      "test_payment_site_has_unreconciled_billing_history",
+      "test_payment_upgrade_reconciliation_required",
       "test_payment_order_plan_change_blocked",
       "test_payment_order_reconciliation_pending",
       "test_payment_paid_order_reconciliation_required",
@@ -131,7 +134,9 @@ Deno.serve(async (req: Request) => {
       ? 404
       : code === "test_payment_order_plan_change_blocked" ||
           code === "test_payment_order_reconciliation_pending" ||
-          code === "test_payment_paid_order_reconciliation_required"
+          code === "test_payment_paid_order_reconciliation_required" ||
+          code === "test_payment_site_has_unreconciled_billing_history" ||
+          code === "test_payment_upgrade_reconciliation_required"
         ? 409
         : code === "test_payment_lane_not_enabled"
           ? 503
@@ -160,80 +165,24 @@ Deno.serve(async (req: Request) => {
 
   // Replays for the same intent return the already-created provider order.
   // Ambiguous or currently claimed requests are never sent to Razorpay again.
-  if (order.order_status === "created" && typeof order.provider_order_id === "string") {
+  if (order.order_status === "created" && typeof order.provider_order_id === "string" && /^order_[A-Za-z0-9_-]{1,120}$/.test(order.provider_order_id)) {
     return checkoutResponse(order.provider_order_id);
   }
-  if (order.order_status === "provider_unknown" || order.order_status === "requesting") {
-    return reply(origin, 409, { error: "test_payment_order_reconciliation_pending" });
+  if (order.order_status === "provider_unknown" || order.order_status === "requesting" || order.order_status === "created") {
+    return reply(origin, 409, { error: "test_payment_order_reconciliation_pending", orderRecordId: order.order_id, reconciliationRequired: true });
   }
   if (order.order_status !== "pending") {
     return reply(origin, 409, { error: "test_payment_order_not_retryable" });
   }
 
-  const { data: claimed, error: claimError } = await admin.rpc("claim_site_test_payment_provider_request", {
-    p_order_id: order.order_id,
-  });
-  if (claimError || claimed !== true) {
-    return reply(origin, 409, { error: "test_payment_order_request_already_claimed" });
-  }
-
-  const failDefiniteOrder = async () => {
-    await admin.rpc("fail_site_test_payment_order", { p_order_id: order.order_id });
-  };
-  const markAmbiguousOrder = async () => {
-    await admin.rpc("mark_site_test_payment_order_provider_unknown", { p_order_id: order.order_id });
-  };
-
-  let providerOrder: Record<string, unknown>;
-  try {
-    const providerResponse = await requestRazorpayApi({
-      path: "orders",
-      method: "POST",
-      body: buildRazorpayOrderPayload(plan.id, order.receipt),
-      keyId,
-      keySecret,
-    });
-    if (!providerResponse.ok) {
-      // A provider 4xx is a definite rejection; a 5xx may follow remote
-      // acceptance and must remain ambiguous until reconciled.
-      if (providerResponse.status >= 400 && providerResponse.status < 500) {
-        await failDefiniteOrder();
-        return reply(origin, 502, { error: "test_payment_order_creation_failed" });
-      }
-      await markAmbiguousOrder();
-      return reply(origin, 503, { error: "test_payment_order_reconciliation_pending" });
-    }
-    const providerBody = providerResponse.body;
-    if (!providerBody || typeof providerBody !== "object" || Array.isArray(providerBody)) {
-      await markAmbiguousOrder();
-      return reply(origin, 503, { error: "test_payment_order_reconciliation_pending" });
-    }
-    providerOrder = providerBody as Record<string, unknown>;
-  } catch {
-    await markAmbiguousOrder();
-    return reply(origin, 503, { error: "test_payment_order_reconciliation_pending" });
-  }
-
-  if (
-    typeof providerOrder.id !== "string" ||
-    !/^order_[A-Za-z0-9_-]{1,120}$/.test(providerOrder.id) ||
-    providerOrder.status !== "created" ||
-    providerOrder.amount !== plan.amountPaise ||
-    providerOrder.currency !== plan.currency ||
-    providerOrder.receipt !== order.receipt
-  ) {
-    await markAmbiguousOrder();
-    return reply(origin, 503, { error: "test_payment_order_reconciliation_pending" });
-  }
-
-  const { data: attached, error: attachError } = await admin.rpc("attach_site_test_payment_provider_order", {
-    p_order_id: order.order_id,
-    p_provider_order_id: providerOrder.id,
-  });
-  if (attachError || attached !== true) {
-    await markAmbiguousOrder();
-    return reply(origin, 503, { error: "test_payment_order_reconciliation_pending" });
-  }
-
-  return checkoutResponse(providerOrder.id);
+  const outcome = await createClaimedBaseOrder("test", admin, order, () => requestRazorpayApi({
+    mode: "test",
+    path: "orders",
+    method: "POST",
+    body: buildRazorpayOrderPayload(plan.id, order.receipt),
+    keyId,
+    keySecret,
+  }));
+  if (outcome.status !== 200) return reply(origin, outcome.status, outcome.body);
+  return checkoutResponse(outcome.providerId);
 });
