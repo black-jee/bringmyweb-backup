@@ -58,3 +58,15 @@ test("Razorpay transport rejects unbounded paths, wrong methods and non-Test cre
     /razorpay_test_credentials_required/,
   );
 });
+
+test("explicit live mode accepts only live credentials and retains path restrictions", async () => {
+  let calls = 0;
+  const fetchImpl = async () => { calls += 1; return response({ id: "order_unit_123" }); };
+  const options = { path: "orders/order_unit_123", keySecret, fetchImpl };
+  await assert.rejects(requestRazorpayApi({ ...options, mode: "live", keyId }), /razorpay_live_credentials_required/);
+  await assert.rejects(requestRazorpayApi({ ...options, mode: "unknown", keyId }), /razorpay_invalid_mode/);
+  await assert.rejects(requestRazorpayApi({ ...options, mode: "live", keyId: "rzp_live_unit123", path: "payments/pay_unit_123/capture" }), /razorpay_api_path_not_allowed/);
+  assert.equal(calls, 0);
+  assert.equal((await requestRazorpayApi({ ...options, mode: "live", keyId: "rzp_live_unit123" })).ok, true);
+  assert.equal(calls, 1);
+});
