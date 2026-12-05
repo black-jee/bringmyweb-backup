@@ -34,8 +34,6 @@ export function StudioSiteCard({ site, Preview, loadPreview, previewRevision, bu
           <details className="studio-site-card-everyday-flow__more">
             <summary aria-label={"More actions for " + site.name} title="More actions"><MoreHorizontal size={18}/></summary>
             <div className="studio-site-card-everyday-flow__menu">
-              <button type="button" onClick={() => onEdit(site)} disabled={busy}>Edit website</button>
-              <button type="button" onClick={() => onPreview(site)} disabled={busy}>Preview website</button>
               <button type="button" onClick={() => onBilling(site)}><CreditCard size={14}/> Billing &amp; plans</button>
               {onReport ? <button type="button" onClick={() => onReport(site)}><LifeBuoy size={14}/> Report a problem</button> : null}
               {published ? <>
