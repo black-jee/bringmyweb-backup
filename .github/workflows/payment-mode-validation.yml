@@ -1,0 +1,46 @@
+name: Payment mode validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/launch-dashboard-actions]
+    paths:
+      - '.github/workflows/payment-mode-validation.yml'
+      - 'supabase/proposals/production-payment-mode-boundary*.sql'
+      - 'supabase/functions/_shared/razorpay-provider-core.js'
+      - 'tests/site-studio/razorpay-provider-core.test.js'
+permissions:
+  contents: read
+concurrency:
+  group: payment-mode-validation-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  payment-mode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_fixture_only
+          POSTGRES_DB: payment_fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d payment_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Mocked Razorpay transport tests
+        run: node --test tests/site-studio/razorpay-provider-core.test.js
+      - name: Disposable PostgreSQL 17 constraint tests
+        env:
+          PGPASSWORD: disposable_fixture_only
+        run: |
+          psql -X -h 127.0.0.1 -U postgres -d payment_fixture -v ON_ERROR_STOP=1 -f supabase/proposals/production-payment-mode-boundary.test.sql
