@@ -19,3 +19,5 @@ Test upgrade handler and service-only atomic claim proposal, with locally mocked
 ## Fourth tranche
 
 Customer refund-review state is separated from payment state and review lookup failure does not erase receipts. The account-deletion form requires exact email and DELETE confirmation, handles pending-payment conflicts, and is default-off through VITE_SITE_ACCOUNT_DELETION_ENABLED. Full-build job runs only on explicitly marked full-validation pushes or manual dispatch to conserve CI minutes; all existing focused checks still run. No release environment variables changed. Trial and renewal integration, complete installation package and customer acceptance remain pending.
+
+Run #15: focused PostgreSQL/payment validation and changed Edge Function Deno type checks passed. Full build stopped on the stale source contract for auth_time. Updated the contract to verify the authenticated AMR gate, exact identity, nonanonymous session, ten-minute boundary and ordering before destructive work. Retained the Deno behavior tests. Re-running full validation; frontend compilation is not yet proven.

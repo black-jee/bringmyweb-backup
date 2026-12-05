@@ -104,7 +104,21 @@ assert.match(source.viewEvidence, /organizer\?\.owner_user_id !== user\.id \|\| 
 assert.match(source.viewEvidence, /createSignedUrl\(evidence\.private_object_path, 60\)/, "evidence viewing must retain 60-second signed URLs");
 
 assert.match(source.deleteAccount, /admin\.auth\.getUser\(token\)/, "account deletion must verify the JWT");
-assert.match(source.deleteAccount, /now - authTime > 10 \* 60/, "account deletion must require recent authentication");
+// Recent sign-in is based on the AMR of the exact already-authenticated JWT.
+assert.match(source.deleteAccount, /!hasRecentInteractiveSignIn\(token, user\.id\)/, "account deletion must require recent authentication");
+assert.ok(source.deleteAccount.indexOf("admin.auth.getUser(token)") < source.deleteAccount.indexOf("!hasRecentInteractiveSignIn(token, user.id)") &&
+  source.deleteAccount.indexOf("!hasRecentInteractiveSignIn(token, user.id)") < source.deleteAccount.indexOf("completeAccountDeletion(admin, user.id)"),
+  "JWT validation and the recent interactive sign-in gate must precede destructive work");
+const recentSignIn = readFileSync("supabase/functions/_shared/recent-sign-in.ts", "utf8");
+assert.match(recentSignIn, /decoded\.sub !== userId/, "recent sign-in must bind the verified identity");
+assert.match(recentSignIn, /decoded\.role !== 'authenticated'/, "recent sign-in must require an authenticated user");
+assert.match(recentSignIn, /decoded\.is_anonymous !== false/, "anonymous identities cannot self-delete through this endpoint");
+assert.match(recentSignIn, /decoded\.session_id/, "recent sign-in must require a session identifier");
+assert.match(recentSignIn, /decoded\.amr\.some/, "recent sign-in must inspect signed authentication method timestamps");
+assert.match(recentSignIn, /INTERACTIVE\.has\(method\)/, "only interactive authentication methods qualify");
+assert.match(recentSignIn, /timestamp>=nowSeconds-600/, "the ten-minute reauthentication window must be retained");
+assert.match(recentSignIn, /timestamp<=nowSeconds\+60/, "future-dated authentication timestamps must be bounded");
+assert.doesNotMatch(recentSignIn, /decoded\.(?:iat|auth_time)\b/, "token issue/refresh time must not substitute for interactive sign-in");
 assert.match(source.deleteAccount, /body\.confirmation !== "DELETE"/, "account deletion must require exact DELETE confirmation");
 assert.match(source.deleteAccount, /body\.email\.trim\(\)\.toLowerCase\(\) !== \(user\.email \?\? ""\)/, "account deletion must require matching email");
 assert.match(source.deleteAccount, /profile\?\.platform_role === "owner"/, "self-service deletion must protect the platform owner");
