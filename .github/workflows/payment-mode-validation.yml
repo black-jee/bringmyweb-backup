@@ -5,7 +5,8 @@ on:
     branches: [fix/launch-dashboard-actions]
     paths:
       - '.github/workflows/payment-mode-validation.yml'
-      - 'supabase/proposals/production-payment-mode-boundary*.sql'
+      - 'supabase/proposals/production-payment-*.sql'
+      - 'supabase/proposals/live-edge-functions/**'
       - 'supabase/functions/_shared/razorpay-provider-core.js'
       - 'tests/site-studio/razorpay-provider-core.test.js'
 permissions:
@@ -44,3 +45,9 @@ jobs:
           PGPASSWORD: disposable_fixture_only
         run: |
           psql -X -h 127.0.0.1 -U postgres -d payment_fixture -v ON_ERROR_STOP=1 -f supabase/proposals/production-payment-mode-boundary.test.sql
+      - name: Combined legacy and live RPC isolation tests
+        env:
+          PGPASSWORD: disposable_fixture_only
+        run: |
+          createdb -h 127.0.0.1 -U postgres payment_rpc_fixture
+          psql -X -h 127.0.0.1 -U postgres -d payment_rpc_fixture -v ON_ERROR_STOP=1 -f supabase/proposals/production-payment-rpc-isolation.test.sql
