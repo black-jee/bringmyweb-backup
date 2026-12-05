@@ -7,8 +7,19 @@ on:
       - '.github/workflows/payment-mode-validation.yml'
       - 'supabase/proposals/production-payment-*.sql'
       - 'supabase/proposals/live-edge-functions/**'
+      - 'supabase/production-packages/live-payment-v1/**'
+      - 'supabase/functions/create-site-live-*/**'
+      - 'supabase/functions/verify-site-live-*/**'
+      - 'supabase/functions/reconcile-site-live-*/**'
+      - 'supabase/functions/reconcile-my-site-live-*/**'
+      - 'supabase/functions/razorpay-live-*/**'
       - 'supabase/functions/_shared/razorpay-provider-core.js'
+      - 'supabase/config.toml'
+      - 'src/site-studio/SiteStudioWorkspace.jsx'
       - 'tests/site-studio/razorpay-provider-core.test.js'
+      - 'tests/site-studio/live-payment-function-package.test.js'
+      - 'tests/site-studio/live-payment-package-manifest.test.js'
+      - 'tests/site-studio/production-checkout-lane.test.js'
 permissions:
   contents: read
 concurrency:
@@ -40,6 +51,8 @@ jobs:
           node-version: '22'
       - name: Mocked Razorpay transport tests
         run: node --test tests/site-studio/razorpay-provider-core.test.js
+      - name: Live payment package contracts
+        run: node --test tests/site-studio/live-payment-function-package.test.js tests/site-studio/live-payment-package-manifest.test.js tests/site-studio/production-checkout-lane.test.js
       - name: Disposable PostgreSQL 17 constraint tests
         env:
           PGPASSWORD: disposable_fixture_only
