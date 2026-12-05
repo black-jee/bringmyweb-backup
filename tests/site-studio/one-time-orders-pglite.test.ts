@@ -41,6 +41,24 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
         paid_at timestamptz
       );
 
+      create table private.site_test_payment_orders(
+        id uuid primary key default gen_random_uuid(),
+        project_id uuid not null,
+        owner_user_id uuid not null,
+        plan_id text not null,
+        amount_minor integer not null,
+        currency text not null,
+        duration_days integer not null,
+        status text not null,
+        verification_status text not null,
+        receipt text not null,
+        provider_order_id text,
+        provider_payment_id text,
+        created_at timestamptz not null default now(),
+        provider_order_created_at timestamptz,
+        paid_at timestamptz
+      );
+
       create table auth.users (id uuid primary key, banned_until timestamptz, raw_app_meta_data jsonb not null default '{}'::jsonb);
       create table private.account_deletion_jobs (user_id uuid primary key);
       create function auth.uid()
@@ -502,12 +520,22 @@ Deno.test("actual one-time Orders migration executes and preserves order/payment
       [projectId,userId],
     );
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [userId]);
+    await db.query(
+      `insert into private.site_test_payment_orders
+        (project_id,owner_user_id,plan_id,amount_minor,currency,duration_days,status,verification_status,receipt,provider_order_id,provider_payment_id,paid_at)
+        values ($1,$2,'publish_3_months',70000,'INR',90,'paid','verified','test_history_receipt','order_test_history','pay_test_history',now()),
+        ($1,$2,'publish_1_month',30000,'INR',30,'paid','verified','test_duplicate_receipt','order_fixture_2','pay_fixture_2',now()),
+        ($3,$4,'publish_1_month',30000,'INR',30,'paid','verified','test_other_receipt','order_other_test','pay_other_test',now())`,
+      [projectId,userId,otherProjectId,otherOwnerId],
+    );
     const ownerHistory = await db.query(
       "select * from public.get_my_site_publishing_payment_history(null,50)",
     );
     assert.ok(ownerHistory.rows.length >= 5);
     assert.ok(ownerHistory.rows.every((row: Record<string, any>) => row.project_id !== otherProjectId));
     const paidHistory = ownerHistory.rows.find((row: Record<string, any>) => row.provider_payment_reference_masked === "pay_fi…re_2");
+    assert.equal(ownerHistory.rows.filter((row: Record<string, any>) => row.provider_payment_reference_masked === "pay_fi…re_2").length, 1);
+    assert.equal(ownerHistory.rows.filter((row: Record<string, any>) => row.provider_payment_reference_masked === "pay_te…tory" && row.customer_payment_status === "paid").length, 1);
     assert.ok(paidHistory, "a paid order should be visible with a masked payment reference");
     assert.equal(paidHistory.customer_payment_status, "paid");
     assert.notEqual(paidHistory.provider_payment_reference_masked, "pay_fixture_2");

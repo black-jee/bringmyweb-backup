@@ -4,7 +4,7 @@
 **Target for first installation review:** Testing001 (`vctyqqzedytovfsayqae`)  
 **Production:** accessible for read-only review, but this Test Mode package is not applicable to Production; Production has a separate clean one-time publishing ledger and requires a separate live-payment upgrade design  
 **Package:** `supabase/validation/site_payment_upgrade_install_package.sql`  
-**Package Git blob SHA:** `REPLACE_PACKAGE_SHA`
+**Package Git blob SHA:** `44521de57dd54edc6270ffaa662c167cdf2a1ea5`
 
 ## What this package contains
 
@@ -29,11 +29,14 @@ The package is kept byte-for-byte synchronized with those three proposal sources
 
 ## Testing001 installation and independent verification
 
-The Testing001 pre-install snapshot confirmed schema readiness true, 132 migrations, six existing Test Mode orders, 37 billing accounts and 118 projects; upgrade tables/RPCs were absent. The package was installed atomically as migration `install_site_payment_upgrade_package_20261205`. Independent post-install checks confirmed 133 migrations, both private upgrade tables with RLS enabled and no direct API-role table privileges, owner-scoped quote/reservation/history RPC grants, service-role-only provider/evidence/finalizer RPCs, and unchanged existing order/billing/project counts. A follow-up correction now adds verified Test Mode first-purchase order evidence to the quote eligibility rule.
+The Testing001 pre-install snapshot confirmed schema readiness true, 132 migrations, six existing Test Mode orders, 37 billing accounts and 118 projects; upgrade tables/RPCs were absent. The package was installed atomically as migration `install_site_payment_upgrade_package_20261205`. Independent post-install checks confirmed 133 migrations, both private upgrade tables with RLS enabled and no direct API-role table privileges, owner-scoped quote/reservation/history RPC grants, service-role-only provider/evidence/finalizer RPCs, and unchanged existing order/billing/project counts. The follow-up quote correction was installed in Testing001 and independently verified: 134 migrations, six original orders, 37 billing accounts, 118 projects unchanged; anonymous quote execution denied. Combined history correction is committed but not installed yet.
 
 The live Test Mode lane is configured as a global enabled lane for authenticated owners of eligible registered templates; the retained fixture columns are not owner/project allowlists, as documented by the existing multi-owner migration.
 
 ## Validation evidence
+
+- Quote correction: focused run `47461063040` and PostgreSQL 17 run `47461063103` passed.
+- History correction: PostgreSQL 17 run `47462246369` passed; focused run `47462246269` failed because the independent one-time-orders fixture lacked the Test Mode ledger. Fixture corrected; new validation required.
 
 - Focused PGlite, Node contract (including package synchronization, exact-receipt Razorpay lookup, and upgrade webhook HMAC/payload validation), and Deno Edge Function type-check workflow: run `47406023847` passed.
 - Disposable PostgreSQL 17 proposal replay and assertions: run `47405289974` passed.
