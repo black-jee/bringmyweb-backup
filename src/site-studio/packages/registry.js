@@ -24,6 +24,9 @@ import UniversalBusinessTemplate from "./dimw-universal-business/Template.jsx";
 import LEADFLOW_SCHEMA from "./leadflow-digital-agency/schema.json";
 import LEADFLOW_DEFAULT_DATA from "./leadflow-digital-agency/default-data.json";
 import LeadFlowDigitalAgencyTemplate from "./leadflow-digital-agency/Template.jsx";
+import SKILLBRIDGE_SCHEMA from "./skillbridge-education/schema.json";
+import SKILLBRIDGE_DEFAULT_DATA from "./skillbridge-education/default-data.json";
+import SkillBridgeEducationTemplate from "./skillbridge-education/Template.jsx";
 import { IMPORTED_WEBSITE_MANIFEST } from "./imported-website/manifest.js";
 import { IMPORTED_WEBSITE_DEFAULT_DOCUMENT } from "./imported-website/default-document.js";
 import ImportedWebsiteRenderer from "../renderer/ImportedWebsiteRenderer.jsx";
@@ -219,6 +222,26 @@ export const SITE_STUDIO_TEMPLATE_REGISTRY = createTemplatePackageRegistry([
       fontStylesheet: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
     },
     Renderer: LeadFlowDigitalAgencyTemplate
+  },
+  {
+    manifest: SKILLBRIDGE_SCHEMA,
+    defaultDocument: SKILLBRIDGE_DEFAULT_DATA,
+    metadata: {
+      id: SKILLBRIDGE_SCHEMA.packageId,
+      version: SKILLBRIDGE_SCHEMA.packageVersion,
+      name: "SkillBridge — Education & Coaching",
+      description: "An education website with editable courses, fees, faculty profiles and admission enquiries.",
+      category: "Education & Coaching",
+      tier: "free",
+      tags: ["education", "coaching", "courses", "tutoring", "admissions"],
+      useCases: ["Coaching institute", "Private tutor", "Training centre", "Education academy"],
+      status: "draft"
+    },
+    preview: {
+      stylesheets: ["./packages/skillbridge-education/styles.css"],
+      fontStylesheet: "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    },
+    Renderer: SkillBridgeEducationTemplate
   }
 
 ]);
