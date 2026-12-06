@@ -29,10 +29,10 @@ grant select,insert,update on private.site_r2_monthly_operations to service_role
 -- Narrow privileged predicate; no account records returned and no API role access.
 create function private.site_r2_account_available(p_user_id uuid)
 returns boolean language sql stable security definer set search_path=''
-as $
+as $$
  select public.is_account_active_for_user(p_user_id)
  and not exists(select 1 from private.account_deletion_jobs where user_id=p_user_id);
-$;
+$$;
 revoke all on function private.site_r2_account_available(uuid) from public,anon,authenticated;
 grant execute on function private.site_r2_account_available(uuid) to service_role;
 
