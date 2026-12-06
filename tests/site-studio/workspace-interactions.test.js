@@ -172,11 +172,12 @@ test("My Sites status metrics filter published and private websites", () => {
 });
 
 test("unpublishing a website requires an explicit confirmation first", () => {
-  const start = workspace.indexOf("const unpublish = async (site)");
-  const end = workspace.indexOf("const updatePassword", start);
-  const handler = workspace.slice(start, end);
-  assert.match(handler, /window\.confirm\(/);
-  assert.ok(handler.indexOf("window.confirm(") < handler.indexOf('supabase.rpc("unpublish_site"'));
+  assert.match(workspace, /const unpublish = \(site\) => \{/);
+  assert.match(workspace, /setWebsiteAction\(\{ kind: "unpublish", site \}\)/);
+  assert.match(workspace, /const applyWebsiteUnpublish = async \(site\)/);
+  assert.match(workspace, /supabase\.rpc\("unpublish_site"/);
+  assert.match(workspace, /await applyWebsiteUnpublish\(websiteAction.site\)/);
+  assert.match(workspace, /onConfirm=\{confirmWebsiteAction\}/);
   assert.match(siteCard, /title=\{"\/site\/"\+site\.slug\}/);
 });
 
