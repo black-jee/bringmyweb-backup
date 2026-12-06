@@ -562,7 +562,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     resolve?.(approved === true);
   }, []);
   const requestPaymentConsent = useCallback((title, message) => {
-    if (paymentConsentResolver.current) return Promise.resolve(false);
+    if (paymentConsentResolver.current || screenRef.current !== "publish-plans") return Promise.resolve(false);
     return new Promise(resolve => {
       paymentConsentResolver.current = resolve;
       setPaymentConsent({ id: ++paymentConsentSequence.current, title, message });
@@ -653,6 +653,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     if (screen !== "publish-plans" && paymentConsentResolver.current) resolvePaymentConsent(false);
     if (screen !== "billing") setRefundReviewTarget(null);
     setDiscardTarget(null);
+    if (!websiteActionLock.current) setWebsiteAction(null);
   }, [screen, resolvePaymentConsent]);
   editorDirtyRef.current = editorDirty;
   const [profilePassword, setProfilePassword] = useState("");
@@ -1798,7 +1799,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     const liveUpgrade = IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED;
     const testUpgrade = !IS_PRODUCTION_DEPLOYMENT && SITE_TEST_PAYMENT_UPGRADES_ENABLED;
     if ((!liveUpgrade && !testUpgrade) ||
-        !activeDraft?.projectId || upgradeBusy || checkoutBusy || trialPublishLock.current) return;
+        !activeDraft?.projectId || upgradeBusy || checkoutBusy || trialPublishLock.current || websiteActionLock.current) return;
     if (testUpgrade && SITE_TEST_RENEWAL_READY && (!renewalChecksReady || Boolean(blockedPlanOrder) || (!currentPaidAccess && !upgradePendingOrder))) return;
     setUpgradeBusy(true);
     setError("");
