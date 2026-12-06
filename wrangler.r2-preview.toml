@@ -1,0 +1,18 @@
+# Dedicated Preview-only image-storage Worker. Separate from the existing blackjee Worker.
+name = "bringmyweb-assets-preview"
+main = "supabase/proposals/r2-assets/worker.ts"
+compatibility_date = "2026-12-07"
+workers_dev = true
+
+# Private binding only: no public bucket hostname or custom domain.
+[[r2_buckets]]
+binding = "ASSETS"
+bucket_name = "bringmyweb-assets-preview"
+
+[vars]
+# Keep closed until migration, secrets, frontend adapter, and E2E gate pass.
+R2_UPLOAD_ENABLED = "false"
+
+# Required external secret names (Testing001 only):
+# SUPABASE_PUBLIC_KEY
+# SUPABASE_SERVICE_KEY
