@@ -4,6 +4,7 @@ import { ABOUT_DESIGNS, applyAboutDesign } from "../parts-library/about-designs.
 import { SERVICES_DESIGNS, applyServicesDesign } from "../parts-library/services-designs.js";
 import { applyCarouselDesignPreset } from "../parts-library/carousel-parts.js";
 import "./stack-mode-direct.css";
+import LayoutCover from "./LayoutCover.jsx";
 import StackModeCarouselManager from "./StackModeCarouselManager.jsx";
 import { createNativeSection, listAddableNativeSections } from "../parts-library/native-section-library.js";
 import { UNIVERSAL_FORM_REGISTRY, listUniversalFormLibraryDefinitions, getUniversalFormLibraryDefinition } from "../forms/form-catalogue.js";
@@ -520,7 +521,7 @@ export default function StackModeDirectWorkspace({
             </footer>
           </div> : <>
             <header className="ss-form-library-modal__header">
-              <div><span className="ss-form-library-eyebrow">DIMW FORM LIBRARY</span><h2 id="ss-form-library-title">Choose a form</h2><p>Tap a design to see its full preview.</p></div>
+              <div><span className="ss-form-library-eyebrow">FORM LIBRARY</span><h2 id="ss-form-library-title">Choose a form</h2><p>Tap a design to see its full preview.</p></div>
               <button type="button" className="ss-form-library-close" autoFocus onClick={() => setFormLibraryOpen(false)} aria-label="Close form library">×</button>
             </header>
             <div className="ss-form-library-toolbar"><span>FORM GALLERY</span><small>{universalForms.length} distinct starter forms</small></div>
@@ -552,19 +553,19 @@ export default function StackModeDirectWorkspace({
     </section>
     {selectedSection ? <section className="ss-direct-context-menu" aria-label={labelFor(selectedSection) + " contextual options"}>
       <div className="ss-direct-context-head">
-        <div className="ss-direct-context-title"><span className="ss-direct-context-kicker">NOW EDITING</span><strong>{labelFor(selectedSection)}</strong><small>{selectedSection.type === "enquiry_form" || selectedSection.type === "universal_form" ? "Choose a form style or open the shared form library." : "Browse designs. The page behind this menu previews your choice live."}</small></div>
+        <div className="ss-direct-context-title"><span className="ss-direct-context-kicker">NOW EDITING</span><strong>{labelFor(selectedSection)}</strong><small>{selectedSection.type === "enquiry_form" || selectedSection.type === "universal_form" ? "Choose a form style or open the shared form library." : "Choose a layout using the examples below. Your content stays the same."}</small></div>
         <button type="button" className="ss-direct-context-close" onClick={returnToPage} aria-label="Close section menu">×</button>
       </div>
       {selectedSection.type === "universal_form" && selectedUniversalForm ? <div className="ss-direct-form-layouts">
         <div className="ss-direct-rail-heading ss-direct-form-layouts__heading"><div><span>FORM SELECTED</span><small>{selectedUniversalForm.title} · the website preview stays visible until you choose to edit.</small></div><div className="ss-direct-form-actions"><button type="button" className="ss-direct-form-edit" onClick={() => setFormCustomizerOpen(true)}>Edit form</button><button type="button" className="ss-direct-form-add" aria-label="Open form library" title="Open form gallery" onClick={() => { setSelectedFormPreview(null); setFormLibraryOpen(true); }}>＋</button></div></div>
       </div> : null}
       {designs.length ? <div className="ss-direct-rail-wrap">
-        <div className="ss-direct-rail-heading"><span>DESIGN COLLECTION</span><div className="ss-direct-rail-heading__actions"><small>{designs.length} options · swipe or use arrows</small>{selectedSection.type === "enquiry_form" ? <button type="button" className="ss-direct-form-add" aria-label="Open form library" title="Open form library" onClick={() => { setSelectedFormPreview(null); setFormLibraryOpen(true); }}>＋</button> : null}</div></div>
+        <div className="ss-direct-rail-heading"><span>CHOOSE A LAYOUT</span><div className="ss-direct-rail-heading__actions"><small>{designs.length} options · swipe or use arrows</small>{selectedSection.type === "enquiry_form" ? <button type="button" className="ss-direct-form-add" aria-label="Open form library" title="Open form library" onClick={() => { setSelectedFormPreview(null); setFormLibraryOpen(true); }}>＋</button> : null}</div></div>
         <div className="ss-direct-rail" ref={railRef} onScroll={previewDesignOnScroll} role="group" aria-label={labelFor(selectedSection) + " design variations"}>
           {designs.map((design, index) => <button type="button" key={design.id} data-design-id={design.id} className={"ss-direct-design" + (activeDesignId === design.id ? " is-active" : "") + (committedDesignId === design.id ? " is-current" : "")} aria-pressed={committedDesignId === design.id} onMouseEnter={() => previewDesignOption(design.id)} onFocus={() => previewDesignOption(design.id)} onClick={() => applySelectedDesign(design.id)}>
-            <span className={"ss-direct-design-art ss-direct-design-art--" + selectedSection.type.replace(/[^a-z0-9-]/gi, "") + "-" + design.id.replace(/[^a-z0-9-]/gi, "")} aria-hidden="true"><i/><i/><i/><b/></span>
+            <LayoutCover section={selectedSection} design={design}/>
             <span className="ss-direct-design-meta"><small>{String(index + 1).padStart(2, "0")} · {design.category}</small><strong>{design.name}</strong><em>{design.description}</em></span>
-            <span className="ss-direct-design-action">{committedDesignId === design.id ? "✓ Applied" : previewDesign?.sectionId === selectedSection.id && previewDesign.designId === design.id ? "Previewing · tap to apply" : "Preview design"}</span>
+            <span className="ss-direct-design-action">{committedDesignId === design.id ? "✓ Applied" : previewDesign?.sectionId === selectedSection.id && previewDesign.designId === design.id ? "Previewing · tap to use" : "Use this layout"}</span>
           </button>)}
         </div>
       </div> : <div className="ss-direct-coming-soon"><strong>More designs are coming for this section.</strong></div>}
