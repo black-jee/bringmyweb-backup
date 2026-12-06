@@ -170,3 +170,17 @@ test("active Easy Editing exposes accessible, bounded collection reorder control
   assert.match(editor, /aria-label=\{"Move " \+ \(definition\.itemLabel \|\| "item"\) \+ " " \+ \(index \+ 1\) \+ " up"\}/);
   assert.match(editor, /aria-label=\{"Move " \+ \(definition\.itemLabel \|\| "item"\) \+ " " \+ \(index \+ 1\) \+ " down"\}/);
 });
+
+test("Easy Editing shares a synchronous lock across saves publishes and uploads", () => {
+  const editor = readFileSync("src/site-studio/editor/EasyEditingTemplateEditor.jsx", "utf8");
+  assert.match(editor, /const operationRef = useRef\(false\)/);
+  for (const name of ["upload", "uploadCollection", "save", "publish"]) {
+    const start = editor.indexOf("const " + name + " = async");
+    const end = editor.indexOf("\n  };", start);
+    assert.ok(start >= 0 && end > start);
+    const handler = editor.slice(start, end);
+    assert.ok(handler.indexOf("operationRef.current") < handler.indexOf("operationRef.current = true"));
+    assert.ok(handler.indexOf("operationRef.current = true") < handler.indexOf("await "));
+    assert.match(handler, /finally \{ operationRef.current = false;/);
+  }
+});
