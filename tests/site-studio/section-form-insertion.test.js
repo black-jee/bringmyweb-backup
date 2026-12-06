@@ -58,3 +58,15 @@ test("multiple forms isolate field identifiers and lock concurrent submissions",
  assert.ok(source.indexOf("submitLock.current = true") < source.indexOf("await onSubmitUnifiedForm(envelope)"));
  assert.ok(source.includes("submitLock.current = false"));
 });
+
+test("first launch hides optional form library and guards both entry and selection",()=>{
+ const source=readFileSync("src/site-studio/editor/StackModeDirectWorkspace.jsx","utf8");
+ assert.match(source,/const FORM_LIBRARY_ENABLED = false;/);
+ assert.match(source,/const openFormLibrary = \(mode = "add"\) => \{\s*if \(!FORM_LIBRARY_ENABLED\) return;/);
+ assert.match(source,/const selectUniversalForm = \(form\) => \{\s*if \(!FORM_LIBRARY_ENABLED\) return;/);
+ assert.ok(source.includes("FORM_LIBRARY_ENABLED && formLibraryOpen"));
+ const controls=source.split("\n").filter(line=>line.includes('onClick={() => openFormLibrary('));
+ assert.equal(controls.length,4);
+ assert.ok(controls.every(line=>line.includes("FORM_LIBRARY_ENABLED")));
+ assert.ok(source.includes('onClick={() => setFormCustomizerOpen(true)}'));
+});
