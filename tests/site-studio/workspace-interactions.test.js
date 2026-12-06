@@ -165,10 +165,10 @@ test("My Sites status metrics filter published and private websites", () => {
   assert.match(workspace, /aria-label="Search your sites by name or link"/);
   assert.match(workspace, /matchesStatus/);
   assert.match(workspace, /setSiteFilter\("all"\)/);
-  assert.match(overview, /siteFilter === id \? " is-selected" : ""/);
-  assert.match(overview, /siteFilter === id \? " is-selected" : ""/);
-  assert.match(overview, /label: "Published"/);
-  assert.match(overview, /label: "Private drafts"/);
+  assert.match(overview, /siteFilter\s*===\s*id\s*\?\s*" is-selected"\s*:\s*""/);
+  assert.match(overview, /siteFilter\s*===\s*id\s*\?\s*" is-selected"\s*:\s*""/);
+  assert.match(overview, /label:\s*"Published"/);
+  assert.match(overview, /label:\s*"Private drafts"/);
 });
 
 test("unpublishing a website requires an explicit confirmation first", () => {
@@ -177,31 +177,25 @@ test("unpublishing a website requires an explicit confirmation first", () => {
   const handler = workspace.slice(start, end);
   assert.match(handler, /window\.confirm\(/);
   assert.ok(handler.indexOf("window.confirm(") < handler.indexOf('supabase.rpc("unpublish_site"'));
-  assert.match(siteCard, /className="studio-site-address"/);
+  assert.match(siteCard, /title=\{"\/site\/"\+site\.slug\}/);
 });
 
-test("My Sites follows the original Familiar Flow visual system", () => {
+test("My Sites follows the reconstructed shared workspace design", () => {
   assert.match(workspace, /<StudioSitesOverview/);
   assert.match(workspace, /<StudioRefreshShell/);
-  assert.match(workspace, /studio-everyday-flow-shell/);
-  assert.match(overview, /studio-sites-overview/);
-  assert.match(overview, /studio-sites-overview__hero/);
-  assert.match(overview, /studio-sites-overview__create/);
-  assert.match(overview, /studio-sites-overview__metrics/);
+  assert.match(overview, /bmw-dashboard-overview/);
+  assert.match(overview, /bmw-showcase-strip/);
+  assert.match(overview, /bmw-start-tile/);
+  assert.match(overview, /bmw-metrics/);
   assert.match(overview, /totalEnquiries/);
-  assert.match(overview, /studio-sites-overview__metric/);
-  assert.match(overview, /Continue building/);
-  assert.match(overview, /something brilliant/);
-  assert.doesNotMatch(overview, /All in one place/);
-  assert.match(overview, /BRINGMYWEB \/ YOUR WORKSPACE/);
-  assert.match(siteCard, /studio-reference-browser-bar/);
-  assert.match(siteCard, /studio-site-card-everyday-flow/);
-  assert.ok(refreshShell.includes("studio-reference-shell studio-refresh-shell"));
-  for (const token of ["#6D28D9", "#4C1D95", "#F2EBFF", "#DED0FA", "#FAF8FF"]) assert.ok(lavenderCss.includes(token));
-  for (const token of ["#F4F6FA", "#4566D8", "#F08B72", "#20283A"]) assert.ok(familiarFlowCss.includes(token));
-  assert.match(workspace, /everyday-flow-theme\.css/);
+  assert.match(overview, /Continue Building/);
+  assert.match(siteCard, /bmw-library-card/);
+  assert.match(siteCard, /bmw-library-art/);
+  assert.match(refreshShell, /bmw-reconstructed-shell/);
+  const tokens = read("../../src/site-studio/reconstruction/design-tokens.css");
+  for (const token of ["#FAF9F6", "#6366F1", "#4F46E5", "#F3F0FF", "#ECEAF3"]) assert.ok(tokens.includes(token));
   assert.doesNotMatch(workspace, /space-command-theme\.css/);
-  assert.ok(refreshShellCss.includes("#6D28D9"));
+  assert.match(overview, /Preview && selected\?\.id===site\.id/);
 });
 
 test("My Sites keeps real account identity and live workspace status in the shared account menu", () => {
@@ -218,9 +212,9 @@ test("My Sites keeps real account identity and live workspace status in the shar
 
 test("My Sites preserves actual edit, preview, public link, enquiries and unpublish actions", () => {
   for (const callback of ["onEdit={openSite}", "onPreview={openPreview}", "onCopyLink={copyPublicLink}", "onOpenEnquiries={openEnquiries}", "onUnpublish={unpublish}"]) assert.ok(workspace.includes(callback));
-  for (const action of ["Edit website", "Preview", "Open website", "Copy link", "Rename", "Unpublish"]) assert.ok(siteCard.includes(action));
+  for (const action of ["Edit website", "Preview", "Open website", "Copy link", "Rename", "Make website private"]) assert.ok(siteCard.includes(action));
   assert.doesNotMatch(siteCard, /Preview website/);
-  assert.match(siteCard, /total enquiries/);
+  assert.match(siteCard, /countReady\?", "\+enquiryCount\+" total"/);
   assert.match(workspaceCss, /@media\(max-width:700px\)/);
   assert.match(workspaceCss, /prefers-reduced-motion:reduce/);
 });
@@ -237,12 +231,12 @@ test("My Sites navigation retains only real Site Studio destinations in the shar
 
 
 test("My Sites shared sidebar remains responsive and respects reduced-motion preferences", () => {
-  assert.match(refreshShellCss, /\.studio-refresh-sidebar/);
-  assert.match(refreshShellCss, /@media\(max-width:760px\)/);
-  assert.match(refreshShellCss, /position:fixed;inset:auto 0 0/);
-  assert.match(refreshShellCss, /prefers-reduced-motion:reduce/);
+  const css = read("../../src/site-studio/reconstruction/workspace-shell.css");
+  assert.match(css, /\.studio-refresh-sidebar/);
+  assert.match(css, /@media\(max-width:1023px\)/);
+  assert.match(css, /position:fixed!important;inset:0 auto 0 0/);
+  assert.match(css, /prefers-reduced-motion:reduce/);
 });
-
 
 test("Maison Velour owner inbox supports client-side enquiry search, filters and sorting", () => {
   assert.match(workspace, /const \[enquirySearch, setEnquirySearch\] = useState\(""\)/);
@@ -305,16 +299,17 @@ test("My Sites Rename updates only the current owner's website name and preserve
   assert.match(workspace, /Website renamed\. Its public link and saved content are unchanged\./);
   assert.match(workspace, /setSites\(\(current\) => current\.map/);
   assert.match(workspace, /onRename=\{renameSite\}/);
-  assert.match(siteCard, /onClick=\{\(\) => onRename\(site\)\}/);
+  assert.match(siteCard, /onClick=\{act\(\(\)=>onRename\(site\)\)\}/);
   assert.match(siteCard, />Rename<\/button>/);
 });
 
 
 test("My Sites status badges stay compact inside thumbnail cards", () => {
-  assert.match(workspaceCss, /\.studio-refresh-shell \.studio-reference-site-art \.studio-site-status\s*\{[^}]*top:\s*12px[^}]*bottom:\s*auto[^}]*max-width:\s*calc\(100% - 24px\)/);
-  assert.match(workspaceCss, /white-space:\s*nowrap;overflow:\s*hidden;text-overflow:\s*ellipsis/);
+  const css = read("../../src/site-studio/reconstruction/library.css");
+  const overviewCss = read("../../src/site-studio/reconstruction/dashboard.css");
+  assert.match(css, /\.bmw-library-art>\.bmw-site-state\{position:absolute;top:12px;left:12px;z-index:2/);
+  assert.match(overviewCss, /\.bmw-site-state\{[^}]*font-size:10px[^}]*border-radius:99px/);
 });
-
 
 test("My Sites batches owner-scoped latest draft lookup and caches resolved thumbnail documents by revision", () => {
   assert.match(workspace, /const \[siteDraftIndex, setSiteDraftIndex\] = useState\(\{\}\)/);
@@ -329,18 +324,18 @@ test("My Sites batches owner-scoped latest draft lookup and caches resolved thum
 
 
 test("template gallery keeps palette controls structurally below and outside the cover artwork", () => {
-  const cardArtOpen = templateCard.indexOf('<div className="studio-template-gallery-card-art">');
-  const cardContentOpen = templateCard.indexOf('<div className="studio-template-gallery-card-content">');
-  const paletteOpen = templateCard.indexOf('className="studio-template-card-palettes"');
+  const cardArtOpen = templateCard.indexOf('<div className="bmw-template-card-art">');
+  const cardContentOpen = templateCard.indexOf('<div className="bmw-template-card-content">');
+  const paletteOpen = templateCard.indexOf('className="bmw-template-palettes"');
   const cardEnd = templateCard.indexOf("</article>", cardContentOpen);
   assert.ok(cardArtOpen >= 0 && cardContentOpen > cardArtOpen, "cover artwork must render before card content");
   assert.ok(paletteOpen > cardContentOpen && paletteOpen < cardEnd, "palette controls must be nested in card content");
   assert.ok(paletteOpen > templateCard.indexOf("</div>", cardArtOpen), "palette controls must not be nested in the cover artwork");
-  const refreshCss = read("../../src/site-studio/refresh/studio-refresh-theme.css");
-  assert.match(refreshCss, /\.studio-refresh-shell \.studio-template-gallery-card\{display:flex;flex-direction:column/);
-  assert.match(refreshCss, /\.studio-refresh-shell \.studio-template-gallery-card-art\{[^}]*overflow:hidden/);
-  assert.match(refreshCss, /\.studio-refresh-shell \.studio-template-gallery-card-content\{[^}]*overflow:visible/);
-  assert.match(refreshCss, /\.studio-refresh-shell \.studio-template-card-palettes\{position:static!important;inset:auto!important;transform:none!important;float:none!important/);
+  const refreshCss = read("../../src/site-studio/reconstruction/templates.css");
+  assert.match(refreshCss, /\.bmw-template-card\{display:flex;flex-direction:column/);
+  assert.match(refreshCss, /\.bmw-template-card-art\{[^}]*overflow:hidden/);
+  assert.match(refreshCss, /\.bmw-template-card-content\{[^}]*flex-direction:column/);
+  assert.match(refreshCss, /\.bmw-template-palettes\{display:grid/);
 });
 
 test("template gallery exposes interactive palette previews before template selection", () => {
@@ -351,7 +346,7 @@ test("template gallery exposes interactive palette previews before template sele
   assert.match(previewThemes, /VIBE_CARD_PALETTES/);
   for (const palette of ["violet", "lavender", "ocean", "mint", "rose"]) assert.ok(vibePalettes.includes(palette + ":"));
   assert.match(templateCard, /getTemplatePreviewPalettes/);
-  assert.match(templateCard, /studio-template-card-palettes/);
+  assert.match(templateCard, /bmw-template-palettes/);
   assert.match(templateCard, /aria-pressed=\{activePaletteId === palette\.id\}/);
   assert.match(templateCard, /onUse\(manifest\.packageId, previewDocument\)/);
   assert.match(workspace, /function TemplateGalleryLivePreview\(\{ templatePackage, document = templatePackage\.defaultDocument \}\)/);
