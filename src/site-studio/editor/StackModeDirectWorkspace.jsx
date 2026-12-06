@@ -5,7 +5,7 @@ import { ABOUT_DESIGNS, applyAboutDesign } from "../parts-library/about-designs.
 import { SERVICES_DESIGNS, applyServicesDesign } from "../parts-library/services-designs.js";
 import { applyCarouselDesignPreset } from "../parts-library/carousel-parts.js";
 import "./stack-mode-direct.css";
-import LayoutCover from "./LayoutCover.jsx";
+import ActualLayoutCover from "./ActualLayoutCover.jsx";
 import StackModeCarouselManager from "./StackModeCarouselManager.jsx";
 import { createNativeSection, listAddableNativeSections } from "../parts-library/native-section-library.js";
 import { UNIVERSAL_FORM_REGISTRY, listUniversalFormLibraryDefinitions, getUniversalFormLibraryDefinition } from "../forms/form-catalogue.js";
@@ -577,7 +577,7 @@ export default function StackModeDirectWorkspace({
         <div className="ss-direct-rail-heading"><span>CHOOSE A LAYOUT</span><div className="ss-direct-rail-heading__actions"><small>{designs.findIndex(item => item.id === activeDesignId) + 1} / {designs.length}</small><button type="button" className="ss-direct-rail-nav" aria-label="Previous layout" disabled={designs[0]?.id === activeDesignId} onClick={() => browseLayout(-1)}>‹</button><button type="button" className="ss-direct-rail-nav" aria-label="Next layout" disabled={designs[designs.length - 1]?.id === activeDesignId} onClick={() => browseLayout(1)}>›</button>{FORM_LIBRARY_ENABLED && selectedSection.type === "enquiry_form" ? <button type="button" className="ss-direct-form-add" aria-label="Open form library" title="Open form library" onClick={() => openFormLibrary("replace")}>Change form</button> : null}</div></div>
         <div className="ss-direct-rail" ref={railRef}  role="group" aria-label={labelFor(selectedSection) + " design variations"}>
           {designs.map((design, index) => <button type="button" key={design.id} data-design-id={design.id} className={"ss-direct-design" + (activeDesignId === design.id ? " is-active" : "") + (committedDesignId === design.id ? " is-current" : "")} aria-pressed={activeDesignId === design.id} onKeyDown={event => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); browseLayout(event.key === "ArrowLeft" ? -1 : 1, design.id); } }} onClick={() => previewDesignOption(design.id)}>
-            <LayoutCover section={selectedSection} design={design}/>
+            <ActualLayoutCover Renderer={Renderer} document={document} section={selectedSection} designId={design.id} applyPreset={applyManifestDesign} manifest={manifest} assetUrls={assetUrls}/>
             <span className="ss-direct-design-meta"><small>{String(index + 1).padStart(2, "0")} · {design.category}</small><strong>{design.name}</strong><em>{design.description}</em></span>
             <span className="ss-direct-design-action">{committedDesignId === design.id ? "✓ Applied" : previewDesign?.sectionId === selectedSection.id && previewDesign.designId === design.id ? "Preview selected" : "Preview layout"}</span>
           </button>)}
