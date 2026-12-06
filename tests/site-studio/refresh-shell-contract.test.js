@@ -28,19 +28,27 @@ test("refresh shell keeps navigation and account actions callback-driven", async
   for (const token of ["onNavigate", "onSignOut", "search", "actions", "aria-current", "children"]) {
     assert.ok(shell.includes(token), "missing shell contract: " + token);
   }
-  assert.match(shell, /onNavigate\?\.\(id\)/);
-  assert.match(shell, /onNavigate\?\.\("profile"\)/);
+  assert.match(shell, /onNavigate\?\.\(screen\)/);
+  assert.match(shell, /onClick=\{\(\)=>navigate\(id\)\}/);
+  assert.match(shell, /onClick=\{\(\)=>navigate\("profile"\)\}/);
   assert.match(shell, /studio-app studio-reference-shell studio-refresh-shell/);
 });
 
-test("refresh shell uses approved lavender tokens and responsive mobile navigation", async () => {
-  const css = await readFile(shellCssPath, "utf8");
-  for (const token of ["#6D28D9", "#4C1D95", "#F2EBFF", "#DED0FA", "#FAF8FF"]) {
-    assert.ok(css.includes(token), "missing palette token " + token);
-  }
-  assert.match(css, /@media\s*\(max-width:760px\)/);
-  assert.match(css, /position:fixed;inset:auto 0 0/);
+test("refresh shell uses shared design tokens and responsive mobile drawer navigation", async () => {
+  const shell = await readFile(shellPath, "utf8");
+  const css = await readFile(new URL("../../src/site-studio/reconstruction/workspace-shell.css", import.meta.url), "utf8");
+  const tokens = await readFile(new URL("../../src/site-studio/reconstruction/design-tokens.css", import.meta.url), "utf8");
+  for (const token of ["#FAF9F6", "#F3F0FF", "#6366F1", "#4F46E5", "#ECEAF3"]) assert.ok(tokens.includes(token));
+  assert.match(css, /@import "\.\/design-tokens\.css"/);
+  assert.match(css, /grid-template-columns:264px minmax\(0,1fr\)/);
+  assert.match(css, /@media\(max-width:1023px\)/);
+  assert.match(css, /position:fixed!important;inset:0 auto 0 0/);
+  assert.match(css, /\.bmw-nav-open\{transform:translateX\(0\);visibility:visible/);
   assert.match(css, /prefers-reduced-motion/);
+  assert.match(shell, /aria-expanded=\{menuOpen\}/);
+  assert.match(shell, /aria-controls="bmw-workspace-navigation"/);
+  assert.match(shell, /event\.key==="Escape"/);
+  assert.match(shell, /menuButton\.current\?\.focus\(\)/);
 });
 
 const siteCardPath = new URL("../../src/site-studio/refresh/StudioSiteCard.jsx", import.meta.url);
@@ -54,7 +62,7 @@ test("My Sites uses a reusable site card without dropping site actions", async (
   for (const action of ["onEdit={openSite}", "onPreview={openPreview}", "onCopyLink={copyPublicLink}", "onOpenEnquiries={openEnquiries}", "onUnpublish={unpublish}"]) {
     assert.ok(workspace.includes(action), "missing site action callback: " + action);
   }
-  for (const token of ["Edit website", "Preview", "Open website", "Copy link", "Enquiries", "Unpublish", "PRIVATE DRAFT", "PUBLISHED"]) {
+  for (const token of ["Edit website", "Preview", "Open website", "Copy link", "Open enquiries for", "onUnpublish(site)", "Make website private", "Draft", "Live"]) {
     assert.ok(card.includes(token), "missing site card behavior: " + token);
   }
 });
@@ -137,25 +145,26 @@ test("Familiar Flow overrides the legacy purple refresh theme on the shared work
 });
 
 test("template gallery keeps palette controls below and separate from the cover preview", async () => {
-  const theme = await readFile(refreshThemePath, "utf8");
-  const card = await readFile(new URL("../../src/site-studio/refresh/StudioTemplateCard.jsx", import.meta.url), "utf8");
-  assert.match(theme, /studio-template-gallery-card-art\{position:relative;z-index:0;isolation:isolate;flex:0 0 auto;overflow:hidden\}/);
-  assert.match(theme, /studio-template-gallery-card-content\{position:relative;z-index:1;isolation:isolate;min-width:0\}/);
-  assert.match(card, /<div className="studio-template-gallery-card-art">[\s\S]*?<\/div>\s*<div className="studio-template-gallery-card-content">[\s\S]*?studio-template-card-palettes/);
-  assert.ok(card.indexOf('className="studio-template-gallery-card-art"') < card.indexOf('className="studio-template-card-palettes"'));
+  const theme = await readFile(new URL("../../src/site-studio/reconstruction/templates.css", import.meta.url), "utf8");
+  const card = await readFile(templateCardPath, "utf8");
+  assert.match(theme, /\.bmw-template-card-art\{position:relative;[^}]*overflow:hidden/);
+  assert.match(theme, /\.bmw-template-card-content\{[^}]*min-width:0/);
+  assert.match(card, /<div className="bmw-template-card-art">[\s\S]*?<\/div>\s*<div className="bmw-template-card-content">[\s\S]*?bmw-template-palettes/);
+  assert.ok(card.indexOf('className="bmw-template-card-art"') < card.indexOf('className="bmw-template-palettes"'));
+  assert.match(card, /aria-pressed=\{activePaletteId === palette\.id\}/);
 });
 
-test("refreshed Site Studio controls keep comfortable touch targets on mobile", async () => {
-  const theme = await readFile(refreshThemePath, "utf8");
-  assert.match(theme, /@media\s*\(max-width:760px\)/);
-  assert.match(theme, /studio-reference-site-card \.studio-site-actions>\*\{\s*min-height:44px/);
-  assert.match(theme, /studio-template-gallery-filters button\{min-height:44px/);
-  assert.match(theme, /studio-template-gallery-card-actions button\{\s*min-height:44px/);
+test("reconstructed Site Studio controls keep comfortable touch targets on mobile", async () => {
+  const library = await readFile(new URL("../../src/site-studio/reconstruction/library.css", import.meta.url), "utf8");
+  const gallery = await readFile(new URL("../../src/site-studio/reconstruction/templates.css", import.meta.url), "utf8");
+  assert.match(library, /\.bmw-library-actions>button,\.bmw-library-more summary\{[^}]*min-height:44px/);
+  assert.match(gallery, /\.studio-template-gallery-filters button\{[^}]*min-height:44px/);
+  assert.match(gallery, /\.bmw-template-card-actions button\{[^}]*min-height:44px/);
 });
 
-test("refreshed Site Studio mobile shell overrides the desktop grid column", async () => {
-  const shellCss = await readFile(new URL("../../src/site-studio/refresh/studio-refresh-shell.css", import.meta.url), "utf8");
-  assert.match(shellCss, /@media\s*\(max-width:760px\)\s*\{\.studio-app\.studio-reference-shell\.studio-refresh-shell\{grid-template-columns:1fr/);
+test("reconstructed mobile shell overrides the desktop grid column", async () => {
+  const css = await readFile(new URL("../../src/site-studio/reconstruction/workspace-shell.css", import.meta.url), "utf8");
+  assert.match(css, /@media\(max-width:1023px\)\s*\{\s*\.studio-app\.studio-reference-shell\.studio-refresh-shell\.bmw-reconstructed-shell\{grid-template-columns:minmax\(0,1fr\)!important/);
 });
 
 test("Familiar Flow workspace search and gallery focus accents stay in the blue system", async () => {
