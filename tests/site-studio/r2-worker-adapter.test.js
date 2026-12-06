@@ -33,3 +33,26 @@ test("incorrect metadata, excessive stream and truncated stream fail closed",asy
   assert.equal(await adapter.getOnce(key,4),null);
  }
 });
+
+test("cleanup is disabled by default and rejects unsafe keys",async()=>{
+ let calls=0;const bucket={delete:async()=>{calls++;},head:async()=>{calls++;}};
+ await assert.rejects(createPrivateR2Adapter(bucket).deleteOnce(key));
+ await assert.rejects(createPrivateR2Adapter(bucket,{enabled:true}).headOnce("../secret"));
+ assert.equal(calls,0);
+});
+test("cleanup requires independent absence inspection and never retries",async()=>{
+ const calls=[];const adapter=createPrivateR2Adapter({delete:async(k)=>{assert.equal(k,key);calls.push("delete");},head:async(k)=>{assert.equal(k,key);calls.push("head");return null;}},{enabled:true});
+ await adapter.deleteOnce(key);
+ assert.deepEqual(calls,["delete"]);
+ assert.equal(await adapter.headOnce(key),null);
+ assert.deepEqual(calls,["delete","head"]);
+});
+test("cleanup errors and malformed metadata fail closed",async()=>{
+ let deletes=0;let heads=0;
+ const adapter=createPrivateR2Adapter({delete:async()=>{deletes++;throw Error("timeout");},head:async()=>{heads++;return undefined;}},{enabled:true});
+ await assert.rejects(adapter.deleteOnce(key),/timeout/);
+ await assert.rejects(adapter.headOnce(key),/Invalid R2 metadata/);
+ assert.equal(deletes,1);assert.equal(heads,1);
+ const present=createPrivateR2Adapter({head:async()=>({size:4})},{enabled:true});
+ assert.deepEqual(await present.headOnce(key),{size:4});
+});
