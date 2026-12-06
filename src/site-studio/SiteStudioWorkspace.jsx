@@ -5,6 +5,7 @@ import { normalizeEntitlement, activeEntitlement, activePaid, trialAction, confi
 import { selectBlockingTestOrder, isVerifiedHistoricalPayment } from "./test-payment-history.js";
 import { attachRefundReviews, canRequestLiveRefundReview, normalizeRefundReason, reviewPresentation, isReviewId } from "./refund-review-ui.js";
 import { StudioRefreshShell } from "./refresh/StudioRefreshShell.jsx";
+import WebsiteActionDialog from "./reconstruction/WebsiteActionDialog.jsx";
 import { StudioSiteCard } from "./refresh/StudioSiteCard.jsx";
 import { StudioTemplateCard } from "./refresh/StudioTemplateCard.jsx";
 import { StudioSitesOverview } from "./refresh/StudioSitesOverview.jsx";
@@ -547,6 +548,8 @@ ${message.trim()}` : message.trim();
 
 function SiteStudioWorkspace({ user, onSignOut }) {
   const [sites, setSites] = useState([]);
+  const [websiteAction, setWebsiteAction] = useState(null);
+  const websiteActionLock = React.useRef(false);
   const [billingAccounts, setBillingAccounts] = useState([]);
   const [billingLoading, setBillingLoading] = useState(false);
   const [billingError, setBillingError] = useState("");
@@ -2041,9 +2044,12 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     }
   };
 
-  const renameSite = async (site) => {
-    const proposedName = window.prompt("Rename this website. Its public link will stay the same.", site.name || "");
-    if (proposedName === null) return;
+  const renameSite = (site) => {
+    if (!busy && !websiteActionLock.current) setWebsiteAction({ kind: "rename", site });
+  };
+
+  const applyWebsiteRename = async (site, proposedName) => {
+    if (typeof proposedName !== "string") return;
     const name = proposedName.trim();
     if (!name) { setError("Website name cannot be empty."); return; }
     if (name.length > 80) { setError("Website name must be 80 characters or fewer."); return; }
@@ -2065,9 +2071,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     finally { setBusy(false); }
   };
 
-  const unpublish = async (site) => {
-    const confirmed = window.confirm("Make “" + site.name + "” private? Visitors will no longer be able to open its public website link.");
-    if (!confirmed) return;
+  const unpublish = (site) => {
+    if (!busy && !websiteActionLock.current) setWebsiteAction({ kind: "unpublish", site });
+  };
+
+  const applyWebsiteUnpublish = async (site) => {
     setBusy(true); setError(""); setNotice("");
     try {
       const { data, error: unpublishError } = await supabase.rpc("unpublish_site", { p_project_id: site.id });
@@ -2077,6 +2085,18 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       setNotice("Your website is now private. Its public link is no longer active.");
     } catch (reason) { setError(reason.message || "Could not unpublish this website."); }
     finally { setBusy(false); }
+  };
+
+  const confirmWebsiteAction = async (name) => {
+    if (!websiteAction || busy || websiteActionLock.current) return;
+    websiteActionLock.current = true;
+    try {
+      if (websiteAction.kind === "rename") await applyWebsiteRename(websiteAction.site, name);
+      else if (websiteAction.kind === "unpublish") await applyWebsiteUnpublish(websiteAction.site);
+    } finally {
+      websiteActionLock.current = false;
+      setWebsiteAction(null);
+    }
   };
 
   const updatePassword = async (event) => {
@@ -2767,6 +2787,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     
       
       
+        {websiteAction && <WebsiteActionDialog key={websiteAction.kind + ":" + websiteAction.site.id} action={websiteAction} busy={busy} onCancel={()=>{if (!websiteActionLock.current) setWebsiteAction(null);}} onConfirm={confirmWebsiteAction}/>}
         <section className="studio-dashboard studio-dashboard-v2 studio-reference-dashboard studio-my-sites-page">
           {loading && sites.length === 0 ? <div className="studio-dashboard-loading" role="status" aria-live="polite" aria-label="Loading your websites"><StudioLoadingSkeleton variant="dashboard" count={3}/></div> : <>
           <StudioSitesOverview sites={sites} onEdit={openSite} onPreview={openPreview} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} formatUpdatedAt={formatSiteUpdatedAt} totalSites={sites.length} publishedSites={publishedSiteCount} draftSites={draftSiteCount} totalEnquiries={totalEnquiryCount} templateCount={availableTemplatePackages.length} featuredTemplate={availableTemplatePackages[0] || null} TemplatePreview={TemplateGalleryLivePreview} siteFilter={siteFilter} onFilterChange={setSiteFilter} onBrowseTemplates={()=>setScreen("templates")} busy={busy}/>
