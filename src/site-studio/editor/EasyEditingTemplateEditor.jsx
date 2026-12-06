@@ -106,6 +106,8 @@ export default function EasyEditingTemplateEditor({
   const [panelOffset, setPanelOffset] = useState({ x: 0, y: 0 });
   const dragRef = useRef(null);
   const selectedNodeRef = useRef(null);
+  // React state updates are deferred; reserve the shared operation synchronously.
+  const operationRef = useRef(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState("");
   const [error, setError] = useState("");
@@ -222,6 +224,8 @@ export default function EasyEditingTemplateEditor({
       setError("Choose a JPG, PNG, WebP or AVIF image up to 5 MB."); input.value = ""; return;
     }
     const key = sectionType + ":" + path;
+    if (operationRef.current) { input.value = ""; return; }
+    operationRef.current = true;
     setUploading(key); setError("");
     try {
       const result = await onUploadImage(file);
@@ -229,7 +233,7 @@ export default function EasyEditingTemplateEditor({
       updateField(sectionType, path, result.assetId);
       setAssetUrls((current) => ({ ...current, [result.assetId]: result.publicUrl }));
     } catch (reason) { setError(reason.message || "Could not upload this image."); }
-    finally { setUploading(""); input.value = ""; }
+    finally { operationRef.current = false; setUploading(""); input.value = ""; }
   };
 
   const uploadCollection = async (sectionType, path, event, itemId, itemFieldId) => { if (saving) return;
@@ -239,6 +243,8 @@ export default function EasyEditingTemplateEditor({
     if (typeof onUploadImage !== "function") { setError("Image upload is unavailable."); input.value = ""; return; }
     if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > 5 * 1024 * 1024) { setError("Choose a JPG, PNG, WebP or AVIF image up to 5 MB."); input.value = ""; return; }
     const key = sectionType + ":" + path + ":" + itemId;
+    if (operationRef.current) { input.value = ""; return; }
+    operationRef.current = true;
     setUploading(key); setError("");
     try {
       const result = await onUploadImage(file);
@@ -248,22 +254,24 @@ export default function EasyEditingTemplateEditor({
       updateCollectionField(sectionType, path, field, itemId, itemFieldId, result.assetId);
       setAssetUrls((current) => ({ ...current, [result.assetId]: result.publicUrl }));
     } catch (reason) { setError(reason.message || "Could not upload this image."); }
-    finally { setUploading(""); input.value = ""; }
+    finally { operationRef.current = false; setUploading(""); input.value = ""; }
   };
 
   const save = async () => {
-    if (saving || uploading || issues.length) return;
+    if (saving || uploading || issues.length || operationRef.current) return;
+    operationRef.current = true;
     setSaving(true); setError(""); setNotice("");
     try { await onSave(document); markSaved(document); setNotice("Saved"); }
     catch (reason) { setError(reason.message || "Could not save your changes."); }
-    finally { setSaving(false); }
+    finally { operationRef.current = false; setSaving(false); }
   };
   const publish = async () => {
-    if (saving || uploading || issues.length) return;
+    if (saving || uploading || issues.length || operationRef.current) return;
+    operationRef.current = true;
     setSaving(true); setError(""); setNotice("");
     try { const saved = await onSave(document); markSaved(document); await onPublish(saved); }
     catch (reason) { setError(reason.message || "Could not publish this website."); }
-    finally { setSaving(false); }
+    finally { operationRef.current = false; setSaving(false); }
   };
 
   const closePanel = () => { clearCanvasSelection(); setPanelOpen(false); setSelection(null); setPanelOffset({x:0,y:0}); };
