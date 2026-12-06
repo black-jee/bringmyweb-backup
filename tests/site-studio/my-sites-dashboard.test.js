@@ -7,39 +7,37 @@ const cardPath = new URL("../../src/site-studio/refresh/StudioSiteCard.jsx", imp
 const themePath = new URL("../../src/site-studio/refresh/everyday-flow-theme.css", import.meta.url);
 const workspacePath = new URL("../../src/site-studio/SiteStudioWorkspace.jsx", import.meta.url);
 
-test("Familiar Flow overview uses plain-language labels while retaining live dashboard controls", async () => {
+test("Reconstructed overview uses real recent sites and retains live dashboard controls", async () => {
   const source = await readFile(overviewPath, "utf8");
-  assert.match(source, /BRINGMYWEB \/ YOUR WORKSPACE/);
-  assert.match(source, /Continue building/);
-  assert.match(source, /something brilliant\./);
-  assert.doesNotMatch(source, /All in one place/);
-  assert.match(source, /Choose a template, shape every detail, and publish only when your website feels ready\./);
-  assert.match(source, /featuredTemplate, TemplatePreview/);
-  assert.match(source, /<TemplatePreview templatePackage=\{featuredTemplate\}\/\>/);
-  assert.doesNotMatch(source, /yourbrand\.site|YOUR NEXT BIG THING|studio-sites-overview__site-preview/);
-  assert.match(source, /onFilterChange\(siteFilter === id && id !== "all" \? "all" : id\)/);
-  assert.match(source, /onBrowseTemplates/);
+  assert.match(source, /Continue Building/);
+  assert.match(source, /Pick up where you left off/);
+  assert.match(source, /Start new site/);
+  assert.match(source, /Choose a template/);
+  assert.match(source, /recent = useMemo\(\(\) => \[\.\.\.sites\]\.sort/);
+  assert.match(source, /<Preview site=\{site\} loadPreview=\{loadPreview\} previewRevision=\{previewRevision\}\/>/);
+  assert.doesNotMatch(source, /yourbrand\.site|YOUR NEXT BIG THING|All in one place/);
+  assert.match(source, /onFilterChange\(siteFilter===id&&id!=="all"\?"all":id\)/);
+  assert.match(source, /onClick=\{onBrowseTemplates\}/);
   assert.match(source, /totalEnquiries/);
-  assert.match(source, /YOUR WORKSPACE/);
-  assert.doesNotMatch(source, /Everything in one place/);
-  assert.match(source, /templateCount/);
+  assert.match(source, /aria-pressed=\{siteFilter===id\}/);
 });
 
-test("Familiar Flow site cards preserve every existing website operation", async () => {
+test("Reconstructed site cards preserve every existing website operation", async () => {
   const source = await readFile(cardPath, "utf8");
   for (const action of ["onEdit(site)", "onPreview(site)", "onRename(site)", "onOpenEnquiries(site)", "onUnpublish(site)", "onCopyLink(site.slug)"]) {
     assert.ok(source.includes(action), "missing site action: " + action);
   }
-  assert.match(source, /studio-site-card-everyday-flow/);
-  assert.match(source, /WEBSITE PREVIEW/);
-  assert.match(source, /Private draft/);
+  assert.match(source, /bmw-library-card/);
+  assert.match(source, /bmw-library-art/);
+  assert.match(source, /published\?"Live":"Draft"/);
   assert.doesNotMatch(source, /Preview website/);
-  assert.match(source, /total enquiries/);
-  assert.match(source, /studio-site-card-everyday-flow__actions/);
-  assert.match(source, /studio-site-card-everyday-flow__more/);
-  assert.match(source, /studio-site-card-everyday-flow__menu/);
-  assert.match(source, /<Bell size=\{17\}\/\>/);
-  assert.match(source, /countLabel/);
+  assert.match(source, /Open enquiries for /);
+  assert.match(source, /bmw-library-actions/);
+  assert.match(source, /bmw-library-more/);
+  assert.match(source, /bmw-library-menu/);
+  assert.match(source, /<Bell size=\{16\}\/>/);
+  assert.match(source, /countReady=Number.isInteger\(enquiryCount\)/);
+  assert.match(source, /countReady\?enquiryCount:"—"/);
 });
 
 test("Familiar Flow styles the complete workspace with clear, high-contrast app surfaces", async () => {
@@ -90,11 +88,12 @@ test("Familiar Flow refinement protects narrow mobile layouts and improves works
 });
 
 
-test("Familiar Flow avoids duplicate hero destinations and clarifies the enquiry summary", async () => {
+test("Reconstructed dashboard avoids duplicate hero destinations and clarifies enquiry summary", async () => {
   const source = await readFile(overviewPath, "utf8");
-  assert.match(source, /Icon: Inbox/);
+  assert.match(source, /Icon:Inbox/);
   assert.match(source, /Across your websites/);
-  assert.match(source, /Create a website/);
+  assert.match(source, /Start new site/);
+  assert.equal((source.match(/onClick=\{onBrowseTemplates\}/g) || []).length, 1);
   assert.doesNotMatch(source, /Explore templates/);
 });
 
@@ -120,12 +119,15 @@ test("My Sites reports only templates that users can actually start with", async
 });
 
 
-test("My Sites hero uses a real registered template showcase instead of a decorative mock preview", async () => {
+test("My Sites recent-site showcase uses real owner-scoped previews instead of fabricated website artwork", async () => {
   const [overview, workspace] = await Promise.all([readFile(overviewPath, "utf8"), readFile(workspacePath, "utf8")]);
-  assert.match(overview, /featuredTemplate && TemplatePreview/);
-  assert.match(overview, /FEATURED TEMPLATE · \{featuredTemplate\.metadata\.name\}/);
-  assert.match(workspace, /featuredTemplate=\{availableTemplatePackages\[0\] \|\| null\}/);
-  assert.match(workspace, /TemplatePreview=\{TemplateGalleryLivePreview\}/);
-  assert.match(workspace, /function TemplateGalleryLivePreview\(\{ templatePackage, document = templatePackage\.defaultDocument \}\)/);
-  assert.match(workspace, /<TemplateShowcaseCarousel[\s\S]*?document=\{document\}[\s\S]*?loadOnView/);
+  assert.match(overview, /Preview && selected\?\.id===site\.id/);
+  assert.match(overview, /<Preview site=\{site\} loadPreview=\{loadPreview\} previewRevision=\{previewRevision\}\/>/);
+  assert.match(overview, /aria-pressed=\{selected\?\.id===site\.id\}/);
+  assert.match(workspace, /<StudioSitesOverview sites=\{sites\}/);
+  assert.match(workspace, /Preview=\{SiteCardLivePreview\} loadPreview=\{loadSiteThumbnail\}/);
+  assert.match(workspace, /function SiteCardLivePreview\(\{ site, loadPreview, previewRevision \}\)/);
+  assert.match(workspace, /\.from\("site_drafts"\)[\s\S]*?\.eq\("owner_user_id", user\.id\)/);
+  assert.match(workspace, /<TemplateShowcaseCarousel[\s\S]*?document=\{preview\.document\}/);
 });
+
