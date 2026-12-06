@@ -1,3 +1,12 @@
+## R2 entry-point validation — 2026-12-07
+
+- Fresh Node 22.16.0 rerun: 122/122 retained local tests passed, no failures or skips. New full Worker entry-point mock suite: 11/11 passed. Total 133 local test passes, not a full repository run. Verified exact current TypeScript Worker/core/adapter and helper sources by Git blob hashes. TypeScript 5.8.3 isolated noEmit (allowJs, checkJs false, ES2022/DOM, NodeNext) passed, not a full application typecheck or Deno runtime.
+- Actual Worker invocation uses synthetic requests, mocked Supabase REST/Auth and in-memory bucket. Tests assert release flags, live session reservation and conditional PUT sequence, duplicate refusal, twice-checked private access and public entitlement, unauthorized cleanup, ordinary deletion receipt, disabled reserved recovery, and enabled fence without ordinary delete. No live network, real credentials or objects touched.
+- Added verified test file with blob 2d95fbfb8e37a66795c3aa6ec8f7fadb4d828cb5; isolated workflow pins Node 22.16.0 and executes the suite. No CI dispatch; local Deno and PostgreSQL unavailable. Hosted SQL replay, Deno runtime, real R2 concurrency/retention, Testing001 installation, browser acceptance and Preview deployment remain open. All release flags remain disabled. No Production changes.
+
+
+---
+
 ## R2 gated fence integration — 2026-12-07
 
 - Connected permanent uncertain-PUT fencing to the internal account-cleanup coordinator, behind separate R2_UNCERTAIN_FENCE_ENABLED=false. Reserved objects never enter ordinary DELETE. Durable claim precedes budgeted marker PUT, budgeted HEAD, exact marker metadata confirmation and finalization. Empty manifest must still be independently confirmed. Existing stored/quarantined cleanup is unchanged.

@@ -41,6 +41,11 @@ jobs:
       PGPASSWORD: fixture
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+      - name: Integrated Worker mock acceptance
+        run: node --experimental-strip-types --test supabase/proposals/r2-assets/worker-integration.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.9.6
