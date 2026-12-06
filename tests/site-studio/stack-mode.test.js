@@ -396,3 +396,23 @@ test("Stack Mode keeps the website on-screen beneath a floating PS5-style contex
   assert.ok(styles.includes(".ss-direct-canvas{position:absolute;inset:0"));
   assert.ok(styles.includes("scroll-snap-type:x mandatory"));
 });
+
+
+test("real layout covers defer one shared rendering engine and apply the individual preset", async () => {
+  const cover = await readFile(new URL("../../src/site-studio/editor/ActualLayoutCover.jsx", import.meta.url), "utf8");
+  const workspace = await readFile(new URL("../../src/site-studio/editor/StackModeDirectWorkspace.jsx", import.meta.url), "utf8");
+  assert.match(cover, /import\("react-dom\/server"\)/);
+  assert.doesNotMatch(cover, /from "react-dom\/server"/);
+  assert.ok(cover.includes("if (!visible || staticRenderer) return"));
+  assert.ok(cover.includes("applyPreset(section, designId, manifest)"));
+  assert.ok(workspace.includes("designId={design.id} applyPreset={applyManifestDesign}"));
+  assert.ok(cover.includes('sandbox="allow-same-origin"'));
+  assert.ok(cover.includes("item.id === section.id ? { ...presetSection, enabled: true }"));
+  assert.ok(cover.includes('window.removeEventListener("resize", measure)'));
+  assert.ok(cover.includes("height:viewport === 390 ? 844 : 768"));
+});
+test("current layout preview and reapply preserve saved document", async () => {
+  const workspace = await readFile(new URL("../../src/site-studio/editor/StackModeDirectWorkspace.jsx", import.meta.url), "utf8");
+  assert.ok(workspace.includes("activeDesignId === currentDesignId || previewDesign?.sectionId !== selectedSection.id) return document;"));
+  assert.ok(workspace.includes("if (designId === currentDesignId) { setPreviewDesign(null); return; }"));
+});
