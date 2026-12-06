@@ -19,6 +19,8 @@ import "../forms/universal-form.css";
 
 // First launch: keep built-in enquiry forms; defer the optional form gallery to launch two.
 const FORM_LIBRARY_ENABLED = false;
+// Keep launch-two gallery detail styling out of the launch-one workspace.
+if (FORM_LIBRARY_ENABLED) void import("../forms/universal-form-gallery-detail.css");
 
 const GENERIC_DESIGNS = Object.freeze({
   header: [
