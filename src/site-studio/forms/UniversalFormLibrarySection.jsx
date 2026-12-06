@@ -9,9 +9,9 @@ function localDateValue() {
   return local.toISOString().slice(0, 10);
 }
 
-function FieldControl({ field, disabled, errorId }) {
+function FieldControl({ field, disabled, errorId, inputId }) {
   const common = {
-    id: field.fieldId,
+    id: inputId,
     name: field.fieldId,
     required: Boolean(field.required),
     disabled,
@@ -35,6 +35,8 @@ export default function UniversalFormLibrarySection({ section, preview = true, o
   let form = null;
   try { form = typeof rawFormConfig === "string" ? JSON.parse(rawFormConfig) : rawFormConfig; } catch { form = null; }
   const formRef = useRef(null);
+  const submitLock = useRef(false);
+  const fieldInputId = field => section.id + "-" + field.fieldId;
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
@@ -50,7 +52,10 @@ export default function UniversalFormLibrarySection({ section, preview = true, o
   const liveReady = typeof onSubmitUnifiedForm === "function" && Boolean(privacyNotice);
   const submit = async event => {
     event.preventDefault();
-    if (busy || (!preview && !liveReady)) return;
+    if (submitLock.current || busy || (!preview && !liveReady)) return;
+    submitLock.current = true;
+    setSuccess("");
+    setError("");
     const formElement = event.currentTarget;
     const data = new FormData(formElement);
     const values = Object.fromEntries(orderedFields.map(field => [field.fieldId, data.get(field.fieldId)]));
@@ -69,7 +74,7 @@ export default function UniversalFormLibrarySection({ section, preview = true, o
       }
       setBusy(true); setError(""); setSuccess("");
       if (preview) {
-        setSuccess(form.successMessage?.headline || "Preview submitted successfully");
+        setSuccess("Preview successful — no response was saved.");
       } else {
         await onSubmitUnifiedForm(envelope);
         formElement.reset();
@@ -78,6 +83,7 @@ export default function UniversalFormLibrarySection({ section, preview = true, o
     } catch (submissionError) {
       setError(submissionError?.message || "Please review the form and try again.");
     } finally {
+      submitLock.current = false;
       setBusy(false);
     }
   };
@@ -88,10 +94,10 @@ export default function UniversalFormLibrarySection({ section, preview = true, o
         {orderedFields.map(field => <div key={field.fieldId} className={"dimw-universal-form__field dimw-form-v2__field dimw-form-v2__field--" + (field.display?.width || "full")}>
           {field.type === "rating"
             ? <span className="dimw-form-v2__label">{field.label}{field.required ? <span aria-hidden="true"> *</span> : null}</span>
-            : <label className="dimw-form-v2__label" htmlFor={field.fieldId}>{field.label}{field.required ? <span aria-hidden="true"> *</span> : null}</label>}
-          <FieldControl field={field} disabled={busy || (!preview && !liveReady)} errorId={field.fieldId + "-error"} />
+            : <label className="dimw-form-v2__label" htmlFor={fieldInputId(field)}>{field.label}{field.required ? <span aria-hidden="true"> *</span> : null}</label>}
+          <FieldControl field={field} disabled={busy || (!preview && !liveReady)} inputId={fieldInputId(field)} errorId={fieldInputId(field) + "-error"} />
           {field.helperText ? <small>{field.helperText}</small> : null}
-          <span id={field.fieldId + "-error"} className="dimw-form-v2__error" />
+          <span id={fieldInputId(field) + "-error"} className="dimw-form-v2__error" />
         </div>)}
         {privacyNotice ? <aside className="dimw-universal-form__privacy" aria-label="Privacy information">
           <h3>How your information will be used</h3>
@@ -113,7 +119,7 @@ export default function UniversalFormLibrarySection({ section, preview = true, o
         <button type="submit" disabled={busy || (!preview && !liveReady)}>{busy ? "Sending…" : form.submitButtonLabel}</button>
         {preview ? <p className="dimw-universal-form__notice">Interactive preview · submissions are simulated and are not saved.</p> : !liveReady && privacyNotice ? <p className="dimw-universal-form__notice">This form is awaiting secure response storage and is not accepting submissions yet.</p> : null}
         {error ? <p className="dimw-universal-form__error" role="alert">{error}</p> : null}
-        {success ? <p className="dimw-universal-form__success" role="status">{success} <button type="button" className="dimw-form-v2__reset" onClick={() => { formRef.current?.reset(); setSuccess(""); }}>Reset preview</button></p> : null}
+        {success ? <p className="dimw-universal-form__success" role="status">{success} <button type="button" className="dimw-form-v2__reset" onClick={() => { formRef.current?.reset(); setSuccess(""); }}>{preview ? "Reset preview" : "Send another response"}</button></p> : null}
       </form>
     </div>
   </section>;
