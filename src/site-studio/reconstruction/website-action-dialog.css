@@ -16,3 +16,9 @@
 .bmw-website-action-dialog :is(button,input):focus-visible{outline:3px solid #818CF8;outline-offset:2px}
 .bmw-website-action-dialog button:disabled{opacity:.6;cursor:not-allowed}
 @media(max-width:360px){.bmw-website-action-dialog{padding:16px}.bmw-action-buttons{grid-template-columns:1fr}}
+
+.bmw-action-field textarea{box-sizing:border-box;width:100%;min-height:132px;padding:12px;border:1px solid #CBD5E1;border-radius:14px;background:#FAF9F6;color:#1E1B4B;font:400 16px/1.55 Inter,system-ui,sans-serif;resize:vertical}
+.bmw-action-field textarea:focus-visible{outline:3px solid #818CF8;outline-offset:2px}
+.bmw-website-action-dialog .bmw-action-buttons button{overflow-wrap:anywhere}
+.bmw-website-action-dialog[open]{margin:auto}
+@media(max-height:440px){.bmw-website-action-dialog{max-height:calc(100dvh - 16px);padding:16px}}
