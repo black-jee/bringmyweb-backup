@@ -1,3 +1,12 @@
+## R2 uncertain PUT fencing prototype — 2026-12-07
+
+- Review-only protocol: replace uncertain key with a permanent zero-byte marker, never DELETE it. Cloudflare documents conditional write conditions evaluated at commit, atomically (https://developers.cloudflare.com/r2/reference/consistency/). A previous conditional create either commits first and is overwritten, or commits after the marker and fails. This assumes every image write uses conditional create and every operator/lifecycle path preserves fences. No hosted proof yet.
+- Added bounded 10,000-marker database claim registry, service-only claim/finalizer and receipt-blocking trigger. Keep reserved state while claimed to exclude ordinary deletion. Exact claim finalization records durable marker and retired key before releasing image-byte reservation. No owner ID stored in registry; project/asset/claim metadata remain permanently, requiring data retention/privacy approval. Physical object count/overhead, lifecycle policies, out-of-band access, stale Worker versions, quota and real R2 race testing remain open. Never remove a marker merely because time passed.
+- Actual local Node 22.16.0: 10/10 new pure mock tests passed; Git blobs 8db19c6ea2275871ce9e686b4fae6b869952eb5d and ac61e4c5a9257e7654782e9b07f3fba20955da0b. Added isolated SQL fixture (not executed). No Worker wiring or hosted deployment. R2 flags remain false. This is not complete recovery; existing cleanup still safely blocks uncertain PUTs. No CI dispatch, DB change or additional infrastructure costs.
+
+
+---
+
 ## R2 terminal PUT receipt — 2026-12-07
 
 - Fixed known-success PUT/deletion race: previous mark_stored rejected a completed PUT if deletion started before confirmation, leaving it stuck as uncertain. New review-only service-role receipt RPC records acknowledged successful immutable PUT under owner/budget locks even during deletion, but returns cleanup_pending rather than usable success. Existing read authorization denies deletion/suspension. Worker calls this receipt only after strict true from single conditional PUT.
