@@ -259,7 +259,7 @@ export const SITE_STUDIO_TEMPLATE_REGISTRY = createTemplatePackageRegistry([
       tier: "free",
       tags: ["instagram", "bio-link", "products", "whatsapp", "small-business"],
       useCases: ["Instagram seller", "Home bakery", "Jewellery shop", "Makeup artist", "Independent creator"],
-      status: "draft"
+      status: "active"
     },
     preview: { stylesheets: ["./packages/bio-studio/styles.css"] },
     Renderer: BioStudioTemplate
