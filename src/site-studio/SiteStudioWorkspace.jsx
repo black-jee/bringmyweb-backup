@@ -1393,11 +1393,22 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     }
   };
 
-  const switchCreatedTestOrder = async (plan) => {
+  const switchCreatedTestOrder = (plan) => {
     if (!SITE_TEST_PAYMENT_REPLACEMENT_ENABLED || checkoutBusy || testPaymentLoading ||
-        blockedPlanOrder?.order_status !== "created" || plan.id === blockedPlanOrder.plan_id) return;
-    if (!window.confirm("Switch to " + plan.label + " for ₹" + plan.amountRupees +
-      "? If the earlier payment arrives later, support will review it for a manual refund.")) return;
+        !activeDraft?.projectId || blockedPlanOrder?.order_status !== "created" || plan.id === blockedPlanOrder.plan_id ||
+        websiteActionLock.current) return;
+    setWebsiteAction({ kind: "plan-switch", plan, projectId: activeDraft.projectId, orderId: blockedPlanOrder.transaction_id });
+  };
+
+  const applyPlanSwitch = async (action) => {
+    const plan = action.plan;
+    if (!SITE_TEST_PAYMENT_REPLACEMENT_ENABLED || checkoutBusy || testPaymentLoading ||
+        !testHistoryReady || activeDraft?.projectId !== action.projectId ||
+        blockedPlanOrder?.transaction_id !== action.orderId ||
+        blockedPlanOrder?.order_status !== "created" || plan.id === blockedPlanOrder.plan_id) {
+      setError("The order status changed. Check the current order before switching plans.");
+      return;
+    }
     const projectId = activeDraft.projectId;
     const clientRequestId = crypto.randomUUID();
     setCheckoutBusy(true);
@@ -2093,6 +2104,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     try {
       if (websiteAction.kind === "rename") await applyWebsiteRename(websiteAction.site, name);
       else if (websiteAction.kind === "unpublish") await applyWebsiteUnpublish(websiteAction.site);
+      else if (websiteAction.kind === "plan-switch") await applyPlanSwitch(websiteAction);
     } finally {
       websiteActionLock.current = false;
       setWebsiteAction(null);
@@ -2184,6 +2196,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   if (routeRestoring && !activeDraft && !inboxSite) return <StudioLoadingState title="Restoring your page" description="Reopening your website and saved work…" variant="rows" count={3}/>;
 
   if (screen === "publish-plans" && activeDraft) return <StudioRefreshShell className="studio-billing-page studio-publish-choice-page" activeScreen="billing" breadcrumb="Choose a publishing plan" onNavigate={(next) => { if (next === "sites") { setScreen("sites"); return; } setScreen(next); }} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+    {websiteAction?.kind === "plan-switch" && <WebsiteActionDialog key={websiteAction.orderId + ":" + websiteAction.plan.id} action={websiteAction} busy={checkoutBusy} onCancel={()=>{if (!websiteActionLock.current) setWebsiteAction(null);}} onConfirm={confirmWebsiteAction}/>}
     <section className="studio-dashboard bmw-billing-layout">
       <button className="studio-back" type="button" onClick={() => setScreen("site-preview")}><ArrowLeft size={16}/> Back to website</button>
       <div className="bmw-page-heading"><span className="studio-kicker">PUBLISH YOUR WEBSITE</span><h1>Choose how to publish</h1><p>One account can publish only one website on its free trial. That first website gets 24 hours; every additional website requires a paid plan.</p></div>
@@ -2787,7 +2800,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     
       
       
-        {websiteAction && <WebsiteActionDialog key={websiteAction.kind + ":" + websiteAction.site.id} action={websiteAction} busy={busy} onCancel={()=>{if (!websiteActionLock.current) setWebsiteAction(null);}} onConfirm={confirmWebsiteAction}/>}
+        {websiteAction && websiteAction.kind !== "plan-switch" && <WebsiteActionDialog key={websiteAction.kind + ":" + websiteAction.site.id} action={websiteAction} busy={busy} onCancel={()=>{if (!websiteActionLock.current) setWebsiteAction(null);}} onConfirm={confirmWebsiteAction}/>}
         <section className="studio-dashboard studio-dashboard-v2 studio-reference-dashboard studio-my-sites-page">
           {loading && sites.length === 0 ? <div className="studio-dashboard-loading" role="status" aria-live="polite" aria-label="Loading your websites"><StudioLoadingSkeleton variant="dashboard" count={3}/></div> : <>
           <StudioSitesOverview sites={sites} onEdit={openSite} onPreview={openPreview} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} formatUpdatedAt={formatSiteUpdatedAt} totalSites={sites.length} publishedSites={publishedSiteCount} draftSites={draftSiteCount} totalEnquiries={totalEnquiryCount} templateCount={availableTemplatePackages.length} featuredTemplate={availableTemplatePackages[0] || null} TemplatePreview={TemplateGalleryLivePreview} siteFilter={siteFilter} onFilterChange={setSiteFilter} onBrowseTemplates={()=>setScreen("templates")} busy={busy}/>
