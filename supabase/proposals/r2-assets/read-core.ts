@@ -2,7 +2,7 @@
 import { matchesAllowedImageSignature } from "../../functions/_shared/site-asset-content.ts";
 import { MAX_R2_IMAGE_BYTES } from "./upload-core.ts";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const ASSET = /^ast_[A-Za-z0-9_-]{8,80}$/;
+const ASSET = /^ast_[A-Za-z0-9_-]{4,64}$/;
 type Metadata = {state:"stored"|"reserved"|"quarantined";bytes:number};
 type Image = {bytes:Uint8Array;mime:string};
 export interface ReadDependencies {
