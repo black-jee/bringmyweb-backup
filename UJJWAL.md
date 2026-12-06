@@ -1,3 +1,21 @@
+# CURRENT PREVIEW RECONSTRUCTION CHECKPOINT — 2026-12-06
+
+This checkpoint supersedes earlier branch and deployment status for the Preview UI reconstruction only. Historical payment and database safeguards remain in force.
+
+- Branch: `preview/ui-reconstruction-20261206`
+- Validated and deployed implementation: `772e6331787f686f07559c5e65b3299eb5554e2e` (82 reconstruction commits).
+- Vercel deployment: `dpl_2sM3cG2bw8BaJBw2T7QoR3Q7L8Xx`, READY, Preview only.
+- Preview: https://bringmyweb-backup-nk492tlmr-black-jee.vercel.app
+- Private dashboard route: /bhavishya
+- Vercel build logs: 1410 Site Studio tests passed, zero failures; Vite compilation 4.77s.
+- Previous failed Preview `c390723`: obsolete Save/Publish label assertions; corrected without changing upload or validation guards.
+- Layout cover model now extracts meaningful authored labels from section-specific collections and skips empty collections. Four new regression tests cover fallback, distinct service shape mappings, and preservation of customer content and IDs.
+- No Production deployment, merge, database mutation, or paid infrastructure changes in this pass.
+- Remaining: authenticated mobile and desktop checks (drawer, selected item sheet, Done versus Save changes, keyboard, upload races, layout visual fidelity, optional removal), actual browser performance, and template-renderer variant support verification. READY is not proof of browser acceptance.
+- Continue from the current branch head; do not repeat completed validation or rebuild solely for this documentation update.
+
+---
+
 # CURRENT AUTHORITATIVE CHECKPOINT — 2026-12-04
 
 **This section supersedes any conflicting branch, PR, deployment, payment, or database status in the historical handover below.** The older sections are retained as historical evidence and must not be treated as the current operating state.
