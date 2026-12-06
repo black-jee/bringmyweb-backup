@@ -352,3 +352,17 @@ test("late webhook processing cannot revive a definitively failed Test Mode orde
   assert.match(testOrderFunction, /order\.order_status === "provider_unknown" \|\| order\.order_status === "requesting"/);
   assert.ok(webhook.indexOf("record_site_test_payment_webhook_evidence") < webhook.indexOf("fulfill_site_test_payment_webhook_evidence"));
 });
+
+test("publishing and billing pages explain paid plan benefits before selecting a plan", () => {
+  const benefits = workspace.slice(workspace.indexOf("function PublishingPlanBenefits()"), workspace.indexOf("const clone ="));
+  for (const term of ["one website", "selected template", "shareable public website link", "without paying for each update", "no automatic renewal", "public access pauses", "saved content remains available to edit", "cannot be transferred", "custom domain is not included"]) {
+    assert.ok(benefits.includes(term), "Missing customer-facing term: " + term);
+  }
+  for (const [start, end] of [['if (screen === "publish-plans" && activeDraft)', 'if (screen === "test-payments"'], ['if (screen === "billing")', null]]) {
+    const offset = workspace.indexOf(start);
+    assert.ok(offset >= 0);
+    const page = workspace.slice(offset, end ? workspace.indexOf(end, offset) : undefined);
+    assert.ok(page.indexOf("<PublishingPlanBenefits/>") >= 0);
+    assert.ok(page.indexOf("<PublishingPlanBenefits/>") < page.indexOf("PUBLISHING_PLANS.map"));
+  }
+});
