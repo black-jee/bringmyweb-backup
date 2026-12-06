@@ -50,7 +50,7 @@ test("Easy Editing selection preserves the desktop viewport and keeps the previe
   assert.ok(editor.includes("readEasyEditingPath(section, path)"));
   assert.doesNotMatch(editor, /scrollIntoView|window\.scrollTo\(/);
   assert.match(css, /\.easy-editing__panel,\.easy-editing__content-panel\{[^}]*position:fixed/);
-  assert.match(css, /\.easy-editing__panel\{[^}]*transform:translate3d\(/s);
+  assert.match(css, /\.easy-editing__panel,\.easy-editing__content-panel\{[^}]*transform:translate3d\(var\(--easy-panel-x,0\),var\(--easy-panel-y,0\),0\)/);
   assert.match(editor, /event\.preventDefault\(\);/);
   assert.match(editor, /event\.stopPropagation\(\);/);
   assert.match(editor, /onClickCapture=\{selectFromCanvas\}/);
@@ -59,10 +59,10 @@ test("Easy Editing selection preserves the desktop viewport and keeps the previe
   assert.match(css, /\.easy-editing__render\{[^}]*transform:none!important/);
   assert.match(css, /\.easy-editing__render\{[^}]*zoom:1!important/);
   assert.match(css, /\.easy-editing__render \[data-av-path\]\{[^}]*touch-action:manipulation/);
-  assert.match(css, /\.easy-editing__panel input[^}]*font-size:16px/s);
-  assert.match(css, /\.easy-editing__panel input:not\(\[type=checkbox\]\):not\(\[type=file\]\)[\s\S]*?font-size:16px!important/);
-  assert.match(css, /\.easy-editing__panel textarea[\s\S]*?font-size:16px!important/);
-  assert.match(css, /\.easy-editing__panel select[\s\S]*?font-size:16px!important/);
+  assert.match(css, /\.easy-editing__field input[^}]*font-size:16px/s);
+  assert.match(css, /\.easy-editing__field input:not\(\[type=checkbox\]\):not\(\[type=file\]\)[\s\S]*?font-size:16px!important/);
+  assert.match(css, /\.easy-editing__field textarea[\s\S]*?font-size:16px!important/);
+  assert.match(css, /\.easy-editing__field select[\s\S]*?font-size:16px!important/);
   assert.match(css, /touch-action:manipulation/);
 });
 
