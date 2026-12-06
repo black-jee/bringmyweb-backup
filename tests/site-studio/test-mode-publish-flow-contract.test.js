@@ -268,7 +268,7 @@ test("checkout exit refreshes only owner-scoped order history and exposes resuma
   assert.match(loader, /setTestPaymentTransactions\(history\)/);
   assert.match(loader, /\["pending", "requesting", "provider_unknown", "created", "paid"\]\.includes\(item\.order_status\)/);
   assert.match(loader, /setBlockedPlanOrder\(\{ \.\.\.openOrder, plan: existingPlan \|\| null \}\)/);
-  assert.match(workspace, /blockedPlanOrder && <div className="studio-billing-notice"/);
+  assert.match(workspace, /blockedPlanOrder && <div className="bmw-billing-message" role="status"/);
   assert.match(workspace, /Continue existing/);
   assert.match(workspace, /blockedPlanOrder\.order_status === "paid"[\s\S]*?reconcileTestPaymentTransaction\(blockedPlanOrder\.transaction_id\)/);
   assert.match(workspace, /Reconcile paid order/);
