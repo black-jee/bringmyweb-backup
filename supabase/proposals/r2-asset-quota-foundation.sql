@@ -95,7 +95,7 @@ grant execute on function public.reserve_site_r2_operation(text) to service_role
 -- A deletion race leaves the reservation intact for reconciliation.
 create function public.mark_site_r2_asset_stored(p_project_id uuid,p_asset_id text)
 returns boolean language plpgsql security invoker set search_path=''
-as $
+as $$
 declare v_owner uuid;
 begin
   select owner_user_id into v_owner from private.site_r2_asset_reservations
@@ -111,7 +111,7 @@ begin
     where project_id=p_project_id and asset_id=p_asset_id and owner_user_id=v_owner and state='reserved';
   return found;
 end;
-$;
+$$;
 revoke all on function public.mark_site_r2_asset_stored(uuid,text) from public,anon,authenticated;
 grant execute on function public.mark_site_r2_asset_stored(uuid,text) to service_role;
 
@@ -120,14 +120,14 @@ grant execute on function public.mark_site_r2_asset_stored(uuid,text) to service
 create function public.get_site_r2_asset_metadata(p_project_id uuid,p_asset_id text)
 returns table(state text,bytes bigint)
 language sql stable security invoker set search_path=''
-as $
+as $$
  select r.state,r.reserved_bytes
  from private.site_r2_asset_reservations r
  join public.site_projects p on p.id=r.project_id and p.owner_user_id=r.owner_user_id
  join auth.users u on u.id=r.owner_user_id and (u.banned_until is null or u.banned_until <= now()) and coalesce(u.raw_app_meta_data ->> 'account_suspended','false') <> 'true'
  where r.project_id=p_project_id and r.asset_id=p_asset_id and r.state='stored'
  and not exists(select 1 from private.account_deletion_jobs j where j.user_id=r.owner_user_id);
-$;
+$$;
 revoke all on function public.get_site_r2_asset_metadata(uuid,text) from public,anon,authenticated;
 grant execute on function public.get_site_r2_asset_metadata(uuid,text) to service_role;
 
