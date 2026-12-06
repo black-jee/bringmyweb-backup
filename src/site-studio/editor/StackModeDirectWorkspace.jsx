@@ -1,3 +1,4 @@
+import { placeSectionForm } from "./section-form-insertion.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { HERO_DESIGNS, applyHeroDesign } from "../parts-library/hero-designs.js";
 import { ABOUT_DESIGNS, applyAboutDesign } from "../parts-library/about-designs.js";
@@ -400,15 +401,7 @@ export default function StackModeDirectWorkspace({
     const replacement = createUniversalFormLibrarySection({ manifest, form });
     if (formLibraryMode === "replace" && !window.confirm("Replace this form and its settings? Existing submitted enquiries are not changed.")) return;
     formInsertLock.current = true;
-    setDocument((current) => {
-      if (formLibraryMode === "replace") return { ...current, sections: current.sections.map((item) => item.id === selectedSection.id ? { ...replacement, id: item.id, enabled: item.enabled !== false } : item) };
-      const next = [...current.sections];
-      const footer = next.findIndex(item => item.type === "footer");
-      const anchor = next.findIndex(item => item.id === selectedId);
-      const position = anchor >= 0 && next[anchor].type !== "footer" ? anchor + 1 : footer >= 0 ? footer : next.length;
-      next.splice(position, 0, replacement);
-      return { ...current, sections: next };
-    });
+    setDocument((current) => placeSectionForm(current, replacement, { mode: formLibraryMode, anchorId: selectedId }));
     setFormLibraryOpen(false);
     setSelectedFormPreview(null);
     setFormCustomizerOpen(false);
