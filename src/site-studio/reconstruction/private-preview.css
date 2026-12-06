@@ -1,0 +1,25 @@
+@import "./design-tokens.css";
+/* Private editor-selection and preview chrome only; never style customer renderer descendants. */
+.studio-app.studio-editor-mode-page,.studio-app.studio-site-preview-page{background:var(--bmw-cream);min-height:100dvh}
+.studio-editor-mode-page>.studio-nav,.studio-site-preview-page>.studio-nav{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px clamp(16px,4vw,36px);border-bottom:1px solid var(--bmw-border);background:var(--bmw-surface);box-shadow:none;color:var(--bmw-text);font-family:var(--bmw-body)}
+.studio-editor-mode-page>.studio-nav .studio-brand,.studio-site-preview-page>.studio-nav .studio-brand{color:var(--bmw-primary-hover);font:750 12px var(--bmw-heading);letter-spacing:.04em}
+.studio-editor-mode-page>.studio-nav .studio-user{color:var(--bmw-muted);font-size:12px;overflow-wrap:anywhere;max-width:35%}
+.studio-editor-mode-page>.studio-nav button,.studio-site-preview-page>.studio-nav button,.studio-editor-mode-page .av-mode-choice__card button{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--bmw-border);border-radius:16px;background:white;color:var(--bmw-text);padding:10px 16px;font:650 13px var(--bmw-body);cursor:pointer;transition:background var(--bmw-duration),border-color var(--bmw-duration)}
+.studio-site-preview-page>.studio-nav .studio-primary,.studio-editor-mode-page .av-mode-choice__card .studio-primary{background:var(--bmw-primary-hover);border-color:transparent;color:white}
+.studio-editor-mode-page>.studio-nav button:focus-visible,.studio-site-preview-page>.studio-nav button:focus-visible,.studio-editor-mode-page .av-mode-choice__card button:focus-visible{outline:3px solid #818CF8;outline-offset:3px}
+.studio-editor-mode-page>.av-mode-choice__content{box-sizing:border-box;width:min(820px,100%);margin:0 auto;padding:clamp(28px,6vw,64px) clamp(16px,4vw,36px);color:var(--bmw-text);font-family:var(--bmw-body)}
+.studio-editor-mode-page .av-mode-choice__content>.studio-kicker{display:inline-flex;padding:7px 12px;border-radius:999px;background:var(--bmw-lavender);color:var(--bmw-primary-hover);font-size:11px;font-weight:700}
+.studio-editor-mode-page .av-mode-choice__content>h1{font:750 clamp(28px,4vw,44px)/1.15 var(--bmw-heading);letter-spacing:-.04em;color:var(--bmw-text);margin:18px 0 12px}
+.studio-editor-mode-page .av-mode-choice__content>p{color:var(--bmw-muted);font-size:15px;line-height:1.65}
+.studio-editor-mode-page .av-mode-choice__grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin:24px 0}
+.studio-editor-mode-page .av-mode-choice__card.is-easy{display:grid;gap:14px;min-height:0;padding:clamp(24px,5vw,40px);background:var(--bmw-mesh);border:1px solid var(--bmw-border);border-radius:24px;box-shadow:var(--bmw-shadow);color:var(--bmw-text)}
+.studio-editor-mode-page .av-mode-choice__card h2{font:750 26px var(--bmw-heading);letter-spacing:-.03em;margin:0;color:var(--bmw-text)}
+.studio-editor-mode-page .av-mode-choice__card p{font:400 14px/1.65 var(--bmw-body);color:#475569;margin:0}
+.studio-editor-mode-page .av-mode-choice__eyebrow{font-size:11px;font-weight:750;color:var(--bmw-primary-hover)}
+.studio-editor-mode-page .av-mode-choice__card button{justify-self:start}
+.studio-editor-mode-page .studio-mode-pause-note{padding:14px 16px;background:white;border:1px solid var(--bmw-border);border-radius:16px;color:var(--bmw-muted);font-size:13px}
+.studio-site-preview-page>.studio-preview-banner{display:block;margin:12px clamp(12px,3vw,32px);padding:12px 16px;border:1px solid var(--bmw-border);border-radius:16px;background:var(--bmw-lavender);color:var(--bmw-text);font:600 13px/1.5 var(--bmw-body)}
+.studio-site-preview-page>.studio-nav .studio-preview-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.studio-site-preview-page>.studio-customer-site-renderer{margin:0;min-width:0}
+@media(max-width:700px){.studio-editor-mode-page>.studio-nav,.studio-site-preview-page>.studio-nav{padding:12px;gap:8px}.studio-editor-mode-page>.studio-nav .studio-user{max-width:100%;flex-basis:100%}.studio-site-preview-page>.studio-nav .studio-preview-actions{flex-basis:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.studio-site-preview-page>.studio-nav button{padding-inline:8px}.studio-editor-mode-page .av-mode-choice__card button{width:100%}}
+@media(prefers-reduced-motion:reduce){.studio-editor-mode-page>.studio-nav button,.studio-site-preview-page>.studio-nav button,.studio-editor-mode-page .av-mode-choice__card button{transition:none!important}}
