@@ -20,18 +20,20 @@ test("gallery thumbnails open a separate full-screen preview with back and selec
   assert.match(source, /ss-form-library-card/);
   assert.match(source, /setSelectedFormPreview\(form\)/);
   assert.match(source, /ss-form-library-back/);
-  assert.match(source, /Select form/);
+  assert.match(source, /Replace form/);
+  assert.match(source, /Add this form/);
   assert.match(source, /<UniversalFormSection section=/);
   assert.match(libraryStyles, /ss-form-library-detail__content/);
   assert.match(libraryStyles, /ss-form-library-detail__footer/);
 });
 
-test("select replaces the active form section in place rather than inserting another section", () => {
+test("form selection distinguishes additive insertion from confirmed replacement", () => {
   assert.match(source, /const selectUniversalForm = \(form\)/);
-  assert.match(source, /sections: current\.sections\.map/);
-  assert.match(source, /\? \{ \.\.\.replacement, id: item\.id, enabled: item\.enabled !== false \}/);
-  assert.doesNotMatch(source, /insertUniversalFormBeforeFooter/);
-  assert.doesNotMatch(source, /const addUniversalForm/);
+  assert.ok(source.includes('openFormLibrary("add")'));
+  assert.ok(source.includes('openFormLibrary("replace")'));
+  assert.ok(source.includes('formLibraryMode === "replace" && !window.confirm'));
+  assert.ok(source.includes("placeSectionForm(current, replacement, { mode: formLibraryMode, anchorId: selectedId })"));
+  assert.ok(source.includes("formInsertLock.current = true"));
 });
 
 test("Stack Mode explicitly loads form CSS and isolates form controls from template resets", () => {
@@ -71,17 +73,18 @@ test("Stack Mode exposes advanced approved-pool field customization without chan
 test("the gallery exposes six distinct forms with field-driven thumbnails", () => {
   assert.equal(UNIVERSAL_FORM_REGISTRY.list().length, 2, "legacy catalogue remains available for older saved pages");
   assert.equal(UNIVERSAL_FORM_LIBRARY.length, 6);
-  assert.match(source, /distinct starter forms/);
+  assert.match(source, /filteredForms\.map/);
+  assert.match(source, /No matching forms/);
   assert.match(source, /ss-form-library-preview__field--/);
   assert.doesNotMatch(source, /library needs more variety/);
   assert.deepEqual(UNIVERSAL_FORM_LIBRARY.map(form => form.formId), ["contact-form","customer-feedback","quote-request","appointment-request","product-inquiry","service-request"]);
 });
 
 
-test("inserting or replacing a form returns to the live website preview without opening customization", () => {
+test("inserting or replacing a form selects that instance without opening customization", () => {
   const selectForm = source.slice(source.indexOf("const selectUniversalForm = (form)"), source.indexOf("const addNativeSection"));
   assert.match(selectForm, /setFormCustomizerOpen\(false\)/);
-  assert.ok(selectForm.includes('setSelectedId("");'));
+  assert.ok(selectForm.includes('setSelectedId(formLibraryMode === "replace" ? selectedSection.id : replacement.id);'));
   assert.match(source, /const \[formCustomizerOpen, setFormCustomizerOpen\] = useState\(false\)/);
   assert.match(source, /className="ss-direct-form-edit"[^>]*onClick=\{\(\) => setFormCustomizerOpen\(true\)\}/);
 });
