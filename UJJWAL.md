@@ -1,3 +1,12 @@
+## R2 session-aware upload reservation — 2026-12-07
+
+- Release review found that the Worker previously verified the bearer with Auth but did not check its live session at the reservation boundary. Added request-local verified session binding, owner/namespace/size validation and new service-only transactional reservation proposal. Worker uses the new RPC; it locks the owner and matching unexpired auth.sessions row before calling existing quota reservation. Revocation before reservation is denied; an already-started upload still follows existing durable uncertain-PUT rules.
+- Actual local Node v22.16.0: reran 87/87 existing retained tests and ran 8/8 new upload-authorization tests. Exact source/test blobs 0239199ad973b5d17494f07badd2d91290aece2e and 09eb81e27e9c734280d5168fb3c8a77629e95918. New PostgreSQL fixture covers valid, missing, expired, foreign and revoked sessions, reserved namespace, ACL and quota row count. PostgreSQL replay, Deno Worker and hosted acceptance remain unexecuted; Node tests use injected Auth/RPC mocks.
+- No release flags changed. No hosted migrations, CI dispatch, deployment, deletion or Production change. Install order now includes read authorization, cleanup manifest and session upload proposals before enabling any R2 lane. Next: authorized isolated CI and fix resulting failures; then Testing001 installation and browser acceptance. Do not activate R2 uploads until uncertain-PUT recovery is independently resolved and validated.
+
+
+---
+
 ## R2 thumbnail and hosted build guards — 2026-12-07
 
 - Added per-card scoped R2 thumbnail resolution with four unique private image limit, owner-session check, late result suppression, scope revocation on unmount/sign-out and no shared R2 Blob cache. Existing legacy thumbnails render first; failed or excess R2 images may use placeholders. This limit is intentional for dashboard performance and request budgets.

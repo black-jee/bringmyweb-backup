@@ -49,12 +49,12 @@ export default {async fetch(request:Request,env:Env):Promise<Response>{
  return routeR2Request(request,env,{
   async upload(req:Request,projectId:string,assetId:string,token:string){
    const backend=backendForRequest();
-   const owner=await backend.verifiedOwner(token);
-   if(!owner)return response(401,"authentication_required");
+   const session=await backend.verifyUploadSession(token);
+   if(!session)return response(401,"authentication_required");
    const bytes=await boundedBody(req);
    if(!bytes)return response(400,"invalid_image_size");
    const adapter=createPrivateR2Adapter(env.ASSETS,{enabled:true});
-   const result=await storeSiteImage({projectId,assetId,mime:req.headers.get("content-type")??"",bytes},{enabled:true,verifiedOwner:async()=>owner,reserve:backend.reserve,putOnce:adapter.putOnce,markStored:backend.markStored});
+   const result=await storeSiteImage({projectId,assetId,mime:req.headers.get("content-type")??"",bytes},{enabled:true,verifiedOwner:async()=>session.ownerId,reserve:(input)=>backend.reserveSessionUpload(session,input),putOnce:adapter.putOnce,markStored:backend.markStored});
    return response(result.status,result.code);
   },
   async read(projectId:string,assetId:string,token:string|null){

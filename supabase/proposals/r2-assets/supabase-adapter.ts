@@ -1,3 +1,4 @@
+import {createR2UploadAuthorization} from "./upload-authorization.mjs";
 // Preview-only server adapter. Never import into a browser bundle.
 import {createR2ReadAuthorization} from "./read-authorization.mjs";
 import {collectReferencedAssetIds} from "../../functions/_shared/site-public-assets.ts";
@@ -58,5 +59,6 @@ export function createTestingR2Backend(config:{publicKey:string;serviceKey:strin
   }
  };
  const authorization=createR2ReadAuthorization({rpc,verifiedOwner:backend.verifiedOwner,collectReferencedAssetIds});
- return {...backend,authorizeOwnerRead:authorization.owner,authorizePublicRead:authorization.public};
+ const uploadAuthorization=createR2UploadAuthorization({rpc,verifiedOwner:backend.verifiedOwner});
+ return {...backend,verifyUploadSession:uploadAuthorization.verify,reserveSessionUpload:uploadAuthorization.reserve,authorizeOwnerRead:authorization.owner,authorizePublicRead:authorization.public};
 }
