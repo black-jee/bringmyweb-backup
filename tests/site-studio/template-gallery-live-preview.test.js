@@ -112,34 +112,33 @@ test("template gallery prioritizes real website previews and clear discovery con
   assert.match(gallery, /role="status" aria-live="polite"/);
   assert.match(gallery, /categoryCount/);
   assert.match(gallery, /aria-pressed=\{templateCategory === category\}/);
-  assert.match(card, /studio-template-gallery-preview-label">WEBSITE PREVIEW/);
+  assert.match(card, /bmw-template-preview-label">WEBSITE PREVIEW/);
   assert.match(card, /Open full preview of /);
   assert.match(card, /Create a website with /);
   assert.doesNotMatch(gallery, /studio-template-gallery-feature-art/);
   assert.doesNotMatch(gallery, /studio-template-gallery-number/);
 });
 
-test("template gallery uses large preview cards with responsive mobile layout", async () => {
+test("template gallery uses responsive preview cards", async () => {
   const css = await readFile(cssPath, "utf8");
+  const reconstructed = await readFile(new URL("../../src/site-studio/reconstruction/templates.css", import.meta.url), "utf8");
   assert.match(css, /@media\(max-width:980px\)[\s\S]*?\.studio-template-gallery-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/);
-  assert.match(css, /\.studio-template-gallery-card-art\{position:relative;height:260px/);
   assert.match(css, /@media\(max-width:700px\)/);
   assert.match(css, /\.studio-template-gallery-grid\{grid-template-columns:1fr;gap:14px\}/);
-  assert.match(css, /\.studio-template-gallery-card-art\{height:245px\}/);
+  assert.match(reconstructed, /\.bmw-template-card-art\{[^}]*aspect-ratio:16\/10[^}]*overflow:hidden/);
+  assert.match(reconstructed, /@media\(max-width:600px\)[\s\S]*overflow-x:auto/);
   assert.match(css, /prefers-reduced-motion:reduce/);
 });
 
-
 test("template gallery controls and cards follow the shared My Sites visual language", async () => {
-  const css = await readFile(cssPath, "utf8");
-  const palette = css.slice(css.lastIndexOf("/* Founder-approved lavender Gallery palette"));
-  for (const token of ["#6D28D9", "#4C1D95", "#F2EBFF", "#DED0FA", "#FAF8FF"]) assert.ok(palette.includes(token));
-  assert.doesNotMatch(palette, /#E05344|#F26B5B/);
-  assert.match(palette, /\.studio-template-gallery-card-actions \.studio-template-gallery-use\{border-color:#4C1D95;background:#6D28D9;color:#fff\}/);
-  assert.doesNotMatch(palette, /studio-template-gallery-use\{[^}]*linear-gradient/);
-  assert.match(palette, /border-radius:999px/);
+  const css = await readFile(new URL("../../src/site-studio/reconstruction/templates.css", import.meta.url), "utf8");
+  const tokens = await readFile(new URL("../../src/site-studio/reconstruction/design-tokens.css", import.meta.url), "utf8");
+  for (const token of ["#FAF9F6", "#6366F1", "#4F46E5", "#F3F0FF", "#ECEAF3"]) assert.ok(tokens.includes(token));
+  assert.match(css, /@import "\.\/design-tokens\.css"/);
+  assert.match(css, /\.bmw-template-card-actions \.bmw-template-use\{background:var\(--bmw-primary-hover\);border-color:transparent;color:white/);
+  assert.match(css, /\.bmw-template-card\{[^}]*border-radius:24px/);
+  assert.match(css, /\.bmw-template-card-actions button\{[^}]*min-height:44px/);
 });
-
 
 test("gallery section previews mount lazily and expose loading and failure states", async () => {
   const [source, carousel] = await Promise.all([readFile(workspacePath, "utf8"), readFile(carouselPath, "utf8")]);
@@ -205,14 +204,15 @@ test("Gallery uses covers for non-palette templates and live themed showcases fo
     readFile(galleryCssPath, "utf8")
   ]);
   assert.match(card, /resolveTemplateCover\(templatePackage\)/);
-  assert.match(card, /cover && palettes\.length === 0 \? <img className="studio-template-gallery-cover-image"/);
+  assert.match(card, /cover && palettes\.length === 0 \? <img className="bmw-template-cover"/);
   assert.match(card, /src=\{cover\.src\}/);
   assert.match(card, /alt=\{cover\.alt\}/);
   assert.match(card, /loading="lazy" decoding="async"/);
   assert.match(card, /: <Preview templatePackage=\{templatePackage\} document=\{previewDocument\}\/>/);
   assert.match(contract, /cover_version_mismatch/);
   assert.match(contract, /invalid_template_cover_path/);
-  assert.match(css, /\.studio-template-gallery-cover-image\{display:block;width:100%;height:100%;min-height:0;object-fit:cover/);
+  const reconstructed = await readFile(new URL("../../src/site-studio/reconstruction/templates.css", import.meta.url), "utf8");
+  assert.match(reconstructed, /\.bmw-template-cover\{width:100%;height:100%;object-fit:cover;display:block/);
 });
 
 
