@@ -1,0 +1,49 @@
+// Preview-only server adapter. Never import into a browser bundle.
+const BASE="https://vctyqqzedytovfsayqae.supabase.co";
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export function createTestingR2Backend(config:{publicKey:string;serviceKey:string;fetcher?:typeof fetch}){
+ if(!config.publicKey||!config.serviceKey||config.publicKey===config.serviceKey)throw Error("Missing isolated backend credentials");
+ const request=config.fetcher??fetch;
+ async function json(path:string,headers:Record<string,string>,body?:unknown):Promise<unknown>{
+  const res=await request(BASE+path,{method:body===undefined?"GET":"POST",headers:{...headers,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(8000)});
+  if(!res.ok)throw Error("Backend request failed: "+res.status);
+  return await res.json();
+ }
+ async function rpc(name:string,args:Record<string,unknown>){
+  return json("/rest/v1/rpc/"+name,{apikey:config.serviceKey,Authorization:"Bearer "+config.serviceKey},args);
+ }
+ return {
+  async verifiedOwner(token:string):Promise<string|null>{
+   if(!token||token.length>8192||!/^[-A-Za-z0-9_]+\.[-A-Za-z0-9_]+\.[-A-Za-z0-9_]+$/.test(token))return null;
+   const user=await json("/auth/v1/user",{apikey:config.publicKey,Authorization:"Bearer "+token}) as {id?:unknown;is_anonymous?:boolean};
+   return typeof user.id==="string"&&UUID.test(user.id)&&user.is_anonymous!==true?user.id:null;
+  },
+  async reserve(input:{ownerId:string;projectId:string;assetId:string;bytes:number}){
+   return await rpc("reserve_site_r2_upload",{p_owner_user_id:input.ownerId,p_project_id:input.projectId,p_asset_id:input.assetId,p_bytes:input.bytes})===true;
+  },
+  async markStored(projectId:string,assetId:string){
+   return await rpc("mark_site_r2_asset_stored",{p_project_id:projectId,p_asset_id:assetId})===true;
+  },
+  async reserveRead(){
+   return await rpc("reserve_site_r2_operation",{p_class:"B"})===true;
+  },
+  async lookup(projectId:string,assetId:string){
+   const rows=await rpc("get_site_r2_asset_metadata",{p_project_id:projectId,p_asset_id:assetId});
+   if(!Array.isArray(rows)||rows.length!==1)return null;
+   const row=rows[0];
+   if(row?.state!=="stored"||!Number.isSafeInteger(row.bytes)||row.bytes<1||row.bytes>3145728)return null;
+   return {state:"stored" as const,bytes:row.bytes};
+  },
+  async claim(projectId:string,assetId:string){
+   const result=await rpc("claim_site_r2_account_cleanup",{p_project_id:projectId,p_asset_id:assetId});
+   return typeof result==="string"&&UUID.test(result)?result:null;
+  },
+  async resume(projectId:string,assetId:string){
+   const result=await rpc("resume_site_r2_account_cleanup",{p_project_id:projectId,p_asset_id:assetId});
+   return typeof result==="string"&&UUID.test(result)?result:null;
+  },
+  async finalize(projectId:string,assetId:string,claim:string){
+   return await rpc("finalize_site_r2_cleanup",{p_project_id:projectId,p_asset_id:assetId,p_claim:claim})===true;
+  }
+ };
+}
