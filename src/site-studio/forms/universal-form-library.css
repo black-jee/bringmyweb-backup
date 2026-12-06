@@ -430,3 +430,21 @@
  .ss-form-customizer__header h2{font-size:18px}
  .ss-form-customizer__body{padding:13px 14px max(20px,env(safe-area-inset-bottom))}
 }
+
+/* Compact, readable form field inspector with touch-safe controls. */
+.ss-form-customizer .ss-form-advanced-settings__field-head{grid-template-columns:minmax(0,1fr);gap:8px}
+.ss-form-customizer .ss-form-advanced-settings__field-head .ss-form-field-toggle{width:100%;text-align:left;min-height:44px;font-size:15px;padding:10px 12px;background:#eef2ff;color:#26365a;border-color:#dbe4f5}
+.ss-form-customizer .ss-form-advanced-settings__field-head>small{font-size:12px;text-transform:none}
+.ss-form-customizer .ss-form-advanced-settings__field-head>div{flex-wrap:wrap}
+.ss-form-customizer .ss-form-advanced-settings button{min-height:44px;font-size:13px}
+.ss-form-customizer .ss-form-advanced-settings input:not([type=checkbox]),.ss-form-customizer .ss-form-advanced-settings textarea,.ss-form-customizer .ss-form-advanced-settings select{min-height:44px;font-size:16px;box-sizing:border-box}
+.ss-form-customizer .ss-form-advanced-settings>label,.ss-form-customizer .ss-form-advanced-settings__fields article>label{font-size:13px}
+.ss-form-customizer .ss-form-advanced-settings__option>button{width:44px;height:44px;color:#991b1b;background:#fef2f2;border-color:#fecaca}
+.ss-form-customizer .ss-form-advanced-settings__add{position:sticky;bottom:0;padding:12px 0;background:#fbfaff}
+.ss-form-customizer .ss-form-edit-error{margin:0;padding:12px;border-radius:10px;border:1px solid #fecaca;background:#fef2f2;color:#991b1b;font-size:13px;line-height:1.5}
+.ss-form-customizer .ss-form-advanced-settings button:focus-visible{outline:2px solid #4f46e5;outline-offset:2px}
+.ss-direct-context-menu .ss-direct-rail-nav{min-width:44px;min-height:44px;border-radius:10px;border:1px solid #64748b77;background:#25344d;color:#f8fafc;font-size:23px;cursor:pointer}
+.ss-direct-context-menu .ss-direct-rail-nav:disabled{opacity:.35;cursor:not-allowed}
+.ss-direct-context-menu .ss-direct-form-insert{margin-bottom:10px}
+.ss-direct-context-menu .ss-direct-form-actions{flex-wrap:wrap}
+@media(max-width:600px){.ss-form-customizer__header button{min-height:44px}.ss-form-customizer .ss-form-advanced-settings__option>label{grid-template-columns:1fr}.ss-form-customizer .ss-form-advanced-settings__add{padding-bottom:env(safe-area-inset-bottom,0px)}}
