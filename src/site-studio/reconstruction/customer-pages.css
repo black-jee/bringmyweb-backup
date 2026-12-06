@@ -61,3 +61,25 @@
 .bmw-support-card .studio-support-status{border-radius:99px;padding:5px 9px;background:var(--bmw-lavender);color:var(--bmw-primary-hover);font-size:11px;font-weight:700}
 @media(max-width:850px){.bmw-billing-plans{grid-template-columns:repeat(2,minmax(0,1fr))}.bmw-support-grid{grid-template-columns:1fr}}
 @media(max-width:540px){.bmw-billing-plans{grid-template-columns:1fr}.bmw-billing-trial,.bmw-billing-plan,.bmw-billing-record,.bmw-account-card,.bmw-support-card{padding:16px}.bmw-billing-trial>.studio-primary{width:100%}.bmw-billing-record__main{flex-basis:100%}.bmw-account-card>button{justify-self:stretch}}
+
+/* Transaction diagnostics: readable on narrow phones, without changing order controls. */
+.bmw-reconstructed-shell .bmw-billing-layout .studio-test-payment-list{display:grid;gap:16px;min-width:0}
+.bmw-reconstructed-shell .bmw-billing-layout .studio-test-payment-card{display:grid;gap:16px;min-width:0;padding:clamp(16px,3vw,24px);border:1px solid var(--bmw-border);border-radius:24px;background:white;box-shadow:var(--bmw-shadow);color:var(--bmw-text)}
+.bmw-reconstructed-shell .studio-test-payment-card__top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.bmw-reconstructed-shell .studio-test-payment-card__top h2{font:750 24px/1.25 var(--bmw-heading);letter-spacing:-.025em;margin:6px 0 0;color:var(--bmw-text)}
+.bmw-reconstructed-shell .studio-test-payment-card .studio-support-status{display:inline-flex;align-items:center;min-height:28px;padding:4px 10px;border-radius:999px;background:var(--bmw-peach);color:var(--bmw-amber);font-size:12px;font-weight:650;overflow-wrap:anywhere}
+.bmw-reconstructed-shell .studio-test-payment-card .studio-support-status.is-resolved{background:var(--bmw-mint);color:var(--bmw-green)}
+.bmw-reconstructed-shell .studio-test-payment-details{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin:0;padding:1px;background:var(--bmw-border);border-radius:16px;overflow:hidden}
+.bmw-reconstructed-shell .studio-test-payment-details>div{display:grid;align-content:start;gap:6px;min-width:0;padding:14px;background:var(--bmw-cream)}
+.bmw-reconstructed-shell .studio-test-payment-details dt{font:600 12px/1.4 var(--bmw-body);color:var(--bmw-muted)}
+.bmw-reconstructed-shell .studio-test-payment-details dd{margin:0;color:var(--bmw-text);font:500 13px/1.5 var(--bmw-body);overflow-wrap:anywhere}
+.bmw-reconstructed-shell .bmw-billing-layout :is(.studio-alert,.studio-success){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:14px 16px;border-radius:16px;overflow-wrap:anywhere;font-size:13px;line-height:1.6}
+.bmw-reconstructed-shell .bmw-billing-layout .studio-alert{background:#FFF1F2;color:#9F1239;border:1px solid #FECDD3}
+.bmw-reconstructed-shell .bmw-billing-layout .studio-success{background:var(--bmw-mint);color:var(--bmw-green);border:1px solid #A7F3D0}
+.bmw-reconstructed-shell .bmw-billing-layout button:focus-visible{outline:3px solid #818CF8;outline-offset:3px}
+.bmw-reconstructed-shell .bmw-billing-layout button:disabled{opacity:.6;cursor:not-allowed}
+.bmw-reconstructed-shell .bmw-billing-status:is(.is-expired,.is-inactive,.is-unknown,.is-not_released){background:#F1F5F9;color:#475569}
+.bmw-reconstructed-shell .bmw-billing-status:is(.is-pending,.is-processing,.is-created,.is-requesting){background:var(--bmw-peach);color:var(--bmw-amber)}
+.bmw-reconstructed-shell .bmw-billing-layout>.studio-back{justify-self:start}
+@media(max-width:850px){.bmw-reconstructed-shell .studio-test-payment-details{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.bmw-reconstructed-shell .studio-test-payment-details{grid-template-columns:minmax(0,1fr)}.bmw-reconstructed-shell .studio-test-payment-card>.studio-secondary,.bmw-reconstructed-shell .bmw-billing-record__main>button,.bmw-reconstructed-shell .bmw-billing-layout .studio-alert>button{width:100%;justify-self:stretch}.bmw-reconstructed-shell .bmw-billing-plan>button{width:100%}}
