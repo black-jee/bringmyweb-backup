@@ -1,3 +1,5 @@
+import { uploadScopedR2Image } from "./r2-editor-upload.mjs";
+import { uploadR2SiteImage } from "./r2-upload-client.js";
 import { previewR2Endpoint, resolveMixedAssets } from "./r2-mixed-assets.mjs";
 import { collectSiteAssetIds } from "./site-asset-identifiers.js";
 import { createR2ImageScope } from "./r2-image-scope.mjs";
@@ -61,6 +63,7 @@ const SITE_STUDIO_DEPLOYMENT_ENVIRONMENT = String(import.meta.env.VITE_SITE_STUD
 const IS_PRODUCTION_DEPLOYMENT = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "production";
 const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
 const R2_READ_ENDPOINT = previewR2Endpoint({ enabled: import.meta.env.VITE_SITE_R2_READ_ENABLED === "true", environment: SITE_STUDIO_DEPLOYMENT_ENVIRONMENT, supabaseUrl: SUPABASE_URL, privateDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, endpoint: import.meta.env.VITE_SITE_R2_ENDPOINT });
+const R2_UPLOAD_REQUESTED = import.meta.env.VITE_SITE_R2_UPLOAD_ENABLED === "true";
 const CUSTOMER_SUPPORT_ENABLED = import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true";
 const SITE_BILLING_HISTORY_ENABLED = import.meta.env.VITE_SITE_BILLING_HISTORY_ENABLED === "true";
 const SITE_ACCOUNT_DELETION_ENABLED = import.meta.env.VITE_SITE_ACCOUNT_DELETION_ENABLED === "true";
@@ -669,6 +672,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [inboxLoading, setInboxLoading] = useState(false);
   const [assetUrls, setAssetUrls] = useState({});
   const r2ImageScope = useMemo(() => createR2ImageScope(), [user.id]);
+  const activeImageLeaseRef = React.useRef(null);
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT" || (session?.user?.id && session.user.id !== user.id)) {
@@ -691,6 +695,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   }, [screen, r2ImageScope]);
   const loadActiveSiteAssetUrls = async (document, projectId) => {
     const lease = r2ImageScope.begin();
+    activeImageLeaseRef.current = { projectId, owner: user.id, lease };
     setAssetUrls({});
     const urls = await resolveMixedAssets({
       assetIds: collectSiteAssetIds(document), projectId, endpoint: R2_READ_ENDPOINT,
@@ -1364,8 +1369,29 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     assertPrivateSiteAssetDelivery({ deploymentEnvironment: SITE_STUDIO_DEPLOYMENT_ENVIRONMENT, privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED });
     if (!activeDraft?.projectId) throw new Error("Open a website before uploading images.");
     const projectId = activeDraft.projectId;
+    const imageScope = activeImageLeaseRef.current;
     const optimized = await optimizeSiteImage(file, { maxBytes: MAX_ASSET_UPLOAD_BYTES });
     if (!optimized || !IMAGE_ALLOWED_TYPES.includes(optimized.type) || !Number.isSafeInteger(optimized.size) || optimized.size < 1 || optimized.size > MAX_ASSET_UPLOAD_BYTES) throw new Error("The optimized image must be 3 MiB or smaller.");
+    // Upload is independently gated, and cannot proceed unless Preview reads
+    // have been configured. No fallback after selecting the R2 lane.
+    if (R2_UPLOAD_REQUESTED) {
+      if (!R2_READ_ENDPOINT || imageScope?.projectId !== projectId || imageScope?.owner !== user.id || !imageScope.lease.isCurrent()) {
+        throw new Error("Secure image uploading is not available for this website.");
+      }
+      const result = await uploadScopedR2Image({
+        endpoint: R2_READ_ENDPOINT, owner: user.id, projectId, lease: imageScope.lease, file: optimized,
+        getSession: async () => {
+          const { data, error } = await supabase.auth.getSession();
+          if (error) throw error;
+          return data.session;
+        },
+        upload: uploadR2SiteImage,
+        randomUUID: () => window.crypto.randomUUID()
+      });
+      if (!imageScope.lease.isCurrent()) throw new Error("Image preview has changed.");
+      setAssetUrls((current) => imageScope.lease.isCurrent() ? { ...current, [result.assetId]: result.publicUrl } : current);
+      return result;
+    }
     const randomId = window.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2));
     const assetId = "ast_" + randomId.replace(/-/g, "");
     const path = projectId + "/" + assetId;

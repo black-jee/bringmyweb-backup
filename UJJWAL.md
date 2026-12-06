@@ -1,3 +1,13 @@
+## Scoped editor upload integration — 2026-12-07
+
+- Connected the editor upload callback to a gated R2 lane. Requires explicit upload flag, valid Preview-only read endpoint and current owner/project lease. Uses cryptographic UUID, reserved ast_r2_ identifier, MIME/size limit, exact session owner, single PUT and matching confirmation; returns scoped local Blob URL only after success. No automatic retry or cross-backend fallback. Existing Supabase path remains default.
+- Transport now accepts abort signal, omits credentials, refuses redirects and reports network interruption as uncertain. Actual isolated local Node v22.16.0 tests: 9/9 upload orchestration passed, verified source/test blobs 11e3e02b28d461714a9b312fc92227271bc44551 and ea883287c54394594ca2da8ae232373ccc11cb43. The tests inject mock transport, session and lease; changed transport and JSX integration have not been runtime-tested in this checkpoint.
+- Inspected current delete-account Edge Function and shared completeAccountDeletion/resumeAccountDeletion. Existing sequence prepares durable job, removes Supabase manifests, then deletes Auth before completing the barrier. R2 needs an independent trusted cleanup coordinator, service-only owner-bound job enumeration and confirmation BEFORE Auth deletion, plus support for persisted recovery after Auth absence. Uncertain PUT reservations must remain quarantined/pending; never free quota on time alone. No deletion code deployed or customer data modified.
+- All R2 flags remain disabled; no CI dispatch, no deployment, no Production changes. Remaining: implement and verify cleanup coordinator, build guards, SQL/Deno and full browser acceptance, thumbnail parity, and controlled Preview release.
+
+
+---
+
 ## R2 mixed read integration — 2026-12-07
 
 - Connected mixed legacy/R2 read resolution to active editor/private preview and both public renderer entry points. Preview-only R2 reads require explicit flag, Testing001 exact URL, private delivery and canonical configured dedicated Worker origin. No new upload path enabled; existing uploads stay on Supabase. Reserved R2 identifiers never go to legacy Storage. Disabled lane omits R2 images while preserving legacy resolution.
