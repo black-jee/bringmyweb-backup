@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fetchOwnerR2Image,isR2AssetId,publicR2AssetUrl} from './r2-read-client.js';
+const endpoint='https://worker.example.com',projectId='22222222-2222-4222-8222-222222222222',assetId='ast_r2_example123',accessToken='aaa.bbb.ccc';
+const base={endpoint,projectId,assetId,accessToken};
+const image=(body=new Uint8Array([1,2,3]),headers={'Content-Type':'image/png','Content-Length':'3'},status=200)=>new Response(body,{status,headers});
+test('R2 identity distinguishes existing Supabase asset IDs',()=>{assert.equal(isR2AssetId(assetId),true);assert.equal(isR2AssetId('ast_existing123'),false);assert.equal(isR2AssetId('ast_r2_../secret'),false);});
+test('public URL never contains credentials',()=>{assert.equal(publicR2AssetUrl(endpoint,projectId,assetId),endpoint+'/v1/public-assets/'+projectId+'/'+assetId);});
+test('rejects insecure or ambiguous endpoint and legacy key',async()=>{for(const input of [{endpoint:'http://worker.example.com'},{endpoint:'https://user@worker.example.com'},{endpoint:endpoint+'/other'},{endpoint:endpoint+'?x=1'},{endpoint:endpoint+'#x'},{assetId:'ast_existing123'},{projectId:'invalid'}]){await assert.rejects(fetchOwnerR2Image({...base,...input,fetcher:()=>assert.fail('network')}));}});
+test('owner image uses only header authorization, no redirect or cache',async()=>{let calls=0;const blob=await fetchOwnerR2Image({...base,fetcher:async(url,init)=>{calls++;assert.equal(url,endpoint+'/v1/assets/'+projectId+'/'+assetId);assert.equal(init.headers.Authorization,'Bearer '+accessToken);assert.equal(init.redirect,'error');assert.equal(init.credentials,'omit');assert.equal(init.cache,'no-store');return image();}});assert.equal(calls,1);assert.equal(blob.type,'image/png');assert.deepEqual([...new Uint8Array(await blob.arrayBuffer())],[1,2,3]);});
+test('malformed token fails before fetch',async()=>{await assert.rejects(fetchOwnerR2Image({...base,accessToken:'invalid',fetcher:()=>assert.fail('network')}));});
+test('rejects SVG, missing length, and oversized declared image',async()=>{for(const headers of [{'Content-Type':'image/svg+xml','Content-Length':'3'},{'Content-Type':'image/png'},{'Content-Type':'image/png','Content-Length':'3145729'}])await assert.rejects(fetchOwnerR2Image({...base,fetcher:async()=>image(new Uint8Array([1,2,3]),headers)}));});
+test('rejects short or excessive body compared with metadata',async()=>{for(const body of [new Uint8Array([1]),new Uint8Array([1,2,3,4])])await assert.rejects(fetchOwnerR2Image({...base,fetcher:async()=>image(body)}));});
+test('does not retry on failed request',async()=>{let calls=0;await assert.rejects(fetchOwnerR2Image({...base,fetcher:async()=>{calls++;return image(new Uint8Array([1,2,3]),{'Content-Type':'image/png','Content-Length':'3'},503);}}));assert.equal(calls,1);});

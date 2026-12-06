@@ -1,3 +1,12 @@
+## R2 browser transport and SQL fixture — 2026-12-07
+
+- Prepared client transport `src/site-studio/r2-read-client.js`: reserved R2 asset ID namespace (ast_r2_), HTTPS origin-only endpoint validation, header-only owner authentication, no redirects/credentials/cache, bounded streamed image responses with strict MIME/length and no retries. Returns Blob; editor still must manage object URL lifecycle. Endpoint must be supplied only from trusted deployment config. Existing Supabase uploads/resolution unchanged.
+- Actual local Node v22.16.0 regression: 25/25 passed (8 new transport tests plus 17 existing local routing/authorization tests). New files verified by Git blob IDs 2c3c9e204c079b4064080f84da17193e3b9e45ad and 26d2cf9752e425fd94ceb66988e5d5bf05cb683d.
+- Added disposable PG17 read authorization fixture and connected it to existing isolated CI; checks stored state, owner/session mismatch, expiry, proof gating, legacy denial, flags, publication and deletion, ACL. Uses a synthetic proof stub, not real payment confirmation. No local PostgreSQL/Deno available; fixture NOT run, no CI dispatch and no hosted SQL installation. No deploy or Production changes. Editor connection remains blocked on runtime/SQL verification, trusted endpoint configuration, object URL lifecycle, cleanup and full browser acceptance. All R2 release flags remain false.
+
+
+---
+
 ## R2 Worker route integration — 2026-12-07
 
 - Connected owner GET /v1/assets and public GET /v1/public-assets to existing read core, verified authorization and bounded R2 adapter; PUT remains separate. All three flags remain false in wrangler.r2-preview.toml; allowed browser origins empty. Exact HTTPS origin/method/header CORS, no credentialed CORS, no shared cache, no bearer on public route.
