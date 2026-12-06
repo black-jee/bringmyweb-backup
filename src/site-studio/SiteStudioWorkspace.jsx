@@ -2751,9 +2751,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         </Suspense>
       </AdvancedEditorErrorBoundary>
       {editorDiscardDialog}
-      {busy && <div className="studio-toast">Working…</div>}
-      {notice && <div className="studio-toast" role="status">{notice}</div>}
-      {error && <div className="studio-toast studio-toast--error" role="alert">{error}</div>}
+      {busy && <div className="studio-toast bmw-editor-toast" role="status">Working…</div>}
+      {notice && <div className="studio-toast bmw-editor-toast" role="status">{notice}</div>}
+      {error && <div className="studio-toast studio-toast--error bmw-editor-toast" role="alert">{error}</div>}
     </div>;
   }
 
@@ -2783,9 +2783,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       />
       </Suspense>
       {editorDiscardDialog}
-      {busy && <div className="studio-toast">Working…</div>}
-      {notice && <div className="studio-toast" role="status">{notice}</div>}
-      {error && <div className="studio-toast studio-toast--error" role="alert">{error}</div>}
+      {busy && <div className="studio-toast bmw-editor-toast" role="status">Working…</div>}
+      {notice && <div className="studio-toast bmw-editor-toast" role="status">{notice}</div>}
+      {error && <div className="studio-toast studio-toast--error bmw-editor-toast" role="alert">{error}</div>}
     </div>;
   }
 
@@ -2812,9 +2812,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           onDirtyChange={setEditorDirty}
         />
       {editorDiscardDialog}
-      {busy && <div className="studio-toast">Working…</div>}
-      {notice && <div className="studio-toast" role="status">{notice}</div>}
-      {error && <div className="studio-toast studio-toast--error" role="alert">{error}</div>}
+      {busy && <div className="studio-toast bmw-editor-toast" role="status">Working…</div>}
+      {notice && <div className="studio-toast bmw-editor-toast" role="status">{notice}</div>}
+      {error && <div className="studio-toast studio-toast--error bmw-editor-toast" role="alert">{error}</div>}
     </div>;
   }
 
@@ -2834,9 +2834,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       onDirtyChange={setEditorDirty}
     /> : <div className="studio-alert">This template editor is not installed.</div>; })()}
     {editorDiscardDialog}
-      {busy && <div className="studio-toast">Working…</div>}
-    {notice && <div className="studio-toast" role="status">{notice}</div>}
-    {error && <div className="studio-toast studio-toast--error" role="alert">{error}</div>}
+      {busy && <div className="studio-toast bmw-editor-toast" role="status">Working…</div>}
+    {notice && <div className="studio-toast bmw-editor-toast" role="status">{notice}</div>}
+    {error && <div className="studio-toast studio-toast--error bmw-editor-toast" role="alert">{error}</div>}
   </div>;
 
   return <StudioRefreshShell className="studio-my-sites-shell studio-everyday-flow-shell" activeScreen="sites" breadcrumb="My workspace" onNavigate={setScreen} onSignOut={onSignOut}  search={<div className="studio-workspace-search studio-reference-search"><Search size={17}/><input aria-label="Search your sites by name or link" type="search" placeholder="Search websites…" value={siteSearch} onChange={(event)=>setSiteSearch(event.target.value)}/>{siteSearch && <button type="button" aria-label="Clear site search" onClick={()=>setSiteSearch("")}><X size={15}/></button>}</div>} primaryAction={<button className="studio-workspace-create" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={16}/><span>Create website</span></button>} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>} >
