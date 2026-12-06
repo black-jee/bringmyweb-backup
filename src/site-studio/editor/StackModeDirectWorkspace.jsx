@@ -181,8 +181,6 @@ export default function StackModeDirectWorkspace({
   const [previewDesign, setPreviewDesign] = useState(null);
   const [carouselManagerOpen, setCarouselManagerOpen] = useState(false);
   const [addSectionOpen, setAddSectionOpen] = useState(false);
-  const [sectionNavigatorOpen, setSectionNavigatorOpen] = useState(false);
-  const [sectionSearch, setSectionSearch] = useState("");
   const [formLibraryOpen, setFormLibraryOpen] = useState(false);
   const [formLibraryMode, setFormLibraryMode] = useState("add");
   const [formSearch, setFormSearch] = useState("");
@@ -290,8 +288,6 @@ export default function StackModeDirectWorkspace({
     setCarouselManagerOpen(false);
     const appliedDesignId = section.props?.layoutVariant || section.props?.preset || options[0]?.id || "";
     setSelectedId(section.id);
-    setSectionNavigatorOpen(false);
-    setAddSectionOpen(false);
     setCommittedDesign({ sectionId: section.id, designId: appliedDesignId });
     setPreviewDesign(null);
   };
@@ -311,13 +307,6 @@ export default function StackModeDirectWorkspace({
     const card = Array.from(railRef.current?.querySelectorAll("[data-design-id]") || []).find(node => node.dataset.designId === target.id);
     card?.focus({ preventScroll: true });
     card?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
-  };
-
-  const jumpToSection = (sectionId) => {
-    setSectionNavigatorOpen(false);
-    chooseSection(sectionId);
-    const node = Array.from(canvasRef.current?.querySelectorAll("[data-section-id]") || []).find(item => item.getAttribute("data-section-id") === sectionId);
-    node?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   };
 
   const handleSectionDragStart = (event) => {
@@ -471,7 +460,7 @@ export default function StackModeDirectWorkspace({
   };
 
   // Keep Android/browser Back inside Stack Mode; close nested UI before leaving the editor.
-  browseBackStateRef.current = { selectedFormPreview, formLibraryOpen, formCustomizerOpen, carouselManagerOpen, addSectionOpen, sectionNavigatorOpen, selectedId };
+  browseBackStateRef.current = { selectedFormPreview, formLibraryOpen, formCustomizerOpen, carouselManagerOpen, addSectionOpen, selectedId };
   useEffect(() => {
     window.history.pushState({ ...(window.history.state || {}), __dimwStackMode: true }, "", window.location.href);
     const handlePopState = () => {
@@ -481,7 +470,6 @@ export default function StackModeDirectWorkspace({
       else if (current.formCustomizerOpen) setFormCustomizerOpen(false);
       else if (current.carouselManagerOpen) setCarouselManagerOpen(false);
       else if (current.addSectionOpen) setAddSectionOpen(false);
-      else if (current.sectionNavigatorOpen) setSectionNavigatorOpen(false);
       else if (current.selectedId) {
         setSelectedId("");
         setCommittedDesign(null);
@@ -501,8 +489,7 @@ export default function StackModeDirectWorkspace({
       <span className="ss-direct-brand">CHANGE LAYOUT</span>
       <span className="ss-direct-step">{selectedSection ? "CUSTOMIZE " + labelFor(selectedSection).toUpperCase() : "TAP A SECTION TO CHANGE ITS LOOK"}</span>
       <div className="ss-direct-top-actions">
-        {!selectedSection ? <button type="button" className="ss-direct-add-section" onClick={() => { setSectionSearch(""); setSectionNavigatorOpen(false); setAddSectionOpen(open => !open); }}>{addSectionOpen ? "Close section library" : "＋ Add section"}</button> : null}
-        {!selectedSection && <button type="button" className="ss-direct-add-section" aria-expanded={sectionNavigatorOpen} onClick={() => { setAddSectionOpen(false); setSectionNavigatorOpen(open => !open); }}>Sections</button>}
+        {!selectedSection ? <button type="button" className="ss-direct-add-section" onClick={() => setAddSectionOpen((open) => !open)}>{addSectionOpen ? "Close section library" : "＋ Add section"}</button> : null}
         <button type="button" className="ss-direct-exit" onClick={onClose}>Done</button>
       </div>
     </header>
@@ -564,8 +551,7 @@ export default function StackModeDirectWorkspace({
           </>}
         </section>
       </div> : null}
-      {sectionNavigatorOpen && <section className="ss-direct-add-library ss-direct-navigator" aria-label="Website section navigation"><div><strong>Your page sections</strong><span>Jump directly to a section to customize it.</span></div><div className="ss-direct-section-list">{sections.map((item,index) => <button type="button" key={item.id} disabled={item.enabled === false} onClick={() => jumpToSection(item.id)}><span>{String(index + 1).padStart(2,"0")} · {labelFor(item)}</span><small>{item.enabled === false ? "Hidden" : "Edit →"}</small></button>)}</div></section>}
-      {addSectionOpen ? <section className="ss-direct-add-library" aria-label="Add a website section"><div><strong>Ready-made sections</strong><span>Choose a part to add to your page.</span></div><input className="ss-direct-section-search" type="search" aria-label="Find a section" placeholder="Find a section…" value={sectionSearch} onChange={event => setSectionSearch(event.target.value)}/><button type="button" onClick={() => openFormLibrary("add")} disabled={!universalForms.some(form => canInsertUniversalForm(manifest, form, null))}>＋ Add a form</button>{addableSections.length ? <div className="ss-direct-add-grid">{addableSections.filter(item => [item.name,item.category,item.description].join(" ").toLowerCase().includes(sectionSearch.trim().toLowerCase())).map((item) => <button type="button" key={item.type} onClick={() => addNativeSection(item.type)}><strong>{item.name}</strong><small>{item.category} · {item.description}</small><span>Add section →</span></button>)}</div> : <p>All available sections are already on this page.</p>}</section> : null}
+      {addSectionOpen ? <section className="ss-direct-add-library" aria-label="Add a website section"><div><strong>Ready-made sections</strong><span>Choose a part to add to your page.</span></div><button type="button" onClick={() => openFormLibrary("add")} disabled={!universalForms.some(form => canInsertUniversalForm(manifest, form, null))}>＋ Add a form</button>{addableSections.length ? <div className="ss-direct-add-grid">{addableSections.map((item) => <button type="button" key={item.type} onClick={() => addNativeSection(item.type)}><strong>{item.name}</strong><small>{item.description}</small><span>Add section →</span></button>)}</div> : <p>All available sections are already on this page.</p>}</section> : null}
       {sections.some((item) => item.enabled === false) ? <section className="ss-direct-hidden-sections" aria-label="Hidden website sections"><strong>Hidden sections</strong>{sections.filter((item) => item.enabled === false).map((item) => <button type="button" key={item.id} onClick={() => setDocument((current) => ({ ...current, sections: current.sections.map((section) => section.id === item.id ? { ...section, enabled: true } : section) }))}>Show {labelFor(item)}</button>)}</section> : null}
       <div className="ss-direct-canvas" ref={canvasRef} onClickCapture={handleCanvasClick} onKeyDownCapture={handleCanvasKeyDown} onDragStartCapture={handleSectionDragStart} onDragOverCapture={handleSectionDragOver} onDropCapture={handleSectionDrop} onDragEndCapture={handleSectionDragEnd}>
         {selectedSection ? <style>{" .ss-direct-canvas [data-section-id=\"" + selectedSection.id.replace(/[^a-z0-9_-]/gi, "") + "\"]{outline:2px solid rgba(125,119,255,.9)!important;outline-offset:-2px;filter:drop-shadow(0 0 12px rgba(125,119,255,.24))}"}</style> : null}
