@@ -6,6 +6,7 @@ import { selectBlockingTestOrder, isVerifiedHistoricalPayment } from "./test-pay
 import { attachRefundReviews, canRequestLiveRefundReview, normalizeRefundReason, reviewPresentation, isReviewId } from "./refund-review-ui.js";
 import { StudioRefreshShell } from "./refresh/StudioRefreshShell.jsx";
 import WebsiteActionDialog from "./reconstruction/WebsiteActionDialog.jsx";
+import PaymentConsentDialog from "./reconstruction/PaymentConsentDialog.jsx";
 import { StudioSiteCard } from "./refresh/StudioSiteCard.jsx";
 import { StudioTemplateCard } from "./refresh/StudioTemplateCard.jsx";
 import { StudioSitesOverview } from "./refresh/StudioSitesOverview.jsx";
@@ -550,6 +551,27 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [sites, setSites] = useState([]);
   const [websiteAction, setWebsiteAction] = useState(null);
   const websiteActionLock = React.useRef(false);
+  const [paymentConsent, setPaymentConsent] = useState(null);
+  const paymentConsentResolver = React.useRef(null);
+  const paymentConsentSequence = React.useRef(0);
+  const resolvePaymentConsent = useCallback((approved) => {
+    const resolve = paymentConsentResolver.current;
+    paymentConsentResolver.current = null;
+    setPaymentConsent(null);
+    resolve?.(approved === true);
+  }, []);
+  const requestPaymentConsent = useCallback((title, message) => {
+    if (paymentConsentResolver.current) return Promise.resolve(false);
+    return new Promise(resolve => {
+      paymentConsentResolver.current = resolve;
+      setPaymentConsent({ id: ++paymentConsentSequence.current, title, message });
+    });
+  }, []);
+  useEffect(() => () => {
+    const resolve = paymentConsentResolver.current;
+    paymentConsentResolver.current = null;
+    resolve?.(false);
+  }, []);
   const [billingAccounts, setBillingAccounts] = useState([]);
   const [billingLoading, setBillingLoading] = useState(false);
   const [billingError, setBillingError] = useState("");
@@ -624,6 +646,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const editorDirtyRef = React.useRef(editorDirty);
   const inboxRequestRef = React.useRef(0);
   screenRef.current = screen;
+  useEffect(() => {
+    if (screen !== "publish-plans" && paymentConsentResolver.current) resolvePaymentConsent(false);
+  }, [screen, resolvePaymentConsent]);
   editorDirtyRef.current = editorDirty;
   const [profilePassword, setProfilePassword] = useState("");
   const [profilePasswordConfirm, setProfilePasswordConfirm] = useState("");
@@ -1796,7 +1821,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         style: "currency", currency: "INR", minimumFractionDigits: 2,
       }).format(minor / 100);
       const sourcePlan = PUBLISHING_PLANS.find((item) => item.id === quote.source_plan_id);
-      const approved = window.confirm(
+      const approved = await requestPaymentConsent("Confirm your upgrade",
         "Upgrade " + (sourcePlan?.label || quote.source_plan_id) + " to " + plan.label + "?\n\n" +
         "Unused-time credit: " + money(creditMinor) + "\n" +
         "New plan price: " + money(Number(quote.target_amount_minor)) + "\n" +
@@ -1867,7 +1892,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         const money = (minor) => new Intl.NumberFormat("en-IN", {
           style: "currency", currency: "INR", minimumFractionDigits: 2,
         }).format(minor / 100);
-        const approveLockedAmount = window.confirm(
+        const approveLockedAmount = await requestPaymentConsent("Confirm updated payment amount",
           "The unused-time credit changed while the secure order was being prepared.\n\n" +
           "Credit locked into this order: " + money(creditInThisOrder) + "\n" +
           "New plan price: " + money(Number(quote.target_amount_minor)) + "\n" +
@@ -2196,6 +2221,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   if (routeRestoring && !activeDraft && !inboxSite) return <StudioLoadingState title="Restoring your page" description="Reopening your website and saved work…" variant="rows" count={3}/>;
 
   if (screen === "publish-plans" && activeDraft) return <StudioRefreshShell className="studio-billing-page studio-publish-choice-page" activeScreen="billing" breadcrumb="Choose a publishing plan" onNavigate={(next) => { if (next === "sites") { setScreen("sites"); return; } setScreen(next); }} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+    {paymentConsent && <PaymentConsentDialog key={paymentConsent.id} request={paymentConsent} onResolve={resolvePaymentConsent}/>}
     {websiteAction?.kind === "plan-switch" && <WebsiteActionDialog key={websiteAction.orderId + ":" + websiteAction.plan.id} action={websiteAction} busy={checkoutBusy} onCancel={()=>{if (!websiteActionLock.current) setWebsiteAction(null);}} onConfirm={confirmWebsiteAction}/>}
     <section className="studio-dashboard bmw-billing-layout">
       <button className="studio-back" type="button" onClick={() => setScreen("site-preview")}><ArrowLeft size={16}/> Back to website</button>
