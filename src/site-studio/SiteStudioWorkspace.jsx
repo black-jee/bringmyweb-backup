@@ -1,3 +1,4 @@
+import { createWorkspaceLoadScope } from "./workspace-load-scope.mjs";
 import { loadR2Thumbnail } from "./r2-thumbnail.mjs";
 import { uploadScopedR2Image } from "./r2-editor-upload.mjs";
 import { uploadR2SiteImage } from "./r2-upload-client.js";
@@ -668,7 +669,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [previewViewport, setPreviewViewport] = useState("desktop");
   const [previewThemePreset, setPreviewThemePreset] = useState("rose");
   const [templatePaletteSelections, setTemplatePaletteSelections] = useState({});
-  const [screen, setScreen] = useState(() => { const requested = new URLSearchParams(window.location.search).get("page"); const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return IS_PRODUCTION_DEPLOYMENT && requested === "test-payments" ? "sites" : allowed.includes(requested) ? requested : "sites"; });
+  const [screen, setScreenState] = useState(() => { const requested = new URLSearchParams(window.location.search).get("page"); const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return IS_PRODUCTION_DEPLOYMENT && requested === "test-payments" ? "sites" : allowed.includes(requested) ? requested : "sites"; });
   const [activeDraft, setActiveDraft] = useState(null);
   const activeHistoryScope = activeDraft?.projectId ? user.id + ":" + activeDraft.projectId : null;
   const latestHistoryScope = React.useRef(activeHistoryScope);
@@ -704,30 +705,39 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [assetUrls, setAssetUrls] = useState({});
   const r2ImageScope = useMemo(() => createR2ImageScope(), [user.id]);
   const activeImageLeaseRef = React.useRef(null);
+  const workspaceLoadScope = useMemo(() => createWorkspaceLoadScope(r2ImageScope), [r2ImageScope]);
+  const setScreen = useCallback((next) => {
+    if (workspaceLoadScope.isPending() || ["sites", "templates", "template-preview", "profile", "billing", "help", "inbox"].includes(next)) {
+      if (workspaceLoadScope.close()) { setBusy(false); setRouteRestoring(false); }
+      activeImageLeaseRef.current = null;
+      setAssetUrls({});
+    }
+    setScreenState(next);
+  }, [workspaceLoadScope]);
+  const beginWebsiteLoad = () => {
+    const request = workspaceLoadScope.begin();
+    activeImageLeaseRef.current = null;
+    setAssetUrls({});
+    return request;
+  };
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT" || (session?.user?.id && session.user.id !== user.id)) {
-        r2ImageScope.close();
+        if (workspaceLoadScope.close()) { setBusy(false); setRouteRestoring(false); }
+        activeImageLeaseRef.current = null;
         thumbnailPreviewCacheRef.current.clear();
         setAssetUrls({});
       }
     });
     return () => {
       data?.subscription?.unsubscribe();
-      r2ImageScope.close();
+      workspaceLoadScope.close();
       thumbnailPreviewCacheRef.current.clear();
     };
-  }, [r2ImageScope, user.id]);
-  useEffect(() => {
-    if (["sites", "templates", "template-preview", "profile", "billing", "help", "inbox"].includes(screen)) {
-      r2ImageScope.close();
-      setAssetUrls({});
-    }
-  }, [screen, r2ImageScope]);
-  const loadActiveSiteAssetUrls = async (document, projectId) => {
-    const lease = r2ImageScope.begin();
-    activeImageLeaseRef.current = { projectId, owner: user.id, lease };
-    setAssetUrls({});
+  }, [workspaceLoadScope, user.id]);
+  const loadActiveSiteAssetUrls = async (document, projectId, request) => {
+    if (!request.isCurrent()) throw new Error("Website selection has changed.");
+    const lease = request.lease;
     const urls = await resolveMixedAssets({
       assetIds: collectSiteAssetIds(document), projectId, endpoint: R2_READ_ENDPOINT,
       resolveLegacy: resolveLegacyOwnerSiteAssetUrls, owner: user.id, lease,
@@ -737,8 +747,17 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         return data.session;
       }
     });
-    if (!lease.isCurrent()) throw new Error("Image preview has changed.");
+    if (!request.isCurrent() || !lease.isCurrent()) throw new Error("Image preview has changed.");
+    return urls;
+  };
+  const commitLoadedWebsite = (request, loaded, projectId, urls, siteStatus) => {
+    if (!request.isCurrent() || !request.lease.isCurrent()) return false;
+    activeImageLeaseRef.current = { projectId, owner: user.id, lease: request.lease };
+    setSelectedTemplateId(loaded.packageId);
+    setActiveDraft({ ...loaded, projectId, ...(siteStatus === undefined ? {} : { siteStatus }) });
     setAssetUrls(urls);
+    setEditorDirty(false);
+    return true;
   };
   const [editorDirty, setEditorDirty] = useState(false);
   const screenRef = React.useRef(screen);
@@ -1114,6 +1133,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     const restorablePages = ["site-preview", "privacy-settings", "test-payments", "editor-mode", "easy-editor", "advanced-editor", "professional-editor", "inbox"];
     if (!restorablePages.includes(requestedPage) || !projectId) return undefined;
     let active = true;
+    const request = beginWebsiteLoad();
     const restoreRoute = async () => {
       setBusy(true); setError("");
       try {
@@ -1136,7 +1156,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           ]);
           if (inboxError) throw inboxError;
           if (structuredError) throw structuredError;
-          if (!active) return;
+          if (!active || !request.isCurrent()) return;
           setInboxSite(site);
           setEnquiries(rows || []);
           setStructuredSubmissions(structuredRows || []);
@@ -1152,13 +1172,14 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         if (!draft?.id) throw new Error("No editable draft was found for this website.");
         const loaded = await withWorkspaceRequestTimeout(loadRegisteredTemplateDraft(adapter, draft.id), "Loading your saved website");
         if (!loaded) throw new Error("The saved website draft could not be restored.");
-        if (!active) return;
-        setSelectedTemplateId(loaded.packageId); setActiveDraft({ ...loaded, projectId: site.id, siteStatus: site.status }); await loadActiveSiteAssetUrls(loaded.document, site.id); setEditorDirty(false);
-      } catch (reason) { if (active) { setError(reason.message || "Could not restore this Site Studio page."); setScreen("sites"); } }
-      finally { if (active) { setBusy(false); setRouteRestoring(false); } }
+        if (!active || !request.isCurrent()) return;
+        const urls = await loadActiveSiteAssetUrls(loaded.document, site.id, request);
+        if (active) commitLoadedWebsite(request, loaded, site.id, urls, site.status);
+      } catch (reason) { if (active && request.isCurrent()) { setError(reason.message || "Could not restore this Site Studio page."); setScreen("sites"); } }
+      finally { if (active && request.finish()) { setBusy(false); setRouteRestoring(false); } }
     };
     void restoreRoute();
-    return () => { active = false; };
+    return () => { active = false; request.cancel(); };
   // Initial URL restoration only; subsequent in-app navigation is handled by the screen state.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1240,6 +1261,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   }, [screen, activeDraft?.projectId, inboxSite?.id, selectedTemplateId]);
 
   const createSite = async (packageId = selectedTemplateId, documentOverride = null, throwOnError = false) => {
+    const request = beginWebsiteLoad();
+    setRouteRestoring(false);
     setBusy(true); setError(""); setNotice("");
     try {
       if (packageId === "tpl_imported_website_v1") {
@@ -1258,18 +1281,22 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (createError) throw createError;
       const created = Array.isArray(data) ? data[0] : data;
       if (!created?.site_draft_id || !created?.project_id) throw new Error("The server did not return the new website IDs.");
+      if (!request.isCurrent()) return;
       const loaded = await loadRegisteredTemplateDraft(adapter, created.site_draft_id);
-      setActiveDraft({ ...loaded, projectId: created.project_id });
-      await loadActiveSiteAssetUrls(loaded.document, created.project_id);
-      setSelectedTemplateId(packageId);
-      setScreen("editor-mode");
+      if (!loaded) throw new Error("The new website draft could not be loaded.");
+      if (!request.isCurrent()) return;
+      const urls = await loadActiveSiteAssetUrls(loaded.document, created.project_id, request);
+      if (!commitLoadedWebsite(request, loaded, created.project_id, urls)) return;
+      setScreenState("editor-mode");
       setNotice("Your private " + metadata.name + " website draft is ready.");
       await loadSites();
-    } catch (reason) { setError(reason.message || "Could not create your website."); if (throwOnError) throw reason; }
-    finally { setBusy(false); }
+    } catch (reason) { if (request.isCurrent()) { request.lease.dispose(); setError(reason.message || "Could not create your website."); if (throwOnError) throw reason; } }
+    finally { if (request.finish()) setBusy(false); }
   };
 
   const openSite = async (site) => {
+    const request = beginWebsiteLoad();
+    setRouteRestoring(false);
     setBusy(true); setError(""); setNotice("");
     try {
       // Resolve the owner's draft directly instead of relying on nested
@@ -1292,13 +1319,12 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         "Loading your saved website"
       );
       if (!loaded) throw new Error("The draft could not be found.");
-      setSelectedTemplateId(loaded.packageId);
-      setActiveDraft({ ...loaded, projectId: site.id, siteStatus: site.status });
-      await loadActiveSiteAssetUrls(loaded.document, site.id);
-      setEditorDirty(false);
-      setScreen("editor-mode");
-    } catch (reason) { setError(reason.message || "Could not open this website."); }
-    finally { setBusy(false); }
+      if (!request.isCurrent()) return;
+      const urls = await loadActiveSiteAssetUrls(loaded.document, site.id, request);
+      if (!commitLoadedWebsite(request, loaded, site.id, urls, site.status)) return;
+      setScreenState("editor-mode");
+    } catch (reason) { if (request.isCurrent()) { request.lease.dispose(); setError(reason.message || "Could not open this website."); } }
+    finally { if (request.finish()) setBusy(false); }
   };
 
   const openEnquiries = async (site) => {
@@ -1384,6 +1410,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
 
   const saveDocument = async (document) => {
     if (!activeDraft) throw new Error("No active draft is open.");
+    const imageScope = activeImageLeaseRef.current;
+    if (!imageScope?.lease.isCurrent()) throw new Error("Website selection has changed.");
     const service = createRegisteredTemplateDraftService(adapter, activeDraft.packageId);
     const result = await service.saveDraft({
       draftId: activeDraft.draftId,
@@ -1391,6 +1419,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       document
     });
     if (!result.ok) throw new Error(result.issues.map(issue=>issue.message).join(" "));
+    if (!imageScope.lease.isCurrent()) throw new Error("Website selection has changed. Your save may have completed; reopen the website.");
     setActiveDraft({ ...activeDraft, revision: result.revision, document: result.document });
     setNotice("All changes saved.");
     return result;
@@ -1401,7 +1430,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     if (!activeDraft?.projectId) throw new Error("Open a website before uploading images.");
     const projectId = activeDraft.projectId;
     const imageScope = activeImageLeaseRef.current;
+    if (imageScope?.projectId !== projectId || imageScope?.owner !== user.id || !imageScope.lease.isCurrent()) throw new Error("Website selection has changed.");
     const optimized = await optimizeSiteImage(file, { maxBytes: MAX_ASSET_UPLOAD_BYTES });
+    if (!imageScope.lease.isCurrent()) throw new Error("Website selection has changed.");
     if (!optimized || !IMAGE_ALLOWED_TYPES.includes(optimized.type) || !Number.isSafeInteger(optimized.size) || optimized.size < 1 || optimized.size > MAX_ASSET_UPLOAD_BYTES) throw new Error("The optimized image must be 3 MiB or smaller.");
     // Upload is independently gated, and cannot proceed unless Preview reads
     // have been configured. No fallback after selecting the R2 lane.
@@ -1432,9 +1463,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       upsert: false
     });
     if (uploadError) throw uploadError;
+    if (!imageScope.lease.isCurrent()) throw new Error("Image upload may have completed. Reopen the website.");
     if (PRIVATE_ASSET_DELIVERY_ENABLED) {
       const { data, error: signedUrlError } = await supabase.storage.from(ASSET_BUCKET).createSignedUrl(path, 3600);
       if (signedUrlError || !data?.signedUrl) throw signedUrlError || new Error("The uploaded image preview could not be prepared.");
+      if (!imageScope.lease.isCurrent()) throw new Error("Website selection has changed.");
       return { assetId, publicUrl: data.signedUrl };
     }
     const { data } = supabase.storage.from(ASSET_BUCKET).getPublicUrl(path);
@@ -1442,6 +1475,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   };
 
   const openPreview = async (site) => {
+    const request = beginWebsiteLoad();
+    setRouteRestoring(false);
     setBusy(true); setError(""); setNotice("");
     try {
       const { data: draft, error: draftError } = await supabase
@@ -1456,15 +1491,14 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (!draft?.id) throw new Error("No website draft is available to preview.");
       const loaded = await loadRegisteredTemplateDraft(adapter, draft.id);
       if (!loaded) throw new Error("The website draft could not be found.");
-      setSelectedTemplateId(loaded.packageId);
-      setActiveDraft({ ...loaded, projectId: site.id, siteStatus: site.status });
-      await loadActiveSiteAssetUrls(loaded.document, site.id);
-      setEditorDirty(false);
-      setScreen("site-preview");
+      if (!request.isCurrent()) return;
+      const urls = await loadActiveSiteAssetUrls(loaded.document, site.id, request);
+      if (!commitLoadedWebsite(request, loaded, site.id, urls, site.status)) return;
+      setScreenState("site-preview");
     } catch (reason) {
-      setError(reason.message || "Could not open the website preview.");
+      if (request.isCurrent()) { request.lease.dispose(); setError(reason.message || "Could not open the website preview."); }
     } finally {
-      setBusy(false);
+      if (request.finish()) setBusy(false);
     }
   };
 

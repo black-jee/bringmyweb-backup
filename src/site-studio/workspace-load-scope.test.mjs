@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorkspaceLoadScope} from './workspace-load-scope.mjs';
+import {createR2ImageScope} from './r2-image-scope.mjs';
+function fixture(){const revoked=[];let n=0;const images=createR2ImageScope({createUrl:()=>`blob:${++n}`,revokeUrl:url=>revoked.push(url)});return {scope:createWorkspaceLoadScope(images),revoked};}
+test('new draft request immediately cancels old private image lease',()=>{const {scope,revoked}=fixture();const a=scope.begin();a.lease.add(new Blob(['a']));const b=scope.begin();assert.equal(a.isCurrent(),false);assert.equal(a.lease.signal.aborted,true);assert.deepEqual(revoked,['blob:1']);assert.equal(b.isCurrent(),true);});
+test('out-of-order draft results cannot commit or clear newer busy state',async()=>{const {scope}=fixture();let release;const a=scope.begin(),pending=new Promise(r=>{release=r;});const commits=[];const done=(async()=>{await pending;if(a.isCurrent())commits.push('A');if(a.finish())commits.push('clear A');})();const b=scope.begin();commits.push('B');release();await done;assert.deepEqual(commits,['B']);assert.equal(scope.isPending(),true);assert.equal(b.finish(),true);assert.equal(scope.isPending(),false);});
+test('image failure disposes lease but current request can report error and finish',()=>{const {scope}=fixture();const a=scope.begin();a.lease.dispose();assert.equal(a.isCurrent(),true);assert.equal(a.finish(),true);assert.equal(scope.isPending(),false);});
+test('completed request retains lease for editor uploads',()=>{const {scope}=fixture();const a=scope.begin();assert.equal(a.finish(),true);assert.equal(a.lease.isCurrent(),true);assert.equal(a.lease.add(new Blob(['x'])),'blob:1');});
+test('navigation close cancels pending and revokes urls',()=>{const {scope,revoked}=fixture();const a=scope.begin();a.lease.add(new Blob(['a']));assert.equal(scope.close(),true);assert.equal(a.isCurrent(),false);assert.equal(a.finish(),false);assert.deepEqual(revoked,['blob:1']);assert.equal(scope.close(),false);});
+test('stale effect cleanup cannot cancel newer request',()=>{const {scope}=fixture();const a=scope.begin(),b=scope.begin();a.cancel();assert.equal(b.isCurrent(),true);assert.equal(b.lease.isCurrent(),true);});
+test('signout revokes finished editor lease without claiming a pending load',()=>{const {scope,revoked}=fixture();const a=scope.begin();a.finish();a.lease.add(new Blob(['a']));assert.equal(scope.close(),false);assert.equal(a.lease.isCurrent(),false);assert.deepEqual(revoked,['blob:1']);});

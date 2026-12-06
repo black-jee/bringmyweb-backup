@@ -233,3 +233,10 @@ India legal readiness: docs/DIMW-PRIVACY-DATA-PROTECTION-LEGAL-READINESS.md is a
 - Actual local Node 22.16.0: 42/42 passed (9 direct read, 5 direct upload, 9 mixed asset, 10 thumbnail/build guard, 9 deletion gate). Four new transport tests. Copied original sources matched repository blob IDs; changed source/test blobs verified before branch update. Added direct upload suite to isolated CI.
 - No hosted calls from the tests. No CI dispatch, production modification, deployment, customer deletion or additional infrastructure costs. PostgreSQL/Deno/hosted R2 and browser acceptance still required. All release flags remain disabled.
 
+
+## Workspace selection race guard — 2026-12-07
+
+- Found a race where the image lease began after the draft query, allowing an older request to replace a newer website. Added request-level scope independent of image lease disposal and start it before draft creation, open, preview and route restoration. Commit the loaded draft and resolved image URLs together only if current; stale errors/finally cannot update current UI. Navigation and sign-out invalidate requests and revoke URLs. Guard late editor saves and legacy image upload responses against switching.
+- Actual local Node v22.16.0: seven new request-lifecycle unit tests passed; exact helper and test blobs 3e6155fae1f5d287f686cf527a2adc28176d93d7 and 46f1dfc466c5d01f07eab2349435ce759b3905e8. JSX integration reviewed but NOT built or browser-tested; save/upload may complete server-side after navigation, but stale responses cannot replace the selected draft. No cancellation/rollback of committed writes is claimed.
+- No new isolated GitHub Actions run seen on this candidate; manual dispatch unsupported by connector. No CI dispatch, deploy, SQL installation or Production mutation. R2 flags remain false. Next gate full repository build and isolated SQL/Deno validation, then real browser acceptance.
+
