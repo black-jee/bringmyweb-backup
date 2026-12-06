@@ -93,3 +93,13 @@
 .easy-editing__validation{position:static;max-width:none;margin:10px 12px}
 }
 @media(max-height:480px) and (max-width:760px){.easy-editing__panel,.easy-editing__panel.is-stack-mode{max-height:85dvh}.easy-editing__panel.is-stack-mode{height:85dvh}}
+
+/* Selected-item editing stays visually separate from the customer's published design. */
+.easy-editing__render [data-av-path][data-easy-selected="true"]{outline:2px solid #6366F1!important;outline-offset:3px!important}
+.easy-editing__panel-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex:0 0 auto;padding:12px 0 0;margin-top:8px;border-top:1px solid var(--easy-line)}
+.easy-editing__panel-footer>span{font:500 12px/1.4 var(--bmw-body);color:var(--easy-muted)}
+.easy-editing__panel-footer>button{flex:0 0 auto;min-height:44px;padding:10px 22px;border:0;border-radius:14px;background:var(--easy-accent);color:#fff;font:700 14px var(--bmw-body);cursor:pointer}
+.easy-editing__panel-footer>button:focus-visible{outline:3px solid #818CF8;outline-offset:2px}
+.easy-editing__panel-footer>button:hover{background:#4338CA}
+.easy-editing__panel-title h2{overflow-wrap:anywhere}
+@media(max-width:760px){.easy-editing__panel-footer{gap:10px;padding-top:10px}.easy-editing__panel-footer>button{min-width:90px}.easy-editing__panel-footer>span{font-size:11px}.easy-editing__panel:not(.is-stack-mode) .easy-editing__panel-body{flex:0 1 auto}}
