@@ -26,6 +26,12 @@ export function createTestingR2Backend(config:{publicKey:string;serviceKey:strin
   async markStored(projectId:string,assetId:string){
    return await rpc("mark_site_r2_asset_stored",{p_project_id:projectId,p_asset_id:assetId})===true;
   },
+  // Reuse the shared project/global minute budgets; count both read lanes.
+  // Reserve maximum image bytes before any R2 GET, then the monthly Class B op.
+  async reserveDeliveryBudget(projectId:string){
+   if(await rpc("reserve_site_public_asset_request_budget",{p_project_id:projectId,p_project_request_limit:120,p_global_request_limit:1200})!==true)return false;
+   return await rpc("reserve_site_public_asset_bytes",{p_project_id:projectId,p_bytes:3145728,p_project_byte_limit:60*1024*1024,p_global_byte_limit:300*1024*1024})===true;
+  },
   async reserveRead(){
    return await rpc("reserve_site_r2_operation",{p_class:"B"})===true;
   },

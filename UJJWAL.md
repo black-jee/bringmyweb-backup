@@ -1,3 +1,11 @@
+## R2 Worker route integration — 2026-12-07
+
+- Connected owner GET /v1/assets and public GET /v1/public-assets to existing read core, verified authorization and bounded R2 adapter; PUT remains separate. All three flags remain false in wrangler.r2-preview.toml; allowed browser origins empty. Exact HTTPS origin/method/header CORS, no credentialed CORS, no shared cache, no bearer on public route.
+- Reuse shared per-project/global minute request and byte budgets before monthly R2 Class B reservation and GET; both lanes use maximum-size conservative reservation. Existing SQL RPC definitions inspected in Testing001. No database changes.
+- Actual local Node v22.16.0: 17/17 passing (9 routing and 8 prior authorization tests), mocks only. Tested routing source/test Git blob IDs a95b7656a4d18062f36df09f6c3ebe5caa2c938e and b13a00772364fb4ae4fa0326c58701f665f756fe. Worker TypeScript/Deno integration and SQL replay NOT executed in this checkpoint; no CI dispatched or deploy performed. Browser/editor connection, deletion integration, and real R2 acceptance pending.
+
+---
+
 ## R2 read authorization remediation — 2026-12-07
 
 - Added review-only `supabase/proposals/r2-read-authorization.sql`: owner read requires a stored asset, current project ownership, active account, a matching unexpired auth.sessions row and no deletion job. Public read candidate requires current immutable publication, stored asset, verified trial/paid entitlement and explicit enforcement/private delivery flags; legacy_review is denied. Service-role-only functions, fixed search path, no browser grants. SQL not installed or replayed.

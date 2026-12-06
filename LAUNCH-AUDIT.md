@@ -125,3 +125,9 @@ India legal readiness: docs/DIMW-PRIVACY-DATA-PROTECTION-LEGAL-READINESS.md is a
 - Existing Testing001 catalog confirmed auth.sessions id/user_id/not_after, existing service-only R2 RPC grants, and public/private asset enforcement flags true. Service_role does not have SELECT on auth.sessions or billing release settings, hence narrow service-only definer predicates rather than broad table grants.
 - CI test commands extended; no CI dispatch, deployment, R2 writes, Production changes or account mutations. Worker routes and browser delivery, exact-origin CORS, public request/byte budgets, cleanup integration, SQL replay and real two-user E2E remain pending. R2 customer upload must remain disconnected until those pass. Existing Supabase image path unchanged.
 
+
+## R2 Worker route integration — 2026-12-07
+
+- Connected owner GET /v1/assets and public GET /v1/public-assets to existing read core, verified authorization and bounded R2 adapter; PUT remains separate. All three flags remain false in wrangler.r2-preview.toml; allowed browser origins empty. Exact HTTPS origin/method/header CORS, no credentialed CORS, no shared cache, no bearer on public route.
+- Reuse shared per-project/global minute request and byte budgets before monthly R2 Class B reservation and GET; both lanes use maximum-size conservative reservation. Existing SQL RPC definitions inspected in Testing001. No database changes.
+- Actual local Node v22.16.0: 17/17 passing (9 routing and 8 prior authorization tests), mocks only. Tested routing source/test Git blob IDs a95b7656a4d18062f36df09f6c3ebe5caa2c938e and b13a00772364fb4ae4fa0326c58701f665f756fe. Worker TypeScript/Deno integration and SQL replay NOT executed in this checkpoint; no CI dispatched or deploy performed. Browser/editor connection, deletion integration, and real R2 acceptance pending.

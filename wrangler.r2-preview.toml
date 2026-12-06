@@ -12,6 +12,10 @@ bucket_name = "bringmyweb-assets-preview"
 [vars]
 # Keep closed until migration, secrets, frontend adapter, and E2E gate pass.
 R2_UPLOAD_ENABLED = "false"
+R2_OWNER_READ_ENABLED = "false"
+R2_PUBLIC_READ_ENABLED = "false"
+# Explicit HTTPS origins only; empty denies all browser Origin headers.
+R2_ALLOWED_ORIGINS = ""
 
 # Required external secret names (Testing001 only):
 # SUPABASE_PUBLIC_KEY
