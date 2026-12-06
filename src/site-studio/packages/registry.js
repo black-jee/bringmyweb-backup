@@ -235,7 +235,7 @@ export const SITE_STUDIO_TEMPLATE_REGISTRY = createTemplatePackageRegistry([
       tier: "free",
       tags: ["education", "coaching", "courses", "tutoring", "admissions"],
       useCases: ["Coaching institute", "Private tutor", "Training centre", "Education academy"],
-      status: "draft"
+      status: "active"
     },
     preview: {
       stylesheets: ["./packages/skillbridge-education/styles.css"],
