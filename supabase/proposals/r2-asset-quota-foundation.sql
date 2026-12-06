@@ -8,6 +8,7 @@ create table private.site_r2_asset_reservations (
   owner_user_id uuid not null,
   reserved_bytes bigint not null check (reserved_bytes between 1 and 3145728),
   state text not null default 'reserved' check (state in ('reserved','stored','quarantined')),
+  cleanup_claim uuid,
   created_at timestamptz not null default now(),
   primary key (project_id, asset_id)
 );
@@ -16,6 +17,16 @@ create table private.site_r2_asset_reservations (
 alter table private.site_r2_asset_reservations enable row level security;
 revoke all on private.site_r2_asset_reservations from public, anon, authenticated;
 grant select,insert,update,delete on private.site_r2_asset_reservations to service_role;
+
+-- Permanent key tombstones prevent delayed requests from reusing deleted keys.
+create table private.site_r2_retired_keys (
+ project_id uuid not null,
+ asset_id text not null,
+ primary key(project_id,asset_id)
+);
+alter table private.site_r2_retired_keys enable row level security;
+revoke all on private.site_r2_retired_keys from public,anon,authenticated;
+grant select,insert on private.site_r2_retired_keys to service_role;
 
 create table private.site_r2_monthly_operations (
   month_utc date primary key,
@@ -62,6 +73,7 @@ begin
     where p.id=p_project_id and p.owner_user_id=p_owner_user_id) then return false; end if;
   if exists (select 1 from private.site_r2_asset_reservations
     where project_id=p_project_id and asset_id=p_asset_id) then return false; end if;
+  if exists(select 1 from private.site_r2_retired_keys where project_id=p_project_id and asset_id=p_asset_id) then return false; end if;
   select coalesce(sum(reserved_bytes),0) into v_used from private.site_r2_asset_reservations;
   select count(*),coalesce(sum(reserved_bytes),0) into v_count,v_project_bytes
     from private.site_r2_asset_reservations where project_id=p_project_id;
@@ -159,5 +171,59 @@ revoke all on function private.guard_r2_account_deletion_completion() from publi
 create trigger guard_r2_account_deletion_completion
 before delete on private.account_deletion_jobs
 for each row execute function private.guard_r2_account_deletion_completion();
+
+create function private.site_r2_deletion_pending(p_user_id uuid)
+returns boolean language sql stable security definer set search_path=''
+as $cleanup$
+ select exists(select 1 from private.account_deletion_jobs where user_id=p_user_id);
+$cleanup$;
+revoke all on function private.site_r2_deletion_pending(uuid) from public,anon,authenticated;
+grant execute on function private.site_r2_deletion_pending(uuid) to service_role;
+
+-- Only known-completed PUTs may enter cleanup. Reserved/uncertain PUTs
+-- remain blocked until independently reconciled; time alone is insufficient.
+-- Restrict initial cleanup to accounts already undergoing deletion.
+create function public.claim_site_r2_account_cleanup(p_project_id uuid,p_asset_id text)
+returns uuid language plpgsql security invoker set search_path=''
+as $cleanup$
+declare v_owner uuid; v_claim uuid;
+begin
+ select owner_user_id into v_owner from private.site_r2_asset_reservations where project_id=p_project_id and asset_id=p_asset_id;
+ if v_owner is null then return null; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_owner::text,0));
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('site-r2-budget-v1',0));
+ if private.site_r2_account_available(v_owner) then return null; end if;
+ -- Account ineligibility alone (e.g. suspension) must never authorize deletion.
+ -- The privileged predicate below requires an actual persisted deletion job.
+ if not private.site_r2_deletion_pending(v_owner) then return null; end if;
+ update private.site_r2_asset_reservations set state='quarantined',cleanup_claim=gen_random_uuid()
+ where project_id=p_project_id and asset_id=p_asset_id and owner_user_id=v_owner and state='stored' and cleanup_claim is null
+ returning cleanup_claim into v_claim;
+ return v_claim;
+end;
+$cleanup$;
+revoke all on function public.claim_site_r2_account_cleanup(uuid,text) from public,anon,authenticated;
+grant execute on function public.claim_site_r2_account_cleanup(uuid,text) to service_role;
+
+-- The trusted caller must have confirmed DELETE and subsequent HEAD absence.
+-- No quota release occurs for a missing or stale claim.
+create function public.finalize_site_r2_cleanup(p_project_id uuid,p_asset_id text,p_claim uuid)
+returns boolean language plpgsql security invoker set search_path=''
+as $cleanup$
+declare v_owner uuid;
+begin
+ if p_claim is null then return false; end if;
+ select owner_user_id into v_owner from private.site_r2_asset_reservations where project_id=p_project_id and asset_id=p_asset_id;
+ if v_owner is null then return false; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_owner::text,0));
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('site-r2-budget-v1',0));
+ if not exists(select 1 from private.site_r2_asset_reservations where project_id=p_project_id and asset_id=p_asset_id and state='quarantined' and cleanup_claim=p_claim) then return false; end if;
+ insert into private.site_r2_retired_keys values(p_project_id,p_asset_id) on conflict do nothing;
+ delete from private.site_r2_asset_reservations where project_id=p_project_id and asset_id=p_asset_id and cleanup_claim=p_claim;
+ return found;
+end;
+$cleanup$;
+revoke all on function public.finalize_site_r2_cleanup(uuid,text,uuid) from public,anon,authenticated;
+grant execute on function public.finalize_site_r2_cleanup(uuid,text,uuid) to service_role;
 
 commit;
