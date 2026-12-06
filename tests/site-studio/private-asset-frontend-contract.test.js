@@ -21,7 +21,7 @@ test("private asset delivery is opt-in and the current public bucket path remain
 
 test("editor upload size follows the active storage delivery mode", () => {
   assert.match(workspace, /MAX_ASSET_UPLOAD_BYTES = 3 \* 1024 \* 1024/);
-  assert.match(workspace, /file\.size > MAX_ASSET_UPLOAD_BYTES/);
+  assert.match(workspace, /optimized\.size > MAX_ASSET_UPLOAD_BYTES/);
 });
 
 test("private editor uploads use signed URLs and public rendering uses the gated issuer", () => {

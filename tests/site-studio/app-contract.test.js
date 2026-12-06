@@ -105,10 +105,10 @@ test("gallery uploads use the owner-scoped Site Studio storage bucket and opaque
   assert.ok(workspace.includes('const LEGACY_ASSET_BUCKET = "site-studio-assets"'));
   assert.ok(workspace.includes('const PRIVATE_ASSET_BUCKET = "site-studio-assets-private"'));
   assert.ok(workspace.includes('const ASSET_BUCKET = PRIVATE_ASSET_DELIVERY_ENABLED ? PRIVATE_ASSET_BUCKET : LEGACY_ASSET_BUCKET'));
-  assert.ok(workspace.includes('storage.from(ASSET_BUCKET).upload(path, file'));
+  assert.ok(workspace.includes('storage.from(ASSET_BUCKET).upload(path, optimized'));
   assert.ok(workspace.includes('const assetId = "ast_"'));
   assert.ok(workspace.includes("MAX_ASSET_UPLOAD_BYTES = 3 * 1024 * 1024"));
-  assert.ok(workspace.includes("file.size > MAX_ASSET_UPLOAD_BYTES"));
+  assert.ok(workspace.includes("optimized.size > MAX_ASSET_UPLOAD_BYTES"));
 });
 
 test("workspace presents the redesigned template hub through the shared refresh shell", () => {

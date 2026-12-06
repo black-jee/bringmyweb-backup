@@ -112,7 +112,10 @@ test("private storage proposal has valid preflight ordering and a single owner-r
 
 test("asset write paths use unique insert-only uploads and the private proposal tightens the bucket cap", () => {
   assert.match(workspace, /const assetId = "ast_" \+ randomId/);
-  assert.match(workspace, /storage\.from\(ASSET_BUCKET\)\.upload\(path, file,[\s\S]*upsert: false/);
+  // Uploads use the optimizer output, not the untrusted original file. The
+  // source image is prechecked and the optimized image is checked again.
+  assert.match(workspace, /optimizeSiteImage\(file, \{ maxBytes: MAX_ASSET_UPLOAD_BYTES \}\)/);
+  assert.match(workspace, /storage\.from\(ASSET_BUCKET\)\.upload\(path, optimized,[\s\S]*upsert: false/);
   assert.doesNotMatch(accountDeletion, /\.upload\(|createSignedUploadUrl|uploadToSignedUrl/);
   assert.match(accountDeletion, /site-studio-assets-private/);
   assert.match(accountDeletion, /startsWith\("private:"\)/);
