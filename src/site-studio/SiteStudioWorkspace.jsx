@@ -1,3 +1,4 @@
+import { assertWorkspaceDraftBinding, publicationDraft } from "./workspace-draft-binding.mjs";
 import { createWorkspaceLoadScope } from "./workspace-load-scope.mjs";
 import { loadR2Thumbnail } from "./r2-thumbnail.mjs";
 import { uploadScopedR2Image } from "./r2-editor-upload.mjs";
@@ -752,7 +753,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   };
   const commitLoadedWebsite = (request, loaded, projectId, urls, siteStatus) => {
     if (!request.isCurrent() || !request.lease.isCurrent()) return false;
-    activeImageLeaseRef.current = { projectId, owner: user.id, lease: request.lease };
+    activeImageLeaseRef.current = { projectId, draftId: loaded.draftId, owner: user.id, lease: request.lease };
     setSelectedTemplateId(loaded.packageId);
     setActiveDraft({ ...loaded, projectId, ...(siteStatus === undefined ? {} : { siteStatus }) });
     setAssetUrls(urls);
@@ -1287,9 +1288,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (!request.isCurrent()) return;
       const urls = await loadActiveSiteAssetUrls(loaded.document, created.project_id, request);
       if (!commitLoadedWebsite(request, loaded, created.project_id, urls)) return;
+      request.finish();
+      setBusy(false);
       setScreenState("editor-mode");
       setNotice("Your private " + metadata.name + " website draft is ready.");
-      await loadSites();
+      void loadSites();
     } catch (reason) { if (request.isCurrent()) { request.lease.dispose(); setError(reason.message || "Could not create your website."); if (throwOnError) throw reason; } }
     finally { if (request.finish()) setBusy(false); }
   };
@@ -1408,10 +1411,12 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   };
   const editorDiscardDialog = discardTarget?.screen === screen ? <PaymentConsentDialog request={{kind:"discard",title:"Discard unsaved changes?",message:"Your changes since the last save will be lost. Your previously saved website is safe."}} onResolve={resolveEditorDiscard}/> : null;
 
+  // Capture this render's exact binding, not a later editor's mutable ref.
+  const renderedDraftBinding = activeImageLeaseRef.current;
+  const assertRenderedDraft = () => assertWorkspaceDraftBinding(renderedDraftBinding, activeImageLeaseRef.current, activeDraft, user.id);
   const saveDocument = async (document) => {
     if (!activeDraft) throw new Error("No active draft is open.");
-    const imageScope = activeImageLeaseRef.current;
-    if (!imageScope?.lease.isCurrent()) throw new Error("Website selection has changed.");
+    assertRenderedDraft();
     const service = createRegisteredTemplateDraftService(adapter, activeDraft.packageId);
     const result = await service.saveDraft({
       draftId: activeDraft.draftId,
@@ -1419,7 +1424,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       document
     });
     if (!result.ok) throw new Error(result.issues.map(issue=>issue.message).join(" "));
-    if (!imageScope.lease.isCurrent()) throw new Error("Website selection has changed. Your save may have completed; reopen the website.");
+    assertRenderedDraft();
     setActiveDraft({ ...activeDraft, revision: result.revision, document: result.document });
     setNotice("All changes saved.");
     return result;
@@ -1429,8 +1434,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     assertPrivateSiteAssetDelivery({ deploymentEnvironment: SITE_STUDIO_DEPLOYMENT_ENVIRONMENT, privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED });
     if (!activeDraft?.projectId) throw new Error("Open a website before uploading images.");
     const projectId = activeDraft.projectId;
-    const imageScope = activeImageLeaseRef.current;
-    if (imageScope?.projectId !== projectId || imageScope?.owner !== user.id || !imageScope.lease.isCurrent()) throw new Error("Website selection has changed.");
+    const imageScope = assertRenderedDraft();
     const optimized = await optimizeSiteImage(file, { maxBytes: MAX_ASSET_UPLOAD_BYTES });
     if (!imageScope.lease.isCurrent()) throw new Error("Website selection has changed.");
     if (!optimized || !IMAGE_ALLOWED_TYPES.includes(optimized.type) || !Number.isSafeInteger(optimized.size) || optimized.size < 1 || optimized.size > MAX_ASSET_UPLOAD_BYTES) throw new Error("The optimized image must be 3 MiB or smaller.");
@@ -1507,7 +1511,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   // the server verifies a captured Razorpay Test Mode payment.
   const publish = async (savedDraft) => {
     if (!activeDraft) return;
-    const draftToPublish = savedDraft?.draftId ? { ...activeDraft, ...savedDraft } : activeDraft;
+    assertRenderedDraft();
+    const draftToPublish = publicationDraft(activeDraft, savedDraft ?? activeDraft);
     setActiveDraft(draftToPublish);
     setError("");
     setNotice("");

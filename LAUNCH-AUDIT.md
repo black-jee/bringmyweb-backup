@@ -240,3 +240,10 @@ India legal readiness: docs/DIMW-PRIVACY-DATA-PROTECTION-LEGAL-READINESS.md is a
 - Actual local Node v22.16.0: seven new request-lifecycle unit tests passed; exact helper and test blobs 3e6155fae1f5d287f686cf527a2adc28176d93d7 and 46f1dfc466c5d01f07eab2349435ce759b3905e8. JSX integration reviewed but NOT built or browser-tested; save/upload may complete server-side after navigation, but stale responses cannot replace the selected draft. No cancellation/rollback of committed writes is claimed.
 - No new isolated GitHub Actions run seen on this candidate; manual dispatch unsupported by connector. No CI dispatch, deploy, SQL installation or Production mutation. R2 flags remain false. Next gate full repository build and isolated SQL/Deno validation, then real browser acceptance.
 
+
+## Workspace callback identity and publication handoff — 2026-12-07
+
+- Hardened selection-race fix: save, upload and publish callbacks capture the rendered draft binding (owner/project/draft/lease), then reject callbacks whose binding no longer matches the active reference. Reopening even the same site invalidates old callbacks. Publication handoff retains trusted identity, accepts only matching draft and current/next revision, and copies only document/revision. Draft creation now finishes its load scope before exposing editor and refreshing the dashboard.
+- Actual local Node 22.16.0: 14/14 focused tests passed, including seven existing request lifecycle and seven new draft identity/publication tests. New exact helper/test blob IDs 0a7369ab19689bb79cbcd51b30d526a99c2e85d2 and f57b4567dabb36ff9bfe4ac7bd3037741191a893. UI wiring is not full browser validation. Server-authorized publication still requires existing entitlement/revision checks; this guard is not a replacement for them.
+- No new CI run on candidate; workflow dispatch unavailable via connector. Full repository build, PG17/Deno replay, hosted R2, Testing001 and browser acceptance remain pending. No hosted mutations/deployments; all R2 flags disabled. No Production changes.
+

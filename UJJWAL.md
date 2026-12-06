@@ -1,3 +1,12 @@
+## Workspace callback identity and publication handoff — 2026-12-07
+
+- Hardened selection-race fix: save, upload and publish callbacks capture the rendered draft binding (owner/project/draft/lease), then reject callbacks whose binding no longer matches the active reference. Reopening even the same site invalidates old callbacks. Publication handoff retains trusted identity, accepts only matching draft and current/next revision, and copies only document/revision. Draft creation now finishes its load scope before exposing editor and refreshing the dashboard.
+- Actual local Node 22.16.0: 14/14 focused tests passed, including seven existing request lifecycle and seven new draft identity/publication tests. New exact helper/test blob IDs 0a7369ab19689bb79cbcd51b30d526a99c2e85d2 and f57b4567dabb36ff9bfe4ac7bd3037741191a893. UI wiring is not full browser validation. Server-authorized publication still requires existing entitlement/revision checks; this guard is not a replacement for them.
+- No new CI run on candidate; workflow dispatch unavailable via connector. Full repository build, PG17/Deno replay, hosted R2, Testing001 and browser acceptance remain pending. No hosted mutations/deployments; all R2 flags disabled. No Production changes.
+
+
+---
+
 ## Workspace selection race guard — 2026-12-07
 
 - Found a race where the image lease began after the draft query, allowing an older request to replace a newer website. Added request-level scope independent of image lease disposal and start it before draft creation, open, preview and route restoration. Commit the loaded draft and resolved image URLs together only if current; stale errors/finally cannot update current UI. Navigation and sign-out invalidate requests and revoke URLs. Guard late editor saves and legacy image upload responses against switching.
