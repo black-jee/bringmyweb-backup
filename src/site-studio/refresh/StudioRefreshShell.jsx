@@ -18,10 +18,31 @@ export function StudioRefreshShell({ activeScreen="sites", breadcrumb, onNavigat
   const closeButton=useRef(null);
   const closeMenu=()=>{setMenuOpen(false);menuButton.current?.focus();};
   const navigate=(screen)=>{setMenuOpen(false);onNavigate?.(screen);};
-  useEffect(()=>{if(!menuOpen)return;closeButton.current?.focus();const onKey=(event)=>{if(event.key==="Escape"){setMenuOpen(false);menuButton.current?.focus();}};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey);},[menuOpen]);
+  useEffect(()=>{
+    if(!menuOpen)return;
+    const drawer=document.getElementById("bmw-workspace-navigation");
+    const mobile=window.matchMedia("(max-width:1023px)");
+    const previousOverflow=document.body.style.overflow;
+    const restoreFocus=()=>menuButton.current?.focus();
+    const dismiss=()=>{setMenuOpen(false);restoreFocus();};
+    const onResize=()=>{if(!mobile.matches)setMenuOpen(false);};
+    const onKey=(event)=>{
+      if(event.key==="Escape"){event.preventDefault();dismiss();return;}
+      if(event.key!=="Tab"||!drawer||!mobile.matches)return;
+      const controls=[...drawer.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),[tabindex="0"]')].filter(node=>node.getClientRects().length);
+      if(!controls.length)return;
+      const first=controls[0],last=controls[controls.length-1];
+      if(event.shiftKey&&(document.activeElement===first||!drawer.contains(document.activeElement))){event.preventDefault();last.focus();}
+      else if(!event.shiftKey&&(document.activeElement===last||!drawer.contains(document.activeElement))){event.preventDefault();first.focus();}
+    };
+    if(mobile.matches){document.body.style.overflow="hidden";closeButton.current?.focus();}
+    window.addEventListener("keydown",onKey);
+    mobile.addEventListener("change",onResize);
+    return()=>{document.body.style.overflow=previousOverflow;window.removeEventListener("keydown",onKey);mobile.removeEventListener("change",onResize);};
+  },[menuOpen]);
   return <main className={`studio-app studio-reference-shell studio-refresh-shell bmw-reconstructed-shell ${className}`}>
-    {menuOpen && <button type="button" className="bmw-nav-backdrop" aria-label="Close navigation" onClick={closeMenu}/>}
-    <aside id="bmw-workspace-navigation" className={`studio-refresh-sidebar ${menuOpen?"bmw-nav-open":""}`} aria-label="Site Studio navigation">
+    {menuOpen && <button type="button" className="bmw-nav-backdrop" tabIndex={-1} aria-label="Close navigation" onClick={closeMenu}/>}
+    <aside id="bmw-workspace-navigation" className={`studio-refresh-sidebar ${menuOpen?"bmw-nav-open":""}`} aria-label="Site Studio navigation" role={menuOpen?"dialog":undefined} aria-modal={menuOpen?true:undefined}>
       <button ref={closeButton} type="button" className="bmw-nav-close" aria-label="Close navigation" onClick={closeMenu}><X size={20}/></button>
       <button type="button" className="studio-refresh-brand" onClick={()=>navigate("sites")} aria-label="BringMyWeb workspace" title="BringMyWeb">
         <span className="studio-refresh-brand-mark"><Sparkles size={19}/></span>
