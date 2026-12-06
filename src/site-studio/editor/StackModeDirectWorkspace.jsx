@@ -17,6 +17,9 @@ import { getUniversalFormRuntimeCapabilities } from "../forms/form-template-capa
 import "../forms/universal-form-library.css";
 import "../forms/universal-form.css";
 
+// First launch: keep built-in enquiry forms; defer the optional form gallery to launch two.
+const FORM_LIBRARY_ENABLED = false;
+
 const GENERIC_DESIGNS = Object.freeze({
   header: [
     { id: "classic", name: "Classic navigation", description: "Brand and links in a balanced header.", category: "Classic" },
@@ -390,6 +393,7 @@ export default function StackModeDirectWorkspace({
   };
 
   const selectUniversalForm = (form) => {
+    if (!FORM_LIBRARY_ENABLED) return;
     if (formLibraryMode === "replace" && (!selectedSection || !["enquiry_form", "universal_form"].includes(selectedSection.type))) return;
     const compatibility = evaluateUniversalFormCompatibility({
       form,
@@ -413,6 +417,7 @@ export default function StackModeDirectWorkspace({
   };
 
   const openFormLibrary = (mode = "add") => {
+    if (!FORM_LIBRARY_ENABLED) return;
     formInsertLock.current = false;
     setFormLibraryMode(mode);
     setFormSearch("");
@@ -494,7 +499,7 @@ export default function StackModeDirectWorkspace({
       </div>
     </header>
     <section className="ss-direct-page" aria-label="Live website canvas">
-      {formLibraryOpen ? <div className="ss-form-library-backdrop" role="presentation">
+      {FORM_LIBRARY_ENABLED && formLibraryOpen ? <div className="ss-form-library-backdrop" role="presentation">
         <section className={"ss-form-library-modal" + (selectedFormPreview ? " ss-form-library-modal--detail" : "")} role="dialog" aria-modal="true" aria-labelledby="ss-form-library-title">
           {selectedFormPreview ? <div className="ss-form-library-detail">
             <header className="ss-form-library-detail__header">
@@ -551,7 +556,7 @@ export default function StackModeDirectWorkspace({
           </>}
         </section>
       </div> : null}
-      {addSectionOpen ? <section className="ss-direct-add-library" aria-label="Add a website section"><div><strong>Ready-made sections</strong><span>Choose a part to add to your page.</span></div><button type="button" onClick={() => openFormLibrary("add")} disabled={!universalForms.some(form => canInsertUniversalForm(manifest, form, null))}>＋ Add a form</button>{addableSections.length ? <div className="ss-direct-add-grid">{addableSections.map((item) => <button type="button" key={item.type} onClick={() => addNativeSection(item.type)}><strong>{item.name}</strong><small>{item.description}</small><span>Add section →</span></button>)}</div> : <p>All available sections are already on this page.</p>}</section> : null}
+      {addSectionOpen ? <section className="ss-direct-add-library" aria-label="Add a website section"><div><strong>Ready-made sections</strong><span>Choose a part to add to your page.</span></div>{FORM_LIBRARY_ENABLED && <button type="button" onClick={() => openFormLibrary("add")} disabled={!universalForms.some(form => canInsertUniversalForm(manifest, form, null))}>＋ Add a form</button>}{addableSections.length ? <div className="ss-direct-add-grid">{addableSections.map((item) => <button type="button" key={item.type} onClick={() => addNativeSection(item.type)}><strong>{item.name}</strong><small>{item.description}</small><span>Add section →</span></button>)}</div> : <p>All available sections are already on this page.</p>}</section> : null}
       {sections.some((item) => item.enabled === false) ? <section className="ss-direct-hidden-sections" aria-label="Hidden website sections"><strong>Hidden sections</strong>{sections.filter((item) => item.enabled === false).map((item) => <button type="button" key={item.id} onClick={() => setDocument((current) => ({ ...current, sections: current.sections.map((section) => section.id === item.id ? { ...section, enabled: true } : section) }))}>Show {labelFor(item)}</button>)}</section> : null}
       <div className="ss-direct-canvas" ref={canvasRef} onClickCapture={handleCanvasClick} onKeyDownCapture={handleCanvasKeyDown} onDragStartCapture={handleSectionDragStart} onDragOverCapture={handleSectionDragOver} onDropCapture={handleSectionDrop} onDragEndCapture={handleSectionDragEnd}>
         {selectedSection ? <style>{" .ss-direct-canvas [data-section-id=\"" + selectedSection.id.replace(/[^a-z0-9_-]/gi, "") + "\"]{outline:2px solid rgba(125,119,255,.9)!important;outline-offset:-2px;filter:drop-shadow(0 0 12px rgba(125,119,255,.24))}"}</style> : null}
@@ -564,12 +569,12 @@ export default function StackModeDirectWorkspace({
         <button type="button" className="ss-direct-context-close" onClick={returnToPage} aria-label="Close section menu">×</button>
       </div>
       <div className="ss-direct-section-tabs" role="group" aria-label="Section editing tools"><button type="button" aria-pressed={sectionTab === "layouts"} onClick={() => setSectionTab("layouts")}>Layouts</button><button type="button" aria-pressed={sectionTab === "manage"} onClick={() => { setPreviewDesign(null); setSectionTab("manage"); }}>Manage section</button></div>
-      {sectionTab === "layouts" && ["enquiry_form", "universal_form"].includes(selectedSection.type) && <button type="button" className="ss-direct-form-add ss-direct-form-insert" disabled={!universalForms.some(form => canInsertUniversalForm(manifest, form, null))} onClick={() => openFormLibrary("add")}>＋ Add another form</button>}
+      {FORM_LIBRARY_ENABLED && sectionTab === "layouts" && ["enquiry_form", "universal_form"].includes(selectedSection.type) && <button type="button" className="ss-direct-form-add ss-direct-form-insert" disabled={!universalForms.some(form => canInsertUniversalForm(manifest, form, null))} onClick={() => openFormLibrary("add")}>＋ Add another form</button>}
       {sectionTab === "layouts" && selectedSection.type === "universal_form" && selectedUniversalForm ? <div className="ss-direct-form-layouts">
-        <div className="ss-direct-rail-heading ss-direct-form-layouts__heading"><div><span>FORM SELECTED</span><small>{selectedUniversalForm.title} · the website preview stays visible until you choose to edit.</small></div><div className="ss-direct-form-actions"><button type="button" className="ss-direct-form-edit" onClick={() => setFormCustomizerOpen(true)}>Edit form</button><button type="button" className="ss-direct-form-add" aria-label="Open form library" title="Open form gallery" onClick={() => openFormLibrary("replace")}>Change form</button></div></div>
+        <div className="ss-direct-rail-heading ss-direct-form-layouts__heading"><div><span>FORM SELECTED</span><small>{selectedUniversalForm.title} · the website preview stays visible until you choose to edit.</small></div><div className="ss-direct-form-actions"><button type="button" className="ss-direct-form-edit" onClick={() => setFormCustomizerOpen(true)}>Edit form</button>{FORM_LIBRARY_ENABLED && <button type="button" className="ss-direct-form-add" aria-label="Open form library" title="Open form gallery" onClick={() => openFormLibrary("replace")}>Change form</button>}</div></div>
       </div> : null}
       {sectionTab === "layouts" && (designs.length ? <div className="ss-direct-rail-wrap">
-        <div className="ss-direct-rail-heading"><span>CHOOSE A LAYOUT</span><div className="ss-direct-rail-heading__actions"><small>{designs.findIndex(item => item.id === activeDesignId) + 1} / {designs.length}</small><button type="button" className="ss-direct-rail-nav" aria-label="Previous layout" disabled={designs[0]?.id === activeDesignId} onClick={() => browseLayout(-1)}>‹</button><button type="button" className="ss-direct-rail-nav" aria-label="Next layout" disabled={designs[designs.length - 1]?.id === activeDesignId} onClick={() => browseLayout(1)}>›</button>{selectedSection.type === "enquiry_form" ? <button type="button" className="ss-direct-form-add" aria-label="Open form library" title="Open form library" onClick={() => openFormLibrary("replace")}>Change form</button> : null}</div></div>
+        <div className="ss-direct-rail-heading"><span>CHOOSE A LAYOUT</span><div className="ss-direct-rail-heading__actions"><small>{designs.findIndex(item => item.id === activeDesignId) + 1} / {designs.length}</small><button type="button" className="ss-direct-rail-nav" aria-label="Previous layout" disabled={designs[0]?.id === activeDesignId} onClick={() => browseLayout(-1)}>‹</button><button type="button" className="ss-direct-rail-nav" aria-label="Next layout" disabled={designs[designs.length - 1]?.id === activeDesignId} onClick={() => browseLayout(1)}>›</button>{FORM_LIBRARY_ENABLED && selectedSection.type === "enquiry_form" ? <button type="button" className="ss-direct-form-add" aria-label="Open form library" title="Open form library" onClick={() => openFormLibrary("replace")}>Change form</button> : null}</div></div>
         <div className="ss-direct-rail" ref={railRef}  role="group" aria-label={labelFor(selectedSection) + " design variations"}>
           {designs.map((design, index) => <button type="button" key={design.id} data-design-id={design.id} className={"ss-direct-design" + (activeDesignId === design.id ? " is-active" : "") + (committedDesignId === design.id ? " is-current" : "")} aria-pressed={activeDesignId === design.id} onKeyDown={event => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); browseLayout(event.key === "ArrowLeft" ? -1 : 1, design.id); } }} onClick={() => previewDesignOption(design.id)}>
             <LayoutCover section={selectedSection} design={design}/>
