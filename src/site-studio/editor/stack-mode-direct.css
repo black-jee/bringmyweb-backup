@@ -485,3 +485,37 @@
 .ss-direct-layout-confirm button:last-child{background:#dbeafe;color:#172554;border-color:#93c5fd}
 @media(max-width:760px){.ss-direct-layout-confirm{background:#152035}.ss-direct-context-menu .ss-direct-design{flex-basis:min(58vw,210px)}}
 @media(prefers-reduced-motion:reduce){.ss-direct-context-menu .ss-direct-design{transition:none!important;transform:none!important}.ss-direct-context-menu .ss-direct-rail{scroll-behavior:auto!important}}
+
+/* Final responsive polish: preserve the existing controls, keep the canvas usable. */
+.ss-direct-context-menu .ss-direct-coming-soon{box-sizing:border-box;width:100%;padding:12px;background:#25344d;border-color:#64748b55;border-radius:12px}
+.ss-direct-context-menu .ss-direct-coming-soon strong{font-size:13px;line-height:1.5}
+.ss-direct-context-menu .ss-direct-rail-heading{opacity:1;gap:8px;flex-wrap:wrap}
+.ss-direct-context-menu .ss-direct-form-layouts__heading>div:first-child{min-width:0;flex:1 1 150px}
+.ss-direct-context-menu .ss-direct-form-layouts__heading>div:first-child>span{color:#dbeafe}
+.ss-direct-context-menu .ss-direct-form-layouts__heading small{white-space:normal;line-height:1.5}
+.ss-direct-context-menu .ss-direct-context-title{min-width:0}
+.ss-direct-context-menu .ss-direct-context-title small{line-height:1.45;overflow-wrap:anywhere}
+.ss-direct-context-menu .ss-direct-design{box-sizing:border-box;min-width:0}
+.ss-direct-context-menu .ss-direct-design-meta strong{overflow-wrap:anywhere}
+.ss-direct-context-menu .ss-direct-layout-confirm{position:sticky;bottom:0;z-index:2;background:#152035;padding:8px 0 4px}
+.ss-direct-context-menu .ss-direct-layout-confirm button{min-width:0;white-space:normal;line-height:1.25}
+.ss-direct-workspace[data-editing-section]:not([data-editing-section="none"]) .ss-direct-canvas{scroll-padding-bottom:min(60dvh,510px)}
+.ss-direct-workspace[data-editing-section]:not([data-editing-section="none"]) .ss-direct-hidden-sections{visibility:hidden;pointer-events:none}
+.ss-direct-context-menu .ss-direct-design.is-current:not(.is-active){opacity:1}
+.ss-direct-context-menu .ss-direct-form-insert{max-width:100%;white-space:normal}
+@media(max-width:760px){
+ .ss-direct-context-menu{max-height:min(60dvh,510px);padding:10px 10px max(8px,env(safe-area-inset-bottom));overscroll-behavior:contain}
+ .ss-direct-context-menu .ss-direct-context-head{gap:8px}
+ .ss-direct-context-menu .ss-direct-design{flex-basis:min(64vw,210px)}
+ .ss-direct-context-menu .ss-direct-section-tabs{margin-bottom:7px}
+ .ss-direct-context-menu .ss-direct-rail-heading__actions{gap:5px;max-width:100%}
+ .ss-direct-context-menu .ss-direct-layout-confirm span{line-height:1.4}
+ .ss-direct-workspace--has-hidden-sections[data-editing-section]:not([data-editing-section="none"]) .ss-direct-canvas{padding-bottom:min(60dvh,510px)}
+}
+@media(max-height:460px){
+ .ss-direct-context-menu{max-height:70dvh}
+ .ss-direct-context-menu .ss-direct-design{min-height:140px}
+ .ss-direct-context-menu .bmw-layout-cover{height:82px}
+ .ss-direct-context-menu .ss-direct-context-title small{display:none}
+ .ss-direct-context-menu .ss-direct-layout-confirm{position:static}
+}
