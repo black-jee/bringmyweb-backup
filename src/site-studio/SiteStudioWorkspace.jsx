@@ -7,6 +7,7 @@ import { attachRefundReviews, canRequestLiveRefundReview, normalizeRefundReason,
 import { StudioRefreshShell } from "./refresh/StudioRefreshShell.jsx";
 import WebsiteActionDialog from "./reconstruction/WebsiteActionDialog.jsx";
 import PaymentConsentDialog from "./reconstruction/PaymentConsentDialog.jsx";
+import RefundReviewDialog from "./reconstruction/RefundReviewDialog.jsx";
 import { StudioSiteCard } from "./refresh/StudioSiteCard.jsx";
 import { StudioTemplateCard } from "./refresh/StudioTemplateCard.jsx";
 import { StudioSitesOverview } from "./refresh/StudioSitesOverview.jsx";
@@ -578,6 +579,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [paymentHistory, setPaymentHistory] = useState([]);
   const [paymentHistoryLoading, setPaymentHistoryLoading] = useState(false);
   const refundRequestLock = React.useRef(false);
+  const [refundReviewTarget, setRefundReviewTarget] = useState(null);
+  const [discardTarget, setDiscardTarget] = useState(null);
   const [paymentHistoryError, setPaymentHistoryError] = useState("");
   const [entitlementResult, setTrialEntitlement] = useState(null);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
@@ -648,6 +651,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   screenRef.current = screen;
   useEffect(() => {
     if (screen !== "publish-plans" && paymentConsentResolver.current) resolvePaymentConsent(false);
+    if (screen !== "billing") setRefundReviewTarget(null);
+    setDiscardTarget(null);
   }, [screen, resolvePaymentConsent]);
   editorDirtyRef.current = editorDirty;
   const [profilePassword, setProfilePassword] = useState("");
@@ -815,10 +820,16 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     }
   }, []);
 
-  const requestLiveRefundReview = async (item) => {
+  const requestLiveRefundReview = (item) => {
     if (!IS_PRODUCTION_DEPLOYMENT || !SITE_PRODUCTION_PAYMENT_LANE_ENABLED || refundRequestLock.current || paymentHistoryLoading || !canRequestLiveRefundReview(item)) return;
-    const raw = window.prompt("Describe the issue in 10–1000 characters. This is a manual review, not an automatic refund. Do not include passwords, OTPs, card details or other sensitive information.");
-    if (raw === null) return;
+    setRefundReviewTarget({ id: item.order_id, kind: item.order_kind });
+  };
+
+  const submitRefundReview = async (raw) => {
+    if (!refundReviewTarget || refundRequestLock.current) return;
+    const item = paymentHistory.find(order => order.order_id === refundReviewTarget.id && order.order_kind === refundReviewTarget.kind);
+    setRefundReviewTarget(null);
+    if (!IS_PRODUCTION_DEPLOYMENT || !SITE_PRODUCTION_PAYMENT_LANE_ENABLED || paymentHistoryLoading || !item || !canRequestLiveRefundReview(item)) return;
     const reason = normalizeRefundReason(raw);
     if (!reason) {
       setPaymentHistoryError("Describe the issue in 10 to 1000 characters so support can review it.");
@@ -1257,12 +1268,22 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     }
   };
 
-  const exitEditor = () => {
-    if (editorDirty && !window.confirm("You have unsaved website changes. Leave this editor without saving?")) return;
+  const completeEditorExit = (target) => {
     setEditorDirty(false);
-    setScreen("sites");
-    void loadSites();
+    setScreen(target);
+    if (target === "sites") void loadSites();
   };
+  const requestEditorExit = (target) => {
+    if (editorDirty) { setDiscardTarget({ screen, target }); return; }
+    completeEditorExit(target);
+  };
+  const exitEditor = () => requestEditorExit("sites");
+  const resolveEditorDiscard = (approved) => {
+    const pending = discardTarget;
+    setDiscardTarget(null);
+    if (approved === true && pending?.screen === screen) completeEditorExit(pending.target);
+  };
+  const editorDiscardDialog = discardTarget?.screen === screen ? <PaymentConsentDialog request={{kind:"discard",title:"Discard unsaved changes?",message:"Your changes since the last save will be lost. Your previously saved website is safe."}} onResolve={resolveEditorDiscard}/> : null;
 
   const saveDocument = async (document) => {
     if (!activeDraft) throw new Error("No active draft is open.");
@@ -2342,6 +2363,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
 
   if (screen === "billing") return <StudioRefreshShell className="studio-billing-page" activeScreen="billing" breadcrumb="Publishing plans" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     <section className="studio-dashboard bmw-billing-layout">
+      {refundReviewTarget && <RefundReviewDialog key={refundReviewTarget.id + ":" + refundReviewTarget.kind} onCancel={()=>setRefundReviewTarget(null)} onSubmit={submitRefundReview}/>}
       <div id="studio-billing-plan-options" className="bmw-page-heading"><span className="studio-kicker">BILLING &amp; PLANS</span><h1>Your website plans</h1><p>See each website's publishing status, plan period, expiry and latest recorded payment. Plans are tied to one website; editing and republishing do not restart the period.</p></div>
       <SiteTrialReminderPanel onUpgrade={() => document.getElementById("studio-billing-plan-options")?.scrollIntoView({ behavior: "smooth", block: "start" })}/>
       <div className="bmw-billing-message" role="status"><strong>{IS_PRODUCTION_DEPLOYMENT ? "Production billing" : "Preview billing · Razorpay Test Mode"}</strong><span>{IS_PRODUCTION_DEPLOYMENT ? "Production checkout and live payments remain disabled until the separate Production release approvals are complete." : "Preview checkout uses Razorpay Test Mode only. A plan changes only after server-side payment verification. Live payments are disabled."} All paid plans are one-time payments with no automatic renewal. Closing checkout does not cancel an order or prove payment failure; check the same order before trying again.</span></div>
@@ -2728,6 +2750,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         />
         </Suspense>
       </AdvancedEditorErrorBoundary>
+      {editorDiscardDialog}
       {busy && <div className="studio-toast">Working…</div>}
       {notice && <div className="studio-toast" role="status">{notice}</div>}
       {error && <div className="studio-toast studio-toast--error" role="alert">{error}</div>}
@@ -2756,13 +2779,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         onSave={saveDocument}
         onPublish={publish}
         onDirtyChange={setEditorDirty}
-        onExit={() => {
-          if (editorDirty && !window.confirm("You have unsaved Professional Editing changes. Return to editing options without saving?")) return;
-          setEditorDirty(false);
-          setScreen("editor-mode");
-        }}
+        onExit={() => requestEditorExit("editor-mode")}
       />
       </Suspense>
+      {editorDiscardDialog}
       {busy && <div className="studio-toast">Working…</div>}
       {notice && <div className="studio-toast" role="status">{notice}</div>}
       {error && <div className="studio-toast studio-toast--error" role="alert">{error}</div>}
@@ -2788,13 +2808,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           onUploadImage={uploadImage}
           onSave={saveDocument}
           onPublish={publish}
-          onExit={() => {
-            if (editorDirty && !window.confirm("You have unsaved Easy Editing changes. Return to editing options without saving?")) return;
-            setEditorDirty(false);
-            setScreen("editor-mode");
-          }}
+          onExit={() => requestEditorExit("editor-mode")}
           onDirtyChange={setEditorDirty}
         />
+      {editorDiscardDialog}
       {busy && <div className="studio-toast">Working…</div>}
       {notice && <div className="studio-toast" role="status">{notice}</div>}
       {error && <div className="studio-toast studio-toast--error" role="alert">{error}</div>}
@@ -2816,7 +2833,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       onExit={exitEditor}
       onDirtyChange={setEditorDirty}
     /> : <div className="studio-alert">This template editor is not installed.</div>; })()}
-    {busy && <div className="studio-toast">Working…</div>}
+    {editorDiscardDialog}
+      {busy && <div className="studio-toast">Working…</div>}
     {notice && <div className="studio-toast" role="status">{notice}</div>}
     {error && <div className="studio-toast studio-toast--error" role="alert">{error}</div>}
   </div>;
