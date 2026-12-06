@@ -141,4 +141,23 @@ grant execute on function public.get_site_r2_asset_metadata(uuid,text) to servic
 -- RELEASE BLOCKER: extend deletion jobs to enumerate R2 objects and safely
 -- reconcile in-flight or uncertain PUT operations before final account removal.
 -- Never release budget based solely on absence of the project or user.
+-- Keep deletion recovery durable until every R2 reservation is reconciled.
+-- This trigger is defense in depth, including direct job-completion RPC calls.
+create function private.guard_r2_account_deletion_completion()
+returns trigger language plpgsql security definer set search_path=''
+as $r2guard$
+begin
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(old.user_id::text,0));
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('site-r2-budget-v1',0));
+  if exists(select 1 from private.site_r2_asset_reservations r where r.owner_user_id=old.user_id) then
+    raise exception 'R2 storage cleanup remains pending' using errcode='55000';
+  end if;
+  return old;
+end;
+$r2guard$;
+revoke all on function private.guard_r2_account_deletion_completion() from public,anon,authenticated,service_role;
+create trigger guard_r2_account_deletion_completion
+before delete on private.account_deletion_jobs
+for each row execute function private.guard_r2_account_deletion_completion();
+
 commit;
