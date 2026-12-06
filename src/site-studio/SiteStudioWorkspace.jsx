@@ -36,6 +36,22 @@ const AdvancedVisualEditor = lazy(() => import("./advanced-editor/AdvancedVisual
 // does not depend on a second, on-demand chunk request that can leave Suspense spinning.
 const ProfessionalEditorWorkspace = lazy(() => import("./professional-editor/ProfessionalEditorWorkspace.jsx"));
 
+
+// Shared customer-facing publishing terms. Prices and validity stay in PUBLISHING_PLANS.
+function PublishingPlanBenefits() {
+  return <section className="bmw-billing-message" aria-label="What every paid plan includes">
+    <strong>What you get with every paid plan</strong>
+    <ul>
+      <li>Publish one website using your selected template, with hosting on BringMyWeb and a shareable public website link.</li>
+      <li>Edit, save and republish the same website as often as you need during your active publishing period, without paying for each update.</li>
+      <li>Responsive website layouts for mobile and desktop, with the editing tools available for your selected template.</li>
+      <li>Access to your saved website, plan details and customer support.</li>
+    </ul>
+    <strong>Before you pay</strong>
+    <span>All paid plans include the same publishing benefits; only the price and validity differ. Payment is one-time, with no automatic renewal. Your paid period starts after payment verification. When it expires, public access pauses but your saved content remains available to edit. Renew to restore public access. A paid plan cannot be transferred to a different website or template. A custom domain is not included.</span>
+  </section>;
+}
+
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const SITE_STUDIO_DEPLOYMENT_ENVIRONMENT = String(import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT || (typeof __VERCEL_ENV__ === "string" ? __VERCEL_ENV__ : "development")).toLowerCase();
 const IS_PRODUCTION_DEPLOYMENT = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "production";
@@ -2258,11 +2274,12 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         <button className="studio-primary" type="button" onClick={() => void startTrialActivation()} disabled={trialActivationBusy || checkoutBusy || upgradeBusy || !currentTrialAction || Boolean(productionPublicationPending) || Boolean(upgradePendingOrder) || Boolean(blockedPlanOrder)}>{trialActivationBusy ? "Publishing your website…" : currentTrialAction === "republish" ? "Republish — no charge" : trialEntitlement.status === "active" && trialEntitlement.type === "trial" ? "Trial access requires refresh" : trialEntitlement.status === "expired" ? "Trial expired" : trialEntitlement.status === "not_released" ? "Publishing not released yet" : trialEntitlement.status === "checking" ? "Checking eligibility…" : trialEntitlement.status === "eligible" ? SITE_TRIAL_ACTIVATION_ENABLED ? "Start free 24-hour trial" : "Trial activation not released yet" : "Trial unavailable"}</button>
       </article>
       <div className="bmw-billing-section-title"><h2>One-time publishing plans</h2><p>Publishing starts only after payment is verified. No automatic renewal.</p></div>
+      <PublishingPlanBenefits/>
       <div className="bmw-billing-plans" aria-label="Paid publishing plans">
         {PUBLISHING_PLANS.map((plan) => <article className={"bmw-billing-plan" + (plan.id === "publish_6_months" ? " bmw-billing-plan--best-value" : "")} key={plan.id}>
           <span className="bmw-billing-plan__eyebrow">ONE-TIME PAYMENT</span><h3>{plan.label}</h3>
           <strong className="bmw-billing-plan__price">₹{plan.amountRupees.toLocaleString("en-IN")}</strong>
-          <p>{plan.durationDays} days of publishing access.</p>
+          <p>{plan.durationDays} days of public hosting for one website and its selected template.</p>
           {plan.savingsRupees > 0 ? <span className="bmw-billing-plan__saving">Save ₹{plan.savingsRupees} vs monthly</span> : <span className="bmw-billing-plan__detail">Flexible short-term option</span>}
           <span className="bmw-billing-plan__detail">No automatic renewal</span>
           <button className="studio-secondary" type="button" onClick={() => void startPaidCheckout(plan)} disabled={checkoutBusy || trialActivationBusy || upgradeBusy || Boolean(upgradePendingOrder) || testPaymentLoading || Boolean(testPaymentError) || Boolean(blockedPlanOrder) || (IS_PRODUCTION_DEPLOYMENT ? !statusChecked || !SITE_PRODUCTION_PAYMENT_LANE_ENABLED || !productionBillingChecked || billingLoading || Boolean(productionPublicationPending?.projectId === activeDraft.projectId) || (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active") : (!SITE_TEST_PAYMENT_LANE_ENABLED || !testHistoryReady || !renewalChecksReady || (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active")))}>{checkoutBusy ? "Preparing secure checkout…" : testPaymentLoading ? "Checking existing orders…" : blockedPlanOrder ? "Resolve existing order first" : testPaymentError ? "Order status unavailable — retry check" : IS_PRODUCTION_DEPLOYMENT ? !SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Production checkout not released yet" : !statusChecked || !productionBillingChecked || billingLoading ? "Checking existing publishing access…" : (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active") ? "Publishing access already active" : "Continue to secure checkout" : (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active") ? "Publishing access already active" : SITE_TEST_PAYMENT_LANE_ENABLED ? !testHistoryReady || !renewalChecksReady ? "Checking existing access…" : SITE_TEST_RENEWAL_READY && trialEntitlement.status === "expired" ? "Renew securely in Test Mode" : "Pay securely in Test Mode" : "Test Mode setup not enabled yet"}</button>
@@ -2384,12 +2401,13 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         <h2>Need more time?</h2>
         <p>Choose a one-time publishing duration. No subscription and no automatic renewal.</p>
       </div>
+      <PublishingPlanBenefits/>
       <div className="bmw-billing-plans" aria-label="One-time publishing plans">
         {PUBLISHING_PLANS.map((plan) => <article className={"bmw-billing-plan" + (plan.id === "publish_6_months" ? " bmw-billing-plan--best-value" : "")} key={plan.id}>
           <span className="bmw-billing-plan__eyebrow">ONE-TIME PAYMENT</span>
           <h3>{plan.label}</h3>
           <strong className="bmw-billing-plan__price">₹{plan.amountRupees.toLocaleString("en-IN")}</strong>
-          <p>{plan.durationDays} days of publishing access.</p>
+          <p>{plan.durationDays} days of public hosting for one website and its selected template.</p>
           {plan.savingsRupees > 0 ? <span className="bmw-billing-plan__saving">Save ₹{plan.savingsRupees} vs monthly</span> : <span className="bmw-billing-plan__detail">Flexible short-term option</span>}
           <span className="bmw-billing-plan__detail">No automatic renewal</span>
         </article>)}
