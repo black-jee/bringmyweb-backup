@@ -563,3 +563,11 @@
 .bmw-layout-cover--masonry .bmw-layout-cover-symbol,.bmw-layout-cover--strip .bmw-layout-cover-symbol{width:100%;min-height:0}
 .bmw-layout-cover--masonry svg,.bmw-layout-cover--strip svg{display:block;width:100%;height:24px;background:#e0e7ff;border-radius:3px}
 @media(max-width:760px){.bmw-layout-cover{gap:4px;padding:6px}.bmw-cover-nav,.bmw-cover-intro{padding:5px;gap:5px}.bmw-cover-form{padding:4px 8px}}
+
+/* Actual preset thumbnails: scaled, isolated, read-only website sections. */
+.ss-direct-context-menu .bmw-actual-layout-cover{position:relative;display:block;isolation:isolate;width:100%;height:132px;flex:none;overflow:hidden;box-sizing:border-box;background:#fff;border:1px solid #cbd5e1;border-radius:9px;contain:layout paint}
+.bmw-actual-layout-cover iframe{position:absolute;top:0;left:50%;display:block;max-width:none!important;max-height:none!important;border:0;transform-origin:top center;pointer-events:none;background:#fff}
+.bmw-actual-layout-cover-placeholder{display:grid;place-items:center;height:100%;font:600 11px/1.4 system-ui,sans-serif;color:#475569}
+.ss-direct-context-menu .ss-direct-design{min-height:215px}
+@media(max-width:760px){.ss-direct-context-menu .bmw-actual-layout-cover{height:120px}.ss-direct-context-menu .ss-direct-design{min-height:195px}}
+@media(max-height:460px){.ss-direct-context-menu .bmw-actual-layout-cover{height:92px}.ss-direct-context-menu .ss-direct-design{min-height:165px}}
