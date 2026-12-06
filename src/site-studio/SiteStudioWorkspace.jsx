@@ -1,4 +1,5 @@
 import { assertPrivateSiteAssetDelivery, resolveOwnerSiteAssetUrls, resolvePublicSiteAssetUrls } from "./site-asset-urls.js";
+import { optimizeSiteImage, IMAGE_ALLOWED_TYPES } from "./site-image-optimization.js";
 import { StudioLoadingSkeleton, StudioLoadingState } from "./StudioLoadingSkeleton.jsx";
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { normalizeEntitlement, activeEntitlement, activePaid, trialAction, confirmedPublication } from "./entitlement-ui.js";
@@ -1319,15 +1320,15 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const uploadImage = async (file) => {
     assertPrivateSiteAssetDelivery({ deploymentEnvironment: SITE_STUDIO_DEPLOYMENT_ENVIRONMENT, privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED });
     if (!activeDraft?.projectId) throw new Error("Open a website before uploading images.");
-    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/avif"];
-    if (!file || !allowedTypes.includes(file.type)) throw new Error("Choose a JPG, PNG, WebP or AVIF image.");
-    if (!Number.isSafeInteger(file.size) || file.size < 1 || file.size > MAX_ASSET_UPLOAD_BYTES) throw new Error("Images must be larger than 0 bytes and 3 MiB or smaller.");
+    const projectId = activeDraft.projectId;
+    const optimized = await optimizeSiteImage(file, { maxBytes: MAX_ASSET_UPLOAD_BYTES });
+    if (!optimized || !IMAGE_ALLOWED_TYPES.includes(optimized.type) || !Number.isSafeInteger(optimized.size) || optimized.size < 1 || optimized.size > MAX_ASSET_UPLOAD_BYTES) throw new Error("The optimized image must be 3 MiB or smaller.");
     const randomId = window.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2));
     const assetId = "ast_" + randomId.replace(/-/g, "");
-    const path = activeDraft.projectId + "/" + assetId;
-    const { error: uploadError } = await supabase.storage.from(ASSET_BUCKET).upload(path, file, {
+    const path = projectId + "/" + assetId;
+    const { error: uploadError } = await supabase.storage.from(ASSET_BUCKET).upload(path, optimized, {
       cacheControl: "31536000",
-      contentType: file.type,
+      contentType: optimized.type,
       upsert: false
     });
     if (uploadError) throw uploadError;
