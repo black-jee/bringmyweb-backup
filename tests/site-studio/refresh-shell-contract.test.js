@@ -85,7 +85,7 @@ test("My Sites overview metrics are isolated from workspace orchestration", asyn
   const workspace = await readFile(workspacePath, "utf8");
   const overview = await readFile(overviewPath, "utf8");
   assert.match(workspace, /import \{ StudioSitesOverview \} from "\.\/refresh\/StudioSitesOverview\.jsx"/);
-  assert.match(workspace, /<StudioSitesOverview totalSites=\{sites\.length\}/);
+  assert.match(workspace, /<StudioSitesOverview\b[^>]*totalSites=\{sites\.length\}/);
   for (const label of ["All websites", "Published", "Private drafts"]) {
     assert.ok(overview.includes(label), "missing overview metric: " + label);
   }
