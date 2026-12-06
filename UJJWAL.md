@@ -1,3 +1,27 @@
+# CURRENT RELEASE CANDIDATE CHECKPOINT — 2026-12-06
+
+This supersedes earlier Preview UI checkpoints. Freeze new features and minor optimizations; focus on customer acceptance and release configuration.
+
+- Branch: `preview/ui-reconstruction-20261206`.
+- Validated implementation SHA: `2f1eb4f83938546532eb48811578d6735bc2abb0`.
+- Vercel Preview: https://bringmyweb-backup-re4e3s6oo-black-jee.vercel.app (deployment `dpl_GRK28iDQArCGwrER9ovfpgbJFMWk`, READY, target null).
+- Verified build logs: 1429 Site Studio tests passed, zero failures; Vite 5.51s. Previous gallery CSS test failed after moving styles; assertions were retargeted to the actual deferred stylesheet, not removed.
+- Workspace JavaScript 574.09 kB (gzip 131.07), down from 743.24 kB (gzip 183.23). Workspace CSS 571.50 kB (gzip 84.76), down from 584.21 kB. Deferred thumbnail renderer 167.03 kB (gzip 50.98). Chunk-size warning remains; no claim of measured browser speed.
+- Actual preset thumbnails use template renderer and exact selected preset, isolated sandbox, deferred shared renderer, stable mobile/desktop viewport. Form library insertion is disabled for launch one; existing form editing remains available. Optional gallery detail CSS retained separately behind the flag.
+- Automated build is not authenticated browser acceptance. No manual acceptance result is claimed for this candidate.
+- Payment implementation frozen: do not reconstruct completed logic. Testing001 prior read-only audit confirmed RLS on 26/26 public tables and nine paid test orders; no upgrade orders observed. Production access was denied, so installed live package, secrets and live checkout are not verified. Never expose secrets.
+- No Production deploy, merge, database write, live payment activation or paid infrastructure upgrade in this UI pass. Do not rebuild solely for documentation.
+
+## Remaining release acceptance (not yet verified)
+
+1. Authenticated mobile and desktop: signup/sign-in, logout, menu, gallery, website creation and opening.
+2. Editor: actual distinct preset covers, Apply/Cancel, undo/redo, save/reopen persistence, image upload, responsive layout, existing form editor.
+3. Customer journey: private preview, eligible trial, publication, republish, expiry preservation, paid checkout/cancel/recovery, billing, support and profile.
+4. Confirm Production access and exact installed schema/functions, environment boundaries, live credentials/webhook configuration and approved real-payment acceptance before public release.
+5. No changes to customer records or Production release without the corresponding authorization.
+
+---
+
 # CURRENT PREVIEW RECONSTRUCTION CHECKPOINT — 2026-12-06
 
 This checkpoint supersedes earlier branch and deployment status for the Preview UI reconstruction only. Historical payment and database safeguards remain in force.
