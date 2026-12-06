@@ -1,4 +1,5 @@
 import React from "react";
+import { whatsappLink } from "./whatsapp.js";
 import "./styles.css";
 const bind = path => ({"data-av-path":path,"data-bmw-id":"bio-"+path.replace(/[^a-z0-9]+/gi,"-")});
 const safeHref = value => {
@@ -6,12 +7,6 @@ const safeHref = value => {
   if(/^#sec_[a-z0-9_-]+$/i.test(value))return value;
   try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}
 };
-export function whatsappLink(value,product){
-  const digits=String(value||"").replace(/[\s()+.-]/g,"");
-  if(!/^[1-9][0-9]{7,14}$/.test(digits))return "";
-  const message=product?"Hi! I'm interested in "+String(product.title||"this product")+(product.price?" ("+product.price+")":"")+". Is it available?":"Hi! I'd like to know more about your business.";
-  return "https://wa.me/"+digits+"?text="+encodeURIComponent(message);
-}
 function Link({href,children,...props}){return href?<a href={href} {...props}>{children}</a>:<span {...props}>{children}</span>;}
 function Photo({id,alt,path,urls,profile=false}){const src=urls[id];return <div className={"bio-photo"+(profile?" bio-avatar":"")} {...bind(path)}>{src?<img src={src} alt={alt||""} loading={profile?"eager":"lazy"} decoding="async"/>:<span>{profile?"Your logo":"Add photo"}</span>}</div>;}
 export default function BioStudioTemplate({document,assetUrls={}}){
