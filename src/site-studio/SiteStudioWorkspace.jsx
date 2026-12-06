@@ -942,7 +942,12 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     if (!draft?.id) throw new Error("No saved website draft is available.");
     const cacheKey = draft.id + ":" + String(draft.updated_at || site.updated_at || "");
     const cached = thumbnailPreviewCacheRef.current.get(cacheKey);
-    if (cached) return cached;
+    if (cached) {
+      // Refresh recency without issuing another owner-scoped draft request.
+      thumbnailPreviewCacheRef.current.delete(cacheKey);
+      thumbnailPreviewCacheRef.current.set(cacheKey, cached);
+      return cached;
+    }
     const pending = (async () => {
       const loaded = await loadRegisteredTemplateDraft(adapter, draft.id);
       if (!loaded) throw new Error("The saved website draft could not be loaded.");
@@ -952,9 +957,14 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     })();
     thumbnailPreviewCacheRef.current.set(cacheKey, pending);
     try {
-      return await pending;
+      const result = await pending;
+      // Bound retained preview documents after requests settle. Eviction never
+      // changes a mounted preview or bypasses the existing draft revision key.
+      const cache = thumbnailPreviewCacheRef.current;
+      while (cache.size > 24) cache.delete(cache.keys().next().value);
+      return result;
     } catch (reason) {
-      thumbnailPreviewCacheRef.current.delete(cacheKey);
+      if (thumbnailPreviewCacheRef.current.get(cacheKey) === pending) thumbnailPreviewCacheRef.current.delete(cacheKey);
       throw reason;
     }
   }, [siteDraftIndex]);
