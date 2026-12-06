@@ -1,0 +1,89 @@
+-- REVIEW PROPOSAL ONLY. Not a migration; do not install until integration and replay tests pass.
+-- Reserve before every R2 PUT; retain reservations on ambiguous outcomes.
+-- Never automatically release a reservation without confirming no object exists.
+begin;
+create table private.site_r2_asset_reservations (
+  project_id uuid not null,
+  asset_id text not null check (asset_id ~ '^ast_[A-Za-z0-9_-]{8,80}$'),
+  owner_user_id uuid not null,
+  reserved_bytes bigint not null check (reserved_bytes between 1 and 3145728),
+  state text not null default 'reserved' check (state in ('reserved','stored','quarantined')),
+  created_at timestamptz not null default now(),
+  primary key (project_id, asset_id)
+);
+-- Deliberately no cascading FK: deleting a project must not release budget
+-- while an external R2 object still exists.
+alter table private.site_r2_asset_reservations enable row level security;
+revoke all on private.site_r2_asset_reservations from public, anon, authenticated;
+grant select,insert,update,delete on private.site_r2_asset_reservations to service_role;
+
+create table private.site_r2_monthly_operations (
+  month_utc date primary key,
+  class_a bigint not null default 0 check (class_a between 0 and 800000),
+  class_b bigint not null default 0 check (class_b between 0 and 8000000)
+);
+alter table private.site_r2_monthly_operations enable row level security;
+revoke all on private.site_r2_monthly_operations from public, anon, authenticated;
+grant select,insert,update on private.site_r2_monthly_operations to service_role;
+
+-- Service-only, transactional reservation. The calling server MUST obtain
+-- p_owner_user_id from a verified Supabase session, never from request JSON.
+create function public.reserve_site_r2_upload(
+  p_owner_user_id uuid, p_project_id uuid, p_asset_id text, p_bytes bigint
+) returns boolean
+language plpgsql security invoker set search_path = ''
+as $$
+declare
+  v_month date := date_trunc('month', statement_timestamp() at time zone 'UTC')::date;
+  v_used bigint;
+  v_count bigint;
+  v_project_bytes bigint;
+begin
+  if p_owner_user_id is null or p_project_id is null or p_asset_id is null
+    or p_asset_id !~ '^ast_[A-Za-z0-9_-]{8,80}$'
+    or p_bytes is null or p_bytes not between 1 and 3145728 then return false; end if;
+  -- A single shared lock serializes quota reservations and later cleanup.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('site-r2-budget-v1',0));
+  if not exists (select 1 from public.site_projects p
+    where p.id=p_project_id and p.owner_user_id=p_owner_user_id) then return false; end if;
+  if exists (select 1 from private.site_r2_asset_reservations
+    where project_id=p_project_id and asset_id=p_asset_id) then return false; end if;
+  select coalesce(sum(reserved_bytes),0) into v_used from private.site_r2_asset_reservations;
+  select count(*),coalesce(sum(reserved_bytes),0) into v_count,v_project_bytes
+    from private.site_r2_asset_reservations where project_id=p_project_id;
+  if v_used+p_bytes>8000000000 or v_count>=100 or v_project_bytes+p_bytes>30000000 then return false; end if;
+  insert into private.site_r2_monthly_operations(month_utc) values(v_month) on conflict do nothing;
+  update private.site_r2_monthly_operations set class_a=class_a+1
+    where month_utc=v_month and class_a<800000;
+  if not found then return false; end if;
+  insert into private.site_r2_asset_reservations(project_id,asset_id,owner_user_id,reserved_bytes)
+    values(p_project_id,p_asset_id,p_owner_user_id,p_bytes);
+  return true;
+end;
+$$;
+revoke all on function public.reserve_site_r2_upload(uuid,uuid,text,bigint) from public,anon,authenticated;
+grant execute on function public.reserve_site_r2_upload(uuid,uuid,text,bigint) to service_role;
+
+-- Reserve every billable operation including retries, metadata checks and lists.
+-- The API must call this BEFORE each external request (except the first PUT,
+-- already reserved above). These counters are application ceilings, not a
+-- guarantee against charges from other clients/buckets or provider accounting.
+create function public.reserve_site_r2_operation(p_class text)
+returns boolean language plpgsql security invoker set search_path = ''
+as $$
+declare v_month date := date_trunc('month', statement_timestamp() at time zone 'UTC')::date;
+begin
+  if p_class is null or p_class not in ('A','B') then return false; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('site-r2-budget-v1',0));
+  insert into private.site_r2_monthly_operations(month_utc) values(v_month) on conflict do nothing;
+  if p_class='A' then
+    update private.site_r2_monthly_operations set class_a=class_a+1 where month_utc=v_month and class_a<800000;
+  else
+    update private.site_r2_monthly_operations set class_b=class_b+1 where month_utc=v_month and class_b<8000000;
+  end if;
+  return found;
+end;
+$$;
+revoke all on function public.reserve_site_r2_operation(text) from public,anon,authenticated;
+grant execute on function public.reserve_site_r2_operation(text) to service_role;
+commit;
