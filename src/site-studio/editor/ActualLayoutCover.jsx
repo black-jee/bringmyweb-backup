@@ -1,5 +1,11 @@
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+let staticRendererPromise;
+function loadStaticRenderer() {
+  if (!staticRendererPromise) {
+    staticRendererPromise = import("react-dom/server").then(module => module.renderToStaticMarkup).catch(error => { staticRendererPromise = undefined; throw error; });
+  }
+  return staticRendererPromise;
+}
 
 /* Render only the chosen section, using the same component and assets as the live canvas.
    The sandboxed frame prevents duplicate DOM IDs, focus, navigation and form submission. */
@@ -7,6 +13,14 @@ function ActualLayoutCover({ Renderer, document: siteDocument, section, designId
   const host = useRef(null);
   const frame = useRef(null);
   const [visible, setVisible] = useState(false);
+  const [staticRenderer, setStaticRenderer] = useState(null);
+  const [rendererFailed, setRendererFailed] = useState(false);
+  useEffect(() => {
+    if (!visible || staticRenderer) return;
+    let active = true;
+    loadStaticRenderer().then(render => { if (active) setStaticRenderer(() => render); }).catch(() => { if (active) setRendererFailed(true); });
+    return () => { active = false; };
+  }, [visible, staticRenderer]);
   const [width, setWidth] = useState(0);
   const [height, setHeight] = useState(0);
   const [measured, setMeasured] = useState(0);
@@ -27,14 +41,14 @@ function ActualLayoutCover({ Renderer, document: siteDocument, section, designId
     return () => { observer?.disconnect(); resize?.disconnect(); };
   }, []);
   const html = useMemo(() => {
-    if (!visible || !Renderer || !presetSection) return "";
+    if (!visible || !staticRenderer || !Renderer || !presetSection) return "";
     try {
       const sections = siteDocument.sections.filter(item => item.id === section.id || (section.type === "footer" && item.type === "header")).map(item => item.id === section.id ? presetSection : { ...item, enabled: false });
-      const markup = renderToStaticMarkup(<Renderer document={{ ...siteDocument, sections }} preview assetUrls={assetUrls} />);
+      const markup = staticRenderer(<Renderer document={{ ...siteDocument, sections }} preview assetUrls={assetUrls} />);
       const styles = Array.from(window.document.querySelectorAll('style,link[rel="stylesheet"]')).map(node => node.outerHTML).join("");
       return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="' + window.location.origin + '/">' + styles + '<style>html,body{margin:0!important;padding:0!important;overflow:hidden!important}body{min-height:0!important}main{min-height:0!important}*{animation:none!important;transition:none!important}header,footer{position:static!important}</style></head><body>' + markup + '</body></html>';
     } catch { return ""; }
-  }, [visible, Renderer, siteDocument, section, presetSection, assetUrls]);
+  }, [visible, staticRenderer, Renderer, siteDocument, section, presetSection, assetUrls]);
   const measureFrame = () => {
     measurementCleanup.current();
     try {
@@ -51,7 +65,7 @@ function ActualLayoutCover({ Renderer, document: siteDocument, section, designId
   };
   const scale = Math.min(width / viewport || 1, height / (measured || viewport) || 1);
   return <span ref={host} className="bmw-actual-layout-cover" aria-hidden="true">
-    {html ? <iframe ref={frame} title="Layout preview" tabIndex={-1} sandbox="allow-same-origin" srcDoc={html} onLoad={measureFrame} style={{width:viewport,height:measured || viewport,transform:"translateX(-50%) scale("+scale+")", visibility: measured ? "visible" : "hidden"}}/> : <span className="bmw-actual-layout-cover-placeholder">{visible ? "Preview unavailable" : "Preview"}</span>}
+    {html ? <iframe ref={frame} title="Layout preview" tabIndex={-1} sandbox="allow-same-origin" srcDoc={html} onLoad={measureFrame} style={{width:viewport,height:measured || viewport,transform:"translateX(-50%) scale("+scale+")", visibility: measured ? "visible" : "hidden"}}/> : <span className="bmw-actual-layout-cover-placeholder">{rendererFailed || (visible && staticRenderer) ? "Preview unavailable" : "Loading preview…"}</span>}
   </span>;
 }
 export default memo(ActualLayoutCover);
