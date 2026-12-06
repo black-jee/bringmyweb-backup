@@ -12,6 +12,21 @@ export function createPrivateR2Adapter(bucket,{enabled=false}={}){
    const stored=await bucket.put(key,bytes,{onlyIf:{etagDoesNotMatch:"*"},httpMetadata:{contentType:mime,cacheControl:"private, no-store"}});
    return !!stored&&stored.size===bytes.length;
   },
+  // Only call after the server has established a durable cleanup claim
+  // and excluded any in-flight PUT for this immutable key.
+  // DELETE success alone is not a receipt; caller must reserve a Class B
+  // operation and independently confirm absence with headOnce.
+  async deleteOnce(key){
+   guard(key);
+   await bucket.delete(key);
+  },
+  async headOnce(key){
+   guard(key);
+   const object=await bucket.head(key);
+   if(object===null)return null;
+   if(!object||!Number.isSafeInteger(object.size)||object.size<0)throw new Error("Invalid R2 metadata");
+   return {size:object.size};
+  },
   async getOnce(key,maxBytes){
    guard(key);
    if(!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>MAX)throw new Error("Invalid read limit");
