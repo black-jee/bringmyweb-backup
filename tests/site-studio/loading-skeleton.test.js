@@ -11,7 +11,10 @@ test("Shared loading skeletons are accessible, responsive and reduced-motion awa
   assert.match(component, /role="status"/);
   assert.match(component, /aria-live="polite"/);
   assert.match(component, /aria-label={title}/);
-  assert.doesNotMatch(component, /<h1>|<p>|{description}/);
+  assert.match(component, /variant !== "public" && <div className="bmw-loading-heading">/);
+  assert.match(component, /<h1>\{title\}<\/h1>/);
+  assert.match(component, /\{description && <p>\{description\}<\/p>\}/);
+  assert.match(component, /variant === "public" && <div className="studio-loading-state__brand" aria-hidden="true"><i\/><\/div>/);
   assert.match(component, /StudioLoadingSkeleton variant={variant} count={count}/);
   assert.match(component, /studio-skeleton-grid/);
   assert.match(css, /studio-skeleton-grid--rows/);
