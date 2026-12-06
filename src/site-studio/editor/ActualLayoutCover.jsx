@@ -1,0 +1,46 @@
+import React, { memo, useEffect, useMemo, useRef, useState } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+
+/* Render only the chosen section, using the same component and assets as the live canvas.
+   The sandboxed frame prevents duplicate DOM IDs, focus, navigation and form submission. */
+function ActualLayoutCover({ Renderer, document: siteDocument, section, assetUrls }) {
+  const host = useRef(null);
+  const frame = useRef(null);
+  const [visible, setVisible] = useState(false);
+  const [width, setWidth] = useState(0);
+  const [height, setHeight] = useState(0);
+  const [measured, setMeasured] = useState(0);
+  const viewport = typeof window !== "undefined" && window.innerWidth <= 760 ? 390 : 1024;
+  useEffect(() => {
+    const node = host.current;
+    if (!node) return;
+    const measure = () => { setWidth(node.clientWidth); setHeight(node.clientHeight); };
+    measure();
+    const resize = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    resize?.observe(node);
+    if (typeof IntersectionObserver === "undefined") setVisible(true);
+    const observer = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(entries => setVisible(entries.some(entry => entry.isIntersecting)), { rootMargin: "80px" }) : null;
+    observer?.observe(node);
+    return () => { observer?.disconnect(); resize?.disconnect(); };
+  }, []);
+  const html = useMemo(() => {
+    if (!visible || !Renderer || !section) return "";
+    try {
+      const sections = siteDocument.sections.filter(item => item.id === section.id || (section.type === "footer" && item.type === "header")).map(item => item.id === section.id ? section : { ...item, enabled: false });
+      const markup = renderToStaticMarkup(<Renderer document={{ ...siteDocument, sections }} preview assetUrls={assetUrls} />);
+      const styles = Array.from(window.document.querySelectorAll('style,link[rel="stylesheet"]')).map(node => node.outerHTML).join("");
+      return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="' + window.location.origin + '/">' + styles + '<style>html,body{margin:0!important;padding:0!important;overflow:hidden!important}body{min-height:0!important}main{min-height:0!important}*{animation:none!important;transition:none!important}header,footer{position:static!important}</style></head><body>' + markup + '</body></html>';
+    } catch { return ""; }
+  }, [visible, Renderer, siteDocument, section, assetUrls]);
+  const measureFrame = () => {
+    try {
+      const doc = frame.current?.contentDocument;
+      if (doc?.body) setMeasured(Math.max(1,doc.body.scrollHeight,doc.body.getBoundingClientRect().height));
+    } catch { /* frame remains noninteractive */ }
+  };
+  const scale = Math.min(width / viewport || 1, height / (measured || viewport) || 1);
+  return <span ref={host} className="bmw-actual-layout-cover" aria-hidden="true">
+    {html ? <iframe ref={frame} title="Layout preview" tabIndex={-1} sandbox="allow-same-origin" srcDoc={html} onLoad={measureFrame} style={{width:viewport,height:measured || viewport,transform:"translateX(-50%) scale("+scale+")"}}/> : <span className="bmw-actual-layout-cover-placeholder">{visible ? "Preview unavailable" : "Preview"}</span>}
+  </span>;
+}
+export default memo(ActualLayoutCover);
