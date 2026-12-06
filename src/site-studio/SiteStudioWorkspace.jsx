@@ -26,6 +26,7 @@ import "./site-studio-app.css";
 import "./refresh/studio-refresh-theme.css";
 import "./familiar-flow-system.css";
 import "./refresh/everyday-flow-theme.css";
+import "./reconstruction/private-preview.css";
 
 const AdvancedVisualEditor = lazy(() => import("./advanced-editor/AdvancedVisualEditor.jsx"));
 // Easy Editing is eagerly included in the workspace bundle so opening this mode
