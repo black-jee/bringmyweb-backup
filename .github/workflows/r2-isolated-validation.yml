@@ -7,6 +7,7 @@ on:
       - 'supabase/proposals/r2-read-authorization.sql'
       - 'src/site-studio/r2-read-client*'
       - 'src/site-studio/r2-image-scope*'
+      - 'src/site-studio/r2-mixed-assets*'
       - 'supabase/proposals/r2-assets/**'
       - 'supabase/functions/_shared/site-asset-content.ts'
       - 'tests/site-studio/r2-worker-adapter.test.js'
@@ -36,7 +37,7 @@ jobs:
           deno-version: v2.9.6
       - run: deno test supabase/proposals/r2-assets/upload-core.test.ts supabase/proposals/r2-assets/read-core.test.ts supabase/proposals/r2-assets/cleanup-core.test.ts supabase/proposals/r2-assets/supabase-adapter.test.ts supabase/proposals/r2-assets/worker.test.ts
       - run: node --test tests/site-studio/r2-worker-adapter.test.js
-      - run: node --test supabase/proposals/r2-assets/read-authorization.test.mjs supabase/proposals/r2-assets/worker-routing.test.mjs src/site-studio/r2-read-client.test.mjs src/site-studio/r2-image-scope.test.mjs
+      - run: node --test supabase/proposals/r2-assets/read-authorization.test.mjs supabase/proposals/r2-assets/worker-routing.test.mjs src/site-studio/r2-read-client.test.mjs src/site-studio/r2-image-scope.test.mjs src/site-studio/r2-mixed-assets.test.mjs
       - name: Isolated quota SQL replay and smoke test
         run: |
           psql -X -v ON_ERROR_STOP=1 -h localhost -U postgres -d fixture <<'SQL'

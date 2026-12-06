@@ -1,3 +1,5 @@
+import { previewR2Endpoint, resolveMixedAssets } from "./r2-mixed-assets.mjs";
+import { collectSiteAssetIds } from "./site-asset-identifiers.js";
 import { resolvePublicSiteAssetUrls } from "./site-asset-urls.js";
 import React, { useEffect, useMemo, useState } from "react";
 import "./public-loading.css";
@@ -17,6 +19,7 @@ const deploymentAccess = getSiteStudioDeploymentAccess({
 
 const PUBLIC_SITE_LOAD_TIMEOUT_MS = 15000;
 const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
+const R2_READ_ENDPOINT = previewR2Endpoint({ enabled: import.meta.env.VITE_SITE_R2_READ_ENABLED === "true", environment: deploymentEnvironment, supabaseUrl: SUPABASE_URL, privateDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, endpoint: import.meta.env.VITE_SITE_R2_ENDPOINT });
 const PUBLIC_REVIEWS_ENABLED = import.meta.env.VITE_SITE_PUBLIC_REVIEWS_ENABLED === "true";
 const PUBLIC_ENQUIRIES_ENABLED = import.meta.env.VITE_SITE_PUBLIC_ENQUIRIES_ENABLED === "true";
 const PUBLIC_FORMS_ENABLED = import.meta.env.VITE_SITE_PUBLIC_FORMS_ENABLED === "true";
@@ -35,7 +38,10 @@ const rendererLoaders = {
   tpl_imported_website_v1: () => import("./renderer/ImportedWebsiteRenderer.jsx")
 };
 
-const resolveSiteAssetUrls = (document, projectId) => resolvePublicSiteAssetUrls(publicSupabase, document, projectId, { deploymentEnvironment, privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, supabaseUrl: SUPABASE_URL });
+const resolveSiteAssetUrls = (document, projectId) => resolveMixedAssets({
+  assetIds: collectSiteAssetIds(document), projectId, endpoint: R2_READ_ENDPOINT,
+  resolveLegacy: (legacyDocument, id) => resolvePublicSiteAssetUrls(publicSupabase, legacyDocument, id, { deploymentEnvironment, privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, supabaseUrl: SUPABASE_URL })
+});
 
 function preloadPublicHeroImage(record, packageId, assetUrls = {}) {
   const heroSection = Array.isArray(record?.document?.sections)

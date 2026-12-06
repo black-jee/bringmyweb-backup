@@ -145,3 +145,11 @@ India legal readiness: docs/DIMW-PRIVACY-DATA-PROTECTION-LEGAL-READINESS.md is a
 - Prepared `r2-image-scope.mjs` for mounted private previews: abort previous scope, revoke object URLs once, reject late results, deduplicate and resolve serially, bound asset count, revoke partial results. Actual local Node 22.16.0: 8/8 new lifecycle tests passed; exact blob IDs 7186f47bbb1a733691a21c730899b8e5b946f399 and 73b144310c5e10439b9872cdb2cdda6bd5cebb79.
 - Added lifecycle tests to existing runtime and isolated workflow commands; no CI dispatch. Public renderer contract added but not run in this checkpoint. Workspace integration still needs scope adoption and thumbnail cache isolation; no R2 upload or read flags enabled. Existing Supabase image path unchanged. No deployment, database modifications, customer data mutations or Production changes.
 
+
+## R2 mixed read integration — 2026-12-07
+
+- Connected mixed legacy/R2 read resolution to active editor/private preview and both public renderer entry points. Preview-only R2 reads require explicit flag, Testing001 exact URL, private delivery and canonical configured dedicated Worker origin. No new upload path enabled; existing uploads stay on Supabase. Reserved R2 identifiers never go to legacy Storage. Disabled lane omits R2 images while preserving legacy resolution.
+- Owner reads use scoped object URLs, exact current session owner, abort/revoke on replacement, workspace cleanup and sign-out. Thumbnail cache intentionally omits R2 images (no shared Blob URLs). This is a deliberate temporary preview limitation, not completed thumbnail parity.
+- Actual local Node v22.16.0: 8/8 new mixed resolver tests passed; exact blobs 261a7775a7fa45055a00a863e1c80676fed98980 and e928ba9ff77f79c2a8d42749d07b38a3d9dd48d7. JSX runtime, React lifecycle, full regression, SQL replay and hosted behavior not validated in this checkpoint. Existing config flags remain off; no CI dispatch, deployment, database mutation or Production change.
+- Remaining: full SQL/Deno validation, browser editor/routing acceptance (including navigation and sign-out races), upload integration, deletion reconciliation and storage budget validation, then separate approved Preview release. Do not enable R2 before these pass.
+

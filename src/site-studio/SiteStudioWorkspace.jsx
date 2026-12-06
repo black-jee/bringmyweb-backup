@@ -1,3 +1,6 @@
+import { previewR2Endpoint, resolveMixedAssets } from "./r2-mixed-assets.mjs";
+import { collectSiteAssetIds } from "./site-asset-identifiers.js";
+import { createR2ImageScope } from "./r2-image-scope.mjs";
 import { assertPrivateSiteAssetDelivery, resolveOwnerSiteAssetUrls, resolvePublicSiteAssetUrls } from "./site-asset-urls.js";
 import { optimizeSiteImage, IMAGE_ALLOWED_TYPES } from "./site-image-optimization.js";
 import { StudioLoadingSkeleton, StudioLoadingState } from "./StudioLoadingSkeleton.jsx";
@@ -57,6 +60,7 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 const SITE_STUDIO_DEPLOYMENT_ENVIRONMENT = String(import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT || (typeof __VERCEL_ENV__ === "string" ? __VERCEL_ENV__ : "development")).toLowerCase();
 const IS_PRODUCTION_DEPLOYMENT = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "production";
 const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
+const R2_READ_ENDPOINT = previewR2Endpoint({ enabled: import.meta.env.VITE_SITE_R2_READ_ENABLED === "true", environment: SITE_STUDIO_DEPLOYMENT_ENVIRONMENT, supabaseUrl: SUPABASE_URL, privateDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, endpoint: import.meta.env.VITE_SITE_R2_ENDPOINT });
 const CUSTOMER_SUPPORT_ENABLED = import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true";
 const SITE_BILLING_HISTORY_ENABLED = import.meta.env.VITE_SITE_BILLING_HISTORY_ENABLED === "true";
 const SITE_ACCOUNT_DELETION_ENABLED = import.meta.env.VITE_SITE_ACCOUNT_DELETION_ENABLED === "true";
@@ -87,7 +91,13 @@ function withWorkspaceRequestTimeout(request, label, timeoutMs = 15000) {
   ]).finally(() => window.clearTimeout(timeoutId));
 }
 const EMPTY_PREVIEW_ASSET_URLS = Object.freeze({});
-const resolveSiteAssetUrls = (document, projectId) => resolveOwnerSiteAssetUrls(supabase, document, projectId, { deploymentEnvironment: SITE_STUDIO_DEPLOYMENT_ENVIRONMENT, privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, bucketName: ASSET_BUCKET });
+const resolveLegacyOwnerSiteAssetUrls = (document, projectId) => resolveOwnerSiteAssetUrls(supabase, document, projectId, { deploymentEnvironment: SITE_STUDIO_DEPLOYMENT_ENVIRONMENT, privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, bucketName: ASSET_BUCKET });
+// Thumbnail cache retains only legacy URLs, never authenticated R2 Blob URLs.
+const resolveSiteAssetUrls = (document, projectId) => resolveMixedAssets({ assetIds: collectSiteAssetIds(document), projectId, resolveLegacy: resolveLegacyOwnerSiteAssetUrls });
+const resolveMixedPublicSiteAssets = (document, projectId) => resolveMixedAssets({
+  assetIds: collectSiteAssetIds(document), projectId, endpoint: R2_READ_ENDPOINT,
+  resolveLegacy: (legacyDocument, id) => resolvePublicSiteAssetUrls(supabase, legacyDocument, id, { deploymentEnvironment: SITE_STUDIO_DEPLOYMENT_ENVIRONMENT, privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, supabaseUrl: SUPABASE_URL })
+});
 const adapter = createSupabaseDraftAdapter(supabase);
 const activeTemplatePackages = SITE_STUDIO_TEMPLATE_REGISTRY.list();
 // Imported Website remains registered for existing drafts, but is not offered as a new starter.
@@ -248,10 +258,7 @@ function SiteStudioPublicPage({ slug }) {
   useEffect(() => {
     if (!record) { setAssetUrls({}); return undefined; }
     let active = true;
-    resolvePublicSiteAssetUrls(supabase, record.document, record.project_id, {
-      privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED,
-      supabaseUrl: SUPABASE_URL
-    }).then((urls) => { if (active) setAssetUrls(urls); })
+    resolveMixedPublicSiteAssets(record.document, record.project_id).then((urls) => { if (active) setAssetUrls(urls); })
       .catch(() => { if (active) setAssetUrls({}); });
     return () => { active = false; };
   }, [record]);
@@ -661,6 +668,42 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [enquirySort, setEnquirySort] = useState("newest");
   const [inboxLoading, setInboxLoading] = useState(false);
   const [assetUrls, setAssetUrls] = useState({});
+  const r2ImageScope = useMemo(() => createR2ImageScope(), [user.id]);
+  useEffect(() => {
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || (session?.user?.id && session.user.id !== user.id)) {
+        r2ImageScope.close();
+        thumbnailPreviewCacheRef.current.clear();
+        setAssetUrls({});
+      }
+    });
+    return () => {
+      data?.subscription?.unsubscribe();
+      r2ImageScope.close();
+      thumbnailPreviewCacheRef.current.clear();
+    };
+  }, [r2ImageScope, user.id]);
+  useEffect(() => {
+    if (["sites", "templates", "template-preview", "profile", "billing", "help", "inbox"].includes(screen)) {
+      r2ImageScope.close();
+      setAssetUrls({});
+    }
+  }, [screen, r2ImageScope]);
+  const loadActiveSiteAssetUrls = async (document, projectId) => {
+    const lease = r2ImageScope.begin();
+    setAssetUrls({});
+    const urls = await resolveMixedAssets({
+      assetIds: collectSiteAssetIds(document), projectId, endpoint: R2_READ_ENDPOINT,
+      resolveLegacy: resolveLegacyOwnerSiteAssetUrls, owner: user.id, lease,
+      getSession: async () => {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        return data.session;
+      }
+    });
+    if (!lease.isCurrent()) throw new Error("Image preview has changed.");
+    setAssetUrls(urls);
+  };
   const [editorDirty, setEditorDirty] = useState(false);
   const screenRef = React.useRef(screen);
   const editorDirtyRef = React.useRef(editorDirty);
@@ -1074,7 +1117,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         const loaded = await withWorkspaceRequestTimeout(loadRegisteredTemplateDraft(adapter, draft.id), "Loading your saved website");
         if (!loaded) throw new Error("The saved website draft could not be restored.");
         if (!active) return;
-        setSelectedTemplateId(loaded.packageId); setActiveDraft({ ...loaded, projectId: site.id, siteStatus: site.status }); setAssetUrls(await resolveSiteAssetUrls(loaded.document, site.id)); setEditorDirty(false);
+        setSelectedTemplateId(loaded.packageId); setActiveDraft({ ...loaded, projectId: site.id, siteStatus: site.status }); await loadActiveSiteAssetUrls(loaded.document, site.id); setEditorDirty(false);
       } catch (reason) { if (active) { setError(reason.message || "Could not restore this Site Studio page."); setScreen("sites"); } }
       finally { if (active) { setBusy(false); setRouteRestoring(false); } }
     };
@@ -1181,7 +1224,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (!created?.site_draft_id || !created?.project_id) throw new Error("The server did not return the new website IDs.");
       const loaded = await loadRegisteredTemplateDraft(adapter, created.site_draft_id);
       setActiveDraft({ ...loaded, projectId: created.project_id });
-      setAssetUrls(await resolveSiteAssetUrls(loaded.document, created.project_id));
+      await loadActiveSiteAssetUrls(loaded.document, created.project_id);
       setSelectedTemplateId(packageId);
       setScreen("editor-mode");
       setNotice("Your private " + metadata.name + " website draft is ready.");
@@ -1215,7 +1258,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (!loaded) throw new Error("The draft could not be found.");
       setSelectedTemplateId(loaded.packageId);
       setActiveDraft({ ...loaded, projectId: site.id, siteStatus: site.status });
-      setAssetUrls(await resolveSiteAssetUrls(loaded.document, site.id));
+      await loadActiveSiteAssetUrls(loaded.document, site.id);
       setEditorDirty(false);
       setScreen("editor-mode");
     } catch (reason) { setError(reason.message || "Could not open this website."); }
@@ -1358,7 +1401,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (!loaded) throw new Error("The website draft could not be found.");
       setSelectedTemplateId(loaded.packageId);
       setActiveDraft({ ...loaded, projectId: site.id, siteStatus: site.status });
-      setAssetUrls(await resolveSiteAssetUrls(loaded.document, site.id));
+      await loadActiveSiteAssetUrls(loaded.document, site.id);
       setEditorDirty(false);
       setScreen("site-preview");
     } catch (reason) {

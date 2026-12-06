@@ -1,3 +1,13 @@
+## R2 mixed read integration — 2026-12-07
+
+- Connected mixed legacy/R2 read resolution to active editor/private preview and both public renderer entry points. Preview-only R2 reads require explicit flag, Testing001 exact URL, private delivery and canonical configured dedicated Worker origin. No new upload path enabled; existing uploads stay on Supabase. Reserved R2 identifiers never go to legacy Storage. Disabled lane omits R2 images while preserving legacy resolution.
+- Owner reads use scoped object URLs, exact current session owner, abort/revoke on replacement, workspace cleanup and sign-out. Thumbnail cache intentionally omits R2 images (no shared Blob URLs). This is a deliberate temporary preview limitation, not completed thumbnail parity.
+- Actual local Node v22.16.0: 8/8 new mixed resolver tests passed; exact blobs 261a7775a7fa45055a00a863e1c80676fed98980 and e928ba9ff77f79c2a8d42749d07b38a3d9dd48d7. JSX runtime, React lifecycle, full regression, SQL replay and hosted behavior not validated in this checkpoint. Existing config flags remain off; no CI dispatch, deployment, database mutation or Production change.
+- Remaining: full SQL/Deno validation, browser editor/routing acceptance (including navigation and sign-out races), upload integration, deletion reconciliation and storage budget validation, then separate approved Preview release. Do not enable R2 before these pass.
+
+
+---
+
 ## R2 private preview lifecycle and public renderer parity — 2026-12-07
 
 - Found independent launch blocker: actual `SiteStudioPublicApp.jsx` lazy public renderer map omitted SkillBridge and BioStudio. Added both exact registry IDs with their existing default-exported Template.jsx components. Added four-launch-template static regression contract. No browser build or deployed acceptance yet.
