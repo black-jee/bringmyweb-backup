@@ -17,7 +17,9 @@ test("dark appearance controls are paused and Easy Editing stays in light mode",
 test("dormant dark-mode styles remain scoped to editor chrome and preserve customer website previews", async () => {
   const css = await readFile(cssPath, "utf8");
   assert.ok(css.includes('.easy-editing[data-theme="dark"]'));
-  assert.ok(css.includes('.easy-editing[data-theme="dark"] .easy-editing__panel'));
-  assert.ok(css.includes('.easy-editing[data-theme="dark"] .easy-editing__field input'));
-  assert.ok(css.includes("Deliberately do not theme .easy-editing__render"));
+  assert.match(css, /\.easy-editing\[data-theme="dark"\]\{[^}]*--easy-surface:[^}]*--easy-ink:/);
+  assert.match(css, /\.easy-editing__panel,\.easy-editing__content-panel\{[^}]*background:var\(--easy-surface\)/);
+  assert.match(css, /\.easy-editing__field input[^}]*background:var\(--easy-surface\)/);
+  assert.doesNotMatch(css, /\.easy-editing\[data-theme="dark"\]\s+\.easy-editing__render/);
+  assert.match(css, /\.easy-editing__render\{[^}]*background:#fff/);
 });
