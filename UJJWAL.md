@@ -1,3 +1,12 @@
+## R2 verified endpoint and release preflight — 2026-12-07
+
+- Read-only Cloudflare API confirmed account workers.dev subdomain blackjee-learn, and bringmyweb-assets-preview script public endpoint and preview URLs both disabled. Approved eventual origin https://bringmyweb-assets-preview.blackjee-learn.workers.dev (not currently accessible). Managed R2 public domain disabled. Bucket lifecycle contains only enabled Default Multipart Abort Rule (604800 seconds), no object expiration rule returned. No change to Cloudflare configuration.
+- Fixed a credential routing risk: Preview browser endpoint and server cleanup gate now pin the exact verified hostname instead of accepting same-named Workers on any account. Added three lookalike-account regression tests; all 28 affected local Node tests passed, including existing mixed assets, thumbnail and deletion gate tests. Exact five tested blobs verified before branch update. No full suite rerun in this checkpoint.
+- GitHub Actions R2 isolated validation workflow active (443239667), last observed successful run 47685849823 on older 4b7246edb4bca9454b5657301f107c3827dcacfb. Connected GitHub tool does not support manual workflow dispatch (GET-only fetch and rerun tools). Owner may initiate one isolated workflow via Actions UI on preview/ui-reconstruction-20261206; do not use artificial unrelated commits or rerun old code to claim current validation. No new CI run, deployment, SQL installation, customer data mutation or Production change. All R2 flags remain disabled. PostgreSQL/Deno, hosted concurrency, marker retention, installation and browser validation remain open.
+
+
+---
+
 ## R2 entry-point validation — 2026-12-07
 
 - Fresh Node 22.16.0 rerun: 122/122 retained local tests passed, no failures or skips. New full Worker entry-point mock suite: 11/11 passed. Total 133 local test passes, not a full repository run. Verified exact current TypeScript Worker/core/adapter and helper sources by Git blob hashes. TypeScript 5.8.3 isolated noEmit (allowJs, checkJs false, ES2022/DOM, NodeNext) passed, not a full application typecheck or Deno runtime.

@@ -5,7 +5,7 @@ export function previewR2Endpoint({ enabled, environment, supabaseUrl, privateDe
   if (enabled !== true || environment !== 'preview' || supabaseUrl !== TESTING || privateDelivery !== true) return null;
   try {
     const url = new URL(endpoint);
-    if (url.protocol !== 'https:' || url.port || url.username || url.password || url.pathname !== '/' || url.search || url.hash || !/^bringmyweb-assets-preview\.[a-z0-9-]+\.workers\.dev$/.test(url.hostname)) return null;
+    if (url.protocol !== 'https:' || url.port || url.username || url.password || url.pathname !== '/' || url.search || url.hash || url.hostname !== 'bringmyweb-assets-preview.blackjee-learn.workers.dev') return null;
     return url.origin;
   } catch { return null; }
 }

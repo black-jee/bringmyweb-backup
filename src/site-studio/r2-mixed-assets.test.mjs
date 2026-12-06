@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {previewR2Endpoint,resolveMixedAssets} from './r2-mixed-assets.mjs';
 import {createR2ImageScope} from './r2-image-scope.mjs';
-const endpoint='https://bringmyweb-assets-preview.example.workers.dev',projectId='22222222-2222-4222-8222-222222222222',owner='owner-1',r2='ast_r2_example123',legacy='ast_old12345';
+const endpoint='https://bringmyweb-assets-preview.blackjee-learn.workers.dev',projectId='22222222-2222-4222-8222-222222222222',owner='owner-1',r2='ast_r2_example123',legacy='ast_old12345';
 const config={enabled:true,environment:'preview',supabaseUrl:'https://vctyqqzedytovfsayqae.supabase.co',privateDelivery:true,endpoint};
 const resolveLegacy=async(doc,id)=>{assert.equal(id,projectId);assert.deepEqual(doc.sections,[{assetId:legacy}]);return {[legacy]:'https://legacy.test/image'};};
 const args={assetIds:[legacy,r2,'ast_r2_bad'],projectId,resolveLegacy};
@@ -14,3 +14,4 @@ test('mismatched session fails closed without private reads',async()=>{const lea
 test('owner cannot resolve R2 without scoped lifecycle',async()=>{await assert.rejects(resolveMixedAssets({...args,endpoint,owner}),/scope required/);});
 test('late legacy response cannot reach private reads after scope closes',async()=>{const scope=createR2ImageScope(),lease=scope.begin();let finish;const pending=resolveMixedAssets({...args,endpoint,owner,lease,resolveLegacy:()=>new Promise(r=>{finish=r;}),getSession:()=>assert.fail('session')});scope.close();finish({});await assert.rejects(pending,/changed/);});
 test('R2 only document never accesses legacy storage',async()=>{const urls=await resolveMixedAssets({assetIds:[r2],projectId,endpoint,resolveLegacy:()=>assert.fail('legacy')});assert.equal(urls[r2],endpoint+'/v1/public-assets/'+projectId+'/'+r2);});
+test('same Worker name on a foreign account cannot receive owner credentials',()=>{assert.equal(previewR2Endpoint({...config,endpoint:'https://bringmyweb-assets-preview.other-account.workers.dev'}),null);});

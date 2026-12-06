@@ -15,7 +15,7 @@ export function createR2DeletionGate({supabaseUrl,endpoint,token,fetcher=fetch})
     try {
       if((await manifest()).length===0)return;
       const url=new URL(endpoint);
-      if(url.protocol!=='https:'||url.port||url.username||url.password||url.pathname!=='/'||url.search||url.hash||!/^bringmyweb-assets-preview\.[a-z0-9-]+\.workers\.dev$/.test(url.hostname)||typeof token!=='string'||! /^[0-9a-f]{64}$/.test(token))throw pending();
+      if(url.protocol!=='https:'||url.port||url.username||url.password||url.pathname!=='/'||url.search||url.hash||url.hostname !== 'bringmyweb-assets-preview.blackjee-learn.workers.dev'||typeof token!=='string'||! /^[0-9a-f]{64}$/.test(token))throw pending();
       const response=await fetcher(url.origin+'/internal/v1/account-cleanup/'+userId,{method:'POST',headers:{Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(20000)});
       // Never trust a Worker success response alone. Recheck durable state.
       if(response.status!==200)throw pending();

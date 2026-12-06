@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createR2DeletionGate} from './r2-deletion-gate.mjs';
-const userId='11111111-1111-4111-8111-111111111111',supabaseUrl='https://vctyqqzedytovfsayqae.supabase.co',endpoint='https://bringmyweb-assets-preview.example.workers.dev',token='a'.repeat(64);
+const userId='11111111-1111-4111-8111-111111111111',supabaseUrl='https://vctyqqzedytovfsayqae.supabase.co',endpoint='https://bringmyweb-assets-preview.blackjee-learn.workers.dev',token='a'.repeat(64);
 const config={supabaseUrl,endpoint,token};
 const adminFor=(...data)=>({rpc:async(name,args)=>{assert.equal(name,'list_site_r2_account_cleanup');assert.deepEqual(args,{p_owner_user_id:userId});return {data:data.shift(),error:null};}});
 const success=()=>Response.json({code:'cleanup_confirmed'});
@@ -13,3 +13,4 @@ test('success response with remaining rows cannot permit Auth deletion',async()=
 test('malformed or missing job manifest fails closed before network',async()=>{for(const rows of [null,{},Array(9).fill({})])await assert.rejects(createR2DeletionGate({...config,fetcher:()=>assert.fail('network')})(adminFor(rows),userId),/pending/);});
 test('worker error, wrong receipt and network failure never retry',async()=>{for(const mode of ['status','receipt','throw']){let n=0;await assert.rejects(createR2DeletionGate({...config,fetcher:async()=>{n++;if(mode==='throw')throw Error('network');return mode==='status'?new Response('',{status:409}):Response.json({code:'other'});}})(adminFor([{}]),userId),/pending/);assert.equal(n,1);}});
 test('database RPC error cannot permit account removal',async()=>{await assert.rejects(createR2DeletionGate({...config,fetcher:()=>assert.fail('network')})({rpc:async()=>({error:{message:'missing RPC'}})},userId),/pending/);});
+test('cleanup secret never goes to a same-named foreign Worker',async()=>{await assert.rejects(createR2DeletionGate({...config,endpoint:'https://bringmyweb-assets-preview.other-account.workers.dev',fetcher:()=>assert.fail('network')})(adminFor([{}]),userId),/pending/);});
