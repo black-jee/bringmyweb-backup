@@ -1,4 +1,7 @@
 import { createTemplatePackageRegistry } from "./template-package-contract.js";
+import BIO_STUDIO_SCHEMA from "./bio-studio/schema.json";
+import BIO_STUDIO_DEFAULT_DATA from "./bio-studio/default-data.json";
+import BioStudioTemplate from "./bio-studio/Template.jsx";
 import UniversalSimpleTemplateEditor from "../editor/UniversalSimpleTemplateEditor.jsx";
 import SERENE_STUDIO_SCHEMA from "./serene-studio/schema.json";
 import SERENE_STUDIO_DEFAULT_DATA from "./serene-studio/default-data.json";
@@ -243,7 +246,24 @@ export const SITE_STUDIO_TEMPLATE_REGISTRY = createTemplatePackageRegistry([
     },
     Renderer: SkillBridgeEducationTemplate
   }
-
+,
+  {
+    manifest: BIO_STUDIO_SCHEMA,
+    defaultDocument: BIO_STUDIO_DEFAULT_DATA,
+    metadata: {
+      id: BIO_STUDIO_SCHEMA.packageId,
+      version: BIO_STUDIO_SCHEMA.packageVersion,
+      name: "BioStudio — Instagram Storefront",
+      description: "A mobile-first link-in-bio storefront for small sellers and creators, with product photos, prices and direct WhatsApp enquiries.",
+      category: "Creators & Bio Links",
+      tier: "free",
+      tags: ["instagram", "bio-link", "products", "whatsapp", "small-business"],
+      useCases: ["Instagram seller", "Home bakery", "Jewellery shop", "Makeup artist", "Independent creator"],
+      status: "draft"
+    },
+    preview: { stylesheets: ["./packages/bio-studio/styles.css"] },
+    Renderer: BioStudioTemplate
+  }
 ]);
 
 export const getSiteStudioTemplate = (packageId) => SITE_STUDIO_TEMPLATE_REGISTRY.get(packageId);
