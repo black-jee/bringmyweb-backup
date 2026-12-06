@@ -49,3 +49,28 @@ export function getLayoutCoverTitle(section) {
   const title = [props.title, props.heading, props.headline, props.brandName].find(value => typeof value === "string" && value.trim());
   return title?.trim() || ({services:"Our services", enquiry_form:"Enquiry form", universal_form:"Contact form", contact_info:"Contact details"}[section?.type] || String(section?.type || "Page section").replaceAll("_"," "));
 }
+
+/** Preset-specific cover composition, separate from the legacy shape fallback. */
+const PRESET_COVERS = Object.freeze({
+ hero: {split:"intro-split",centered:"intro-centered",contained:"intro-contained","image-left":"intro-image-left","full-bleed":"intro-full",minimal:"intro-minimal",banner:"intro-banner","split-screen":"intro-split","centered-editorial":"intro-centered","dark-panel":"intro-dark","visual-showcase":"intro-showcase"},
+ about: {split:"intro-split","image-first":"intro-image-left",centered:"intro-centered",card:"intro-contained",wide:"intro-banner",minimal:"intro-minimal","asymmetric-story":"intro-split","manifesto-metrics":"intro-metrics","founder-spotlight":"intro-image-left"},
+ header: {classic:"nav-inline",centered:"nav-centered",compact:"nav-compact","solid-split":"nav-inline","transparent-float":"nav-float","cta-forward":"nav-cta","minimal-drawer":"nav-drawer"},
+ footer: {classic:"nav-inline",centered:"nav-centered",columns:"nav-columns","multi-column":"nav-columns","minimal-editorial":"nav-centered","dark-agency-grid":"nav-dark"},
+ services: {cards:"cards","icon-list":"list","image-cards":"images",numbered:"numbered",featured:"featured",minimal:"minimal","three-col-cards":"cards","four-col-compact":"dense","featured-grid":"featured","horizontal-editorial":"list","image-led-grid":"images"},
+ carousel: {minimal:"minimal",modern:"cards",elegant:"elegant",editorial:"list",creative:"masonry","full-width":"featured","compact-cards":"dense"},
+ trust_bar: {"capability-strip":"strip","workflow-cards":"cards","editorial-proof":"featured"},
+ portfolio: {cards:"cards",featured:"featured",compact:"dense","bento-masonry":"masonry","case-study-deep":"featured","minimal-grid":"minimal","horizontal-rail":"strip"},
+ why_choose_us: {"dark-cards":"dark-cards","numbered-pillars":"numbered","featured-principle":"featured"},
+ testimonials: {cards:"cards",minimal:"minimal",featured:"featured","featured-spotlight":"featured","three-col-grid":"cards","horizontal-rail":"strip","compact-wall":"dense"},
+ pricing: {cards:"cards",featured:"featured",compact:"dense","three-tier-cards":"cards","featured-retainer":"featured","scope-comparison-table":"table"},
+ faq: {accordion:"list",cards:"cards",compact:"dense","split-accordion":"featured","two-col-grid":"two-col","compact-accordion":"list"},
+ enquiry_form: {modern:"form-card",minimal:"form-minimal",wide:"form-split","split-consultation":"form-split","centered-card":"form-card","guided-form-card":"form-guided","compact-inline-bar":"form-inline"},
+ final_cta: {"emerald-banner":"intro-banner","dark-editorial-card":"intro-dark","split-cta":"intro-split"},
+ products: {cards:"cards",compact:"dense",featured:"featured",list:"list"},
+ contact_info: {split:"featured",centered:"centered",compact:"list"},
+ gallery: {grid:"images",masonry:"masonry",strip:"strip"}
+});
+export function getPresetCoverShape(id, sectionType) {
+  const key = String(id || "").toLowerCase();
+  return PRESET_COVERS[sectionType]?.[key] || getLayoutCoverShape(key, sectionType);
+}
