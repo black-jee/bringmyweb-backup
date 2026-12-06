@@ -1,3 +1,12 @@
+## R2 gated fence integration — 2026-12-07
+
+- Connected permanent uncertain-PUT fencing to the internal account-cleanup coordinator, behind separate R2_UNCERTAIN_FENCE_ENABLED=false. Reserved objects never enter ordinary DELETE. Durable claim precedes budgeted marker PUT, budgeted HEAD, exact marker metadata confirmation and finalization. Empty manifest must still be independently confirmed. Existing stored/quarantined cleanup is unchanged.
+- Actual local Node v22.16.0 rerun: 122/122 retained and new tests passed (includes 11 new tests: 8 fence adapter, 3 cleanup coordinator). Exact tested blob IDs verified before moving branch. No live R2 operation performed; Worker TypeScript, PostgreSQL, real concurrency, retention and browser acceptance are unverified.
+- All R2 release flags remain false. No CI dispatch, hosted SQL install, deployment, data deletion or Production change. Remaining blocker: validate actual provider atomicity, lifecycle/retention and release workflow before enabling fencing or uploads.
+
+
+---
+
 ## R2 uncertain PUT fencing prototype — 2026-12-07
 
 - Review-only protocol: replace uncertain key with a permanent zero-byte marker, never DELETE it. Cloudflare documents conditional write conditions evaluated at commit, atomically (https://developers.cloudflare.com/r2/reference/consistency/). A previous conditional create either commits first and is overwritten, or commits after the marker and fails. This assumes every image write uses conditional create and every operator/lifecycle path preserves fences. No hosted proof yet.

@@ -1,3 +1,4 @@
+import {recoverReservedR2} from "./fence-integration.mjs";
 import {cleanupAccountR2} from "./account-cleanup.mjs";
 import {cleanupSiteImage} from "./cleanup-core.ts";
 // Preview only. Each route stays independently disabled by default.
@@ -6,7 +7,7 @@ import {createPrivateR2Adapter} from "./worker-adapter.js";
 import {storeSiteImage,MAX_R2_IMAGE_BYTES} from "./upload-core.ts";
 import {readSiteImage} from "./read-core.ts";
 import {routeR2Request} from "./worker-routing.mjs";
-type Env={R2_CLEANUP_ENABLED?:string;R2_CLEANUP_TOKEN?:string;R2_UPLOAD_ENABLED?:string;R2_OWNER_READ_ENABLED?:string;R2_PUBLIC_READ_ENABLED?:string;R2_ALLOWED_ORIGINS?:string;SUPABASE_PUBLIC_KEY:string;SUPABASE_SERVICE_KEY:string;ASSETS:Parameters<typeof createPrivateR2Adapter>[0]};
+type Env={R2_UNCERTAIN_FENCE_ENABLED?:string;R2_CLEANUP_ENABLED?:string;R2_CLEANUP_TOKEN?:string;R2_UPLOAD_ENABLED?:string;R2_OWNER_READ_ENABLED?:string;R2_PUBLIC_READ_ENABLED?:string;R2_ALLOWED_ORIGINS?:string;SUPABASE_PUBLIC_KEY:string;SUPABASE_SERVICE_KEY:string;ASSETS:Parameters<typeof createPrivateR2Adapter>[0]};
 const response=(status:number,code:string)=>Response.json({code},{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 async function boundedBody(request:Request):Promise<Uint8Array|null>{
  const length=request.headers.get("content-length");
@@ -38,6 +39,7 @@ export default {async fetch(request:Request,env:Env):Promise<Response>{
    const adapter=createPrivateR2Adapter(env.ASSETS,{enabled:true});
    const result=await cleanupAccountR2({
     ownerId:cleanupRoute[1],list:backend.listAccountCleanup,
+    fence:env.R2_UNCERTAIN_FENCE_ENABLED==="true"?(projectId:string,assetId:string)=>recoverReservedR2({enabled:true,projectId,assetId,backend,bucket:env.ASSETS}):null,
     cleanup:(projectId:string,assetId:string,state:string)=>cleanupSiteImage(projectId,assetId,{
      enabled:true,claim:state==="quarantined"?backend.resume:backend.claim,
      deleteOnce:adapter.deleteOnce,reserveRead:backend.reserveRead,headOnce:adapter.headOnce,finalize:backend.finalize

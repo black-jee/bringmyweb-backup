@@ -13,6 +13,8 @@ bucket_name = "bringmyweb-assets-preview"
 # Keep closed until migration, secrets, frontend adapter, and E2E gate pass.
 R2_UPLOAD_ENABLED = "false"
 R2_CLEANUP_ENABLED = "false"
+# Permanent fences require actual R2 race and retention validation.
+R2_UNCERTAIN_FENCE_ENABLED = "false"
 R2_OWNER_READ_ENABLED = "false"
 R2_PUBLIC_READ_ENABLED = "false"
 # Explicit HTTPS origins only; empty denies all browser Origin headers.

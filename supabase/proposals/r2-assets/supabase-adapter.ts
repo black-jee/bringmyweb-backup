@@ -37,6 +37,16 @@ export function createTestingR2Backend(config:{publicKey:string;serviceKey:strin
    if(await rpc("reserve_site_public_asset_request_budget",{p_project_id:projectId,p_project_request_limit:120,p_global_request_limit:1200})!==true)return false;
    return await rpc("reserve_site_public_asset_bytes",{p_project_id:projectId,p_bytes:3145728,p_project_byte_limit:60*1024*1024,p_global_byte_limit:300*1024*1024})===true;
   },
+  async reserveWrite(){
+   return await rpc("reserve_site_r2_operation",{p_class:"A"})===true;
+  },
+  async claimFence(projectId:string,assetId:string){
+   const result=await rpc("claim_site_r2_uncertain_put_fence",{p_project_id:projectId,p_asset_id:assetId});
+   return typeof result==="string"&&UUID.test(result)?result:null;
+  },
+  async finalizeFence(projectId:string,assetId:string,claim:string){
+   return await rpc("finalize_site_r2_uncertain_put_fence",{p_project_id:projectId,p_asset_id:assetId,p_claim:claim})===true;
+  },
   async reserveRead(){
    return await rpc("reserve_site_r2_operation",{p_class:"B"})===true;
   },

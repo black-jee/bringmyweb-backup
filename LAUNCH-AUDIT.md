@@ -204,3 +204,10 @@ India legal readiness: docs/DIMW-PRIVACY-DATA-PROTECTION-LEGAL-READINESS.md is a
 - Added bounded 10,000-marker database claim registry, service-only claim/finalizer and receipt-blocking trigger. Keep reserved state while claimed to exclude ordinary deletion. Exact claim finalization records durable marker and retired key before releasing image-byte reservation. No owner ID stored in registry; project/asset/claim metadata remain permanently, requiring data retention/privacy approval. Physical object count/overhead, lifecycle policies, out-of-band access, stale Worker versions, quota and real R2 race testing remain open. Never remove a marker merely because time passed.
 - Actual local Node 22.16.0: 10/10 new pure mock tests passed; Git blobs 8db19c6ea2275871ce9e686b4fae6b869952eb5d and ac61e4c5a9257e7654782e9b07f3fba20955da0b. Added isolated SQL fixture (not executed). No Worker wiring or hosted deployment. R2 flags remain false. This is not complete recovery; existing cleanup still safely blocks uncertain PUTs. No CI dispatch, DB change or additional infrastructure costs.
 
+
+## R2 gated fence integration — 2026-12-07
+
+- Connected permanent uncertain-PUT fencing to the internal account-cleanup coordinator, behind separate R2_UNCERTAIN_FENCE_ENABLED=false. Reserved objects never enter ordinary DELETE. Durable claim precedes budgeted marker PUT, budgeted HEAD, exact marker metadata confirmation and finalization. Empty manifest must still be independently confirmed. Existing stored/quarantined cleanup is unchanged.
+- Actual local Node v22.16.0 rerun: 122/122 retained and new tests passed (includes 11 new tests: 8 fence adapter, 3 cleanup coordinator). Exact tested blob IDs verified before moving branch. No live R2 operation performed; Worker TypeScript, PostgreSQL, real concurrency, retention and browser acceptance are unverified.
+- All R2 release flags remain false. No CI dispatch, hosted SQL install, deployment, data deletion or Production change. Remaining blocker: validate actual provider atomicity, lifecycle/retention and release workflow before enabling fencing or uploads.
+

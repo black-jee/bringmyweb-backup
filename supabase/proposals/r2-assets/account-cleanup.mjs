@@ -2,7 +2,7 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const ASSET=/^ast_[A-Za-z0-9_-]{4,64}$/;
 const LIMIT=8;
 // Called only from trusted server orchestration, never from browser requests.
-export async function cleanupAccountR2({ownerId,list,cleanup}) {
+export async function cleanupAccountR2({ownerId,list,cleanup,fence=null}) {
   if(!UUID.test(ownerId))return {complete:false,code:'invalid_owner'};
   try {
     const batch=await list(ownerId);
@@ -16,8 +16,12 @@ export async function cleanupAccountR2({ownerId,list,cleanup}) {
     }
     if(batch.length===0)return {complete:true,code:'cleanup_confirmed'};
     for(const row of batch){
-      // A reserved PUT may still be in flight. Never delete or release it here.
-      if(row.state==='reserved')continue;
+      // Reserved keys must never enter the normal DELETE path.
+      // Only separately released, permanent fencing may recover them.
+      if(row.state==='reserved'){
+        if(fence && await fence(row.project_id,row.asset_id)!==true)return {complete:false,code:'cleanup_pending'};
+        continue;
+      }
       const result=await cleanup(row.project_id,row.asset_id,row.state);
       if(result?.status!==200||result?.code!=='cleanup_confirmed')return {complete:false,code:'cleanup_pending'};
     }
