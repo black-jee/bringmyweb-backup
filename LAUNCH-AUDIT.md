@@ -107,3 +107,13 @@ India legal readiness: docs/DIMW-PRIVACY-DATA-PROTECTION-LEGAL-READINESS.md is a
 6. Defer advanced analytics, team features, AI support, custom domain automation, extra templates, advanced editors/marketplace, inventory management, optional form library and automated refund dashboard; do not defer a functioning refund/support channel, privacy, safe deletion or recovery.
 
 **Final NO-GO.** Product has real engineering foundations; front-end presence and green builds do not override missing backend releases, disabled commercial gates and untested customer journeys. No claim of exhaustive testing or zero vulnerabilities. Audit is incomplete where browser, gateway, full repository execution, hosted headers, backups and live credentials could not be independently verified.
+
+## Remediation checkpoint — 2026-12-07 (after independent audit)
+
+- **Testing001 template registration repaired:** added only the missing `tpl_biostudio_v1 / 1.0.0 / 1` active identity. Read-back confirms all four launch templates active, 11 total releases (previously 10), no BioStudio drafts yet. No existing release or customer data removed.
+- Confirmed deployed `private.create_site_draft_internal` requires the exact active release identity; prior missing record raised `site_package_unavailable`.
+- Executed the idempotent reviewed SQL in `supabase/proposals/launch-template-release-registration.sql` in Testing001 after initial insertion. Success; no migration history entry created (data-only operation). Production registration remains pending separate release approval; do not apply automatically.
+- Actual read-only PostgreSQL role probes: anon and authenticated can read the active BioStudio release; anon cannot select drafts or insert release rows; authenticated cannot update release or billing account rows. Inspected owner RLS predicates and write checks on projects/drafts; full two-user browser/API isolation is not yet verified.
+- **R2 integration source gap confirmed:** `SiteStudioWorkspace.jsx:1320–1342` uses Supabase Storage for upload and signed preview; no R2 client call. `site-asset-urls.js` resolves only Supabase Storage/Edge proxy. `supabase/proposals/r2-assets/worker.ts` accepts PUT only; `read-core.ts` is review-only, not a deployed HTTP endpoint. Keep R2 disabled in actual customer UI until authorized owner/public delivery, CORS, cleanup and browser acceptance are proven. Do not write images to an inaccessible backend.
+- Full customer acceptance and Production release remain NO-GO. No Production changes, deployment, CI dispatch, payment or purchase. Original audit score is historical; do not raise it solely for a single metadata fix.
+
