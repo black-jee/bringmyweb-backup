@@ -352,15 +352,16 @@ test("testimonial carousel editor hides link controls that the testimonial rende
 });
 
 
-test("Stack Mode keeps committed and preview designs separate and updates live preview from horizontal scrolling", async () => {
+test("Stack Mode keeps committed and preview designs separate and requires explicit preview selection before applying", async () => {
   const workspace = await readFile(new URL("../../src/site-studio/editor/StackModeDirectWorkspace.jsx", import.meta.url), "utf8");
   const styles = await readFile(new URL("../../src/site-studio/editor/stack-mode-direct.css", import.meta.url), "utf8");
   assert.match(workspace, /const \[committedDesign, setCommittedDesign\] = useState\(null\)/);
   assert.match(workspace, /const \[previewDesign, setPreviewDesign\] = useState\(null\)/);
-  assert.match(workspace, /const previewDesignOnScroll = \(event\)/);
-  assert.match(workspace, /onScroll=\{previewDesignOnScroll\}/);
-  assert.match(workspace, /onMouseEnter=\{\(\) => previewDesignOption\(design\.id\)\}/);
-  assert.match(workspace, /onFocus=\{\(\) => previewDesignOption\(design\.id\)\}/);
+  assert.doesNotMatch(workspace, /onScroll=\{previewDesignOnScroll\}/);
+  assert.ok(workspace.includes("onClick={() => previewDesignOption(design.id)}"));
+  assert.ok(workspace.includes("onClick={() => applySelectedDesign(activeDesignId)}"));
+  assert.ok(workspace.includes('event.key === "ArrowLeft" || event.key === "ArrowRight"'));
+  assert.ok(workspace.includes("onClick={() => setPreviewDesign(null)}"));
   assert.match(workspace, /Commit the transient preview/);
   assert.match(workspace, /setCommittedDesign\(\{ sectionId: selectedSection\.id, designId \}\)/);
   assert.ok(workspace.includes("Keep the committed baseline in sync with undo/redo or external draft updates"));
