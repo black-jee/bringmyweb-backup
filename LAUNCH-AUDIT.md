@@ -1,0 +1,109 @@
+# BringMyWeb — Independent launch audit (2026-12-07 IST)
+
+**Decision: NO-GO. Evidence-weighted production readiness: 40/100 (not implementation percentage).** Scope: candidate `5eceaf3394c18bde9fff8f6abdf2e57d2391083a`, branch `preview/ui-reconstruction-20261206`. Audit only: no production writes, configuration changes, customer data deletion, live payment, purchase, merge, or deployment. Only requested documentation changes. Findings reflect the inspected point in time; unknown controls receive no full credit. This is a bounded audit, not a comprehensive certification or legal opinion.
+
+## 1. Evidence and reproducibility
+
+- [Candidate](https://github.com/black-jee/bringmyweb-backup/commit/5eceaf3394c18bde9fff8f6abdf2e57d2391083a); recursive tree returned 1,158 entries, not truncated. Selected source files inspected, not a line-by-line audit of all files.
+- [Preview deployment](https://vercel.com/black-jee/bringmyweb-backup/96iXQkUmmwTrYRb2VyPBoGSGfHML): READY; commit 5eceaf3, Vite build 5.49 s, build output in 2 min. Hosted environment configuration guard, 10 required rewrites, 12 no-store HTML routes, 7 theme isolation checks, Edge authorization/origin source contracts and mocked PostgREST boundary passed in returned logs. Full test count not independently recovered from returned log window.
+- [Production deployment](https://vercel.com/black-jee/bringmyweb-backup/DYUdGTCrxLUB7tfqZZEZrnhJYHSi): READY at f2d7bc050a08736d01a492bc710490f4ab9aae1a, different branch and candidate.
+- [R2 Actions run](https://github.com/black-jee/bringmyweb-backup/actions/runs/47685849823), 4b7246e: validate job success; Deno Worker upload/read/cleanup/adapter tests, Node adapter contracts, isolated PostgreSQL 17 quota replay and smoke test all succeeded. Earlier SHA, not a hosted upload test. Workflow .github/workflows/r2-isolated-validation.yml uses disposable PostgreSQL and synthetic fixtures.
+- Fresh local Node v22.16.0 tests (10 passed, 0 failed): three WhatsApp normalization/escaping/rejection, seven R2 client transport cases (exact 201 stored response, HTTPS check, token check, 409/503 no retry, malformed success rejected, thrown timeout no retry). Source copies verified by git hash-object against GitHub blob IDs: whatsapp.js 1c795279d214baed93f77883140e079a9966ff1f; r2-upload-client.js 8c7bd326b83ff97c228ca19250f5740b27b4c72d. Injected fake fetch only; no external mutation. These were new audit tests, not claims that the full suite was rerun.
+- Browser/full clone blocked by runtime DNS (GitHub and preview host could not resolve). No authenticated browser session, browser journey, real upload, remote two-user adversarial test, dependency CVE scan or performance load test was completed. Browser inability is not an application failure. Historical UJJWAL counts are not fresh audit results.
+- Supabase SELECT-only catalog evidence: Testing001 26/26 public, 32/32 private, 10/10 storage tables RLS-enabled; Production 11/11 public, 27/27 private, 10/10 storage RLS-enabled. Production initially denied one connection, then succeeded through the other authorized connection. RLS enabled is not proof of correct policies.
+- Testing001 test-order ledger: 12 rows (9 paid, 3 created), 0 upgrade orders, 0 R2 reservations. Production publishing-order ledger: no rows. These are DB records, not independently matched gateway captures. Razorpay read-only connector failed twice; account mode, KYC, settlement, webhook and credential readiness remain unknown.
+- Production inventory: 12 active Edge Functions including Live order creation, verification, reconciliation, upgrade and three Live webhooks; absent delete-account. Testing001 has 24 listed active functions including delete-account and test upgrade functions. Production pg_cron site-entitlement-expiry active every minute; last 20 runs succeeded; expiry behavior itself not proven.
+- Production release flags read directly: checkout, upgrade, refund operator, trial, asset public enforcement, private delivery, preview publishing, enquiries, forms and reviews all false. Client Production payment lane flag not present in returned Vercel variable-name inventory. This is an intentional closed release boundary, not justification to switch flags blindly.
+- Cloudflare authenticated inventory shows only BringMyWeb Preview R2 bucket and Preview Worker (plus unrelated Worker); managed r2.dev disabled, no custom bucket domains. Production R2 schema absent from inspected catalog and no Production R2 bucket visible. Vercel inventory has Preview R2 enable flag name only; actual runtime values/bindings not proven. Do not reveal secret values.
+
+## 2. Readiness rubric
+
+| Area | Award / weight | Reason |
+|---|---:|---|
+| Architecture and code quality | 8/15 | Build and source contracts; oversized workspace, no complete code/CVE review |
+| Auth, tenancy, privacy | 7/15 | RLS flags and guards; policy correctness, browser identity and deletion gaps |
+| Billing and payments | 6/20 | Live code/functions and test ledger; gates closed, provider unavailable, no E2E |
+| Publishing and templates | 6/15 | Registry, cron and schemas; missing releases, closed publishing safeguards, no E2E |
+| Storage and assets | 5/10 | Private Preview R2 and isolated tests; zero reservations, no Production integration |
+| UX and acceptance | 4/10 | Compiled workspace and contracts; no authenticated mobile/desktop acceptance |
+| Operations and recovery | 4/10 | READY deployments, cron, some tests; backup/restore and monitoring not proven |
+| Commercial/legal readiness | 0/5 | Hosting eligibility, policies, tax, provider and grievance process not established |
+| Total | 40/100 | Critical gates override score |
+
+## 3. Four-template evidence
+
+| Template | Candidate frontend active | Testing001 release | Production release | Browser create/edit/save/publish |
+|---|---|---|---|---|
+| DIMW Universal Business | Yes | Active | Active | Not run |
+| LeadFlow Digital Agency | Yes | Active | Active | Not run |
+| SkillBridge Education & Coaching | Yes | Active | Missing | Not run |
+| BioStudio Instagram Storefront | Yes | Missing | Missing | Not run |
+
+Source src/site-studio/packages/registry.js and SiteStudioWorkspace.jsx gallery; actual package release catalog SELECT. BioStudio identity tpl_biostudio_v1, 1.0.0, schema 1; shared project/version FK references releases (supabase/production-baseline/003_site_studio_core.sql). Gallery visibility does not guarantee draft creation, save or publish; missing release is a backend integration blocker. Seven older registered packages retired in frontend; some remain active in Testing001. Do not delete existing legacy drafts or versions. BioStudio schema has product image editing and capped collection contract; storefront is WhatsApp enquiry/catalogue, not stock management or commerce checkout. Do not market inventory or order fulfillment.
+
+## 4. Severity-ranked findings and exact remediation
+
+### Critical — release blockers
+- C1 Candidate/Production mismatch; Production closed by server gates. Review scripts/check-vercel-env.mjs, src/site-studio/deployment-environment.js, SiteStudioApp.jsx, SiteStudioWorkspace.jsx, supabase/production-baseline/010_private_asset_release_settings.sql and payment release proposals. Build one frozen candidate, compare installed migration and function hashes, use separately approved staged release; keep gates closed until tests pass.
+- C2 Missing template release identities. Add reviewed additive migration derived from each exact manifest, register BioStudio in Testing001 and both SkillBridge/BioStudio in Production at correct versions (after approval). Review supabase/production-baseline/004_active_package_releases.sql and 003_site_studio_core.sql; verify foreign keys, authorization and all four browser create/save/publish flows. Never edit an already applied migration or mutate existing project identity.
+- C3 Payments not operationally accepted: server checkout/upgrade/refund/trial flags closed, no live orders; provider account read failed. Inspect supabase/functions/create-site-live-publishing-order, verify-site-live-publishing-payment, reconcile-site-live-publishing-order, reconcile-my-site-live-publishing-order, create-site-live-payment-upgrade-order, verify-site-live-payment-upgrade, reconcile-site-live-payment-upgrade-order, razorpay-live-* webhooks and shared payment helpers; validate exact amount/currency/order/account binding, captured evidence, idempotency, webhook retries, timeout, reconciliation, cancellation, proration and renewals with sandbox/synthetic fixtures. Confirm approved Live account and exact webhook/secret inventory without reading secrets. A real-payment acceptance requires separate authorization; none in audit.
+- C4 Customer account deletion disconnected in Production: SiteStudioWorkspace.jsx invokes delete-account, absent deployed function. Review supabase/functions/delete-account/index.ts, _shared/account-deletion.test.ts, production-baseline/019_account_deletion_operations.sql and R2 cleanup; implement/deploy only after safe tests, prove user deletion with synthetic fixtures, retention of legally required billing evidence, private asset purge, retry/recovery. Do not delete real data.
+- C5 Commercial hosting eligibility and legal acceptance not established. Vercel Hobby is noncommercial; verify actual plan or evaluate permitted no-cost static hosting (not an automatic migration). No spending or switch during audit. Publish accurate platform privacy/terms/refund/cancellation/support identity, delivery and expiry terms, tax/receipt obligations and grievance process, confirm applicability with appropriate legal/tax review.
+
+### High
+- H1 R2 incomplete Production path and no observed Preview reservations. Review wrangler.r2-preview.toml, supabase/proposals/r2-asset-quota-foundation.sql, supabase/proposals/r2-assets/worker.ts and upload/read/cleanup/adapter modules, src/site-studio/r2-upload-client.js and site-asset-urls.js. Verify isolated Production bucket/service bindings, exact endpoint config, no public bucket access, quota and byte/MIME checks, concurrent uploads, public visibility only while authorized, removal and deletion recovery. Preview bucket private; Testing001 has 4 legacy public bucket objects; audit ownership and references before any migration; no deletion. If R2 not required for initial launch use a proven private Storage path with strict documented capacity and disable unverified R2 rather than claim integration.
+- H2 Security boundary not certified. Both environments have leaked-password-protection advisor warning; Production 3 anonymous and 12 authenticated SECURITY DEFINER advisor findings; Testing001 3 and 28 respectively. These are review targets, not proven exploits; private RLS-no-policy findings can be intentionally deny-by-default. Verify exact PostgREST exposed schemas, grants, policy predicates, owner and anonymous denials, private wrapper behavior, active account restrictions; independently test two synthetic customers. Do not blindly revoke legitimate wrapper grants. Review supabase/tests/site_studio_security.test.sql, site_studio_storage_security.test.sql, docs/security/ and scripts/test-storage-api-security.mjs. Establish password/email/OAuth/rate-limit safeguards, real session lifecycle and complete secret/history scan. 
+- H3 Authenticated acceptance missing. Review auth/SiteStudioAuthExperience.jsx, SiteStudioApp.jsx, SiteStudioWorkspace.jsx, editor and renderer directories; add reproducible browser suite and test mobile menu, focus, navigation, editor save/reopen/undo, uploads, expired public links, billing, support and deletion. No Playwright/Cypress file found by candidate path-name inventory; no corresponding runner in package.json. Check keyboard/accessibility and actual low-end device.
+- H4 Backup/restore, monitoring and incident response unverified. Confirm encrypted offsite backup of DB/asset metadata, object recovery, restore drill to disposable environment, owner contact, payment reconciliation backlog, error alerts, quota alerts, cron health and release rollback. Successful cron executions do not prove correct expiry. No production destructive test.
+- H5 Support/refund/public submission completeness not proven; Production forms/enquiries/reviews closed. Review production-baseline/015_customer_support.sql, 020_public_submission_privacy_release.sql, proposals/production-payment-live-history-refund-review.sql and production-payment-live-refund-operator.sql; confirm actual customer support path and operator refund approval/reconciliation, do not claim refund review equals refund. If first launch does not include forms/reviews, hide and clearly exclude them; support and refunds cannot be deferred.
+- H6 Frontend and package dependencies need full vulnerability and credential scan. Review package-lock.json, package.json, .github/workflows and vercel.json. No new dependency audit or historical secret scan; repository public; no sensitive findings or credentials committed. Test CSP/frame-ancestors/referrer and permissions policies without breaking checkout; vercel.json inspected has no-store headers but no explicit security headers. Verify effective hosted headers before asserting missing controls.
+
+### Medium
+- M1 SiteStudioWorkspace.jsx 210,525 bytes; latest build workspace chunk 618.67 kB minified / 140.86 kB gzip, warning >500 kB. Measure on throttled mobile first, then split billing/editor modules and defer optional renderers without regressing behavior. No performance SLA or measured browser speed.
+- M2 Failure handling needs integration verification: r2-upload-client.js prevents automatic replay for uncertain writes, but thrown transport errors propagate and unresolved upload recovery is not proven. Test crash between object write and DB confirmation, uncertain saves, refresh, double submit, stale tab, auth timeout. Provide clear recoverable customer state.
+- M3 CI supply-chain and coverage: package.json prebuild runs broad Node/Deno checks and pinned Deno version; inspect complete CI permissions/pinning, lockfiles, isolated full PostgreSQL replay and hosted acceptance at exact candidate SHA. No rerun of full CI in audit. Vercel READY does not establish complete correctness.
+- M4 Retired template/backend catalogue drift: Testing001 still has older active releases while frontend retired. Preserve existing customers; define explicit create-vs-open eligibility, version upgrades and backward compatibility.
+- M5 Performance advisors report 58 unused indexes in Production; low/no real traffic means do not drop blindly. Observe query plans, storage and traffic first.
+
+### Low
+- L1 package.json generic name company-001; clean internal metadata and stale docs after release gates.
+- L2 UI polish, optional extra presets, dashboard animation and naming consistency can wait unless navigation/accessibility is impaired.
+
+## 5. Cost and capacity
+
+Provider pricing verified against public official pages, not account billing. Vercel Hobby personal/noncommercial only: https://vercel.com/docs/plans/hobby and https://vercel.com/pricing (commercial Pro normally $20/month single seat, usage additional; verify account). Supabase Free 500 MB DB, 1 GB file storage, pause after one week inactivity; Pro starts $25/month, daily backup retention for paid plan per provider: https://supabase.com/pricing and https://supabase.com/kb/faqs/platform/database-only-cost. Actual DB sizes approximately 26.3 MB Testing001, 15.8 MB Production (pg_database_size includes overhead, not dashboard billable measurement). R2 Standard 10 GB-month, 1M Class A and 10M Class B free monthly, no direct egress fees; Workers Free 100k requests/day: https://developers.cloudflare.com/r2/pricing/ and https://developers.cloudflare.com/workers/platform/pricing/. Worker reads may also consume DB calls/egress; enforce quotas, throttles and reserve headroom. Free allowance is not unlimited nor a guarantee of zero billing. Razorpay standard 2% + GST unless contract differs: https://razorpay.com/pricing/; illustrative 18% GST on fee yields ₹7.08/₹16.52/₹28.32 on ₹300/₹700/₹1200. Account rates, tax liability, domain, email, backups, extra compute and traffic costs not verified. Avoid paid upgrades without permission. Commercially permitted free static hosting alternative requires separate feasibility/terms review. 
+India legal readiness: docs/DIMW-PRIVACY-DATA-PROTECTION-LEGAL-READINESS.md is a requirements specification, not deployed policy or compliance certificate. Confirm current DPDP staggered commencement and applicable consumer rules, grievance/support route and refund disclosures, tax invoices/receipts and customer/visitor data retention. Official 2026 e-commerce amendment summary: https://www.pib.gov.in/PressReleasePage.aspx?PRID=2308759&lang=1&reg=3. Do not infer legal compliance.
+
+## 6. Master launch checklist (3 of 20 evidence gates verified; remaining open/partial; not implementation progress)
+
+- [x] 01 Freeze exact candidate identity and verify Preview build READY (5eceaf3).
+- [x] 02 Verify RLS enabled on inventoried tables in both databases (policy test separate).
+- [x] 03 Production expiry scheduler exists and last 20 runs succeeded (behavior separate).
+- [ ] 04 Verify all four package release identities in both environments and legacy compatibility.
+- [ ] 05 Full exact-commit isolated automated suite, dependency/history secret scanning, migration replay.
+- [ ] 06 Cross-tenant browser/API denial, private schema ACL, public data exposure and abuse limits.
+- [ ] 07 Signup/login/logout/recovery and rate limits on mobile and desktop.
+- [ ] 08 Create/edit/save/reopen/preview all four templates, device/accessibility acceptance.
+- [ ] 09 Private storage/R2 upload and quota, deletion/retry/public delivery on exact candidate.
+- [ ] 10 One account-wide 24h trial and second-site denial, explicit server gate acceptance.
+- [ ] 11 Test checkout/cancel/timeout/duplicate/late webhook/amount binding/reconciliation.
+- [ ] 12 Renewal and upgrade proration, failed upgrade preserves entitlement; browser and DB acceptance.
+- [ ] 13 Billing history, receipts, support and approved refund lifecycle/ledger.
+- [ ] 14 Publish/republish while active, expiry stops public data and preserves editable content.
+- [ ] 15 Synthetic account deletion and legally required payment retention, no orphaned assets.
+- [ ] 16 Legal notices, pricing, refund/terms/privacy/support/contact and hosting commercial eligibility.
+- [ ] 17 Backups and verified disposable restore, monitoring, cost alerts, incident runbook.
+- [ ] 18 Exact Production schema/functions/env/secrets/flags parity; provider KYC/webhook verification.
+- [ ] 19 Approved staged Production deploy, separate live-payment acceptance authorization and recovery plan.
+- [ ] 20 Final signed release gate: all mandatory checks passed; no critical/high unresolved launch risks.
+
+## 7. Execution order
+
+1. Freeze scope and candidate; review hosting legality/cost; correct missing package release metadata in Testing001 with approval; test all four. Do not alter Production or enable gates during audit.
+2. Establish private-schema and tenant boundaries, auth, dependency scan, account deletion contract and safe storage delivery. Execute synthetic destructive scenarios only in disposable fixtures.
+3. Verify payment, trial, renewal, upgrade, refund, support and publication/expiry on Testing001; resolve all uncertain orders without charging real customers.
+4. Verify mobile/desktop E2E, performance budgets, support and legal notices, backups and restore.
+5. Request exact Production migrations/functions/config/release approval; stage with gates closed; verify parity and rollback. No main merge or production deploy without authorization. Separate real-payment authorization. Only then consider opening public registration and paid checkout.
+6. Defer advanced analytics, team features, AI support, custom domain automation, extra templates, advanced editors/marketplace, inventory management, optional form library and automated refund dashboard; do not defer a functioning refund/support channel, privacy, safe deletion or recovery.
+
+**Final NO-GO.** Product has real engineering foundations; front-end presence and green builds do not override missing backend releases, disabled commercial gates and untested customer journeys. No claim of exhaustive testing or zero vulnerabilities. Audit is incomplete where browser, gateway, full repository execution, hosted headers, backups and live credentials could not be independently verified.

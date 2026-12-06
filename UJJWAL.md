@@ -1,3 +1,18 @@
+# INDEPENDENT LAUNCH AUDIT — 2026-12-07 IST
+
+**NO-GO — 40/100 evidence-weighted Production readiness.** See [LAUNCH-AUDIT.md](./LAUNCH-AUDIT.md) for severity, evidence, costs, exact remediation order and 20-gate tracker (3 verified, 17 open/partial).
+
+- Frozen audited implementation: `5eceaf3394c18bde9fff8f6abdf2e57d2391083a`; Preview READY. Production READY at different commit f2d7bc0; do not promote.
+- Production read-only access recovered via alternate authorized connection. RLS enabled 11/11 public tables; Testing001 26/26. Policy isolation still requires actual two-user tests.
+- Four frontend active templates, but BioStudio release identity missing from both databases; SkillBridge missing from Production. Fix additive release registration and validate four customer flows.
+- Production checkout, upgrade, refund operator, trial and public asset/submission gates remain closed; do not switch them on. Production delete-account function absent; Production R2 not installed in inspected inventory.
+- Production expiry cron active, last 20 runs successful. Testing001 9 paid/3 created test order rows; zero upgrade orders and R2 reservations. No provider reconciliation result (Razorpay connector failed twice).
+- Fresh isolated Node tests against Git-verified source: 10/10 pass. R2 isolated CI success at earlier SHA. Latest Vercel build complete, workspace 618.67 kB; full browser/CI rerun and live gateway not independently validated. Container DNS prevented clone/browser access.
+- Vercel Hobby commercial restriction is a launch consideration; verify plan/alternative without buying infrastructure. Legal/support/backup/restore remain release gates.
+- Audit is documentation only: preserve existing historical notes and customer data. Do not merge, deploy, enable payment gates, apply Production SQL or purchase services without separate authorization. Continue remediation in audit order, not by adding features.
+
+---
+
 # CURRENT RELEASE CANDIDATE CHECKPOINT — 2026-12-06
 
 This supersedes earlier Preview UI checkpoints. Freeze new features and minor optimizations; focus on customer acceptance and release configuration.
