@@ -465,3 +465,23 @@
 .ss-form-library-toolbar input{flex:1 1 180px;min-width:0;min-height:44px;padding:8px 12px;border:1px solid #CBD5E1;border-radius:10px;background:#fff;color:#172033;font:inherit;font-size:16px}
 .ss-direct-section-tabs button:focus-visible,.ss-direct-layout-confirm button:focus-visible,.ss-form-library-toolbar input:focus-visible{outline:2px solid #6366F1;outline-offset:2px}
 @media(max-width:760px){.ss-direct-context-menu{max-height:min(60dvh,510px)}.ss-direct-context-menu .ss-direct-design{flex-basis:min(60vw,210px);min-height:175px}.ss-direct-context-menu .bmw-layout-cover{height:100px}.ss-direct-layout-confirm{position:sticky;bottom:0;background:#F8FAFC;padding-bottom:4px}}
+
+/* Console-inspired layout browsing: restrained midnight surfaces and deliberate focus. */
+.ss-direct-context-menu{background:linear-gradient(145deg,#18243b,#111827);color:#f8fafc;border:1px solid #64748b55;box-shadow:0 20px 60px #02061755}
+.ss-direct-context-menu .ss-direct-context-title strong,.ss-direct-context-menu .ss-direct-rail-heading>span,.ss-direct-context-menu .ss-direct-coming-soon strong{color:#f8fafc}
+.ss-direct-context-menu .ss-direct-context-title small,.ss-direct-context-menu .ss-direct-context-kicker,.ss-direct-context-menu .ss-direct-rail-heading small{color:#b8c9e5}
+.ss-direct-section-tabs{background:#0b132580}
+.ss-direct-section-tabs button{color:#b8c9e5}
+.ss-direct-section-tabs button[aria-pressed=true]{background:#334762;color:#fff;box-shadow:inset 0 0 0 1px #7dd3fc44}
+.ss-direct-context-menu .ss-direct-rail{scroll-snap-type:x proximity;scroll-padding-inline:6px;padding:8px 6px 14px;gap:12px}
+.ss-direct-context-menu .ss-direct-design{scroll-snap-align:start;border:1px solid #9cb3d84d;background:#eaf0fa;transition:border-color .18s ease,box-shadow .18s ease,background .18s ease,transform .18s ease}
+.ss-direct-context-menu .ss-direct-design.is-active{background:#fff;border-color:#60a5fa;box-shadow:0 0 0 2px #60a5fa,0 0 22px #38bdf832;transform:translateY(-3px)}
+.ss-direct-context-menu .ss-direct-design:focus-visible{outline:2px solid #bae6fd;outline-offset:4px}
+.ss-direct-context-menu .ss-direct-design.is-current:not(.is-active){border-color:#86efac}
+.ss-direct-context-menu .ss-direct-context-close,.ss-direct-context-menu .ss-direct-context-tools button,.ss-direct-context-menu .ss-direct-carousel-manage,.ss-direct-context-menu .ss-direct-form-edit,.ss-direct-context-menu .ss-direct-form-add{background:#25344d;color:#e2e8f0;border-color:#64748b77}
+.ss-direct-context-menu .ss-direct-context-tools,.ss-direct-layout-confirm{border-color:#64748b55}
+.ss-direct-layout-confirm span{color:#cbd5e1}
+.ss-direct-layout-confirm button{background:#25344d;color:#f8fafc;border-color:#64748b}
+.ss-direct-layout-confirm button:last-child{background:#dbeafe;color:#172554;border-color:#93c5fd}
+@media(max-width:760px){.ss-direct-layout-confirm{background:#152035}.ss-direct-context-menu .ss-direct-design{flex-basis:min(58vw,210px)}}
+@media(prefers-reduced-motion:reduce){.ss-direct-context-menu .ss-direct-design{transition:none!important;transform:none!important}.ss-direct-context-menu .ss-direct-rail{scroll-behavior:auto!important}}
