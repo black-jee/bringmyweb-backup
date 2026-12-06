@@ -1,3 +1,5 @@
+type R2CleanupGate = (admin: any, userId: string) => Promise<void>;
+
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) &&
     value.every((entry: unknown) => typeof entry === "string" && entry.length > 0);
@@ -42,7 +44,7 @@ async function confirmStorageCleanup(admin: any, userId: string): Promise<void> 
  * The service-role RPC verifies both conditions and returns the persisted
  * manifests; this path never creates a deletion job or deletes an Auth user.
  */
-export async function resumeAccountDeletion(admin: any, userId: string): Promise<void> {
+export async function resumeAccountDeletion(admin: any, userId: string, cleanupR2?: R2CleanupGate): Promise<void> {
   const resumed = await admin.rpc("resume_account_deletion_storage", { p_user_id: userId });
   const manifest = resumed.data;
   const paymentEvidencePaths: unknown = manifest?.payment_evidence_paths;
@@ -55,6 +57,8 @@ export async function resumeAccountDeletion(admin: any, userId: string): Promise
     throw new Error("Could not verify the existing account-deletion recovery manifests.");
   }
 
+  // Durable R2 cleanup is required before any storage completion receipt.
+  await cleanupR2?.(admin, userId);
   await removeDeletionStorageManifests(
     admin,
     [...new Set<string>(paymentEvidencePaths)],
@@ -68,7 +72,7 @@ export async function resumeAccountDeletion(admin: any, userId: string): Promise
   }
 }
 
-export async function completeAccountDeletion(admin: any, userId: string): Promise<void> {
+export async function completeAccountDeletion(admin: any, userId: string, cleanupR2?: R2CleanupGate): Promise<void> {
   const prepared = await admin.rpc("prepare_account_deletion", { p_user_id: userId });
 
   let paymentEvidencePaths: string[];
@@ -83,7 +87,7 @@ export async function completeAccountDeletion(admin: any, userId: string): Promi
       throw new Error("site_publishing_payment_pending");
     }
     if (prepared.error.code === "P0002" && message === "target account does not exist") {
-      await resumeAccountDeletion(admin, userId);
+      await resumeAccountDeletion(admin, userId, cleanupR2);
       return;
     }
     throw new Error("Account deletion preparation could not be confirmed; no cleanup was started.");
@@ -105,6 +109,8 @@ export async function completeAccountDeletion(admin: any, userId: string): Promi
   }
   siteAssetPaths = [...new Set<string>(preparedSitePaths)];
 
+  // Do not remove Auth while an R2 reservation or uncertain PUT remains.
+  await cleanupR2?.(admin, userId);
   await removeDeletionStorageManifests(admin, paymentEvidencePaths, siteAssetPaths);
 
   const { error: deleteError } = await admin.auth.admin.deleteUser(userId);

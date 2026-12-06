@@ -1,3 +1,4 @@
+import { createR2DeletionGate } from "../_shared/r2-deletion-gate.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { readBodyLimited } from "../_shared/request-body.ts";
@@ -5,6 +6,11 @@ import { completeAccountDeletion, resumeAccountDeletion } from "../_shared/accou
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const cleanupR2 = createR2DeletionGate({
+  supabaseUrl,
+  endpoint: Deno.env.get("R2_CLEANUP_ENDPOINT"),
+  token: Deno.env.get("R2_CLEANUP_TOKEN"),
+});
 const admin = createClient(supabaseUrl, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
@@ -109,7 +115,7 @@ Deno.serve(async (req: Request) => {
       if (body.userId === actor.id) {
         return response(origin, 400, { error: "The platform owner account cannot be resumed through deletion recovery." });
       }
-      await resumeAccountDeletion(admin, body.userId);
+      await resumeAccountDeletion(admin, body.userId, cleanupR2);
       return response(origin, 200, {
         ok: true,
         resumed: true,
@@ -205,7 +211,7 @@ Deno.serve(async (req: Request) => {
       return response(origin, 400, { error: "Type DELETE to confirm permanent account removal." });
     }
 
-    await completeAccountDeletion(admin, targetId);
+    await completeAccountDeletion(admin, targetId, cleanupR2);
     return response(origin, 200, { ok: true, deleted: true, message: "Account and linked organiser data permanently deleted." });
   } catch (error) {
     if (error instanceof Error && error.message === "site_publishing_payment_pending") {

@@ -1,3 +1,4 @@
+import { createR2DeletionGate } from "../_shared/r2-deletion-gate.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { readBodyLimited } from "../_shared/request-body.ts";
@@ -10,6 +11,11 @@ import {
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const cleanupR2 = createR2DeletionGate({
+  supabaseUrl,
+  endpoint: Deno.env.get("R2_CLEANUP_ENDPOINT"),
+  token: Deno.env.get("R2_CLEANUP_TOKEN"),
+});
 const admin = createClient(supabaseUrl, serviceRoleKey, {
   auth: { persistSession: false, autoRefreshToken: false },
 });
@@ -76,7 +82,7 @@ Deno.serve(async (req: Request) => {
       return response(origin, 403, { error: "The platform owner account cannot be deleted from self-service settings. Use the protected owner account-management process." });
     }
 
-    await completeAccountDeletion(admin, user.id);
+    await completeAccountDeletion(admin, user.id, cleanupR2);
     return response(origin, 200, { deleted: true, message: "Your account and linked organiser data have been deleted." });
   } catch (error) {
     if (error instanceof Error && error.message === "site_publishing_payment_pending") {

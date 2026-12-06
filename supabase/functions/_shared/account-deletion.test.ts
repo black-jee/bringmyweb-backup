@@ -324,3 +324,19 @@ Deno.test("fresh interactive sign-in is required; token refresh cannot replace i
   assertEquals(hasRecentInteractiveSignIn(token([{method:"oauth",timestamp:now-601},{method:"token_refresh",timestamp:now}]),"qa-user",now),false);
   assertEquals(hasRecentInteractiveSignIn(token([{method:"totp",timestamp:now}]),"qa-user",now),false);
 });
+
+Deno.test("R2 cleanup failure preserves Auth identity and existing storage", async () => {
+  const { admin, calls } = makeAdmin();
+  await assertRejects(() => completeAccountDeletion(admin, "user-a", async () => { calls.push("r2:pending"); throw new Error("R2 cleanup pending"); }), "R2 cleanup pending");
+  assertEquals(calls, ["rpc:prepare_account_deletion:user-a", "rpc:prepare_site_asset_deletion:user-a", "r2:pending"]);
+});
+Deno.test("R2 cleanup precedes Auth removal and storage completion", async () => {
+  const { admin, calls } = makeAdmin();
+  await completeAccountDeletion(admin, "user-a", async () => { calls.push("r2:confirmed"); });
+  assertEquals(calls.indexOf("r2:confirmed") < calls.indexOf("auth:delete:user-a"), true);
+});
+Deno.test("operator recovery also requires confirmed R2 cleanup", async () => {
+  const { admin, calls } = makeAdmin();
+  await assertRejects(() => resumeAccountDeletion(admin, "user-a", async () => { throw new Error("R2 cleanup pending"); }), "R2 cleanup pending");
+  assertEquals(calls, ["rpc:resume_account_deletion_storage:user-a"]);
+});

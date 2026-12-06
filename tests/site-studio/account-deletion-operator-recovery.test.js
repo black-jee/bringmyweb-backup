@@ -50,6 +50,6 @@ test("operator recovery remains owner-only, fresh-authenticated, explicit and id
   assert.match(endpoint, /action === "pending-deletions"/);
   assert.match(endpoint, /action === "resume-deletion"/);
   assert.match(endpoint, /body\.confirmation !== "RESUME"/);
-  assert.match(endpoint, /resumeAccountDeletion\(admin, body\.userId\)/);
+  assert.match(endpoint, /resumeAccountDeletion\(admin, body\.userId, cleanupR2\)/);
   assert.match(endpoint, /list_pending_account_deletion_recovery_jobs/);
 });

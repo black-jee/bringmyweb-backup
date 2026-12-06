@@ -1,3 +1,12 @@
+## R2 deletion gate connection — 2026-12-07
+
+- Connected the Testing001-only mandatory manifest check to self-service delete-account and protected manage-user-accounts deletion/recovery. R2 cleanup runs after durable preparation and payment checks, before any Storage removal or Auth removal. Recovery uses the same gate; no Auth deletion in recovery. Non-Testing001 retains existing behavior.
+- Empty durable manifest needs no credentials or Worker call. Nonempty manifest requires trusted configured Worker origin, dedicated 256-bit cleanup secret, single POST, exact confirmation and independent empty-manifest recheck. Missing RPC, pending rows, bad configuration, or errors prevent deletion. Deploy order MUST install and validate manifest RPC before updating Testing001 deletion Edge Functions; otherwise even empty-account deletion fails closed. No secrets configured.
+- Actual local Node v22.16.0 gate tests: 8/8 passed. Verified exact Git blob IDs 107c7c7a0a65f32fbcd84c7f568042fa78401ddd and 1476270793a01509b2cbe65a826f3e6a08119f0c. Added three Deno integration tests and adjusted existing operator contract assertion; these were not executed. SQL, Worker, Deno and browser tests still pending. No CI dispatch, hosted SQL application, deploy, deletion or Production change. All R2 release flags remain false.
+
+
+---
+
 ## R2 account cleanup coordinator — 2026-12-07
 
 - Added bounded account cleanup coordinator: exact owner/key/state validation, max eight reservations per batch, duplicate rejection, stored and persisted quarantined claims only, no deletion of uncertain reserved PUTs, final empty-manifest recheck. Local Node test run 10/10 passed; verified blobs e236156d75da26a08428a6fb57f0e0b665ca27b0 and 61f8c254be0d22e278efb4d49e6940e0921da1bd.
