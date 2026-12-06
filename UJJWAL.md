@@ -1,3 +1,13 @@
+## R2 read authorization remediation — 2026-12-07
+
+- Added review-only `supabase/proposals/r2-read-authorization.sql`: owner read requires a stored asset, current project ownership, active account, a matching unexpired auth.sessions row and no deletion job. Public read candidate requires current immutable publication, stored asset, verified trial/paid entitlement and explicit enforcement/private delivery flags; legacy_review is denied. Service-role-only functions, fixed search path, no browser grants. SQL not installed or replayed.
+- Added `read-authorization.mjs` and integrated methods into the Preview backend adapter. Upstream Auth verifies token before decoding session claims, exact subject/session/project/asset binding, exact boolean confirmation, exact asset reference via existing shared collector. Eight fresh isolated Node v22.16.0 tests passed; local blob IDs 7c39503acbaf0070c3fc4e4739d076c4cb0f374d and c397a95bd19ee2d6832a3a0563070d50c7c15291. Tests mock RPC/Auth and collector; do not certify SQL/hosted authorization.
+- Existing Testing001 catalog confirmed auth.sessions id/user_id/not_after, existing service-only R2 RPC grants, and public/private asset enforcement flags true. Service_role does not have SELECT on auth.sessions or billing release settings, hence narrow service-only definer predicates rather than broad table grants.
+- CI test commands extended; no CI dispatch, deployment, R2 writes, Production changes or account mutations. Worker routes and browser delivery, exact-origin CORS, public request/byte budgets, cleanup integration, SQL replay and real two-user E2E remain pending. R2 customer upload must remain disconnected until those pass. Existing Supabase image path unchanged.
+
+
+---
+
 # CURRENT REMEDIATION CHECKPOINT — 2026-12-07
 
 ## Remediation checkpoint — 2026-12-07 (after independent audit)

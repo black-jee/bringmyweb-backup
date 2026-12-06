@@ -1,4 +1,6 @@
 // Preview-only server adapter. Never import into a browser bundle.
+import {createR2ReadAuthorization} from "./read-authorization.mjs";
+import {collectReferencedAssetIds} from "../../functions/_shared/site-public-assets.ts";
 const BASE="https://vctyqqzedytovfsayqae.supabase.co";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function createTestingR2Backend(config:{publicKey:string;serviceKey:string;fetcher?:typeof fetch}){
@@ -12,7 +14,7 @@ export function createTestingR2Backend(config:{publicKey:string;serviceKey:strin
  async function rpc(name:string,args:Record<string,unknown>){
   return json("/rest/v1/rpc/"+name,{apikey:config.serviceKey,Authorization:"Bearer "+config.serviceKey},args);
  }
- return {
+ const backend = {
   async verifiedOwner(token:string):Promise<string|null>{
    if(!token||token.length>8192||!/^[-A-Za-z0-9_]+\.[-A-Za-z0-9_]+\.[-A-Za-z0-9_]+$/.test(token))return null;
    const user=await json("/auth/v1/user",{apikey:config.publicKey,Authorization:"Bearer "+token}) as {id?:unknown;is_anonymous?:boolean};
@@ -46,4 +48,6 @@ export function createTestingR2Backend(config:{publicKey:string;serviceKey:strin
    return await rpc("finalize_site_r2_cleanup",{p_project_id:projectId,p_asset_id:assetId,p_claim:claim})===true;
   }
  };
+ const authorization=createR2ReadAuthorization({rpc,verifiedOwner:backend.verifiedOwner,collectReferencedAssetIds});
+ return {...backend,authorizeOwnerRead:authorization.owner,authorizePublicRead:authorization.public};
 }
