@@ -1,3 +1,4 @@
+import { loadR2Thumbnail } from "./r2-thumbnail.mjs";
 import { uploadScopedR2Image } from "./r2-editor-upload.mjs";
 import { uploadR2SiteImage } from "./r2-upload-client.js";
 import { previewR2Endpoint, resolveMixedAssets } from "./r2-mixed-assets.mjs";
@@ -376,14 +377,44 @@ function SiteCardLivePreview({ site, loadPreview, previewRevision }) {
     let active = true;
     setStatus("loading");
     setPreview(null);
-    loadPreview(site).then((result) => {
-      if (!active) return;
+    // Each mounted card owns its private object URLs. Cache only the legacy
+    // preview; a card's R2 response must never enter the shared cache.
+    const scope = createR2ImageScope();
+    const lease = scope.begin();
+    let subscription;
+    let previewOwner;
+    if (R2_READ_ENDPOINT) {
+      subscription = supabase.auth.onAuthStateChange((event, session) => {
+        if (event === "SIGNED_OUT" || (previewOwner && session?.user?.id !== previewOwner)) {
+          active = false;
+          scope.close();
+          setPreview(null);
+          setStatus("unavailable");
+        }
+      }).data.subscription;
+    }
+    loadPreview(site).then(async (result) => {
+      if (!active || !lease.isCurrent()) return;
+      previewOwner = result.ownerId;
       setPreview(result);
       setStatus("ready");
+      if (!R2_READ_ENDPOINT) return;
+      try {
+        const urls = await loadR2Thumbnail({
+          endpoint: R2_READ_ENDPOINT, owner: result.ownerId, projectId: site.id,
+          assetIds: collectSiteAssetIds(result.document), lease,
+          getSession: async () => {
+            const { data, error } = await supabase.auth.getSession();
+            if (error) throw error;
+            return data.session;
+          }
+        });
+        if (active && lease.isCurrent()) setPreview({ ...result, assetUrls: { ...result.assetUrls, ...urls } });
+      } catch { /* Keep the safe legacy preview; never fall back for R2 assets. */ }
     }).catch(() => {
       if (active) setStatus("unavailable");
     });
-    return () => { active = false; };
+    return () => { active = false; scope.close(); subscription?.unsubscribe(); };
   }, [shouldMount, site.id, site.updated_at, loadPreview, previewRevision]);
 
   return <div ref={viewportRef} className="studio-site-thumbnail-preview" role="group" aria-label={"Saved website section showcase for " + site.name}>
@@ -1058,7 +1089,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (!loaded) throw new Error("The saved website draft could not be loaded.");
       const templatePackage = getSiteStudioTemplate(loaded.packageId);
       if (!templatePackage) throw new Error("The saved website template is not installed.");
-      return { templatePackage, document: loaded.document, assetUrls: await resolveSiteAssetUrls(loaded.document, site.id) };
+      return { ownerId: user.id, templatePackage, document: loaded.document, assetUrls: await resolveSiteAssetUrls(loaded.document, site.id) };
     })();
     thumbnailPreviewCacheRef.current.set(cacheKey, pending);
     try {
@@ -1072,7 +1103,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (thumbnailPreviewCacheRef.current.get(cacheKey) === pending) thumbnailPreviewCacheRef.current.delete(cacheKey);
       throw reason;
     }
-  }, [siteDraftIndex]);
+  }, [siteDraftIndex, user.id]);
 
   useEffect(() => { void loadSites(); }, [loadSites]);
 

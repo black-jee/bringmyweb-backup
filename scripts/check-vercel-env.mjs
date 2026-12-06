@@ -1,3 +1,4 @@
+import { assertR2BuildConfig } from "../src/site-studio/r2-thumbnail.mjs";
 import { resolveDeploymentEnvironment } from "./deployment-environment.mjs";
 
 const isVercelBuild = process.env.VERCEL === "1";
@@ -93,6 +94,20 @@ if (deploymentEnvironment === "production") {
     console.error("[deployment-env] Production VITE_SUPABASE_URL must exactly match VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL.");
     process.exit(1);
   }
+}
+
+try {
+  assertR2BuildConfig({
+    environment: deploymentEnvironment,
+    supabaseUrl: process.env.VITE_SUPABASE_URL,
+    privateDelivery: process.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true",
+    readFlag: process.env.VITE_SITE_R2_READ_ENABLED,
+    uploadFlag: process.env.VITE_SITE_R2_UPLOAD_ENABLED,
+    endpoint: process.env.VITE_SITE_R2_ENDPOINT
+  });
+} catch (error) {
+  console.error("[deployment-env] Refusing to build: " + error.message);
+  process.exit(1);
 }
 
 const booleanFlags = [

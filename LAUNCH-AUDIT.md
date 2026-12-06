@@ -175,3 +175,11 @@ India legal readiness: docs/DIMW-PRIVACY-DATA-PROTECTION-LEGAL-READINESS.md is a
 - Empty durable manifest needs no credentials or Worker call. Nonempty manifest requires trusted configured Worker origin, dedicated 256-bit cleanup secret, single POST, exact confirmation and independent empty-manifest recheck. Missing RPC, pending rows, bad configuration, or errors prevent deletion. Deploy order MUST install and validate manifest RPC before updating Testing001 deletion Edge Functions; otherwise even empty-account deletion fails closed. No secrets configured.
 - Actual local Node v22.16.0 gate tests: 8/8 passed. Verified exact Git blob IDs 107c7c7a0a65f32fbcd84c7f568042fa78401ddd and 1476270793a01509b2cbe65a826f3e6a08119f0c. Added three Deno integration tests and adjusted existing operator contract assertion; these were not executed. SQL, Worker, Deno and browser tests still pending. No CI dispatch, hosted SQL application, deploy, deletion or Production change. All R2 release flags remain false.
 
+
+## R2 thumbnail and hosted build guards — 2026-12-07
+
+- Added per-card scoped R2 thumbnail resolution with four unique private image limit, owner-session check, late result suppression, scope revocation on unmount/sign-out and no shared R2 Blob cache. Existing legacy thumbnails render first; failed or excess R2 images may use placeholders. This limit is intentional for dashboard performance and request budgets.
+- Added hosted build guard: no Production R2 activation, no upload without read delivery, reject malformed flags or unapproved Preview endpoint. All release flags remain disabled.
+- Actual local Node v22.16.0 rerun: 78/78 retained tests passed (68 recent R2 + 10 earlier audit); 9/9 new thumbnail/build guard tests passed. New exact source/test blob IDs 69c6107ad460c31dd9d95e995f7694c370ded27f and 113c97f7e53d5209a8cff8f93b94e70b7f313382. JSX integration/full browser/build not executed. Added disposable PostgreSQL cleanup manifest fixture to existing workflow; SQL not executed. No Deno/PostgreSQL local binary, no CI dispatch, no hosted DB mutation or deploy.
+- Remaining release gates: full isolated validation, read/cleanup SQL approval and Testing001 installation, worker + deletion functions deployment, actual owner/public/private browser journeys, expiry and cross-tenant checks. Production remains unchanged.
+

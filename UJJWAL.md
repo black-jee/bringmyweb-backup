@@ -1,3 +1,13 @@
+## R2 thumbnail and hosted build guards — 2026-12-07
+
+- Added per-card scoped R2 thumbnail resolution with four unique private image limit, owner-session check, late result suppression, scope revocation on unmount/sign-out and no shared R2 Blob cache. Existing legacy thumbnails render first; failed or excess R2 images may use placeholders. This limit is intentional for dashboard performance and request budgets.
+- Added hosted build guard: no Production R2 activation, no upload without read delivery, reject malformed flags or unapproved Preview endpoint. All release flags remain disabled.
+- Actual local Node v22.16.0 rerun: 78/78 retained tests passed (68 recent R2 + 10 earlier audit); 9/9 new thumbnail/build guard tests passed. New exact source/test blob IDs 69c6107ad460c31dd9d95e995f7694c370ded27f and 113c97f7e53d5209a8cff8f93b94e70b7f313382. JSX integration/full browser/build not executed. Added disposable PostgreSQL cleanup manifest fixture to existing workflow; SQL not executed. No Deno/PostgreSQL local binary, no CI dispatch, no hosted DB mutation or deploy.
+- Remaining release gates: full isolated validation, read/cleanup SQL approval and Testing001 installation, worker + deletion functions deployment, actual owner/public/private browser journeys, expiry and cross-tenant checks. Production remains unchanged.
+
+
+---
+
 ## R2 deletion gate connection — 2026-12-07
 
 - Connected the Testing001-only mandatory manifest check to self-service delete-account and protected manage-user-accounts deletion/recovery. R2 cleanup runs after durable preparation and payment checks, before any Storage removal or Auth removal. Recovery uses the same gate; no Auth deletion in recovery. Non-Testing001 retains existing behavior.
