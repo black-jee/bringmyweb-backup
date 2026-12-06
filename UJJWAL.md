@@ -1,3 +1,12 @@
+## R2 private preview lifecycle and public renderer parity — 2026-12-07
+
+- Found independent launch blocker: actual `SiteStudioPublicApp.jsx` lazy public renderer map omitted SkillBridge and BioStudio. Added both exact registry IDs with their existing default-exported Template.jsx components. Added four-launch-template static regression contract. No browser build or deployed acceptance yet.
+- Prepared `r2-image-scope.mjs` for mounted private previews: abort previous scope, revoke object URLs once, reject late results, deduplicate and resolve serially, bound asset count, revoke partial results. Actual local Node 22.16.0: 8/8 new lifecycle tests passed; exact blob IDs 7186f47bbb1a733691a21c730899b8e5b946f399 and 73b144310c5e10439b9872cdb2cdda6bd5cebb79.
+- Added lifecycle tests to existing runtime and isolated workflow commands; no CI dispatch. Public renderer contract added but not run in this checkpoint. Workspace integration still needs scope adoption and thumbnail cache isolation; no R2 upload or read flags enabled. Existing Supabase image path unchanged. No deployment, database modifications, customer data mutations or Production changes.
+
+
+---
+
 ## R2 browser transport and SQL fixture — 2026-12-07
 
 - Prepared client transport `src/site-studio/r2-read-client.js`: reserved R2 asset ID namespace (ast_r2_), HTTPS origin-only endpoint validation, header-only owner authentication, no redirects/credentials/cache, bounded streamed image responses with strict MIME/length and no retries. Returns Blob; editor still must manage object URL lifecycle. Endpoint must be supplied only from trusted deployment config. Existing Supabase uploads/resolution unchanged.

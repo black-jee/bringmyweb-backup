@@ -138,3 +138,10 @@ India legal readiness: docs/DIMW-PRIVACY-DATA-PROTECTION-LEGAL-READINESS.md is a
 - Actual local Node v22.16.0 regression: 25/25 passed (8 new transport tests plus 17 existing local routing/authorization tests). New files verified by Git blob IDs 2c3c9e204c079b4064080f84da17193e3b9e45ad and 26d2cf9752e425fd94ceb66988e5d5bf05cb683d.
 - Added disposable PG17 read authorization fixture and connected it to existing isolated CI; checks stored state, owner/session mismatch, expiry, proof gating, legacy denial, flags, publication and deletion, ACL. Uses a synthetic proof stub, not real payment confirmation. No local PostgreSQL/Deno available; fixture NOT run, no CI dispatch and no hosted SQL installation. No deploy or Production changes. Editor connection remains blocked on runtime/SQL verification, trusted endpoint configuration, object URL lifecycle, cleanup and full browser acceptance. All R2 release flags remain false.
 
+
+## R2 private preview lifecycle and public renderer parity — 2026-12-07
+
+- Found independent launch blocker: actual `SiteStudioPublicApp.jsx` lazy public renderer map omitted SkillBridge and BioStudio. Added both exact registry IDs with their existing default-exported Template.jsx components. Added four-launch-template static regression contract. No browser build or deployed acceptance yet.
+- Prepared `r2-image-scope.mjs` for mounted private previews: abort previous scope, revoke object URLs once, reject late results, deduplicate and resolve serially, bound asset count, revoke partial results. Actual local Node 22.16.0: 8/8 new lifecycle tests passed; exact blob IDs 7186f47bbb1a733691a21c730899b8e5b946f399 and 73b144310c5e10439b9872cdb2cdda6bd5cebb79.
+- Added lifecycle tests to existing runtime and isolated workflow commands; no CI dispatch. Public renderer contract added but not run in this checkpoint. Workspace integration still needs scope adoption and thumbnail cache isolation; no R2 upload or read flags enabled. Existing Supabase image path unchanged. No deployment, database modifications, customer data mutations or Production changes.
+

@@ -30,6 +30,8 @@ const rendererLoaders = {
   tpl_vibe_card_v1: () => import("./packages/vibe-card/Template.jsx"),
   tpl_dimw_universal_business_v1: () => import("./packages/dimw-universal-business/Template.jsx"),
   tpl_leadflow_digital_agency_v1: () => import("./packages/leadflow-digital-agency/Template.jsx"),
+  tpl_skillbridge_education_v1: () => import("./packages/skillbridge-education/Template.jsx"),
+  tpl_biostudio_v1: () => import("./packages/bio-studio/Template.jsx"),
   tpl_imported_website_v1: () => import("./renderer/ImportedWebsiteRenderer.jsx")
 };
 
