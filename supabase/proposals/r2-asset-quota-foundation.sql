@@ -226,4 +226,27 @@ $cleanup$;
 revoke all on function public.finalize_site_r2_cleanup(uuid,text,uuid) from public,anon,authenticated;
 grant execute on function public.finalize_site_r2_cleanup(uuid,text,uuid) to service_role;
 
+-- Recovery is restricted to previously claimed immutable keys. Replaying a
+-- DELETE is safe for a retired key because no new PUT can reserve that key.
+-- Uncertain PUT reservations are deliberately excluded.
+create function public.resume_site_r2_account_cleanup(p_project_id uuid,p_asset_id text)
+returns uuid language plpgsql security invoker set search_path=''
+as $recovery$
+declare v_owner uuid; v_claim uuid;
+begin
+ select owner_user_id into v_owner from private.site_r2_asset_reservations
+ where project_id=p_project_id and asset_id=p_asset_id;
+ if v_owner is null then return null; end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_owner::text,0));
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('site-r2-budget-v1',0));
+ if not private.site_r2_deletion_pending(v_owner) then return null; end if;
+ select cleanup_claim into v_claim from private.site_r2_asset_reservations
+ where project_id=p_project_id and asset_id=p_asset_id and owner_user_id=v_owner
+ and state='quarantined' and cleanup_claim is not null;
+ return v_claim;
+end;
+$recovery$;
+revoke all on function public.resume_site_r2_account_cleanup(uuid,text) from public,anon,authenticated;
+grant execute on function public.resume_site_r2_account_cleanup(uuid,text) to service_role;
+
 commit;
