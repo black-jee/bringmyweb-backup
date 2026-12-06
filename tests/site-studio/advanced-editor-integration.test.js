@@ -1060,7 +1060,10 @@ test("Professional Editing receives the active draft revision and shared persist
   assert.match(workspace, /onSave=\{saveDocument\}/);
   assert.match(workspace, /onPublish=\{publish\}/);
   assert.match(workspace, /onDirtyChange=\{setEditorDirty\}/);
-  assert.match(workspace, /unsaved Professional Editing changes/);
+  assert.match(workspace, /onExit=\{\(\) => requestEditorExit\("editor-mode"\)\}/);
+  assert.match(workspace, /if \(editorDirty\) \{ setDiscardTarget/);
+  assert.match(workspace, /approved === true && pending\?\.screen === screen/);
+  assert.match(workspace, /Discard unsaved changes\?/);
 });
 
 test("Professional inspector only renders manifest-registered controls and validates structured fields", () => {
