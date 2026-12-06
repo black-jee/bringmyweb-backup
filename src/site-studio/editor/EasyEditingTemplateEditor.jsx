@@ -105,6 +105,7 @@ export default function EasyEditingTemplateEditor({
   const [stackSectionType, setStackSectionType] = useState("");
   const [panelOffset, setPanelOffset] = useState({ x: 0, y: 0 });
   const dragRef = useRef(null);
+  const selectedNodeRef = useRef(null);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState("");
   const [error, setError] = useState("");
@@ -159,7 +160,18 @@ export default function EasyEditingTemplateEditor({
     };
   }); };
 
+  const clearCanvasSelection = () => {
+    selectedNodeRef.current?.removeAttribute("data-easy-selected");
+    selectedNodeRef.current = null;
+  };
+  useEffect(() => {
+    if (!selection || !panelOpen || panelMode !== "element") return;
+    const node = selectedNodeRef.current;
+    if (node?.isConnected) node.setAttribute("data-easy-selected", "true");
+    return () => node?.removeAttribute("data-easy-selected");
+  }, [selection, panelOpen, panelMode, document]);
   const openStackEditing = (preferredType) => {
+    clearCanvasSelection();
     const exists = (type) => document.sections.some((section) => section.type === type);
     const nextType = exists(preferredType) ? preferredType
       : exists(stackSectionType) ? stackSectionType
@@ -194,6 +206,8 @@ export default function EasyEditingTemplateEditor({
       editingContract, document, sectionId, target.getAttribute("data-av-path") || ""
     );
     if (!next) return;
+    clearCanvasSelection();
+    selectedNodeRef.current = target;
     setSelection(next);
     setPanelMode("element");
     setPanelOpen(true);
@@ -252,7 +266,8 @@ export default function EasyEditingTemplateEditor({
     finally { setSaving(false); }
   };
 
-  const closePanel = () => { setPanelOpen(false); setSelection(null); };
+  const closePanel = () => { clearCanvasSelection(); setPanelOpen(false); setSelection(null); setPanelOffset({x:0,y:0}); };
+  const elementTitle = activeElementField?.control === "image-asset" ? "Change image" : activeElementField?.control === "color" ? "Change color" : activeElementField?.control === "link" ? "Edit link" : ["text","textarea"].includes(activeElementField?.control || "text") ? "Edit text" : "Edit selected item";
   const startPanelDrag = (event) => {
     if (window.matchMedia("(max-width:760px)").matches || event.button !== 0 || event.target.closest("button,input,textarea,select,label")) return;
     const panel = event.currentTarget.closest(".easy-editing__panel");
@@ -323,7 +338,7 @@ export default function EasyEditingTemplateEditor({
       style={{ "--easy-panel-x": panelOffset.x + "px", "--easy-panel-y": panelOffset.y + "px" }}
     >
       <div className="easy-editing__panel-head" onPointerDown={startPanelDrag} onPointerMove={movePanelDrag} onPointerUp={stopPanelDrag} onPointerCancel={stopPanelDrag}>
-        <div className="easy-editing__panel-title"><span>{panelMode === "stack" ? "EDIT PAGE SECTION" : "EDIT SELECTED ITEM"}</span><h2>{panelMode === "stack" ? (activeStackDefinition ? labelForSection(activeStackDefinition) : "Website sections") : (selectedField?.label || "Select an element")}</h2><p>{panelMode === "stack" ? "Choose a part of your page to edit." : (selectedDefinition ? labelForSection(selectedDefinition) : "Tap an editable item on the website")}</p></div>
+        <div className="easy-editing__panel-title"><span>{panelMode === "stack" ? "EDIT PAGE SECTION" : "EDIT SELECTED ITEM"}</span><h2>{panelMode === "stack" ? (activeStackDefinition ? labelForSection(activeStackDefinition) : "Website sections") : (selectedField ? elementTitle : "Select an item")}</h2><p>{panelMode === "stack" ? "Choose a part of your page to edit." : (selectedDefinition ? labelForSection(selectedDefinition) : "Tap an editable item on the website")}</p></div>
         <button type="button" aria-label="Close editing panel" onClick={closePanel}>×</button>
       </div>
       <div className="easy-editing__mode-switch" role="tablist" aria-label="Easy Editing method">
@@ -374,6 +389,7 @@ export default function EasyEditingTemplateEditor({
           {activeStackDefinition.editor.length === 0 && <p className="easy-editing__note">This section has no editable settings declared yet. Its design is preserved.</p>}
         </div> : <p className="easy-editing__note">This section is not present in the current website document.</p>}
       </>}
+      <footer className="easy-editing__panel-footer"><span>Changes appear on your website preview.</span><button type="button" onClick={closePanel}>Done</button></footer>
     </aside>}
     {stackModeOpen && <StackModeErrorBoundary onClose={() => setStackModeOpen(false)}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onUploadImage={onUploadImage} onAssetUploaded={(result) => setAssetUrls((current) => ({ ...current, [result.assetId]: result.publicUrl }))} onClose={() => setStackModeOpen(false)} /></StackModeErrorBoundary>}
     {issues.length > 0 && <div className="easy-editing__validation" role="status"><strong>Some content needs attention</strong>{issues.slice(0, 4).map((issue, index) => <p key={issue.path + index}>{issue.path}: {issue.message}</p>)}</div>}
