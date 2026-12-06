@@ -15,3 +15,16 @@
 .bmw-template-tags,.bmw-template-card-benefits{display:flex;flex-wrap:wrap;gap:6px}.bmw-template-tags span{background:var(--bmw-cream);border-radius:99px;padding:5px 9px;font-size:11px;color:var(--bmw-muted)}.bmw-template-card-benefits span{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--bmw-muted)}.bmw-template-card-benefits svg{color:var(--bmw-green)}
 .bmw-template-card-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;border-top:1px solid var(--bmw-border);padding-top:12px}
 .bmw-template-card-actions button{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:8px 12px;border:1px solid var(--bmw-border);border-radius:16px;background:var(--bmw-cream);color:var(--bmw-text);font:650 12px var(--bmw-body);cursor:pointer}.bmw-template-card-actions .bmw-template-use{background:var(--bmw-primary-hover);border-color:transparent;color:white}.bmw-template-card-actions button:disabled{opacity:.6;cursor:wait}
+
+.bmw-reconstructed-shell .studio-template-gallery-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 0 12px;color:var(--bmw-text)}
+.bmw-reconstructed-shell .studio-template-gallery-summary h2{font:750 clamp(20px,3vw,27px)/1.2 var(--bmw-heading);margin:6px 0;color:var(--bmw-text)}
+.bmw-reconstructed-shell .studio-template-gallery-summary p{font:400 13px/1.6 var(--bmw-body);color:var(--bmw-muted)}
+.bmw-reconstructed-shell .studio-template-gallery-count{display:grid;gap:4px;flex:none;padding:12px 16px;background:var(--bmw-lavender);border:1px solid var(--bmw-border);border-radius:18px;color:var(--bmw-primary-hover)}
+.bmw-reconstructed-shell .studio-template-gallery-count strong{font:750 24px var(--bmw-heading)}
+.bmw-reconstructed-shell .studio-template-gallery-count span{font-size:11px}
+.bmw-reconstructed-shell .studio-template-gallery-filters{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.bmw-reconstructed-shell .studio-template-gallery-filters button{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:8px 14px;border:1px solid var(--bmw-border);border-radius:14px;background:#fff;color:var(--bmw-text);font:650 13px var(--bmw-body);cursor:pointer}
+.bmw-reconstructed-shell .studio-template-gallery-filters button.is-active{background:var(--bmw-lavender);border-color:#A5B4FC;color:var(--bmw-primary-hover)}
+.bmw-reconstructed-shell .studio-template-gallery-filters button small{font-size:11px;color:var(--bmw-muted)}
+.bmw-reconstructed-shell .studio-template-gallery-filters button:focus-visible,.bmw-template-card button:focus-visible{outline:2px solid var(--bmw-primary);outline-offset:2px}
+@media(max-width:600px){.bmw-reconstructed-shell .studio-template-gallery-toolbar{align-items:flex-start;flex-wrap:wrap}.bmw-reconstructed-shell .studio-template-gallery-filters{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;padding:3px 2px 8px}.bmw-reconstructed-shell .studio-template-gallery-filters button{flex:none;white-space:nowrap}}
