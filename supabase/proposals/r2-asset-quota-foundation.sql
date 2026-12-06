@@ -4,7 +4,7 @@
 begin;
 create table private.site_r2_asset_reservations (
   project_id uuid not null,
-  asset_id text not null check (asset_id ~ '^ast_[A-Za-z0-9_-]{8,80}$'),
+  asset_id text not null check (asset_id ~ '^ast_[A-Za-z0-9_-]{4,64}$'),
   owner_user_id uuid not null,
   reserved_bytes bigint not null check (reserved_bytes between 1 and 3145728),
   state text not null default 'reserved' check (state in ('reserved','stored','quarantined')),
@@ -40,11 +40,11 @@ declare
   v_project_bytes bigint;
 begin
   if p_owner_user_id is null or p_project_id is null or p_asset_id is null
-    or p_asset_id !~ '^ast_[A-Za-z0-9_-]{8,80}$'
+    or p_asset_id !~ '^ast_[A-Za-z0-9_-]{4,64}$'
     or p_bytes is null or p_bytes not between 1 and 3145728 then return false; end if;
   -- Match the existing account deletion mutex before taking the budget lock.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_owner_user_id::text,0));
-  if not exists (select 1 from auth.users where id=p_owner_user_id)
+  if not exists (select 1 from auth.users u where u.id=p_owner_user_id and (u.banned_until is null or u.banned_until <= now()) and coalesce(u.raw_app_meta_data ->> 'account_suspended','false') <> 'true')
     or exists (select 1 from private.account_deletion_jobs where user_id=p_owner_user_id)
     then return false; end if;
   -- A single shared lock serializes quota reservations and later cleanup.
@@ -103,7 +103,8 @@ begin
   if v_owner is null then return false; end if;
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_owner::text,0));
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('site-r2-budget-v1',0));
-  if exists(select 1 from private.account_deletion_jobs where user_id=v_owner)
+  if not exists(select 1 from auth.users u where u.id=v_owner and (u.banned_until is null or u.banned_until <= now()) and coalesce(u.raw_app_meta_data ->> 'account_suspended','false') <> 'true')
+    or exists(select 1 from private.account_deletion_jobs where user_id=v_owner)
     or not exists(select 1 from public.site_projects where id=p_project_id and owner_user_id=v_owner)
     then return false; end if;
   update private.site_r2_asset_reservations set state='stored'
@@ -123,6 +124,7 @@ as $
  select r.state,r.reserved_bytes
  from private.site_r2_asset_reservations r
  join public.site_projects p on p.id=r.project_id and p.owner_user_id=r.owner_user_id
+ join auth.users u on u.id=r.owner_user_id and (u.banned_until is null or u.banned_until <= now()) and coalesce(u.raw_app_meta_data ->> 'account_suspended','false') <> 'true'
  where r.project_id=p_project_id and r.asset_id=p_asset_id and r.state='stored'
  and not exists(select 1 from private.account_deletion_jobs j where j.user_id=r.owner_user_id);
 $;
