@@ -1,0 +1,67 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { validatePackageManifest, validateSiteDocument } from "../../src/site-studio/schema/validate-site-document.js";
+import MANIFEST from "../../src/site-studio/packages/skillbridge-education/schema.json" with { type: "json" };
+import DOCUMENT from "../../src/site-studio/packages/skillbridge-education/default-data.json" with { type: "json" };
+
+const source = name => readFile(new URL("../../src/site-studio/packages/skillbridge-education/" + name, import.meta.url), "utf8");
+
+test("SkillBridge has a valid independent manifest and starter document", () => {
+  assert.equal(MANIFEST.packageId, "tpl_skillbridge_education_v1");
+  assert.deepEqual(validatePackageManifest(MANIFEST), []);
+  assert.deepEqual(validateSiteDocument(DOCUMENT, MANIFEST), []);
+});
+
+test("SkillBridge has three editable courses and no invented faculty or reviews", () => {
+  const sections = Object.fromEntries(DOCUMENT.sections.map(s => [s.type, s]));
+  assert.equal(sections.services.props.items.length, 3);
+  assert.equal(sections.portfolio.enabled, false);
+  assert.deepEqual(sections.portfolio.props.items, []);
+  assert.equal(sections.testimonials.enabled, false);
+  assert.deepEqual(sections.testimonials.props.items, []);
+  assert.equal(sections.enquiry_form.enabled, true);
+});
+
+test("starter navigation and course links point to enabled sections", () => {
+  const targets = new Set(DOCUMENT.sections.filter(s => s.enabled).map(s => "#" + s.id));
+  for (const item of DOCUMENT.sections.find(s => s.type === "header").props.navItems) assert.ok(targets.has(item.url));
+  for (const item of DOCUMENT.sections.find(s => s.type === "services").props.items) assert.ok(targets.has(item.ctaHref));
+});
+
+test("all declared layouts are editable and preserve schema validity", () => {
+  for (const definition of MANIFEST.sections) {
+    const variants = definition.propsSchema.properties.layoutVariant?.enum;
+    if (!variants) continue;
+    assert.deepEqual(definition.editor.find(f => f.path === "props.layoutVariant").options, variants);
+    for (const variant of variants) {
+      const draft = structuredClone(DOCUMENT);
+      const section = draft.sections.find(s => s.type === definition.type);
+      section.props.layoutVariant = variant;
+      assert.deepEqual(validateSiteDocument(draft, MANIFEST), [], definition.type + ":" + variant);
+    }
+  }
+});
+
+test("admission form uses validated callback with synchronous lock", async () => {
+  const code = await source("Template.jsx");
+  assert.match(code, /validateEnquiryContact\(payload\)/);
+  assert.match(code, /await onSubmitEnquiry\(payload\)/);
+  assert.match(code, /if\(preview\|\|typeof onSubmitEnquiry!=="function"\|\|submitLock.current\) return/);
+  assert.match(code, /submitLock.current=true;setBusy\(true\)/);
+  assert.match(code, /finally\{submitLock.current=false;setBusy\(false\);\}/);
+  assert.doesNotMatch(code, /dangerouslySetInnerHTML|innerHTML\s*=/);
+});
+
+test("SkillBridge styles are scoped and support reduced motion", async () => {
+  const css = await source("styles.css");
+  assert.match(css, /\.skillbridge-template\s*\{/);
+  assert.doesNotMatch(css, /\.leadflow-template|(^|\})\s*:root\s*\{/);
+  assert.match(css, /prefers-reduced-motion/);
+});
+
+test("registry resolves SkillBridge through the shared renderer contract", async () => {
+  const registry = await readFile(new URL("../../src/site-studio/packages/registry.js", import.meta.url), "utf8");
+  assert.match(registry, /id: SKILLBRIDGE_SCHEMA\.packageId/);
+  assert.match(registry, /Renderer: SkillBridgeEducationTemplate/);
+});
