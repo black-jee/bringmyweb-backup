@@ -31,7 +31,7 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.9.6
-      - run: deno test supabase/proposals/r2-assets/upload-core.test.ts supabase/proposals/r2-assets/read-core.test.ts supabase/proposals/r2-assets/cleanup-core.test.ts
+      - run: deno test supabase/proposals/r2-assets/upload-core.test.ts supabase/proposals/r2-assets/read-core.test.ts supabase/proposals/r2-assets/cleanup-core.test.ts supabase/proposals/r2-assets/supabase-adapter.test.ts
       - run: node --test tests/site-studio/r2-worker-adapter.test.js
       - name: Isolated quota SQL replay and smoke test
         run: |
