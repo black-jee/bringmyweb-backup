@@ -238,12 +238,14 @@ export default function EasyEditingTemplateEditor({
   };
 
   const save = async () => {
+    if (saving || uploading || issues.length) return;
     setSaving(true); setError(""); setNotice("");
     try { await onSave(document); markSaved(document); setNotice("Saved"); }
     catch (reason) { setError(reason.message || "Could not save your changes."); }
     finally { setSaving(false); }
   };
   const publish = async () => {
+    if (saving || uploading || issues.length) return;
     setSaving(true); setError(""); setNotice("");
     try { const saved = await onSave(document); markSaved(document); await onPublish(saved); }
     catch (reason) { setError(reason.message || "Could not publish this website."); }
@@ -252,7 +254,7 @@ export default function EasyEditingTemplateEditor({
 
   const closePanel = () => { setPanelOpen(false); setSelection(null); };
   const startPanelDrag = (event) => {
-    if (event.button !== 0 || event.target.closest("button,input,textarea,select,label")) return;
+    if (window.matchMedia("(max-width:760px)").matches || event.button !== 0 || event.target.closest("button,input,textarea,select,label")) return;
     const panel = event.currentTarget.closest(".easy-editing__panel");
     if (!panel) return;
     const rect = panel.getBoundingClientRect();
@@ -279,7 +281,7 @@ export default function EasyEditingTemplateEditor({
 
   const renderField = (definition, field, prefix = "stack") => (
     <div className="easy-editing__field" key={prefix + "-" + definition.type + "-" + field.id}>
-      <span>{field.label || humanize(field.id)}</span>
+      <label htmlFor={"easy-" + prefix + "-" + definition.type + "-" + field.id}>{field.label || humanize(field.id)}</label>
       <EasyField
         field={field}
         value={readEasyEditingPath(document.sections.find((item) => item.type === definition.type), field.path) ?? field.defaultValue ?? (field.control === "collection" ? [] : "")}
@@ -297,16 +299,16 @@ export default function EasyEditingTemplateEditor({
 
   return <main className="easy-editing" data-easy-editing-root data-theme="light">
     <header className="easy-editing__bar">
-      <button type="button" className="easy-editing__back" onClick={onExit} disabled={saving || Boolean(uploading)}>← Back</button>
-      <div className="easy-editing__identity"><span>COMPANY—001</span><strong>Easy Editing</strong><small>{templateName}</small></div>
-      <div className="easy-editing__status" role="status" aria-live="polite">{saving ? "Saving…" : isDirty ? "Unsaved changes" : notice || "All changes saved"}</div>
+      <button type="button" className="easy-editing__back" onClick={onExit} disabled={saving || Boolean(uploading)}>← Exit editor</button>
+      <div className="easy-editing__identity"><span>BRING MY WEB</span><strong>Easy Editing</strong><small>{templateName}</small></div>
+      <div className="easy-editing__status" role="status" aria-live="polite">{uploading ? "Uploading image…" : saving ? "Saving…" : isDirty ? "Unsaved changes" : notice || "All changes saved"}</div>
       <div className="easy-editing__actions">
-        <button type="button" onClick={undo} disabled={!canUndo || saving}>Undo</button>
-        <button type="button" onClick={redo} disabled={!canRedo || saving}>Redo</button>
-        <button type="button" onClick={() => openStackEditing()}>Edit website</button>
-        <button type="button" onClick={() => setStackModeOpen(true)} disabled={saving || Boolean(uploading)}>Stack Mode</button>
-        <button type="button" className="is-primary" onClick={save} disabled={saving || Boolean(uploading) || issues.length > 0}>Save</button>
-        <button type="button" className="is-primary" onClick={publish} disabled={saving || Boolean(uploading) || issues.length > 0}>Publish</button>
+        <button type="button" onClick={undo} disabled={!canUndo || saving || Boolean(uploading)}>Undo</button>
+        <button type="button" onClick={redo} disabled={!canRedo || saving || Boolean(uploading)}>Redo</button>
+        <button type="button" onClick={() => openStackEditing()}>Edit content</button>
+        <button type="button" onClick={() => setStackModeOpen(true)} disabled={saving || Boolean(uploading)}>Change layout</button>
+        <button type="button" className="easy-editing__save" onClick={save} disabled={saving || Boolean(uploading) || issues.length > 0}>Save changes</button>
+        <button type="button" className="is-primary" onClick={publish} disabled={saving || Boolean(uploading) || issues.length > 0}>Publish website</button>
       </div>
     </header>
     {error && <p className="easy-editing__error" role="alert">{error}</p>}
@@ -321,15 +323,15 @@ export default function EasyEditingTemplateEditor({
       style={{ "--easy-panel-x": panelOffset.x + "px", "--easy-panel-y": panelOffset.y + "px" }}
     >
       <div className="easy-editing__panel-head" onPointerDown={startPanelDrag} onPointerMove={movePanelDrag} onPointerUp={stopPanelDrag} onPointerCancel={stopPanelDrag}>
-        <div className="easy-editing__panel-title"><span>{panelMode === "stack" ? "STACK EDITING" : "ELEMENT EDITING"}</span><h2>{panelMode === "stack" ? (activeStackDefinition ? labelForSection(activeStackDefinition) : "Website sections") : (selectedField?.label || "Select an element")}</h2><p>{panelMode === "stack" ? "Choose a section, then edit its content here." : (selectedDefinition ? labelForSection(selectedDefinition) : "Tap an editable item on the website")}</p></div>
+        <div className="easy-editing__panel-title"><span>{panelMode === "stack" ? "EDIT PAGE SECTION" : "EDIT SELECTED ITEM"}</span><h2>{panelMode === "stack" ? (activeStackDefinition ? labelForSection(activeStackDefinition) : "Website sections") : (selectedField?.label || "Select an element")}</h2><p>{panelMode === "stack" ? "Choose a part of your page to edit." : (selectedDefinition ? labelForSection(selectedDefinition) : "Tap an editable item on the website")}</p></div>
         <button type="button" aria-label="Close editing panel" onClick={closePanel}>×</button>
       </div>
       <div className="easy-editing__mode-switch" role="tablist" aria-label="Easy Editing method">
-        <button type="button" role="tab" aria-selected={panelMode === "element"} className={panelMode === "element" ? "is-active" : ""} onClick={() => setPanelMode("element")}>Element</button>
-        <button type="button" role="tab" aria-selected={panelMode === "stack"} className={panelMode === "stack" ? "is-active" : ""} onClick={() => openStackEditing()}>Stack</button>
+        <button type="button" role="tab" aria-selected={panelMode === "element"} className={panelMode === "element" ? "is-active" : ""} onClick={() => setPanelMode("element")}>Selected item</button>
+        <button type="button" role="tab" aria-selected={panelMode === "stack"} className={panelMode === "stack" ? "is-active" : ""} onClick={() => openStackEditing()}>Page sections</button>
       </div>
       {panelMode === "element" && selectedField && selectedSection && <div className="easy-editing__panel-body">
-        <div className="easy-editing__field"><span>{activeElementField?.label || humanize(activeElementField?.id || selectedField.id)}</span>
+        <div className="easy-editing__field"><label htmlFor={"easy-element-" + activeElementField?.id}>{activeElementField?.label || humanize(activeElementField?.id || selectedField.id)}</label>
           <EasyField
             field={activeElementField}
             value={selectedValue}
