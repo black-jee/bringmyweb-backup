@@ -3,14 +3,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 /* Render only the chosen section, using the same component and assets as the live canvas.
    The sandboxed frame prevents duplicate DOM IDs, focus, navigation and form submission. */
-function ActualLayoutCover({ Renderer, document: siteDocument, section, assetUrls }) {
+function ActualLayoutCover({ Renderer, document: siteDocument, section, designId, applyPreset, manifest, assetUrls }) {
   const host = useRef(null);
   const frame = useRef(null);
   const [visible, setVisible] = useState(false);
   const [width, setWidth] = useState(0);
   const [height, setHeight] = useState(0);
   const [measured, setMeasured] = useState(0);
+  const measurementCleanup = useRef(() => {});
+  useEffect(() => () => measurementCleanup.current(), []);
   const viewport = typeof window !== "undefined" && window.innerWidth <= 760 ? 390 : 1024;
+  const presetSection = useMemo(() => section && applyPreset ? applyPreset(section, designId, manifest) : section, [section, designId, applyPreset, manifest]);
   useEffect(() => {
     const node = host.current;
     if (!node) return;
@@ -24,23 +27,31 @@ function ActualLayoutCover({ Renderer, document: siteDocument, section, assetUrl
     return () => { observer?.disconnect(); resize?.disconnect(); };
   }, []);
   const html = useMemo(() => {
-    if (!visible || !Renderer || !section) return "";
+    if (!visible || !Renderer || !presetSection) return "";
     try {
-      const sections = siteDocument.sections.filter(item => item.id === section.id || (section.type === "footer" && item.type === "header")).map(item => item.id === section.id ? section : { ...item, enabled: false });
+      const sections = siteDocument.sections.filter(item => item.id === section.id || (section.type === "footer" && item.type === "header")).map(item => item.id === section.id ? presetSection : { ...item, enabled: false });
       const markup = renderToStaticMarkup(<Renderer document={{ ...siteDocument, sections }} preview assetUrls={assetUrls} />);
       const styles = Array.from(window.document.querySelectorAll('style,link[rel="stylesheet"]')).map(node => node.outerHTML).join("");
       return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="' + window.location.origin + '/">' + styles + '<style>html,body{margin:0!important;padding:0!important;overflow:hidden!important}body{min-height:0!important}main{min-height:0!important}*{animation:none!important;transition:none!important}header,footer{position:static!important}</style></head><body>' + markup + '</body></html>';
     } catch { return ""; }
-  }, [visible, Renderer, siteDocument, section, assetUrls]);
+  }, [visible, Renderer, siteDocument, section, presetSection, assetUrls]);
   const measureFrame = () => {
+    measurementCleanup.current();
     try {
       const doc = frame.current?.contentDocument;
-      if (doc?.body) setMeasured(Math.max(1,doc.body.scrollHeight,doc.body.getBoundingClientRect().height));
+      if (!doc?.body) return;
+      const target = Array.from(doc.querySelectorAll("[data-section-id]")).find(node => node.getAttribute("data-section-id") === section.id);
+      if (!target) return;
+      const measure = () => setMeasured(Math.max(1, Math.ceil(target.getBoundingClientRect().bottom)));
+      measure();
+      const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+      observer?.observe(target);
+      measurementCleanup.current = () => observer?.disconnect();
     } catch { /* frame remains noninteractive */ }
   };
   const scale = Math.min(width / viewport || 1, height / (measured || viewport) || 1);
   return <span ref={host} className="bmw-actual-layout-cover" aria-hidden="true">
-    {html ? <iframe ref={frame} title="Layout preview" tabIndex={-1} sandbox="allow-same-origin" srcDoc={html} onLoad={measureFrame} style={{width:viewport,height:measured || viewport,transform:"translateX(-50%) scale("+scale+")"}}/> : <span className="bmw-actual-layout-cover-placeholder">{visible ? "Preview unavailable" : "Preview"}</span>}
+    {html ? <iframe ref={frame} title="Layout preview" tabIndex={-1} sandbox="allow-same-origin" srcDoc={html} onLoad={measureFrame} style={{width:viewport,height:measured || viewport,transform:"translateX(-50%) scale("+scale+")", visibility: measured ? "visible" : "hidden"}}/> : <span className="bmw-actual-layout-cover-placeholder">{visible ? "Preview unavailable" : "Preview"}</span>}
   </span>;
 }
 export default memo(ActualLayoutCover);
