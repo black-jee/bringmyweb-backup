@@ -1,7 +1,7 @@
 # Dedicated Preview-only image-storage Worker. Separate from the existing blackjee Worker.
 name = "bringmyweb-assets-preview"
 main = "supabase/proposals/r2-assets/worker.ts"
-compatibility_date = "2026-12-07"
+compatibility_date = "2026-12-06"
 workers_dev = true
 
 # Private binding only: no public bucket hostname or custom domain.
