@@ -42,6 +42,11 @@ begin
   if p_owner_user_id is null or p_project_id is null or p_asset_id is null
     or p_asset_id !~ '^ast_[A-Za-z0-9_-]{8,80}$'
     or p_bytes is null or p_bytes not between 1 and 3145728 then return false; end if;
+  -- Match the existing account deletion mutex before taking the budget lock.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_owner_user_id::text,0));
+  if not exists (select 1 from auth.users where id=p_owner_user_id)
+    or exists (select 1 from private.account_deletion_jobs where user_id=p_owner_user_id)
+    then return false; end if;
   -- A single shared lock serializes quota reservations and later cleanup.
   perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('site-r2-budget-v1',0));
   if not exists (select 1 from public.site_projects p
@@ -86,4 +91,45 @@ end;
 $$;
 revoke all on function public.reserve_site_r2_operation(text) from public,anon,authenticated;
 grant execute on function public.reserve_site_r2_operation(text) to service_role;
+-- Server-only confirmation. The adapter must verify a successful conditional PUT.
+-- A deletion race leaves the reservation intact for reconciliation.
+create function public.mark_site_r2_asset_stored(p_project_id uuid,p_asset_id text)
+returns boolean language plpgsql security invoker set search_path=''
+as $
+declare v_owner uuid;
+begin
+  select owner_user_id into v_owner from private.site_r2_asset_reservations
+    where project_id=p_project_id and asset_id=p_asset_id;
+  if v_owner is null then return false; end if;
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_owner::text,0));
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('site-r2-budget-v1',0));
+  if exists(select 1 from private.account_deletion_jobs where user_id=v_owner)
+    or not exists(select 1 from public.site_projects where id=p_project_id and owner_user_id=v_owner)
+    then return false; end if;
+  update private.site_r2_asset_reservations set state='stored'
+    where project_id=p_project_id and asset_id=p_asset_id and owner_user_id=v_owner and state='reserved';
+  return found;
+end;
+$;
+revoke all on function public.mark_site_r2_asset_stored(uuid,text) from public,anon,authenticated;
+grant execute on function public.mark_site_r2_asset_stored(uuid,text) to service_role;
+
+-- This metadata lookup is NOT a public delivery authorization decision.
+-- The caller must independently verify exact publication reference or ownership.
+create function public.get_site_r2_asset_metadata(p_project_id uuid,p_asset_id text)
+returns table(state text,bytes bigint)
+language sql stable security invoker set search_path=''
+as $
+ select r.state,r.reserved_bytes
+ from private.site_r2_asset_reservations r
+ join public.site_projects p on p.id=r.project_id and p.owner_user_id=r.owner_user_id
+ where r.project_id=p_project_id and r.asset_id=p_asset_id and r.state='stored'
+ and not exists(select 1 from private.account_deletion_jobs j where j.user_id=r.owner_user_id);
+$;
+revoke all on function public.get_site_r2_asset_metadata(uuid,text) from public,anon,authenticated;
+grant execute on function public.get_site_r2_asset_metadata(uuid,text) to service_role;
+
+-- RELEASE BLOCKER: extend deletion jobs to enumerate R2 objects and safely
+-- reconcile in-flight or uncertain PUT operations before final account removal.
+-- Never release budget based solely on absence of the project or user.
 commit;
