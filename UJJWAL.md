@@ -1,3 +1,13 @@
+## R2 direct browser transport hardening — 2026-12-07
+
+- Verified latest branch and Actions: no new workflow run on current candidate. Last successful isolated workflow remains 47685849823 on earlier 4b7246e. Manual dispatch is unavailable through the connected GitHub API. Do not equate the older green run with current acceptance.
+- Direct owner/public read and upload transport now use the same exact approved HTTPS origin and canonical lowercase project UUID / reserved R2 asset namespace. Reject foreign Worker origins, nondefault ports, malformed tokens, unsupported/empty/oversized images and already-aborted uploads before network access. A malformed 201 receipt or 408 is treated as uncertain; no automatic retry. Existing upload tests updated for strict R2 identifiers and bearer shape.
+- Actual local Node 22.16.0: 42/42 passed (9 direct read, 5 direct upload, 9 mixed asset, 10 thumbnail/build guard, 9 deletion gate). Four new transport tests. Copied original sources matched repository blob IDs; changed source/test blobs verified before branch update. Added direct upload suite to isolated CI.
+- No hosted calls from the tests. No CI dispatch, production modification, deployment, customer deletion or additional infrastructure costs. PostgreSQL/Deno/hosted R2 and browser acceptance still required. All release flags remain disabled.
+
+
+---
+
 ## R2 verified endpoint and release preflight — 2026-12-07
 
 - Read-only Cloudflare API confirmed account workers.dev subdomain blackjee-learn, and bringmyweb-assets-preview script public endpoint and preview URLs both disabled. Approved eventual origin https://bringmyweb-assets-preview.blackjee-learn.workers.dev (not currently accessible). Managed R2 public domain disabled. Bucket lifecycle contains only enabled Default Multipart Abort Rule (604800 seconds), no object expiration rule returned. No change to Cloudflare configuration.

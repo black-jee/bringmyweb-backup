@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fetchOwnerR2Image,isR2AssetId,publicR2AssetUrl} from './r2-read-client.js';
-const endpoint='https://worker.example.com',projectId='22222222-2222-4222-8222-222222222222',assetId='ast_r2_example123',accessToken='aaa.bbb.ccc';
+const endpoint='https://bringmyweb-assets-preview.blackjee-learn.workers.dev',projectId='22222222-2222-4222-8222-222222222222',assetId='ast_r2_example123',accessToken='aaa.bbb.ccc';
 const base={endpoint,projectId,assetId,accessToken};
 const image=(body=new Uint8Array([1,2,3]),headers={'Content-Type':'image/png','Content-Length':'3'},status=200)=>new Response(body,{status,headers});
 test('R2 identity distinguishes existing Supabase asset IDs',()=>{assert.equal(isR2AssetId(assetId),true);assert.equal(isR2AssetId('ast_existing123'),false);assert.equal(isR2AssetId('ast_r2_../secret'),false);});
@@ -12,3 +12,4 @@ test('malformed token fails before fetch',async()=>{await assert.rejects(fetchOw
 test('rejects SVG, missing length, and oversized declared image',async()=>{for(const headers of [{'Content-Type':'image/svg+xml','Content-Length':'3'},{'Content-Type':'image/png'},{'Content-Type':'image/png','Content-Length':'3145729'}])await assert.rejects(fetchOwnerR2Image({...base,fetcher:async()=>image(new Uint8Array([1,2,3]),headers)}));});
 test('rejects short or excessive body compared with metadata',async()=>{for(const body of [new Uint8Array([1]),new Uint8Array([1,2,3,4])])await assert.rejects(fetchOwnerR2Image({...base,fetcher:async()=>image(body)}));});
 test('does not retry on failed request',async()=>{let calls=0;await assert.rejects(fetchOwnerR2Image({...base,fetcher:async()=>{calls++;return image(new Uint8Array([1,2,3]),{'Content-Type':'image/png','Content-Length':'3'},503);}}));assert.equal(calls,1);});
+test('direct read transport rejects foreign account, alternate port and uppercase project before network',async()=>{for(const patch of [{endpoint:'https://bringmyweb-assets-preview.other-account.workers.dev'},{endpoint:endpoint+':444'},{projectId:'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA'}])await assert.rejects(fetchOwnerR2Image({...base,...patch,fetcher:()=>assert.fail('network')}));});
