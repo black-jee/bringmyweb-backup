@@ -5,6 +5,7 @@ import { UNIVERSAL_FORM_LIBRARY, UNIVERSAL_FORM_REGISTRY } from "../../src/site-
 
 const source = readFileSync(new URL("../../src/site-studio/editor/StackModeDirectWorkspace.jsx", import.meta.url), "utf8");
 const libraryStyles = readFileSync(new URL("../../src/site-studio/forms/universal-form-library.css", import.meta.url), "utf8");
+const galleryStyles = readFileSync(new URL("../../src/site-studio/forms/universal-form-gallery-detail.css", import.meta.url), "utf8");
 const formStyles = readFileSync(new URL("../../src/site-studio/forms/universal-form.css", import.meta.url), "utf8");
 
 test("form library is contextual and no longer exposes preset or layout tabs", () => {
@@ -23,8 +24,8 @@ test("gallery thumbnails open a separate full-screen preview with back and selec
   assert.match(source, /Replace form/);
   assert.match(source, /Add this form/);
   assert.match(source, /<UniversalFormSection section=/);
-  assert.match(libraryStyles, /ss-form-library-detail__content/);
-  assert.match(libraryStyles, /ss-form-library-detail__footer/);
+  assert.match(galleryStyles, /ss-form-library-detail__content/);
+  assert.match(galleryStyles, /ss-form-library-detail__footer/);
 });
 
 test("form selection distinguishes additive insertion from confirmed replacement", () => {
@@ -39,11 +40,11 @@ test("form selection distinguishes additive insertion from confirmed replacement
 test("Stack Mode explicitly loads form CSS and isolates form controls from template resets", () => {
   assert.match(source, /\.\.\/forms\/universal-form\.css/);
   assert.match(libraryStyles, /\.ss-direct-canvas \.dimw-universal-form/);
-  assert.match(libraryStyles, /ss-form-library-live-preview/);
+  assert.match(galleryStyles, /ss-form-library-live-preview/);
   assert.match(libraryStyles, /@media\(max-width:600px\)/);
-  assert.match(libraryStyles, /@media\(max-width:680px\)/);
+  assert.match(galleryStyles, /@media\(max-width:680px\)/);
   assert.match(formStyles, /dimw-universal-form__body/);
-  assert.doesNotMatch(libraryStyles, /background:\s*#000|background:\s*black/i);
+  assert.doesNotMatch(libraryStyles + galleryStyles, /background:\s*#000|background:\s*black/i);
 });
 
 test("closing the full-screen preview returns to Choose Form instead of exiting the library", () => {
@@ -53,10 +54,10 @@ test("closing the full-screen preview returns to Choose Form instead of exiting 
 });
 
 test("full-screen form preview uses a centered responsive layout", () => {
-  assert.match(libraryStyles, /\.ss-form-library-modal--detail \.ss-form-library-detail__content\s*\{[^}]*align-items:center/s);
-  assert.match(libraryStyles, /\.ss-form-library-modal--detail \.ss-form-library-live-preview\s*\{[^}]*margin:0 auto/s);
-  assert.match(libraryStyles, /\.ss-form-library-modal--detail \.ss-form-library-live-preview \.dimw-universal-form__inner/);
-  assert.match(libraryStyles, /@media\(max-width:680px\)[\s\S]*ss-form-library-modal--detail/);
+  assert.match(galleryStyles, /\.ss-form-library-modal--detail \.ss-form-library-detail__content\s*\{[^}]*align-items:center/s);
+  assert.match(galleryStyles, /\.ss-form-library-modal--detail \.ss-form-library-live-preview\s*\{[^}]*margin:0 auto/s);
+  assert.match(galleryStyles, /\.ss-form-library-modal--detail \.ss-form-library-live-preview \.dimw-universal-form__inner/);
+  assert.match(galleryStyles, /@media\(max-width:680px\)[\s\S]*ss-form-library-modal--detail/);
 });
 
 test("Stack Mode exposes advanced approved-pool field customization without changing Easy Editing", () => {
@@ -98,4 +99,11 @@ test("form customizer is an explicit, aligned, independently scrollable surface"
   assert.match(libraryStyles, /\.ss-form-customizer__body\s*\{[^}]*overflow-y:auto[^}]*overscroll-behavior:contain/s);
   assert.match(libraryStyles, /@media\(max-width:600px\)[\s\S]*\.ss-form-customizer\{width:100%;max-height:92dvh/);
   assert.match(source, /else if \(current\.formCustomizerOpen\) setFormCustomizerOpen\(false\)/);
+});
+
+ test("optional gallery detail CSS is gated without removing the existing form customizer styles", () => {
+  assert.match(source, /if \(FORM_LIBRARY_ENABLED\) void import\("\.\.\/forms\/universal-form-gallery-detail\.css"\)/);
+  assert.doesNotMatch(libraryStyles, /\.ss-form-library-modal--detail/);
+  assert.match(galleryStyles, /\.ss-form-library-modal--detail/);
+  assert.match(libraryStyles, /\.ss-form-customizer__body/);
 });
