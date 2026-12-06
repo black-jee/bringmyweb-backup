@@ -293,7 +293,10 @@ test("Smart Showcase supports touch swipe, accessible section pagination and saf
 });
 
 test("My Sites Rename updates only the current owner's website name and preserves its public slug", () => {
-  assert.match(workspace, /const renameSite = async \(site\)/);
+  assert.match(workspace, /const renameSite = \(site\) => \{/);
+  assert.match(workspace, /setWebsiteAction\(\{ kind: "rename", site \}\)/);
+  assert.match(workspace, /const applyWebsiteRename = async \(site, proposedName\)/);
+  assert.match(workspace, /await applyWebsiteRename\(websiteAction.site, name\)/);
   assert.match(workspace, /supabase\.rpc\("rename_site_project",\s*\{\s*p_project_id: site\.id,\s*p_name: name,?\s*\}\s*\)/);
   assert.doesNotMatch(workspace, /\.from\("site_projects"\)[\s\S]*?\.update\(\{ name \}\)/);
   assert.match(workspace, /Website renamed\. Its public link and saved content are unchanged\./);
