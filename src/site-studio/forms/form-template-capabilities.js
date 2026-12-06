@@ -20,6 +20,14 @@ const REGISTERED_PACKAGE_CAPABILITIES = Object.freeze({
     layouts: SHARED_LAYOUTS,
     themeAdapters: Object.freeze(["dimw-form-theme-v1"]),
     submissionAdapters: Object.freeze(["legacy-enquiry-v1"])
+  }),
+  tpl_skillbridge_education_v1: Object.freeze({
+    rendererRegistered: true,
+    publicRendererRegistered: true,
+    fieldTypes: SHARED_FIELD_TYPES,
+    layouts: SHARED_LAYOUTS,
+    themeAdapters: Object.freeze(["dimw-form-theme-v1"]),
+    submissionAdapters: Object.freeze(["legacy-enquiry-v1"])
   })
 });
 
