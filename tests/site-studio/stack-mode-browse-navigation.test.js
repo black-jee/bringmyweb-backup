@@ -54,15 +54,12 @@ test("hidden-section dock clears the bottom contextual editor toolbar", () => {
 });
 
 
-test("the contextual bottom panel does not create an independent vertical scroll window", () => {
-  const noNestedScroll = styles.slice(styles.lastIndexOf("/* The contextual editor is a floating control surface"));
-  assert.ok(noNestedScroll.includes(".ss-direct-context-menu {"));
-  assert.ok(noNestedScroll.includes("max-height: none;"));
-  assert.ok(noNestedScroll.includes("overflow: visible;"));
-  assert.ok(noNestedScroll.includes(".ss-direct-context-menu .ss-stack-carousel-manager"));
-  assert.ok(!/\.ss-direct-context-menu\s*\{[^}]*overflow:\s*auto/s.test(noNestedScroll));
+test("the contextual panel stays inside the viewport with only one vertical scroll surface", () => {
+  const bounded = styles.slice(styles.lastIndexOf("/* Bound the contextual surface"));
+  assert.match(bounded, /\.ss-direct-context-menu\s*\{[^}]*max-height: min\(52dvh, 470px\);[^}]*overflow: auto;[^}]*overscroll-behavior: contain;/);
+  assert.match(bounded, /\.ss-direct-context-menu \.ss-stack-carousel-manager\s*\{[^}]*max-height: none;[^}]*overflow: visible;/);
+  assert.match(bounded, /max-height: min\(49dvh, 440px\)/);
 });
-
 
 test("carousel manager keeps its own readable field and control colours inside the dark panel", () => {
   assert.ok(!styles.includes(".ss-direct-context-menu .ss-stack-carousel-manager *{color:inherit}"));
