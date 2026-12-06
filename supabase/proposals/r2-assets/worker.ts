@@ -1,10 +1,12 @@
+import {cleanupAccountR2} from "./account-cleanup.mjs";
+import {cleanupSiteImage} from "./cleanup-core.ts";
 // Preview only. Each route stays independently disabled by default.
 import {createTestingR2Backend} from "./supabase-adapter.ts";
 import {createPrivateR2Adapter} from "./worker-adapter.js";
 import {storeSiteImage,MAX_R2_IMAGE_BYTES} from "./upload-core.ts";
 import {readSiteImage} from "./read-core.ts";
 import {routeR2Request} from "./worker-routing.mjs";
-type Env={R2_UPLOAD_ENABLED?:string;R2_OWNER_READ_ENABLED?:string;R2_PUBLIC_READ_ENABLED?:string;R2_ALLOWED_ORIGINS?:string;SUPABASE_PUBLIC_KEY:string;SUPABASE_SERVICE_KEY:string;ASSETS:Parameters<typeof createPrivateR2Adapter>[0]};
+type Env={R2_CLEANUP_ENABLED?:string;R2_CLEANUP_TOKEN?:string;R2_UPLOAD_ENABLED?:string;R2_OWNER_READ_ENABLED?:string;R2_PUBLIC_READ_ENABLED?:string;R2_ALLOWED_ORIGINS?:string;SUPABASE_PUBLIC_KEY:string;SUPABASE_SERVICE_KEY:string;ASSETS:Parameters<typeof createPrivateR2Adapter>[0]};
 const response=(status:number,code:string)=>Response.json({code},{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 async function boundedBody(request:Request):Promise<Uint8Array|null>{
  const length=request.headers.get("content-length");
@@ -19,6 +21,31 @@ async function boundedBody(request:Request):Promise<Uint8Array|null>{
 }
 export default {async fetch(request:Request,env:Env):Promise<Response>{
  const backendForRequest=()=>createTestingR2Backend({publicKey:env.SUPABASE_PUBLIC_KEY,serviceKey:env.SUPABASE_SERVICE_KEY});
+ // Internal route only. Dedicated random 256-bit secret, no browser origins.
+ const cleanupRoute=new URL(request.url).pathname.match(/^\/internal\/v1\/account-cleanup\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/);
+ if(cleanupRoute){
+  if(env.R2_CLEANUP_ENABLED!=="true")return response(503,"r2_cleanup_not_released");
+  if(request.method!=="POST"||request.headers.has("Origin")||request.body!==null)return response(404,"not_found");
+  const secret=env.R2_CLEANUP_TOKEN;
+  const supplied=request.headers.get("Authorization")?.match(/^Bearer ([0-9a-f]{64})$/)?.[1];
+  if(!secret||! /^[0-9a-f]{64}$/.test(secret)||!supplied)return response(401,"authentication_required");
+  // Constant-work comparison over fixed-length random tokens.
+  let difference=0;
+  for(let i=0;i<64;i++)difference|=secret.charCodeAt(i)^supplied.charCodeAt(i);
+  if(difference!==0)return response(401,"authentication_required");
+  try{
+   const backend=backendForRequest();
+   const adapter=createPrivateR2Adapter(env.ASSETS,{enabled:true});
+   const result=await cleanupAccountR2({
+    ownerId:cleanupRoute[1],list:backend.listAccountCleanup,
+    cleanup:(projectId:string,assetId:string,state:string)=>cleanupSiteImage(projectId,assetId,{
+     enabled:true,claim:state==="quarantined"?backend.resume:backend.claim,
+     deleteOnce:adapter.deleteOnce,reserveRead:backend.reserveRead,headOnce:adapter.headOnce,finalize:backend.finalize
+    })
+   });
+   return response(result.complete?200:409,result.code);
+  }catch{return response(503,"cleanup_pending");}
+ }
  return routeR2Request(request,env,{
   async upload(req:Request,projectId:string,assetId:string,token:string){
    const backend=backendForRequest();

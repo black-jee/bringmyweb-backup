@@ -161,3 +161,10 @@ India legal readiness: docs/DIMW-PRIVACY-DATA-PROTECTION-LEGAL-READINESS.md is a
 - Inspected current delete-account Edge Function and shared completeAccountDeletion/resumeAccountDeletion. Existing sequence prepares durable job, removes Supabase manifests, then deletes Auth before completing the barrier. R2 needs an independent trusted cleanup coordinator, service-only owner-bound job enumeration and confirmation BEFORE Auth deletion, plus support for persisted recovery after Auth absence. Uncertain PUT reservations must remain quarantined/pending; never free quota on time alone. No deletion code deployed or customer data modified.
 - All R2 flags remain disabled; no CI dispatch, no deployment, no Production changes. Remaining: implement and verify cleanup coordinator, build guards, SQL/Deno and full browser acceptance, thumbnail parity, and controlled Preview release.
 
+
+## R2 account cleanup coordinator — 2026-12-07
+
+- Added bounded account cleanup coordinator: exact owner/key/state validation, max eight reservations per batch, duplicate rejection, stored and persisted quarantined claims only, no deletion of uncertain reserved PUTs, final empty-manifest recheck. Local Node test run 10/10 passed; verified blobs e236156d75da26a08428a6fb57f0e0b665ca27b0 and 61f8c254be0d22e278efb4d49e6940e0921da1bd.
+- Added review-only service-role manifest RPC, requires a persisted deletion job even for empty results, orders uncertain reservations last. Added backend adapter and gated internal POST Worker route with dedicated random 256-bit hex secret, no browser Origin/body, no public CORS, and durable cleanup claim/DELETE/HEAD/finalize core. Route remains disabled. SQL and Worker integration NOT runtime-tested; no secrets configured.
+- Existing shared account deletion and operator recovery still need to call trusted coordinator and independently verify an empty manifest before Auth removal/completion. Multi-batch or uncertain PUT returns pending; never infer absence from elapsed time. No hosted SQL changes, object deletion, deployment, CI dispatch or Production modifications. All R2 flags remain false.
+

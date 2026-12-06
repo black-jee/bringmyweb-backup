@@ -42,6 +42,9 @@ export function createTestingR2Backend(config:{publicKey:string;serviceKey:strin
    if(row?.state!=="stored"||!Number.isSafeInteger(row.bytes)||row.bytes<1||row.bytes>3145728)return null;
    return {state:"stored" as const,bytes:row.bytes};
   },
+  async listAccountCleanup(ownerId:string){
+   return await rpc("list_site_r2_account_cleanup",{p_owner_user_id:ownerId});
+  },
   async claim(projectId:string,assetId:string){
    const result=await rpc("claim_site_r2_account_cleanup",{p_project_id:projectId,p_asset_id:assetId});
    return typeof result==="string"&&UUID.test(result)?result:null;
