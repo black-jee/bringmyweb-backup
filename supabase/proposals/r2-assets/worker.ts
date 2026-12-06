@@ -54,7 +54,7 @@ export default {async fetch(request:Request,env:Env):Promise<Response>{
    const bytes=await boundedBody(req);
    if(!bytes)return response(400,"invalid_image_size");
    const adapter=createPrivateR2Adapter(env.ASSETS,{enabled:true});
-   const result=await storeSiteImage({projectId,assetId,mime:req.headers.get("content-type")??"",bytes},{enabled:true,verifiedOwner:async()=>session.ownerId,reserve:(input)=>backend.reserveSessionUpload(session,input),putOnce:adapter.putOnce,markStored:backend.markStored});
+   const result=await storeSiteImage({projectId,assetId,mime:req.headers.get("content-type")??"",bytes},{enabled:true,verifiedOwner:async()=>session.ownerId,reserve:(input)=>backend.reserveSessionUpload(session,input),putOnce:adapter.putOnce,recordReceipt:backend.recordPutReceipt});
    return response(result.status,result.code);
   },
   async read(projectId:string,assetId:string,token:string|null){

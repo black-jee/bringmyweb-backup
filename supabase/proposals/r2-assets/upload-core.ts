@@ -1,3 +1,4 @@
+import {finishReservedPut} from "./put-receipt.mjs";
 // REVIEW ONLY: server-side upload orchestration, not a deployed endpoint.
 // Dependencies must be bound to a verified Supabase session, the service-only
 // quota RPC, and a private R2 bucket. Never expose bucket credentials to clients.
@@ -14,7 +15,7 @@ export interface UploadDependencies {
   // Must execute exactly one conditional PUT, with automatic retries disabled.
   // A false result or exception is ambiguous until reconciled.
   putOnce(key:string, bytes:Uint8Array, mime:string): Promise<boolean>;
-  markStored(projectId:string,assetId:string): Promise<boolean>;
+  recordReceipt(projectId:string,assetId:string): Promise<string|null>;
 }
 
 export async function storeSiteImage(
@@ -38,11 +39,5 @@ export async function storeSiteImage(
   } catch { return {status:503,code:"reservation_unavailable"}; }
   // Retain reservations on all uncertain outcomes; no automatic retries,
   // releases or fallback uploads. Only a reconciliation worker may resolve them.
-  try {
-    if (!await deps.putOnce(input.projectId+"/"+input.assetId,input.bytes,mime))
-      return {status:503,code:"upload_reconciliation_required"};
-    if (!await deps.markStored(input.projectId,input.assetId))
-      return {status:503,code:"upload_reconciliation_required"};
-    return {status:201,code:"stored"};
-  } catch { return {status:503,code:"upload_reconciliation_required"}; }
+  return finishReservedPut({key:input.projectId+"/"+input.assetId,projectId:input.projectId,assetId:input.assetId,bytes:input.bytes,mime,putOnce:deps.putOnce,recordReceipt:deps.recordReceipt});
 }

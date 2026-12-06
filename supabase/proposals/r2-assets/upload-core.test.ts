@@ -9,7 +9,7 @@ function fixture(overrides:Partial<UploadDependencies>={}) {
     async verifiedOwner(){calls.push("auth");return owner;},
     async reserve(args){calls.push("reserve");if(args.ownerId!==owner||args.bytes!==4)throw Error("incorrect reservation");return true;},
     async putOnce(key){calls.push("put");if(key!==project+"/ast_example123")throw Error("incorrect key");return true;},
-    async markStored(){calls.push("mark");return true;},
+    async recordReceipt(){calls.push("mark");return "stored";},
     ...overrides
   };
   return {deps,calls};
@@ -21,4 +21,6 @@ Deno.test("forged image rejected before reservation",async()=>{const {deps,calls
 Deno.test("denied quota never writes",async()=>{const {deps,calls}=fixture({reserve:async()=>false});equal((await storeSiteImage(input,deps)).status,409);equal(calls,["auth"]);});
 Deno.test("success reserves first and confirms storage last",async()=>{const {deps,calls}=fixture();equal((await storeSiteImage(input,deps)).status,201);equal(calls,["auth","reserve","put","mark"]);});
 Deno.test("ambiguous PUT never retries or confirms",async()=>{let attempts=0;const {deps,calls}=fixture({putOnce:async()=>{attempts++;throw Error("timeout");}});equal((await storeSiteImage(input,deps)).code,"upload_reconciliation_required");equal(attempts,1);equal(calls,["auth","reserve"]);});
-Deno.test("failed finalization requires reconciliation",async()=>{const {deps,calls}=fixture({markStored:async()=>false});equal((await storeSiteImage(input,deps)).code,"upload_reconciliation_required");equal(calls,["auth","reserve","put"]);});
+Deno.test("failed finalization requires reconciliation",async()=>{const {deps,calls}=fixture({recordReceipt:async()=>null});equal((await storeSiteImage(input,deps)).code,"upload_reconciliation_required");equal(calls,["auth","reserve","put"]);});
+
+Deno.test("confirmed PUT during deletion never reports success",async()=>{const {deps,calls}=fixture({recordReceipt:async()=> "cleanup_pending"});equal((await storeSiteImage(input,deps)).code,"upload_cleanup_pending");equal(calls,["auth","reserve","put"]);});

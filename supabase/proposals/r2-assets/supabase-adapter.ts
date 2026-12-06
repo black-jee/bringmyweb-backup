@@ -24,6 +24,10 @@ export function createTestingR2Backend(config:{publicKey:string;serviceKey:strin
   async reserve(input:{ownerId:string;projectId:string;assetId:string;bytes:number}){
    return await rpc("reserve_site_r2_upload",{p_owner_user_id:input.ownerId,p_project_id:input.projectId,p_asset_id:input.assetId,p_bytes:input.bytes})===true;
   },
+  async recordPutReceipt(projectId:string,assetId:string):Promise<string|null>{
+   const result=await rpc("record_site_r2_put_receipt",{p_project_id:projectId,p_asset_id:assetId});
+   return result==="stored"||result==="cleanup_pending"?result:null;
+  },
   async markStored(projectId:string,assetId:string){
    return await rpc("mark_site_r2_asset_stored",{p_project_id:projectId,p_asset_id:assetId})===true;
   },

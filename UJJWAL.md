@@ -1,3 +1,12 @@
+## R2 terminal PUT receipt — 2026-12-07
+
+- Fixed known-success PUT/deletion race: previous mark_stored rejected a completed PUT if deletion started before confirmation, leaving it stuck as uncertain. New review-only service-role receipt RPC records acknowledged successful immutable PUT under owner/budget locks even during deletion, but returns cleanup_pending rather than usable success. Existing read authorization denies deletion/suspension. Worker calls this receipt only after strict true from single conditional PUT.
+- Actual local Node 22.16.0 rerun: 95/95 retained local tests passed; 6/6 new receipt tests passed. Exact source/test Git blobs 4640bf213fa809faf6af59d520594f6369ca8d36 and f11da693ed5c4c2e16dcd37525fbe277e8f5af3c. Updated Deno core tests and disposable PG17 fixture; those have not run. Local psql/Deno unavailable.
+- Remaining critical blocker: genuinely unknown PUT outcomes (timeout, crash or lost acknowledgement) have no terminal proof. Do not claim them, delete, free quota, or infer terminal state from HEAD absence or age. Require an independently validated fencing/reconciliation protocol before enabling new uploads. No hosted SQL, CI dispatch, deployment, customer deletion or Production change. All R2 flags remain false.
+
+
+---
+
 ## R2 session-aware upload reservation — 2026-12-07
 
 - Release review found that the Worker previously verified the bearer with Auth but did not check its live session at the reservation boundary. Added request-local verified session binding, owner/namespace/size validation and new service-only transactional reservation proposal. Worker uses the new RPC; it locks the owner and matching unexpired auth.sessions row before calling existing quota reservation. Revocation before reservation is denied; an already-started upload still follows existing durable uncertain-PUT rules.
