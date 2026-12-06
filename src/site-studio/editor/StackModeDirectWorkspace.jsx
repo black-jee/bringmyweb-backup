@@ -236,14 +236,14 @@ export default function StackModeDirectWorkspace({
     ? previewDesign.designId
     : committedDesignId;
   const previewDocument = useMemo(() => {
-    if (!selectedSection || !activeDesignId) return document;
+    if (!selectedSection || !activeDesignId || activeDesignId === currentDesignId || previewDesign?.sectionId !== selectedSection.id) return document;
     return {
       ...document,
       sections: sections.map((section) =>
         section.id === selectedSection.id ? applyManifestDesign(section, activeDesignId, manifest) : section
       )
     };
-  }, [document, sections, selectedSection, activeDesignId, manifest]);
+  }, [document, sections, selectedSection, activeDesignId, currentDesignId, previewDesign, manifest]);
 
   // Keep the committed baseline in sync with undo/redo or external draft updates.
   // An external applied-design change invalidates any transient preview for that section.
@@ -382,6 +382,7 @@ export default function StackModeDirectWorkspace({
       ? previewDesign.designId
       : fallbackDesignId || activeDesignId;
     if (!designs.some((item) => item.id === designId)) return;
+    if (designId === currentDesignId) { setPreviewDesign(null); return; }
     setDocument((current) => ({
       ...current,
       sections: current.sections.map((section) =>
