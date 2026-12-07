@@ -1,3 +1,11 @@
+## Testing001 migration gaps installed — 2026-12-07
+
+- Isolated PostgreSQL 17 validation CI 47818232473 green. Exact historical SQL for active owner guard and bounded retention cleanup was applied only to Testing001 after validating prerequisites and current schema. New hosted versions 20261207121732 testing001_validated_active_platform_owner_guard and 20261207121743 testing001_validated_form_retention_purge_rpc. Both source bodies match exact Git blob SHA-1 calculated over stored migration SQL. Hosted ledger now 148. No purge invocation, cron setup, customer deletion or data mutation. Form rows and deletion jobs stayed zero. Verified active guard, unchanged owner ACL, service-only purge ACL and pinned empty search_path. R2 preflight still 37/37.
+- Read-only SQL-body audit: 40 of 55 exact-version files and 62 of 70 same-name/different-version files are byte-identical to hosted single stored SQL statement. Two additional files exactly match the newly installed versions. Thus 104/139 exact body matches to the selected Testing001 ledger records; 23 version/name matches are not byte-identical and require provenance/supersession review. Remaining 12 filenames classified in docs/HOSTED-MIGRATION-RECONCILIATION-20261207.md. This is a historical ledger comparison, not a current schema equivalence claim.
+- Production ledger 37 unchanged. Nine payment/publication migrations exactly match repository blob hashes. 28 other entries do not match a single raw SQL file in migrations/ or production-baseline/ under this comparison (includes rendered baseline and assembled atomic package; not evidence they were unapplied or unsafe). Do not replay them. Production template registrations, R2 package and approved activation still outstanding.
+
+---
+
 # Hosted migration reconciliation — 2026-12-07
 
 Read-only comparison at 445cb2475dc1aaa14a67404fb3780ad333c4affd. Testing001 has 146 recorded migrations, Production 37, repository 139 unique SQL migration filenames. In Testing001, 55 exact version matches, 70 additional name matches at different versions, and 14 unmatched by version or name. Name/version evidence is not proof of identical bodies. 91 hosted versions lack exact repo-version matches (including combined and separately reviewed release packages). Never run blanket migration up or repair the hosted ledger based on filename comparison.
