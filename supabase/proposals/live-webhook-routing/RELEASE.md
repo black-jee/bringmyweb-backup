@@ -1,0 +1,9 @@
+# Unified webhook release package (review only)
+
+Validated source: b2094603ba91a039e7f9376edbc9038e48529a35; [focused CI 47933827734](https://github.com/black-jee/bringmyweb-backup/actions/runs/47933827734) passed actual PG17 minimal classifier/ACL fixture, 16 Node routing tests, 21 Deno signed-handler tests and Deno entrypoint typecheck. Not full-schema or concurrency acceptance.
+
+The candidate adds one service-only classifier and retires the old upgrade-only lookup from the grant plan; 31 reviewed signatures, 12 customer grants, 12 service grants and seven excluded RPCs. The old lookup is used only by the superseded upgrade webhook among the ten current Live entrypoints. The original 60-check closed preflight and old assembler remain unchanged for the installed schema. The new 61-check preflight is for AFTER classifier installation, while all grants remain closed; do not run it as evidence of current hosted readiness. This plan is not an executable release grant. No deployment/activation authorization.
+
+Pinned source paths in RELEASE-PLAN.json identify the validated artifacts. Package the canonical existing endpoint with index.ts and handler.ts in its function directory, routing.mjs alongside them, and the two reviewed shared files in functions/_shared. Rewrite the handler's two relative imports from ../../functions/_shared/ to ../_shared/ only, then typecheck/test the exact staged bundle. No webhook secret value in Git. Do not create duplicate subscriptions or remove existing endpoints without provider inventory. Old base aliases must remain unsubscribed; legacy upgrade lookup remains ungranted. No Production writes.
+
+Before actual release: verify cross-ledger classification and full payment replay/concurrency on disposable production-schema replay, integrate the 31-signature plan in an atomic grant assembler, test rollback and effective ACLs, obtain explicit approval and preserve all release gates.
