@@ -2,7 +2,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { readBodyLimited } from "../_shared/request-body.ts";
-import { requestRazorpayApi } from "../_shared/razorpay-provider-core.js";
+import { getLiveReconciliationJSON } from "../_shared/live-reconciliation-transport.mjs";
 import { razorpayPaymentEvidenceHash } from "../_shared/razorpay-webhook-core.js";
 import { getSitePublishingCorsHeaders, isAllowedSitePublishingOrigin } from "../_shared/site-publishing-cors.js";
 
@@ -17,9 +17,7 @@ function record(value: unknown): value is Record<string, any> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 async function providerGet(path: string, keyId: string, keySecret: string) {
-  const response = await requestRazorpayApi({ mode: "live", path, method: "GET", body: undefined, keyId, keySecret });
-  if (!response.ok || !record(response.body)) throw new Error("provider_lookup_unavailable");
-  return response.body;
+  return await getLiveReconciliationJSON({url:"https://api.razorpay.com/v1/"+path,keyId,keySecret}) as Record<string, any>;
 }
 
 Deno.serve(async (req: Request) => {
@@ -107,12 +105,14 @@ Deno.serve(async (req: Request) => {
 
     if (typeof providerOrder.id !== "string" ||
         !/^order_[A-Za-z0-9_-]{1,120}$/.test(providerOrder.id) ||
+        (context.provider_order_id && providerOrder.id !== context.provider_order_id) ||
         providerOrder.receipt !== context.receipt ||
         providerOrder.amount !== Number(context.amount_minor) ||
         providerOrder.currency !== "INR" ||
         !["created", "attempted", "paid"].includes(providerOrder.status) ||
         !Number.isSafeInteger(providerOrder.amount_paid) ||
-        providerOrder.amount_paid < 0 || providerOrder.amount_paid > providerOrder.amount) {
+        providerOrder.amount_paid < 0 || providerOrder.amount_paid > providerOrder.amount ||
+        (providerOrder.status === "paid" && providerOrder.amount_paid !== providerOrder.amount)) {
       return reply(origin, 409, { error: "provider_order_requires_manual_review" });
     }
 
@@ -144,13 +144,14 @@ Deno.serve(async (req: Request) => {
     const captured = payments.items.filter((p: unknown) =>
       record(p) && p.order_id === providerOrder.id && p.status === "captured" && p.captured === true
     );
-    if (captured.length !== 1) {
+    if (captured.length > 1) return reply(origin, 409, { error: "multiple_captured_payments_require_manual_review" });
+    if (captured.length === 0) {
       return reply(origin, 202, { ok: true, reconciled: true, payment: "captured_payment_evidence_pending" });
     }
     const payment = captured[0];
     if (typeof payment.id !== "string" || !/^pay_[A-Za-z0-9_-]{1,120}$/.test(payment.id) ||
         payment.amount !== providerOrder.amount || payment.currency !== "INR" ||
-        !Number.isSafeInteger(payment.created_at) || payment.created_at <= 0) {
+        !Number.isSafeInteger(payment.created_at) || payment.created_at <= 0 || !Number.isFinite(new Date(payment.created_at*1000).getTime())) {
       return reply(origin, 409, { error: "captured_payment_requires_manual_review" });
     }
 

@@ -6,6 +6,7 @@ import {
   parseRazorpayCapturedPaymentCollection,
   parseRazorpayReceiptOrderCollection,
 } from "../_shared/razorpay-reconciliation-core.js";
+import { getLiveReconciliationJSON } from "../_shared/live-reconciliation-transport.mjs";
 import { razorpayPaymentEvidenceHash } from "../_shared/razorpay-webhook-core.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -33,24 +34,7 @@ function constantTimeEqual(left: string, right: string) {
 }
 
 async function providerGet(url: string, keyId: string, keySecret: string) {
-  const response = await fetch(url, {
-    method: "GET",
-    redirect: "error",
-    cache: "no-store",
-    signal: AbortSignal.timeout(12_000),
-    headers: {
-      Authorization: `Basic ${btoa(`${keyId}:${keySecret}`)}`,
-      Accept: "application/json",
-    },
-  });
-  if (!response.ok) throw new Error("provider_lookup_unavailable");
-  const raw = await response.text();
-  if (raw.length > 250_000) throw new Error("provider_lookup_response_too_large");
-  const parsed = JSON.parse(raw);
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("provider_lookup_response_invalid");
-  }
-  return parsed as Record<string, unknown>;
+  return await getLiveReconciliationJSON({url,keyId,keySecret}) as Record<string, unknown>;
 }
 
 Deno.serve(async (req: Request) => {
@@ -171,7 +155,8 @@ Deno.serve(async (req: Request) => {
   }
 
   if (providerOrder.status !== "paid") {
-    return json(200, { ok: true, reconciled: true, payment: "not_paid" });
+    if (providerOrder.status === "created" && providerOrder.amountPaid === 0) return json(200, { ok: true, reconciled: true, payment: "not_paid" });
+    return json(202, { ok: true, reconciled: true, payment: "awaiting_verified_webhook" });
   }
 
   // A paid provider order must have exactly one matching captured payment.

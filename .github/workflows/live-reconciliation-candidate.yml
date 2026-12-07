@@ -1,0 +1,26 @@
+name: Live reconciliation candidate (isolated)
+on:
+  push:
+    branches: [preview/ui-reconstruction-20261206]
+    paths:
+      - 'supabase/functions/reconcile-site-live-*/**'
+      - 'supabase/functions/reconcile-my-site-live-*/**'
+      - 'supabase/functions/_shared/live-reconciliation-transport.mjs'
+      - 'tests/site-studio/live-reconciliation-transport.test.js'
+      - 'supabase/production-packages/live-payment-v1/FUNCTIONS.md'
+      - '.github/workflows/live-reconciliation-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - run: node --test tests/site-studio/live-reconciliation-transport.test.js tests/site-studio/test-reconciliation-transport.test.js tests/site-studio/live-payment-function-package.test.js tests/site-studio/live-payment-package-manifest.test.js tests/site-studio/production-checkout-lane.test.js tests/site-studio/razorpay-reconciliation-core.test.js
+      - run: npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/reconcile-site-live-publishing-order/index.ts supabase/functions/reconcile-my-site-live-publishing-order/index.ts supabase/functions/reconcile-site-live-payment-upgrade-order/index.ts

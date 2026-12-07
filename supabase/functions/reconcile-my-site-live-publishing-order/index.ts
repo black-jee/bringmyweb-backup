@@ -6,6 +6,7 @@ import {
   parseRazorpayCapturedPaymentCollection,
   parseRazorpayReceiptOrderCollection,
 } from "../_shared/razorpay-reconciliation-core.js";
+import { getLiveReconciliationJSON } from "../_shared/live-reconciliation-transport.mjs";
 import { razorpayPaymentEvidenceHash } from "../_shared/razorpay-webhook-core.js";
 import { getSitePublishingCorsHeaders, isAllowedSitePublishingOrigin } from "../_shared/site-publishing-cors.js";
 
@@ -24,24 +25,7 @@ function json(origin: string, status: number, body: Record<string, unknown>) {
 }
 
 async function providerGet(url: string, keyId: string, keySecret: string) {
-  const response = await fetch(url, {
-    method: "GET",
-    redirect: "error",
-    cache: "no-store",
-    signal: AbortSignal.timeout(12_000),
-    headers: {
-      Authorization: `Basic ${btoa(`${keyId}:${keySecret}`)}`,
-      Accept: "application/json",
-    },
-  });
-  if (!response.ok) throw new Error("provider_lookup_unavailable");
-  const raw = await response.text();
-  if (raw.length > 250_000) throw new Error("provider_lookup_response_too_large");
-  const parsed = JSON.parse(raw);
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("provider_lookup_response_invalid");
-  }
-  return parsed as Record<string, unknown>;
+  return await getLiveReconciliationJSON({url,keyId,keySecret}) as Record<string, unknown>;
 }
 
 export async function handleRequest(req: Request) {
