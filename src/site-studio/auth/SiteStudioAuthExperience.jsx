@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, Sparkles } from "lucide-react";
 import { supabase } from "../../services/supabase/client.js";
 import { AUTH_RETURN_TO_KEY, getSiteStudioReturnToFromSearch } from "./auth-routing.js";
+import { useAuthTurnstile } from "./use-auth-turnstile.js";
 import "./site-studio-auth.css";
 
 function AuthField({ id, label, type = "text", value, onChange, placeholder, autoComplete, minLength, maxLength, required = true, disabled = false, trailing = null, inputMode }) {
@@ -154,6 +155,8 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
   const isSignup = mode === "signup";
   const isForgot = mode === "forgot";
   const isReset = mode === "reset";
+  const captcha = useAuthTurnstile({ mode, active: !ownerMfa && !isReset });
+  const emailSubmitLock = useRef(false);
 
   const signInWithGoogle = async () => {
     setBusy(true);
@@ -177,6 +180,14 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
 
   const submit = async (event) => {
     event.preventDefault();
+    if (busy || emailSubmitLock.current) return;
+    emailSubmitLock.current = true;
+    let captchaUsed = false;
+    const captchaOptions = () => {
+      const options = captcha.consume();
+      captchaUsed = captcha.enabled;
+      return options;
+    };
     setBusy(true);
     setError("");
     setSuccess("");
@@ -187,7 +198,8 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
       if (isForgot) {
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
           // Reuse the already configured Site Studio callback origin and path.
-          redirectTo: window.location.origin + "/studio"
+          redirectTo: window.location.origin + "/studio",
+          ...captchaOptions()
         });
         if (resetError) throw resetError;
         setSuccess("If an account exists for this email, a password reset link will arrive shortly. Check your inbox.");
@@ -213,7 +225,7 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
         const { data, error: signupError } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
-          options: { data: { display_name: displayName.trim() } }
+          options: { data: { display_name: displayName.trim() }, ...captchaOptions() }
         });
         if (signupError) throw signupError;
         if (!data.session) {
@@ -228,13 +240,16 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
 
       const { error: signinError } = await supabase.auth.signInWithPassword({
         email: normalizedEmail,
-        password
+        password,
+        options: captchaOptions()
       });
       if (signinError) throw signinError;
       window.location.assign(returnTo);
     } catch (reason) {
       setError(reason?.message || "We couldn't complete that request. Please try again.");
     } finally {
+      if (captchaUsed) captcha.reset();
+      emailSubmitLock.current = false;
       setBusy(false);
     }
   };
@@ -335,7 +350,12 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
               {isForgot ? <p className="studio-auth-helper">We'll show the same confirmation either way to protect account privacy.</p> : null}
               {error ? <div className="studio-auth-message error" role="alert">{error}</div> : null}
               {success ? <div className="studio-auth-message success" role="status">{success}</div> : null}
-              <button className="studio-auth-submit" type="submit" disabled={busy || (isReset && !recoverySession)} aria-busy={busy}>
+              {captcha.enabled ? <div>
+                <div ref={captcha.containerRef} aria-label="Security check"/>
+                <p className="studio-auth-helper" role="status">{captcha.message}</p>
+                {captcha.failed ? <button type="button" className="studio-auth-google" disabled={busy} onClick={captcha.retry}>Retry security check</button> : null}
+              </div> : null}
+              <button className="studio-auth-submit" type="submit" disabled={busy || (isReset && !recoverySession) || (captcha.enabled && !captcha.ready)} aria-busy={busy}>
                 {busy ? "Please wait…" : isForgot ? "Send reset link" : isReset ? "Update password" : isSignup ? "Create account" : "Sign in"}
                 <ArrowRight size={17} aria-hidden="true"/>
               </button>
