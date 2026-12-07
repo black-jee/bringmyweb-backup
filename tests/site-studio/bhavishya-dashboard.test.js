@@ -4,18 +4,18 @@ import { readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
 
-test("BHAVISHYA dashboard is a separate private owner-only entry", async () => {
+test("First launch closes the legacy owner dashboard; archived component retains its owner checks", async () => {
   const entry = await readFile(new URL("src/main.jsx", root), "utf8");
   const app = await readFile(new URL("src/site-studio/BhavishyaDashboardApp.jsx", root), "utf8");
   const css = await readFile(new URL("src/site-studio/bhavishya-dashboard.css", root), "utf8");
   assert.match(entry, /isBhavishyaDashboardRoute/);
-  assert.match(entry, /document\.documentElement\.classList\.add\("bhavishya-route"\)/);
-  assert.match(entry, /document\.body\.classList\.add\("bhavishya-dashboard-route"\)/);
+  assert.match(entry, /isBhavishyaDashboardRoute\s*\?\s*Promise\.resolve\(\{ default: OwnerDashboardUnavailable \}\)/);
+  assert.match(entry, /function OwnerDashboardUnavailable\(\)/);
+  assert.match(entry, /href="\/studio">Open Site Studio/);
+  assert.doesNotMatch(entry, /import\("\.\/site-studio\/(?:bhavishya-dashboard\.css|BhavishyaDashboardApp\.jsx)"\)/);
+  assert.doesNotMatch(entry, /classList\.add\("bhavishya(?:-dashboard)?-route"\)/);
   assert.match(css, /html\.bhavishya-route,html\.bhavishya-route body,html\.bhavishya-route #root/);
   assert.match(css, /body\.bhavishya-dashboard-route \*/);
-  assert.match(entry, /import\("\.\/site-studio\/bhavishya-dashboard\.css"\)/);
-  assert.match(entry, /Promise\.all\(\[/);
-  assert.match(entry, /\.then\(\(\[, dashboardModule\]\) => dashboardModule\)/);
   assert.doesNotMatch(app, /bhavishya-dashboard\.css/);
   assert.match(app, /\.from\("profiles"\)/);
   assert.match(app, /\.select\("platform_role"\)/);

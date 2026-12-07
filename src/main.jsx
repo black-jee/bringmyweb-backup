@@ -31,9 +31,16 @@ class AppErrorBoundary extends Component {
 const root = createRoot(document.getElementById("root"));
 const isPublishedSiteRoute = /^\/site\/[^/]+\/?$/.test(window.location.pathname);
 const isBhavishyaDashboardRoute = /^\/bhavishya\/?$/.test(window.location.pathname);
-if (isBhavishyaDashboardRoute) {
-  document.documentElement.classList.add("bhavishya-route");
-  document.body.classList.add("bhavishya-dashboard-route");
+// First launch is customer-only. Do not load the legacy owner dashboard or its login.
+// Retain the old route as a safe informational page instead of an authentication path.
+function OwnerDashboardUnavailable() {
+  return (
+    <main className="public-entry-error" role="status">
+      <h1>This workspace is unavailable</h1>
+      <p>Bring My Web currently offers the customer website workspace.</p>
+      <a href="/studio">Open Site Studio</a>
+    </main>
+  );
 }
 function preconnectPublicSupabase() {
   const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
@@ -62,10 +69,7 @@ if (isPublishedSiteRoute) {
 const appModule = (isPublishedSiteRoute
   ? import("./site-studio/SiteStudioPublicApp.jsx")
   : isBhavishyaDashboardRoute
-    ? Promise.all([
-        import("./site-studio/bhavishya-dashboard.css"),
-        import("./site-studio/BhavishyaDashboardApp.jsx")
-      ]).then(([, dashboardModule]) => dashboardModule)
+    ? Promise.resolve({ default: OwnerDashboardUnavailable })
     : import("./site-studio/SiteStudioApp.jsx")
 ).then(({ default: LoadedApp }) => ({
   default: function App() {
