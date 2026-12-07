@@ -1,3 +1,12 @@
+## Full validation failure review and contract correction — 2026-12-07
+
+- CI 47750300677 on 6104ffc: pinned Edge bundle verifier passed all four bundles and five rejection controls; actual delete-account/manage-user-accounts Deno entrypoint checks passed. Hosted Testing001 HTTP boundary 6/6: all five R2 RPCs returned HTTP 401 / 42501 for anonymous calls, private schema rejected HTTP 406 / PGRST106. Full application build stopped at Site Studio suite (1451/1455 passed, 4 failed). No claim of full build success.
+- Inspected all four failures and the actual corresponding code. Replaced outdated static expectations with precise checks for validated publicationDraft handoff and current binding (no untrusted receipt spread), mixed R2/legacy asset routing with live helper test for camel/snake/imported references and disabled R2 isolation, registered template preview selection, and current-request-only loading completion. No tests removed or skipped. No runtime code altered in this correction. New full validation run required; results pending.
+- Read-only comparison of hosted delete-account v21 and manage-user-accounts v19 with pinned candidate confirms existing dependencies unchanged and handler/shared workflow changes limited to R2 cleanup gate, exact manifest hashes verified. JWT retained. No deployed functions changed in this checkpoint; wait for full validation before release. No Production changes or R2 activation.
+
+
+---
+
 ## Full build and Testing001 Edge release validation — 2026-12-07
 
 - Deployed Testing001 delete-account v21 and manage-user-accounts v19 remain older source packages without R2 cleanup gate; JWT verification enabled on both. Do not activate uploads before these handlers are validated and updated. No deployment performed.

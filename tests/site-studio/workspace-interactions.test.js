@@ -96,7 +96,8 @@ test("public website Copy link has a fallback when the Clipboard API is unavaila
 });
 
 test("template selection resolves a registered package before opening its preview", () => {
-  assert.match(workspace, /setSelectedTemplateId\(packageId\)/);
+  assert.match(workspace, /onPreview=\{\(id, paletteId\) => \{ setSelectedTemplateId\(id\); setPreviewThemePreset\(paletteId \|\| ""\); setScreen\("template-preview"\); \}\}/);
+  assert.match(workspace, /setSelectedTemplateId\(loaded\.packageId\)/);
   assert.match(templateCard, /onPreview\(manifest\.packageId, activePaletteId\)/);
   assert.match(workspace, /getSiteStudioTemplate\(selectedTemplateId\)/);
   assert.match(workspace, /const createSite = async \(packageId = selectedTemplateId(?:, documentOverride = null, throwOnError = false)?\)/);
@@ -114,7 +115,9 @@ test("opening an existing website has bounded waits for both draft lookup and sa
   const openSiteHandler = workspace.slice(openSiteStart, openSiteEnd);
   assert.match(openSiteHandler, /withWorkspaceRequestTimeout\([\s\S]*?maybeSingle\(\)[\s\S]*?Finding your website draft/);
   assert.match(openSiteHandler, /withWorkspaceRequestTimeout\([\s\S]*?loadRegisteredTemplateDraft\(adapter, draft\.id\)[\s\S]*?Loading your saved website/);
-  assert.match(openSiteHandler, /finally \{ setBusy\(false\); \}/);
+  assert.match(openSiteHandler, /const request = beginWebsiteLoad\(\);/);
+  assert.match(openSiteHandler, /if \(!request\.isCurrent\(\)\) return;[\s\S]*?commitLoadedWebsite\(request, loaded, site\.id, urls, site\.status\)/);
+  assert.match(openSiteHandler, /finally \{ if \(request\.finish\(\)\) setBusy\(false\); \}/);
 });
  
 test("Easy Editing is bundled with the workspace instead of waiting for a deferred editor chunk", () => {

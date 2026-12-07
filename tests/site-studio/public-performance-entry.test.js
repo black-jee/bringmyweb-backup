@@ -129,7 +129,20 @@ test("Solstice fallback photography offers responsive image candidates for mobil
 test("public websites resolve camel-case and snake-case asset IDs and imported tree assets", async () => {
   const source = await read("../../src/site-studio/SiteStudioPublicApp.jsx");
   assert.match(source, /import \{ resolvePublicSiteAssetUrls \} from "\.\/site-asset-urls\.js"/);
-  assert.match(source, /resolvePublicSiteAssetUrls\(publicSupabase, document, projectId/);
+  assert.match(source, /resolveMixedAssets\(\{\s*assetIds: collectSiteAssetIds\(document\), projectId, endpoint: R2_READ_ENDPOINT/);
+  assert.match(source, /resolveLegacy: \(legacyDocument, id\) => resolvePublicSiteAssetUrls\(publicSupabase, legacyDocument, id, \{ deploymentEnvironment, privateAssetDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, supabaseUrl: SUPABASE_URL \}\)/);
+  const { collectSiteAssetIds } = await import("../../src/site-studio/site-asset-identifiers.js");
+  const { resolveMixedAssets } = await import("../../src/site-studio/r2-mixed-assets.mjs");
+  const document = { sections: [{ assetId: "ast_legacy123", background_asset_id: "ast_r2_background123" }], treeJson: JSON.stringify({ children: [{ imageAssetId: "ast_imported123" }] }) };
+  const ids = collectSiteAssetIds(document);
+  assert.deepEqual(ids, ["ast_legacy123", "ast_r2_background123", "ast_imported123"]);
+  const projectId = "22222222-2222-4222-8222-222222222222";
+  const result = await resolveMixedAssets({ assetIds: ids, projectId, endpoint: null, resolveLegacy: async (legacyDocument, id) => {
+    assert.equal(id, projectId);
+    assert.deepEqual(collectSiteAssetIds(legacyDocument), ["ast_legacy123", "ast_imported123"]);
+    return { ast_legacy123: "legacy", ast_imported123: "imported" };
+  } });
+  assert.deepEqual(result, { ast_legacy123: "legacy", ast_imported123: "imported" });
   const resolver = await read("../../src/site-studio/site-asset-urls.js");
   assert.match(resolver, /collectSiteAssetIds\(document\)/);
   assert.match(resolver, /functions\/v1\/site-public-asset/);

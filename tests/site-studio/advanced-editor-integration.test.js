@@ -957,7 +957,10 @@ test("Site Studio routes the exact saved draft snapshot into the plan-selection 
   const publishEnd = workspace.indexOf("const startTrialActivation =", publishStart);
   assert.ok(publishStart >= 0 && publishEnd > publishStart);
   const handler = workspace.slice(publishStart, publishEnd);
-  assert.ok(handler.includes("const draftToPublish = savedDraft?.draftId ? { ...activeDraft, ...savedDraft } : activeDraft;"));
+  assert.ok(handler.includes("const draftToPublish = publicationDraft(activeDraft, savedDraft ?? activeDraft);"));
+  assert.ok(handler.indexOf("assertRenderedDraft();") >= 0 && handler.indexOf("assertRenderedDraft();") < handler.indexOf("publicationDraft(activeDraft"));
+  assert.ok(handler.indexOf("publicationDraft(activeDraft") < handler.indexOf("setActiveDraft(draftToPublish)"));
+  assert.ok(!handler.includes("...savedDraft"), "untrusted save receipt must not overwrite project identity");
   assert.ok(handler.includes("setActiveDraft(draftToPublish)"));
   assert.ok(handler.includes('setScreen("publish-plans")'));
   assert.ok(!handler.includes("publish_site_version"), "editor callback must not publish before entitlement verification");
