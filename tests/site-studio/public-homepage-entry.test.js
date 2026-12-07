@@ -17,10 +17,12 @@ test("customer signup and login routes remain handled by the authentication expe
   assert.match(authApp, /<SiteStudioAuthExperience mode=\{authMode\}/);
 });
 
-test("published websites and the deferred Bhavishya dashboard retain separate entry points", () => {
+test("published websites retain separate entry; legacy owner dashboard is unavailable at first launch", () => {
   assert.match(entry, /isPublishedSiteRoute\s*\? import\("\.\/site-studio\/SiteStudioPublicApp\.jsx"\)/);
-  assert.match(entry, /isBhavishyaDashboardRoute/);
-  assert.match(entry, /import\("\.\/site-studio\/BhavishyaDashboardApp\.jsx"\)/);
+  assert.match(entry, /isBhavishyaDashboardRoute\s*\?\s*Promise\.resolve\(\{ default: OwnerDashboardUnavailable \}\)/);
+  assert.match(entry, /function OwnerDashboardUnavailable\(\)/);
+  assert.match(entry, /href="\/studio">Open Site Studio/);
+  assert.doesNotMatch(entry, /import\("\.\/site-studio\/(?:BhavishyaDashboardApp\.jsx|bhavishya-dashboard\.css)"\)/);
 });
 
 test("customer dashboard and templates are not imported from the public root entry", () => {
