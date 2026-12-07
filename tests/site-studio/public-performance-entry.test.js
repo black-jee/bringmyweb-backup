@@ -238,3 +238,14 @@ test("Serene utility styles remain scoped to the public template root", async ()
   assert.match(css, /\.serene-studio \.ss-footer-social/);
   assert.doesNotMatch(css, /^\.ss-(?:brand|brand-logo|service-image|service-image-placeholder|footer-social)/m);
 });
+
+
+test("anonymous deep links do not eagerly import the authenticated workspace", async () => {
+  const source = await read("../../src/site-studio/SiteStudioApp.jsx");
+  assert.doesNotMatch(source, /void loadWorkspaceModule\(/);
+  assert.equal((source.match(/loadWorkspaceModule\(\)/g)||[]).length,2);
+  const allowed=source.indexOf('if (authStatus === "signed-out")');
+  const workspace=source.indexOf("<LazySiteStudioWorkspace user={user}");
+  assert.ok(allowed>=0&&workspace>allowed);
+  assert.match(source,/if \(!user\) return/);
+});

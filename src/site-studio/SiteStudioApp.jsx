@@ -53,13 +53,8 @@ export default function SiteStudioApp() {
   const canOpenSiteStudio = deploymentAccess.allowed;
   const canResolveAuth = canOpenSiteStudio || deploymentAccess.status === "production-schema-pending";
 
-  // Start downloading the authenticated workspace while Supabase restores the
-  // session and verifies the account role. This only fetches the lazy module;
-  // rendering and account-scoped requests remain gated behind access verification.
-  useEffect(() => {
-    if (!canOpenSiteStudio || isPublicRoute || isPublicHomeRoute || isAuthRoute || passwordRecovery) return;
-    void loadWorkspaceModule().catch(() => {});
-  }, [canOpenSiteStudio, isPublicRoute, isPublicHomeRoute, isAuthRoute, passwordRecovery]);
+  // Let React.lazy load the workspace only after the account access check.
+  // Anonymous deep links must not eagerly download the private workspace.
   useEffect(() => {
     if (!canResolveAuth || isPublicRoute || isPublicHomeRoute || !SUPABASE_URL) return;
     try {
