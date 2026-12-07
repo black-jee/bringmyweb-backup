@@ -2,7 +2,7 @@
 // Never create a user, start OAuth, submit forms, or perform a payment.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
-const BASE = "https://bringmyweb-backup-e80w7e67n-black-jee.vercel.app";
+const BASE = "https://bringmyweb-backup-msk1t3kkv-black-jee.vercel.app";
 const API = "https://vctyqqzedytovfsayqae.supabase.co";
 async function visible(locator) { await locator.waitFor({state:"visible",timeout:25000}); }
 async function layout(page) {
@@ -19,11 +19,13 @@ async function run() {
       for(const route of ["/","/login","/forgot-password","/studio/templates","/site/bmw-qa-unknown-1100682","/site/bmw-disposable-customer-qa-64280f76"]){
         const context=await browser.newContext({viewport,isMobile:viewport.width===390,hasTouch:viewport.width===390,serviceWorkers:'block'});
         const errors=[];
+        const loadedScripts=new Set();
         const page=await context.newPage();
         page.on("pageerror",()=>errors.push("pageerror"));
         let blockedWrites=0;
         await context.route("**/*",async r=>{
           const q=r.request(), url=new URL(q.url());
+          if(url.origin===BASE&&q.resourceType()==="script") loadedScripts.add(url.pathname);
           if(url.origin===BASE&&["GET","HEAD","OPTIONS"].includes(q.method())) return r.continue();
           if(url.origin===API&&q.method()==="OPTIONS") return r.continue();
           if(["GET","HEAD"].includes(q.method())&&url.origin!==API){return r.abort();}
@@ -78,6 +80,9 @@ async function run() {
           }
           // Capture the initial route's actual same-origin resources. A fresh
           // context and route interception disable caching; do not expose URLs.
+          // Observe late imports as well as the first ready render.
+          await page.waitForTimeout(1200);
+          assert.ok(![...loadedScripts].some(p=>/\/(SiteStudioWorkspace|BhavishyaDashboardApp|AdvancedVisualEditor|ProfessionalEditorWorkspace)-/.test(p)),"anonymous route attempted private bundle request");
           const perf=await page.evaluate(()=>{
             const resources=performance.getEntriesByType('resource').filter(r=>new URL(r.name).origin===location.origin);
             const scripts=resources.filter(r=>/\.js$/.test(new URL(r.name).pathname));
