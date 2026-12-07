@@ -1,3 +1,12 @@
+## Owner credential configuration verified — 2026-12-07
+
+- Active Cloudflare Worker v10 bedb21af-3423-4a46-88d9-8cab532d6861 at 100%, all three required binding names verified as secret_text: SUPABASE_PUBLIC_KEY, SUPABASE_SERVICE_KEY, R2_CLEANUP_TOKEN. No secret values displayed or retrieved. Owner previously corrected plaintext service key configuration in v8, then v9 verified encrypted replacement; revocation of the prior key cannot be independently verified through available connector.
+- Actual active Worker content read back through content/v2: 20/20 exact module SHA-256 matches to validated CI job 146551199096; no module additions or drift after owner configuration. Correct private Preview R2 bucket, eight feature flags false, empty allowed origins, workers.dev and version preview routing disabled, zero cron schedules.
+- Testing001 hosted R2 SQL preflight rerun: 37/37 passed. Owner reports both Edge secrets set (R2_CLEANUP_TOKEN and R2_CLEANUP_ENDPOINT), but available Supabase tools cannot list secret metadata or independently confirm matching values. Runtime key authorization and token equality still need controlled positive checks. Do not treat secret binding names as proof of functioning credentials.
+- Next: controlled Preview-only runtime credential and cleanup handshake verification; dedicated synthetic QA account and authenticated upload/save/read/publish/replacement/cleanup acceptance before opening customer access. No Production activation, paid upgrade or Live key requirement.
+
+---
+
 ## R2 staged credential checkpoint — 2026-12-07
 
 - Source f685a89d9c3f1e973db0c40e8ee1485335bef7d8 supports modern Supabase secret keys in apikey without a bearer JWT; customer authentication still uses the public key plus actual user JWT. CI 47796423446, 47796423543 and 47796423482 passed, including 49 Worker recovery tests, seven compiled closed-route checks and full isolated R2 validation.
