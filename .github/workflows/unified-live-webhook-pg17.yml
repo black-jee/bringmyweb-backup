@@ -6,6 +6,7 @@ on:
       - 'scripts/assemble-unified-live-grants.py'
       - 'scripts/stage-unified-live-webhook.py'
       - 'scripts/test-unified-live-webhook-pg17.py'
+      - 'scripts/test-unified-live-webhook-concurrency.py'
       - 'tests/site-studio/unified-live-webhook-lifecycle.pg17.sql'
       - '.github/workflows/unified-live-webhook-pg17.yml'
 permissions:

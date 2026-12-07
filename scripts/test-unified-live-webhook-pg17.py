@@ -115,5 +115,6 @@ reset role;""")
    if b'unified_live_grants_closed_preflight_failed' not in err.stderr:raise
   else:raise RuntimeError('repeat grant release accepted')
   print('PASS: exact 24 customer/Edge RPC grants, seven excluded; open flag and repeat release rejected; late failure atomic rollback',flush=True)
+  runpy.run_path(str(ROOT/'scripts/test-unified-live-webhook-concurrency.py'))['run'](psql)
  finally:docker('rm','-f',name,stdout=subprocess.DEVNULL)
 if __name__=='__main__':run()
