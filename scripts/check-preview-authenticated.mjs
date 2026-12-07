@@ -30,7 +30,8 @@ async function main(){
     const page=await context.newPage();
     page.on('pageerror',()=>errors.push('pageerror'));
     step('login_navigation');
-    const response=await page.goto(PREVIEW+'/login',{waitUntil:'domcontentloaded',timeout:45000});
+    const galleryPath='/studio?page=templates';
+    const response=await page.goto(PREVIEW+'/login?next='+encodeURIComponent(galleryPath),{waitUntil:'domcontentloaded',timeout:45000});
     assert.equal(response?.status(),200);
     assert.equal(new URL(page.url()).origin,PREVIEW);
     step('login_form');
@@ -44,9 +45,11 @@ async function main(){
     console.log('QA auth HTTP status:',status);
     assert.equal(status,200,'QA login did not succeed');
     step('post_login');
-    await page.locator('.studio-auth-panel').waitFor({state:'hidden',timeout:30000});
+    // Wait for the real application's authorized return-to redirect; do not race
+    // its session/profile verification by forcing a second page navigation.
+    await page.waitForURL(url=>url.origin===PREVIEW&&url.pathname==='/studio'&&url.searchParams.get('page')==='templates',{timeout:45000,waitUntil:'domcontentloaded'});
     step('gallery_navigation');
-    await page.goto(PREVIEW+'/studio/templates',{waitUntil:'domcontentloaded',timeout:45000});
+    await page.locator('.studio-template-gallery-dashboard').waitFor({state:'visible',timeout:45000});
     const cards=page.locator('.bmw-template-card[data-template-id]');
     step('gallery_visible');
     await cards.first().waitFor({state:'visible',timeout:30000});
