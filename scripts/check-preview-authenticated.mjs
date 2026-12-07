@@ -4,15 +4,19 @@ import {createRequire} from 'node:module';
 import {PREVIEW,API,TEMPLATE_IDS,permitRequest} from './preview-authenticated-policy.mjs';
 const require=createRequire(import.meta.url);
 const {chromium}=require('playwright');
+let stage='configuration';
+const step=name=>{stage=name;console.log('QA stage:',name);};
 async function main(){
  assert.equal(process.env.GITHUB_ACTIONS,'true');
  assert.equal(process.env.GITHUB_REF_NAME,'preview/ui-reconstruction-20261206');
  const email=process.env.BMW_QA_EMAIL,password=process.env.BMW_QA_PASSWORD;
  if(!email||!password)throw Error('QA credentials not configured');
+ step('browser_launch');
  const browser=await chromium.launch({headless:true});
  let passed=0;
  try{
   for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
+   step(viewport.width===390?'mobile_context':'desktop_context');
    const context=await browser.newContext({viewport,isMobile:viewport.width===390,hasTouch:viewport.width===390,serviceWorkers:'block'});
    try{
     const blocked=[],errors=[];
@@ -25,29 +29,45 @@ async function main(){
     });
     const page=await context.newPage();
     page.on('pageerror',()=>errors.push('pageerror'));
+    step('login_navigation');
     const response=await page.goto(PREVIEW+'/login',{waitUntil:'domcontentloaded',timeout:45000});
     assert.equal(response?.status(),200);
     assert.equal(new URL(page.url()).origin,PREVIEW);
+    step('login_form');
     await page.locator('#email').fill(email);
     await page.locator('#password').fill(password);
     const auth=page.waitForResponse(r=>r.url().startsWith(API+'/auth/v1/token?')&&r.request().method()==='POST',{timeout:30000});
+    step('submit_login');
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
-    assert.equal((await auth).status(),200,'QA login did not succeed');
+    step('auth_response');
+    const status=(await auth).status();
+    console.log('QA auth HTTP status:',status);
+    assert.equal(status,200,'QA login did not succeed');
+    step('post_login');
     await page.locator('.studio-auth-panel').waitFor({state:'hidden',timeout:30000});
+    step('gallery_navigation');
     await page.goto(PREVIEW+'/studio/templates',{waitUntil:'domcontentloaded',timeout:45000});
     const cards=page.locator('.bmw-template-card[data-template-id]');
+    step('gallery_visible');
     await cards.first().waitFor({state:'visible',timeout:30000});
+    step('template_inventory');
     const ids=await cards.evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-template-id')).sort());
     assert.deepEqual(ids,[...TEMPLATE_IDS].sort());
+    step('template_controls');
     for(const id of TEMPLATE_IDS){
      const card=page.locator('.bmw-template-card[data-template-id="'+id+'"]');
      assert.equal(await card.count(),1);
      assert.equal(await card.locator('.bmw-template-use').count(),1);
      assert.equal(await card.locator('.bmw-template-preview').count(),1);
     }
+    step('layout');
     const size=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}));
     assert.ok(size.scroll<=size.viewport+2,'horizontal overflow');
+    step('network_policy');
+    console.log('QA blocked request count:',blocked.length);
     assert.deepEqual(blocked,[]);
+    step('page_errors');
+    console.log('QA page error count:',errors.length);
     assert.deepEqual(errors,[]);
     passed++;console.log('PASS authenticated four-template gallery',viewport.width);
    }finally{await context.close();}
@@ -55,4 +75,4 @@ async function main(){
  }finally{await browser.close();}
  console.log('Authenticated read-only checks:',passed,'/2');
 }
-main().catch(()=>{console.error('Authenticated QA failed; inspect configuration and approved restricted logs. No sensitive data emitted.');process.exitCode=1;});
+main().catch(()=>{console.error('Authenticated QA failed at stage:',stage);process.exitCode=1;});
