@@ -30,7 +30,7 @@ with expected_rpc(signature) as (values
  ('private.site_r2_permanent_fences'),('private.site_r2_retired_keys')
 ), expected_migration(version) as (values
  ('20261206185204'),('20261207042854'),('20261207051523'),('20261207072312'),
- ('20261207080656'),('20261207081847')
+ ('20261207080656'),('20261207081847'),('20261207125513')
 ), expected_trigger(table_name,trigger_name) as (values
  ('public.site_drafts','guard_site_r2_draft_refs'),
  ('public.site_versions','guard_site_r2_version_refs'),
@@ -55,5 +55,9 @@ with expected_rpc(signature) as (values
  union all
  select 'trigger:'||e.trigger_name,exists(select 1 from pg_trigger t where t.tgrelid=to_regclass(e.table_name) and t.tgname=e.trigger_name and t.tgenabled in ('O','A') and not t.tgisinternal)
  from expected_trigger e
+ union all select 'budget:storage_1GB',position('v_used+p_bytes>1000000000' in pg_get_functiondef('public.reserve_site_r2_upload(uuid,uuid,text,bigint)'::regprocedure))>0
+ union all select 'budget:upload_A_100k',position('class_a<100000;' in pg_get_functiondef('public.reserve_site_r2_upload(uuid,uuid,text,bigint)'::regprocedure))>0
+ union all select 'budget:operation_A_100k',position('class_a<100000;' in pg_get_functiondef('public.reserve_site_r2_operation(text)'::regprocedure))>0
+ union all select 'budget:operation_B_1m',position('class_b<1000000;' in pg_get_functiondef('public.reserve_site_r2_operation(text)'::regprocedure))>0
 )
 select check_name,passed from checks order by check_name;
