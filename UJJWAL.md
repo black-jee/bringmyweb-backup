@@ -1,3 +1,12 @@
+## Release inventory synchronization — 2026-12-07
+
+- Source commit 4670a7902e6bf257e92ccac197bb975ee7bfd7a5 synchronizes the reviewed Testing001 Edge manifest to the six actually deployed functions: create base v17, create upgrade v3, delete-account v22, manage-user-accounts v20, reconcile base v14 and reconcile upgrade v3. All six ACTIVE, JWT required, 29/29 deployed file occurrences exactly match repository sources. The manifest is a review-only subset, not a complete inventory of all deployed Edge functions.
+- Both reconciliation functions and the bounded Test transport are now included in the offline dependency checker. No hosted code was changed. The R2 candidate now explicitly requires all six hosted migration versions, including durable retry and stored-orphan protection, and the offline checker rejects missing migration pins or drift from the hosted SQL preflight. Existing 20 Worker source pins and closed configuration are unchanged.
+- Actual read-only Testing001 R2 preflight rerun: 37/37 passed. CI snapshot: R2 isolated validation 47793693269 in_progress; Release inventory sync (offline) 47793693326 success; R2 closed Worker build 47793693103 success. No Worker deployment, routing or flags changed.
+- Remaining hard blockers are not resolved by inventory sync: secure R2 binding setup, dedicated non-owner QA identity and authenticated acceptance, Razorpay provider verification, and explicit Production approval. No secrets exposed, no data modifications, no paid upgrades, no Vercel redeployment.
+
+---
+
 ## Closed Production Live customer launch permission checkpoint — 2026-12-07
 
 - New read-only supabase/verification/production-live-closed-preflight.sql was executed against exact Production project gttcbcmwibafbvkebhhh: 60/60 passed (30 exact RPC security/closed ACL checks, 11 private payment table RLS/table/column checks, five schema CREATE privilege checks, ten disabled flags, two exact inventory checks, two no-Test-mode checks). No mutations. All 30 actual hosted SECURITY DEFINER functions use pg_catalog,public,private,auth,extensions; fixture uses empty search_path. The five schemas deny CREATE to all three API roles, but this does not establish complete SQL body equivalence or replace pre-activation search-path review.
