@@ -35,10 +35,10 @@ def verify(spec, root=ROOT):
         raise ValueError("unsafe routing or binding")
     if set(config) != {"name","main","compatibility_date","workers_dev","preview_urls","r2_buckets","vars"} or config.get("name") != spec["worker"] or config.get("main") != spec["entrypoint"]:
         raise ValueError("unexpected routing/config")
-    if config.get("vars") != {"R2_UPLOAD_ENABLED":"false","R2_CLEANUP_ENABLED":"false","R2_UNCERTAIN_FENCE_ENABLED":"false","R2_OWNER_READ_ENABLED":"false","R2_PUBLIC_READ_ENABLED":"false","R2_ALLOWED_ORIGINS":""}:
+    if config.get("vars") != {"R2_ACTIVE_RECOVERY_ENABLED":"false","R2_UPLOAD_ENABLED":"false","R2_CLEANUP_ENABLED":"false","R2_UNCERTAIN_FENCE_ENABLED":"false","R2_OWNER_READ_ENABLED":"false","R2_PUBLIC_READ_ENABLED":"false","R2_ALLOWED_ORIGINS":""}:
         raise ValueError("unsafe flags")
     pins = {f["path"]: f["git_blob"] for f in spec["files"]}
-    if len(pins) != len(spec["files"]) or len(pins) != 15:
+    if len(pins) != len(spec["files"]) or len(pins) != 18:
         raise ValueError("wrong dependency inventory")
     pending = [spec["entrypoint"]]
     seen = set()
@@ -65,8 +65,8 @@ def verify(spec, root=ROOT):
 
 if __name__ == "__main__":
     spec = json.loads(MANIFEST.read_text())
-    assert verify(spec) == 15
-    print("PASS: 15 pinned Worker modules and closed config")
+    assert verify(spec) == 18
+    print("PASS: 18 pinned Worker modules and closed config")
     mutations = [
         ("wrong project", lambda s: s.update(target_project="production")),
         ("activation", lambda s: s.update(status="enabled")),
