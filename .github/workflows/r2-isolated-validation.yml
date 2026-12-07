@@ -26,6 +26,7 @@ on:
       - 'wrangler.r2-preview.toml'
       - 'scripts/check-r2-release-config.py'
       - 'scripts/check-r2-worker-candidate.py'
+      - 'scripts/check-testing001-r2-http.py'
       - 'supabase/proposals/R2-CLOSED-WORKER-CANDIDATE.json'
       - 'supabase/functions/_shared/site-asset-content.ts'
       - 'tests/site-studio/r2-worker-adapter.test.js'
@@ -181,3 +182,8 @@ jobs:
 
       - name: Isolated R2 uncertain PUT fence replay (review-only)
         run: psql -X -v ON_ERROR_STOP=1 -h localhost -U postgres -d fixture -f supabase/proposals/r2-assets/uncertain-put-fence-fixture.sql
+
+      - name: Verify hosted Testing001 R2 anonymous permission boundary
+        if: ${{ github.ref_name == 'preview/ui-reconstruction-20261206' }}
+        run: python3 scripts/check-testing001-r2-http.py
+        timeout-minutes: 2

@@ -29,6 +29,8 @@ def main():
         ("list_site_r2_account_cleanup", {"p_owner_user_id": z}),
         ("reserve_site_r2_session_upload", {**asset, **owner, "p_bytes": 100}),
         ("record_site_r2_put_receipt", asset),
+        ("claim_site_r2_uncertain_put_fence", asset),
+        ("finalize_site_r2_uncertain_put_fence", {**asset, "p_claim": z}),
     ]
     failures = 0
     for name, args in cases:
