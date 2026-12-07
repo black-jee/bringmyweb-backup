@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "status": "review_only_no_hosted_deployment",
+  "target_project": "gttcbcmwibafbvkebhhh",
+  "slug": "delete-account",
+  "verify_jwt": true,
+  "entrypoint": "supabase/functions/delete-account/index.ts",
+  "source_commit": "b974fa500c877e8dc23152d7f79061744e135875",
+  "storage_mode": "supabase_private_only_r2_not_installed",
+  "files": [
+    {
+      "path": "supabase/functions/delete-account/index.ts",
+      "git_blob": "b33bf1b6f911d890f10aea93b56b6222177ecf26"
+    },
+    {
+      "path": "supabase/functions/_shared/request-body.ts",
+      "git_blob": "4862b00c0026e4031589e7eef62107e2305bb718"
+    },
+    {
+      "path": "supabase/functions/_shared/site-publishing-cors.js",
+      "git_blob": "08b01f398e2a4cdd85a80cc65b74190e07328813"
+    },
+    {
+      "path": "supabase/functions/_shared/account-deletion.ts",
+      "git_blob": "e03ff1a246bd76850c2882cd46d8494d43b53bd4"
+    },
+    {
+      "path": "supabase/functions/_shared/recent-sign-in.ts",
+      "git_blob": "95170309255eaad19c125d0b6a5eec6f67d5e247"
+    },
+    {
+      "path": "supabase/functions/_shared/r2-deletion-gate.mjs",
+      "git_blob": "8555b77689d9cce6030e36789988e4d9e7fa22cd"
+    }
+  ],
+  "required_rpc": [
+    "prepare_account_deletion",
+    "prepare_site_asset_deletion",
+    "resume_account_deletion_storage",
+    "mark_account_deletion_storage_cleanup_complete",
+    "complete_account_deletion_storage"
+  ],
+  "excluded_functions": [
+    "manage-user-accounts"
+  ],
+  "activation_blockers": [
+    "authenticated_customer_acceptance",
+    "production_r2_deletion_parity_if_enabled",
+    "operator_recovery_runbook",
+    "explicit_production_approval"
+  ]
+}
