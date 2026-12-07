@@ -28,7 +28,17 @@ async function main(){
      return route.abort();
     });
     const page=await context.newPage();
-    page.on('pageerror',()=>errors.push('pageerror'));
+    page.on('pageerror',error=>{
+     // Only fixed error categories and validated static bundle coordinates.
+     // Never emit arbitrary messages, URLs, stack traces, DOM or customer data.
+     const types=['TypeError','ReferenceError','RangeError','SyntaxError','AbortError','SecurityError','NotAllowedError','Error'];
+     const type=types.includes(error.name)?error.name:'other';
+     const patterns=[['react_minified',/Minified React error #\d+/],['undefined_property',/Cannot read properties of (undefined|null)/],['not_a_function',/is not a function/],['undefined_variable',/is not defined/],['resize_observer',/ResizeObserver loop/],['chunk_load',/Failed to fetch dynamically imported module|Loading chunk/],['network_fetch',/Failed to fetch|NetworkError/],['aborted',/AbortError|aborted/],['playback',/play\(\) request|autoplay/],['dom_removal',/removeChild|insertBefore/],['promise_rejection',/Unhandled promise rejection/]];
+     const category=patterns.find(([,pattern])=>pattern.test(String(error.message)))?.[0]??'other';
+     const frames=[...String(error.stack??'').matchAll(/https:\/\/bringmyweb-backup-9y1q42ulr-black-jee\.vercel\.app\/assets\/([A-Za-z0-9_-]{1,100}\.js):(\d{1,8}):(\d{1,8})/g)].slice(0,5).map(m=>m[1]+':'+m[2]+':'+m[3]);
+     errors.push('pageerror');
+     console.log('QA page error diagnostic:',JSON.stringify({stage,type,category,frames}));
+    });
     step('login_navigation');
     const galleryPath='/studio?page=templates';
     const response=await page.goto(PREVIEW+'/login?next='+encodeURIComponent(galleryPath),{waitUntil:'domcontentloaded',timeout:45000});
