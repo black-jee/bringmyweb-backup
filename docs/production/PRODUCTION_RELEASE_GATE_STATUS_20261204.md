@@ -1,3 +1,11 @@
+## Read-only Production access checkpoint — 2026-12-08 IST
+
+Supersedes older table counts and search_path observations. Live catalog: 27 private and 11 public ordinary/partitioned tables, all 38 RLS enabled; zero private tables with effective SELECT/INSERT/UPDATE/DELETE/TRUNCATE for anon/authenticated and zero private column grants to anon/authenticated/PUBLIC. Public table grants do not establish row-level access. Latest security advisor: 20 informational private RLS-without-policy findings, 3 anonymous and 12 authenticated SECURITY DEFINER warnings, leaked-password protection warning. The 12 inspected authenticated-executable public definers have configured search_path pg_catalog, public, private, auth, extensions (not empty); assess schema CREATE privileges and specific call paths rather than blanket ACL changes. Actual Production admin_list_site_entitlement_monitor and admin_send_site_expiry_reminder both call private.is_platform_owner_aal2, which checks authenticated identity, aal2, owner profile and active account. Actual create_site_draft calls is_active_account_for_write, serializing account writes/deletion and checking account active; get_published_site matches publication/version/privacy owner and project, with public entitlement check. No evidence from these source checks of missing guards in these particular routines. Runtime negative acceptance remains distinct.
+
+Effective hosted Data API exposed schemas and Auth configuration cannot be fetched through available connector. Owner dashboard evidence needed: Production Integrations > Data API > exposed schemas (expected public, graphql_public; private must not be exposed). Do not change settings or request secrets. Live HTTP boundary test remains pending. Leaked password protection warning requires plan-compatible review; no paid change. Backup/R2, commercial hosting, Live credentials and release gates remain outstanding. No SQL writes, migrations, CI or deployment.
+
+---
+
 # BringMyWeb Production release gate status — 2026-12-04 12:06 UTC
 
 This is the current evidence-based release checkpoint for PR #10. It supersedes older proposal-only and pre-install notes where they conflict with the live Production ledger or the validation runs linked below.
