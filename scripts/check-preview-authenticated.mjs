@@ -121,9 +121,9 @@ async function main(){
      step('capture_persisted_qa_session');
      // Read only the exact Testing001 session on the pinned Preview origin.
      // Do not export refresh tokens, storage snapshots, traces or other keys.
-     await page.waitForFunction(()=>location.origin==='https://bringmyweb-backup-a10nckk07-black-jee.vercel.app'&&!!localStorage.getItem('sb-vctyqqzedytovfsayqae-auth-token'),{},{timeout:15000});
+     await page.waitForFunction(()=>location.origin==='https://bringmyweb-backup-dm3yode62-black-jee.vercel.app'&&!!localStorage.getItem('sb-vctyqqzedytovfsayqae-auth-token'),{},{timeout:15000});
      const accessToken=await page.evaluate(()=>{
-      if(location.origin!=='https://bringmyweb-backup-a10nckk07-black-jee.vercel.app')return null;
+      if(location.origin!=='https://bringmyweb-backup-dm3yode62-black-jee.vercel.app')return null;
       try{return JSON.parse(localStorage.getItem('sb-vctyqqzedytovfsayqae-auth-token')??'null')?.access_token??null;}catch{return null;}
      });
      step('hosted_r2_authenticated_boundary');
