@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/r2-closed-worker-build.yml'
       - 'scripts/build-r2-closed-worker.mjs'
+      - 'supabase/proposals/R2-CLOSED-WORKER-CANDIDATE.json'
       - 'supabase/proposals/r2-assets/active-account-recovery*.mjs'
   workflow_dispatch:
 permissions:
