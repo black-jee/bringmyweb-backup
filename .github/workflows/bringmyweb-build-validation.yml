@@ -25,6 +25,7 @@ on:
       - 'tests/site-studio/advanced-editor-integration.test.js'
       - 'tests/site-studio/public-performance-entry.test.js'
       - 'tests/site-studio/workspace-interactions.test.js'
+      - 'tests/site-studio/workspace-stylesheet-preload.test.js'
 
 permissions:
   contents: read
