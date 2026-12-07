@@ -10,7 +10,7 @@ const roles=new Map(review.entries.map(e=>[e.sig.split("(")[0],e.role]));
 const names=["create-site-live-publishing-order","verify-site-live-publishing-payment","reconcile-site-live-publishing-order","reconcile-my-site-live-publishing-order","razorpay-live-order-webhook","razorpay-live-site-publishing-webhook","create-site-live-payment-upgrade-order","verify-site-live-payment-upgrade","reconcile-site-live-payment-upgrade-order","razorpay-live-payment-upgrade-webhook"];
 test("all literal Live handler RPC calls have exactly their reviewed caller role",()=>{
  let count=0;for(const name of names){const s=read("supabase/functions/"+name+"/index.ts");for(const m of s.matchAll(/(\w+)\.rpc\(\s*["']([^"']+)["']/g)){assert.ok(["admin","userClient"].includes(m[1]));assert.equal(roles.get(m[2]),m[1]==="admin"?"service_role":"authenticated",name+" "+m[2]);count++;}}
- assert.equal(count,26);
+ assert.equal(count,29);
  const helper=read("supabase/functions/_shared/claimed-base-order.ts");
  for(const m of helper.matchAll(/mode === "live" \? "([^"]+)"/g)){if(m[1].includes("site_live_"))assert.equal(roles.get(m[1]),"service_role");}
 });
@@ -22,7 +22,9 @@ test("customer launch role plan excludes operator-only and retired RPCs",()=>{
 });
 test("closed hosted preflight includes all reviewed RPC signatures and no mutating SQL",()=>{
  for(const e of review.entries)assert.ok(preflight.includes("'public."+e.sig+"'"),e.sig);
- const sql=preflight.split("\n").filter(l=>!l.startsWith("--")).join("\n");
+ const sql=preflight.split("\n").filter(l=>!l.startsWith("--")).join("\n").replace(/'(?:''|[^'])*'/g,"''");
+ assert.match(sql.trim(),/^with expected\(/i);
+ assert.equal(sql.split(";").filter(s=>s.trim()).length,1);
  assert.doesNotMatch(sql,/\b(?:grant|revoke|alter|truncate|insert into|update\s+private\.|delete from|drop)\b/i);
  assert.match(sql,/select check_name,passed from checks/);
 });
