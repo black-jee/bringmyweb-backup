@@ -42,6 +42,17 @@ async function main(){
      return route.abort();
     });
     const page=await context.newPage();
+    // Fixed categories only; never retain or report request URLs, bodies or headers.
+    const network={profile:{started:0,ok:0,httpError:0,failed:0},bundle:{started:0,ok:0,httpError:0,failed:0}};
+    const resourceKind=req=>{
+     const u=new URL(req.url());
+     if(u.origin===API&&u.pathname==='/rest/v1/profiles'&&req.method()==='GET')return 'profile';
+     if(u.origin===PREVIEW&&/^\/assets\/[A-Za-z0-9_-]{1,100}\.js$/.test(u.pathname))return 'bundle';
+     return null;
+    };
+    page.on('request',req=>{const kind=resourceKind(req);if(kind)network[kind].started++;});
+    page.on('response',res=>{const kind=resourceKind(res.request());if(kind)network[kind][res.status()>=400?'httpError':'ok']++;});
+    page.on('requestfailed',req=>{const kind=resourceKind(req);if(kind)network[kind].failed++;});
     page.on('pageerror',error=>{
      // Only fixed error categories and validated static bundle coordinates.
      // Never emit arbitrary messages, URLs, stack traces, DOM or customer data.
@@ -49,7 +60,7 @@ async function main(){
      const type=types.includes(error.name)?error.name:'other';
      const patterns=[['sandbox_storage',/sandboxed.*allow-same-origin|Access is denied for this document|Storage is disabled inside/],['cross_origin_frame',/Blocked a frame|cross-origin frame|cross-origin object|Permission denied to access property/],['storage_access',/localStorage|sessionStorage|StorageAccess/],['sandbox_navigation',/navigate.*sandbox|Unsafe attempt to initiate navigation/],['insecure_context',/insecure context|secure context/],['restricted_operation',/The operation is insecure|not allowed by the user agent|not allowed in this context/],['react_minified',/Minified React error #\d+/],['undefined_property',/Cannot read properties of (undefined|null)/],['not_a_function',/is not a function/],['undefined_variable',/is not defined/],['resize_observer',/ResizeObserver loop/],['chunk_load',/Failed to fetch dynamically imported module|Loading chunk/],['network_fetch',/Failed to fetch|NetworkError/],['aborted',/AbortError|aborted/],['playback',/play\(\) request|autoplay/],['dom_removal',/removeChild|insertBefore/],['promise_rejection',/Unhandled promise rejection/]];
      const category=patterns.find(([,pattern])=>pattern.test(String(error.message)))?.[0]??'other';
-     const frames=[...String(error.stack??'').matchAll(/https:\/\/bringmyweb-backup-e80w7e67n-black-jee\.vercel\.app\/assets\/([A-Za-z0-9_-]{1,100}\.js):(\d{1,8}):(\d{1,8})/g)].slice(0,5).map(m=>m[1]+':'+m[2]+':'+m[3]);
+     const frames=String(error.stack??'').split(PREVIEW+'/assets/').slice(1).map(part=>part.match(/^([A-Za-z0-9_-]{1,100}\.js):(\d{1,8}):(\d{1,8})/)).filter(Boolean).slice(0,5).map(m=>m[1]+':'+m[2]+':'+m[3]);
      errors.push('pageerror');
      console.log('QA page error diagnostic:',JSON.stringify({stage,type,category,frames}));
     });
@@ -92,7 +103,30 @@ async function main(){
      }
     }
     step('gallery_navigation');
-    await page.locator('.studio-template-gallery-dashboard').waitFor({state:'visible',timeout:45000});
+    try{
+     await page.locator('.studio-template-gallery-dashboard').waitFor({state:'visible',timeout:45000});
+    }catch(error){
+     // No DOM text, raw URLs, storage contents, screenshots or traces.
+     let state=null;
+     try{
+      state=await page.locator('html').evaluate((_,expectedOrigin)=>{
+       if(location.origin!==expectedOrigin)return {expectedOrigin:false};
+       const visible=selector=>{const el=document.querySelector(selector);return !!el&&el.getClientRects().length>0&&getComputedStyle(el).visibility!=='hidden';};
+       const loading=document.querySelector('main.studio-loading-state')?.getAttribute('aria-label');
+       return {
+        expectedOrigin:true, galleryRoute:location.pathname==='/studio'&&new URLSearchParams(location.search).get('page')==='templates',
+        authLoading:loading==='Opening your workspace', moduleLoading:loading==='Preparing your workspace',
+        otherLoading:visible('main.studio-loading-state')&&!['Opening your workspace','Preparing your workspace'].includes(loading),
+        authBlocked:visible('.studio-access-blocked-page'), deploymentBlocked:visible('.studio-deployment-status'),
+        loginVisible:visible('#email'), renderError:visible('.public-entry-error'), dashboard:visible('.studio-my-sites-page'),
+        galleryPresent:!!document.querySelector('.studio-template-gallery-dashboard'),
+        galleryVisible:visible('.studio-template-gallery-dashboard')
+       };
+      },PREVIEW,{timeout:3000});
+     }catch{/* Diagnostic unavailable; preserve the original failure. */}
+     console.log('QA gallery failure diagnostic:',JSON.stringify({state,network,blocked:blocked.length,pageErrors:errors.length}));
+     throw error;
+    }
     const cards=page.locator('.bmw-template-card[data-template-id]');
     step('gallery_visible');
     await cards.first().waitFor({state:'visible',timeout:30000});
