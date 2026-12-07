@@ -1,3 +1,12 @@
+## Verified R2 credential preflight — 2026-12-07
+
+- Commit b8a98c37cfee3f86d03621a3fb9b2fe6dfdb81bf adds reusable read-only SQL; actual hosted Testing001 results 37/37 passed (22 exact RPC/ACL, 6 RLS/table and column privilege, 6 migration and 3 trigger checks).
+- Current Cloudflare v5 inactive, original v1 100%, no secret bindings or schedules, no workers.dev or version-preview routing. No activation attempted.
+- Actual deployed Testing001 delete-account and manage-user-accounts sources both verified to use R2_CLEANUP_ENDPOINT and R2_CLEANUP_TOKEN through createR2DeletionGate. Required endpoint is https://bringmyweb-assets-preview.blackjee-learn.workers.dev (no path/query). Token must match Worker secret, never committed or logged.
+- Testing001 has 10 confirmed identities (9 Google, 1 email); no dedicated QA identity established. Connector cannot create supported Auth admin users or provision Supabase Edge secrets. Keep existing accounts unchanged. No secret retrieval, no Production write, no customer data mutation, no paid upgrade. Latest Preview unchanged.
+
+---
+
 ## Four-template Production parity and authenticated QA preparation — 2026-12-07
 
 - Read-only Production catalog reconfirmed: current create_site_draft checks active package identity, version and schema, with active-account write guard. No client INSERT/UPDATE/DELETE/TRUNCATE on package releases. SkillBridge and BioStudio manifests both exact 1.0.0/schema 1. Historical baseline 004 was intentionally preserved.
