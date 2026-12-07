@@ -1,0 +1,43 @@
+name: R2 closed Worker build
+on:
+  push:
+    branches: [preview/ui-reconstruction-20261206]
+    paths:
+      - '.github/workflows/r2-closed-worker-build.yml'
+      - 'scripts/build-r2-closed-worker.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.16.0'
+          cache: npm
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: python3 scripts/check-r2-release-config.py && python3 scripts/check-r2-worker-candidate.py
+      - run: node scripts/build-r2-closed-worker.mjs
+      - name: Compiled module syntax and closed route smoke
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import worker from './dist-r2-closed/supabase/proposals/r2-assets/worker.mjs';
+          const id='11111111-1111-4111-8111-111111111111';
+          const env={R2_UPLOAD_ENABLED:'false',R2_OWNER_READ_ENABLED:'false',R2_PUBLIC_READ_ENABLED:'false',R2_CLEANUP_ENABLED:'false',R2_UNCERTAIN_FENCE_ENABLED:'false',R2_ALLOWED_ORIGINS:''};
+          for(const [method,path,status] of [['PUT','/v1/assets/'+id+'/ast_test',503],['GET','/v1/assets/'+id+'/ast_test',503],['GET','/v1/public-assets/'+id+'/ast_test',503],['POST','/internal/v1/account-cleanup/'+id,503],['GET','/',404]]){
+            const response=await worker.fetch(new Request('https://example.invalid'+path,{method}),env);
+            assert.equal(response.status,status);
+          }
+          assert.equal((await worker.fetch(new Request('https://example.invalid/v1/assets/'+id+'/ast_test',{method:'PUT',headers:{Origin:'https://untrusted.invalid'}}),env)).status,403);
+          console.log('6/6 compiled closed route cases passed');
+          JS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r2-closed-worker
+          path: dist-r2-closed/
+          if-no-files-found: error
+          retention-days: 3
