@@ -11,16 +11,16 @@ create function private.site_project_has_preview_entitlement(p_project_id uuid) 
 \ir ../r2-read-authorization.sql
 insert into auth.sessions values ('33333333-3333-4333-8333-333333333333','11111111-1111-4111-8111-111111111111',now()+interval '1 hour');
 update public.site_projects set status='published' where id='22222222-2222-4222-8222-222222222222';
-insert into public.site_versions values ('44444444-4444-4444-8444-444444444444','22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111','{"imageAssetId":"ast_r2_fixture"}');
+insert into public.site_versions values ('44444444-4444-4444-8444-444444444444','22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111','{"imageAssetId":"ast_r2_fixture123"}');
 insert into public.site_publications values ('22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111','44444444-4444-4444-8444-444444444444',true);
 insert into public.site_billing_accounts values ('22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111','active',true);
 insert into private.site_billing_enforcement_settings values (true,true,true);
 set role service_role;
 do $fixture$
 begin
- if not public.reserve_site_r2_upload('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','ast_r2_fixture',100) then raise exception 'reserve failed'; end if;
- if public.authorize_site_r2_owner_read('11111111-1111-4111-8111-111111111111','33333333-3333-4333-8333-333333333333','22222222-2222-4222-8222-222222222222','ast_r2_fixture') then raise exception 'reserved asset exposed'; end if;
- if not public.mark_site_r2_asset_stored('22222222-2222-4222-8222-222222222222','ast_r2_fixture') then raise exception 'mark failed'; end if;
+ if not public.reserve_site_r2_upload('11111111-1111-4111-8111-111111111111','22222222-2222-4222-8222-222222222222','ast_r2_fixture123',100) then raise exception 'reserve failed'; end if;
+ if public.authorize_site_r2_owner_read('11111111-1111-4111-8111-111111111111','33333333-3333-4333-8333-333333333333','22222222-2222-4222-8222-222222222222','ast_r2_fixture123') then raise exception 'reserved asset exposed'; end if;
+ if not public.mark_site_r2_asset_stored('22222222-2222-4222-8222-222222222222','ast_r2_fixture123') then raise exception 'mark failed'; end if;
 end
 $fixture$;
 reset role;
@@ -28,17 +28,19 @@ reset role;
 -- via SET ROLE in each case below; never installed in a hosted database.
 create function public.fixture_assert_r2(owner_ok boolean,public_ok boolean) returns void language plpgsql as $check$
 begin
- if public.authorize_site_r2_owner_read('11111111-1111-4111-8111-111111111111','33333333-3333-4333-8333-333333333333','22222222-2222-4222-8222-222222222222','ast_r2_fixture') is distinct from owner_ok then raise exception 'owner authorization mismatch'; end if;
- if (public.get_site_r2_public_read_document('22222222-2222-4222-8222-222222222222','ast_r2_fixture') is not null) is distinct from public_ok then raise exception 'public authorization mismatch'; end if;
+ if public.authorize_site_r2_owner_read('11111111-1111-4111-8111-111111111111','33333333-3333-4333-8333-333333333333','22222222-2222-4222-8222-222222222222','ast_r2_fixture123') is distinct from owner_ok then raise exception 'owner authorization mismatch'; end if;
+ if (public.get_site_r2_public_read_document('22222222-2222-4222-8222-222222222222','ast_r2_fixture123') is not null) is distinct from public_ok then raise exception 'public authorization mismatch'; end if;
 end
 $check$;
 set role service_role;
 select public.fixture_assert_r2(true,true);
 do $check$
 begin
- if public.authorize_site_r2_owner_read('55555555-5555-4555-8555-555555555555','33333333-3333-4333-8333-333333333333','22222222-2222-4222-8222-222222222222','ast_r2_fixture') then raise exception 'foreign owner'; end if;
- if public.authorize_site_r2_owner_read('11111111-1111-4111-8111-111111111111','55555555-5555-4555-8555-555555555555','22222222-2222-4222-8222-222222222222','ast_r2_fixture') then raise exception 'foreign session'; end if;
+ if public.authorize_site_r2_owner_read('55555555-5555-4555-8555-555555555555','33333333-3333-4333-8333-333333333333','22222222-2222-4222-8222-222222222222','ast_r2_fixture123') then raise exception 'foreign owner'; end if;
+ if public.authorize_site_r2_owner_read('11111111-1111-4111-8111-111111111111','55555555-5555-4555-8555-555555555555','22222222-2222-4222-8222-222222222222','ast_r2_fixture123') then raise exception 'foreign session'; end if;
  if public.get_site_r2_public_read_document('22222222-2222-4222-8222-222222222222','ast_missing') is not null then raise exception 'missing object'; end if;
+ if public.authorize_site_r2_owner_read('11111111-1111-4111-8111-111111111111','33333333-3333-4333-8333-333333333333','55555555-5555-4555-8555-555555555555','ast_r2_fixture123') then raise exception 'foreign project'; end if;
+ if public.get_site_r2_public_read_document('55555555-5555-4555-8555-555555555555','ast_r2_fixture123') is not null then raise exception 'foreign project publication'; end if;
 end
 $check$;
 reset role;

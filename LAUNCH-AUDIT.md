@@ -247,3 +247,10 @@ India legal readiness: docs/DIMW-PRIVACY-DATA-PROTECTION-LEGAL-READINESS.md is a
 - Actual local Node 22.16.0: 14/14 focused tests passed, including seven existing request lifecycle and seven new draft identity/publication tests. New exact helper/test blob IDs 0a7369ab19689bb79cbcd51b30d526a99c2e85d2 and f57b4567dabb36ff9bfe4ac7bd3037741191a893. UI wiring is not full browser validation. Server-authorized publication still requires existing entitlement/revision checks; this guard is not a replacement for them.
 - No new CI run on candidate; workflow dispatch unavailable via connector. Full repository build, PG17/Deno replay, hosted R2, Testing001 and browser acceptance remain pending. No hosted mutations/deployments; all R2 flags disabled. No Production changes.
 
+
+## Isolated release validation candidate — 2026-12-07
+
+- Before CI, verified latest branch e8b727a56d3bcc7b861686508e31d2c49dba552b, workflow active, no newer run than 47685849823 (older 4b7246e). Reviewed all 14 workflow triggers: isolated R2 workflow is the push-triggered validation for this branch and these file paths; no deployment step in it. Vercel Git deployment context returned no linked projects, with team on Hobby. Commercial hosting terms are a separate release blocker; no paid plan or migration authorized or performed.
+- Added existing account-deletion Deno integration suite to focused R2 workflow (previously omitted), corrected read fixture to use an actual R2 namespace identifier accepted by browser/Worker, and added explicit foreign-project authorization assertions. SQL and Deno tests are not yet executed in this turn. Commit intentionally omits skip-ci to invoke the existing focused push trigger, interpreting the continued validation request as authorization for one run. No additional deployment/CI workflow requested. Await actual result before marking green.
+- No hosted SQL or Worker flags changed. All R2 release gates stay closed; production and customer records untouched.
+

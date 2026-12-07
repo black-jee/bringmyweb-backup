@@ -1,3 +1,12 @@
+## Isolated release validation candidate — 2026-12-07
+
+- Before CI, verified latest branch e8b727a56d3bcc7b861686508e31d2c49dba552b, workflow active, no newer run than 47685849823 (older 4b7246e). Reviewed all 14 workflow triggers: isolated R2 workflow is the push-triggered validation for this branch and these file paths; no deployment step in it. Vercel Git deployment context returned no linked projects, with team on Hobby. Commercial hosting terms are a separate release blocker; no paid plan or migration authorized or performed.
+- Added existing account-deletion Deno integration suite to focused R2 workflow (previously omitted), corrected read fixture to use an actual R2 namespace identifier accepted by browser/Worker, and added explicit foreign-project authorization assertions. SQL and Deno tests are not yet executed in this turn. Commit intentionally omits skip-ci to invoke the existing focused push trigger, interpreting the continued validation request as authorization for one run. No additional deployment/CI workflow requested. Await actual result before marking green.
+- No hosted SQL or Worker flags changed. All R2 release gates stay closed; production and customer records untouched.
+
+
+---
+
 ## Workspace callback identity and publication handoff — 2026-12-07
 
 - Hardened selection-race fix: save, upload and publish callbacks capture the rendered draft binding (owner/project/draft/lease), then reject callbacks whose binding no longer matches the active reference. Reopening even the same site invalidates old callbacks. Publication handoff retains trusted identity, accepts only matching draft and current/next revision, and copies only document/revision. Draft creation now finishes its load scope before exposing editor and refreshing the dashboard.

@@ -55,6 +55,8 @@ jobs:
         with:
           deno-version: v2.9.6
       - run: deno test supabase/proposals/r2-assets/upload-core.test.ts supabase/proposals/r2-assets/read-core.test.ts supabase/proposals/r2-assets/cleanup-core.test.ts supabase/proposals/r2-assets/supabase-adapter.test.ts supabase/proposals/r2-assets/worker.test.ts
+      - name: Account deletion and R2 recovery integration
+        run: deno test supabase/functions/_shared/account-deletion.test.ts
       - run: node --test tests/site-studio/r2-worker-adapter.test.js tests/site-studio/r2-upload-client.test.js
       - run: node --test supabase/proposals/r2-assets/read-authorization.test.mjs supabase/proposals/r2-assets/worker-routing.test.mjs src/site-studio/r2-read-client.test.mjs src/site-studio/r2-image-scope.test.mjs src/site-studio/r2-mixed-assets.test.mjs src/site-studio/r2-editor-upload.test.mjs supabase/proposals/r2-assets/account-cleanup.test.mjs supabase/functions/_shared/r2-deletion-gate.test.mjs src/site-studio/r2-thumbnail.test.mjs supabase/proposals/r2-assets/upload-authorization.test.mjs supabase/proposals/r2-assets/put-receipt.test.mjs supabase/proposals/r2-assets/uncertain-put-fence.test.mjs supabase/proposals/r2-assets/fence-integration.test.mjs src/site-studio/workspace-load-scope.test.mjs src/site-studio/workspace-draft-binding.test.mjs
       - name: Isolated quota SQL replay and smoke test
