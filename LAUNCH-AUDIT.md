@@ -1,3 +1,12 @@
+## Live R2 management-plane smoke and Edge post-deployment checks — 2026-12-07
+
+- Real Cloudflare R2 management API: account-level stored object/byte metrics initially zero; test prefix __bringmyweb_validation__/20261207-083b442/ initially empty. Used only two explicitly named synthetic keys outside the application's canonical project UUID / asset namespace. Roundtrip.bin: 10-byte PUT acknowledged, GET returned 10-character text (not a byte buffer; no exact byte-comparison claim), listed size/MIME correct, exact synthetic object removed and absence confirmed. Marker-test.txt: PUT, exact ASCII content GET, exact size, zero-byte replacement with application/octet-stream, exact synthetic object removal and final absence all succeeded. No customer object read, modified or deleted; no permanent production marker created or removed.
+- The management REST API does not expose conditional PUT in its documented upload parameters. These real sequential tests do NOT verify the Workers binding's conditional-write race, custom marker metadata, or permanent-fence protocol. Real Worker concurrency test remains required. No new Worker or bucket, no endpoint or secret changes; R2 flags stay disabled. Only a handful of operations, no paid upgrade.
+- Added focused Testing001-only post-deployment HTTP CI for the two deployed Edge functions, using the existing publishable key, empty JSON, missing/invalid bearer and exact HTTP 401 expectations; no action, confirmation, identity or customer record supplied. One small push-triggered validation run requested by substantive addition, no full build rerun or deploy. HTTP result pending. No Production changes.
+
+
+---
+
 ## Testing001 deletion Edge deployment verified
 
 - Continued after owner approval in context; target vctyqqzedytovfsayqae only. Preflight confirmed migration 20261207042854 installed, zero R2 reservations and zero deletion jobs. Both prior hosted packages inspected, versions delete-account 21 and manage-user-accounts 19, JWT required. Deployed exact pinned source from full green build 47750622553 / ef81365, using b9788ae documentation checkpoint. No payment function changed.
