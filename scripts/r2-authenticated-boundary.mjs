@@ -3,7 +3,8 @@ import {API} from './preview-authenticated-policy.mjs';
 const ID='00000000-0000-4000-8000-000000000001';
 const ASSET='ast_r2_qa_boundary_20261207';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-function check(condition,code){if(!condition)throw Error(code);}
+export class R2BoundaryError extends Error {constructor(code){super('R2 boundary validation failed');this.code=code;}}
+function check(condition,code){if(!condition)throw new R2BoundaryError(code);}
 export async function checkAuthenticatedR2Boundary({accessToken,publicKey,request=fetch}){
  check(typeof accessToken==='string'&&accessToken.length<=8192&&/^[-A-Za-z0-9_]+\.[-A-Za-z0-9_]+\.[-A-Za-z0-9_]+$/.test(accessToken),'invalid session token');
  check(typeof publicKey==='string'&&(/^sb_publishable_[A-Za-z0-9_-]+$/.test(publicKey)||/^[-A-Za-z0-9_]+\.[-A-Za-z0-9_]+\.[-A-Za-z0-9_]+$/.test(publicKey)),'invalid public key');

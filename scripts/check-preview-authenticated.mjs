@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
 import {validateRequest} from './validate-preview-qa-request.mjs';
-import {checkAuthenticatedR2Boundary} from './r2-authenticated-boundary.mjs';
+import {checkAuthenticatedR2Boundary,R2BoundaryError} from './r2-authenticated-boundary.mjs';
 import {PREVIEW,API,TEMPLATE_IDS,permitRequest} from './preview-authenticated-policy.mjs';
 const require=createRequire(import.meta.url);
 const {chromium}=require('playwright');
@@ -63,17 +63,26 @@ async function main(){
     const status=authResponse.status();
     console.log('QA auth HTTP status:',status);
     assert.equal(status,200,'QA login did not succeed');
+    if(r2Boundary){
+     step('capture_authenticated_response');
+     let credentials,publicKey;
+     try{
+      credentials=await authResponse.json();
+      publicKey=(await authResponse.request().allHeaders()).apikey;
+     }catch{throw Error('auth response capture unavailable');}
+     step('hosted_r2_authenticated_boundary');
+     try{
+      const result=await checkAuthenticatedR2Boundary({accessToken:credentials.access_token,publicKey});
+      console.log('PASS real QA Auth and service-only R2 RPCs:',result.denied,'project inventory:',result.projectInventory);
+     }catch(error){
+      console.log('R2 boundary diagnostic:',error instanceof R2BoundaryError?error.code:'transport_or_parse_error');
+      throw Error('R2 boundary incomplete');
+     }
+    }
     step('post_login');
     // Wait for the real application's authorized return-to redirect; do not race
     // its session/profile verification by forcing a second page navigation.
     await page.waitForURL(url=>url.origin===PREVIEW&&url.pathname==='/studio'&&url.searchParams.get('page')==='templates',{timeout:45000,waitUntil:'domcontentloaded'});
-    if(r2Boundary){
-     step('hosted_r2_authenticated_boundary');
-     const credentials=await authResponse.json();
-     const publicKey=authResponse.request().headers().apikey;
-     const result=await checkAuthenticatedR2Boundary({accessToken:credentials.access_token,publicKey});
-     console.log('PASS real QA Auth and service-only R2 RPCs:',result.denied,'project inventory:',result.projectInventory);
-    }
     step('gallery_navigation');
     await page.locator('.studio-template-gallery-dashboard').waitFor({state:'visible',timeout:45000});
     const cards=page.locator('.bmw-template-card[data-template-id]');
