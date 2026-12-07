@@ -1,3 +1,4 @@
+import {handleActiveRecovery} from './active-account-recovery-route.mjs';
 import {recoverReservedR2} from "./fence-integration.mjs";
 import {cleanupAccountR2} from "./account-cleanup.mjs";
 import {cleanupSiteImage} from "./cleanup-core.ts";
@@ -7,7 +8,7 @@ import {createPrivateR2Adapter} from "./worker-adapter.js";
 import {storeSiteImage,MAX_R2_IMAGE_BYTES} from "./upload-core.ts";
 import {readSiteImage} from "./read-core.ts";
 import {routeR2Request} from "./worker-routing.mjs";
-type Env={R2_UNCERTAIN_FENCE_ENABLED?:string;R2_CLEANUP_ENABLED?:string;R2_CLEANUP_TOKEN?:string;R2_UPLOAD_ENABLED?:string;R2_OWNER_READ_ENABLED?:string;R2_PUBLIC_READ_ENABLED?:string;R2_ALLOWED_ORIGINS?:string;SUPABASE_PUBLIC_KEY:string;SUPABASE_SERVICE_KEY:string;ASSETS:Parameters<typeof createPrivateR2Adapter>[0]};
+type Env={R2_ACTIVE_RECOVERY_ENABLED?:string;R2_UNCERTAIN_FENCE_ENABLED?:string;R2_CLEANUP_ENABLED?:string;R2_CLEANUP_TOKEN?:string;R2_UPLOAD_ENABLED?:string;R2_OWNER_READ_ENABLED?:string;R2_PUBLIC_READ_ENABLED?:string;R2_ALLOWED_ORIGINS?:string;SUPABASE_PUBLIC_KEY:string;SUPABASE_SERVICE_KEY:string;ASSETS:Parameters<typeof createPrivateR2Adapter>[0]};
 const response=(status:number,code:string)=>Response.json({code},{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 async function boundedBody(request:Request):Promise<Uint8Array|null>{
  const length=request.headers.get("content-length");
@@ -22,6 +23,8 @@ async function boundedBody(request:Request):Promise<Uint8Array|null>{
 }
 export default {async fetch(request:Request,env:Env):Promise<Response>{
  const backendForRequest=()=>createTestingR2Backend({publicKey:env.SUPABASE_PUBLIC_KEY,serviceKey:env.SUPABASE_SERVICE_KEY});
+ const recovery=await handleActiveRecovery(request,env,backendForRequest);
+ if(recovery!==null)return recovery;
  // Internal route only. Dedicated random 256-bit secret, no browser origins.
  const cleanupRoute=new URL(request.url).pathname.match(/^\/internal\/v1\/account-cleanup\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/);
  if(cleanupRoute){
