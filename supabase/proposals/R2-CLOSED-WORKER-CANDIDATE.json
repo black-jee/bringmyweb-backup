@@ -1,7 +1,7 @@
 {
   "version": 1,
   "status": "closed_review_only",
-  "source_commit": "1527e7e65b5e607a27b54bdfbc801fab18c785df",
+  "source_commit": "f70224b3c2ad9c72d4586d8f402354061e872680",
   "worker": "bringmyweb-assets-preview",
   "bucket": "bringmyweb-assets-preview",
   "target_project": "vctyqqzedytovfsayqae",
@@ -65,7 +65,7 @@
     },
     {
       "path": "supabase/proposals/r2-assets/supabase-adapter.ts",
-      "git_blob": "4931e66a6b203040b679f74d99fa4a376cb33cae"
+      "git_blob": "c966c4b88669983d774b751fcb8718b0e9fea67b"
     },
     {
       "path": "supabase/proposals/r2-assets/uncertain-put-fence.mjs",

@@ -7,7 +7,13 @@ import {collectReferencedAssetIds} from "../../functions/_shared/site-public-ass
 const BASE="https://vctyqqzedytovfsayqae.supabase.co";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function createTestingR2Backend(config:{publicKey:string;serviceKey:string;fetcher?:typeof fetch}){
- if(!config.publicKey||!config.serviceKey||config.publicKey===config.serviceKey)throw Error("Missing isolated backend credentials");
+ const legacy=/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/;
+ const modernSecret=/^sb_secret_[A-Za-z0-9_-]+$/.test(config.serviceKey);
+ if(!(/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.publicKey)||legacy.test(config.publicKey))||!(modernSecret||legacy.test(config.serviceKey))||config.publicKey===config.serviceKey)throw Error("Missing isolated backend credentials");
+ // The hosted Data API accepts modern secret keys in apikey, not as a bearer JWT.
+ // Preserve the legacy JWT header only for an explicitly JWT-shaped credential.
+ const serviceHeaders:Record<string,string>={apikey:config.serviceKey};
+ if(!modernSecret)serviceHeaders.Authorization="Bearer "+config.serviceKey;
  const request=config.fetcher??fetch;
  async function json(path:string,headers:Record<string,string>,body?:unknown):Promise<unknown>{
   const res=await request(BASE+path,{method:body===undefined?"GET":"POST",headers:{...headers,"Content-Type":"application/json"},body:body===undefined?undefined:JSON.stringify(body),redirect:"error",signal:AbortSignal.timeout(8000)});
@@ -15,7 +21,7 @@ export function createTestingR2Backend(config:{publicKey:string;serviceKey:strin
   return await res.json();
  }
  async function rpc(name:string,args:Record<string,unknown>){
-  return json("/rest/v1/rpc/"+name,{apikey:config.serviceKey,Authorization:"Bearer "+config.serviceKey},args);
+  return json("/rest/v1/rpc/"+name,serviceHeaders,args);
  }
  const backend = {
   async verifiedOwner(token:string):Promise<string|null>{

@@ -14,9 +14,9 @@ function fixture(t,{rpc={},object=null,flags={}}={}){
   globalThis.fetch=async (url,init)=>{
     assert.equal(new URL(url).origin,'https://vctyqqzedytovfsayqae.supabase.co');
     const headers=new Headers(init.headers);
-    if(url.endsWith('/auth/v1/user')){assert.equal(headers.get('authorization'),'Bearer '+jwt);assert.equal(headers.get('apikey'),'public-fixture');calls.push('auth');return Response.json({id:owner});}
+    if(url.endsWith('/auth/v1/user')){assert.equal(headers.get('authorization'),'Bearer '+jwt);assert.equal(headers.get('apikey'),'sb_publishable_fixture');calls.push('auth');return Response.json({id:owner});}
     const name=url.split('/').at(-1),args=JSON.parse(init.body);
-    assert.equal(headers.get('authorization'),'Bearer service-fixture');
+    assert.equal(headers.get('authorization'),null);assert.equal(headers.get('apikey'),'sb_secret_fixture');
     calls.push(name);
     if(!Object.hasOwn(rpc,name))throw Error('Unexpected RPC '+name);
     const value=typeof rpc[name]==='function'?await rpc[name](args):rpc[name];
@@ -28,7 +28,7 @@ function fixture(t,{rpc={},object=null,flags={}}={}){
     async head(k){assert.equal(k,key);calls.push('head');return f.object;},
     async delete(k){assert.equal(k,key);calls.push('delete');f.object=null;}
   };
-  const env={SUPABASE_PUBLIC_KEY:'public-fixture',SUPABASE_SERVICE_KEY:'service-fixture',ASSETS,R2_UPLOAD_ENABLED:'true',R2_OWNER_READ_ENABLED:'true',R2_PUBLIC_READ_ENABLED:'true',R2_CLEANUP_ENABLED:'true',R2_CLEANUP_TOKEN:secret,R2_ALLOWED_ORIGINS:origin,...flags};
+  const env={SUPABASE_PUBLIC_KEY:'sb_publishable_fixture',SUPABASE_SERVICE_KEY:'sb_secret_fixture',ASSETS,R2_UPLOAD_ENABLED:'true',R2_OWNER_READ_ENABLED:'true',R2_PUBLIC_READ_ENABLED:'true',R2_CLEANUP_ENABLED:'true',R2_CLEANUP_TOKEN:secret,R2_ALLOWED_ORIGINS:origin,...flags};
   return {calls,env,f};
 }
 const upload=()=>new Request(base+'/v1/assets/'+key,{method:'PUT',headers:{Authorization:'Bearer '+jwt,'Content-Type':'image/jpeg','Content-Length':'4',Origin:origin},body:image});
