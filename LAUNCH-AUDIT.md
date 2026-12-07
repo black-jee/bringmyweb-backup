@@ -1,3 +1,12 @@
+## Production Live reconciliation release candidate — 2026-12-07
+
+- Read-only Production verification: ten expected Live payment Edge functions are ACTIVE v1; seven JWT-protected handlers and three signature-authenticated webhook handlers have expected verify_jwt settings. All 10 entrypoint files and 33 shared file occurrences matched the prior repository checkpoint b6eb3422690fc6e92cb1b1d4f349edb68b4c6140 exactly (43/43). All ten release flags remain false: checkout, upgrade, trial, refund operator, public asset enforcement, private asset delivery, preview publishing, enquiries, forms, reviews. All 30 reviewed payment/trial RPC signatures remain closed to anon, authenticated and service_role. Do not grant or enable them yet.
+- New candidate commit 6ae3e4055bb9501d2440a3092891625ca0395e26 hardens three Live reconciliation handlers without touching the deployed Test lane. Bounded streamed provider responses (250000 bytes), exact provider URL/GET paths and Live key prefix, known provider order identity, duplicate capture review, fully-paid amount and valid capture date checks. Internal base recovery no longer describes attempted/uncertain payments as unpaid. Updated exact SHA-256 pins and new helper pin in FUNCTIONS.md; historical SQL package unchanged.
+- Isolated CI 47790995986 passed Node regression/package contracts and all three Deno type checks. No Live provider request, no Production changes or activation. Three hosted Live v1 reconciliation functions now intentionally differ from the newly validated candidate; must explicitly approve and deploy the new candidate before opening checkout. All other reviewed hosted Live source remains matched to prior checkpoint. No need for a Vercel redeploy: frontend source unchanged.
+- Remaining launch gates: dedicated authenticated QA, R2 secure configuration and actual upload tests, pending Test provider order verification, Production-specific approved integration and final Preview acceptance. Keep Live credentials and release switches closed.
+
+---
+
 ## Testing001 payment reconciliation deployment — 2026-12-07
 
 - Previously validated source at da4109be0968221f35f1f8fcaa67739e4a5524d1 (CI 47789377373, 43/43 tests and both Deno checks) deployed to Testing001 vctyqqzedytovfsayqae only. Prior deployed entrypoints and unchanged shared files matched the previous reviewed source before replacement.
