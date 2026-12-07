@@ -38,8 +38,10 @@ jobs:
       - run: node --test scripts/preview-authenticated-policy.test.mjs
       - name: Install browser before exposing QA credentials
         run: |
-          npm install --prefix "$RUNNER_TEMP/bmw-browser" --no-save --ignore-scripts playwright@1.58.2
+          npm install --prefix "$RUNNER_TEMP/bmw-browser" --no-save --ignore-scripts playwright@1.64.1
           "$RUNNER_TEMP/bmw-browser/node_modules/.bin/playwright" install chromium
+      - name: Verify sandbox and service-worker interception before credentials
+        run: NODE_PATH="$RUNNER_TEMP/bmw-browser/node_modules" node scripts/check-qa-browser-isolation.mjs
       - name: Authenticated read-only Preview gallery
         env:
           BMW_QA_EMAIL: ${{ secrets.BMW_QA_EMAIL }}
