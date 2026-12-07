@@ -1,3 +1,15 @@
+## Actual Production Live payment source parity — 2026-12-07
+
+Read-only file-by-file comparison against reviewed repository revision c3c412f2dc9d062c580a37b0e81d0759a90cc66f: all ten deployed v1 Live payment functions inspected, 43 deployed file instances compared, 40 exact. Seven handlers fully match the current repository; all inspected JWT settings match the intended manifest (seven true, three webhook false). The three reconciliation entrypoints differ, while their deployed shared files match. This confirms the previously documented nondeployed hardening candidate in supabase/production-packages/live-payment-v1/FUNCTIONS.md, rather than a new implementation requirement.
+
+- reconcile-site-live-publishing-order: shared bounded streaming GET transport; only created/zero-paid orders return not_paid, otherwise an ambiguous no-capture result awaits verified webhook.
+- reconcile-my-site-live-publishing-order: shared bounded streaming GET transport.
+- reconcile-site-live-payment-upgrade-order: shared bounded streaming GET transport, exact provider-order identity, paid amount consistency, multiple-capture review and finite provider timestamp validation.
+
+Only these three reconciliation handlers need a targeted approved update; include the pinned live-reconciliation-transport.mjs and exact current relative dependencies, retain JWT verification, existing secret configuration and closed release gates. The other seven do not need redeployment based on this source comparison. Existing manifest pins and isolated validation workflow cover the candidate; full release CI 47867762216 passed before this docs-only check. No provider request, secret access, deployment, Production write or activation. Source parity is not runtime payment acceptance. Approval required for actual Production change.
+
+---
+
 ## Consolidated remaining release gates — 2026-12-07
 
 Accepted Preview app 1315cb8 / dpl_8eHircLFuDQEfFceVK6kf1nnMjDK remains READY. Authenticated browser run 47869472324, request-contract run 47869472503 and isolated Production template run 47869472348 passed. Repinned scoped image QA CI 47870009258 passed; no Worker deployed. Cloudflare reauthorization allowed read-only verification of active closed v10, exact Preview R2 binding, all eight flags false, empty origins, and three secret bindings present (values never read). Attempt to stage the read-only credential probe was blocked by tool security before submission; do not bypass. Provider runtime credential handshake and real image lifecycle remain unverified.
