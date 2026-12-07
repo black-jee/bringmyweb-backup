@@ -1,3 +1,12 @@
+## Private scheduled R2 provider test wrapper — 2026-12-07
+
+- Re-ran exact prior provider harness locally: four passed; added three tests for a private scheduled wrapper, seven total passed on Node 22.16.0. Verified original blobs e4b8b56e7f16e89dbd2356c25022d148cfd7c422 and c87c276ce24b5e0e3a73056373220cc9c4646f4e. New wrapper/test exact blobs ce8bc6e71e57e6e2ce339a2a63787cb2da1bac86 and 03622938535b844be93b1597f75233a45388f72f.
+- All HTTP requests return 404. Scheduled event must match exact cron and short absolute UTC window (maximum 15 minutes), enabled flag, and event/current timestamps. Original proof retains conditional one-shot lock. Wrapper records immutable synthetic result.json only after execution, and skips repeat completed receipt; never deletes any keys. No app route exposure or caller-selected inputs.
+- Cloudflare reconnect read verified, billing read scope unavailable; no paid upgrade. Direct HTTP DNS unavailable. Use separate temporary scheduled Worker with existing empty Preview-only R2 namespace; no public route or secret. Provider success requires independent receipt verification, then remove schedule and clean only confirmed synthetic keys. Do not treat local tests as actual provider proof. Application Worker and Production untouched.
+
+
+---
+
 ## Isolated R2 provider proof candidate and completed Edge HTTP smoke
 
 - Post-deployment run 47751462974 passed all four missing/invalid bearer checks against Testing001 delete-account v22 and manage-user-accounts v20 (HTTP 401 each).
