@@ -1,9 +1,10 @@
 -- REVIEW ONLY: apply after discovery and atomic claim proposals, in isolated PG17.
 begin;
 create or replace function public.finalize_site_r2_abandoned_reservation(p_project_id uuid,p_asset_id text,p_claim uuid)
-returns boolean language plpgsql security invoker set search_path='' as $$
+returns boolean language plpgsql security definer set search_path='' as $$
 declare v_owner uuid;
 begin
+ if current_setting('role',true) is distinct from 'service_role' then raise exception 'service role required' using errcode='42501'; end if;
  if p_project_id is null or p_claim is null or p_asset_id is null or p_asset_id !~ '^ast_r2_[A-Za-z0-9_-]{8,58}$' then return false; end if;
  select owner_user_id into v_owner from private.site_r2_asset_reservations
  where project_id=p_project_id and asset_id=p_asset_id;
