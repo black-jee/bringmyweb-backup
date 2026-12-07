@@ -63,6 +63,7 @@ def run():
   assembly=runpy.run_path(str(ROOT/'scripts/assemble-launch-payment-candidate.py'))['assemble']
   print('REPLAY atomic eleven-module Production candidate',flush=True)
   psql(assembly('production').encode())
+  psql((ROOT/'tests/site-studio/production-hosted-live-fingerprint.pg17.sql').read_bytes())
   psql((ROOT/'tests/site-studio/production-trial-lifecycle.pg17.sql').read_bytes())
   psql((ROOT/'tests/site-studio/production-payment-api-roles.pg17.sql').read_bytes())
   psql((ROOT/'tests/site-studio/production-live-upgrade-integrity.pg17.sql').read_bytes())

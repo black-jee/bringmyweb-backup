@@ -12,6 +12,8 @@ on:
       - 'scripts/assemble-live-customer-grants.py'
       - 'scripts/test-production-trial-lifecycle-pg17.py'
       - 'tests/site-studio/production-live-customer-grants.pg17.sql'
+      - 'tests/site-studio/production-hosted-live-fingerprint.pg17.sql'
+      - 'supabase/production-packages/live-payment-v1/HOSTED-FINGERPRINT-20261207.json'
       - '.github/workflows/live-customer-role-contract.yml'
 permissions:
   contents: read
