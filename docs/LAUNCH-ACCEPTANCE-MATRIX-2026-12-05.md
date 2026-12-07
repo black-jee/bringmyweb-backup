@@ -1,3 +1,39 @@
+## Current release disposition — 2026-12-07 (late checkpoint)
+
+Supersedes the stale pending statuses and old Preview references below, retaining the historical record. Actual GitHub Actions run and job/step conclusions rechecked; no new CI run or deployment requested. Source acceptance is not automatically browser acceptance. Production remains closed.
+
+Current READY Preview: https://bringmyweb-backup-a10nckk07-black-jee.vercel.app (app 1315cb814b260e7dc6b2268cbd3904862196212a). Full CI [47867762216](https://github.com/black-jee/bringmyweb-backup/actions/runs/47867762216) success. Authenticated read-only browser [47869472324](https://github.com/black-jee/bringmyweb-backup/actions/runs/47869472324) success. See R2-SCOPED-QA-FIRST-STAGE.md for hosted evidence and limitations.
+
+| # | Customer journey | Current Testing001 evidence and outstanding acceptance |
+| --- | --- | --- |
+| 1 | Signup and Google login | Password login passed; fresh signup and Google OAuth submission not established by this checkpoint. |
+| 2 | Template selection and creation | Four gallery templates passed on mobile/desktop; exact disposable draft creation passed [47851361943](https://github.com/black-jee/bringmyweb-backup/actions/runs/47851361943). Browser editor journey not fully established. |
+| 3 | Edit/save | Exact disposable save/reload step passed in 47851361943; full browser editor acceptance remains distinct. |
+| 4 | 24-hour free trial | Actual disposable trial and republish step passed [47853724140](https://github.com/black-jee/bringmyweb-backup/actions/runs/47853724140). |
+| 5 | INR 300 plan | Test order/replay step passed [47854553887](https://github.com/black-jee/bringmyweb-backup/actions/runs/47854553887), explicitly no capture during CI. Subsequent owner simulated checkout and independently read Testing001 paid ledger recorded in scoped checkpoint. No Live charge. |
+| 6 | INR 700 plan | Pricing display and fixture contracts covered; actual capture/fulfillment not demonstrated. |
+| 7 | INR 1200 plan | Pricing display and fixture contracts covered; actual capture/fulfillment not demonstrated. |
+| 8 | Republish | Actual trial republish passed in 47853724140; paid-period republish/expiry invariant remains separate. |
+| 9 | One-template restriction | Fixture and exact identity protections covered; actual customer negative journey remains. |
+| 10 | Checkout cancellation/recovery | Same-intent order replay passed in 47854553887; full cancellation/recovery not established. |
+| 11 | Duplicate-payment prevention | Same-intent replay and fixture concurrency covered; provider-side duplicate capture rejection not independently established. |
+| 12 | Upgrade/proration | Offline quote QA [47873410905](https://github.com/black-jee/bringmyweb-backup/actions/runs/47873410905) succeeded; actual quotes job skipped. Exact paid fixture starts 2026-12-08 15:25:14.707146 UTC (20:55:14.707146 IST); do not change dates. Run eligible read-only quote scope after that instant, then separately authorize actual Test upgrade. |
+| 13 | Webhook failure/recovery | Fixture coverage only for adverse runtime cases; provider recovery acceptance pending. |
+| 14 | Billing/refund review | Authenticated billing/history read passed; actual refund review and provider reconciliation pending. |
+| 15 | Expiry/renewal | Fixture and earlier scheduler evidence; actual paid-period expiry/renewal not established. |
+| 16 | Support | Intentionally disabled by release flag. Must provide reviewed customer contact route and policy before charging. Do not silently enable. |
+| 17 | Deletion/privacy | Fixture coverage; actual image-aware deletion and retention lifecycle remain pending. |
+
+### Independent release gates
+
+- Production template parity installed migration 20261207171700 (4/4 active), three approved reconciliation function updates completed, all ten Live payment functions match reviewed source. Actual closed preflight 60/60 and R2 compatibility 13/13. No repeat migrations or Edge updates.
+- Backup deferred while other work proceeds, not waived as release prerequisite. Public GitHub repo/unprotected branch: no Production DB password or dump in repo/CI. See docs/production/MANUAL_BACKUP_GATE_20261207.md. Closed R2 installation remains backup-gated.
+- R2 offline scoped artifact [47870009258](https://github.com/black-jee/bringmyweb-backup/actions/runs/47870009258) passed. Existing Worker remains closed. Actual Cloudflare credential handshake and stage-one/later lifecycle unverified. Provider staging blocked; do not bypass, enable broad flags or claim actual upload tested.
+- Commercial hosting eligibility, owner business/legal disclosures and support channel, Production private schema HTTP boundary/Auth settings, Live credentials and signed webhook verification remain release gates. Existing Vercel Hobby Preview is QA only. No paid upgrade, hosting switch or deployment approved here.
+- No Production writes, customer data mutations, secret changes, charge, CI dispatch or new deployment in this checkpoint. No new runtime result claimed.
+
+---
+
 ## Latest launch acceptance disposition — 2026-12-07
 
 READY Preview: https://bringmyweb-backup-e80w7e67n-black-jee.vercel.app, exact application revision 1100682f9de496ecf5c4c52142382a71ccf61fc7. Full CI 47832540914 passed 1,703 tests; integrated read-only authenticated browser CI 47834307606 passed on 390px/1440px. Latest anonymous browser CI [47836894030](https://github.com/black-jee/bringmyweb-backup/actions/runs/47836894030) job 146690083962 passed ten browser route/device checks, zero failures, and eight hosted recovery permission checks (six RPC HTTP 401/42501 denials, two private-schema HTTP 406 denials). Exact QA source 1980011ed3c67a05dd457f083278245c29082f0b. Signup page, login/password visibility, password-reset page, anonymous template-gallery restriction, missing public website and layout checks passed; no signup, password reset or OAuth submission. No new application deployment or customer data mutation. Read-only payment history and existing sign-in evidence are partial acceptance only, not completion of all 17 journeys. The original historical matrix below is retained.
