@@ -8,6 +8,8 @@ on:
       - 'scripts/test-production-r2-compatibility-pg17.py'
       - 'scripts/assemble-production-r2-closed.py'
       - 'tests/site-studio/production-r2-closed.pg17.sql'
+      - 'tests/site-studio/r2-shared-budget.pg17.sql'
+      - 'tests/site-studio/r2-preview-budget-source.pg17.sql'
       - 'tests/site-studio/production-r2-compatibility.pg17.sql'
       - '.github/workflows/production-r2-compatibility.yml'
   workflow_dispatch:

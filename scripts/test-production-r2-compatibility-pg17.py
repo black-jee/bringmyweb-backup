@@ -91,5 +91,13 @@ def run():
    if hashlib.sha1(f'blob {len(data)}\0'.encode()+data).hexdigest()!=pin:raise ValueError('R2 candidate drift: '+path)
    print('REPLAY '+path,flush=True);psql(data)
   psql((ROOT/'tests/site-studio/production-r2-compatibility.pg17.sql').read_bytes())
+  psql((ROOT/'supabase/proposals/production-r2/11b-shared-budget.sql').read_bytes())
+  budget=(ROOT/'tests/site-studio/r2-shared-budget.pg17.sql').read_bytes()
+  psql(b"set bmw.r2_budget_lane='production';\n"+budget)
+  # A synthetic Preview-shaped fixture uses the exact previously observed hosted function bodies and ACLs.
+  psql(b"drop function private.site_project_has_public_entitlement_at(uuid,timestamptz) cascade; create function public.is_account_active_for_user(uuid) returns boolean language sql as $ select true $; create function private.site_project_has_preview_entitlement(uuid) returns boolean language sql as $ select false $; grant select on public.site_projects to service_role;")
+  psql((ROOT/'tests/site-studio/r2-preview-budget-source.pg17.sql').read_bytes())
+  psql((ROOT/'supabase/proposals/r2-preview-shared-budget.sql').read_bytes())
+  psql(b"set bmw.r2_budget_lane='preview';\n"+budget)
  finally:docker('rm','-f',name,stdout=subprocess.DEVNULL)
 if __name__=='__main__':run()

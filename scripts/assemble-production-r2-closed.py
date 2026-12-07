@@ -13,6 +13,7 @@ def assemble():
         if hashlib.sha1(f'blob {len(data)}\0'.encode()+data).hexdigest()!=pin:
             raise ValueError('R2 candidate drift: '+path)
         parts.append('\n-- Pinned module: '+path+'\n'+strip(data.decode('utf-8'))+'\n')
+    parts.append(strip((ROOT/'supabase/proposals/production-r2/11b-shared-budget.sql').read_text()))
     parts.append((ROOT/'supabase/proposals/production-r2/12-closed-install-acls.sql').read_text())
     parts.append('\ncommit;\n')
     return ''.join(parts)
