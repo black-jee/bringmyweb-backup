@@ -1,3 +1,9 @@
+## Corrected Preview acceptance — 2026-12-07
+
+READY Preview: https://bringmyweb-backup-a10nckk07-black-jee.vercel.app (dpl_8eHircLFuDQEfFceVK6kf1nnMjDK; app 1315cb814b260e7dc6b2268cbd3904862196212a). Full release CI [47867762216](https://github.com/black-jee/bringmyweb-backup/actions/runs/47867762216) passed, including the remote CSS import regression. Authenticated read-only QA [47869472324](https://github.com/black-jee/bringmyweb-backup/actions/runs/47869472324) passed at 390px and 1440px: all four full template previews, dashboard, billing/prices/durations/history, profile and security, disabled support gate, four service-only R2 RPC denials each, zero blocked sensitive requests and zero page errors. The prior gallery blocker is closed. Scoped R2 QA origin updated to this deployment; offline artifact validation pending. Previous origin explicitly denied. No Worker activation, credentials, live storage operations or Production changes. Provider-side staging permission denial remains unresolved; do not bypass it. Separate fresh image and paid fixtures remain preserved; paid upgrade quote not yet accepted.
+
+---
+
 ## Actual fixture and paid-customer checkpoints — 2026-12-07
 
 READY Preview: https://bringmyweb-backup-msk1t3kkv-black-jee.vercel.app (dpl_DvzEpf63HEDoiyggh5Qty57fMoqe; exact app 9af916de49c69d5920015d9e2e101f4134b29432). Full CI 47855545669 passed 1476 application and 130 R2 Node tests plus runtime checks and build. Browser CI 47857804786 passed 12/12 including actual public BioStudio page and anonymous private-workspace import denial on both viewport sizes; 1200ms late-import observation. Authenticated read-only recheck at 85ffd15a429d96fa7c3886688674aabf09742191 initiated, not yet accepted.

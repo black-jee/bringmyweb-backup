@@ -1,7 +1,7 @@
 // Review-only temporary QA gate. Never included in the normal application Worker.
 // Narrow first upload/read stage: two fixture objects, one test project, one verified owner.
 const HOST='https://bringmyweb-assets-preview.blackjee-learn.workers.dev';
-const ORIGIN='https://bringmyweb-backup-msk1t3kkv-black-jee.vercel.app';
+const ORIGIN='https://bringmyweb-backup-a10nckk07-black-jee.vercel.app';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ASSET=/^ast_r2_qa_[a-z0-9]{16,40}$/;
 const TOKEN=/^Bearer ([-A-Za-z0-9_]+\.[-A-Za-z0-9_]+\.[-A-Za-z0-9_]+)$/;
