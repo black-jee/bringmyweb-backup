@@ -16,7 +16,7 @@ async function run() {
   let failures=0,passed=0;
   try {
     for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
-      for(const route of ["/","/login","/forgot-password","/studio/templates","/site/bmw-qa-unknown-1100682"]){
+      for(const route of ["/","/login","/forgot-password","/studio/templates","/site/bmw-qa-unknown-1100682","/site/bmw-disposable-customer-qa-64280f76"]){
         const context=await browser.newContext({viewport,isMobile:viewport.width===390,hasTouch:viewport.width===390,serviceWorkers:'block'});
         const errors=[];
         const page=await context.newPage();
@@ -35,7 +35,19 @@ async function run() {
           const response=await page.goto(BASE+route,{waitUntil:"domcontentloaded",timeout:45000});
           assert.equal(response?.status(),200);
           assert.equal(new URL(page.url()).origin,BASE);
-          if(route.startsWith("/site/")){
+          if(route==="/site/bmw-disposable-customer-qa-64280f76"){
+            await visible(page.locator(".bio-studio"));
+            await visible(page.getByRole("heading",{name:"Your Little Shop",exact:true}));
+            await visible(page.getByRole("heading",{name:"Shop the collection",exact:true}));
+            assert.equal(await page.locator(".bio-card").count(),2);
+            await visible(page.getByText("₹299",{exact:true}));
+            await visible(page.getByText("₹499",{exact:true}));
+            const cta=page.getByRole("link",{name:"Browse products",exact:true});
+            assert.equal(await cta.getAttribute("href"),"#sec_products");
+            await cta.click();
+            assert.equal(new URL(page.url()).hash,"#sec_products");
+            await layout(page);
+          } else if(route.startsWith("/site/")){
             await visible(page.getByRole("heading",{name:"Website unavailable",exact:true}));
             await visible(page.getByRole("button",{name:"Try again",exact:true}));
           } else {
