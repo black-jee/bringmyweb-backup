@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
+import { isTesting001, getTestReconciliationJSON } from "../_shared/test-reconciliation-transport.mjs";
 import { razorpayPaymentEvidenceHash } from "../_shared/razorpay-webhook-core.js";
 const SITE_PUBLISHING_ALLOWED_ORIGINS = Object.freeze([
   "https://bringmyweb-backup.vercel.app",
@@ -104,24 +105,7 @@ function constantTimeEqual(left: string, right: string) {
 }
 
 async function providerGet(url: string, keyId: string, keySecret: string) {
-  const response = await fetch(url, {
-    method: "GET",
-    redirect: "error",
-    cache: "no-store",
-    signal: AbortSignal.timeout(12_000),
-    headers: {
-      Authorization: `Basic ${btoa(`${keyId}:${keySecret}`)}`,
-      Accept: "application/json",
-    },
-  });
-  if (!response.ok) throw new Error("provider_lookup_unavailable");
-  const raw = await response.text();
-  if (raw.length > 250_000) throw new Error("provider_lookup_response_too_large");
-  const parsed = JSON.parse(raw);
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new Error("provider_lookup_response_invalid");
-  }
-  return parsed as Record<string, unknown>;
+  return await getTestReconciliationJSON({url,keyId,keySecret}) as Record<string, unknown>;
 }
 
 Deno.serve(async (req: Request) => {
@@ -161,7 +145,7 @@ Deno.serve(async (req: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const keyId = Deno.env.get("RAZORPAY_KEY_ID");
   const keySecret = Deno.env.get("RAZORPAY_KEY_SECRET");
-  if (!supabaseUrl || !serviceRoleKey || !keyId || !keySecret || (!internalAuthorized && !anonKey)) {
+  if (!supabaseUrl || !isTesting001(supabaseUrl) || !serviceRoleKey || !keyId || !keySecret || (!internalAuthorized && !anonKey)) {
     return respond(503, { error: "reconciliation_not_configured" });
   }
   if (!/^rzp_test_[A-Za-z0-9]+$/.test(keyId)) {
