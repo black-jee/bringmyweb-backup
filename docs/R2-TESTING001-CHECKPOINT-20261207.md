@@ -1,3 +1,13 @@
+## Testing001 deletion Edge deployment verified
+
+- Continued after owner approval in context; target vctyqqzedytovfsayqae only. Preflight confirmed migration 20261207042854 installed, zero R2 reservations and zero deletion jobs. Both prior hosted packages inspected, versions delete-account 21 and manage-user-accounts 19, JWT required. Deployed exact pinned source from full green build 47750622553 / ef81365, using b9788ae documentation checkpoint. No payment function changed.
+- delete-account v22 ACTIVE, JWT true, all 6 uploaded files matched retrieved hosted contents. Bundle SHA256 9fe9e656563b339db4aa75c94c3873d8299527aa909697735848235310b400dc. manage-user-accounts v20 ACTIVE, JWT true, all 4 uploaded files matched retrieved hosted contents. Bundle SHA256 e68aac7aec8a5a3e8f612a00beba59923dd79f228bce2745b46728e6a48e2883.
+- Post-deploy database check: zero R2 reservations, zero deletion jobs, migration prerequisite present. No account deletion invoked, no new hosted HTTP invocation or authenticated disposable-account acceptance performed. Old hosted source inspected before change, but no separate persistent rollback bundle created in this checkpoint. Existing CI account-deletion and Deno entrypoint results remain verified. Missing/invalid token HTTP smoke still needed.
+- No Worker configuration or secrets changed, no R2 release flags enabled, no Vercel deployment, no Production changes. Next gates: non-destructive post-deploy HTTP smoke, real isolated R2 provider race and retention checks, secure Worker setup, full browser acceptance, Preview release. Vercel Hobby commercial eligibility unresolved.
+
+
+---
+
 ## Full application CI green and pinned Testing001 release package — 2026-12-07
 
 - Actual full build run 47750622553 on ef81365ff1e2c111bf27d3a09de38982c71d222d succeeded, including 1455/1455 Site Studio tests, 130/130 R2 Node tests, 39/39 R2 Deno tests, 25/25 account deletion tests, all other prebuild stages and Vite build. Four previously failing frontend assertions passed. Hosted API boundary 6/6 passed. Separate isolated run 47749265204 remains green (218 tests and six PG17 replay stages).
