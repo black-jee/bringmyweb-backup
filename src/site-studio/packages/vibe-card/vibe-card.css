@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap");
+/* Fonts must not be a required external stylesheet dependency during lazy workspace loading. Keep the declared font stacks and system fallbacks. */
 
 .vc-page{--vc-canvas:#f7f5fa;--vc-ink:#1e1b2e;--vc-accent:#6c5ce7;--vc-soft:#efebfd;--vc-surface:#fff;--vc-muted:#716d80;--vc-border:#e8e5ef;min-height:100%;padding:34px 16px 28px;color:var(--vc-ink);font-family:Inter,system-ui,sans-serif;background-color:var(--vc-canvas);background-image:radial-gradient(at 15% 10%,color-mix(in srgb,var(--vc-accent) 10%,transparent),transparent 48%),radial-gradient(at 85% 85%,color-mix(in srgb,var(--vc-accent) 14%,transparent),transparent 52%)}
 .vc-page *{box-sizing:border-box}
