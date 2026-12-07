@@ -1,14 +1,33 @@
 name: Authenticated Preview QA (read-only)
 on:
   workflow_dispatch:
+  push:
+    branches: [preview/ui-reconstruction-20261206]
+    paths:
+      - '.github/qa/preview-authenticated-request.json'
 permissions:
   contents: read
+concurrency:
+  group: bringmyweb-preview-qa
+  cancel-in-progress: false
 jobs:
+  validate-request:
+    if: github.ref_name == 'preview/ui-reconstruction-20261206'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - if: github.event_name == 'push'
+        run: node scripts/validate-preview-qa-request.mjs
+      - run: node --test scripts/preview-authenticated-policy.test.mjs scripts/validate-preview-qa-request.test.mjs
   authenticated-gallery:
+    needs: validate-request
     if: github.ref_name == 'preview/ui-reconstruction-20261206'
     environment: bringmyweb-preview-qa
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
