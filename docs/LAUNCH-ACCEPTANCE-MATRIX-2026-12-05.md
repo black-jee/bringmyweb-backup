@@ -1,3 +1,18 @@
+## Actual Testing001 payment evidence by plan — latest 2026-12-07 checkpoint
+
+Read-only aggregate queries against private.site_test_payment_orders (not the legacy private.site_publishing_orders, which is empty in Testing001). This supersedes the "not demonstrated" historical plan-level ledger statuses in rows 6 and 7 below; do not create duplicate test orders just to establish paid ledger evidence.
+
+| Plan | Paid | Created without attached payment | Invalid amount/currency/duration |
+| --- | ---: | ---: | ---: |
+| INR 300 / 30 days | 5 | 2 | 0 |
+| INR 700 / 90 days | 4 | 1 | 0 |
+| INR 1200 / 180 days | 2 | 1 | 0 |
+| Total | 11 | 4 | 0 |
+
+11/11 paid orders have unique provider order IDs, unique provider payment IDs, paid timestamps, finalized version IDs and finalized publication timestamps. All eleven are verification_status=verified and webhook_status=processed. All eleven finalized versions exist in public.site_versions and match the recorded owner/project. Recorded duplicate-event count total 18; no duplicate provider order/payment IDs among paid rows. This is hosted database evidence of prior Test Mode verification and fulfillment across every plan, not independently fetched Razorpay capture evidence, a fresh browser checkout acceptance, or proof of all webhook failure/replay scenarios. Four created orders still have provider order IDs, no attached payment or finalized version; do not infer unpaid/canceled provider status without reconciliation. Preserve exact paid upgrade fixture; no early eligibility change. No provider call, payment/refund, database mutation, CI dispatch, Production change or deployment. Aggregate only; no customer or provider identifiers committed.
+
+---
+
 ## Current release disposition — 2026-12-07 (late checkpoint)
 
 Supersedes the stale pending statuses and old Preview references below, retaining the historical record. Actual GitHub Actions run and job/step conclusions rechecked; no new CI run or deployment requested. Source acceptance is not automatically browser acceptance. Production remains closed.
