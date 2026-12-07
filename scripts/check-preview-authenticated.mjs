@@ -53,16 +53,34 @@ async function main(){
     page.on('request',req=>{const kind=resourceKind(req);if(kind)network[kind].started++;});
     page.on('response',res=>{const kind=resourceKind(res.request());if(kind)network[kind][res.status()>=400?'httpError':'ok']++;});
     page.on('requestfailed',req=>{const kind=resourceKind(req);if(kind)network[kind].failed++;});
+    const stylesheets=new Map();
+    const cssName=req=>{
+     const url=new URL(req.url());
+     return url.origin===PREVIEW&&!url.search&&/^\/assets\/[A-Za-z0-9_-]{1,100}\.css$/.test(url.pathname)?url.pathname.split('/').at(-1):null;
+    };
+    page.on('request',req=>{const name=cssName(req);if(name&&stylesheets.size<64)stylesheets.set(name,{state:'requested'});});
+    page.on('response',res=>{
+     const name=cssName(res.request());if(!name||!stylesheets.has(name))return;
+     const type=(res.headers()['content-type']??'').split(';')[0].trim().toLowerCase();
+     stylesheets.set(name,{state:'response',status:res.status(),cssMime:type==='text/css'});
+    });
+    page.on('requestfailed',req=>{
+     const name=cssName(req);if(!name||!stylesheets.has(name))return;
+     const code=req.failure()?.errorText??'';
+     const allowed=['net::ERR_ABORTED','net::ERR_FAILED','net::ERR_BLOCKED_BY_CLIENT','net::ERR_BLOCKED_BY_RESPONSE','net::ERR_BLOCKED_BY_ORB','net::ERR_CONNECTION_RESET','net::ERR_TIMED_OUT','net::ERR_CONTENT_LENGTH_MISMATCH','net::ERR_INSUFFICIENT_RESOURCES'];
+     stylesheets.set(name,{state:'failed',code:allowed.includes(code)?code:'other'});
+    });
     const reportError=(error,kind)=>{
      // Only fixed error categories and validated static bundle coordinates.
      // Never emit arbitrary messages, URLs, stack traces, DOM or customer data.
      const types=['TypeError','ReferenceError','RangeError','SyntaxError','AbortError','SecurityError','NotAllowedError','Error'];
      const type=types.includes(error.name)?error.name:'other';
-     const patterns=[['sandbox_storage',/sandboxed.*allow-same-origin|Access is denied for this document|Storage is disabled inside/],['cross_origin_frame',/Blocked a frame|cross-origin frame|cross-origin object|Permission denied to access property/],['storage_access',/localStorage|sessionStorage|StorageAccess/],['sandbox_navigation',/navigate.*sandbox|Unsafe attempt to initiate navigation/],['insecure_context',/insecure context|secure context/],['restricted_operation',/The operation is insecure|not allowed by the user agent|not allowed in this context/],['react_minified',/Minified React error #\d+/],['initialization_order',/before initialization|uninitialized variable/],['missing_export',/does not provide an export|not exported/],['undefined_property',/Cannot read properties of (undefined|null)/],['not_a_function',/is not a function/],['undefined_variable',/is not defined/],['resize_observer',/ResizeObserver loop/],['chunk_load',/Failed to fetch dynamically imported module|Loading chunk/],['network_fetch',/Failed to fetch|NetworkError/],['aborted',/AbortError|aborted/],['playback',/play\(\) request|autoplay/],['dom_removal',/removeChild|insertBefore/],['promise_rejection',/Unhandled promise rejection/]];
+     const patterns=[['sandbox_storage',/sandboxed.*allow-same-origin|Access is denied for this document|Storage is disabled inside/],['cross_origin_frame',/Blocked a frame|cross-origin frame|cross-origin object|Permission denied to access property/],['storage_access',/localStorage|sessionStorage|StorageAccess/],['sandbox_navigation',/navigate.*sandbox|Unsafe attempt to initiate navigation/],['insecure_context',/insecure context|secure context/],['restricted_operation',/The operation is insecure|not allowed by the user agent|not allowed in this context/],['react_minified',/Minified React error #\d+/],['initialization_order',/before initialization|uninitialized variable/],['missing_export',/does not provide an export|not exported/],['undefined_property',/Cannot read properties of (undefined|null)/],['not_a_function',/is not a function/],['undefined_variable',/is not defined/],['resize_observer',/ResizeObserver loop/],['stylesheet_preload',/^Unable to preload CSS for /],['chunk_load',/Failed to fetch dynamically imported module|Loading chunk/],['network_fetch',/Failed to fetch|NetworkError/],['aborted',/AbortError|aborted/],['playback',/play\(\) request|autoplay/],['dom_removal',/removeChild|insertBefore/],['promise_rejection',/Unhandled promise rejection/]];
      const category=patterns.find(([,pattern])=>pattern.test(String(error.message)))?.[0]??'other';
      const frames=String(error.stack??'').split(PREVIEW+'/assets/').slice(1).map(part=>part.match(/^([A-Za-z0-9_-]{1,100}\.js):(\d{1,8}):(\d{1,8})/)).filter(Boolean).slice(0,5).map(m=>m[1]+':'+m[2]+':'+m[3]);
+     const stylesheet=String(error.message).match(/^Unable to preload CSS for (?:\/assets\/|https:\/\/bringmyweb-backup-msk1t3kkv-black-jee\.vercel\.app\/assets\/)([A-Za-z0-9_-]{1,100}\.css)$/)?.[1]??null;
      errors.push(kind);
-     console.log('QA page error diagnostic:',JSON.stringify({stage,kind,type,category,reactCode: String(error.message).match(/Minified React error #(\d{1,4})\b/)?.[1]??null,frames}));
+     console.log('QA page error diagnostic:',JSON.stringify({stage,kind,type,category,stylesheet,reactCode: String(error.message).match(/Minified React error #(\d{1,4})\b/)?.[1]??null,frames}));
     };
     page.on('pageerror',error=>reportError(error,'pageerror'));
     // The React error boundary catches errors, so pageerror alone misses them.
@@ -141,7 +159,7 @@ async function main(){
       },PREVIEW,{timeout:3000});
      }catch{/* Diagnostic unavailable; preserve the original failure. */}
      await Promise.allSettled(renderDiagnostics);
-     console.log('QA gallery failure diagnostic:',JSON.stringify({state,network,blocked:blocked.length,pageErrors:errors.length}));
+     console.log('QA gallery failure diagnostic:',JSON.stringify({state,network,stylesheets:Object.fromEntries(stylesheets),blocked:blocked.length,pageErrors:errors.length}));
      throw error;
     }
     const cards=page.locator('.bmw-template-card[data-template-id]');
