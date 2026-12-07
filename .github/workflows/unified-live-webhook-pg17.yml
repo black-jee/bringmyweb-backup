@@ -1,0 +1,20 @@
+name: Unified Live full-schema release candidate
+on:
+  push:
+    branches: [preview/ui-reconstruction-20261206]
+    paths:
+      - 'scripts/assemble-unified-live-grants.py'
+      - 'scripts/test-unified-live-webhook-pg17.py'
+      - 'tests/site-studio/unified-live-webhook-lifecycle.pg17.sql'
+      - '.github/workflows/unified-live-webhook-pg17.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 scripts/test-unified-live-webhook-pg17.py
