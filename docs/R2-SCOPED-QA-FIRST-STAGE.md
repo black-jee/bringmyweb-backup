@@ -1,3 +1,14 @@
+## Owner-approved closed Production preparation — 2026-12-07
+
+Explicit owner approval: "Approve Production preparation". Approved scope: register two missing launch packages, update three existing Live reconciliation functions, install validated closed R2 foundation subject to prerequisites. No Live or public activation.
+
+- Applied exact reviewed production-launch-template-parity.sql as hosted migration 20261207171700 production_validated_launch_template_parity. Ledger 37 -> 38. Readback: four active packages (BioStudio, DIMW, LeadFlow, SkillBridge), all version 1.0.0/schema 1; anonymous and authenticated catalog writes denied.
+- Updated only reconcile-site-live-publishing-order, reconcile-my-site-live-publishing-order and reconcile-site-live-payment-upgrade-order, all v1 -> v2, JWT true. Exact pinned source and relative dependencies from e11594ed92f3f13d882b62c6e80e70433b254e6d; deployed readback 5/5, 6/6, 5/5 files identical respectively. Other seven Live functions untouched. No provider requests or credential modifications.
+- Post-change actual hosted Production checks: Live closed 60/60, R2 baseline compatibility 13/13. All payment/asset/trial gates remain closed; no R2 tables installed. R2 closed package source pins and atomic installation guard reviewed. Installation remains pending because the required restorable backup cannot be verified using the connected tools. Do not replay template migration or three Edge deployments. Verify backup and exact closed package prerequisites before approved R2 installation; service grant package, provider routing, Live activation and customer release remain separately gated.
+- Hosted build target guard 47874771382 and R2 isolated validation 47874771472 both passed at e11594e. No Vercel production deployment initiated or public release activated.
+
+---
+
 ## Actual Production Live payment source parity — 2026-12-07
 
 Read-only file-by-file comparison against reviewed repository revision c3c412f2dc9d062c580a37b0e81d0759a90cc66f: all ten deployed v1 Live payment functions inspected, 43 deployed file instances compared, 40 exact. Seven handlers fully match the current repository; all inspected JWT settings match the intended manifest (seven true, three webhook false). The three reconciliation entrypoints differ, while their deployed shared files match. This confirms the previously documented nondeployed hardening candidate in supabase/production-packages/live-payment-v1/FUNCTIONS.md, rather than a new implementation requirement.
