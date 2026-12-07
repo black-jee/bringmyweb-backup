@@ -1,0 +1,64 @@
+name: Production launch template parity (isolated)
+on:
+  push:
+    branches: [preview/ui-reconstruction-20261206]
+    paths:
+      - 'supabase/proposals/production-launch-template-parity.sql'
+      - 'scripts/production-launch-template-parity-fixture.sql'
+      - '.github/workflows/production-launch-template-parity.yml'
+      - 'src/site-studio/packages/registry.js'
+      - 'src/site-studio/packages/bio-studio/schema.json'
+      - 'src/site-studio/packages/skillbridge-education/schema.json'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  template-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGPASSWORD: fixture
+      PGHOST: localhost
+      PGUSER: postgres
+      PGDATABASE: fixture
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Exact launch manifest identity
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          for directory, package in [('dimw-universal-business','tpl_dimw_universal_business_v1'),('leadflow-digital-agency','tpl_leadflow_digital_agency_v1'),('skillbridge-education','tpl_skillbridge_education_v1'),('bio-studio','tpl_biostudio_v1')]:
+              m=json.loads(Path('src/site-studio/packages',directory,'schema.json').read_text())
+              assert (m['packageId'],m['packageVersion'],m['documentSchemaVersion'])==(package,'1.0.0',1)
+          PY
+      - name: Replay historical baseline without modifying pinned modules
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f scripts/production-baseline-postgres17-bootstrap.sql
+          for module in supabase/production-baseline/00{1,2,3,4,5}_*.sql; do
+            psql -X -v ON_ERROR_STOP=1 -f "$module"
+          done
+      - name: Apply template proposal twice and validate owner RPCs
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/production-launch-template-parity.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/production-launch-template-parity.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/production-launch-template-parity-fixture.sql
+      - name: Reject explicitly inactive release without silently reactivating it
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -c "update public.site_package_releases set is_active=false where package_id='tpl_biostudio_v1'"
+          if psql -X -v ON_ERROR_STOP=1 -f supabase/proposals/production-launch-template-parity.sql > /tmp/template-guard.log 2>&1; then
+            echo 'unsafe activation accepted'; exit 1
+          fi
+          grep -q 'explicitly inactive release requires separate review' /tmp/template-guard.log
+          test "$(psql -X -qAt -c "select is_active from public.site_package_releases where package_id='tpl_biostudio_v1'")" = f
