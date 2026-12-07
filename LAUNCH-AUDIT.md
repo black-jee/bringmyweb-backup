@@ -1,3 +1,13 @@
+## Closed R2 deploy configuration regression — 2026-12-07
+
+- Checked Cloudflare proof namespace at 05:02:39 UTC, before scheduled run: zero objects, no receipt. Do not infer a provider pass. Separate scheduled proof Worker and its schedule unchanged.
+- Corrected checked-in wrangler.r2-preview.toml to workers_dev=false and preview_urls=false, matching the live disabled application Worker. Cloudflare official docs confirm workers_dev=true on redeploy can restore the public route, and preview_urls controls version URL exposure. All five feature flags remain false, origins empty, exact Preview-only R2 binding unchanged.
+- New strict Python TOML configuration guard verifies exact reviewed configuration and rejects 13 unsafe mutations (public/version URLs, extra routes, env overrides, schedules, wrong bucket, secret in plaintext config, wildcard origins and five enabled feature flags). Actual local 14/14 checks passed; exact tested TOML/checker blobs 8dc731ae562326a63d440dd2208678ccd0d433d8 and 93f51b9d9aac91cf0f49399b74a373346e843504. Integrated guard and seven existing provider harness mock tests into future isolated CI. No fresh CI run requested for this config-only checkpoint.
+- No production mutation, app redeploy, new secrets, paid service, or R2 activation. Provider receipt, schedule removal, synthetic cleanup, retention review and actual release remain pending.
+
+
+---
+
 ## Live isolated R2 proof Worker deployed — 2026-12-07
 
 - Cloudflare API successfully created separate bringmyweb-r2-provider-proof Worker with exact verified modules from 8f630dc: scheduled wrapper ce8bc6e71e57e6e2ce339a2a63787cb2da1bac86 and proof e4b8b56e7f16e89dbd2356c25022d148cfd7c422. Preflight verified Worker name absent and synthetic prefix empty. Bound only existing bringmyweb-assets-preview bucket, no secrets or external services.
