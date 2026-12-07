@@ -26,6 +26,7 @@ on:
       - 'tests/site-studio/public-performance-entry.test.js'
       - 'tests/site-studio/workspace-interactions.test.js'
       - 'tests/site-studio/workspace-stylesheet-preload.test.js'
+      - 'tests/site-studio/auth-captcha-contract.test.js'
 
 permissions:
   contents: read
