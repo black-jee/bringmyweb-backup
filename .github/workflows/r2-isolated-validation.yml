@@ -25,6 +25,8 @@ on:
       - 'supabase/proposals/r2-assets/**'
       - 'wrangler.r2-preview.toml'
       - 'scripts/check-r2-release-config.py'
+      - 'scripts/check-r2-worker-candidate.py'
+      - 'supabase/proposals/R2-CLOSED-WORKER-CANDIDATE.json'
       - 'supabase/functions/_shared/site-asset-content.ts'
       - 'tests/site-studio/r2-worker-adapter.test.js'
       - '.github/workflows/r2-isolated-validation.yml'
@@ -53,6 +55,8 @@ jobs:
           node-version: '22.16.0'
       - name: Closed R2 release configuration
         run: python3 scripts/check-r2-release-config.py
+      - name: Exact closed Worker dependency inventory
+        run: python3 scripts/check-r2-worker-candidate.py
       - name: Private provider harness mock regression
         run: node --test supabase/proposals/r2-assets/r2-provider-proof.test.mjs supabase/proposals/r2-assets/r2-provider-scheduled.test.mjs
       - name: Integrated Worker mock acceptance

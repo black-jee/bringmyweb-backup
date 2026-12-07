@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "status": "closed_review_only",
+  "source_commit": "ae921861c843fe22ef564f0975c2b0dc3af9c030",
+  "worker": "bringmyweb-assets-preview",
+  "bucket": "bringmyweb-assets-preview",
+  "target_project": "vctyqqzedytovfsayqae",
+  "entrypoint": "supabase/proposals/r2-assets/worker.ts",
+  "config": {
+    "path": "wrangler.r2-preview.toml",
+    "git_blob": "8dc731ae562326a63d440dd2208678ccd0d433d8"
+  },
+  "files": [
+    {
+      "path": "supabase/functions/_shared/site-asset-content.ts",
+      "git_blob": "2747990bccb9b3a5042452c276b9dfd950f0a1a9"
+    },
+    {
+      "path": "supabase/functions/_shared/site-public-assets.ts",
+      "git_blob": "70cb4e614c3a1f943f9b2204d23720b0c4edfc90"
+    },
+    {
+      "path": "supabase/proposals/r2-assets/account-cleanup.mjs",
+      "git_blob": "27d7cf48e623fc440b56958f78e0336f50884f95"
+    },
+    {
+      "path": "supabase/proposals/r2-assets/cleanup-core.ts",
+      "git_blob": "426a3f3acbcaaa89961121ec99e3a2e52217b79b"
+    },
+    {
+      "path": "supabase/proposals/r2-assets/fence-integration.mjs",
+      "git_blob": "b7b1786d80ad1303ca3a5f3132c2eecaaebb03e4"
+    },
+    {
+      "path": "supabase/proposals/r2-assets/put-receipt.mjs",
+      "git_blob": "4640bf213fa809faf6af59d520594f6369ca8d36"
+    },
+    {
+      "path": "supabase/proposals/r2-assets/read-authorization.mjs",
+      "git_blob": "7c39503acbaf0070c3fc4e4739d076c4cb0f374d"
+    },
+    {
+      "path": "supabase/proposals/r2-assets/read-core.ts",
+      "git_blob": "d88337f1d1508221a73e0076ab735dfc92846171"
+    },
+    {
+      "path": "supabase/proposals/r2-assets/supabase-adapter.ts",
+      "git_blob": "a47aa110385150732a58f8f5d5460783f84c6082"
+    },
+    {
+      "path": "supabase/proposals/r2-assets/uncertain-put-fence.mjs",
+      "git_blob": "8db19c6ea2275871ce9e686b4fae6b869952eb5d"
+    },
+    {
+      "path": "supabase/proposals/r2-assets/upload-authorization.mjs",
+      "git_blob": "0239199ad973b5d17494f07badd2d91290aece2e"
+    },
+    {
+      "path": "supabase/proposals/r2-assets/upload-core.ts",
+      "git_blob": "cff7f7e08f5919b593fca7f58db77ee502429821"
+    },
+    {
+      "path": "supabase/proposals/r2-assets/worker-adapter.js",
+      "git_blob": "d1ab29129c4a15191486988a77cacb24f9d94412"
+    },
+    {
+      "path": "supabase/proposals/r2-assets/worker-routing.mjs",
+      "git_blob": "a95b7656a4d18062f36df09f6c3ebe5caa2c938e"
+    },
+    {
+      "path": "supabase/proposals/r2-assets/worker.ts",
+      "git_blob": "b8f8f4f7256f2f925aa88b6cac56b33a165ddf57"
+    }
+  ],
+  "required_hosted_migration": "20261207042854",
+  "activation_blockers": [
+    "provider_concurrency_receipt",
+    "permanent_fence_retention_review",
+    "least_privilege_credentials",
+    "authenticated_browser_acceptance"
+  ],
+  "required_secret_names": [
+    "SUPABASE_PUBLIC_KEY",
+    "SUPABASE_SERVICE_KEY",
+    "R2_CLEANUP_TOKEN"
+  ]
+}
