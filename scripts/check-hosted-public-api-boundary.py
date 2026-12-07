@@ -60,6 +60,30 @@ def run():
             ("private RPC schema rejected", "rpc/is_active_account", {},
              "private", lambda s,b: s==406 and isinstance(b,dict) and b.get("code")=="PGRST106"),
         ]
+        if target["label"] == "production":
+            # These deployed RPCs are STABLE and read-only, independently
+            # inspected in the hosted catalog. Never invoke a write RPC.
+            synthetic_slug = "__bmw_release_boundary_nonexistent_20261207__"
+            denied = lambda status, body: status == 401 and isinstance(body, dict) and body.get("code") == "42501"
+            empty = lambda status, body: status == 200 and body == []
+            tests += [
+                ("unknown public site returns no document", "rpc/get_published_site",
+                 {"p_slug":synthetic_slug}, "public", empty),
+                ("unknown public site has no reviews", "rpc/list_public_site_reviews",
+                 {"p_slug":synthetic_slug,"p_limit":"1"}, "public", empty),
+                ("closed Live payment history denied", "rpc/get_my_site_live_payment_history",
+                 {"p_project_id":zero,"p_limit":"1"}, "public", denied),
+                ("closed Live refund reviews denied", "rpc/get_my_site_live_refund_reviews",
+                 {"p_order_ids":"{"+zero+"}"}, "public", denied),
+                ("closed publishing entitlement denied", "rpc/get_my_site_publishing_entitlement",
+                 {"p_project_id":zero}, "public", denied),
+                ("private payment evidence schema denied", "site_publishing_payment_evidence",
+                 {"select":"id","limit":"0"}, "private", lambda s,b: s==406 and isinstance(b,dict) and b.get("code")=="PGRST106"),
+                ("private refund review schema denied", "site_live_payment_refund_reviews",
+                 {"select":"id","limit":"0"}, "private", lambda s,b: s==406 and isinstance(b,dict) and b.get("code")=="PGRST106"),
+                ("private support ticket schema denied", "site_customer_support_tickets",
+                 {"select":"id","limit":"0"}, "private", lambda s,b: s==406 and isinstance(b,dict) and b.get("code")=="PGRST106"),
+            ]
         for name,route,params,schema,check in tests:
             status,body = probe(opener,target,route,params,schema)
             ok = check(status,body)
