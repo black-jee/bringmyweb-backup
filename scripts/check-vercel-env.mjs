@@ -103,7 +103,10 @@ try {
     privateDelivery: process.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true",
     readFlag: process.env.VITE_SITE_R2_READ_ENABLED,
     uploadFlag: process.env.VITE_SITE_R2_UPLOAD_ENABLED,
-    endpoint: process.env.VITE_SITE_R2_ENDPOINT
+    endpoint: process.env.VITE_SITE_R2_ENDPOINT,
+    productionReady: process.env.VITE_SITE_R2_PRODUCTION_READY === "true",
+    productionSchemaReady: process.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true",
+    publicEnforcement: process.env.VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED === "true"
   });
 } catch (error) {
   console.error("[deployment-env] Refusing to build: " + error.message);

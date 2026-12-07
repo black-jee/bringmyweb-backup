@@ -1,4 +1,4 @@
-import { ownerR2AssetUrl } from "./r2-read-client.js";
+import { ownerR2AssetUrl, tokenMatchesR2Target } from "./r2-read-client.js";
 const TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
 const MAX = 3 * 1024 * 1024;
 
@@ -10,7 +10,7 @@ export async function uploadR2SiteImage({ endpoint, accessToken, projectId, asse
   let url;
   try { url = ownerR2AssetUrl(endpoint, projectId, assetId); }
   catch { throw new Error("Secure image upload is not configured."); }
-  if (typeof accessToken !== "string" || accessToken.length > 8192 || !/^[-A-Za-z0-9_]+\.[-A-Za-z0-9_]+\.[-A-Za-z0-9_]+$/.test(accessToken)) {
+  if (!tokenMatchesR2Target(endpoint,accessToken)) {
     throw new Error("Sign in again before uploading an image.");
   }
   if (!(file instanceof Blob) || file.size < 1 || file.size > MAX || !TYPES.has(file.type)) {

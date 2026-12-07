@@ -1,6 +1,6 @@
 import {isR2AssetId, fetchOwnerR2Image} from './r2-read-client.js';
 import {resolveScopedR2Images} from './r2-image-scope.mjs';
-import {previewR2Endpoint} from './r2-mixed-assets.mjs';
+import {releasedR2Endpoint} from './r2-mixed-assets.mjs';
 // A card is a lightweight preview, not a full editor. Limit each card to four
 // private images, with no shared Blob cache. Missing R2 images use placeholders.
 export async function loadR2Thumbnail({endpoint, owner, projectId, assetIds, lease, getSession, readImage=fetchOwnerR2Image}) {
@@ -13,9 +13,9 @@ export async function loadR2Thumbnail({endpoint, owner, projectId, assetIds, lea
     return await resolveScopedR2Images({lease,assetIds:ids,readImage:(assetId,signal)=>readImage({endpoint,projectId,assetId,accessToken:session.access_token,signal})});
   } catch(error) { lease.dispose(); throw error; }
 }
-// Hosted builds cannot accidentally activate the Preview storage lane in Production.
-export function assertR2BuildConfig({environment,supabaseUrl,privateDelivery,readFlag,uploadFlag,endpoint}) {
+// Hosted builds require exact environment pairing and the separate Production release gate.
+export function assertR2BuildConfig({environment,supabaseUrl,privateDelivery,readFlag,uploadFlag,endpoint,productionReady,productionSchemaReady,publicEnforcement}) {
   for(const value of [readFlag,uploadFlag]) if(value!==undefined && value!=='' && !['true','false'].includes(value))throw Error('Invalid R2 release flag.');
   if(uploadFlag==='true' && readFlag!=='true')throw Error('R2 upload requires read delivery.');
-  if(readFlag==='true' && !previewR2Endpoint({enabled:true,environment,supabaseUrl,privateDelivery,endpoint}))throw Error('R2 requires the approved private Testing001 Preview endpoint.');
+  if(readFlag==='true' && !releasedR2Endpoint({enabled:true,environment,supabaseUrl,privateDelivery,endpoint,productionReady,productionSchemaReady,publicEnforcement}))throw Error('R2 requires the exact environment-specific private endpoint and release prerequisites.');
 }

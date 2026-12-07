@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fetchOwnerR2Image,isR2AssetId,publicR2AssetUrl} from './r2-read-client.js';
-const endpoint='https://bringmyweb-assets-preview.blackjee-learn.workers.dev',projectId='22222222-2222-4222-8222-222222222222',assetId='ast_r2_example123',accessToken='aaa.bbb.ccc';
+const endpoint='https://bringmyweb-assets-preview.blackjee-learn.workers.dev',projectId='22222222-2222-4222-8222-222222222222',assetId='ast_r2_example123',accessToken= 'aaa.'+Buffer.from(JSON.stringify({iss:'https://vctyqqzedytovfsayqae.supabase.co/auth/v1',role:'authenticated'})).toString('base64url')+'.ccc';
 const base={endpoint,projectId,assetId,accessToken};
 const image=(body=new Uint8Array([1,2,3]),headers={'Content-Type':'image/png','Content-Length':'3'},status=200)=>new Response(body,{status,headers});
 test('R2 identity distinguishes existing Supabase asset IDs',()=>{assert.equal(isR2AssetId(assetId),true);assert.equal(isR2AssetId('ast_existing123'),false);assert.equal(isR2AssetId('ast_r2_../secret'),false);});

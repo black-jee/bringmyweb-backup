@@ -1,4 +1,4 @@
-import { isR2AssetId, publicR2AssetUrl, fetchOwnerR2Image } from './r2-read-client.js';
+import { isR2AssetId, publicR2AssetUrl, fetchOwnerR2Image, R2_TARGETS, trustedR2Target } from './r2-read-client.js';
 import { resolveScopedR2Images } from './r2-image-scope.mjs';
 const TESTING = 'https://vctyqqzedytovfsayqae.supabase.co';
 export function previewR2Endpoint({ enabled, environment, supabaseUrl, privateDelivery, endpoint }) {
@@ -8,6 +8,13 @@ export function previewR2Endpoint({ enabled, environment, supabaseUrl, privateDe
     if (url.protocol !== 'https:' || url.port || url.username || url.password || url.pathname !== '/' || url.search || url.hash || url.hostname !== 'bringmyweb-assets-preview.blackjee-learn.workers.dev') return null;
     return url.origin;
   } catch { return null; }
+}
+// Production is a separate opt-in; existing Preview callers retain their strict guard.
+export function releasedR2Endpoint(config){
+ if(config.environment==='preview')return previewR2Endpoint(config);
+ if(config.enabled!==true||config.environment!=='production'||config.privateDelivery!==true||config.productionReady!==true||config.productionSchemaReady!==true||config.publicEnforcement!==true)return null;
+ const target=R2_TARGETS.production;
+ return config.supabaseUrl===target.supabaseUrl&&trustedR2Target(config.endpoint)===target?target.endpoint:null;
 }
 // Keep every reserved R2 identifier out of legacy storage, even if malformed.
 export async function resolveMixedAssets({ assetIds, projectId, endpoint, resolveLegacy, owner, lease, getSession, readImage = fetchOwnerR2Image }) {

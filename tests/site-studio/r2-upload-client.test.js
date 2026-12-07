@@ -4,7 +4,7 @@ import { uploadR2SiteImage } from "../../src/site-studio/r2-upload-client.js";
 
 const projectId = "11111111-1111-4111-8111-111111111111";
 const assetId = "ast_r2_fixture123";
-const token = "aaa.bbb.ccc";
+const token = 'aaa.'+Buffer.from(JSON.stringify({iss:'https://vctyqqzedytovfsayqae.supabase.co/auth/v1',role:'authenticated'})).toString('base64url')+'.ccc';
 const image = new Blob([new Uint8Array([255,216,255])], { type: "image/jpeg" });
 
 test("R2 upload sends an authenticated single PUT to the Worker", async () => {

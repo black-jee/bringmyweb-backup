@@ -14,6 +14,8 @@ on:
       - 'supabase/functions/_shared/r2-deletion-gate*'
       - 'supabase/functions/_shared/account-deletion*'
       - 'src/site-studio/r2-read-client*'
+      - 'tests/site-studio/r2-production-frontend.test.js'
+      - 'src/site-studio/SiteStudioPublicApp.jsx'
       - 'src/site-studio/r2-upload-client.js'
       - 'tests/site-studio/r2-upload-client.test.js'
       - 'src/site-studio/r2-image-scope*'
@@ -73,6 +75,8 @@ jobs:
         run: deno test supabase/functions/_shared/account-deletion.test.ts
       - run: node --test tests/site-studio/r2-worker-adapter.test.js tests/site-studio/r2-upload-client.test.js
       - run: node --test supabase/proposals/r2-assets/read-authorization.test.mjs supabase/proposals/r2-assets/worker-routing.test.mjs src/site-studio/r2-read-client.test.mjs src/site-studio/r2-image-scope.test.mjs src/site-studio/r2-mixed-assets.test.mjs src/site-studio/r2-editor-upload.test.mjs supabase/proposals/r2-assets/account-cleanup.test.mjs supabase/functions/_shared/r2-deletion-gate.test.mjs src/site-studio/r2-thumbnail.test.mjs supabase/proposals/r2-assets/upload-authorization.test.mjs supabase/proposals/r2-assets/put-receipt.test.mjs supabase/proposals/r2-assets/uncertain-put-fence.test.mjs supabase/proposals/r2-assets/fence-integration.test.mjs src/site-studio/workspace-load-scope.test.mjs src/site-studio/workspace-draft-binding.test.mjs
+      - name: Production frontend release and credential routing
+        run: node --test tests/site-studio/r2-production-frontend.test.js tests/site-studio/deployment-env-guard.test.js
       - name: Isolated quota SQL replay and smoke test
         run: |
           psql -X -v ON_ERROR_STOP=1 -h localhost -U postgres -d fixture <<'SQL'

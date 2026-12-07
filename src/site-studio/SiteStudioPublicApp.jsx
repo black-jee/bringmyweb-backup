@@ -1,4 +1,4 @@
-import { previewR2Endpoint, resolveMixedAssets } from "./r2-mixed-assets.mjs";
+import { releasedR2Endpoint, resolveMixedAssets } from "./r2-mixed-assets.mjs";
 import { collectSiteAssetIds } from "./site-asset-identifiers.js";
 import { resolvePublicSiteAssetUrls } from "./site-asset-urls.js";
 import React, { useEffect, useMemo, useState } from "react";
@@ -19,7 +19,7 @@ const deploymentAccess = getSiteStudioDeploymentAccess({
 
 const PUBLIC_SITE_LOAD_TIMEOUT_MS = 15000;
 const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
-const R2_READ_ENDPOINT = previewR2Endpoint({ enabled: import.meta.env.VITE_SITE_R2_READ_ENABLED === "true", environment: deploymentEnvironment, supabaseUrl: SUPABASE_URL, privateDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, endpoint: import.meta.env.VITE_SITE_R2_ENDPOINT });
+const R2_READ_ENDPOINT = releasedR2Endpoint({ enabled: import.meta.env.VITE_SITE_R2_READ_ENABLED === "true", environment: deploymentEnvironment, supabaseUrl: SUPABASE_URL, privateDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, endpoint: import.meta.env.VITE_SITE_R2_ENDPOINT, productionReady: import.meta.env.VITE_SITE_R2_PRODUCTION_READY === "true", productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true", publicEnforcement: import.meta.env.VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED === "true" });
 const PUBLIC_REVIEWS_ENABLED = import.meta.env.VITE_SITE_PUBLIC_REVIEWS_ENABLED === "true";
 const PUBLIC_ENQUIRIES_ENABLED = import.meta.env.VITE_SITE_PUBLIC_ENQUIRIES_ENABLED === "true";
 const PUBLIC_FORMS_ENABLED = import.meta.env.VITE_SITE_PUBLIC_FORMS_ENABLED === "true";
