@@ -1,3 +1,9 @@
+## Existing asset adoption isolated validation — 2026-12-08 IST
+
+Commit 6ea55b1a5022c8bdfca5e27b2711cea675758a89 adds one targeted disposable PG17 test runner and workflow for the nonempty-bucket adoption candidate, pinning the original owner/ACL fixture and exact candidate. It checks preservation of the object metadata snapshot, two existing slots counted, retry without duplicate allocation, wrong owner, invalid path, oversized object, disallowed MIME, absent size, per-owner overflow, atomic rollback after injected late failure, existing authorization/owner capacity tests and parallel global last-slot allocation. Run 47939001448 started; do not count pass until completed job logs verified. No actual image transfer, hosted installation, backup or Production changes. Existing owner deferral remains in force. No further unnecessary payment CI. Merchant approval, support contact and policy inputs remain unresolved.
+
+---
+
 ## Deferred storage adoption candidate and policy drafts — 2026-12-08 IST
 
 Prepared review-only supabase/proposals/native-site-asset-upload-quota-adoption.sql derived from previously tested empty-bucket proposal blob 6746fd884cb3d16a2361b5af7615faceadc73256. Existing empty-bucket candidate retained unchanged. New variant requires approved maintenance and independently verified quiescence including old signed upload capabilities and privileged writers, locks metadata/project tables, validates path, ownership, image MIME/size and global/per-owner bounds, seeds only private application reservation rows, verifies postconditions before commit. No managed Storage records changed. This variant is untested and not authorized for hosted execution; full disposable SQL tests, hosted Storage API acceptance and backup/restore remain prerequisites. Owner deferred actual storage testing/installation; no CI initiated.
