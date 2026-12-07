@@ -19,8 +19,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - if: github.event_name == 'push'
-        run: node scripts/validate-preview-qa-request.mjs
+      - run: node scripts/validate-preview-qa-request.mjs
       - run: node --test scripts/preview-authenticated-policy.test.mjs scripts/validate-preview-qa-request.test.mjs
   authenticated-gallery:
     needs: validate-request

@@ -1,6 +1,8 @@
 // Dedicated QA login only. Never print credentials, tokens, user data or traces.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
+import {readFileSync} from 'node:fs';
+import {validateRequest} from './validate-preview-qa-request.mjs';
 import {PREVIEW,API,TEMPLATE_IDS,permitRequest} from './preview-authenticated-policy.mjs';
 const require=createRequire(import.meta.url);
 const {chromium}=require('playwright');
@@ -12,6 +14,9 @@ async function main(){
  const email=process.env.BMW_QA_EMAIL,password=process.env.BMW_QA_PASSWORD;
  if(!email||!password)throw Error('QA credentials not configured');
  step('browser_launch');
+ const request=JSON.parse(readFileSync(new URL('../.github/qa/preview-authenticated-request.json',import.meta.url),'utf8'));
+ validateRequest(request);
+ const fullPreviews=request.scope==='read_only_four_template_previews';
  const browser=await chromium.launch({headless:true});
  let passed=0;
  try{
@@ -76,6 +81,30 @@ async function main(){
     step('layout');
     const size=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}));
     assert.ok(size.scroll<=size.viewport+2,'horizontal overflow');
+    if(fullPreviews){
+     for(const id of TEMPLATE_IDS){
+      step('open_template_preview');
+      const card=page.locator('.bmw-template-card[data-template-id="'+id+'"]');
+      await card.locator('.bmw-template-preview').click();
+      await page.waitForURL(url=>url.origin===PREVIEW&&url.pathname==='/studio'&&url.searchParams.get('page')==='template-preview'&&url.searchParams.get('template')===id,{timeout:30000});
+      const preview=page.locator('main.studio-template-preview');
+      const frame=preview.locator('.studio-template-preview-frame');
+      await frame.locator('section').first().waitFor({state:'visible',timeout:30000});
+      assert.equal(await preview.getByRole('button',{name:'Use this template',exact:true}).count(),1);
+      step('preview_device_sizes');
+      for(const mode of ['Desktop','Tablet','Mobile']){
+       const button=preview.getByRole('button',{name:mode,exact:true});
+       await button.click();
+       assert.equal(await button.getAttribute('aria-pressed'),'true');
+       assert.ok(await frame.evaluate((el,m)=>el.classList.contains('is-'+m),mode.toLowerCase()));
+      }
+      await preview.getByRole('button',{name:'Desktop',exact:true}).click();
+      step('return_to_gallery');
+      await preview.locator('button.studio-back').click();
+      await card.waitFor({state:'visible',timeout:30000});
+      console.log('PASS read-only full template preview',id,viewport.width);
+     }
+    }
     step('network_policy');
     console.log('QA blocked request count:',blocked.length);
     assert.deepEqual(blocked,[]);

@@ -1,3 +1,12 @@
+## Authenticated Preview gallery verified — 2026-12-07
+
+- Actual customer account sign-in on the pinned Testing001 Preview succeeded (HTTP 200) on 390px mobile and 1440px desktop. Four exact launch template IDs, both action controls per card, no horizontal overflow, zero unauthorized network requests and zero JavaScript errors. CI 47813231446 completed success, 2/2 browser checks. Trigger contract 47813231625 green.
+- Earlier failures were caused by the QA runner using an incorrect gallery route and Playwright 1.58.2 accessing navigator.serviceWorker in opaque sandboxed frames. Correct return route /studio?page=templates and pin Playwright 1.64.1. Regression verifies sandbox allow-scripts without same-origin, service workers blocked, and real page errors detected by negative control. No application security weakened.
+- Existing owner-approved Testing001 email/password account only for non-destructive testing. No website, payment, account deletion, upload, or publishing mutations. Next explicit read-only scope exercises all four full previews and device controls; full lifecycle and actual R2 credential runtime verification remain pending.
+- Temporary Testing001 credential probe Edge endpoint was closed with JWT-required unconditional 404 version 2 after connector blocked Worker probe staging. No activation or Production changes. Do not imply runtime handshake passed.
+
+---
+
 ## Owner credential configuration verified — 2026-12-07
 
 - Active Cloudflare Worker v10 bedb21af-3423-4a46-88d9-8cab532d6861 at 100%, all three required binding names verified as secret_text: SUPABASE_PUBLIC_KEY, SUPABASE_SERVICE_KEY, R2_CLEANUP_TOKEN. No secret values displayed or retrieved. Owner previously corrected plaintext service key configuration in v8, then v9 verified encrypted replacement; revocation of the prior key cannot be independently verified through available connector.
