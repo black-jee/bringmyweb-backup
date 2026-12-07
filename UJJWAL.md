@@ -1,3 +1,13 @@
+## Customer-only Production deletion release candidate — 2026-12-07
+
+- Commit d8fb16f967d5fefd3725cff87a6ddc3d829f3dda prepares a six-file pinned, JWT-required `delete-account` Edge candidate at supabase/production-packages/customer-deletion-v1/CANDIDATE.json. Production-only, private Supabase storage only. No Edge deployment, no customer deletion, no database writes.
+- Actual read-only Production preflight (supabase/verification/production-customer-deletion-preflight.sql): 11/11 passed; five exact service-only RPC signatures/return types, private deletion job ACL/RLS, owner/unresolved-payment protection, private bucket and absence of legacy objects/R2 registry/session-upload RPC. The R2 gate intentionally applies only to Testing001; Production must gain an independently validated R2 deletion barrier before any R2 activation.
+- CI 47787589415 green: six pins and six drift rejection controls, 28/28 Deno deletion/sign-in tests, 11/11 Node CORS/R2-deletion-gate tests. Three new Production-specific mocked tests verify private-only deletion, storage failure preserving Auth, and post-Auth recovery using only private manifests. This is not hosted customer acceptance.
+- Legacy manage-user-accounts is excluded from first launch because it has owner dashboard and organizers dependencies absent in Production. Its two missing privileged recovery RPCs are not dependencies of the customer self-deletion endpoint. Do not deploy the legacy management function or restore owner dashboard.
+- Existing blocker: dedicated QA credentials, secure R2 bindings, real provider verification, and explicit Production approval. No paid changes. Customer deletion deployment requires compatible storage mode and safe operator recovery, then dedicated QA acceptance. Existing Preview unchanged.
+
+---
+
 ## Verified R2 credential preflight — 2026-12-07
 
 - Commit b8a98c37cfee3f86d03621a3fb9b2fe6dfdb81bf adds reusable read-only SQL; actual hosted Testing001 results 37/37 passed (22 exact RPC/ACL, 6 RLS/table and column privilege, 6 migration and 3 trigger checks).
