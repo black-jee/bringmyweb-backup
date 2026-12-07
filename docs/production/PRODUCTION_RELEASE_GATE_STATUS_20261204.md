@@ -1,3 +1,9 @@
+## Production Auth dashboard evidence — 2026-12-08 IST
+
+Owner screenshot of Production Authentication > Sign In / Providers confirms new user signups enabled, manual linking disabled, anonymous sign-ins disabled, confirm email enabled, Email and Google providers enabled. Other visible providers disabled. This verifies displayed configuration only, not Google OAuth credentials, SMTP delivery, redirect allowlist, session policy, MFA enrollment or actual signup/login success. No screenshots or secrets stored in public repository. Next inspect URL Configuration and then MFA/attack protection without changing settings. Existing Production backup/R2/payment/hosting release gates unchanged. No hosted writes, CI or deployment.
+
+---
+
 ## Production default privileges and schema creation checks — 2026-12-08 IST
 
 Live read-only catalog checks: neither anon nor authenticated can CREATE in any of pg_catalog, public, private, auth, extensions or graphql_public (12/12 role/schema combinations denied). On all eleven current public ordinary tables neither client role has TRUNCATE or TRIGGER privileges (44/44 role/table/privilege combinations denied). These checks complement RLS, which is not a substitute for denying TRUNCATE.
