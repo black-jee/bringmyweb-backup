@@ -1,3 +1,11 @@
+## Preview billing-history configuration — 2026-12-07
+
+- Authenticated run 47814323698 passed mobile gallery and My Sites dashboard but timed out at billing history. Actual Testing001 edge log aggregate for that test window confirmed billing status and detail requests occurred once each and payment history was not requested. The old Preview lacked VITE_SITE_BILLING_HISTORY_ENABLED.
+- Reviewed hosted get_my_site_publishing_payment_history: STABLE, SECURITY DEFINER, empty search_path, authenticated-only customer access, auth.uid ownership filtering, bounded results and masked references. Vercel rejected branch-specific env creation because Git is deliberately disconnected; configured the non-secret true flag for Preview only, verified R2 upload remains false and Production Test payment lane false. No Production settings changed.
+- Explicit Vercel Preview dpl_8vvUhz91ZQTscA4Dx3UbxASRPFXj, source d473ee6ca2b0a98b853455b6c6781971d00a7987, target null, READY at https://bringmyweb-backup-2doqiccl8-black-jee.vercel.app. Updated exact QA origin pin; workspace/billing/profile retest pending. No relaxation of read-only network policy; no customer mutations, payment operations or Live activation.
+
+---
+
 ## Full template preview acceptance — 2026-12-07
 
 - Hosted authenticated CI 47813839696 green: all 8/8 full template preview interactions across 390px mobile and 1440px desktop; 24/24 device control selections; exact route identity; return navigation; zero JavaScript errors and zero unauthorized requests. CI 47813839728 trigger contract and 47813839884 isolated Production template parity also passed. No website writes.
