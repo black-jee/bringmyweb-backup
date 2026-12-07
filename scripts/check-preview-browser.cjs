@@ -1,0 +1,77 @@
+// Read-only anonymous browser acceptance of the exact verified Preview.
+// Never create a user, start OAuth, submit forms, or perform a payment.
+const assert = require("node:assert/strict");
+const { chromium } = require("playwright");
+const BASE = "https://bringmyweb-backup-zejv7yse1-black-jee.vercel.app";
+const API = "https://vctyqqzedytovfsayqae.supabase.co";
+async function visible(locator) { await locator.waitFor({state:"visible",timeout:25000}); }
+async function layout(page) {
+  assert.equal(await page.locator(".studio-reference-template-gallery").count(),0,"anonymous template gallery");
+  const sizes=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}));
+  assert.ok(sizes.scroll<=sizes.viewport+2,"horizontal overflow");
+}
+async function run() {
+  assert.equal(process.env.GITHUB_ACTIONS,"true","CI only");
+  const browser=await chromium.launch({headless:true});
+  let failures=0,passed=0;
+  try {
+    for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
+      for(const route of ["/","/login","/forgot-password","/studio/templates","/site/bmw-qa-unknown-34db3d4"]){
+        const context=await browser.newContext({viewport,isMobile:viewport.width===390,hasTouch:viewport.width===390});
+        const errors=[];
+        const page=await context.newPage();
+        page.on("pageerror",()=>errors.push("pageerror"));
+        let blockedWrites=0;
+        await context.route("**/*",async r=>{
+          const q=r.request(), url=new URL(q.url());
+          if(["GET","HEAD","OPTIONS"].includes(q.method())) return r.continue();
+          if(q.method()==="POST"&&url.origin===API&&url.pathname==="/rest/v1/rpc/get_published_site") return r.continue();
+          blockedWrites++;
+          return r.abort();
+        });
+        try {
+          const response=await page.goto(BASE+route,{waitUntil:"domcontentloaded",timeout:45000});
+          assert.equal(response?.status(),200);
+          assert.equal(new URL(page.url()).origin,BASE);
+          if(route.startsWith("/site/")){
+            await visible(page.getByRole("heading",{name:"Website unavailable",exact:true}));
+            await visible(page.getByRole("button",{name:"Try again",exact:true}));
+          } else {
+            await visible(page.locator(".studio-auth-panel"));
+            const expected=route==="/"?"Create your workspace.":route==="/forgot-password"?"Let's get you back in.":"Welcome back.";
+            await visible(page.getByRole("heading",{name:expected,exact:true}));
+            await visible(page.locator("#email"));
+            if(route==="/"){
+              await visible(page.locator("#display-name"));
+              await visible(page.locator("#confirm-password"));
+              await visible(page.getByRole("button",{name:"Continue with Google"}));
+              await visible(page.getByRole("button",{name:"Create account",exact:true}));
+            } else if(route==="/forgot-password"){
+              await visible(page.getByRole("button",{name:"Send reset link",exact:true}));
+              assert.equal(await page.locator("#password").count(),0);
+            } else {
+              await visible(page.getByRole("button",{name:"Sign in",exact:true}));
+            }
+            if(route==="/"||route==="/login"){
+              const password=page.locator("#password");
+              assert.equal(await password.getAttribute("type"),"password");
+              await page.getByRole("button",{name:"Show password",exact:true}).click();
+              assert.equal(await password.getAttribute("type"),"text");
+              await page.getByRole("button",{name:"Hide password",exact:true}).click();
+              assert.equal(await password.getAttribute("type"),"password");
+            }
+            await layout(page);
+          }
+          assert.deepEqual(errors,[]);
+          assert.equal(blockedWrites,0,"unexpected write request");
+          passed++; console.log("PASS",viewport.width,route);
+        }catch(error){
+          failures++;console.error("FAIL",viewport.width,route,error instanceof Error?error.message.slice(0,350):"unknown");
+        }finally{await context.close();}
+      }
+    }
+  }finally{await browser.close();}
+  console.log("Browser checks:",passed,"passed,",failures,"failed");
+  if(failures)process.exitCode=1;
+}
+run().catch(error=>{console.error(error.message);process.exitCode=1;});

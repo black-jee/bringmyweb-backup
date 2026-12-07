@@ -1,3 +1,13 @@
+## Verified latest Preview deployment and browser acceptance candidate — 2026-12-07
+
+- User requested completion of remaining Preview scope. Confirmed exact application code unchanged from full green ef81365 (only docs, proof harness, validation workflows and closed Worker configuration changed). Vercel project bringmyweb-backup, Testing001 URL and public publishable key verified in Preview env without printing values; test payment/trial/private asset gates true, Production schema and R2 upload false, R2 read absent. No Git integration/auto-deploy enabled.
+- Created one explicit Preview deployment of 34db3d44f9373a2c60f6d98108b74d9731efd5fd, dpl_5NNnrcKu6nArMWr8MNA5QPzEzQzc, https://bringmyweb-backup-zejv7yse1-black-jee.vercel.app. Deployment status READY, exact commit verified, target null (Preview), build logs show Preview configuration check succeeded and Vite built. No Production alias reassignment.
+- Added focused real Playwright anonymous smoke CI against exact deployed URL. Five routes x two viewports, no account creation/login/payment, all mutating HTTP blocked except known public read RPC; tests check signup/login/forgot/auth guard/password visibility, unavailable public website, layout and JS errors. Actual result pending. No user credentials included; authenticated customer journey still unverified.
+- R2 provider proof prefix empty at 05:10:21 UTC; no actual provider receipt yet. Scheduled test remains private and bounded. Keep R2 inactive. Commercial public launch remains blocked by hosting eligibility (Vercel Hobby) and Production readiness. No paid upgrade or Production changes.
+
+
+---
+
 ## Closed R2 deploy configuration regression — 2026-12-07
 
 - Checked Cloudflare proof namespace at 05:02:39 UTC, before scheduled run: zero objects, no receipt. Do not infer a provider pass. Separate scheduled proof Worker and its schedule unchanged.
