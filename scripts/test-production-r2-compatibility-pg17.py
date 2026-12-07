@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Replay pinned Production payment and R2 candidates in an isolated PG17 container. Never accepts a hosted database connection."""
-import hashlib, os, subprocess, time, uuid, runpy
+import hashlib, os, subprocess, time, uuid, runpy, sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parent.parent
 PINS="""scripts/production-baseline-postgres17-bootstrap.sql f7604257feb26154e5297acda266e9cdedac5710
@@ -69,6 +69,23 @@ def run():
   psql((ROOT/'tests/site-studio/production-live-upgrade-integrity.pg17.sql').read_bytes())
   # Only this disposable Auth stub is extended; no hosted auth/session write.
   psql(b'create table auth.sessions(id uuid primary key, user_id uuid not null references auth.users(id) on delete cascade, not_after timestamptz);')
+  if '--closed' in sys.argv:
+   assemble=runpy.run_path(str(ROOT/'scripts/assemble-production-r2-closed.py'))['assemble']
+   package=assemble()
+   # Deliberate final statement failure: all objects must roll back.
+   if not package.endswith('commit;\n'):raise RuntimeError('atomic wrapper missing')
+   # Existing document reconciliation must also roll back every new object.
+   psql(b"insert into auth.users(id,email) values ('77777777-7777-4777-8777-777777777777','rollback@example.invalid'); insert into public.site_projects(id,owner_user_id,name,slug) values ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','77777777-7777-4777-8777-777777777777','Rollback fixture','rollback-1234abcd'); insert into public.site_drafts(id,project_id,owner_user_id,package_id,package_version,schema_version,document) values ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','77777777-7777-4777-8777-777777777777','tpl_dimw_universal_business_v1','1.0.0',1,'{\"treeJson\":\"invalid\"}');")
+   try:psql(package.encode(),capture=True)
+   except subprocess.CalledProcessError as err:
+    if b'production_r2_existing_document_reconciliation_required' not in err.stderr:raise
+   else:raise RuntimeError('malformed document accepted')
+   if psql(b"select count(*) from pg_tables where schemaname='private' and tablename like 'site_r2_%';",'-Atq',capture=True).strip()!=b'0':raise RuntimeError('partial installation persisted')
+   psql(b"update public.site_drafts set document='{}' where id='dddddddd-dddd-4ddd-8ddd-dddddddddddd';")
+   psql(package.encode())
+   psql((ROOT/'tests/site-studio/production-r2-closed.pg17.sql').read_bytes())
+   print('PASS: malformed document rejects entire atomic installation; clean retry succeeds',flush=True)
+   return
   for path,pin in R2_PINS:
    data=(ROOT/path).read_bytes()
    if hashlib.sha1(f'blob {len(data)}\0'.encode()+data).hexdigest()!=pin:raise ValueError('R2 candidate drift: '+path)
