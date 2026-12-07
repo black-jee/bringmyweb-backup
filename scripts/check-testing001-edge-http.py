@@ -18,7 +18,7 @@ def main():
         raise RuntimeError("Unexpected project or credential")
     opener = build_opener(module.NoRedirect())
     failures = 0
-    for slug in ("delete-account", "manage-user-accounts"):
+    for slug in ("delete-account", "manage-user-accounts", "reconcile-site-test-payment-order", "reconcile-site-test-payment-upgrade-order"):
         for mode in ("missing", "invalid"):
             headers = {"apikey": target["publishable_key"], "Content-Type": "application/json"}
             if mode == "invalid":
