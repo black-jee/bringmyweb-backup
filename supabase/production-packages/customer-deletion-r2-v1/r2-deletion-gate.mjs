@@ -4,6 +4,7 @@ const HOST='bringmyweb-assets-production.blackjee-learn.workers.dev';
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const ASSET=/^ast_r2_[A-Za-z0-9_-]{8,58}$/;
 const pending=()=>Error('R2 image cleanup is pending; account deletion can be retried.');
+/** @param {{supabaseUrl:string,endpoint?:string,token?:string,fetcher?:typeof fetch}} options */
 export function createProductionR2DeletionGate({supabaseUrl,endpoint,token,fetcher=fetch}){
  if(supabaseUrl!==PRODUCTION)throw Error('Production R2 deletion target mismatch');
  return async(admin,userId)=>{

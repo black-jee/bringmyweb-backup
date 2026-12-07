@@ -17,7 +17,7 @@ function fixture(manifests:unknown[],reply=()=>Response.json({code:'cleanup_conf
   if(['mark_account_deletion_storage_cleanup_complete','complete_account_deletion_storage'].includes(name))return {data:true,error:null};
   throw Error('unexpected RPC');
  },storage:{from:(bucket:string)=>{eq(bucket,'site-studio-assets-private');return {remove:async(paths:string[])=>{eq(paths,['fixture/image.webp']);calls.push('storage');return {error:null}}}}},auth:{admin:{deleteUser:async(id:string)=>{eq(id,user);calls.push('auth');return {error:null}}}}};
- const gate=createProductionR2DeletionGate({...config,fetcher:async(url,init)=>{calls.push('worker');eq(url,endpoint+'/internal/v1/account-cleanup/'+user);eq(init.method,'POST');eq(init.headers.Authorization,'Bearer '+config.token);eq(init.redirect,'error');eq(init.body,undefined);return reply()}});
+ const gate=createProductionR2DeletionGate({...config,fetcher:async(url,init)=>{calls.push('worker');eq(url,endpoint+'/internal/v1/account-cleanup/'+user);eq(init?.method,'POST');eq(new Headers(init?.headers).get('authorization'),'Bearer '+config.token);eq(init?.redirect,'error');eq(init?.body,undefined);return reply()}});
  return {admin,calls,gate};
 }
 const start=['prepare_account_deletion','prepare_site_asset_deletion','list_site_r2_account_cleanup'],finish=['storage','auth','mark_account_deletion_storage_cleanup_complete','complete_account_deletion_storage'];
