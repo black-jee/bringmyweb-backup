@@ -4,6 +4,7 @@ on:
     branches: [preview/ui-reconstruction-20261206]
     paths:
       - 'scripts/assemble-unified-live-grants.py'
+      - 'scripts/stage-unified-live-webhook.py'
       - 'scripts/test-unified-live-webhook-pg17.py'
       - 'tests/site-studio/unified-live-webhook-lifecycle.pg17.sql'
       - '.github/workflows/unified-live-webhook-pg17.yml'
@@ -18,3 +19,8 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/test-unified-live-webhook-pg17.py
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - run: python3 scripts/stage-unified-live-webhook.py /tmp/bringmyweb-unified-bundle
+      - run: npx --yes deno@2.9.6 check --node-modules-dir=auto /tmp/bringmyweb-unified-bundle/functions/razorpay-live-site-publishing-webhook/index.ts
