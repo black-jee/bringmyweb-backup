@@ -7,6 +7,7 @@ on:
       - 'scripts/build-r2-closed-worker.mjs'
       - 'supabase/proposals/R2-CLOSED-WORKER-CANDIDATE.json'
       - 'supabase/proposals/r2-assets/active-account-recovery*.mjs'
+      - 'supabase/proposals/r2-assets/stored-orphan-recovery*.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,7 +23,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: python3 scripts/check-r2-release-config.py && python3 scripts/check-r2-worker-candidate.py
-      - run: node --test supabase/proposals/r2-assets/active-account-recovery*.test.mjs
+      - run: node --test supabase/proposals/r2-assets/active-account-recovery*.test.mjs supabase/proposals/r2-assets/stored-orphan-recovery.test.mjs
       - run: node scripts/build-r2-closed-worker.mjs
       - name: Compiled module syntax and closed route smoke
         run: |
@@ -41,9 +42,9 @@ jobs:
           let accesses=0;
           const previousFetch=globalThis.fetch;
           globalThis.fetch=()=>{accesses++;throw Error('unexpected network call');};
-          try {await worker.scheduled({cron:'*/15 * * * *',scheduledTime:Math.floor(Date.now()/900000)*900000},new Proxy(env,{get(target,key){if(key==='SUPABASE_SERVICE_KEY'||key==='SUPABASE_PUBLIC_KEY'||key==='ASSETS'){accesses++;throw Error('closed handler accessed credentials or storage');}return target[key];}}));} finally {globalThis.fetch=previousFetch;}
+          try {await worker.scheduled({cron:'*/15 * * * *',scheduledTime:Math.floor(Date.now()/900000)*900000},new Proxy(env,{get(target,key){if(key==='SUPABASE_SERVICE_KEY'||key==='SUPABASE_PUBLIC_KEY'||key==='ASSETS'){accesses++;throw Error('closed handler accessed credentials or storage');}return target[key];}}));await worker.scheduled({cron:'5,20,35,50 * * * *',scheduledTime:Math.floor((Date.now()-300000)/900000)*900000+300000},new Proxy(env,{get(target,key){if(key==='SUPABASE_SERVICE_KEY'||key==='SUPABASE_PUBLIC_KEY'||key==='ASSETS'){accesses++;throw Error('closed orphan accessed credentials or storage');}return target[key];}}));} finally {globalThis.fetch=previousFetch;}
           assert.equal(accesses,0);
-          console.log('Compiled scheduled handler closed smoke passed');
+          console.log('Both compiled scheduled handlers closed smoke passed');
           JS
       - name: Emit verified non-secret module transport
         run: |

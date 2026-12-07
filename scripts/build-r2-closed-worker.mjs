@@ -7,7 +7,7 @@ const manifest=JSON.parse(readFileSync('supabase/proposals/R2-CLOSED-WORKER-CAND
 if(manifest.status!=='closed_review_only'||manifest.worker!=='bringmyweb-assets-preview'||manifest.bucket!==manifest.worker||manifest.target_project!=='vctyqqzedytovfsayqae')throw Error('Unexpected release target');
 const root=resolve('dist-r2-closed');
 const names=new Set(manifest.files.map(f=>f.path));
-if(names.size!==19||!names.has(manifest.entrypoint))throw Error('Unexpected source inventory');
+if(names.size!==20||!names.has(manifest.entrypoint))throw Error('Unexpected source inventory');
 const output=[];
 for(const f of [...manifest.files,manifest.config]){
  const bytes=readFileSync(f.path);

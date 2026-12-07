@@ -15,6 +15,7 @@ EXPECTED = {
     "vars": {
         "R2_ACTIVE_RECOVERY_ENABLED": "false",
         "R2_ACTIVE_RECOVERY_SCHEDULE_ENABLED": "false",
+        "R2_STORED_ORPHAN_RECOVERY_ENABLED": "false",
         "R2_UPLOAD_ENABLED": "false",
         "R2_CLEANUP_ENABLED": "false",
         "R2_UNCERTAIN_FENCE_ENABLED": "false",

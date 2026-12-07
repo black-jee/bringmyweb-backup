@@ -1,14 +1,14 @@
 {
   "version": 1,
   "status": "closed_review_only",
-  "source_commit": "1bb54c22e54bedfe0bbeb0dc5acd34de04c05f68",
+  "source_commit": "1527e7e65b5e607a27b54bdfbc801fab18c785df",
   "worker": "bringmyweb-assets-preview",
   "bucket": "bringmyweb-assets-preview",
   "target_project": "vctyqqzedytovfsayqae",
   "entrypoint": "supabase/proposals/r2-assets/worker.ts",
   "config": {
     "path": "wrangler.r2-preview.toml",
-    "git_blob": "6ee142869ad290952a90c7353c7bb0ed56589286"
+    "git_blob": "3fc490a2bd88332f13d82f6f9049c14b272733e3"
   },
   "files": [
     {
@@ -60,8 +60,12 @@
       "git_blob": "d88337f1d1508221a73e0076ab735dfc92846171"
     },
     {
+      "path": "supabase/proposals/r2-assets/stored-orphan-recovery.mjs",
+      "git_blob": "9c477d5abcef94b4a67ee1c92299647d4f5f0a91"
+    },
+    {
       "path": "supabase/proposals/r2-assets/supabase-adapter.ts",
-      "git_blob": "6d94f556fa103b1d2a68dac02af2da24d46c74e6"
+      "git_blob": "4931e66a6b203040b679f74d99fa4a376cb33cae"
     },
     {
       "path": "supabase/proposals/r2-assets/uncertain-put-fence.mjs",
@@ -85,7 +89,7 @@
     },
     {
       "path": "supabase/proposals/r2-assets/worker.ts",
-      "git_blob": "9a4f946d98199552cc07c3101d855d1816ff9974"
+      "git_blob": "7c5005205109530633904a1e47556f55044e32b3"
     }
   ],
   "required_hosted_migration": "20261207042854",
@@ -93,11 +97,18 @@
     "provider_concurrency_receipt",
     "permanent_fence_retention_review",
     "least_privilege_credentials",
-    "authenticated_browser_acceptance"
+    "authenticated_browser_acceptance",
+    "stored_orphan_sql_concurrency",
+    "durable_retry_schema",
+    "orphan_authenticated_acceptance"
   ],
   "required_secret_names": [
     "SUPABASE_PUBLIC_KEY",
     "SUPABASE_SERVICE_KEY",
     "R2_CLEANUP_TOKEN"
-  ]
+  ],
+  "required_sql_proposals": {
+    "supabase/proposals/r2-active-account-recovery-retry.sql": "99209be3fbf631951fe300f5237c326e412c426c",
+    "supabase/proposals/r2-stored-orphan-protection.sql": "f1830e883102e270068c9e88cce71ee36bd45e9a"
+  }
 }
