@@ -27,6 +27,7 @@ on:
       - 'tests/site-studio/workspace-interactions.test.js'
       - 'tests/site-studio/workspace-stylesheet-preload.test.js'
       - 'tests/site-studio/auth-captcha-contract.test.js'
+      - 'tests/site-studio/bhavishya-dashboard.test.js'
 
 permissions:
   contents: read
