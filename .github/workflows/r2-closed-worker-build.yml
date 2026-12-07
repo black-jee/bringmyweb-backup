@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/r2-closed-worker-build.yml'
       - 'scripts/build-r2-closed-worker.mjs'
+      - 'supabase/proposals/r2-assets/active-account-recovery*.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +21,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: python3 scripts/check-r2-release-config.py && python3 scripts/check-r2-worker-candidate.py
+      - run: node --test supabase/proposals/r2-assets/active-account-recovery.test.mjs
       - run: node scripts/build-r2-closed-worker.mjs
       - name: Compiled module syntax and closed route smoke
         run: |
