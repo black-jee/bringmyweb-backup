@@ -6,6 +6,8 @@ on:
       - 'supabase/proposals/production-launch-template-parity.sql'
       - 'scripts/production-launch-template-parity-fixture.sql'
       - '.github/workflows/production-launch-template-parity.yml'
+      - 'scripts/preview-authenticated-policy*'
+      - 'scripts/check-preview-authenticated.mjs'
       - 'src/site-studio/packages/registry.js'
       - 'src/site-studio/packages/bio-studio/schema.json'
       - 'src/site-studio/packages/skillbridge-education/schema.json'
@@ -34,6 +36,11 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Authenticated QA request isolation policy
+        run: node --test scripts/preview-authenticated-policy.test.mjs && node --check scripts/check-preview-authenticated.mjs
       - name: Exact launch manifest identity
         run: |
           python3 - <<'PY'

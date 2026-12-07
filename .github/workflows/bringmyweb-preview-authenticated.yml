@@ -1,0 +1,28 @@
+name: Authenticated Preview QA (read-only)
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  authenticated-gallery:
+    if: github.ref_name == 'preview/ui-reconstruction-20261206'
+    environment: bringmyweb-preview-qa
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - run: node --test scripts/preview-authenticated-policy.test.mjs
+      - name: Install browser before exposing QA credentials
+        run: |
+          npm install --prefix "$RUNNER_TEMP/bmw-browser" --no-save --ignore-scripts playwright@1.58.2
+          "$RUNNER_TEMP/bmw-browser/node_modules/.bin/playwright" install chromium
+      - name: Authenticated read-only Preview gallery
+        env:
+          BMW_QA_EMAIL: ${{ secrets.BMW_QA_EMAIL }}
+          BMW_QA_PASSWORD: ${{ secrets.BMW_QA_PASSWORD }}
+        run: NODE_PATH="$RUNNER_TEMP/bmw-browser/node_modules" node scripts/check-preview-authenticated.mjs
