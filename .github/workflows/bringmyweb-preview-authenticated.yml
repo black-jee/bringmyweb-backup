@@ -20,7 +20,7 @@ jobs:
         with:
           persist-credentials: false
       - run: node scripts/validate-preview-qa-request.mjs
-      - run: node --test scripts/preview-authenticated-policy.test.mjs scripts/validate-preview-qa-request.test.mjs
+      - run: node --test scripts/preview-authenticated-policy.test.mjs scripts/validate-preview-qa-request.test.mjs scripts/r2-authenticated-boundary.test.mjs
   authenticated-gallery:
     needs: validate-request
     if: github.ref_name == 'preview/ui-reconstruction-20261206'

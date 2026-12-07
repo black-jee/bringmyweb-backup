@@ -1,6 +1,6 @@
 {
   "api": "https://vctyqqzedytovfsayqae.supabase.co",
   "preview": "https://bringmyweb-backup-2doqiccl8-black-jee.vercel.app",
-  "scope": "read_only_workspace_billing_profile",
-  "request_id": "qa-20261207-billing-history-preview-09"
+  "scope": "read_only_r2_authenticated_boundary",
+  "request_id": "qa-r2-authenticated-boundary-20261207-01"
 }

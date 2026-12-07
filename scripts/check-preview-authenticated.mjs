@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
 import {validateRequest} from './validate-preview-qa-request.mjs';
+import {checkAuthenticatedR2Boundary} from './r2-authenticated-boundary.mjs';
 import {PREVIEW,API,TEMPLATE_IDS,permitRequest} from './preview-authenticated-policy.mjs';
 const require=createRequire(import.meta.url);
 const {chromium}=require('playwright');
@@ -18,6 +19,7 @@ async function main(){
  validateRequest(request);
  const fullPreviews=request.scope==='read_only_four_template_previews';
  const workspace=request.scope==='read_only_workspace_billing_profile';
+ const r2Boundary=request.scope==='read_only_r2_authenticated_boundary';
  const browser=await chromium.launch({headless:true});
  let passed=0;
  try{
@@ -57,13 +59,21 @@ async function main(){
     step('submit_login');
     await page.getByRole('button',{name:'Sign in',exact:true}).click();
     step('auth_response');
-    const status=(await auth).status();
+    const authResponse=await auth;
+    const status=authResponse.status();
     console.log('QA auth HTTP status:',status);
     assert.equal(status,200,'QA login did not succeed');
     step('post_login');
     // Wait for the real application's authorized return-to redirect; do not race
     // its session/profile verification by forcing a second page navigation.
     await page.waitForURL(url=>url.origin===PREVIEW&&url.pathname==='/studio'&&url.searchParams.get('page')==='templates',{timeout:45000,waitUntil:'domcontentloaded'});
+    if(r2Boundary){
+     step('hosted_r2_authenticated_boundary');
+     const credentials=await authResponse.json();
+     const publicKey=authResponse.request().headers().apikey;
+     const result=await checkAuthenticatedR2Boundary({accessToken:credentials.access_token,publicKey});
+     console.log('PASS real QA Auth and service-only R2 RPCs:',result.denied,'project inventory:',result.projectInventory);
+    }
     step('gallery_navigation');
     await page.locator('.studio-template-gallery-dashboard').waitFor({state:'visible',timeout:45000});
     const cards=page.locator('.bmw-template-card[data-template-id]');
