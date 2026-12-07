@@ -5,6 +5,12 @@ on:
     paths:
       - '.github/workflows/r2-closed-worker-build.yml'
       - 'scripts/build-r2-closed-worker.mjs'
+      - 'scripts/build-r2-production-closed.mjs'
+      - 'scripts/check-r2-production-config.py'
+      - 'scripts/test-r2-production-closed.mjs'
+      - 'wrangler.r2-production.toml'
+      - 'scripts/check-r2-worker-candidate.py'
+      - 'supabase/verification/testing001-r2-activation-preflight.sql'
       - 'supabase/proposals/R2-CLOSED-WORKER-CANDIDATE.json'
       - 'supabase/proposals/r2-assets/active-account-recovery*.mjs'
       - 'supabase/proposals/r2-assets/stored-orphan-recovery*.mjs'
@@ -25,6 +31,11 @@ jobs:
       - run: python3 scripts/check-r2-release-config.py && python3 scripts/check-r2-worker-candidate.py
       - run: node --test supabase/proposals/r2-assets/active-account-recovery*.test.mjs supabase/proposals/r2-assets/stored-orphan-recovery.test.mjs
       - run: node scripts/build-r2-closed-worker.mjs
+      - name: Separate closed Production artifact and boundary tests
+        run: |
+          python3 scripts/check-r2-production-config.py
+          node scripts/build-r2-production-closed.mjs
+          node --test scripts/test-r2-production-closed.mjs
       - name: Compiled module syntax and closed route smoke
         run: |
           node --input-type=module <<'JS'
@@ -62,5 +73,11 @@ jobs:
         with:
           name: r2-closed-worker
           path: dist-r2-closed/
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: r2-production-closed-worker
+          path: dist-r2-production-closed/
           if-no-files-found: error
           retention-days: 3

@@ -24,14 +24,14 @@ def verify(spec, root=ROOT):
         raise ValueError("secret name inventory drift")
     if set(spec["activation_blockers"]) != {"provider_concurrency_receipt","permanent_fence_retention_review","least_privilege_credentials","authenticated_browser_acceptance","stored_orphan_sql_concurrency","durable_retry_schema","orphan_authenticated_acceptance"}:
         raise ValueError("activation prerequisite drift")
-    migration_ids = ["20261206185204","20261207042854","20261207051523","20261207072312","20261207080656","20261207081847"]
+    migration_ids = ["20261206185204","20261207042854","20261207051523","20261207072312","20261207080656","20261207081847","20261207125513"]
     if spec.get("required_hosted_migrations") != migration_ids:
         raise ValueError("hosted migration inventory drift")
     preflight = (root / "supabase/verification/testing001-r2-activation-preflight.sql").read_text()
     match = re.search(r"expected_migration\(version\) as \(values(.*?)\), expected_trigger", preflight, re.S)
     if not match or re.findall(r"'(\d{14})'", match.group(1)) != migration_ids:
         raise ValueError("hosted SQL preflight migration inventory drift")
-    sql_pins = {"supabase/proposals/r2-active-account-recovery-retry.sql":"99209be3fbf631951fe300f5237c326e412c426c","supabase/proposals/r2-stored-orphan-protection.sql":"f1830e883102e270068c9e88cce71ee36bd45e9a"}
+    sql_pins = {"supabase/proposals/r2-active-account-recovery-retry.sql":"99209be3fbf631951fe300f5237c326e412c426c","supabase/proposals/r2-stored-orphan-protection.sql":"f1830e883102e270068c9e88cce71ee36bd45e9a","supabase/proposals/r2-preview-shared-budget.sql":"392b39a6c3af01212fd46bef4ce7d6b05e3c438b"}
     if spec.get("required_sql_proposals") != sql_pins or any(digest((root / p).read_bytes()) != h for p,h in sql_pins.items()):
         raise ValueError("SQL prerequisite pin drift")
     cfg = spec["config"]
