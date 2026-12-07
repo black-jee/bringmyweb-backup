@@ -1,14 +1,14 @@
 {
   "version": 1,
   "status": "closed_review_only",
-  "source_commit": "ae921861c843fe22ef564f0975c2b0dc3af9c030",
+  "source_commit": "84e74709a7d3718419a499fd228925d41519f915",
   "worker": "bringmyweb-assets-preview",
   "bucket": "bringmyweb-assets-preview",
   "target_project": "vctyqqzedytovfsayqae",
   "entrypoint": "supabase/proposals/r2-assets/worker.ts",
   "config": {
     "path": "wrangler.r2-preview.toml",
-    "git_blob": "8dc731ae562326a63d440dd2208678ccd0d433d8"
+    "git_blob": "08abd656564191e16a374a7d640a84469b8ded1a"
   },
   "files": [
     {
@@ -22,6 +22,18 @@
     {
       "path": "supabase/proposals/r2-assets/account-cleanup.mjs",
       "git_blob": "27d7cf48e623fc440b56958f78e0336f50884f95"
+    },
+    {
+      "path": "supabase/proposals/r2-assets/active-account-recovery-adapter.mjs",
+      "git_blob": "f20f9f0583c4236cb7a7b91a53cf762f6f74d5a1"
+    },
+    {
+      "path": "supabase/proposals/r2-assets/active-account-recovery-route.mjs",
+      "git_blob": "f61fea2dbda3e356706920881ed4b6a8f8fe86cf"
+    },
+    {
+      "path": "supabase/proposals/r2-assets/active-account-recovery.mjs",
+      "git_blob": "39fc8b831aeacacffee5c1dd3ee60df83c308666"
     },
     {
       "path": "supabase/proposals/r2-assets/cleanup-core.ts",
@@ -45,7 +57,7 @@
     },
     {
       "path": "supabase/proposals/r2-assets/supabase-adapter.ts",
-      "git_blob": "a47aa110385150732a58f8f5d5460783f84c6082"
+      "git_blob": "6d94f556fa103b1d2a68dac02af2da24d46c74e6"
     },
     {
       "path": "supabase/proposals/r2-assets/uncertain-put-fence.mjs",
@@ -69,7 +81,7 @@
     },
     {
       "path": "supabase/proposals/r2-assets/worker.ts",
-      "git_blob": "b8f8f4f7256f2f925aa88b6cac56b33a165ddf57"
+      "git_blob": "81cc4d457df7bfa9de9bb5ea5c750a90ee2bcb7d"
     }
   ],
   "required_hosted_migration": "20261207042854",
