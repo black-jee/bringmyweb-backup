@@ -1,3 +1,9 @@
+## Guarded Live customer permission release candidate — 2026-12-07
+
+Review-only assembler scripts/assemble-live-customer-grants.py, implementation 287a2a7480c77f9c668495822f7ac356a6daa651 and fixture correction d63ecac6cf4481d4f84369f2114606a4ac460a1b. Exact role review, customer plan and 60-check closed hosted preflight source pinned. Atomic SQL locks release settings and base order/evidence tables, requires 60/60 closed checks, grants only 12 customer and 12 Edge RPCs, verifies all 90 effective role permissions across 30 signatures, excludes six operator/retired RPCs and does not flip any flag. CI [47841037215](https://github.com/black-jee/bringmyweb-backup/actions/runs/47841037215) job 146704444883 passed isolated PostgreSQL 17 actual invocation, cross-owner denial, raw financial table denial, closed flags, rejection with enabled checkout or existing grants, and atomic rollback after deliberate late failure. Initial run 47840789772 failed at 59/60 because bare PG17 lacked Supabase's extensions schema; corrected only isolated fixture to supply the missing schema with no API CREATE, retained all checks. Hosted HTTP run [47839036688](https://github.com/black-jee/bringmyweb-backup/actions/runs/47839036688) previously passed 14/14, including Production closed history/refund/entitlement denial and private schema rejection. This is not hosted grant approval or deployed function-body parity proof. Before use, verify exact target, reviewed hosted function bodies and deployed handlers, current provider and customer acceptance, and release approval. No grants, credentials, release switches or customer records changed in either hosted project. Testing001 still ten users and zero recently confirmed empty non-owner fixture accounts. Production remains closed.
+
+---
+
 # Live payment package v1
 
 This is the ordered, approval-gated SQL package for the Live payment lane. It
