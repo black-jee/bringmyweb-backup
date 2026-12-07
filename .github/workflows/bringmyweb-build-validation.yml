@@ -66,6 +66,10 @@ jobs:
         run: npm run build
         timeout-minutes: 25
 
+      - name: Record exact validated source revision
+        run: git rev-parse HEAD
+        timeout-minutes: 1
+
       - name: Testing001 anonymous R2 HTTP boundary
         if: ${{ !cancelled() && github.ref_name == 'preview/ui-reconstruction-20261206' }}
         run: python3 scripts/check-testing001-r2-http.py
