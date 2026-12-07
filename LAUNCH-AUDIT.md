@@ -1,3 +1,12 @@
+## Full application CI green and pinned Testing001 release package — 2026-12-07
+
+- Actual full build run 47750622553 on ef81365ff1e2c111bf27d3a09de38982c71d222d succeeded, including 1455/1455 Site Studio tests, 130/130 R2 Node tests, 39/39 R2 Deno tests, 25/25 account deletion tests, all other prebuild stages and Vite build. Four previously failing frontend assertions passed. Hosted API boundary 6/6 passed. Separate isolated run 47749265204 remains green (218 tests and six PG17 replay stages).
+- Read-only Cloudflare settings: ASSETS bound to bringmyweb-assets-preview, R2_UPLOAD_ENABLED=false, zero Worker secrets, public endpoint and preview URLs disabled. No new configuration or activation.
+- Reverified exact hashes of both pending Testing001 deletion bundles against CI candidate tree, preserved JWT verification and migration prerequisite; prepared docs/R2-TESTING001-EDGE-RELEASE.md with deployment order, rollback/source verification and safety barriers. No deployment performed; separate deployment authorization required. Real R2 races/retention, credentials, browser acceptance and Preview deployment remain outstanding. Production unchanged.
+
+
+---
+
 ## Verified isolated CI and Testing001 RPC installation — 2026-12-07
 
 - Actual GitHub Actions 47749265204 succeeded on 80842b3138c2ba3ce6b4bc8cf2298e1f52ec67fc. Logs: 11 Worker entrypoint Node tests, 39 Deno Worker/core/adapter tests, 25 Deno account deletion tests, 13 Node adapter/transport tests, 130 Node focused regression tests: **218 total passed, zero failures**, and all six PostgreSQL 17 replay stages succeeded. This is not full application/browser acceptance.

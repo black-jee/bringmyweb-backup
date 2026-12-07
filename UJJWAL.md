@@ -1,3 +1,12 @@
+## Full application CI green and pinned Testing001 release package — 2026-12-07
+
+- Actual full build run 47750622553 on ef81365ff1e2c111bf27d3a09de38982c71d222d succeeded, including 1455/1455 Site Studio tests, 130/130 R2 Node tests, 39/39 R2 Deno tests, 25/25 account deletion tests, all other prebuild stages and Vite build. Four previously failing frontend assertions passed. Hosted API boundary 6/6 passed. Separate isolated run 47749265204 remains green (218 tests and six PG17 replay stages).
+- Read-only Cloudflare settings: ASSETS bound to bringmyweb-assets-preview, R2_UPLOAD_ENABLED=false, zero Worker secrets, public endpoint and preview URLs disabled. No new configuration or activation.
+- Reverified exact hashes of both pending Testing001 deletion bundles against CI candidate tree, preserved JWT verification and migration prerequisite; prepared docs/R2-TESTING001-EDGE-RELEASE.md with deployment order, rollback/source verification and safety barriers. No deployment performed; separate deployment authorization required. Real R2 races/retention, credentials, browser acceptance and Preview deployment remain outstanding. Production unchanged.
+
+
+---
+
 ## Full validation failure review and contract correction — 2026-12-07
 
 - CI 47750300677 on 6104ffc: pinned Edge bundle verifier passed all four bundles and five rejection controls; actual delete-account/manage-user-accounts Deno entrypoint checks passed. Hosted Testing001 HTTP boundary 6/6: all five R2 RPCs returned HTTP 401 / 42501 for anonymous calls, private schema rejected HTTP 406 / PGRST106. Full application build stopped at Site Studio suite (1451/1455 passed, 4 failed). No claim of full build success.
