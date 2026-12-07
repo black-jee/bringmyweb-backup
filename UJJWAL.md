@@ -1,3 +1,12 @@
+## R2 CI correction — 2026-12-07
+
+- Actual isolated CI 47748962940 failed at Deno type checking TS2322 in Worker line 42: optional cleanup fence default null inferred as null-only. Node Worker entrypoint mock suite passed; subsequent Node, Deno account deletion and PG17 checks skipped. Do not report skipped checks as green.
+- Added explicit JSDoc types to the existing cleanup coordinator, including optional async boolean-returning fence. No runtime behavior, security boundary or test expectation altered. Local strict TypeScript check (allowJs/checkJs, ES2022, NodeNext) passed with a fixture accepting the actual callback/null union, omitted fence, and rejecting wrong callback return type. Exact coordinator blob 27d7cf48e623fc440b56958f78e0336f50884f95 verified before branch update. Deno runtime confirmation requires CI.
+- Trigger one focused validation run by the substantive fix, no skip-ci; no deployment or hosted database mutation. All release gates remain closed until actual validation. Production unchanged.
+
+
+---
+
 ## Isolated release validation candidate — 2026-12-07
 
 - Before CI, verified latest branch e8b727a56d3bcc7b861686508e31d2c49dba552b, workflow active, no newer run than 47685849823 (older 4b7246e). Reviewed all 14 workflow triggers: isolated R2 workflow is the push-triggered validation for this branch and these file paths; no deployment step in it. Vercel Git deployment context returned no linked projects, with team on Hobby. Commercial hosting terms are a separate release blocker; no paid plan or migration authorized or performed.

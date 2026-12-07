@@ -254,3 +254,10 @@ India legal readiness: docs/DIMW-PRIVACY-DATA-PROTECTION-LEGAL-READINESS.md is a
 - Added existing account-deletion Deno integration suite to focused R2 workflow (previously omitted), corrected read fixture to use an actual R2 namespace identifier accepted by browser/Worker, and added explicit foreign-project authorization assertions. SQL and Deno tests are not yet executed in this turn. Commit intentionally omits skip-ci to invoke the existing focused push trigger, interpreting the continued validation request as authorization for one run. No additional deployment/CI workflow requested. Await actual result before marking green.
 - No hosted SQL or Worker flags changed. All R2 release gates stay closed; production and customer records untouched.
 
+
+## R2 CI correction — 2026-12-07
+
+- Actual isolated CI 47748962940 failed at Deno type checking TS2322 in Worker line 42: optional cleanup fence default null inferred as null-only. Node Worker entrypoint mock suite passed; subsequent Node, Deno account deletion and PG17 checks skipped. Do not report skipped checks as green.
+- Added explicit JSDoc types to the existing cleanup coordinator, including optional async boolean-returning fence. No runtime behavior, security boundary or test expectation altered. Local strict TypeScript check (allowJs/checkJs, ES2022, NodeNext) passed with a fixture accepting the actual callback/null union, omitted fence, and rejecting wrong callback return type. Exact coordinator blob 27d7cf48e623fc440b56958f78e0336f50884f95 verified before branch update. Deno runtime confirmation requires CI.
+- Trigger one focused validation run by the substantive fix, no skip-ci; no deployment or hosted database mutation. All release gates remain closed until actual validation. Production unchanged.
+

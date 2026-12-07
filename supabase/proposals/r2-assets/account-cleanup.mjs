@@ -2,6 +2,9 @@ const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]
 const ASSET=/^ast_[A-Za-z0-9_-]{4,64}$/;
 const LIMIT=8;
 // Called only from trusted server orchestration, never from browser requests.
+/**
+ * @param {{ownerId: string, list: (ownerId: string) => Promise<unknown>, cleanup: (projectId: string, assetId: string, state: string) => Promise<{status: number, code: string}>, fence?: ((projectId: string, assetId: string) => Promise<boolean>) | null}} options
+ */
 export async function cleanupAccountR2({ownerId,list,cleanup,fence=null}) {
   if(!UUID.test(ownerId))return {complete:false,code:'invalid_owner'};
   try {
