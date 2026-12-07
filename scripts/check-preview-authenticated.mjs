@@ -17,6 +17,7 @@ async function main(){
  const request=JSON.parse(readFileSync(new URL('../.github/qa/preview-authenticated-request.json',import.meta.url),'utf8'));
  validateRequest(request);
  const fullPreviews=request.scope==='read_only_four_template_previews';
+ const workspace=request.scope==='read_only_workspace_billing_profile';
  const browser=await chromium.launch({headless:true});
  let passed=0;
  try{
@@ -104,6 +105,73 @@ async function main(){
       await card.waitFor({state:'visible',timeout:30000});
       console.log('PASS read-only full template preview',id,viewport.width);
      }
+    }
+    if(workspace){
+     const sidebar=page.locator('#bmw-workspace-navigation');
+     const menu=page.getByRole('button',{name:'Open navigation',exact:true});
+     async function navigate(name){
+      if(viewport.width===390){
+       await menu.click();
+       assert.equal(await menu.getAttribute('aria-expanded'),'true');
+       assert.equal(await sidebar.getAttribute('aria-modal'),'true');
+      }
+      await sidebar.getByRole('button',{name,exact:true}).click();
+      if(viewport.width===390)assert.equal(await menu.getAttribute('aria-expanded'),'false');
+     }
+     step('workspace_dashboard');
+     await navigate('My Sites');
+     const dashboard=page.locator('.studio-my-sites-page');
+     await dashboard.getByRole('heading',{name:'Your websites',exact:true}).waitFor({state:'visible',timeout:45000});
+     assert.equal(await dashboard.locator('.studio-alert').count(),0);
+     console.log('PASS read-only customer dashboard',viewport.width);
+     step('workspace_billing');
+     const billingStatus=page.waitForResponse(r=>r.url()===API+'/rest/v1/rpc/get_my_site_billing_statuses'&&r.request().method()==='POST',{timeout:45000});
+     const billingDetails=page.waitForResponse(r=>new URL(r.url()).origin===API&&new URL(r.url()).pathname==='/rest/v1/site_billing_accounts'&&r.request().method()==='GET',{timeout:45000});
+     const historyResponse=page.waitForResponse(r=>r.url()===API+'/rest/v1/rpc/get_my_site_publishing_payment_history'&&r.request().method()==='POST',{timeout:45000});
+     await navigate('Billing');
+     const billing=page.locator('.bmw-billing-layout');
+     await billing.waitFor({state:'visible',timeout:30000});
+     for(const response of await Promise.all([billingStatus,billingDetails,historyResponse]))assert.equal(response.status(),200);
+     await billing.locator('.studio-skeleton-grid').first().waitFor({state:'detached',timeout:45000});
+     assert.equal(await billing.locator('.studio-alert').count(),0);
+     assert.ok(await billing.getByRole('heading',{name:'One free 24-hour trial',exact:true}).isVisible());
+     const prices=await billing.locator('.bmw-billing-plans .bmw-billing-plan__price').allTextContents();
+     assert.deepEqual(prices.map(p=>p.replace(/[^0-9]/g,'')),['300','700','1200']);
+     const durations=await billing.locator('.bmw-billing-plans .bmw-billing-plan p').allTextContents();
+     assert.deepEqual(durations.map(t=>Number(t.match(/^\d+/)?.[0])),[30,90,180]);
+     assert.equal(await billing.getByRole('heading',{name:'Payment history',exact:true}).count(),1);
+     assert.equal(await billing.getByRole('button',{name:'Request refund review',exact:true}).count(),0);
+     console.log('PASS read-only billing status, prices, duration, payment history',viewport.width);
+     step('workspace_profile');
+     await navigate('Profile and security');
+     const profile=page.locator('.bmw-account-layout');
+     await profile.waitFor({state:'visible',timeout:30000});
+     assert.equal(await profile.locator('#studio-profile-new-password').getAttribute('type'),'password');
+     assert.equal(await profile.locator('#studio-profile-confirm-password').getAttribute('type'),'password');
+     const deletion=profile.getByRole('button',{name:'Permanently delete account',exact:true});
+     if(await deletion.count())assert.equal(await deletion.isDisabled(),true);
+     console.log('PASS read-only profile and security controls',viewport.width);
+     step('workspace_support');
+     const supportButton=sidebar.getByRole('button',{name:'Help & Feedback',exact:true});
+     if(await supportButton.count()){
+      const history=page.waitForResponse(r=>r.url()===API+'/rest/v1/rpc/list_my_support_tickets'&&r.request().method()==='POST',{timeout:45000});
+      await navigate('Help & Feedback');
+      const support=page.locator('.bmw-support-layout');
+      await support.waitFor({state:'visible',timeout:30000});
+      assert.equal((await history).status(),200);
+      await support.getByText('Loading your messages…',{exact:true}).waitFor({state:'detached',timeout:45000});
+      assert.equal(await support.locator('.studio-alert').count(),0);
+      assert.equal(await support.getByRole('heading',{name:'Your support history',exact:true}).count(),1);
+      assert.equal(await support.locator('#studio-support-message').count(),1);
+      console.log('PASS read-only support history',viewport.width);
+     }else{
+      await page.goto(PREVIEW+'/studio?page=help',{waitUntil:'domcontentloaded',timeout:45000});
+      await page.locator('.studio-help-disabled').waitFor({state:'visible',timeout:30000});
+      console.log('PASS support release gate closed',viewport.width);
+     }
+     step('workspace_layout');
+     const dimensions=await page.evaluate(()=>({scroll:document.documentElement.scrollWidth,viewport:window.innerWidth}));
+     assert.ok(dimensions.scroll<=dimensions.viewport+2);
     }
     step('network_policy');
     console.log('QA blocked request count:',blocked.length);

@@ -1,3 +1,11 @@
+## Full template preview acceptance — 2026-12-07
+
+- Hosted authenticated CI 47813839696 green: all 8/8 full template preview interactions across 390px mobile and 1440px desktop; 24/24 device control selections; exact route identity; return navigation; zero JavaScript errors and zero unauthorized requests. CI 47813839728 trigger contract and 47813839884 isolated Production template parity also passed. No website writes.
+- New explicit read-only workspace scope checks customer dashboard, billing RPC/plan details/payment history HTTP success, three frozen paid prices and durations, 24-hour trial display, mobile drawer, profile controls, support history or closed release gate. No checkout, update, upload, deletion or payment mutation permitted.
+- R2 runtime credentials, actual uploads, full customer lifecycle and payment reconciliation remain pending. Production remains closed.
+
+---
+
 ## Authenticated Preview gallery verified — 2026-12-07
 
 - Actual customer account sign-in on the pinned Testing001 Preview succeeded (HTTP 200) on 390px mobile and 1440px desktop. Four exact launch template IDs, both action controls per card, no horizontal overflow, zero unauthorized network requests and zero JavaScript errors. CI 47813231446 completed success, 2/2 browser checks. Trigger contract 47813231625 green.
