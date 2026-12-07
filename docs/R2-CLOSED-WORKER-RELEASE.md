@@ -28,3 +28,11 @@ Pinned source ae921861c843fe22ef564f0975c2b0dc3af9c030; 15 local modules includi
 This package is review-only. No deployment or activation. Its new offline verifier is included in the isolated CI workflow; the verifier has not yet been executed in CI. Earlier isolated tests and full build passed on the unchanged runtime sources. Dependency inventory was derived from the current Git tree and inspection of static imports. Verify the new checker on an actual checkout before using the candidate.
 
 The hosted concurrency receipt was absent at 05:05:11 UTC. Keep permanent fence SQL, secrets and activation gated on actual provider evidence, retention review and authenticated customer acceptance. No paid upgrade, no Production change.
+
+
+## Inactive Cloudflare version staged — 2026-12-07
+
+- Build and six closed-route smoke tests passed in Actions run 47767868471, commit a9269a86664b7f20fede8510d84c79e4a578303a. All 15 compiled modules were transferred from the successful CI job and SHA-256 checked in the Cloudflare upload operation.
+- Cloudflare accepted version 2, ID 0d8dc466-e35f-4fb1-8954-e3044335ff0c, for bringmyweb-assets-preview, startup 1 ms. ASSETS binds only the preview bucket; five feature flags false and allowed origins empty. No credentials included.
+- Post-upload readback: original version 2561245b-d0cf-4876-b260-12c3b1d01050 remains at 100% traffic; workers.dev and preview URLs disabled. No new deployment or activation, no Production writes.
+- Next gate: securely provision Testing001-only credentials, verify active-account orphan and uncertain PUT recovery, then complete authenticated Preview acceptance before opening routes. Supabase connector exposes publishable keys but not service secret provisioning; do not place secrets in logs, source, or chat. Keep customer storage on existing private Supabase path until approved activation.
