@@ -22,4 +22,4 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node --test tests/site-studio/test-reconciliation-transport.test.js tests/site-studio/razorpay-reconciliation-core.test.js tests/site-studio/razorpay-provider-core.test.js tests/site-studio/reconcile-origin-allowlist.test.js tests/site-studio/site-test-payment-upgrade-contract.test.js tests/site-studio/payment-evidence-retry-contract.test.js
-      - run: npx --yes deno@2.9.6 check supabase/functions/reconcile-site-test-payment-order/index.ts supabase/functions/reconcile-site-test-payment-upgrade-order/index.ts
+      - run: npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/reconcile-site-test-payment-order/index.ts supabase/functions/reconcile-site-test-payment-upgrade-order/index.ts
