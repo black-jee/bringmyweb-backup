@@ -21,7 +21,10 @@ test("workspace enforces Vercel environment and matching Supabase project", () =
   assert.ok(app.includes('deploymentAccess.status === "production-schema-pending"'));
   assert.ok(!app.includes('deploymentAccess.status === "production-schema-pending" && !isProductionOwner'));
   assert.ok(app.includes("Production Site Studio setup pending"));
-  assert.ok(app.includes("if (!canOpenSiteStudio || isPublicRoute || isPublicHomeRoute || isAuthRoute || passwordRecovery) return;"));
+  assert.match(authEntry, /if \(!canOpenSiteStudio\) return/);
+  assert.match(authEntry, /if \(!canResolveAuth \|\| isPublicRoute \|\| isPublicHomeRoute\) return/);
+  assert.ok(authEntry.indexOf("if (!canOpenSiteStudio) return") < authEntry.indexOf("<LazySiteStudioWorkspace user={user}"));
+  assert.doesNotMatch(authEntry, /void loadWorkspaceModule\(/);
   assert.ok(!app.includes('SUPABASE_URL.includes("vctyqqzedytovfsayqae")'));
 });
 

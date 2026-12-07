@@ -71,9 +71,13 @@ test("password reset UI waits for Supabase recovery session restoration", () => 
   assert.match(app, /passwordRecovery && authStatus === "checking"[\s\S]{0,220}Verifying your password reset link/);
 });
 
-test("authenticated workspace code preloads in parallel with access verification", () => {
-  assert.match(app, /Start downloading the authenticated workspace while Supabase restores the[\s\S]*?session and verifies the account role/);
-  assert.match(app, /if \(!canOpenSiteStudio \|\| isPublicRoute \|\| isPublicHomeRoute \|\| isAuthRoute \|\| passwordRecovery\) return/);
-  assert.match(app, /void loadWorkspaceModule\(\)\.catch\(\(\) => \{\}\)/);
-  assert.ok(app.indexOf("Start downloading the authenticated workspace") < app.indexOf("supabase.auth.getSession()"));
+test("authenticated workspace code waits for resolved customer access", () => {
+  assert.doesNotMatch(app, /void loadWorkspaceModule\(/);
+  assert.match(app, /const LazySiteStudioWorkspace = lazy\(\(\) => loadWorkspaceModule\(\)/);
+  const render=app.indexOf("<LazySiteStudioWorkspace user={user}");
+  assert.ok(render>0);
+  for(const guard of ['if (authStatus === "checking")','if (authStatus === "blocked")','if (authStatus === "signed-out")','if (!canOpenSiteStudio) return','if (!user) return']) {
+    const index=app.indexOf(guard);
+    assert.ok(index>=0&&index<render,guard);
+  }
 });
