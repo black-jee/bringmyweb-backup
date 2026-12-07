@@ -1,3 +1,4 @@
+import {ORPHAN_CRON,runScheduledStoredOrphans,recoverStoredOrphans} from './stored-orphan-recovery.mjs';
 import {runScheduledActiveRecovery} from './active-account-recovery-scheduled.mjs';
 import {recoverAbandonedReservations} from './active-account-recovery.mjs';
 import {handleActiveRecovery} from './active-account-recovery-route.mjs';
@@ -10,7 +11,7 @@ import {createPrivateR2Adapter} from "./worker-adapter.js";
 import {storeSiteImage,MAX_R2_IMAGE_BYTES} from "./upload-core.ts";
 import {readSiteImage} from "./read-core.ts";
 import {routeR2Request} from "./worker-routing.mjs";
-type Env={R2_ACTIVE_RECOVERY_SCHEDULE_ENABLED?:string;R2_ACTIVE_RECOVERY_ENABLED?:string;R2_UNCERTAIN_FENCE_ENABLED?:string;R2_CLEANUP_ENABLED?:string;R2_CLEANUP_TOKEN?:string;R2_UPLOAD_ENABLED?:string;R2_OWNER_READ_ENABLED?:string;R2_PUBLIC_READ_ENABLED?:string;R2_ALLOWED_ORIGINS?:string;SUPABASE_PUBLIC_KEY:string;SUPABASE_SERVICE_KEY:string;ASSETS:Parameters<typeof createPrivateR2Adapter>[0]};
+type Env={R2_STORED_ORPHAN_RECOVERY_ENABLED?:string;R2_ACTIVE_RECOVERY_SCHEDULE_ENABLED?:string;R2_ACTIVE_RECOVERY_ENABLED?:string;R2_UNCERTAIN_FENCE_ENABLED?:string;R2_CLEANUP_ENABLED?:string;R2_CLEANUP_TOKEN?:string;R2_UPLOAD_ENABLED?:string;R2_OWNER_READ_ENABLED?:string;R2_PUBLIC_READ_ENABLED?:string;R2_ALLOWED_ORIGINS?:string;SUPABASE_PUBLIC_KEY:string;SUPABASE_SERVICE_KEY:string;ASSETS:Parameters<typeof createPrivateR2Adapter>[0]};
 const response=(status:number,code:string)=>Response.json({code},{status,headers:{"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 async function boundedBody(request:Request):Promise<Uint8Array|null>{
  const length=request.headers.get("content-length");
@@ -25,6 +26,11 @@ async function boundedBody(request:Request):Promise<Uint8Array|null>{
 }
 export default {
  async scheduled(event:{cron:string;scheduledTime:number},env:Env):Promise<void>{
+  if(event.cron===ORPHAN_CRON){
+   const outcome=await runScheduledStoredOrphans(event,env,()=>recoverStoredOrphans({enabled:true,backend:createTestingR2Backend({publicKey:env.SUPABASE_PUBLIC_KEY,serviceKey:env.SUPABASE_SERVICE_KEY}),bucket:env.ASSETS}));
+   if(outcome.retry)console.warn('r2_stored_orphan_recovery',outcome.code,outcome.processed,outcome.skipped);
+   return;
+  }
   const result=await runScheduledActiveRecovery(event,env,()=>recoverAbandonedReservations({enabled:true,backend:createTestingR2Backend({publicKey:env.SUPABASE_PUBLIC_KEY,serviceKey:env.SUPABASE_SERVICE_KEY}),bucket:env.ASSETS}));
   if(result.retry)console.warn('r2_scheduled_recovery',result.code,result.processed);
  },
