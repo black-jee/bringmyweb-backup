@@ -1,0 +1,38 @@
+name: Disposable customer draft QA
+on:
+  push:
+    branches: [preview/ui-reconstruction-20261206]
+    paths:
+      - '.github/workflows/customer-draft-qa.yml'
+      - 'scripts/customer-draft-qa.mjs'
+      - 'scripts/customer-draft-qa.test.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: bringmyweb-customer-qa
+  cancel-in-progress: false
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: node --test scripts/customer-draft-qa.test.mjs
+  disposable-draft:
+    needs: offline
+    if: github.ref_name == 'preview/ui-reconstruction-20261206'
+    environment: bringmyweb-customer-qa
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Exact isolated fixture login, create, save, reload
+        env:
+          BMW_QA_EMAIL: ${{ secrets.BMW_QA_EMAIL }}
+          BMW_QA_PASSWORD: ${{ secrets.BMW_QA_PASSWORD }}
+        run: node scripts/customer-draft-qa.mjs
