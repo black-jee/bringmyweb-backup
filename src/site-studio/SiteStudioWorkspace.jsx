@@ -1461,6 +1461,18 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     const randomId = window.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2));
     const assetId = "ast_" + randomId.replace(/-/g, "");
     const path = projectId + "/" + assetId;
+    // Production native Storage must have a committed quota reservation. Preview
+    // opts in only after the corresponding Testing001 package is installed.
+    if (PRIVATE_ASSET_DELIVERY_ENABLED && (IS_PRODUCTION_DEPLOYMENT || import.meta.env.VITE_SITE_NATIVE_ASSET_QUOTA_ENABLED === "true")) {
+      const { data: reservedPath, error: reservationError } = await supabase.rpc("reserve_native_site_asset_upload", { p_project_id: projectId, p_asset_id: assetId });
+      if (reservationError) {
+        const message = String(reservationError.message || "");
+        if (message.includes("native_asset_account_capacity_reached")) throw new Error("Your image upload limit has been reached. Contact support for help.");
+        if (message.includes("native_asset_platform_capacity_reached")) throw new Error("Image storage is temporarily full. Contact support for help.");
+        throw new Error("Secure image upload is unavailable. Please try again later.");
+      }
+      if (reservedPath !== path || !imageScope.lease.isCurrent()) throw new Error("Website selection has changed or image upload could not be authorized.");
+    }
     const { error: uploadError } = await supabase.storage.from(ASSET_BUCKET).upload(path, optimized, {
       cacheControl: "31536000",
       contentType: optimized.type,
