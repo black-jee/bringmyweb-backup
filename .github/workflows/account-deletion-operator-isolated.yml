@@ -1,0 +1,24 @@
+name: Account deletion operator recovery (isolated)
+on:
+  push:
+    branches: [preview/ui-reconstruction-20261206]
+    paths:
+      - 'scripts/recover-existing-deletion*'
+      - '.github/workflows/account-deletion-operator-isolated.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Offline operator recovery fixture (no network permission)
+        run: npx --yes deno@2.9.6 test scripts/recover-existing-deletion.test.ts
+      - name: Typecheck manual entry point (never execute)
+        run: npx --yes deno@2.9.6 check scripts/recover-existing-deletion-cli.ts
