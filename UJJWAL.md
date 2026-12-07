@@ -1,3 +1,11 @@
+## Test payment reconciliation transport hardening — 2026-12-07
+
+- Source commit a24040ff50d361373cd85949853fc6d132808e89: both Test Mode reconciliation endpoints now reject wrong Supabase project and use a shared read-only provider transport with a 250000-byte response limit, exact Razorpay URL and query validation, Test key checks, timeout and redirect denial. Upgrade reconciliation additionally rejects inconsistent known provider order ID, invalid fully-paid amounts, duplicate captured payments and invalid capture dates. No shared Live provider transport changes.
+- First CI 47789250117: 43/43 Node tests passed; Deno check failed resolving upstream type dependency. Commit 2d06a49c91035946d4d1a353301afe5a77f24185 enables the existing project convention --node-modules-dir=auto without suppressing checks. Retry CI 47789377373 status at documentation: completed, conclusion success. No hosted deployment performed; exact source and type validation plus deployed Testing001 verification remain required before release.
+- No payment, entitlement, Production or customer data mutations; no real Razorpay reconciliation. Four pending orders remain unresolved. Credential configuration and authenticated acceptance remain hard blockers. Existing Preview unchanged.
+
+---
+
 ## Single-job operator recovery checkpoint — 2026-12-07
 
 - Prepared a manual Testing001-only recovery utility (scripts/recover-existing-deletion.ts and scripts/recover-existing-deletion-cli.ts); no new public endpoint, no owner dashboard, no scheduled operation. Exact project, exact UUID confirmation and mandatory R2 gate; no Auth administration exposed to recovery core. SQL must prove Auth absence and an existing durable deletion job. R2 recheck, Storage removal receipt and job completion remain mandatory.
