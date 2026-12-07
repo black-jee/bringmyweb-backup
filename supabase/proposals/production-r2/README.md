@@ -1,0 +1,40 @@
+# Production R2 compatibility candidate — review only
+
+Source baseline: 5093b37048b115877a7e20b7206e2d31b05ee45a. Target: Production gttcbcmwibafbvkebhhh, never Testing001 vctyqqzedytovfsayqae. This directory is not a Supabase migration directory. Do not install, enable routes, or grant release access. The original Preview SQL and Worker are unchanged.
+
+## Actual hosted findings (2026-12-07)
+
+Read-only Production preflight passed 13/13 expected **closed-baseline** checks. Production has one draft, zero versions, zero R2 reference candidates by raw substring scan, zero pending account deletion jobs, zero R2 tables. The account and entitlement Preview helpers and Preview flags table are absent. Production has its own private.site_asset_release_settings and private.site_project_has_public_entitlement_at(uuid,timestamptz), which checks current published identity, public enforcement and verified Live paid period or active trial. Service_role has private schema USAGE but not direct SELECT on public.site_projects.
+
+Three SQL compatibility adaptations are staged here, not executed:
+- Quota foundation: a narrow pinned-search-path account availability predicate checks trusted Auth account state and durable deletion job. The narrowly scoped project ownership boolean replaces direct service-role project table reads, without broadening table ACLs.
+- Public read authorization: the Production asset settings and strict Live/trial entitlement predicate replace Preview-specific dependencies. Retains owner/session checks, exact current publication and Worker reference membership requirements.
+- Terminal PUT receipt: uses the same ownership predicate and preserves cleanup_pending behavior.
+
+## Ordered source inventory
+
+All source files below are pinned to the reviewed repository baseline. Rows without an adapted candidate still require review and replay against the full Production baseline and payment package, not just an isolated Preview fixture. No automatic concatenation or apply.
+
+| Order | Original proposal | Source Git blob | Disposition |
+|---|---|---|---|
+| 1 | `r2-asset-quota-foundation.sql` | `ace3bf14614ba12991be2124905ffb523a9e618a` | Adapted candidate: 01-quota-foundation.sql |
+| 2 | `r2-read-authorization.sql` | `c482fad6dcd6eca11a5b9fbffca20a4d434e8744` | Adapted candidate: 02-read-authorization.sql |
+| 3 | `r2-account-cleanup.sql` | `be2562503a688b2b1b4e81285c0296f55a6b4b90` | Review existing proposal, no hosted replay |
+| 4 | `r2-upload-session-authorization.sql` | `8174fd6fc58da1a3e5605c32954408e2b1264cbc` | Review existing proposal, no hosted replay |
+| 5 | `r2-put-receipt.sql` | `d7d8154087fbac14fe27fbd4aed65d51a01f83ed` | Adapted candidate: 05-put-receipt.sql |
+| 6 | `r2-uncertain-put-fence.sql` | `d90aad5438f86bd272cb9bf3e08b3d414f5f296c` | Review existing proposal, no hosted replay |
+| 7 | `r2-active-account-recovery-discovery.sql` | `48e9c955e5bb72671a304d690657beeb64ff051a` | Review existing proposal, no hosted replay |
+| 8 | `r2-active-account-recovery-claim.sql` | `800dd5f7a49288768fd1887d9bf1b459bccafcab` | Review existing proposal, no hosted replay |
+| 9 | `r2-active-account-recovery-finalizer.sql` | `a6f7af4a5bba9b87158dc36df3669be0599e3f88` | Review existing proposal, no hosted replay |
+| 10 | `r2-active-account-recovery-retry.sql` | `99209be3fbf631951fe300f5237c326e412c426c` | Review existing proposal, no hosted replay |
+| 11 | `r2-stored-orphan-protection.sql` | `f1830e883102e270068c9e88cce71ee36bd45e9a` | Review existing proposal, no hosted replay |
+
+## Release blockers (not waived by this candidate)
+
+1. Replay against disposable PostgreSQL 17 with the exact Production baseline and Live payment package, including no direct service_role project SELECT. Add positive and negative session/ownership tests, closed release flag denial, expired/wrong-mode evidence denial, account deletion and reference-lock concurrency. Check all document parsing before adding writer triggers. Review closed-install ACLs separately: existing proposals grant service_role RPC execution and are not an approved closed-install package.
+2. Production Worker must be a distinct Worker with distinct private bucket, exact Production project pin and dedicated encrypted credentials. Existing Worker adapter, browser origin checks, build guard and Edge deletion gate intentionally restrict Testing001; do not remove those protections or use Preview credentials. Choose and verify exact Production bucket/Worker/origin before implementing bindings.
+3. Production account deletion Edge functions must enforce the R2 manifest before Auth removal, including uncertain PUT recovery and retries. Do not install/enable the R2 deletion completion trigger without compatible recovery handlers and tested deletion contract.
+4. The existing Preview ceilings (8,000,000,000 bytes / 800,000 Class A / 8,000,000 Class B operations) are not independent Cloudflare free allowances for each environment. Reserve aggregate budget across Preview and Production, account for other buckets, permanent markers and external operations, verify billing status and avoid paid upgrades. The draft keeps original constants solely for isolated replay; it is blocked from release until combined budget is validated.
+5. Finish actual authenticated Preview upload/save/read/publish/replace/cleanup acceptance, secure credential runtime handshake and final release review. No Live key needed for these storage checks.
+
+Production stays closed. No hosted mutation, payment, deployment, or CI run performed in this checkpoint. The three candidates passed exact replacement/static boundary checks only; SQL execution remains unverified.
