@@ -20,8 +20,17 @@ function fixture({resumeError=false,r2Rows=[],storageError=false,markError=false
  return {calls,config:{url,userId,confirmation,createAdmin:()=>admin}};
 }
 Deno.test("one existing Testing001 job resumes without auth administration",async()=>{const f=fixture();eq(await recoverExistingDeletion(f.config),{code:"existing_deletion_recovered"});eq(f.calls,["resume_account_deletion_storage","list_site_r2_account_cleanup","storage","mark_account_deletion_storage_cleanup_complete","complete_account_deletion_storage"]);});
-Deno.test("Production, foreign origin, malformed ID and wrong confirmation stop before admin construction",async()=>{for(const change of [{url:"https://gttcbcmwibafbvkebhhh.supabase.co"},{url:url+".evil.invalid"},{userId:"bad"},{confirmation:"RESUME"}])await rejected(()=>recoverExistingDeletion({url,userId,confirmation,...change,createAdmin:()=>{throw Error("admin must not be constructed")}}));});
+Deno.test("Production, foreign origin, malformed ID and wrong confirmation stop before admin construction",async()=>{let constructed=0;for(const change of [{url:"https://gttcbcmwibafbvkebhhh.supabase.co"},{url:url+".evil.invalid"},{userId:"bad"},{confirmation:"RESUME"}])await rejected(()=>recoverExistingDeletion({url,userId,confirmation,...change,createAdmin:()=>{constructed++;throw Error("admin must not be constructed")}}));eq(constructed,0);});
 Deno.test("existing Auth or missing job fails before any storage operation",async()=>{const f=fixture({resumeError:true});await rejected(()=>recoverExistingDeletion(f.config));eq(f.calls,["resume_account_deletion_storage"]);});
 Deno.test("unresolved R2 manifest without credentials retains job and Supabase storage",async()=>{const f=fixture({r2Rows:[{state:"reserved"}]});await rejected(()=>recoverExistingDeletion(f.config));eq(f.calls,["resume_account_deletion_storage","list_site_r2_account_cleanup"]);});
 Deno.test("storage failure cannot record completion",async()=>{const f=fixture({storageError:true});await rejected(()=>recoverExistingDeletion(f.config));eq(f.calls,["resume_account_deletion_storage","list_site_r2_account_cleanup","storage"]);});
 Deno.test("receipt failure cannot clear job",async()=>{const f=fixture({markError:true});await rejected(()=>recoverExistingDeletion(f.config));eq(f.calls,["resume_account_deletion_storage","list_site_r2_account_cleanup","storage","mark_account_deletion_storage_cleanup_complete"]);});
+
+Deno.test("R2 success is independently verified before private Storage removal",async()=>{
+ const f=fixture({r2Rows:[{state:"stored"}]});
+ const admin=f.config.createAdmin();const rpc=admin.rpc;let lists=0;
+ admin.rpc=async(name,args)=>{if(name==="list_site_r2_account_cleanup"&&lists++===1){f.calls.push(name);return {data:[]};}return rpc(name,args);};
+ const token="a".repeat(64),endpoint="https://bringmyweb-assets-preview.blackjee-learn.workers.dev";
+ await recoverExistingDeletion({...f.config,createAdmin:()=>admin,token,endpoint,fetcher:async(input,init)=>{eq(input,endpoint+"/internal/v1/account-cleanup/"+userId);eq(init?.method,"POST");eq(new Headers(init?.headers).get("Authorization"),"Bearer "+token);f.calls.push("r2");return Response.json({code:"cleanup_confirmed"});}});
+ eq(f.calls,["resume_account_deletion_storage","list_site_r2_account_cleanup","r2","list_site_r2_account_cleanup","storage","mark_account_deletion_storage_cleanup_complete","complete_account_deletion_storage"]);
+});
