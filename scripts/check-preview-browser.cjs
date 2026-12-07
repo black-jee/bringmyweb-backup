@@ -2,7 +2,7 @@
 // Never create a user, start OAuth, submit forms, or perform a payment.
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
-const BASE = "https://bringmyweb-backup-zejv7yse1-black-jee.vercel.app";
+const BASE = "https://bringmyweb-backup-9y1q42ulr-black-jee.vercel.app";
 const API = "https://vctyqqzedytovfsayqae.supabase.co";
 async function visible(locator) { await locator.waitFor({state:"visible",timeout:25000}); }
 async function layout(page) {
@@ -16,7 +16,7 @@ async function run() {
   let failures=0,passed=0;
   try {
     for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
-      for(const route of ["/","/login","/forgot-password","/studio/templates","/site/bmw-qa-unknown-34db3d4"]){
+      for(const route of ["/","/login","/forgot-password","/studio/templates","/site/bmw-qa-unknown-9c8f627"]){
         const context=await browser.newContext({viewport,isMobile:viewport.width===390,hasTouch:viewport.width===390});
         const errors=[];
         const page=await context.newPage();

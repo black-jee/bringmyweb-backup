@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/bringmyweb-preview-browser.yml'
       - 'scripts/check-preview-browser.cjs'
+      - 'scripts/check-testing001-r2-orphan-http.py'
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,6 +23,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22.16.0'
+      - name: Hosted Testing001 recovery permission smoke
+        run: python3 scripts/check-testing001-r2-orphan-http.py
+        timeout-minutes: 2
       - name: Install isolated browser test dependency
         run: |
           npm install --prefix "$RUNNER_TEMP/bmw-browser" --no-save --ignore-scripts playwright@1.58.2
