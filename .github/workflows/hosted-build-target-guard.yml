@@ -1,0 +1,22 @@
+name: Hosted build target guard
+on:
+  push:
+    branches: [preview/ui-reconstruction-20261206]
+    paths:
+      - 'scripts/deployment-environment.mjs'
+      - 'scripts/check-vercel-env.mjs'
+      - 'vite.config.js'
+      - 'tests/site-studio/deployment-environment-resolution.test.js'
+      - 'tests/site-studio/deployment-env-guard.test.js'
+      - '.github/workflows/hosted-build-target-guard.yml'
+permissions:
+  contents: read
+jobs:
+  offline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: node --test tests/site-studio/deployment-environment-resolution.test.js tests/site-studio/deployment-env-guard.test.js

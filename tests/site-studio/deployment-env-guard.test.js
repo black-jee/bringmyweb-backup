@@ -22,6 +22,8 @@ function baseEnvironment(overrides = {}) {
   // Each test simulates exactly one platform; do not inherit the host CI provider.
   delete env.VERCEL;
   delete env.RENDER;
+  delete env.WORKERS_CI;
+  delete env.CLOUDFLARE_WORKERS;
   delete env.VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL;
   return { ...env, ...withFlags(), ...overrides };
 }
@@ -244,3 +246,15 @@ test("deployment environment guard accepts Production when the QA Test Mode paym
   });
   assert.equal(result.status, 0, result.stderr);
 });
+
+
+for(const detected of [{WORKERS_CI:"1"},{CLOUDFLARE_WORKERS:"1"}]){
+  test("Cloudflare build guard: explicit targets and release flags "+Object.keys(detected)[0],()=>{
+    const preview={...detected,VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT:"preview",VITE_SUPABASE_URL:"https://vctyqqzedytovfsayqae.supabase.co",VITE_SUPABASE_PUBLISHABLE_KEY:"sb_publishable_fixture"};
+    const prod={...preview,VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT:"production",VITE_SUPABASE_URL:"https://gttcbcmwibafbvkebhhh.supabase.co",VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL:"https://gttcbcmwibafbvkebhhh.supabase.co"};
+    for(const config of [preview,prod]){const r=run(config);assert.equal(r.status,0,r.stderr);assert.match(r.stdout,/Cloudflare (preview|production) configuration is present/);}
+    for(const [config,reason] of [[{...preview,VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT:""},/DEPLOYMENT_ENVIRONMENT/],[{...preview,VITE_SUPABASE_URL:prod.VITE_SUPABASE_URL},/approved Testing001/],[{...preview,VITE_SUPABASE_PUBLISHABLE_KEY:""},/missing required Cloudflare/],[{...preview,VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY:"false"},/PRIVATE_ASSET_DELIVERY/],[{...preview,VITE_SITE_TRIAL_ACTIVATION_ENABLED:""},/release flag/],[{...preview,VERCEL:"1",VERCEL_ENV:"preview"},/ambiguous/],[{...prod,VITE_SITE_TEST_PAYMENT_LANE_ENABLED:"true"},/Test Mode/],[{...prod,VITE_SUPABASE_URL:preview.VITE_SUPABASE_URL},/exactly match/],[{...prod,VITE_SUPABASE_URL:"https://wrongproject.supabase.co",VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL:"https://wrongproject.supabase.co"},/approved BringMyWeb Production/]]){
+      const r=run(config);assert.equal(r.status,1,r.stdout);assert.match(r.stderr,reason);
+    }
+  });
+}

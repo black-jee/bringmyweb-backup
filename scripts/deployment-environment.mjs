@@ -3,11 +3,13 @@ const SUPPORTED_HOSTED_ENVIRONMENTS = new Set(["preview", "production"]);
 export function resolveDeploymentEnvironment({
   isVercel = false,
   isRender = false,
+  isCloudflare = false,
   vercelEnvironment = "",
-  renderEnvironment = ""
+  renderEnvironment = "",
+  cloudflareEnvironment = ""
 } = {}) {
-  if (isVercel && isRender) {
-    throw new Error("Build platform is ambiguous: both Vercel and Render are detected.");
+  if ([isVercel, isRender, isCloudflare].filter(Boolean).length > 1) {
+    throw new Error("Build platform is ambiguous: multiple hosted providers are detected.");
   }
 
   if (isVercel) {
@@ -27,5 +29,12 @@ export function resolveDeploymentEnvironment({
     return environment;
   }
 
+  if (isCloudflare) {
+    const environment = String(cloudflareEnvironment).trim().toLowerCase();
+    if (!SUPPORTED_HOSTED_ENVIRONMENTS.has(environment)) {
+      throw new Error("Cloudflare build requires VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT=preview or production.");
+    }
+    return environment;
+  }
   return "development";
 }

@@ -6,13 +6,15 @@ import { resolveDeploymentEnvironment } from "./scripts/deployment-environment.m
 const deploymentEnvironment = resolveDeploymentEnvironment({
   isVercel: process.env.VERCEL === "1",
   isRender: process.env.RENDER === "true",
+  isCloudflare: process.env.WORKERS_CI === "1" || Boolean(process.env.CLOUDFLARE_WORKERS),
   vercelEnvironment: process.env.VERCEL_ENV,
-  renderEnvironment: process.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT
+  renderEnvironment: process.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT,
+  cloudflareEnvironment: process.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT
 });
 
 export default defineConfig({
   plugins: [react()],
-  base: process.env.CLOUDFLARE_WORKERS ? "/" : process.env.GITHUB_ACTIONS ? "/Company-001/" : "/",
+  base: (process.env.WORKERS_CI === "1" || process.env.CLOUDFLARE_WORKERS) ? "/" : process.env.GITHUB_ACTIONS ? "/Company-001/" : "/",
   define: {
     // Expose only the resolved, non-secret deployment label to the browser bundle.
     __VERCEL_ENV__: JSON.stringify(deploymentEnvironment)

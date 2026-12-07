@@ -3,11 +3,12 @@ import { resolveDeploymentEnvironment } from "./deployment-environment.mjs";
 
 const isVercelBuild = process.env.VERCEL === "1";
 const isRenderBuild = process.env.RENDER === "true";
-const isSupportedBuild = isVercelBuild || isRenderBuild;
-const platform = isVercelBuild ? "Vercel" : "Render";
+const isCloudflareBuild = process.env.WORKERS_CI === "1" || Boolean(process.env.CLOUDFLARE_WORKERS);
+const isSupportedBuild = isVercelBuild || isRenderBuild || isCloudflareBuild;
+const platform = isVercelBuild ? "Vercel" : isRenderBuild ? "Render" : "Cloudflare";
 
 if (!isSupportedBuild) {
-  console.log("[deployment-env] Skipped outside Vercel and Render.");
+  console.log("[deployment-env] Skipped outside Vercel and Render or Cloudflare.");
   process.exit(0);
 }
 
@@ -16,8 +17,10 @@ try {
   deploymentEnvironment = resolveDeploymentEnvironment({
     isVercel: isVercelBuild,
     isRender: isRenderBuild,
+    isCloudflare: isCloudflareBuild,
     vercelEnvironment: process.env.VERCEL_ENV,
-    renderEnvironment: process.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT
+    renderEnvironment: process.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT,
+    cloudflareEnvironment: process.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT
   });
 } catch (error) {
   console.error("[deployment-env] Refusing to build: " + error.message);
@@ -88,6 +91,10 @@ if (deploymentEnvironment === "production") {
   }
   if (productionUrl.hostname === testing001Host) {
     console.error("[deployment-env] Production must use a separate Supabase project; Testing001 is Preview-only.");
+    process.exit(1);
+  }
+  if (isCloudflareBuild && productionUrl.hostname !== "gttcbcmwibafbvkebhhh.supabase.co") {
+    console.error("[deployment-env] Cloudflare Production must target the approved BringMyWeb Production project.");
     process.exit(1);
   }
   if (supabaseUrl.origin !== productionUrl.origin) {

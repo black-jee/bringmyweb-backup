@@ -23,3 +23,10 @@ test("ambiguous or unsupported hosted environments fail closed", () => {
   assert.throws(() => resolveDeploymentEnvironment({ isVercel: true, vercelEnvironment: "" }), /VERCEL_ENV/);
   assert.throws(() => resolveDeploymentEnvironment({ isVercel: true, vercelEnvironment: "staging" }), /VERCEL_ENV/);
 });
+
+
+test("Cloudflare requires explicit hosted classification and rejects mixed platforms", () => {
+  for(const environment of ["preview","production"]) assert.equal(resolveDeploymentEnvironment({isCloudflare:true,cloudflareEnvironment:environment}),environment);
+  for(const environment of ["","development","staging"]) assert.throws(()=>resolveDeploymentEnvironment({isCloudflare:true,cloudflareEnvironment:environment}),/VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT/);
+  for(const provider of [{isVercel:true},{isRender:true}]) assert.throws(()=>resolveDeploymentEnvironment({...provider,isCloudflare:true,cloudflareEnvironment:"preview"}),/ambiguous/);
+});
