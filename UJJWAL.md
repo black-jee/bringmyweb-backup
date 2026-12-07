@@ -1,3 +1,12 @@
+## R2 staged credential checkpoint — 2026-12-07
+
+- Source f685a89d9c3f1e973db0c40e8ee1485335bef7d8 supports modern Supabase secret keys in apikey without a bearer JWT; customer authentication still uses the public key plus actual user JWT. CI 47796423446, 47796423543 and 47796423482 passed, including 49 Worker recovery tests, seven compiled closed-route checks and full isolated R2 validation.
+- Cloudflare staged v6 900f1702-24ec-478d-b3c4-e3735dddc96b with no credentials. Staged v7 cae9cc28-078b-4fae-8875-3581ace7a31a now includes the enabled modern Testing001 publishable key as SUPABASE_PUBLIC_KEY (encrypted secret binding). The exact 20 CI-built module SHA-256 values were verified again before version upload. Verified v7 binding names only, eight feature flags false, allowed origins empty, correct private Preview R2 bucket. Active traffic remains v1 2561245b-d0cf-4876-b260-12c3b1d01050 at 100%; public routing and preview URLs disabled. No activation.
+- Remaining storage bindings: SUPABASE_SERVICE_KEY (dedicated Testing001 server secret) and R2_CLEANUP_TOKEN (matching 32-byte random hex token in Worker and Testing001 Edge secret store). The active v1 has no new secret binding. Preserve the v7 source and existing public binding when preparing the next inactive version; do not deploy or enable routes merely to configure secrets. Verify matching Edge R2_CLEANUP_ENDPOINT separately. Never put server credentials or QA passwords in chat or Git.
+- QA trigger contract CI 47794903409 passed 6/6, but authenticated gallery execution still requires a dedicated confirmed non-owner account and protected GitHub environment secrets. Razorpay targeted order-payments lookup remains unavailable. No real payments, customer data mutations, Production changes or paid upgrades. Live keys remain last.
+
+---
+
 ## Release inventory synchronization — 2026-12-07
 
 - Source commit 4670a7902e6bf257e92ccac197bb975ee7bfd7a5 synchronizes the reviewed Testing001 Edge manifest to the six actually deployed functions: create base v17, create upgrade v3, delete-account v22, manage-user-accounts v20, reconcile base v14 and reconcile upgrade v3. All six ACTIVE, JWT required, 29/29 deployed file occurrences exactly match repository sources. The manifest is a review-only subset, not a complete inventory of all deployed Edge functions.
