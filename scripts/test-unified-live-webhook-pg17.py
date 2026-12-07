@@ -99,15 +99,15 @@ def run():
   closed()
   psql(grant)
   psql(b"""set role service_role;
-do $begin
+do $rolecheck$ begin
  if exists(select 1 from public.classify_site_live_paid_order('order_unattached_fixture')) then raise exception 'unknown order resolved';end if;
  begin perform public.get_site_live_payment_upgrade_webhook_context('order_unattached_fixture');raise exception 'retired webhook lookup granted';exception when insufficient_privilege then null;end;
-end$;
+end $rolecheck$;
 reset role;
 set role authenticated;
-do $begin
+do $rolecheck$ begin
  begin perform public.classify_site_live_paid_order('order_unattached_fixture');raise exception 'customer classifier access';exception when insufficient_privilege then null;end;
-end$;
+end $rolecheck$;
 reset role;""")
   psql((ROOT/'tests/site-studio/production-live-customer-grants.pg17.sql').read_bytes())
   try:psql(grant,capture=True)
