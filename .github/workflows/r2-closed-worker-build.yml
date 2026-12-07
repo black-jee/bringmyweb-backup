@@ -35,6 +35,18 @@ jobs:
           assert.equal((await worker.fetch(new Request('https://example.invalid/v1/assets/'+id+'/ast_test',{method:'PUT',headers:{Origin:'https://untrusted.invalid'}}),env)).status,403);
           console.log('6/6 compiled closed route cases passed');
           JS
+      - name: Emit verified non-secret module transport
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          const m=JSON.parse(readFileSync('dist-r2-closed/bundle.json','utf8'));
+          for(const f of m.files){
+            const bytes=readFileSync('dist-r2-closed/'+f.path);
+            if(createHash('sha256').update(bytes).digest('hex')!==f.sha256)throw Error('Integrity mismatch');
+            console.log('R2_MODULE '+JSON.stringify({path:f.path,sha256:f.sha256,base64:bytes.toString('base64')}));
+          }
+          JS
       - uses: actions/upload-artifact@v4
         with:
           name: r2-closed-worker
