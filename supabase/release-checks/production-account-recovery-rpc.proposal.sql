@@ -2,7 +2,7 @@
 begin;
 create function public.is_account_active_for_user(p_user_id uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
- select (select auth.jwt()->>'role') = 'service_role' and p_user_id is not null and exists (
+ select coalesce((select auth.jwt()->>'role') = 'service_role',false) and p_user_id is not null and exists (
  select 1 from auth.users u where u.id=p_user_id
  and (u.banned_until is null or u.banned_until <= pg_catalog.now())
  and coalesce(u.raw_app_meta_data->>'account_suspended','false') <> 'true'
