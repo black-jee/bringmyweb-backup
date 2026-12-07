@@ -64,6 +64,21 @@ async function run() {
             }
             await layout(page);
           }
+          // Capture the initial route's actual same-origin resources. A fresh
+          // context and route interception disable caching; do not expose URLs.
+          const perf=await page.evaluate(()=>{
+            const resources=performance.getEntriesByType('resource').filter(r=>new URL(r.name).origin===location.origin);
+            const scripts=resources.filter(r=>/\.js$/.test(new URL(r.name).pathname));
+            const styles=resources.filter(r=>/\.css$/.test(new URL(r.name).pathname));
+            const sum=(entries,key)=>entries.reduce((n,e)=>n+e[key],0);
+            const nav=performance.getEntriesByType('navigation')[0];
+            return {readyMs:Math.round(performance.now()),ttfbMs:Math.round(nav.responseStart),scripts:scripts.length,scriptEncodedBytes:sum(scripts,'encodedBodySize'),scriptDecodedBytes:sum(scripts,'decodedBodySize'),cssEncodedBytes:sum(styles,'encodedBodySize'),workspaceLoaded:scripts.some(r=>/\/SiteStudioWorkspace-/.test(new URL(r.name).pathname)),ownerDashboardLoaded:scripts.some(r=>/\/BhavishyaDashboardApp-/.test(new URL(r.name).pathname)),editorLoaded:scripts.some(r=>/\/(AdvancedVisualEditor|ProfessionalEditorWorkspace)-/.test(new URL(r.name).pathname))};
+          });
+          assert.ok(perf.scripts>0&&perf.scriptDecodedBytes>0,'missing resource timing evidence');
+          assert.equal(perf.workspaceLoaded,false,'anonymous route downloaded private workspace');
+          assert.equal(perf.ownerDashboardLoaded,false,'anonymous route downloaded owner dashboard');
+          assert.equal(perf.editorLoaded,false,'anonymous route downloaded editor');
+          console.log('PERF',viewport.width,route,JSON.stringify(perf));
           assert.deepEqual(errors,[]);
           assert.equal(blockedWrites,0,"unexpected write request");
           passed++; console.log("PASS",viewport.width,route);
