@@ -1,3 +1,15 @@
+## Production default privileges and schema creation checks — 2026-12-08 IST
+
+Live read-only catalog checks: neither anon nor authenticated can CREATE in any of pg_catalog, public, private, auth, extensions or graphql_public (12/12 role/schema combinations denied). On all eleven current public ordinary tables neither client role has TRUNCATE or TRIGGER privileges (44/44 role/table/privilege combinations denied). These checks complement RLS, which is not a substitute for denying TRUNCATE.
+
+The dashboard's automatic exposure setting is consistent with actual public-schema default privileges for postgres and supabase_admin: anon/authenticated receive table SELECT/INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER/MAINTAIN, function EXECUTE and sequence SELECT/UPDATE/USAGE on future objects. This is a future-object risk, not evidence that current tables grant TRUNCATE. Prefer explicit reviewed grants for new objects; assess existing deployment and migration compatibility before changing the project-wide toggle.
+
+Reviewed exact closed R2 overlay supabase/proposals/production-r2/12-closed-install-acls.sql: explicit revocation from PUBLIC, anon, authenticated and service_role on 29 listed routines and six private tables in the atomic candidate; final assertions deny function EXECUTE, table grants and column grants, require RLS and empty routine search paths. Separate auth deletion guard adds the final routine. The closed R2 ACL overlay does not depend on the automatic exposure toggle being off; no installation authorized by this check. Backup prerequisite unchanged.
+
+Production HTTP boundary probe could not run from current container: DNS resolution of project host unavailable. No network access bypass attempted. Dashboard schema settings remain verified, runtime HTTP boundary remains pending. Authentication provider settings and redirect URLs still require dashboard evidence. No database writes, config changes, CI dispatch, new secret or deployment.
+
+---
+
 ## Owner dashboard Data API configuration evidence — 2026-12-08 IST
 
 Owner supplied Production Supabase Integrations > Data API > Settings screenshot: exactly two of three schemas selected, public and graphql_public; private unchecked. Extra search path public, extensions. Automatically expose new tables enabled. Dashboard shows 5 of 134 functions exposed; individual function list not inspected. This establishes the displayed hosted schema configuration, superseding the unknown configuration in earlier notes. Direct HTTP boundary verification remains separate and pending. Review automatic exposure/default ACL behavior against the approved future R2 migration and existing app grants before changing the toggle; no change requested or made. No screenshot or credentials stored in the repository. No hosted writes, migrations, CI dispatch, or deployment.
