@@ -12,6 +12,7 @@ MANIFEST = ROOT / "supabase/production-packages/live-payment-v1/TESTING001-EDGE-
 EXPECTED = {
     "create-site-test-payment-order", "create-site-test-payment-upgrade-order",
     "delete-account", "manage-user-accounts",
+    "reconcile-site-test-payment-order", "reconcile-site-test-payment-upgrade-order",
 }
 ALLOWED_REMOTE = {
     "jsr:@supabase/functions-js/edge-runtime.d.ts",
@@ -23,9 +24,13 @@ IMPORT = re.compile(r'''(?:\bfrom\s*|\bimport\s*)["']([^"']+)["']''')
 def verify(spec, root=ROOT):
     if spec["version"] != 1 or spec["lane"] != "testing001" or spec["target_project"] != "vctyqqzedytovfsayqae":
         raise ValueError("wrong deployment target")
+    if spec.get("status") != "hosted_source_verified_review_only":
+        raise ValueError("unsafe candidate status")
     items = spec["functions"]
     if len(items) != len(EXPECTED) or {x["slug"] for x in items} != EXPECTED:
         raise ValueError("wrong function inventory")
+    if sum(len(x["files"]) for x in items) != 29:
+        raise ValueError("wrong file inventory")
     atomic = json.loads((root / "supabase/production-packages/live-payment-v1/ATOMIC-CANDIDATE.json").read_text())
     sql = {Path(m["path"]).name for m in atomic["testing001"]}
     if len(sql) != spec["required_atomic_sql_modules"]:
@@ -73,7 +78,7 @@ def verify(spec, root=ROOT):
 
 if __name__ == "__main__":
     spec = json.loads(MANIFEST.read_text())
-    assert verify(spec) == 4
+    assert verify(spec) == 6
     # Negative controls: target drift, missing file, altered pin and JWT disable.
     from copy import deepcopy
     for case in ("target", "dependency", "pin", "jwt", "r2_migration"):

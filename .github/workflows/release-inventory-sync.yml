@@ -1,0 +1,23 @@
+name: Release inventory sync (offline)
+on:
+  push:
+    branches: [preview/ui-reconstruction-20261206]
+    paths:
+      - 'supabase/production-packages/live-payment-v1/TESTING001-EDGE-CANDIDATE.json'
+      - 'scripts/check-testing001-edge-candidate.py'
+      - 'supabase/proposals/R2-CLOSED-WORKER-CANDIDATE.json'
+      - 'scripts/check-r2-worker-candidate.py'
+      - 'supabase/verification/testing001-r2-activation-preflight.sql'
+      - '.github/workflows/release-inventory-sync.yml'
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check-testing001-edge-candidate.py
+      - run: python3 scripts/check-r2-worker-candidate.py

@@ -110,5 +110,13 @@
   "required_sql_proposals": {
     "supabase/proposals/r2-active-account-recovery-retry.sql": "99209be3fbf631951fe300f5237c326e412c426c",
     "supabase/proposals/r2-stored-orphan-protection.sql": "f1830e883102e270068c9e88cce71ee36bd45e9a"
-  }
+  },
+  "required_hosted_migrations": [
+    "20261206185204",
+    "20261207042854",
+    "20261207051523",
+    "20261207072312",
+    "20261207080656",
+    "20261207081847"
+  ]
 }
