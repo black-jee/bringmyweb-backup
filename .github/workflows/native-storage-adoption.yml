@@ -1,0 +1,31 @@
+name: Native storage adoption isolated
+on:
+  push:
+    branches: [preview/ui-reconstruction-20261206]
+    paths:
+      - 'supabase/proposals/native-site-asset-upload-quota-adoption.sql'
+      - 'scripts/test-native-storage-adoption-pg17.py'
+      - '.github/workflows/native-storage-adoption.yml'
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_fixture_only
+          POSTGRES_DB: native_quota_fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres -d native_quota_fixture" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/native_quota_fixture
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: python3 scripts/test-native-storage-adoption-pg17.py
+      - run: python3 scripts/test-native-storage-quota-parallel.py
