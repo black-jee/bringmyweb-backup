@@ -1,3 +1,13 @@
+## Testing001 payment reconciliation deployment — 2026-12-07
+
+- Previously validated source at da4109be0968221f35f1f8fcaa67739e4a5524d1 (CI 47789377373, 43/43 tests and both Deno checks) deployed to Testing001 vctyqqzedytovfsayqae only. Prior deployed entrypoints and unchanged shared files matched the previous reviewed source before replacement.
+- reconcile-site-test-payment-order v13 -> v14; reconcile-site-test-payment-upgrade-order v2 -> v3. Both ACTIVE, verify_jwt true. Fetched hosted source after deployment; exact 8/8 file content matches including new bounded read-only transport, correct dependency inventories.
+- Commit 87ba356e99218ed03907a08aab64688c5e0e3ef5 extends existing hosted gateway smoke. CI 47790105690 green: 8/8 missing/invalid bearer checks HTTP401, covering both reconciliation functions and both account management/deletion functions. No valid customer token or actionable request body sent.
+- Actual payment ledger aggregate remains 10 paid (all 10 have payment IDs and finalized versions), 4 created (no payment IDs or finalized versions). No provider order status verified, no real reconciliation or entitlement mutation. No Production changes or paid upgrade. Preview application source unchanged, so no new Vercel deployment needed.
+- Remaining gates: secure R2 credential provisioning, dedicated QA account and authenticated acceptance, four pending orders' provider verification, approved Production integration and final integrated Preview. Do not mark commercial launch ready.
+
+---
+
 ## Test payment reconciliation transport hardening — 2026-12-07
 
 - Source commit a24040ff50d361373cd85949853fc6d132808e89: both Test Mode reconciliation endpoints now reject wrong Supabase project and use a shared read-only provider transport with a 250000-byte response limit, exact Razorpay URL and query validation, Test key checks, timeout and redirect denial. Upgrade reconciliation additionally rejects inconsistent known provider order ID, invalid fully-paid amounts, duplicate captured payments and invalid capture dates. No shared Live provider transport changes.
