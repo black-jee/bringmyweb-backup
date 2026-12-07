@@ -1,3 +1,13 @@
+## Isolated R2 provider proof candidate and completed Edge HTTP smoke
+
+- Post-deployment run 47751462974 passed all four missing/invalid bearer checks against Testing001 delete-account v22 and manage-user-accounts v20 (HTTP 401 each).
+- Cloudflare connection reverified; Workers list accessible, application Worker workers.dev/preview endpoints disabled. Billing subscription endpoint still returns 403 without billing:read. No paid plan changes, no Browser Run invocation.
+- New review-only provider proof script exercises two simultaneous conditional creates, marker-before-write, write-before-marker, three concurrent marker/write pairs and late conditional rejection, exact marker metadata; only fixed synthetic namespace, no caller-selected keys, no customer access. Disabled by default, requires expiry within 15 minutes, exact originless empty POST and durable one-shot lock; never deletes objects. Local Node 22.16.0 mock validation 4/4 passed; source/test blobs e4b8b56e7f16e89dbd2356c25022d148cfd7c422 and c87c276ce24b5e0e3a73056373220cc9c4646f4e. This is not provider evidence until actually invoked on Cloudflare. A temporary isolated test Worker is separate from app release; do not expose app routes. Confirm source and cleanup plan, use limited operations, verify provider results and disable test endpoint before exact synthetic cleanup.
+- No Production changes or R2 feature activation.
+
+
+---
+
 ## Live R2 management-plane smoke and Edge post-deployment checks — 2026-12-07
 
 - Real Cloudflare R2 management API: account-level stored object/byte metrics initially zero; test prefix __bringmyweb_validation__/20261207-083b442/ initially empty. Used only two explicitly named synthetic keys outside the application's canonical project UUID / asset namespace. Roundtrip.bin: 10-byte PUT acknowledged, GET returned 10-character text (not a byte buffer; no exact byte-comparison claim), listed size/MIME correct, exact synthetic object removed and absence confirmed. Marker-test.txt: PUT, exact ASCII content GET, exact size, zero-byte replacement with application/octet-stream, exact synthetic object removal and final absence all succeeded. No customer object read, modified or deleted; no permanent production marker created or removed.
