@@ -66,5 +66,32 @@ def run():
   psql((ROOT/'tests/site-studio/production-trial-lifecycle.pg17.sql').read_bytes())
   psql((ROOT/'tests/site-studio/production-payment-api-roles.pg17.sql').read_bytes())
   psql((ROOT/'tests/site-studio/production-live-upgrade-integrity.pg17.sql').read_bytes())
+  # Execute the exact review-only grant package, not a hand-written approximation.
+  grant=runpy.run_path(str(ROOT/'scripts/assemble-live-customer-grants.py'))['assemble']().encode()
+  preflight=(ROOT/'supabase/verification/production-live-closed-preflight.sql').read_text().strip().removesuffix(';')
+  def closed():
+   result=psql(('select count(*)::text||\':\'||count(*) filter(where passed)::text from ('+preflight+') t;').encode(),'-Atq',capture=True).strip()
+   if result!=b'60:60':raise RuntimeError('closed grant preflight mismatch '+repr(result))
+  closed()
+  # Reject any unsafe release flag; restore only the disposable fixture.
+  psql(b"update private.site_live_checkout_release_settings set enabled=true where singleton;")
+  try:psql(grant,capture=True)
+  except subprocess.CalledProcessError as err:
+   if b'live_customer_grants_closed_preflight_failed' not in err.stderr:raise
+  else:raise RuntimeError('enabled gate accepted')
+  psql(b"update private.site_live_checkout_release_settings set enabled=false where singleton;")
+  closed()
+  try:psql(grant.removesuffix(b'commit;\n')+b"select 1/0;\ncommit;\n",capture=True)
+  except subprocess.CalledProcessError as err:
+   if b'division by zero' not in err.stderr:raise
+  else:raise RuntimeError('late failure accepted')
+  closed()
+  psql(grant)
+  psql((ROOT/'tests/site-studio/production-live-customer-grants.pg17.sql').read_bytes())
+  try:psql(grant,capture=True)
+  except subprocess.CalledProcessError as err:
+   if b'live_customer_grants_closed_preflight_failed' not in err.stderr:raise
+  else:raise RuntimeError('repeat grant release accepted')
+  print('PASS: exact 24 customer/Edge RPC grants, six excluded; open flag and repeat release rejected; late failure atomic rollback',flush=True)
  finally:docker('rm','-f',name,stdout=subprocess.DEVNULL)
 if __name__=='__main__':run()

@@ -9,13 +9,16 @@ on:
       - 'supabase/functions/*live*/index.ts'
       - 'supabase/functions/_shared/claimed-base-order.ts'
       - 'tests/site-studio/live-customer-role-plan.test.js'
+      - 'scripts/assemble-live-customer-grants.py'
+      - 'scripts/test-production-trial-lifecycle-pg17.py'
+      - 'tests/site-studio/production-live-customer-grants.pg17.sql'
       - '.github/workflows/live-customer-role-contract.yml'
 permissions:
   contents: read
 jobs:
   contract:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -24,3 +27,5 @@ jobs:
         with:
           node-version: '22.16.0'
       - run: node --test tests/site-studio/live-customer-role-plan.test.js
+      - name: Exact customer grant package replay, no networked database
+        run: python3 scripts/test-production-trial-lifecycle-pg17.py
