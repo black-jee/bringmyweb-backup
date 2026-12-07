@@ -1,5 +1,5 @@
 // Allow only the pinned Preview and Testing001. No customer mutation.
-export const PREVIEW='https://bringmyweb-backup-2doqiccl8-black-jee.vercel.app';
+export const PREVIEW='https://bringmyweb-backup-e80w7e67n-black-jee.vercel.app';
 export const API='https://vctyqqzedytovfsayqae.supabase.co';
 export const TEMPLATE_IDS=['tpl_biostudio_v1','tpl_dimw_universal_business_v1','tpl_leadflow_digital_agency_v1','tpl_skillbridge_education_v1'];
 const READ_RPC=new Set(['get_my_site_entitlement_notifications','get_my_site_billing_statuses','get_my_site_publishing_payment_history','get_my_test_refund_reviews','get_my_site_test_payment_transactions','list_my_support_tickets','load_site_draft','get_my_site_publishing_entitlement']);

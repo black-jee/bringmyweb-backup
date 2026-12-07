@@ -17,9 +17,9 @@ async function main(){
  step('browser_launch');
  const request=JSON.parse(readFileSync(new URL('../.github/qa/preview-authenticated-request.json',import.meta.url),'utf8'));
  validateRequest(request);
- const fullPreviews=request.scope==='read_only_four_template_previews';
- const workspace=request.scope==='read_only_workspace_billing_profile';
- const r2Boundary=request.scope==='read_only_r2_authenticated_boundary';
+ const fullPreviews=[ 'read_only_four_template_previews', 'read_only_integrated_release_candidate' ].includes(request.scope);
+ const workspace=[ 'read_only_workspace_billing_profile', 'read_only_integrated_release_candidate' ].includes(request.scope);
+ const r2Boundary=[ 'read_only_r2_authenticated_boundary', 'read_only_integrated_release_candidate' ].includes(request.scope);
  const browser=await chromium.launch({headless:true});
  let passed=0;
  try{
@@ -49,7 +49,7 @@ async function main(){
      const type=types.includes(error.name)?error.name:'other';
      const patterns=[['sandbox_storage',/sandboxed.*allow-same-origin|Access is denied for this document|Storage is disabled inside/],['cross_origin_frame',/Blocked a frame|cross-origin frame|cross-origin object|Permission denied to access property/],['storage_access',/localStorage|sessionStorage|StorageAccess/],['sandbox_navigation',/navigate.*sandbox|Unsafe attempt to initiate navigation/],['insecure_context',/insecure context|secure context/],['restricted_operation',/The operation is insecure|not allowed by the user agent|not allowed in this context/],['react_minified',/Minified React error #\d+/],['undefined_property',/Cannot read properties of (undefined|null)/],['not_a_function',/is not a function/],['undefined_variable',/is not defined/],['resize_observer',/ResizeObserver loop/],['chunk_load',/Failed to fetch dynamically imported module|Loading chunk/],['network_fetch',/Failed to fetch|NetworkError/],['aborted',/AbortError|aborted/],['playback',/play\(\) request|autoplay/],['dom_removal',/removeChild|insertBefore/],['promise_rejection',/Unhandled promise rejection/]];
      const category=patterns.find(([,pattern])=>pattern.test(String(error.message)))?.[0]??'other';
-     const frames=[...String(error.stack??'').matchAll(/https:\/\/bringmyweb-backup-2doqiccl8-black-jee\.vercel\.app\/assets\/([A-Za-z0-9_-]{1,100}\.js):(\d{1,8}):(\d{1,8})/g)].slice(0,5).map(m=>m[1]+':'+m[2]+':'+m[3]);
+     const frames=[...String(error.stack??'').matchAll(/https:\/\/bringmyweb-backup-e80w7e67n-black-jee\.vercel\.app\/assets\/([A-Za-z0-9_-]{1,100}\.js):(\d{1,8}):(\d{1,8})/g)].slice(0,5).map(m=>m[1]+':'+m[2]+':'+m[3]);
      errors.push('pageerror');
      console.log('QA page error diagnostic:',JSON.stringify({stage,type,category,frames}));
     });
@@ -77,9 +77,9 @@ async function main(){
      step('capture_persisted_qa_session');
      // Read only the exact Testing001 session on the pinned Preview origin.
      // Do not export refresh tokens, storage snapshots, traces or other keys.
-     await page.waitForFunction(()=>location.origin==='https://bringmyweb-backup-2doqiccl8-black-jee.vercel.app'&&!!localStorage.getItem('sb-vctyqqzedytovfsayqae-auth-token'),{},{timeout:15000});
+     await page.waitForFunction(()=>location.origin==='https://bringmyweb-backup-e80w7e67n-black-jee.vercel.app'&&!!localStorage.getItem('sb-vctyqqzedytovfsayqae-auth-token'),{},{timeout:15000});
      const accessToken=await page.evaluate(()=>{
-      if(location.origin!=='https://bringmyweb-backup-2doqiccl8-black-jee.vercel.app')return null;
+      if(location.origin!=='https://bringmyweb-backup-e80w7e67n-black-jee.vercel.app')return null;
       try{return JSON.parse(localStorage.getItem('sb-vctyqqzedytovfsayqae-auth-token')??'null')?.access_token??null;}catch{return null;}
      });
      step('hosted_r2_authenticated_boundary');
