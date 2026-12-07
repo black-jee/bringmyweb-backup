@@ -1,3 +1,13 @@
+## Live isolated R2 proof Worker deployed — 2026-12-07
+
+- Cloudflare API successfully created separate bringmyweb-r2-provider-proof Worker with exact verified modules from 8f630dc: scheduled wrapper ce8bc6e71e57e6e2ce339a2a63787cb2da1bac86 and proof e4b8b56e7f16e89dbd2356c25022d148cfd7c422. Preflight verified Worker name absent and synthetic prefix empty. Bound only existing bringmyweb-assets-preview bucket, no secrets or external services.
+- Read-back confirms workers.dev and preview URLs both disabled, cron "5,10,15 5 7 12 *", start 2026-12-07T05:04:00Z and expiry 2026-12-07T05:18:00Z. Scheduled attempts at 05:05/10/15 UTC (10:35/40/45 IST), one-shot lock and immutable receipt avoid repeat proof writes. After absolute expiry, scheduled events cannot touch storage; remove schedule after result verification. No promise of unattended assistant follow-up.
+- Provider result is NOT yet observed. Next read exact prefix __bringmyweb_validation__/20261207-provider-proof/ and result.json via Cloudflare management API, verify status 200, code proof_passed and all six boolean outcomes plus actual marker metadata. On absence/failure report accurately; do not claim live pass. After test window and/or schedule removal, verify no running invocation before removing only the known synthetic test keys (once, duplicate, marker-first, write-first, race-1, race-2, race-3, result.json). Keep permanent real asset fences untouched. Do not delete unrelated objects or app resources.
+- Application Worker/Production unchanged, no feature activation or paid upgrade. Billing-read scope remains missing; actual provider billing not verified. Full app build 47750622553, isolated CI 47749265204 and Edge smoke 47751462974 remain verified.
+
+
+---
+
 ## Private scheduled R2 provider test wrapper — 2026-12-07
 
 - Re-ran exact prior provider harness locally: four passed; added three tests for a private scheduled wrapper, seven total passed on Node 22.16.0. Verified original blobs e4b8b56e7f16e89dbd2356c25022d148cfd7c422 and c87c276ce24b5e0e3a73056373220cc9c4646f4e. New wrapper/test exact blobs ce8bc6e71e57e6e2ce339a2a63787cb2da1bac86 and 03622938535b844be93b1597f75233a45388f72f.
