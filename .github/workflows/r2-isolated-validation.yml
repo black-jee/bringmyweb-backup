@@ -187,6 +187,9 @@ jobs:
       - name: Isolated active-account abandoned reservation recovery
         run: psql -X -v ON_ERROR_STOP=1 -h localhost -U postgres -d fixture -f supabase/proposals/r2-assets/active-account-recovery-fixture.sql
 
+      - name: Isolated durable abandoned recovery retry rotation
+        run: psql -X -v ON_ERROR_STOP=1 -h localhost -U postgres -d fixture -f supabase/proposals/r2-assets/active-account-recovery-retry-fixture.sql
+
       - name: Verify hosted Testing001 R2 anonymous permission boundary
         if: ${{ github.ref_name == 'preview/ui-reconstruction-20261206' }}
         run: python3 scripts/check-testing001-r2-http.py
