@@ -69,6 +69,14 @@ def run():
   # Execute the exact review-only grant package, not a hand-written approximation.
   grant=runpy.run_path(str(ROOT/'scripts/assemble-live-customer-grants.py'))['assemble']().encode()
   preflight=(ROOT/'supabase/verification/production-live-closed-preflight.sql').read_text().strip().removesuffix(';')
+  # Bare PostgreSQL lacks Supabase's managed extensions schema. Recreate
+  # only the exact missing fixture boundary; never bypass any preflight row.
+  failures=psql(('select check_name from ('+preflight+') t where passed is distinct from true order by check_name;').encode(),'-Atq',capture=True).decode().splitlines()
+  if failures==['schema:extensions']:
+   if psql(b"select to_regnamespace('extensions') is null;",'-Atq',capture=True).strip()!=b't':raise RuntimeError('unsafe extensions schema already exists')
+   psql(b'create schema extensions; revoke create on schema extensions from public,anon,authenticated,service_role;')
+   print('Fixture-only: supplied absent managed extensions schema, no API CREATE privilege',flush=True)
+  elif failures:raise RuntimeError('closed preflight failed: '+repr(failures))
   def closed():
    result=psql(('select count(*)::text||\':\'||count(*) filter(where passed)::text from ('+preflight+') t;').encode(),'-Atq',capture=True).strip()
    if result!=b'60:60':raise RuntimeError('closed grant preflight mismatch '+repr(result))
