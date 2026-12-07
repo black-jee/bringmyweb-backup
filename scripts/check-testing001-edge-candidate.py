@@ -63,6 +63,11 @@ def verify(spec, root=ROOT):
             raise ValueError("unreachable dependency in " + slug)
         if not item["sql_prerequisites"] or not set(item["sql_prerequisites"]) <= sql:
             raise ValueError("missing SQL prerequisite")
+        if slug in {"delete-account", "manage-user-accounts"}:
+            if BASE + "_shared/r2-deletion-gate.mjs" not in files:
+                raise ValueError("missing R2 cleanup boundary")
+            if item.get("testing001_r2_migration") != "20261207042854_r2_preview_validated_read_cleanup_session_receipts":
+                raise ValueError("missing Testing001 R2 migration prerequisite")
         print(f"PASS: {slug}, JWT required, {len(seen)} pinned local files")
     return len(items)
 
@@ -71,7 +76,7 @@ if __name__ == "__main__":
     assert verify(spec) == 4
     # Negative controls: target drift, missing file, altered pin and JWT disable.
     from copy import deepcopy
-    for case in ("target", "dependency", "pin", "jwt"):
+    for case in ("target", "dependency", "pin", "jwt", "r2_migration"):
         bad = deepcopy(spec)
         if case == "target":
             bad["target_project"] = "gttcbcmwibafbvkebhhh"
@@ -79,8 +84,10 @@ if __name__ == "__main__":
             bad["functions"][0]["files"].pop()
         elif case == "pin":
             bad["functions"][0]["files"][0]["git_blob"] = "0" * 40
-        else:
+        elif case == "jwt":
             bad["functions"][0]["verify_jwt"] = False
+        else:
+            next(x for x in bad["functions"] if x["slug"] == "delete-account").pop("testing001_r2_migration")
         try:
             verify(bad)
         except ValueError:

@@ -107,7 +107,7 @@ assert.match(source.deleteAccount, /admin\.auth\.getUser\(token\)/, "account del
 // Recent sign-in is based on the AMR of the exact already-authenticated JWT.
 assert.match(source.deleteAccount, /!hasRecentInteractiveSignIn\(token, user\.id\)/, "account deletion must require recent authentication");
 assert.ok(source.deleteAccount.indexOf("admin.auth.getUser(token)") < source.deleteAccount.indexOf("!hasRecentInteractiveSignIn(token, user.id)") &&
-  source.deleteAccount.indexOf("!hasRecentInteractiveSignIn(token, user.id)") < source.deleteAccount.indexOf("completeAccountDeletion(admin, user.id)"),
+  source.deleteAccount.indexOf("!hasRecentInteractiveSignIn(token, user.id)") < source.deleteAccount.indexOf("completeAccountDeletion(admin, user.id, cleanupR2)"),
   "JWT validation and the recent interactive sign-in gate must precede destructive work");
 const recentSignIn = readFileSync("supabase/functions/_shared/recent-sign-in.ts", "utf8");
 assert.match(recentSignIn, /decoded\.sub !== userId/, "recent sign-in must bind the verified identity");
@@ -122,7 +122,7 @@ assert.doesNotMatch(recentSignIn, /decoded\.(?:iat|auth_time)\b/, "token issue/r
 assert.match(source.deleteAccount, /body\.confirmation !== "DELETE"/, "account deletion must require exact DELETE confirmation");
 assert.match(source.deleteAccount, /body\.email\.trim\(\)\.toLowerCase\(\) !== \(user\.email \?\? ""\)/, "account deletion must require matching email");
 assert.match(source.deleteAccount, /profile\?\.platform_role === "owner"/, "self-service deletion must protect the platform owner");
-assert.match(source.deleteAccount, /completeAccountDeletion\(admin, user\.id\)/, "account deletion must retain its durable workflow");
+assert.match(source.deleteAccount, /completeAccountDeletion\(admin, user\.id, cleanupR2\)/, "account deletion must retain its durable workflow");
 
 assert.match(source.manageAccounts, /admin\.auth\.getUser\(token\)/, "account management must verify the caller JWT");
 assert.match(source.manageAccounts, /admin\.rpc\(\s*"is_account_active_for_user"/, "account management must independently verify owner account activity");
@@ -139,6 +139,12 @@ assert.match(source.manageAccounts, /actorProfile\?\.platform_role !== "owner"/,
 assert.match(source.manageAccounts, /targetId === actor\.id/, "account management must prevent self-targeting");
 assert.match(source.manageAccounts, /targetProfile\?\.platform_role === "owner"/, "account management must protect owner targets");
 assert.match(source.manageAccounts, /body\.confirmation !== "DELETE"/, "account deletion through owner management must require exact confirmation");
+for (const sourceFile of [source.deleteAccount, source.manageAccounts]) {
+  assert.match(sourceFile, /const cleanupR2 = createR2DeletionGate\(/, "account deletion must construct the R2 cleanup boundary");
+  assert.match(sourceFile, /r2-deletion-gate\.mjs/, "account deletion must import the reviewed R2 cleanup boundary");
+}
+assert.match(source.manageAccounts, /completeAccountDeletion\(admin, targetId, cleanupR2\)/);
+assert.match(source.manageAccounts, /resumeAccountDeletion\(admin, body\.userId, cleanupR2\)/);
 
 assert.match(source.deleteEvidence, /admin\.rpc\("is_account_active_for_user"/, "evidence deletion must verify account activity");
 assert.match(source.deleteEvidence, /profile\?\.platform_role === "owner"/, "platform owners must remain excluded from evidence deletion");

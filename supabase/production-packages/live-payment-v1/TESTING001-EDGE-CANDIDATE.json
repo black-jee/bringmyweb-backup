@@ -2,14 +2,14 @@
   "version": 1,
   "lane": "testing001",
   "target_project": "vctyqqzedytovfsayqae",
-  "source_commit": "2af2bea4e058cc10bdb9ea4f3bc8f7806ca217cb",
+  "source_commit": "03d01c435bacdf15f059a5a687894070bcff3916",
   "status": "review_only_no_hosted_deployment",
   "required_atomic_sql_modules": 5,
   "functions": [
     {
       "slug": "create-site-test-payment-order",
       "verify_jwt": true,
-      "observed_version": 16,
+      "observed_version": 17,
       "entrypoint": "supabase/functions/create-site-test-payment-order/index.ts",
       "files": [
         {
@@ -44,7 +44,7 @@
     {
       "slug": "create-site-test-payment-upgrade-order",
       "verify_jwt": true,
-      "observed_version": 2,
+      "observed_version": 3,
       "entrypoint": "supabase/functions/create-site-test-payment-upgrade-order/index.ts",
       "files": [
         {
@@ -76,12 +76,12 @@
     {
       "slug": "delete-account",
       "verify_jwt": true,
-      "observed_version": 20,
+      "observed_version": 21,
       "entrypoint": "supabase/functions/delete-account/index.ts",
       "files": [
         {
           "path": "supabase/functions/delete-account/index.ts",
-          "git_blob": "65a1b784808ca5e345c56264c03d5019b9643275"
+          "git_blob": "b33bf1b6f911d890f10aea93b56b6222177ecf26"
         },
         {
           "path": "supabase/functions/_shared/request-body.ts",
@@ -93,27 +93,32 @@
         },
         {
           "path": "supabase/functions/_shared/account-deletion.ts",
-          "git_blob": "7491a4f6cc9d8239fbac26aeb7cebe3bc9eab354"
+          "git_blob": "e03ff1a246bd76850c2882cd46d8494d43b53bd4"
         },
         {
           "path": "supabase/functions/_shared/recent-sign-in.ts",
           "git_blob": "95170309255eaad19c125d0b6a5eec6f67d5e247"
+        },
+        {
+          "path": "supabase/functions/_shared/r2-deletion-gate.mjs",
+          "git_blob": "8555b77689d9cce6030e36789988e4d9e7fa22cd"
         }
       ],
       "sql_prerequisites": [
         "site_test_payment_deletion_barrier.sql",
         "site_test_payment_retention.sql"
-      ]
+      ],
+      "testing001_r2_migration": "20261207042854_r2_preview_validated_read_cleanup_session_receipts"
     },
     {
       "slug": "manage-user-accounts",
       "verify_jwt": true,
-      "observed_version": 18,
+      "observed_version": 19,
       "entrypoint": "supabase/functions/manage-user-accounts/index.ts",
       "files": [
         {
           "path": "supabase/functions/manage-user-accounts/index.ts",
-          "git_blob": "eb737de27517aaabef42248cdaae06b440ef88f9"
+          "git_blob": "752ac3e99f79d039e2e0660b2927c9424876b352"
         },
         {
           "path": "supabase/functions/_shared/request-body.ts",
@@ -121,13 +126,18 @@
         },
         {
           "path": "supabase/functions/_shared/account-deletion.ts",
-          "git_blob": "7491a4f6cc9d8239fbac26aeb7cebe3bc9eab354"
+          "git_blob": "e03ff1a246bd76850c2882cd46d8494d43b53bd4"
+        },
+        {
+          "path": "supabase/functions/_shared/r2-deletion-gate.mjs",
+          "git_blob": "8555b77689d9cce6030e36789988e4d9e7fa22cd"
         }
       ],
       "sql_prerequisites": [
         "site_test_payment_deletion_barrier.sql",
         "site_test_payment_retention.sql"
-      ]
+      ],
+      "testing001_r2_migration": "20261207042854_r2_preview_validated_read_cleanup_session_receipts"
     }
   ]
 }

@@ -17,6 +17,11 @@ on:
       - "supabase/functions/**"
       - "supabase/config.toml"
   workflow_dispatch:
+  # Explicit workflow edits only; ordinary application pushes do not start this build.
+  push:
+    branches: [preview/ui-reconstruction-20261206]
+    paths:
+      - '.github/workflows/bringmyweb-build-validation.yml'
 
 permissions:
   contents: read
@@ -46,6 +51,19 @@ jobs:
         run: npm ci
         timeout-minutes: 10
 
+      - name: Verify pinned Testing001 Edge candidate
+        run: python3 scripts/check-testing001-edge-candidate.py
+        timeout-minutes: 2
+
+      - name: Check actual deletion Edge entrypoints
+        run: npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/delete-account/index.ts supabase/functions/manage-user-accounts/index.ts
+        timeout-minutes: 5
+
       - name: Run complete prebuild validation and production frontend build
         run: npm run build
         timeout-minutes: 25
+
+      - name: Testing001 anonymous R2 HTTP boundary
+        if: ${{ !cancelled() && github.ref_name == 'preview/ui-reconstruction-20261206' }}
+        run: python3 scripts/check-testing001-r2-http.py
+        timeout-minutes: 2
