@@ -93,8 +93,8 @@ if (deploymentEnvironment === "production") {
     console.error("[deployment-env] Production must use a separate Supabase project; Testing001 is Preview-only.");
     process.exit(1);
   }
-  if (isCloudflareBuild && productionUrl.hostname !== "gttcbcmwibafbvkebhhh.supabase.co") {
-    console.error("[deployment-env] Cloudflare Production must target the approved BringMyWeb Production project.");
+  if (productionUrl.hostname !== "gttcbcmwibafbvkebhhh.supabase.co") {
+    console.error("[deployment-env] " + platform + " Production must target the approved BringMyWeb Production project.");
     process.exit(1);
   }
   if (supabaseUrl.origin !== productionUrl.origin) {
