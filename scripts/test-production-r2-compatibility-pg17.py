@@ -86,7 +86,7 @@ def run():
    psql((ROOT/'tests/site-studio/production-r2-closed.pg17.sql').read_bytes())
    psql((ROOT/'tests/site-studio/production-r2-auth-deletion.pg17.sql').read_bytes())
    print('PASS: malformed document rejects entire atomic installation; clean retry succeeds',flush=True)
-   release=(ROOT/'supabase/proposals/production-r2/14-service-rpc-release.sql').read_bytes()
+   release=runpy.run_path(str(ROOT/'scripts/assemble-production-r2-closed.py'))['assemble_service_release']().encode()
    psql(release)
    psql((ROOT/'tests/site-studio/production-r2-service-release.pg17.sql').read_bytes())
    try:psql(release,capture=True)

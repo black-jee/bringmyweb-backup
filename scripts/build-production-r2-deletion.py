@@ -19,7 +19,10 @@ def build():
             s=s.replace('createR2DeletionGate','createProductionR2DeletionGate').replace('R2_CLEANUP_ENDPOINT','R2_PRODUCTION_CLEANUP_ENDPOINT').replace('R2_CLEANUP_TOKEN','R2_PRODUCTION_CLEANUP_TOKEN')
             data=s.encode()
         files[path]=data
-    files['supabase/functions/_shared/r2-deletion-gate.mjs']=(ROOT/'supabase/production-packages/customer-deletion-r2-v1/r2-deletion-gate.mjs').read_bytes()
+    gate_path='supabase/production-packages/customer-deletion-r2-v1/r2-deletion-gate.mjs'
+    gate=(ROOT/gate_path).read_bytes()
+    if hashlib.sha1(f'blob {len(gate)}\0'.encode()+gate).hexdigest()!='77786666e652afd23545ee45a053d400133a01ee':raise ValueError('source drift: '+gate_path)
+    files['supabase/functions/_shared/r2-deletion-gate.mjs']=gate
     if len(files)!=6:raise ValueError('unexpected dependency count')
     for p,data in files.items():
         dest=DEST/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(data)

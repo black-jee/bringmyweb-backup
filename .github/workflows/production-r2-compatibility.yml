@@ -7,6 +7,9 @@ on:
       - 'supabase/proposals/r2-*.sql'
       - 'scripts/test-production-r2-compatibility-pg17.py'
       - 'scripts/assemble-production-r2-closed.py'
+      - 'scripts/test-production-r2-package-pins.py'
+      - 'scripts/build-production-r2-deletion.py'
+      - 'supabase/production-packages/customer-deletion-r2-v1/**'
       - 'tests/site-studio/production-r2-closed.pg17.sql'
       - 'tests/site-studio/production-r2-auth-deletion.pg17.sql'
       - 'tests/site-studio/production-r2-service-release.pg17.sql'
@@ -30,6 +33,8 @@ jobs:
           persist-credentials: false
       - name: Compile local harness
         run: python3 -m py_compile scripts/test-production-r2-compatibility-pg17.py
+      - name: Exact release package and source drift rejection (offline)
+        run: python3 scripts/test-production-r2-package-pins.py
       - name: Pinned baseline, payment and R2 replay (network-isolated PostgreSQL 17)
         run: python3 scripts/test-production-r2-compatibility-pg17.py
       - name: Atomic closed installation and rollback (separate disposable PostgreSQL 17)
