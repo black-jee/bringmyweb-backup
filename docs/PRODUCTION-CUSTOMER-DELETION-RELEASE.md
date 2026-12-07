@@ -1,3 +1,13 @@
+## Single-job operator recovery checkpoint — 2026-12-07
+
+- Prepared a manual Testing001-only recovery utility (scripts/recover-existing-deletion.ts and scripts/recover-existing-deletion-cli.ts); no new public endpoint, no owner dashboard, no scheduled operation. Exact project, exact UUID confirmation and mandatory R2 gate; no Auth administration exposed to recovery core. SQL must prove Auth absence and an existing durable deletion job. R2 recheck, Storage removal receipt and job completion remain mandatory.
+- Commits 097dfc15d94a69ccd3b7de0d9ac98701bf399dd9 and ad49d4208d361c84309b4f41eadba9ab72678418. CI 47788461759 and 47788615715 green; final seven isolated tests and entry-point typecheck passed. No secret-bearing execution or real customer deletion. Production deliberately rejected by utility; a future Production-specific version needs explicit approval, compatible R2 boundary and hosted acceptance.
+- Actual read-only deletion-job inventory: Testing001 0, Production 0, including Auth-present and Auth-absent categories. No recovery job to execute.
+- Read-only Testing001 payment inventory: 10 paid/verified orders, 10 processed webhooks and attached finalized versions; four created/pending orders with provider order IDs, no local payment IDs, no webhook or finalized version. Targeted Razorpay fetch_order failed internally; provider status and mode remain unverified. No order cancellation, replacement, refund or entitlement mutation. Never infer non-payment from absent local evidence.
+- Remaining hard blockers unchanged: dedicated QA identity and protected credentials, R2 secret configuration/activation, actual provider verification, authenticated acceptance, Production release approval. No new deployment because no customer application source changed.
+
+---
+
 # Production customer account deletion — release review
 
 Target: gttcbcmwibafbvkebhhh. Candidate: delete-account only. JWT verification stays enabled. No automatic installation or deployment.
