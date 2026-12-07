@@ -1,3 +1,14 @@
+## Verified Preview and R2 final closed-lane checkpoint — 2026-12-07
+
+- Expanded isolated validation 47755141748 succeeded on 55d9ce825819c74e48a7a2f735925e59f15093f3: actual logs 225/225 runtime tests (7 provider harness Node + 11 Worker mock + 39 Deno + 25 account deletion + 13 adapter + 130 focused), 14/14 closed-config checks, 7/7 candidate inventory/rejection checks, six PostgreSQL17 stages, 8/8 hosted HTTP permission checks (seven service-only RPCs all HTTP401/42501, private schema HTTP406/PGRST106). No failed or skipped release checks in this isolated job.
+- Actual R2 proof result 6/6, schedule removed, absolute expiry verified before deleting exactly 8 synthetic objects; final prefix empty. Deleted ONLY separate temporary bringmyweb-r2-provider-proof Worker, verified absent; original bringmyweb-assets-preview and blackjee Workers remain. No real asset/marker deletion.
+- Final Testing001 catalog read: zero R2 reservations, permanent fences, deletion jobs. Fence SQL installed at 20261207051523, core RPC SQL at 20261207042854, deletion Edge v22 and management v20 remain verified. Hosted app Worker remains closed and not the new full candidate.
+- Preview https://bringmyweb-backup-zejv7yse1-black-jee.vercel.app READY, verified 34db3d4 application code; full Site Studio 1455/1455, browser smoke 10/10 (47754742401), Edge unauthorized HTTP 4/4 (47751462974), isolated suite above. Production latest Vercel deployment still dpl_DYUdGTCrxLUB7tfqZZEZrnhJYHSi on f2d7bc050a08736d01a492bc710490f4ab9aae1a. No Production writes, no auto deploy link, no paid plan changes.
+- RELEASE STATUS: Preview available for QA on legacy private Supabase assets. Not public-production-ready and R2 is NOT customer-active. Remaining blockers: approved secure credential installation (Supabase connector lacks secret write/auth admin action; do not transmit tokens in chat or source), deployment of verified full Worker and end-to-end authenticated asset lifecycle including active-account uncertain PUT/orphan cleanup, dedicated QA identity and the 17-item authenticated/customer acceptance matrix including Test Mode payment/upgrade/cancel/refund/expiry; production schema/template/Edge parity, commercial hosting eligibility, legal/retention and Live payment checks. Do not count anonymous browser smoke as customer acceptance. Production stays closed.
+
+
+---
+
 ## Closed R2 deploy configuration regression — 2026-12-07
 
 - Checked Cloudflare proof namespace at 05:02:39 UTC, before scheduled run: zero objects, no receipt. Do not infer a provider pass. Separate scheduled proof Worker and its schedule unchanged.
