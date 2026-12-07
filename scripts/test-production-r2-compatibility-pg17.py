@@ -84,6 +84,7 @@ def run():
    psql(b"update public.site_drafts set document='{}' where id='dddddddd-dddd-4ddd-8ddd-dddddddddddd';")
    psql(package.encode())
    psql((ROOT/'tests/site-studio/production-r2-closed.pg17.sql').read_bytes())
+   psql((ROOT/'tests/site-studio/production-r2-auth-deletion.pg17.sql').read_bytes())
    print('PASS: malformed document rejects entire atomic installation; clean retry succeeds',flush=True)
    return
   for path,pin in R2_PINS:

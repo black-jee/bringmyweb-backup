@@ -4,6 +4,8 @@ on:
     branches: [preview/ui-reconstruction-20261206]
     paths:
       - 'supabase/production-packages/customer-deletion-v1/**'
+      - 'supabase/production-packages/customer-deletion-r2-v1/**'
+      - 'scripts/build-production-r2-deletion.py'
       - 'supabase/functions/delete-account/**'
       - 'supabase/functions/_shared/account-deletion*'
       - 'supabase/functions/_shared/r2-deletion-gate*'
@@ -26,3 +28,5 @@ jobs:
       - run: python3 scripts/check-production-customer-deletion.py
       - run: npx --yes deno@2.9.6 test supabase/functions/_shared/account-deletion.test.ts supabase/functions/_shared/account-deletion-production.test.ts
       - run: node --test tests/site-studio/account-deletion-cors.test.js supabase/functions/_shared/r2-deletion-gate.test.mjs
+      - run: python3 scripts/build-production-r2-deletion.py
+      - run: npx --yes deno@2.9.6 test supabase/production-packages/customer-deletion-r2-v1/r2-deletion-gate.test.ts
