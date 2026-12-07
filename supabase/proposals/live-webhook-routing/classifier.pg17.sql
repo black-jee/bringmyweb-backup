@@ -33,7 +33,9 @@ do $$begin
  if exists(select 1 from public.classify_site_live_paid_order('order_test')) then raise exception 'test lane leak'; end if;
  if exists(select 1 from public.classify_site_live_paid_order('order_missing')) or exists(select 1 from public.classify_site_live_paid_order(null)) then raise exception 'unknown route'; end if;
  if (select count(*) from public.classify_site_live_paid_order('order_collision'))<>2 then raise exception 'collision hidden'; end if;
- if has_table_privilege(current_user,'private.site_publishing_orders','select') or has_table_privilege(current_user,'private.site_live_payment_upgrade_orders','select') then raise exception 'raw payment table exposed'; end if;
+ if exists(select 1 from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relname in ('site_publishing_orders','site_live_payment_upgrade_orders') and has_table_privilege(current_user,c.oid,'select')) then raise exception 'raw payment table exposed'; end if;
+ begin execute 'select 1 from private.site_publishing_orders'; raise exception 'raw base table read succeeded'; exception when insufficient_privilege then null; end;
+ begin execute 'select 1 from private.site_live_payment_upgrade_orders'; raise exception 'raw upgrade table read succeeded'; exception when insufficient_privilege then null; end;
 end$$;
 reset role;
 update private.site_publishing_orders set provider_order_id='order_late' where id='00000000-0000-4000-8000-000000000004';
