@@ -1,3 +1,13 @@
+## Real provider concurrency proof passed; browser runner compatibility fix — 2026-12-07
+
+- Actual Cloudflare receipt (retrieved at 05:12:38 UTC) status 200, code proof_passed, scheduledTime 1796620252000; all six results true: singleConditionalWinner, markerFirst, writeFirst, race1, race2, race3. Independent R2 listing confirmed eight exact synthetic objects: once and duplicate size 3; marker-first, write-first and race-1/2/3 size 0, application/octet-stream, custom r2FenceClaim=synthetic-proof; result.json size 185. This verifies provider conditional-create and marker races in the tested cases, not full hosted application behavior.
+- At 05:13:01 UTC removed the temporary Worker schedule and read back schedules=[]; workers.dev and preview URLs disabled. Retain synthetic lock and receipt until absolute expiry 05:18 UTC; clean only known synthetic test objects after expiry, verify no in-flight work. Do not delete actual permanent fences. Application Worker still closed.
+- Preview dpl_5NNnrcKu6nArMWr8MNA5QPzEzQzc READY, exact 34db3d4; Vercel build logs confirm preview env validation and Vite build success. First browser workflow 47754556064 failed before browser execution because ubuntu-latest resolves Ubuntu 26.04 and Playwright 1.58.2 does not support Chromium on it. Pin runner to ubuntu-24.04, preserving test expectations. New run pending, no browser pass claimed.
+- No Production changes, new paid service or R2 feature activation. Retention/credential design, actual authenticated acceptance and permanent fence SQL remain separately gated.
+
+
+---
+
 ## Verified latest Preview deployment and browser acceptance candidate — 2026-12-07
 
 - User requested completion of remaining Preview scope. Confirmed exact application code unchanged from full green ef81365 (only docs, proof harness, validation workflows and closed Worker configuration changed). Vercel project bringmyweb-backup, Testing001 URL and public publishable key verified in Preview env without printing values; test payment/trial/private asset gates true, Production schema and R2 upload false, R2 read absent. No Git integration/auto-deploy enabled.
