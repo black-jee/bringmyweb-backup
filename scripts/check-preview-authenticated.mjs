@@ -28,9 +28,15 @@ async function main(){
    const context=await browser.newContext({viewport,isMobile:viewport.width===390,hasTouch:viewport.width===390,serviceWorkers:'block'});
    try{
     const blocked=[],errors=[];
+    let qaPublicKey;
     await context.route('**/*',async route=>{
      const request=route.request();
-     if(permitRequest(request.method(),request.url()))return route.continue();
+     if(permitRequest(request.method(),request.url())){
+      if(r2Boundary&&new URL(request.url()).origin===API&&new URL(request.url()).pathname==='/auth/v1/token'&&request.method()==='POST'){
+       qaPublicKey=request.headers().apikey;
+      }
+      return route.continue();
+     }
      const u=new URL(request.url());
      if(!['GET','HEAD','OPTIONS'].includes(request.method())||u.origin===API||u.origin.endsWith('.supabase.co'))blocked.push('blocked');
      return route.abort();
@@ -63,26 +69,28 @@ async function main(){
     const status=authResponse.status();
     console.log('QA auth HTTP status:',status);
     assert.equal(status,200,'QA login did not succeed');
+    step('post_login');
+    // Wait for the real application's authorized return-to redirect; do not race
+    // its session/profile verification by forcing a second page navigation.
+    await page.waitForURL(url=>url.origin===PREVIEW&&url.pathname==='/studio'&&url.searchParams.get('page')==='templates',{timeout:45000,waitUntil:'domcontentloaded'});
     if(r2Boundary){
-     step('capture_authenticated_response');
-     let credentials,publicKey;
-     try{
-      credentials=await authResponse.json();
-      publicKey=(await authResponse.request().allHeaders()).apikey;
-     }catch{throw Error('auth response capture unavailable');}
+     step('capture_persisted_qa_session');
+     // Read only the exact Testing001 session on the pinned Preview origin.
+     // Do not export refresh tokens, storage snapshots, traces or other keys.
+     await page.waitForFunction(()=>location.origin==='https://bringmyweb-backup-2doqiccl8-black-jee.vercel.app'&&!!localStorage.getItem('sb-vctyqqzedytovfsayqae-auth-token'),{},{timeout:15000});
+     const accessToken=await page.evaluate(()=>{
+      if(location.origin!=='https://bringmyweb-backup-2doqiccl8-black-jee.vercel.app')return null;
+      try{return JSON.parse(localStorage.getItem('sb-vctyqqzedytovfsayqae-auth-token')??'null')?.access_token??null;}catch{return null;}
+     });
      step('hosted_r2_authenticated_boundary');
      try{
-      const result=await checkAuthenticatedR2Boundary({accessToken:credentials.access_token,publicKey});
+      const result=await checkAuthenticatedR2Boundary({accessToken,publicKey:qaPublicKey});
       console.log('PASS real QA Auth and service-only R2 RPCs:',result.denied,'project inventory:',result.projectInventory);
      }catch(error){
       console.log('R2 boundary diagnostic:',error instanceof R2BoundaryError?error.code:'transport_or_parse_error');
       throw Error('R2 boundary incomplete');
      }
     }
-    step('post_login');
-    // Wait for the real application's authorized return-to redirect; do not race
-    // its session/profile verification by forcing a second page navigation.
-    await page.waitForURL(url=>url.origin===PREVIEW&&url.pathname==='/studio'&&url.searchParams.get('page')==='templates',{timeout:45000,waitUntil:'domcontentloaded'});
     step('gallery_navigation');
     await page.locator('.studio-template-gallery-dashboard').waitFor({state:'visible',timeout:45000});
     const cards=page.locator('.bmw-template-card[data-template-id]');
