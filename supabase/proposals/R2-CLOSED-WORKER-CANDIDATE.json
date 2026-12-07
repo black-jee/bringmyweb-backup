@@ -1,14 +1,14 @@
 {
   "version": 1,
   "status": "closed_review_only",
-  "source_commit": "84e74709a7d3718419a499fd228925d41519f915",
+  "source_commit": "1bb54c22e54bedfe0bbeb0dc5acd34de04c05f68",
   "worker": "bringmyweb-assets-preview",
   "bucket": "bringmyweb-assets-preview",
   "target_project": "vctyqqzedytovfsayqae",
   "entrypoint": "supabase/proposals/r2-assets/worker.ts",
   "config": {
     "path": "wrangler.r2-preview.toml",
-    "git_blob": "08abd656564191e16a374a7d640a84469b8ded1a"
+    "git_blob": "6ee142869ad290952a90c7353c7bb0ed56589286"
   },
   "files": [
     {
@@ -32,8 +32,12 @@
       "git_blob": "f61fea2dbda3e356706920881ed4b6a8f8fe86cf"
     },
     {
+      "path": "supabase/proposals/r2-assets/active-account-recovery-scheduled.mjs",
+      "git_blob": "b3151d40ea3204459a24c720620bf8562b099727"
+    },
+    {
       "path": "supabase/proposals/r2-assets/active-account-recovery.mjs",
-      "git_blob": "39fc8b831aeacacffee5c1dd3ee60df83c308666"
+      "git_blob": "59394b5fe4f9514ce04a153e2f0645e85e5fbff7"
     },
     {
       "path": "supabase/proposals/r2-assets/cleanup-core.ts",
@@ -81,7 +85,7 @@
     },
     {
       "path": "supabase/proposals/r2-assets/worker.ts",
-      "git_blob": "81cc4d457df7bfa9de9bb5ea5c750a90ee2bcb7d"
+      "git_blob": "9a4f946d98199552cc07c3101d855d1816ff9974"
     }
   ],
   "required_hosted_migration": "20261207042854",

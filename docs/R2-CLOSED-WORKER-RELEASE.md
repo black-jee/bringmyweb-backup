@@ -1,3 +1,9 @@
+## Closed scheduled recovery integration — 2026-12-07
+
+- Source 1bb54c22e54bedfe0bbeb0dc5acd34de04c05f68: integrated scheduler into candidate Worker, added seventh default-false flag, Cron/routing remain disabled. One bounded batch per tick, existing SQL claims and provider budgets. Failed row no longer blocks later independent rows in the same batch; cross-batch starvation for eight persistently blocked oldest rows remains open. Added three integrated scheduler tests, one batch-progress test, compiled closed scheduled smoke. Exact 19-module manifest updated. CI pending; no deployed Worker, Production or storage change.
+
+---
+
 ## Launch continuation: validated scheduler proposal and remaining gates — 2026-12-07
 
 - Actual commit 72a9f5667429a32e2b4493605f1bd642077d372e adds the bounded closed recovery scheduler proposal and 12 local tests (12/12). Both focused CI runs succeeded: closed Worker build https://github.com/black-jee/bringmyweb-backup/actions/runs/47774858707 and R2 isolated validation https://github.com/black-jee/bringmyweb-backup/actions/runs/47774858856 (all seven PG17 stages and hosted anonymous boundary). Scheduler remains separate from the Worker and no Cron is enabled. The deployed closed candidate stays version 3, e7b9bb8d-818c-4585-9d7e-4dcd7610fce7, pinned to c88f698.

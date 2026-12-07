@@ -37,6 +37,13 @@ jobs:
           }
           assert.equal((await worker.fetch(new Request('https://example.invalid/v1/assets/'+id+'/ast_test',{method:'PUT',headers:{Origin:'https://untrusted.invalid'}}),env)).status,403);
           console.log('7/7 compiled closed route cases passed');
+          assert.equal(typeof worker.scheduled,'function');
+          let accesses=0;
+          const previousFetch=globalThis.fetch;
+          globalThis.fetch=()=>{accesses++;throw Error('unexpected network call');};
+          try {await worker.scheduled({cron:'*/15 * * * *',scheduledTime:Math.floor(Date.now()/900000)*900000},new Proxy(env,{get(target,key){if(key==='SUPABASE_SERVICE_KEY'||key==='SUPABASE_PUBLIC_KEY'||key==='ASSETS'){accesses++;throw Error('closed handler accessed credentials or storage');}return target[key];}}));} finally {globalThis.fetch=previousFetch;}
+          assert.equal(accesses,0);
+          console.log('Compiled scheduled handler closed smoke passed');
           JS
       - name: Emit verified non-secret module transport
         run: |
