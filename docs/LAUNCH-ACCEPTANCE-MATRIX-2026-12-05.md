@@ -1,3 +1,9 @@
+## Owner dashboard evidence — 2026-12-08 IST
+
+Owner supplied Razorpay dashboard screenshots showing TEST mode. Payments list contains captured transactions for all three current plan prices. Orders list displays all four previously unresolved Testing001 provider orders: two INR 300, one INR 700, one INR 1200, each matched by provider order reference suffix and amount; each displays zero payment attempts. The corresponding database rows were created, verification pending, webhook not received, no provider payment ID or finalized publication. This supports abandoned/unattempted checkout classification at the time of observation; no captured-payment discrepancy is indicated for these four. The order-status column is not visible in the screenshot and the Razorpay connector's order lookup returned an internal error, so no independent API reconciliation or terminal status assertion. Preserve records and normal reconciliation safeguards; no manual cancellation, refund, capture, entitlement grant or deletion. Do not repeat payments to obtain evidence already available. No screenshots or provider identifiers stored in this public repository. No CI dispatch, deployment or Production change.
+
+---
+
 ## Actual Testing001 payment evidence by plan — latest 2026-12-07 checkpoint
 
 Read-only aggregate queries against private.site_test_payment_orders (not the legacy private.site_publishing_orders, which is empty in Testing001). This supersedes the "not demonstrated" historical plan-level ledger statuses in rows 6 and 7 below; do not create duplicate test orders just to establish paid ledger evidence.
