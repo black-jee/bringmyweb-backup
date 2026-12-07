@@ -53,16 +53,31 @@ async function main(){
     page.on('request',req=>{const kind=resourceKind(req);if(kind)network[kind].started++;});
     page.on('response',res=>{const kind=resourceKind(res.request());if(kind)network[kind][res.status()>=400?'httpError':'ok']++;});
     page.on('requestfailed',req=>{const kind=resourceKind(req);if(kind)network[kind].failed++;});
-    page.on('pageerror',error=>{
+    const reportError=(error,kind)=>{
      // Only fixed error categories and validated static bundle coordinates.
      // Never emit arbitrary messages, URLs, stack traces, DOM or customer data.
      const types=['TypeError','ReferenceError','RangeError','SyntaxError','AbortError','SecurityError','NotAllowedError','Error'];
      const type=types.includes(error.name)?error.name:'other';
-     const patterns=[['sandbox_storage',/sandboxed.*allow-same-origin|Access is denied for this document|Storage is disabled inside/],['cross_origin_frame',/Blocked a frame|cross-origin frame|cross-origin object|Permission denied to access property/],['storage_access',/localStorage|sessionStorage|StorageAccess/],['sandbox_navigation',/navigate.*sandbox|Unsafe attempt to initiate navigation/],['insecure_context',/insecure context|secure context/],['restricted_operation',/The operation is insecure|not allowed by the user agent|not allowed in this context/],['react_minified',/Minified React error #\d+/],['undefined_property',/Cannot read properties of (undefined|null)/],['not_a_function',/is not a function/],['undefined_variable',/is not defined/],['resize_observer',/ResizeObserver loop/],['chunk_load',/Failed to fetch dynamically imported module|Loading chunk/],['network_fetch',/Failed to fetch|NetworkError/],['aborted',/AbortError|aborted/],['playback',/play\(\) request|autoplay/],['dom_removal',/removeChild|insertBefore/],['promise_rejection',/Unhandled promise rejection/]];
+     const patterns=[['sandbox_storage',/sandboxed.*allow-same-origin|Access is denied for this document|Storage is disabled inside/],['cross_origin_frame',/Blocked a frame|cross-origin frame|cross-origin object|Permission denied to access property/],['storage_access',/localStorage|sessionStorage|StorageAccess/],['sandbox_navigation',/navigate.*sandbox|Unsafe attempt to initiate navigation/],['insecure_context',/insecure context|secure context/],['restricted_operation',/The operation is insecure|not allowed by the user agent|not allowed in this context/],['react_minified',/Minified React error #\d+/],['initialization_order',/before initialization|uninitialized variable/],['missing_export',/does not provide an export|not exported/],['undefined_property',/Cannot read properties of (undefined|null)/],['not_a_function',/is not a function/],['undefined_variable',/is not defined/],['resize_observer',/ResizeObserver loop/],['chunk_load',/Failed to fetch dynamically imported module|Loading chunk/],['network_fetch',/Failed to fetch|NetworkError/],['aborted',/AbortError|aborted/],['playback',/play\(\) request|autoplay/],['dom_removal',/removeChild|insertBefore/],['promise_rejection',/Unhandled promise rejection/]];
      const category=patterns.find(([,pattern])=>pattern.test(String(error.message)))?.[0]??'other';
      const frames=String(error.stack??'').split(PREVIEW+'/assets/').slice(1).map(part=>part.match(/^([A-Za-z0-9_-]{1,100}\.js):(\d{1,8}):(\d{1,8})/)).filter(Boolean).slice(0,5).map(m=>m[1]+':'+m[2]+':'+m[3]);
-     errors.push('pageerror');
-     console.log('QA page error diagnostic:',JSON.stringify({stage,type,category,frames}));
+     errors.push(kind);
+     console.log('QA page error diagnostic:',JSON.stringify({stage,kind,type,category,reactCode: String(error.message).match(/Minified React error #(\d{1,4})\b/)?.[1]??null,frames}));
+    };
+    page.on('pageerror',error=>reportError(error,'pageerror'));
+    // The React error boundary catches errors, so pageerror alone misses them.
+    // Report fixed categories and static bundle coordinates, never console text.
+    const renderDiagnostics=[];
+    page.on('console',message=>{
+     if(message.type()!=='error')return;
+     const prefix=message.text();
+     if(!prefix.startsWith('Application failed to render:')&&!prefix.startsWith('Application module failed to load:'))return;
+     const handle=message.args()[1];
+     if(!handle)return;
+     const work=handle.evaluate(error=>({name:String(error?.name??''),message:String(error?.message??''),stack:String(error?.stack??'')}))
+      .then(error=>reportError(error,'caught_render_error'))
+      .catch(()=>{errors.push('caught_render_error');});
+     renderDiagnostics.push(work);
     });
     step('login_navigation');
     const galleryPath='/studio?page=templates';
@@ -104,7 +119,8 @@ async function main(){
     }
     step('gallery_navigation');
     try{
-     await page.locator('.studio-template-gallery-dashboard').waitFor({state:'visible',timeout:45000});
+     await page.locator('.studio-template-gallery-dashboard, .public-entry-error').first().waitFor({state:'visible',timeout:45000});
+     assert.ok(await page.locator('.studio-template-gallery-dashboard').isVisible(),'gallery did not render');
     }catch(error){
      // No DOM text, raw URLs, storage contents, screenshots or traces.
      let state=null;
@@ -124,6 +140,7 @@ async function main(){
        };
       },PREVIEW,{timeout:3000});
      }catch{/* Diagnostic unavailable; preserve the original failure. */}
+     await Promise.allSettled(renderDiagnostics);
      console.log('QA gallery failure diagnostic:',JSON.stringify({state,network,blocked:blocked.length,pageErrors:errors.length}));
      throw error;
     }
