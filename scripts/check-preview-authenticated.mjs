@@ -78,7 +78,7 @@ async function main(){
      const patterns=[['sandbox_storage',/sandboxed.*allow-same-origin|Access is denied for this document|Storage is disabled inside/],['cross_origin_frame',/Blocked a frame|cross-origin frame|cross-origin object|Permission denied to access property/],['storage_access',/localStorage|sessionStorage|StorageAccess/],['sandbox_navigation',/navigate.*sandbox|Unsafe attempt to initiate navigation/],['insecure_context',/insecure context|secure context/],['restricted_operation',/The operation is insecure|not allowed by the user agent|not allowed in this context/],['react_minified',/Minified React error #\d+/],['initialization_order',/before initialization|uninitialized variable/],['missing_export',/does not provide an export|not exported/],['undefined_property',/Cannot read properties of (undefined|null)/],['not_a_function',/is not a function/],['undefined_variable',/is not defined/],['resize_observer',/ResizeObserver loop/],['stylesheet_preload',/^Unable to preload CSS for /],['chunk_load',/Failed to fetch dynamically imported module|Loading chunk/],['network_fetch',/Failed to fetch|NetworkError/],['aborted',/AbortError|aborted/],['playback',/play\(\) request|autoplay/],['dom_removal',/removeChild|insertBefore/],['promise_rejection',/Unhandled promise rejection/]];
      const category=patterns.find(([,pattern])=>pattern.test(String(error.message)))?.[0]??'other';
      const frames=String(error.stack??'').split(PREVIEW+'/assets/').slice(1).map(part=>part.match(/^([A-Za-z0-9_-]{1,100}\.js):(\d{1,8}):(\d{1,8})/)).filter(Boolean).slice(0,5).map(m=>m[1]+':'+m[2]+':'+m[3]);
-     const stylesheet=String(error.message).match(/^Unable to preload CSS for (?:\/assets\/|https:\/\/bringmyweb-backup-msk1t3kkv-black-jee\.vercel\.app\/assets\/)([A-Za-z0-9_-]{1,100}\.css)$/)?.[1]??null;
+     const stylesheet=String(error.message).match(/^Unable to preload CSS for (?:\/assets\/|https:\/\/bringmyweb-backup-a10nckk07-black-jee\.vercel\.app\/assets\/)([A-Za-z0-9_-]{1,100}\.css)$/)?.[1]??null;
      errors.push(kind);
      console.log('QA page error diagnostic:',JSON.stringify({stage,kind,type,category,stylesheet,reactCode: String(error.message).match(/Minified React error #(\d{1,4})\b/)?.[1]??null,frames}));
     };
@@ -121,9 +121,9 @@ async function main(){
      step('capture_persisted_qa_session');
      // Read only the exact Testing001 session on the pinned Preview origin.
      // Do not export refresh tokens, storage snapshots, traces or other keys.
-     await page.waitForFunction(()=>location.origin==='https://bringmyweb-backup-msk1t3kkv-black-jee.vercel.app'&&!!localStorage.getItem('sb-vctyqqzedytovfsayqae-auth-token'),{},{timeout:15000});
+     await page.waitForFunction(()=>location.origin==='https://bringmyweb-backup-a10nckk07-black-jee.vercel.app'&&!!localStorage.getItem('sb-vctyqqzedytovfsayqae-auth-token'),{},{timeout:15000});
      const accessToken=await page.evaluate(()=>{
-      if(location.origin!=='https://bringmyweb-backup-msk1t3kkv-black-jee.vercel.app')return null;
+      if(location.origin!=='https://bringmyweb-backup-a10nckk07-black-jee.vercel.app')return null;
       try{return JSON.parse(localStorage.getItem('sb-vctyqqzedytovfsayqae-auth-token')??'null')?.access_token??null;}catch{return null;}
      });
      step('hosted_r2_authenticated_boundary');
