@@ -72,6 +72,9 @@ jobs:
       - name: Run complete prebuild validation and production frontend build
         run: npm run build
         env:
+          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: ${{ github.ref_name == 'feature/affiliate-foundation-20261208' && 'preview' || '' }}
+          VITE_SUPABASE_URL: ${{ github.ref_name == 'feature/affiliate-foundation-20261208' && 'https://vctyqqzedytovfsayqae.supabase.co' || '' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_ci_fixture_not_a_real_key"
           VITE_SITE_OWNER_PREVIEW_ENABLED: ${{ github.ref_name == 'feature/affiliate-foundation-20261208' && 'true' || 'false' }}
           VITE_SITE_AFFILIATE_ENABLED: ${{ github.ref_name == 'feature/affiliate-foundation-20261208' && 'true' || 'false' }}
           VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW: ${{ github.ref_name == 'feature/affiliate-foundation-20261208' && 'true' || 'false' }}
