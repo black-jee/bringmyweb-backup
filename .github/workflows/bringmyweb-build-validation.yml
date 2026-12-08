@@ -80,7 +80,8 @@ jobs:
           VITE_SITE_AFFILIATE_ENABLED: ${{ github.ref_name == 'feature/affiliate-foundation-20261208' && 'true' || 'false' }}
           VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW: ${{ github.ref_name == 'feature/affiliate-foundation-20261208' && 'true' || 'false' }}
           VITE_SITE_AFFILIATE_OPERATOR_ENABLED: ${{ github.ref_name == 'feature/affiliate-foundation-20261208' && 'true' || 'false' }}
-          VITE_SITE_AFFILIATE_DEMO_ENABLED: ${{ github.ref_name == 'feature/affiliate-foundation-20261208' && 'true' || 'false' }}
+          VITE_SITE_AFFILIATE_DEMO_ENABLED: "false"
+          VITE_SITE_AFFILIATE_TEST_ENABLED: ${{ github.ref_name == 'feature/affiliate-foundation-20261208' && 'true' || 'false' }}
           VITE_SITE_AFFILIATE_WITHDRAWALS_ENABLED: "false" # financial release remains closed; manual payout queue candidate
         timeout-minutes: 25
 

@@ -3,7 +3,7 @@ import "./affiliate-dashboard.css";
 
 const money=value=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(value||0)/100);
 const count=value=>new Intl.NumberFormat("en-IN").format(Number(value||0));
-export default function AffiliateDashboard({enabled=false,loading=false,error=null,summary=null,onRegister,onRetry,referralOrigin="",withdrawalPanel=null}){
+export default function AffiliateDashboard({enabled=false,loading=false,error=null,summary=null,onRegister,onRetry,referralOrigin="",withdrawalPanel=null,testMode=false}){
  const [copyStatus,setCopyStatus]=useState("");
  if(!enabled)return null;
  const active=summary?.affiliate_status==="active";
@@ -14,14 +14,14 @@ export default function AffiliateDashboard({enabled=false,loading=false,error=nu
  async function copy(){try{await navigator.clipboard.writeText(link);setCopyStatus("Referral link copied.");}catch{setCopyStatus("Copy the link manually.");}}
  return <section className="bmw-affiliate" aria-label="Affiliate dashboard">
   <header><small>BRINGMYWEB PARTNERS</small><h1>Affiliate dashboard</h1><p>Help businesses get online and earn from eligible referrals.</p></header>
-  {import.meta.env.VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW === "true" && <p role="status">Testing preview only. Applications are for testing; no real earnings or payouts are created.</p>}
+  {testMode?<p className="bmw-affiliate-test-note" role="status">Test Mode · Real verified Razorpay test purchases, test-only earnings and withdrawals. No real money.</p>:import.meta.env.VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW === "true" && <p role="status">Testing preview only. Applications are for testing; no real earnings or payouts are created.</p>}
   {loading?<p role="status">Loading your affiliate account…</p>:error?<div role="alert"><p>We could not load your affiliate account.</p>{onRetry&&<button onClick={onRetry}>Try again</button>}</div>:!summary?<article><h2>Become a partner</h2><p>Free to join. Earn 20% on eligible first purchases, subject to program rules.</p><button disabled={!onRegister} onClick={onRegister}>Apply to join</button></article>:<>
    <p role="status">Account status: {summary.affiliate_status}</p>
-   <div className="bmw-affiliate-grid">
+   {!testMode&&<div className="bmw-affiliate-grid">
     {[[ "Pending earnings",money(summary.held_minor)],["Approved earnings",money(summary.approved_minor)],["Paid earnings",money(summary.paid_minor)],["Reversed earnings",money(summary.reversed_minor)],["Referrals",count(summary.referrals)],["Paid referrals",count(summary.paid_referrals)]].map(([label,value])=><article key={label}><h2>{label}</h2><strong>{value}</strong></article>)}
-   </div>
+   </div>}
    {link&&<article><h2>Your referral link</h2><label htmlFor="bmw-affiliate-link">Share this link</label><input id="bmw-affiliate-link" readOnly value={link} onFocus={e=>e.currentTarget.select()}/><button onClick={copy}>Copy link</button><p role="status">{copyStatus}</p></article>}
-   {withdrawalPanel||<article><h2>Withdrawals</h2><p>Minimum payout: ₹500. Withdrawals are not available yet.</p><button disabled>Request withdrawal</button></article>}
+   {testMode&&!active?<article><h2>Application under review</h2><p>Your referral link and earnings dashboard appear after the owner approves your application.</p></article>:withdrawalPanel||<article><h2>Withdrawals</h2><p>Minimum payout: ₹500. Withdrawals are not available yet.</p><button disabled>Request withdrawal</button></article>}
   </>}
  </section>;
 }
