@@ -119,3 +119,11 @@
 .creative-tour small{font-size:10px;font-weight:700;letter-spacing:.07em}.creative-tour p{margin:0;font-size:13px;line-height:1.45}.creative-tour>div{display:flex;flex-wrap:wrap;gap:6px}.creative-tour button{min-height:40px;padding:6px 10px;border:1px solid #B8C8DF;border-radius:8px;background:#fff;color:#25344E;cursor:pointer}.creative-tour button:first-child{background:#4169C9;color:#fff;border-color:#4169C9}
 .easy-editing[data-creative-tour="1"] [data-creative-tour-target="layout"],.easy-editing[data-creative-tour="4"] [data-creative-tour-target="save"],.easy-editing[data-creative-tour="3"] .bio-ps5-done{outline:3px solid #4169C9;outline-offset:2px}
 @media(max-width:760px){.creative-tour{top:auto;bottom:calc(76px + env(safe-area-inset-bottom));right:8px;width:min(320px,calc(100vw - 16px))}}
+
+/* Main actions remain visually distinct from editing tools, especially on phones. */
+.easy-editing__bar .easy-editing__actions>.easy-editing__save{font-weight:750;border-color:var(--bmw-primary);color:var(--bmw-primary-hover);background:var(--bmw-lavender)}
+.easy-editing__bar .easy-editing__actions>.is-primary{font-weight:750;color:white;background:var(--bmw-primary-hover);border-color:var(--bmw-primary-hover)}
+.easy-editing__action-hint{flex:1 1 100%;grid-column:1/-1;margin:0;font-size:12px;color:var(--bmw-amber);font-family:var(--bmw-body)}
+.easy-editing>.creative-help-link{display:inline-flex;align-items:center;justify-content:center;justify-self:start;align-self:flex-start;min-height:44px;margin:4px 12px;padding:6px 12px;border:0;border-radius:var(--bmw-radius-control);background:transparent;color:var(--bmw-primary-hover);font:650 13px var(--bmw-body);cursor:pointer}
+.easy-editing>.creative-help-link:focus-visible{outline:2px solid var(--bmw-primary);outline-offset:2px}
+@media(max-width:760px){.easy-editing__bar .easy-editing__actions{grid-template-columns:repeat(6,minmax(0,1fr))}.easy-editing__bar .easy-editing__actions>button{grid-column:span 2;min-width:0}.easy-editing__bar .easy-editing__actions>.easy-editing__save,.easy-editing__bar .easy-editing__actions>.is-primary{grid-column:span 3;min-height:44px}.easy-editing__bar .easy-editing__actions>.is-primary{font-size:13px}}

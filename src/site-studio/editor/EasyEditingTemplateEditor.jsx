@@ -109,7 +109,7 @@ export default function EasyEditingTemplateEditor({
   const bioNav = useBioPanelNavigation(isBio,recoveryScope,document);
   const bioCustomizing = isBio && Boolean(bioNav.panel);
   const [previewDevice,setPreviewDevice]=useState("auto");
-  const [introOpen,setIntroOpen]=useState(()=>{if(!isBio)return false;try{return !window.localStorage.getItem("bmw-creative-intro-v1");}catch{return false;}});
+  const [introOpen,setIntroOpen]=useState(false);
   const [tourStep,setTourStep]=useState(0);
   const finishTour=()=>{setTourStep(0);setIntroOpen(false);try{window.localStorage.setItem("bmw-creative-intro-v1","1");}catch{}};
   const finishIntro=(device)=>{if(device)setPreviewDevice(device);setIntroOpen(false);if(device)setTourStep(1);else finishTour();};
@@ -365,7 +365,9 @@ export default function EasyEditingTemplateEditor({
         <button type="button" className="easy-editing__save" data-creative-tour-target="save" onClick={save} disabled={saving || Boolean(uploading) || issues.length > 0}>Save changes</button>
         <button type="button" className="is-primary" onClick={publish} disabled={saving || Boolean(uploading) || issues.length > 0}>Publish website</button>
       </div>
+      {issues.length>0&&<p className="easy-editing__action-hint" role="status">Fix the highlighted content issues before saving or publishing.</p>}
     </header>
+    {isBio&&!bioCustomizing&&!introOpen&&tourStep===0&&<button type="button" className="creative-help-link" onClick={()=>setIntroOpen(true)}>Need help editing?</button>}
     {introOpen&&!bioCustomizing&&<div className="creative-intro" role="region" aria-label="Getting started with editing"><strong>Make your website yours</strong><p>Start with Change layout, choose a section design, customize your content, then select Done and Save changes. Desktop preview gives you a wider canvas; mobile editing is always available.</p><div><button type="button" onClick={()=>finishIntro("desktop")}>Use desktop preview</button><button type="button" onClick={()=>finishIntro("mobile")}>Continue on mobile</button><button type="button" onClick={()=>finishIntro()}>Skip</button></div></div>}
     {error && !bioCustomizing && <p className="easy-editing__error" role="alert">{error}</p>}
     {!bioCustomizing && <section className="easy-editing__canvas" aria-label="Website preview">
