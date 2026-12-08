@@ -40,6 +40,7 @@ export function createWorkerDatabase({execute}={}){
  recordClearance:e=>call("clearance",[e.paymentId,e.orderId,e.amountMinor,e.checkedAt,e.digest])
  };
 }
+/** @param {{db?: ReturnType<typeof createWorkerDatabase>, keyId?: string, keySecret?: string, enabled?: boolean, providerCoverageAccepted?: boolean, webhookSecret?: string, merchantAccountId?: string, fetchImpl?: typeof fetch}} options */
 export function createAffiliateWorker({db,keyId,keySecret,enabled=false,providerCoverageAccepted=false,webhookSecret,merchantAccountId,fetchImpl=fetch}={}){
  const worker={
  async reconcile(paymentId){
