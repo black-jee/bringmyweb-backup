@@ -37,4 +37,44 @@ do $$begin
  if exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relname like 'bmw_affiliate_%' and c.relkind='r' and (not c.relrowsecurity or has_table_privilege('authenticated',c.oid,'SELECT') or has_table_privilege('anon',c.oid,'INSERT'))) then raise exception 'affiliate table exposure';end if;
  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='private' and p.proname like 'bmw_affiliate_%' and (has_function_privilege('authenticated',p.oid,'EXECUTE') or has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'affiliate routine exposure';end if;
 end$$;
+-- Simulated mature commissions and independently recorded transfer; no real money.
+do $
+declare a uuid:=gen_random_uuid(); b uuid; partner uuid; code text; cid uuid; pid uuid; adj uuid; i integer;
+begin
+ insert into auth.users(id) values(a);
+ perform set_config('fixture.uid',a::text,true);
+ perform set_config('fixture.owner','yes',true);
+ partner:=private.bmw_affiliate_register();
+ perform private.bmw_affiliate_transition_account(partner,'pending','active','fixture approval');
+ select referral_code into code from private.bmw_affiliates where id=partner;
+ update private.bmw_affiliate_program_settings set withdrawals_enabled=true;
+ for i in 1..3 loop
+ b:=gen_random_uuid();
+ insert into auth.users(id) values(b);
+ perform set_config('fixture.uid',b::text,true);
+ if not private.bmw_affiliate_attribute(code) then raise exception 'fixture attribution failed';end if;
+ update private.bmw_affiliate_attributions set attributed_at=now()-interval '20 days',expires_at=now()+interval '10 days' where referred_user_id=b;
+ insert into private.bmw_affiliate_commissions(affiliate_id,referred_user_id,provider_payment_id,payment_mode,currency,eligible_amount_minor,captured_at,eligible_after)
+ values(partner,b,'pay_payout_fixture_'||i,'live','INR',120000,now()-interval '19 days',now()-interval '4 days') returning id into cid;
+ perform set_config('fixture.uid',a::text,true);
+ if private.bmw_affiliate_approve_cleared_commission(cid) then raise exception 'approval without clearance';end if;
+ insert into private.bmw_affiliate_payment_clearance values(cid,now(),'pay_payout_fixture_'||i,repeat('b',64),true);
+ if not private.bmw_affiliate_approve_cleared_commission(cid) then raise exception 'clear commission approval failed';end if;
+ end loop;
+ pid:=private.bmw_affiliate_request_withdrawal();
+ if pid is distinct from private.bmw_affiliate_request_withdrawal() then raise exception 'withdrawal retry mismatch';end if;
+ if not exists(select 1 from private.bmw_affiliate_payouts where id=pid and amount_minor=72000) then raise exception 'payout total incorrect';end if;
+ perform private.bmw_affiliate_review_payout(pid,'requested','cancelled');
+ if exists(select 1 from private.bmw_affiliate_payout_reservations where payout_id=pid) then raise exception 'reservation not released';end if;
+ pid:=private.bmw_affiliate_request_withdrawal();
+ perform private.bmw_affiliate_review_payout(pid,'requested','reviewing');
+ begin perform private.bmw_affiliate_settle_recorded_transfer(pid);raise exception 'settlement without evidence accepted';exception when check_violation then null;end;
+ insert into private.bmw_affiliate_payment_adjustments(commission_id,provider_event_id,provider_adjustment_id,kind,amount_minor,currency,payment_mode,payload_sha256,occurred_at)
+ values(cid,'evt_late_fixture','rfnd_late_fixture','refund',120000,'INR','live',repeat('c',64),now()) returning id into adj;
+ perform private.bmw_affiliate_apply_recorded_adjustment(adj);
+ insert into private.bmw_affiliate_transfer_evidence values(pid,'BANK-FIXTURE-0001',72000,'INR',true,repeat('d',64),now(),now());
+ if not private.bmw_affiliate_settle_recorded_transfer(pid) or not private.bmw_affiliate_settle_recorded_transfer(pid) then raise exception 'settlement retry failed';end if;
+ if not exists(select 1 from private.bmw_affiliate_recovery_debts where commission_id=cid and amount_minor=24000) then raise exception 'late refund recovery missing';end if;
+ if (select count(*) from private.bmw_affiliate_payout_events where payout_id=pid and next_status='paid')<>1 then raise exception 'duplicate settlement audit';end if;
+end $;
 rollback;
