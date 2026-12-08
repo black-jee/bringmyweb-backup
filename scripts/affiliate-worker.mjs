@@ -43,7 +43,8 @@ export function createWorkerDatabase({execute}={}){
  recordClearance:e=>call("clearance",[e.paymentId,e.orderId,e.amountMinor,e.checkedAt,e.digest])
  };
 }
-export function createPsqlExecutor({env=process.env}={}){
+export function createPsqlExecutor({env=process.env,role="bmw_affiliate_worker"}={}){
+ if(!["bmw_affiliate_worker","bmw_affiliate_payout_worker"].includes(role))throw Error("worker_role_not_authorized");
  if(env.BMW_AFFILIATE_WORKER_ENABLED!=="true"||env.PGSSLMODE!=="verify-full"||!env.PGHOST||!env.PGUSER||!env.PGDATABASE)throw Error("worker_connection_not_authorized");
  // No secrets in argv, no shell, no query/error output in logs.
  const pgEnv=Object.fromEntries(["PATH","HOME","PGHOST","PGPORT","PGUSER","PGDATABASE","PGPASSWORD","PGSSLMODE","PGSSLROOTCERT","PGCONNECT_TIMEOUT"].filter(k=>typeof env[k]==="string").map(k=>[k,env[k]]));
@@ -54,7 +55,7 @@ export function createPsqlExecutor({env=process.env}={}){
  child.stdout.on("data",b=>{output+=b.toString();if(output.length>65536){child.kill("SIGKILL");fail();}});
  child.on("error",fail);child.stdin.on("error",fail);
  child.on("close",code=>{clearTimeout(timer);if(failed)return;if(code!==0){fail();return;}try{resolve(JSON.parse(output.trim()));}catch{fail();}});
- child.stdin.end("begin;\nset local statement_timeout='15s';\nset local role bmw_affiliate_worker;\n"+query+"\ncommit;\n");
+ child.stdin.end("begin;\nset local statement_timeout='15s';\nset local role "+role+";\n"+query+"\ncommit;\n");
  });
 }
 export function createAffiliateWorker({db,keyId,keySecret,enabled=false,providerCoverageAccepted=false,webhookSecret,merchantAccountId,fetchImpl=fetch}={}){
@@ -99,4 +100,20 @@ export async function runAffiliateAccrualBatch({db,after=null,limit=5}={}){
   cursor={paidAt:next.paidAt,orderId:next.orderId};
  }
  return {processed,eligible,nextCursor:cursor,complete:false};
+}
+
+export function createPayoutWorkerDatabase({execute}={}){
+ if(typeof execute!=="function")throw Error("database_executor_required");
+ const uuid=v=>typeof v==="string"&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
+ return {
+ async loadPayout(id){
+ if(!uuid(id))throw Error("invalid_payout_id");
+ return execute("select coalesce(private.bmw_affiliate_worker_payout_context("+literal(id)+"::uuid),'null'::jsonb);");
+ },
+ async recordTransfer(e){
+ if(!uuid(e?.payoutId)||!uuid(e?.destinationId)||typeof e.bankReference!=="string"||! /^[A-Za-z0-9_-]{8,128}$/.test(e.bankReference)||!Number.isSafeInteger(e.amountMinor)||e.amountMinor<50000||e.currency!=="INR"||typeof e.digest!=="string"||! /^[a-f0-9]{64}$/.test(e.digest)||typeof e.transferredAt!=="string"||!Number.isFinite(Date.parse(e.transferredAt)))throw Error("invalid_transfer_evidence");
+ const values=[e.payoutId,e.destinationId,e.bankReference,e.amountMinor,e.digest,e.transferredAt],types=["uuid","uuid","text","bigint","text","timestamptz"];
+ return execute("select to_jsonb(private.bmw_affiliate_record_verified_transfer("+values.map((v,i)=>literal(v)+"::"+types[i]).join(",")+"));");
+ }
+ };
 }

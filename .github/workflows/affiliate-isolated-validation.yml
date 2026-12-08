@@ -19,6 +19,8 @@ on:
       - 'scripts/assemble-affiliate-financial-package.py'
       - 'scripts/affiliate-worker.mjs'
       - 'scripts/run-affiliate-worker.mjs'
+      - 'scripts/affiliate-webhook-http.mjs'
+      - 'scripts/run-affiliate-webhook.mjs'
       - 'tests/site-studio/affiliate-pg17-*.sql'
       - 'tests/site-studio/affiliate-pg17-concurrency.py'
       - 'tests/site-studio/affiliate-enrollment-*.sql'
