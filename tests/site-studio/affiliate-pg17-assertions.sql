@@ -118,6 +118,7 @@ begin
  if (select count(*) from private.bmw_affiliate_verified_destinations where affiliate_id=partner and revoked_at is null)<>1 then raise exception 'multiple active destinations';end if;
  pid:=private.bmw_affiliate_request_withdrawal();
  if public.bmw_affiliate_owner_review_payout(pid,'requested','reviewing')<>'reviewing' then raise exception 'review wrapper failed';end if;
+ if private.bmw_affiliate_worker_payout_context(pid)->>'fundAccountId' is distinct from 'fixture-provider-003' or (private.bmw_affiliate_worker_payout_context(pid)->>'amountMinor')::bigint<>72000 then raise exception 'payout worker context mismatch';end if;
  begin perform public.bmw_affiliate_owner_settle_payout(pid);raise exception 'settlement without evidence accepted';exception when check_violation then null;end;
  insert into private.bmw_affiliate_payment_adjustments(commission_id,provider_event_id,provider_adjustment_id,kind,amount_minor,currency,payment_mode,payload_sha256,occurred_at)
  values(cid,'evt_late_fixture','rfnd_late_fixture','refund',120000,'INR','live',repeat('c',64),now()) returning id into adj;
