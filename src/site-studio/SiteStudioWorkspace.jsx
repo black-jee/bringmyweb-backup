@@ -1225,7 +1225,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       screenHistoryRef.current = true;
       const currentUrl = new URL(window.location.href);
       const candidate = currentUrl.searchParams.get("page");
-      const next = allowed.includes(candidate) ? candidate : "sites";
+      const requestedNext = allowed.includes(candidate) ? candidate : "sites";
+      // History must not reopen a business dashboard using a different or closed project lease.
+      const binding = activeImageLeaseRef.current;
+      const next = requestedNext === "editor-mode" && (!binding?.lease?.isCurrent() || currentUrl.searchParams.get("project") !== binding.projectId) ? "sites" : requestedNext;
       if (next === "publish-plans" || next === "test-payments") setTestPaymentLoading(true);
       const editingScreens = ["editor", "easy-editor", "advanced-editor", "professional-editor", "editor-mode"];
       if (editingScreens.includes(screenRef.current) && editorDirtyRef.current && next !== screenRef.current) {

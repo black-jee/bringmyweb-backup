@@ -12,6 +12,7 @@ export default function BioBusinessDashboard({initialDocument,initialAssetUrls,o
   const [notice,setNotice]=useState("");
   const lock=useRef(false);
   const dirty=doc!==baseline;
+  useEffect(()=>{if(!dirty)return;const warn=event=>{event.preventDefault();event.returnValue="";};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);},[dirty]);
   useEffect(()=>{onDirtyChange(dirty);},[dirty,onDirtyChange]);
   const products=doc.sections.find(s=>s.type==="products");
   const contact=doc.sections.find(s=>s.type==="contact_info");
@@ -19,7 +20,7 @@ export default function BioBusinessDashboard({initialDocument,initialAssetUrls,o
   const change=(fn)=>{setNotice("");setError("");setDoc(fn);};
   const edit=(id,field,value)=>change(d=>changeBioProducts(d,rows=>rows.map(row=>row.id===id?{...row,[field]:value}:row)));
   const run=async(fn)=>{if(lock.current)return;lock.current=true;setBusy(true);setError("");setNotice("");try{await fn();}catch(e){setError(e.message||"Could not complete this action.");}finally{lock.current=false;setBusy(false);}};
-  const save=publish=>run(async()=>{const saved=await onSave(doc);setBaseline(doc);onDirtyChange(false);setNotice("Saved. Publish to update your public website.");if(publish)await onPublish(saved);});
+  const save=publish=>run(async()=>{const saved=await onSave(doc);setDoc(saved.document);setBaseline(saved.document);onDirtyChange(false);setNotice("Saved. Publish to update your public website.");if(publish)await onPublish(saved);});
   const upload=(id,file)=>run(async()=>{const result=await onUploadImage(file);setUrls(u=>({...u,[result.assetId]:result.publicUrl}));edit(id,"assetId",result.assetId);});
   return <main className="bio-business"><header><button type="button" disabled={busy} onClick={onExit}>← My Sites</button><strong>BioStudio</strong><button type="button" disabled={busy} onClick={onEdit}>Edit website</button></header>
     <h1>Manage your shop</h1><p>Update products and WhatsApp without changing your website design.</p>
