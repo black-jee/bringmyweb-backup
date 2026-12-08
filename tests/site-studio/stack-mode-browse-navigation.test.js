@@ -23,7 +23,7 @@ test("Stack Mode Back navigation closes nested browsing surfaces before returnin
   const bioNavigation = readFileSync(new URL("../../src/site-studio/packages/bio-studio/useBioPanelNavigation.js", import.meta.url), "utf8");
   assert.ok(bioNavigation.includes('window.addEventListener("popstate",pop)'));
   assert.ok(bioNavigation.includes('window.removeEventListener("popstate",pop)'));
-  assert.ok(bioNavigation.includes('},[enabled]);'));
+  assert.ok(bioNavigation.includes('},[enabled,scope]);'));
 });
 
 test("the contextual close control returns to the page canvas", () => {

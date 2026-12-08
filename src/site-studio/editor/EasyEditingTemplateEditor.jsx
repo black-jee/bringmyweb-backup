@@ -1,3 +1,4 @@
+import {bioTabStorage,writeBioRecovery,clearBioRecovery} from "../packages/bio-studio/draft-recovery.js";
 import BioPhotoEditor from "../packages/bio-studio/BioPhotoEditor.jsx";
 import {useBioPanelNavigation} from "../packages/bio-studio/useBioPanelNavigation.js";
 import {bioFrameRatio} from "../packages/bio-studio/crop-geometry.js";
@@ -96,12 +97,13 @@ function EasyField({ field, value, id, assetUrls, uploading, uploadDisabled = fa
 
 export default function EasyEditingTemplateEditor({
   manifest, Renderer, templateName = "Website", initialDocument, initialAssetUrls = {},
-  onUploadImage, onSave, onPublish, onExit, onDirtyChange, onLoadBioEnquiries
+  onUploadImage, onSave, onPublish, onExit, onDirtyChange, onLoadBioEnquiries, recoveryScope="", recoveryRevision, recoveredDocument, recoveryStatus="none"
 }) {
-  const { document, setDocument, isDirty, markSaved, canUndo, canRedo, undo, redo } = useSimpleEditorDocument(initialDocument);
-  const editingContract = useMemo(() => createUniversalSimpleEditingManifest(manifest, initialDocument), [manifest, initialDocument]);
   const isBio = manifest.packageId === "tpl_biostudio_v1";
-  const bioNav = useBioPanelNavigation(isBio);
+  const [recoveryWarning,setRecoveryWarning]=useState(recoveryStatus==="conflict"?"A newer saved draft exists. Older local edits were not automatically restored.":recoveryStatus==="invalid"||recoveryStatus==="unavailable"?"Local draft recovery is unavailable. Save changes before refreshing.":"");
+  const { document, setDocument, isDirty, markSaved, canUndo, canRedo, undo, redo } = useSimpleEditorDocument(initialDocument,{recoveredDocument:isBio?recoveredDocument:undefined,onChange:isBio&&recoveryScope?state=>{const ok=state.isDirty?writeBioRecovery(bioTabStorage(),recoveryScope,recoveryRevision,state.document):clearBioRecovery(bioTabStorage(),recoveryScope);setRecoveryWarning(ok?"":"Local recovery is unavailable. Save changes before refreshing.");}:undefined});
+  const editingContract = useMemo(() => createUniversalSimpleEditingManifest(manifest, initialDocument), [manifest, initialDocument]);
+  const bioNav = useBioPanelNavigation(isBio,recoveryScope,document);
   const bioCustomizing = isBio && Boolean(bioNav.panel);
   const [assetUrls, setAssetUrls] = useState(() => ({ ...initialAssetUrls }));
   const [selection, setSelection] = useState(null);
@@ -145,6 +147,7 @@ export default function EasyEditingTemplateEditor({
   const activeStackSection = activeStackDefinition && document.sections.find((section) => section.type === activeStackDefinition.type);
 
   useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
+  useEffect(()=>{if(!isBio||(!uploading&&!saving&&!(isDirty&&(!recoveryScope||recoveryWarning))))return;const warn=event=>{event.preventDefault();event.returnValue="";};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);},[isBio,isDirty,recoveryScope,recoveryWarning,uploading,saving]);
 
   const updateField = (sectionType, path, value) => { if (saving) return; setDocument((current) => ({
     ...current,
@@ -342,7 +345,7 @@ export default function EasyEditingTemplateEditor({
     <header className="easy-editing__bar">
       <button type="button" className="easy-editing__back" onClick={onExit} disabled={saving || Boolean(uploading)}>← Exit editor</button>
       <div className="easy-editing__identity"><span>BRING MY WEB</span><strong>Easy Editing</strong><small>{templateName}</small></div>
-      <div className="easy-editing__status" role="status" aria-live="polite">{uploading ? "Uploading image…" : saving ? "Saving…" : isDirty ? "Unsaved changes" : notice || "All changes saved"}</div>
+      <div className="easy-editing__status" role="status" aria-live="polite">{uploading ? "Uploading image…" : saving ? "Saving…" : isDirty ? (isBio&&recoveryScope&&!recoveryWarning?"Draft protected on this tab · Save to account":"Unsaved changes") : notice || "All changes saved"}</div>
       <div className="easy-editing__actions">
         <button type="button" onClick={undo} disabled={!canUndo || saving || Boolean(uploading)}>Undo</button>
         <button type="button" onClick={redo} disabled={!canRedo || saving || Boolean(uploading)}>Redo</button>
@@ -417,9 +420,10 @@ export default function EasyEditingTemplateEditor({
       </>}
       <footer className="easy-editing__panel-footer"><span>Changes appear on your website preview.</span><button type="button" onClick={closePanel}>Done</button></footer>
     </aside>}
-    {bioCustomizing && <StackModeErrorBoundary onClose={bioNav.back}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onClose={bioNav.back} bioNav={bioNav} bioTools={{uploadPhoto:uploadBioPhoto,busy:saving||Boolean(uploading),uploadError:error,canUndo,canRedo,undo,redo,isDirty}}/></StackModeErrorBoundary>}
+    {bioCustomizing && <StackModeErrorBoundary onClose={bioNav.back}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onClose={bioNav.back} bioNav={bioNav} bioTools={{uploadPhoto:uploadBioPhoto,busy:saving||Boolean(uploading),uploadError:error,canUndo,canRedo,undo,redo,isDirty,recoveryWarning,recoveryProtected:Boolean(recoveryScope)&&!recoveryWarning}}/></StackModeErrorBoundary>}
     {isBio && bioNav.crop && <BioPhotoEditor file={bioNav.crop.file} ratio={bioNav.crop.ratio} onCancel={()=>bioNav.finish(null)} onApply={file=>bioNav.finish(file)}/>}
     {stackModeOpen && <StackModeErrorBoundary onClose={() => setStackModeOpen(false)}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onUploadImage={onUploadImage} onAssetUploaded={(result) => setAssetUrls((current) => ({ ...current, [result.assetId]: result.publicUrl }))} onClose={() => setStackModeOpen(false)} /></StackModeErrorBoundary>}
+    {isBio&&recoveryWarning&&!bioCustomizing&&<div className="easy-editing__validation" role="status">{recoveryWarning}</div>}
     {issues.length > 0 && <div className="easy-editing__validation" role="status"><strong>Some content needs attention</strong>{issues.slice(0, 4).map((issue, index) => <p key={issue.path + index}>{issue.path}: {issue.message}</p>)}</div>}
   </main>;
 }

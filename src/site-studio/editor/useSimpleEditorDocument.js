@@ -3,12 +3,16 @@ import { createSimpleEditorHistory } from "./simple-editor-history.js";
 
 export function useSimpleEditorDocument(initialDocument, options = {}) {
   const controllerRef = useRef(null);
-  if (!controllerRef.current) controllerRef.current = createSimpleEditorHistory(initialDocument, options);
+  if (!controllerRef.current) {
+    controllerRef.current = createSimpleEditorHistory(initialDocument, options);
+    if(options.recoveredDocument)controllerRef.current.setDocument(options.recoveredDocument);
+  }
+  const changeRef=useRef(options.onChange);changeRef.current=options.onChange;
   const [, refresh] = useState(0);
 
   const run = useCallback((operation) => {
     const changed = operation();
-    if (changed) refresh((version) => version + 1);
+    if (changed) { changeRef.current?.(controllerRef.current.getState()); refresh((version) => version + 1); }
     return changed;
   }, []);
 

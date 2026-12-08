@@ -1,3 +1,5 @@
+import {bioRecoveryScope,readBioRecovery,clearBioRecovery,bioTabStorage} from "./packages/bio-studio/draft-recovery.js";
+import {validateSiteDocument} from "./schema/validate-site-document.js";
 import { BIO_PACKAGE } from "./packages/bio-studio/business-document.js";
 import { assertWorkspaceDraftBinding, publicationDraft } from "./workspace-draft-binding.mjs";
 import { createWorkspaceLoadScope } from "./workspace-load-scope.mjs";
@@ -752,6 +754,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     if (!request.isCurrent() || !lease.isCurrent()) throw new Error("Image preview has changed.");
     return urls;
   };
+  const loadBioRecovery = (loaded,projectId) => loaded.packageId===BIO_PACKAGE?readBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,projectId,loaded.draftId),loaded.revision,loaded.document,d=>validateSiteDocument(d,getSiteStudioTemplate(BIO_PACKAGE).manifest).length===0):{status:"none"};
   const commitLoadedWebsite = (request, loaded, projectId, urls, siteStatus) => {
     if (!request.isCurrent() || !request.lease.isCurrent()) return false;
     activeImageLeaseRef.current = { projectId, draftId: loaded.draftId, owner: user.id, lease: request.lease };
@@ -1175,8 +1178,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         const loaded = await withWorkspaceRequestTimeout(loadRegisteredTemplateDraft(adapter, draft.id), "Loading your saved website");
         if (!loaded) throw new Error("The saved website draft could not be restored.");
         if (!active || !request.isCurrent()) return;
-        const urls = await loadActiveSiteAssetUrls(loaded.document, site.id, request);
-        if (active) commitLoadedWebsite(request, loaded, site.id, urls, site.status);
+        const recovery=["editor-mode","easy-editor"].includes(requestedPage)?loadBioRecovery(loaded,site.id):{status:"none"};
+        const urls = await loadActiveSiteAssetUrls(recovery.document||loaded.document, site.id, request);
+        if (active) commitLoadedWebsite(request, {...loaded,recovery}, site.id, urls, site.status);
       } catch (reason) { if (active && request.isCurrent()) { setError(reason.message || "Could not restore this Site Studio page."); setScreen("sites"); } }
       finally { if (active && request.finish()) { setBusy(false); setRouteRestoring(false); } }
     };
@@ -1218,7 +1222,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments"];
     const url = new URL(window.location.href);
     const requested = url.searchParams.get("page");
-    window.history.replaceState({ siteStudioScreen: allowed.includes(requested) ? requested : "sites" }, "", url.href);
+    const previous=window.history.state;
+    window.history.replaceState({ ...(previous?.siteStudioScreen===requested&&["editor-mode","easy-editor"].includes(requested)?previous:{}), siteStudioScreen: allowed.includes(requested) ? requested : "sites" }, "", url.href);
     screenUrlRef.current = url.href;
     const handlePopState = () => {
       const currentUrl = new URL(window.location.href);
@@ -1240,6 +1245,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           return;
         }
       }
+      if(editingScreens.includes(screenRef.current)&&editorDirtyRef.current&&binding?.owner===user.id&&binding?.projectId&&binding?.draftId)clearBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,binding.projectId,binding.draftId));
       screenUrlRef.current = currentUrl.href;
       const templateId = currentUrl.searchParams.get("template");
       if (templateId && activeTemplatePackages.some((item) => item.manifest.packageId === templateId)) setSelectedTemplateId(templateId);
@@ -1263,6 +1269,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       else url.searchParams.delete("template");
     }
     const nextUrl = url.pathname + url.search + url.hash;
+    if(new URL(nextUrl,window.location.origin).href===window.location.href){screenUrlRef.current=window.location.href;return;}
     window.history.pushState({ siteStudioScreen: screen }, "", nextUrl);
     screenUrlRef.current = new URL(nextUrl, window.location.origin).href;
   }, [screen, activeDraft?.projectId, inboxSite?.id, selectedTemplateId]);
@@ -1329,8 +1336,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       );
       if (!loaded) throw new Error("The draft could not be found.");
       if (!request.isCurrent()) return;
-      const urls = await loadActiveSiteAssetUrls(loaded.document, site.id, request);
-      if (!commitLoadedWebsite(request, loaded, site.id, urls, site.status)) return;
+      const recovery=loadBioRecovery(loaded,site.id);
+      const urls = await loadActiveSiteAssetUrls(recovery.document||loaded.document, site.id, request);
+      if (!commitLoadedWebsite(request, {...loaded,recovery}, site.id, urls, site.status)) return;
       setScreenState("editor-mode");
     } catch (reason) { if (request.isCurrent()) { request.lease.dispose(); setError(reason.message || "Could not open this website."); } }
     finally { if (request.finish()) setBusy(false); }
@@ -1413,7 +1421,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const resolveEditorDiscard = (approved) => {
     const pending = discardTarget;
     setDiscardTarget(null);
-    if (approved === true && pending?.screen === screen) completeEditorExit(pending.target);
+    if (approved === true && pending?.screen === screen) {if(activeDraft?.packageId===BIO_PACKAGE)clearBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,activeDraft.projectId,activeDraft.draftId));completeEditorExit(pending.target);}
   };
   const editorDiscardDialog = discardTarget?.screen === screen ? <PaymentConsentDialog request={{kind:"discard",title:"Discard unsaved changes?",message:"Your changes since the last save will be lost. Your previously saved website is safe."}} onResolve={resolveEditorDiscard}/> : null;
 
@@ -1431,7 +1439,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     });
     if (!result.ok) throw new Error(result.issues.map(issue=>issue.message).join(" "));
     assertRenderedDraft();
-    setActiveDraft({ ...activeDraft, revision: result.revision, document: result.document });
+    if(activeDraft.packageId===BIO_PACKAGE)clearBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,activeDraft.projectId,activeDraft.draftId));
+    setActiveDraft({ ...activeDraft, revision: result.revision, document: result.document, recovery:undefined });
     setNotice("All changes saved.");
     return result;
   };
@@ -2881,7 +2890,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       const {data,error:queryError}=await supabase.from("site_enquiries").select("id,sender_name,sender_email,sender_phone,message,created_at").eq("project_id",activeDraft.projectId).eq("owner_user_id",user.id).order("created_at",{ascending:false}).limit(100);
       if(queryError)throw queryError;assertRenderedDraft();return data||[];
     };
-    return <div className="studio-app"><EasyEditingTemplateEditor key={activeDraft.draftId} initialDocument={activeDraft.document} manifest={templatePackage.manifest} Renderer={templatePackage.Renderer} templateName={templatePackage.metadata.name} initialAssetUrls={assetUrls} onUploadImage={uploadImage} onSave={saveDocument} onPublish={publish} onExit={exitEditor} onDirtyChange={setEditorDirty} onLoadBioEnquiries={loadBioEnquiries}/>{editorDiscardDialog}</div>;
+    return <div className="studio-app"><EasyEditingTemplateEditor key={activeDraft.draftId} initialDocument={activeDraft.document} recoveryScope={bioRecoveryScope(user.id,activeDraft.projectId,activeDraft.draftId)} recoveryRevision={activeDraft.revision} recoveredDocument={activeDraft.recovery?.document} recoveryStatus={activeDraft.recovery?.status} manifest={templatePackage.manifest} Renderer={templatePackage.Renderer} templateName={templatePackage.metadata.name} initialAssetUrls={assetUrls} onUploadImage={uploadImage} onSave={saveDocument} onPublish={publish} onExit={exitEditor} onDirtyChange={setEditorDirty} onLoadBioEnquiries={loadBioEnquiries}/>{editorDiscardDialog}</div>;
   }
 
   if (screen === "editor-mode" && activeDraft) return <main className="studio-app av-mode-choice studio-editor-mode-page">

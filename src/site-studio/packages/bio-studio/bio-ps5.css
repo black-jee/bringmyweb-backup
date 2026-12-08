@@ -79,3 +79,5 @@
 .bio-ps5 .ss-direct-canvas{overflow-anchor:none}
 @media(max-width:360px){.bio-ps5 .ss-direct-context-menu{padding-inline:7px}.bio-ps5-dock>button{font-size:9px}.bio-ps5-history button{padding-inline:5px}.bio-ps5 .ss-direct-context-title small{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.bio-ps5 .ss-direct-context-menu .ss-direct-design{transition:none!important}}
+
+.bio-ps5 .bio-recovery-status{flex:none;text-align:center;font:500 10px/1.35 system-ui;color:#63567e;padding:3px 8px;background:#f6f2fd;overflow-wrap:anywhere}
