@@ -76,6 +76,9 @@ begin
  insert into private.bmw_affiliate_verified_destinations(affiliate_id,provider_reference,masked_label,verification_sha256,verified_at)
  values(partner,'fixture-destination-002','***@fixture',repeat('f',64),now());
  begin perform private.bmw_affiliate_bind_payout_destination(pid);raise exception 'revoked destination silently replaced';exception when check_violation then null;end;
+ begin perform private.bmw_affiliate_review_payout(pid,'requested','reviewing');raise exception 'review with revoked destination accepted';exception when check_violation then null;end;
+ perform private.bmw_affiliate_review_payout(pid,'requested','cancelled');
+ pid:=private.bmw_affiliate_request_withdrawal();
  perform private.bmw_affiliate_review_payout(pid,'requested','reviewing');
  begin perform private.bmw_affiliate_settle_recorded_transfer(pid);raise exception 'settlement without evidence accepted';exception when check_violation then null;end;
  insert into private.bmw_affiliate_payment_adjustments(commission_id,provider_event_id,provider_adjustment_id,kind,amount_minor,currency,payment_mode,payload_sha256,occurred_at)
