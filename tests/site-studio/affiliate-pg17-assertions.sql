@@ -38,7 +38,11 @@ begin
  perform set_config('fixture.uid',a::text,true);
  begin perform private.bmw_affiliate_request_withdrawal();raise exception 'disabled withdrawal accepted';exception when insufficient_privilege then null;end;
  if not exists(select 1 from private.bmw_affiliate_dashboard() where held_minor=6000 and not withdrawals_enabled) then raise exception 'dashboard mismatch';end if;
- insert into private.bmw_affiliate_payment_clearance values(commission,now(),'pay_fixture',repeat('b',64),true);
+ if private.bmw_affiliate_record_verified_clearance('pay_fixture','order_fixture',30000,now(),repeat('b',64)) then raise exception 'closed clearance accepted';end if;
+ update private.bmw_affiliate_program_settings set provider_clearance_enabled=true;
+ if private.bmw_affiliate_record_verified_clearance('pay_fixture','order_other',30000,now(),repeat('b',64)) then raise exception 'wrong provider order accepted';end if;
+ if not private.bmw_affiliate_record_verified_clearance('pay_fixture','order_fixture',30000,now(),repeat('b',64)) then raise exception 'verified candidate clearance missing';end if;
+ update private.bmw_affiliate_program_settings set provider_clearance_enabled=false;
  if not private.bmw_affiliate_block_payment_clearance('pay_fixture') then raise exception 'clearance block returned false';end if;
  if exists(select 1 from private.bmw_affiliate_payment_clearance where commission_id=commission and clear) then raise exception 'uncertain provider state did not revoke clearance';end if;
  if private.bmw_affiliate_block_payment_clearance('pay_unknown') then raise exception 'unknown payment was accepted';end if;
