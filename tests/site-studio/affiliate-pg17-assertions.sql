@@ -45,6 +45,9 @@ begin
  begin perform private.bmw_affiliate_record_verified_adjustment('pay_fixture','evt_fixture','rfnd_fixture','refund',2000,'INR','live',repeat('a',64),now());raise exception 'adjustment conflict accepted';exception when check_violation then null;end;
  begin perform private.bmw_affiliate_record_verified_adjustment('pay_fixture','evt_test','rfnd_test','refund',1000,'INR','test',repeat('a',64),now());raise exception 'test adjustment accepted';exception when invalid_parameter_value then null;end;
  if not exists(select 1 from private.bmw_affiliate_commissions where id=commission and status='reversed') then raise exception 'refund reversal missing';end if;
+ x:=private.bmw_affiliate_record_verified_adjustment('pay_fixture','dispute:disp_fixture','disp_fixture','chargeback',2000,'INR','live',repeat('d',64),now());
+ if x is null or x is distinct from private.bmw_affiliate_record_verified_adjustment('pay_fixture','dispute:disp_fixture','disp_fixture','chargeback',2000,'INR','live',repeat('d',64),now()) then raise exception 'chargeback retry mismatch';end if;
+ if (select count(*) from private.bmw_affiliate_payment_adjustments where commission_id=commission and kind='chargeback')<>1 then raise exception 'chargeback audit mismatch';end if;
 end $$;
 do $$begin
  if exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relname like 'bmw_affiliate_%' and c.relkind='r' and (not c.relrowsecurity or has_table_privilege('authenticated',c.oid,'SELECT') or has_table_privilege('anon',c.oid,'INSERT'))) then raise exception 'affiliate table exposure';end if;
