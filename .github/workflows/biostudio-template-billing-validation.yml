@@ -1,0 +1,55 @@
+name: BioStudio and template billing isolated validation
+on:
+  push:
+    branches: [preview/ui-reconstruction-20261206]
+    paths:
+      - '.github/workflows/biostudio-template-billing-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_fixture_only
+          POSTGRES_DB: template_billing_fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres -d template_billing_fixture" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Focused BioStudio and pricing candidate tests
+        run: |
+          node --test tests/site-studio/bio-studio-contract.test.js tests/site-studio/bio-business-document.test.js tests/site-studio/bio-enquiry.test.js tests/site-studio/template-billing-catalogue.test.js tests/site-studio/template-billing-upgrade-quote.test.js tests/site-studio/public-submission-release-gates.test.js src/site-studio/workspace-draft-binding.test.mjs src/site-studio/workspace-load-scope.test.mjs
+      - name: Test catalogue and snapshot in minimal disposable PG17 fixture
+        run: |
+          set -euo pipefail
+          db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/template_billing_fixture'
+          test "$GITHUB_ACTIONS" = true
+          test "$(psql "$db" -X -qAt -c 'show server_version_num')" -ge 170000
+          test "$(psql "$db" -X -qAt -c 'show server_version_num')" -lt 180000
+          cd supabase/proposals/template-billing
+          for f in snapshot-fixture-bootstrap.pg17.sql catalogue.sql catalogue-fixture.pg17.sql base-order-snapshot.sql snapshot-fixture.pg17.sql; do
+            psql "$db" -X -v ON_ERROR_STOP=1 -f "$f"
+          done
+          echo 'PASS: isolated template pricing catalogue and base-order snapshot'
+      - name: Install locked frontend dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run complete Site Studio Node regression suite
+        run: npm run test:site-studio
+      - name: Verify frontend theme boundary and compile bundle without deployment
+        run: |
+          node scripts/check-site-studio-theme-isolation.mjs
+          ./node_modules/.bin/vite build
+      - name: Record source revision
+        run: git rev-parse HEAD
