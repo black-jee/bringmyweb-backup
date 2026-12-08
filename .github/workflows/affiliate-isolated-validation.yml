@@ -123,3 +123,10 @@ jobs:
           psql "$db" -X -v ON_ERROR_STOP=1 -c "set role bmw_affiliate_payout_worker; select private.bmw_affiliate_worker_payout_context('11111111-1111-4111-8111-111111111111');"
           if psql "$db" -X -v ON_ERROR_STOP=1 -c "set role bmw_affiliate_worker; select private.bmw_affiliate_worker_payout_context('11111111-1111-4111-8111-111111111111');"; then echo 'payment worker gained payout context'; exit 1; fi
           if psql "$db" -X -v ON_ERROR_STOP=1 -c "set role bmw_affiliate_payout_worker; select private.bmw_affiliate_settle_recorded_transfer('11111111-1111-4111-8111-111111111111');"; then echo 'payout worker settlement accepted'; exit 1; fi
+
+      - name: Verify manual release grants and actual authenticated role boundaries
+        run: |
+          set -euo pipefail
+          db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
+          psql "$db" -X -v ON_ERROR_STOP=1 -f supabase/proposals/affiliate-manual-release-grants.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-manual-release-assertions.sql
