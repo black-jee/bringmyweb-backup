@@ -29,6 +29,8 @@ on:
       - 'tests/site-studio/auth-captcha-contract.test.js'
       - 'tests/site-studio/bhavishya-dashboard.test.js'
       - 'tests/site-studio/refresh-shell-contract.test.js'
+      - 'tests/site-studio/deployment-env-guard.test.js'
+      - 'tests/site-studio/r2-production-frontend.test.js'
       - 'tests/site-studio/public-homepage-entry.test.js'
 
 permissions:
@@ -69,6 +71,11 @@ jobs:
 
       - name: Run complete prebuild validation and production frontend build
         run: npm run build
+        env:
+          VITE_SITE_OWNER_PREVIEW_ENABLED: ${{ github.ref_name == 'feature/affiliate-foundation-20261208' && 'true' || 'false' }}
+          VITE_SITE_AFFILIATE_ENABLED: ${{ github.ref_name == 'feature/affiliate-foundation-20261208' && 'true' || 'false' }}
+          VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW: ${{ github.ref_name == 'feature/affiliate-foundation-20261208' && 'true' || 'false' }}
+          VITE_SITE_AFFILIATE_OPERATOR_ENABLED: "false"
         timeout-minutes: 25
 
       - name: Record exact validated source revision

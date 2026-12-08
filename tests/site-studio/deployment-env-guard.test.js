@@ -25,6 +25,8 @@ function baseEnvironment(overrides = {}) {
   delete env.WORKERS_CI;
   delete env.CLOUDFLARE_WORKERS;
   delete env.VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL;
+  // Production simulations must never inherit enabled Preview-only features.
+  for (const key of ["VITE_SITE_OWNER_PREVIEW_ENABLED","VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW","VITE_SITE_AFFILIATE_ENABLED","VITE_SITE_AFFILIATE_OPERATOR_ENABLED"]) delete env[key];
   return { ...env, ...withFlags(), ...overrides };
 }
 
@@ -275,4 +277,15 @@ for(const platform of [
     const mismatch=run({...correct,VITE_SUPABASE_URL:"https://wrongproject.supabase.co"});
     assert.equal(mismatch.status,1,mismatch.stdout);assert.match(mismatch.stderr,/exactly match/);
   });
+}
+
+for (const flag of ["VITE_SITE_OWNER_PREVIEW_ENABLED","VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW","VITE_SITE_AFFILIATE_ENABLED","VITE_SITE_AFFILIATE_OPERATOR_ENABLED"]) {
+ test("Production rejects unreleased flag "+flag,()=>{
+  const result=run({VERCEL:"1",VERCEL_ENV:"production",VITE_SUPABASE_URL:"https://gttcbcmwibafbvkebhhh.supabase.co",VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL:"https://gttcbcmwibafbvkebhhh.supabase.co",VITE_SUPABASE_PUBLISHABLE_KEY:"sb_publishable_fixture",[flag]:"true"});
+  assert.equal(result.status,1);assert.match(result.stderr,/unreleased owner or affiliate flags/);
+ });
+ test("Testing001 Preview permits "+flag,()=>{
+  const result=run({VERCEL:"1",VERCEL_ENV:"preview",VITE_SUPABASE_URL:"https://vctyqqzedytovfsayqae.supabase.co",VITE_SUPABASE_PUBLISHABLE_KEY:"sb_publishable_fixture",[flag]:"true"});
+  assert.equal(result.status,0,result.stderr);
+ });
 }
