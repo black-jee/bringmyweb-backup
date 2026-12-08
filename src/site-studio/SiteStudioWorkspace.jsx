@@ -2577,36 +2577,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   if (screen === "billing") return <StudioRefreshShell className="studio-billing-page" activeScreen="billing" breadcrumb="Publishing plans" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     <section className="studio-dashboard bmw-billing-layout">
       {refundReviewTarget && <RefundReviewDialog key={refundReviewTarget.id + ":" + refundReviewTarget.kind} onCancel={()=>setRefundReviewTarget(null)} onSubmit={submitRefundReview}/>}
-      <div id="studio-billing-plan-options" className="bmw-page-heading"><span className="studio-kicker">BILLING &amp; PLANS</span><h1>Your website plans</h1><p>See each website's publishing status, plan period, expiry and latest recorded payment. Plans are tied to one website; editing and republishing do not restart the period.</p></div>
+      <div className="bmw-page-heading"><span className="studio-kicker">BILLING &amp; PLANS</span><h1>Your website plans</h1><p>See each website's publishing status, plan period, expiry and latest recorded payment. Plans are tied to one website; editing and republishing do not restart the period.</p></div>
       <SiteTrialReminderPanel onUpgrade={() => document.getElementById("studio-billing-plan-options")?.scrollIntoView({ behavior: "smooth", block: "start" })}/>
       <div className="bmw-billing-message" role="status"><strong>{IS_PRODUCTION_DEPLOYMENT ? "Production billing" : "Preview billing · Razorpay Test Mode"}</strong><span>{IS_PRODUCTION_DEPLOYMENT ? "Production checkout and live payments remain disabled until the separate Production release approvals are complete." : "Preview checkout uses Razorpay Test Mode only. A plan changes only after server-side payment verification. Live payments are disabled."} All paid plans are one-time payments with no automatic renewal. Closing checkout does not cancel an order or prove payment failure; check the same order before trying again.</span></div>
-      <div className="bmw-billing-trial" aria-label="Free publishing trial">
-        <div className="bmw-billing-trial__copy">
-          <span className="bmw-billing-plan__eyebrow">START WITHOUT PAYING</span>
-          <h2>One free 24-hour trial</h2>
-          <p>The first eligible website can claim one trial per account. The trial starts when the server confirms activation. At expiry, public access pauses while your saved website stays in your workspace.</p>
-          <span className="bmw-billing-plan__detail">One account · one website · one 24-hour trial</span>
-        </div>
-        <div className="bmw-billing-trial__price">
-          <strong>₹0</strong>
-          <span>for 24 hours</span>
-        </div>
-      </div>
-      <div className="bmw-billing-section-title">
-        <h2>Need more time?</h2>
-        <p>Choose a one-time publishing duration. No subscription and no automatic renewal.</p>
-      </div>
-      <PublishingPlanBenefits/>
-      <div className="bmw-billing-plans" aria-label="One-time publishing plans">
-        {PUBLISHING_PLANS.map((plan) => <article className={"bmw-billing-plan" + (plan.id === "publish_6_months" ? " bmw-billing-plan--best-value" : "")} key={plan.id}>
-          <span className="bmw-billing-plan__eyebrow">ONE-TIME PAYMENT</span>
-          <h3>{plan.label}</h3>
-          <strong className="bmw-billing-plan__price">₹{plan.amountRupees.toLocaleString("en-IN")}</strong>
-          <p>{plan.durationDays} days of public hosting for one website and its selected template.</p>
-          {plan.savingsRupees > 0 ? <span className="bmw-billing-plan__saving">Save ₹{plan.savingsRupees} vs monthly</span> : <span className="bmw-billing-plan__detail">Flexible short-term option</span>}
-          <span className="bmw-billing-plan__detail">No automatic renewal</span>
-        </article>)}
-      </div>
       {billingError && <div className="studio-alert" role="alert">{billingError} <button className="studio-secondary" type="button" onClick={() => void loadBillingStatuses()}>Try again</button></div>}
       <div className="bmw-billing-section-title"><h2>Your website access</h2><p>Trial and paid access status for your websites.</p></div>
       {billingLoading ? <StudioLoadingSkeleton variant="rows" count={3}/> : sites.length ? <div className="bmw-billing-list">
@@ -2652,12 +2625,39 @@ function SiteStudioWorkspace({ user, onSignOut }) {
                 ? <p>Latest recorded plan amount: ₹{(latestAmount / 100).toLocaleString("en-IN")} {account?.currency || "INR"}</p>
                 : null}
               {account?.last_payment_at ? <p>Latest payment recorded: {formatBillingDate(account.last_payment_at)}</p> : null}
-              <button className="studio-secondary" type="button" onClick={() => void openSite(site)} disabled={busy}>Manage this website</button>
+              <button className="studio-primary" type="button" onClick={() => void openSite(site)} disabled={busy}>Manage this website <ArrowRight size={15}/></button>
             </div>
             <span className={"bmw-billing-status is-" + status}>{status === "not_started" ? "Not started" : status.replaceAll("_", " ")}</span>
           </article>;
         })}
       </div> : <div className="studio-empty"><h2>No websites yet</h2><p>Create a website first, then choose the eligible 24-hour trial or a paid publishing plan.</p><button className="studio-primary" type="button" onClick={() => setScreen("templates")}>Browse templates</button></div>}
+      <div className="bmw-billing-trial" aria-label="Free publishing trial">
+        <div className="bmw-billing-trial__copy">
+          <span className="bmw-billing-plan__eyebrow">START WITHOUT PAYING</span>
+          <h2>One free 24-hour trial</h2>
+          <p>The first eligible website can claim one trial per account. The trial starts when the server confirms activation. At expiry, public access pauses while your saved website stays in your workspace.</p>
+          <span className="bmw-billing-plan__detail">One account · one website · one 24-hour trial</span>
+        </div>
+        <div className="bmw-billing-trial__price">
+          <strong>₹0</strong>
+          <span>for 24 hours</span>
+        </div>
+      </div>
+      <div id="studio-billing-plan-options" className="bmw-billing-section-title">
+        <h2>Need more time?</h2>
+        <p>Choose a one-time publishing duration. No subscription and no automatic renewal.</p>
+      </div>
+      <PublishingPlanBenefits/>
+      <div className="bmw-billing-plans" aria-label="One-time publishing plans">
+        {PUBLISHING_PLANS.map((plan) => <article className={"bmw-billing-plan" + (plan.id === "publish_6_months" ? " bmw-billing-plan--best-value" : "")} key={plan.id}>
+          <span className="bmw-billing-plan__eyebrow">ONE-TIME PAYMENT</span>
+          <h3>{plan.label}</h3>
+          <strong className="bmw-billing-plan__price">₹{plan.amountRupees.toLocaleString("en-IN")}</strong>
+          <p>{plan.durationDays} days of public hosting for one website and its selected template.</p>
+          {plan.savingsRupees > 0 ? <span className="bmw-billing-plan__saving">Save ₹{plan.savingsRupees} vs monthly</span> : <span className="bmw-billing-plan__detail">Flexible short-term option</span>}
+          <span className="bmw-billing-plan__detail">No automatic renewal</span>
+        </article>)}
+      </div>
       {BILLING_HISTORY_AVAILABLE ? <section className="bmw-billing-payment-history" aria-labelledby="studio-billing-payment-history-title">
         <div className="bmw-billing-section-title"><h2 id="studio-billing-payment-history-title">Payment history</h2><p>Recent one-time orders across your websites. References are masked for safety.</p></div>
         {paymentHistoryError ? <div className="studio-alert" role="alert">{paymentHistoryError}<button className="studio-secondary" type="button" onClick={() => void loadPaymentHistory()} disabled={paymentHistoryLoading}>Try again</button></div> : null}
@@ -2823,10 +2823,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       <span className="studio-brand"><Sparkles size={17}/> WEBSITE PREVIEW</span>
       <div className="studio-preview-actions">
         <button className="studio-secondary" type="button" onClick={()=>setScreen("privacy-settings")}><ShieldCheck size={16}/> Privacy & Forms</button>
-        <button className="studio-primary" type="button" onClick={()=>setScreen("editor-mode")}>Edit website <ArrowRight size={16}/></button>
+        <button className="studio-secondary" type="button" onClick={()=>setScreen("editor-mode")}>Edit website</button><button className="studio-primary" type="button" onClick={()=>void publish(activeDraft)} disabled={busy}>Publish website <ArrowRight size={16}/></button>
       </div>
     </header>
-    <div className="studio-preview-banner" role="status" aria-live="polite">Private preview · Only you can see this version until you publish it.</div>
+    <div className="studio-preview-banner" role="status" aria-live="polite">Private preview · Publish when you are ready. Your saved changes stay private until publication is confirmed.</div>
     {(() => { const TemplateRenderer = getSiteStudioTemplate(activeDraft.packageId)?.Renderer; return TemplateRenderer ? <div className="studio-customer-site-renderer"><TemplateRenderer document={activeDraft.document} preview assetUrls={assetUrls} /></div> : <div className="studio-alert">This template release is not installed.</div>; })()}
   </main>;
 
@@ -3075,8 +3075,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         {websiteAction && websiteAction.kind !== "plan-switch" && <WebsiteActionDialog key={websiteAction.kind + ":" + websiteAction.site.id} action={websiteAction} busy={busy} onCancel={()=>{if (!websiteActionLock.current) setWebsiteAction(null);}} onConfirm={confirmWebsiteAction}/>}
         <section className="studio-dashboard studio-dashboard-v2 studio-reference-dashboard studio-my-sites-page">
           {loading && sites.length === 0 ? <div className="studio-dashboard-loading" role="status" aria-live="polite" aria-label="Loading your websites"><StudioLoadingSkeleton variant="dashboard" count={3}/></div> : <>
-          <StudioSitesOverview sites={sites} onEdit={openSite} onPreview={openPreview} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} formatUpdatedAt={formatSiteUpdatedAt} totalSites={sites.length} publishedSites={publishedSiteCount} draftSites={draftSiteCount} totalEnquiries={totalEnquiryCount} templateCount={availableTemplatePackages.length} featuredTemplate={availableTemplatePackages[0] || null} TemplatePreview={TemplateGalleryLivePreview} siteFilter={siteFilter} onFilterChange={setSiteFilter} onBrowseTemplates={()=>setScreen("templates")} busy={busy}/>
           <SiteTrialReminderPanel onUpgrade={() => setScreen("billing")}/>
+          <StudioSitesOverview sites={sites} onEdit={openSite} onPreview={openPreview} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} formatUpdatedAt={formatSiteUpdatedAt} totalSites={sites.length} publishedSites={publishedSiteCount} draftSites={draftSiteCount} totalEnquiries={totalEnquiryCount} templateCount={availableTemplatePackages.length} featuredTemplate={availableTemplatePackages[0] || null} TemplatePreview={TemplateGalleryLivePreview} siteFilter={siteFilter} onFilterChange={setSiteFilter} onBrowseTemplates={()=>setScreen("templates")} busy={busy}/>
+
 
           {publishedUrl && <section className="studio-published-link studio-reference-published-link" aria-label="Your published website link"><div><span className="studio-kicker">YOUR PUBLIC WEBSITE LINK</span><a href={publishedUrl} target="_blank" rel="noreferrer">{publishedUrl}</a></div><div className="studio-published-actions"><button className="studio-secondary" type="button" onClick={()=>copyPublicLink(publishedUrl.split("/site/").pop())}>Copy link</button><a className="studio-primary" href={publishedUrl} target="_blank" rel="noreferrer">Open website <ExternalLink size={16}/></a></div></section>}
 
@@ -3091,7 +3092,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           {error && <div className="studio-alert studio-reference-alert" role="alert">{error} <button className="studio-secondary" type="button" onClick={()=>void loadSites()} disabled={loading}>Try again</button></div>}
           {sites.length ? sortedSites.length ? <div className={"studio-site-grid studio-site-grid-v2 studio-reference-site-grid"+(siteView==="list"?" bmw-library-list":"")}>
             {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} showEnquiries={Boolean(siteDraftIndex[site.id]?.package_id&&siteDraftIndex[site.id].package_id!==BIO_PACKAGE&&(siteDraftIndex[site.id].hasEnquiries||Number.isInteger(enquiryCounts[site.id])&&enquiryCounts[site.id]>0))} onUnpublish={unpublish} onRename={renameSite} onBilling={() => setScreen("billing")} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
-          </div> : <div className="studio-empty studio-workspace-no-results studio-reference-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching websites</h2><p>Try another name or change the selected status.</p><button className="studio-secondary" type="button" onClick={()=>{setSiteSearch("");setSiteFilter("all");}}>Clear search and filters</button></div> : <div className="studio-empty studio-reference-empty"><div className="studio-empty-icon"><LayoutDashboard size={24}/></div><h2>Your first website is waiting.</h2><p>Choose any available template, then customize your content in its editor.</p><button className="studio-secondary" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={18}/> Browse templates</button></div>}
+          </div> : <div className="studio-empty studio-workspace-no-results studio-reference-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching websites</h2><p>Try another name or change the selected status.</p><button className="studio-secondary" type="button" onClick={()=>{setSiteSearch("");setSiteFilter("all");}}>Clear search and filters</button></div> : <div className="studio-empty studio-reference-empty"><div className="studio-empty-icon"><LayoutDashboard size={24}/></div><h2>Your first website is waiting.</h2><p>Choose any available template, then customize your content in its editor.</p><button className="studio-primary" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={18}/> Browse templates</button></div>}
           </>}
         </section>
     </StudioRefreshShell>;

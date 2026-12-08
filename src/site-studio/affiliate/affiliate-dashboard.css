@@ -71,3 +71,5 @@
 @media(max-width:760px){.bmw-affiliate-layout{padding:16px 0 32px}.bmw-affiliate-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.bmw-affiliate-metrics article{padding:13px}.bmw-affiliate-metrics strong{font-size:22px}.bmw-affiliate-heading{align-items:flex-start}.bmw-affiliate article{padding:16px}}
 @media(max-width:480px){.bmw-affiliate,.bmw-affiliate-workspace{gap:12px}.bmw-affiliate article{padding:14px}.bmw-affiliate-heading button{padding-inline:10px}.bmw-affiliate-hero>button{width:100%}.bmw-affiliate-plan-grid>div{padding:9px 6px;font-size:11px}.bmw-affiliate-plan-grid strong{font-size:15px}.bmw-affiliate-tabs[aria-label]{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;padding:2px 2px 8px}.bmw-affiliate-tabs[aria-label] button{flex:none;white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){.bmw-affiliate *{transition:none}}
+
+.bmw-affiliate-section-detail{display:grid;gap:14px;min-width:0;scroll-margin-block-start:80px}.bmw-affiliate-section-detail:focus-visible{outline:2px solid var(--bmw-primary);outline-offset:3px;border-radius:var(--bmw-radius-card)}
