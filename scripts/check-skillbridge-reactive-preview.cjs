@@ -14,7 +14,15 @@ async function main(){
  for(const viewport of [{width:360,height:740},{width:390,height:844},{width:1440,height:900}]){
  const ctx=await browser.newContext({viewport,isMobile:viewport.width<=760,hasTouch:viewport.width<=760,serviceWorkers:"block"});try{
  await ctx.route("**/*",r=>new URL(r.request().url()).origin===base?r.continue():r.abort());const page=await ctx.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
- await page.goto(base+"/"+html,{waitUntil:"domcontentloaded"});await page.getByRole("button",{name:"Change layout",exact:true}).click();
+ await page.goto(base+"/"+html,{waitUntil:"domcontentloaded"});
+ const intro=page.getByRole("region",{name:"Getting started with editing"});await intro.getByRole("button",{name:"Continue on mobile",exact:true}).click();
+ const tour=page.getByRole("region",{name:"Editing tutorial"});await tour.getByRole("button",{name:"Open Change layout",exact:true}).click();
+ const studio=page.locator(".skillbridge-ps5");await studio.waitFor();assert.equal(await studio.getAttribute("data-creative-device"),"mobile");
+ await tour.getByRole("button",{name:"Next",exact:true}).click();await tour.getByRole("button",{name:"Return to editor",exact:true}).click();await tour.getByRole("button",{name:"Finish tutorial",exact:true}).click();
+ assert.equal(await page.locator("[data-easy-editing-root]").getAttribute("data-creative-device"),"mobile");
+ await page.getByRole("button",{name:"Switch preview device"}).click();await page.getByRole("button",{name:"Change layout",exact:true}).click();assert.equal(await studio.getAttribute("data-creative-device"),"desktop");
+ await studio.getByRole("button",{name:"Done",exact:true}).click();assert.equal(await page.locator("[data-easy-editing-root]").getAttribute("data-creative-device"),"desktop");
+ await page.reload({waitUntil:"domcontentloaded"});await page.getByRole("button",{name:"Change layout",exact:true}).waitFor();assert.equal(await intro.count(),0);await page.getByRole("button",{name:"Change layout",exact:true}).click();
  const hub=page.locator(".skillbridge-ps5"),live=hub.locator(".ss-direct-canvas>.skillbridge-template"),dock=hub.locator(".bio-ps5-dock");await live.waitFor();assert.equal(await page.locator(".skillbridge-template").count(),1);assert.equal(await dock.locator(":scope > button").count(),4);
  await dock.getByRole("button",{name:"Colours",exact:true}).click();
  for(const [id,p] of Object.entries(SKILL_PALETTES)){await hub.getByRole("button",{name:p.label,exact:true}).click();await page.waitForFunction(id=>document.querySelector(".ss-direct-canvas>.skillbridge-template")?.dataset.skillPalette===id,id);}
@@ -27,6 +35,8 @@ async function main(){
  await hub.getByRole("button",{name:"Main screen",exact:true}).click();await hub.locator(".bio-ps5-home-hint").waitFor();assert.equal(await live.getByText("Applied course test",{exact:true}).count(),1);
  const hero=live.locator('[data-section-type="hero"]');await hero.locator("h1").click();const rail=hub.getByRole("group",{name:"Hero design variations"});await rail.waitFor();await rail.locator('[data-design-id="split-screen"]').click();await page.waitForFunction(()=>document.querySelector(".ss-direct-canvas [data-section-type=hero]")?.dataset.layoutVariant==="split-screen");await hub.getByRole("button",{name:"Apply layout"}).click();await page.goBack({waitUntil:"commit"});await hub.locator(".bio-ps5-home-hint").waitFor();
  const admission=live.locator('[data-section-type="enquiry_form"]');await admission.locator("h2").click();const forms=hub.getByRole("group",{name:"Enquiry form design variations"});await forms.waitFor();
+ for(const [label,submit] of [["Admission enquiry","Send admission enquiry"],["Demo class","Request demo class"],["Course registration","Request registration"],["Counselling","Request counselling"]]){await hub.getByRole("group",{name:"Form purpose",exact:true}).getByRole("button",{name:label,exact:true}).click();await admission.getByRole("button",{name:submit,exact:true}).waitFor();assert.ok(await admission.locator("button[type=submit]").isDisabled());}
+
  for(const style of ["minimal","modern","elegant","creative","corporate"]){await hub.getByRole("group",{name:"Admission form styles"}).getByRole("button",{name:new RegExp("^"+style+"$","i"),exact:false}).click();assert.equal(await admission.getAttribute("data-form-style"),style);}
  for(const variant of ["split-consultation","centered-card","guided-form-card","compact-inline-bar"]){const choice=forms.locator('[data-design-id="'+variant+'"]');await choice.click();await page.waitForFunction(v=>document.querySelector('.ss-direct-canvas [data-section-type="enquiry_form"]')?.dataset.layoutVariant===v,variant);const apply=hub.getByRole("button",{name:"Apply layout",exact:true});if(await apply.isEnabled())await apply.click();assert.ok(await admission.locator("button[type=submit]").isDisabled());}
  await page.goBack({waitUntil:"commit"});await hub.locator(".bio-ps5-home-hint").waitFor();
