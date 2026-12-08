@@ -46,6 +46,9 @@ begin
  if not private.bmw_affiliate_block_payment_clearance('pay_fixture') then raise exception 'clearance block returned false';end if;
  if exists(select 1 from private.bmw_affiliate_payment_clearance where commission_id=commission and clear) then raise exception 'uncertain provider state did not revoke clearance';end if;
  if private.bmw_affiliate_block_payment_clearance('pay_unknown') then raise exception 'unknown payment was accepted';end if;
+ update private.bmw_affiliate_program_settings set provider_clearance_enabled=true;
+ if private.bmw_affiliate_record_verified_clearance('pay_fixture','order_fixture',30000,now(),repeat('c',64)) then raise exception 'stale scan restored blocked clearance';end if;
+ update private.bmw_affiliate_program_settings set provider_clearance_enabled=false;
  update private.bmw_affiliate_payment_clearance set clear=true where commission_id=commission;
  x:=private.bmw_affiliate_record_verified_adjustment('pay_fixture','evt_fixture','rfnd_fixture','refund',1000,'INR','live',repeat('a',64),now());
  if x is null or x is distinct from private.bmw_affiliate_record_verified_adjustment('pay_fixture','evt_fixture','rfnd_fixture','refund',1000,'INR','live',repeat('a',64),now()) then raise exception 'adjustment retry mismatch';end if;

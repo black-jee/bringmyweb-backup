@@ -14,6 +14,7 @@ begin
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('bmw-affiliate:'||v_commission.affiliate_id::text,0));
  select * into v_commission from private.bmw_affiliate_commissions where id=v_commission.id for update;
  if v_commission.status not in ('held','approved') or v_commission.eligible_amount_minor is distinct from p_amount_minor or not exists(select 1 from private.site_publishing_orders o where o.id=v_commission.publishing_order_id and o.payment_mode='live' and o.status='paid' and o.provider_order_id=p_order_id and o.provider_payment_id=p_payment_id and o.amount_minor=p_amount_minor and o.currency='INR') or exists(select 1 from private.bmw_affiliate_payment_adjustments a where a.commission_id=v_commission.id) or exists(select 1 from private.site_live_payment_refund_reviews r where r.publishing_order_id=v_commission.publishing_order_id and r.status<>'declined') then return false;end if;
+ if exists(select 1 from private.bmw_affiliate_clearance_blocks b where b.commission_id=v_commission.id and b.blocked_at>=p_checked_at) then return false;end if;
  insert into private.bmw_affiliate_payment_clearance(commission_id,checked_at,provider_payment_id,evidence_sha256,clear) values(v_commission.id,p_checked_at,p_payment_id,p_digest,true)
  on conflict(commission_id) do update set checked_at=excluded.checked_at,evidence_sha256=excluded.evidence_sha256,clear=true
  where private.bmw_affiliate_payment_clearance.checked_at<excluded.checked_at;
