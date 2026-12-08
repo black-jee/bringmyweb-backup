@@ -108,6 +108,10 @@ export default function EasyEditingTemplateEditor({
   const editingContract = useMemo(() => createUniversalSimpleEditingManifest(manifest, initialDocument), [manifest, initialDocument]);
   const bioNav = useBioPanelNavigation(isBio,recoveryScope,document);
   const bioCustomizing = isBio && Boolean(bioNav.panel);
+  const [previewDevice,setPreviewDevice]=useState("auto");
+  const [introOpen,setIntroOpen]=useState(()=>{if(!isBio)return false;try{return !window.localStorage.getItem("bmw-creative-intro-v1");}catch{return false;}});
+  const finishIntro=(device)=>{if(device)setPreviewDevice(device);setIntroOpen(false);try{window.localStorage.setItem("bmw-creative-intro-v1","1");}catch{}};
+
   const [assetUrls, setAssetUrls] = useState(() => ({ ...initialAssetUrls }));
   const [selection, setSelection] = useState(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -344,7 +348,7 @@ export default function EasyEditingTemplateEditor({
     </div>
   );
 
-  return <main className="easy-editing" data-easy-editing-root data-theme="light">
+  return <main className="easy-editing" data-easy-editing-root data-theme="light" data-creative-device={isBio?previewDevice:undefined}>
     <header className="easy-editing__bar">
       <button type="button" className="easy-editing__back" onClick={onExit} disabled={saving || Boolean(uploading)}>← Exit editor</button>
       <div className="easy-editing__identity"><span>BRING MY WEB</span><strong>Easy Editing</strong><small>{templateName}</small></div>
@@ -353,11 +357,13 @@ export default function EasyEditingTemplateEditor({
         <button type="button" onClick={undo} disabled={!canUndo || saving || Boolean(uploading)}>Undo</button>
         <button type="button" onClick={redo} disabled={!canRedo || saving || Boolean(uploading)}>Redo</button>
         <button type="button" onClick={() => openStackEditing()}>Edit content</button>
+        {isBio&&<button type="button" aria-label="Switch preview device" onClick={()=>setPreviewDevice(d=>d==="desktop"?"mobile":"desktop")}>{previewDevice==="desktop"?"Mobile preview":"Desktop preview"}</button>}
         <button type="button" onClick={() => { if(isBio){closePanel();bioNav.navigate("hub");}else setStackModeOpen(true); }} disabled={saving || Boolean(uploading)}>Change layout</button>
         <button type="button" className="easy-editing__save" onClick={save} disabled={saving || Boolean(uploading) || issues.length > 0}>Save changes</button>
         <button type="button" className="is-primary" onClick={publish} disabled={saving || Boolean(uploading) || issues.length > 0}>Publish website</button>
       </div>
     </header>
+    {introOpen&&!bioCustomizing&&<div className="creative-intro" role="region" aria-label="Getting started with editing"><strong>Make your website yours</strong><p>Start with Change layout, choose a section design, customize your content, then select Done and Save changes. Desktop preview gives you a wider canvas; mobile editing is always available.</p><div><button type="button" onClick={()=>finishIntro("desktop")}>Use desktop preview</button><button type="button" onClick={()=>finishIntro("mobile")}>Continue on mobile</button><button type="button" onClick={()=>finishIntro()}>Skip</button></div></div>}
     {error && !bioCustomizing && <p className="easy-editing__error" role="alert">{error}</p>}
     {!bioCustomizing && <section className="easy-editing__canvas" aria-label="Website preview">
       <div className="easy-editing__canvas-hint">YOUR WEBSITE PREVIEW <span>Tap text, images or buttons to edit</span></div>
@@ -423,7 +429,7 @@ export default function EasyEditingTemplateEditor({
       </>}
       <footer className="easy-editing__panel-footer"><span>Changes appear on your website preview.</span><button type="button" onClick={closePanel}>Done</button></footer>
     </aside>}
-    {bioCustomizing && <StackModeErrorBoundary onClose={bioNav.exit}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onClose={bioNav.exit} bioNav={bioNav} bioTools={{uploadPhoto:uploadBioPhoto,busy:saving||Boolean(uploading),uploadError:error,canUndo,canRedo,undo,redo,isDirty,recoveryWarning,recoveryProtected:Boolean(recoveryScope)&&!recoveryWarning}}/></StackModeErrorBoundary>}
+    {bioCustomizing && <StackModeErrorBoundary onClose={bioNav.exit}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onClose={bioNav.exit} previewDevice={previewDevice} onPreviewDeviceChange={setPreviewDevice} bioNav={bioNav} bioTools={{uploadPhoto:uploadBioPhoto,busy:saving||Boolean(uploading),uploadError:error,canUndo,canRedo,undo,redo,isDirty,recoveryWarning,recoveryProtected:Boolean(recoveryScope)&&!recoveryWarning}}/></StackModeErrorBoundary>}
     {isBio && bioNav.crop && <BioPhotoEditor file={bioNav.crop.file} ratio={bioNav.crop.ratio} onCancel={()=>bioNav.finish(null)} onApply={file=>bioNav.finish(file)}/>}
     {stackModeOpen && <StackModeErrorBoundary onClose={() => setStackModeOpen(false)}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onUploadImage={onUploadImage} onAssetUploaded={(result) => setAssetUrls((current) => ({ ...current, [result.assetId]: result.publicUrl }))} onClose={() => setStackModeOpen(false)} /></StackModeErrorBoundary>}
     {isBio&&recoveryWarning&&!bioCustomizing&&<div className="easy-editing__validation" role="status">{recoveryWarning}</div>}
