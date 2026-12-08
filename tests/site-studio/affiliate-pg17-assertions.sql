@@ -134,6 +134,38 @@ begin
  if not exists(select 1 from private.bmw_affiliate_recovery_debts where commission_id=cid and amount_minor=24000) then raise exception 'late refund recovery missing';end if;
  if (select count(*) from private.bmw_affiliate_payout_events where payout_id=pid and next_status='paid')<>1 then raise exception 'duplicate settlement audit';end if;
 end $fixture$;
+-- Manual UPI lane: independently segregated fixture; no real transfer.
+do $manual$
+declare a uuid:=gen_random_uuid();b uuid;partner uuid;req uuid;pid uuid;cid uuid;i integer;t timestamptz:=now();prepared jsonb;
+begin
+ insert into auth.users(id) values(a);
+ perform set_config('fixture.uid',a::text,true);
+ perform set_config('fixture.owner','yes',true);
+ partner:=private.bmw_affiliate_register();
+ perform private.bmw_affiliate_transition_account(partner,'pending','active','manual fixture approval');
+ update private.bmw_affiliate_program_settings set manual_payout_enabled=true,withdrawals_enabled=true;
+ req:=public.bmw_affiliate_submit_manual_destination('fixturemanual@bank',true);
+ if req is distinct from public.bmw_affiliate_submit_manual_destination('fixturemanual@bank',true) then raise exception 'manual submission retry mismatch';end if;
+ perform set_config('fixture.aal','aal1',true);
+ begin perform public.bmw_affiliate_owner_review_manual_destination(req,true,true);raise exception 'AAL1 review accepted';exception when insufficient_privilege then null;end;
+ perform set_config('fixture.aal','aal2',true);
+ if public.bmw_affiliate_owner_review_manual_destination(req,true,true)<>'approved' then raise exception 'manual destination review failed';end if;
+ for i in 1..3 loop
+ b:=gen_random_uuid();insert into auth.users(id) values(b);
+ insert into private.bmw_affiliate_attributions(referred_user_id,affiliate_id,attributed_at,expires_at) values(b,partner,now()-interval '20 days',now()+interval '10 days');
+ insert into private.bmw_affiliate_commissions(affiliate_id,referred_user_id,provider_payment_id,payment_mode,currency,eligible_amount_minor,captured_at,eligible_after,status) values(partner,b,'pay_manual_fixture_'||i,'live','INR',120000,now()-interval '19 days',now()-interval '4 days','approved') returning id into cid;
+ insert into private.bmw_affiliate_payment_clearance values(cid,now(),'pay_manual_fixture_'||i,repeat('a',64),true);
+ end loop;
+ pid:=private.bmw_affiliate_request_withdrawal();
+ perform private.bmw_affiliate_review_payout(pid,'requested','reviewing');
+ if private.bmw_affiliate_worker_payout_context(pid) is not null then raise exception 'manual payout leaked to provider context';end if;
+ prepared:=public.bmw_affiliate_owner_prepare_manual_transfer(pid);
+ if prepared->>'vpa'<>'fixturemanual@bank' or (prepared->>'amount_minor')::bigint<>72000 or (prepared->>'already_prepared')::boolean then raise exception 'manual preparation mismatch';end if;
+ if not (public.bmw_affiliate_owner_prepare_manual_transfer(pid)->>'already_prepared')::boolean then raise exception 'manual duplicate preparation not disclosed';end if;
+ begin perform public.bmw_affiliate_owner_confirm_manual_transfer(pid,'MANUALFIXTURE001',71000,t,true);raise exception 'wrong amount accepted';exception when check_violation then null;end;
+ if not public.bmw_affiliate_owner_confirm_manual_transfer(pid,'MANUALFIXTURE001',72000,t,true) or not public.bmw_affiliate_owner_confirm_manual_transfer(pid,'MANUALFIXTURE001',72000,t,true) then raise exception 'manual payment retry failed';end if;
+ if not exists(select 1 from private.bmw_affiliate_payouts where id=pid and status='paid' and bank_reference='MANUALFIXTURE001') or (select count(*) from private.bmw_affiliate_manual_transfers where payout_id=pid)<>1 or exists(select 1 from private.bmw_affiliate_transfer_evidence where payout_id=pid) then raise exception 'manual evidence isolation failed';end if;
+end $manual$;
 -- All draft API wrappers must remain uncallable by application roles.
 do $api$
 declare n integer;

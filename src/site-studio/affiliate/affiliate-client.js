@@ -21,6 +21,8 @@ export function createAffiliateClient({supabase,enabled=false,withdrawalsEnabled
   return data;
  }
  return {
+  async manualDestinationStatus(){if(!withdrawalsEnabled)throw Error("withdrawals_disabled");return call("bmw_affiliate_manual_destination_status");},
+  async submitManualDestination(vpa,consent){if(!withdrawalsEnabled||consent!==true)throw Error("withdrawals_disabled");return call("bmw_affiliate_submit_manual_destination",{p_vpa:vpa,p_consent:true});},
   async register(){return call("bmw_affiliate_register");},
   async withdrawalStatus(){if(!withdrawalsEnabled)throw Error("withdrawals_disabled");const rows=await call("bmw_affiliate_withdrawal_status");if(!Array.isArray(rows)||rows.length>1)throw Error("invalid_withdrawal_status");return rows[0]??null;},
   async requestWithdrawal(){if(!withdrawalsEnabled)throw Error("withdrawals_disabled");const result=await call("bmw_affiliate_request_withdrawal");if(typeof result!=="string"||! /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(result))throw Error("invalid_withdrawal_receipt");return result;},

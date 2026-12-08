@@ -18,3 +18,7 @@ Accrual command: `node scripts/run-affiliate-worker.mjs accrue [json-cursor]`. E
 ## Signed event receiver
 
 The explicit loopback-only listener is `node scripts/run-affiliate-webhook.mjs payment` or `payout`. Each process uses its own provider credentials, webhook secret, merchant account ID, dedicated DB login and allowed role. The listener is not deployed; an approved TLS proxy, public URL, provider registration, identity-bound destination onboarding and actual signed-event acceptance are prerequisites. It records evidence only; owner settlement remains separate. Do not start it on Testing001 or expose it before approval.
+
+## First-launch manual UPI model
+
+Razorpay collects customer payments; the owner pays affiliates externally. The manual lane remains off by default. UPI submission, manual beneficiary review, pre-transfer clearance, an immutable owner-attested bank reference and ledger updates are separate from provider-confirmed transfers. Never treat manual evidence as provider-verified. The owner must independently check bank history before recording a successful payout. No RazorpayX subscription is required for this lane, but live incoming payment and refund/dispute verification still must be authorized and validated. No activation in Testing001 or Production is included.

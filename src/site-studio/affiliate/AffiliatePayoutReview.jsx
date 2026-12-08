@@ -1,4 +1,5 @@
 import React,{useRef,useState} from "react";
+import AffiliateManualTransfer from "./AffiliateManualTransfer.jsx";
 export default function AffiliatePayoutReview({payout,supabase,onUpdated,enabled=false}){
  const [action,setAction]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const lock=useRef(false);
@@ -22,7 +23,7 @@ export default function AffiliatePayoutReview({payout,supabase,onUpdated,enabled
  if(!enabled)return null;
  return <div className="bmw-affiliate-payout-actions">
  {status==="requested"&&<><button type="button" disabled={busy||blocked} onClick={()=>setAction("reviewing")}>Begin review</button><button type="button" disabled={busy} onClick={()=>setAction("rejected")}>Reject request</button><button type="button" disabled={busy} onClick={()=>setAction("cancelled")}>Cancel request</button></>}
- {status==="reviewing"&&<button type="button" disabled={busy} onClick={()=>setAction("settle")}>Reconcile verified transfer</button>}
+ {status==="reviewing"&&<AffiliateManualTransfer payout={payout} supabase={supabase} onUpdated={onUpdated}/>}
  {action&&<div><p>{action==="settle"?"Record only an independently verified transfer already completed. This action does not send money.":action==="reviewing"?"Begin review only. This does not authorize or initiate a transfer.":"Release the reservation only if no external transfer has begun."}</p><button type="button" disabled={busy} onClick={submit}>Confirm {action}</button><button type="button" disabled={busy} onClick={()=>setAction("")}>Go back</button></div>}
  {error&&<p role="alert">{error}</p>}
  </div>;
