@@ -100,4 +100,24 @@ begin
  if n<>6 then raise exception 'affiliate public API count mismatch: %',n;end if;
  if exists(select 1 from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='public' and p.proname like 'bmw_affiliate_%' and (has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE') or has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'affiliate public wrapper exposed';end if;
 end $api$;
+-- Exercise future customer grants only inside this disposable rollback fixture.
+grant execute on function public.bmw_affiliate_register(),public.bmw_affiliate_attribute(text),public.bmw_affiliate_dashboard() to authenticated;
+grant execute on function public.bmw_affiliate_owner_applications(integer,timestamptz,uuid) to authenticated;
+insert into auth.users(id) values('10000000-0000-4000-8000-000000000001'),('10000000-0000-4000-8000-000000000002');
+select set_config('fixture.uid','10000000-0000-4000-8000-000000000001',true);
+select set_config('fixture.owner','no',true);
+set local role authenticated;
+do $customer$
+begin
+ if exists(select 1 from public.bmw_affiliate_dashboard()) then raise exception 'new customer dashboard not empty';end if;
+ if public.bmw_affiliate_register() is null then raise exception 'customer registration failed';end if;
+ if not exists(select 1 from public.bmw_affiliate_dashboard() where affiliate_status='pending' and referral_code is null) then raise exception 'pending account not isolated';end if;
+ begin perform public.bmw_affiliate_owner_applications();raise exception 'nonowner API permitted';exception when insufficient_privilege then null;end;
+end $customer$;
+select set_config('fixture.uid','10000000-0000-4000-8000-000000000002',true);
+do $other$
+begin
+ if exists(select 1 from public.bmw_affiliate_dashboard()) then raise exception 'cross-account dashboard leak';end if;
+end $other$;
+reset role;
 rollback;
