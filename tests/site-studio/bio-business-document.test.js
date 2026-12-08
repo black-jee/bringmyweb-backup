@@ -1,0 +1,4 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {changeBioProducts,newBioProduct,updateBioSection} from "../../src/site-studio/packages/bio-studio/business-document.js";
+test("catalogue changes preserve layout and other sections without mutating saved data",()=>{const contact={type:"contact_info",props:{whatsapp:""}};const doc={sections:[{type:"products",enabled:false,props:{title:"Shop",items:[]}},contact]};const next=changeBioProducts(doc,rows=>[...rows,newBioProduct("p1")]);assert.equal(doc.sections[0].props.items.length,0);assert.equal(next.sections[0].enabled,false);assert.equal(next.sections[1],contact);assert.equal(next.sections[0].props.items[0].id,"p1");assert.throws(()=>changeBioProducts(doc,()=>Array.from({length:31},(_,i)=>newBioProduct(String(i)))));assert.throws(()=>changeBioProducts(doc,()=>[newBioProduct("x"),newBioProduct("x")]));assert.throws(()=>updateBioSection({sections:[]},"contact_info",p=>p));});

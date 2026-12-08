@@ -1,3 +1,5 @@
+import BioBusinessDashboard from "./packages/bio-studio/BioBusinessDashboard.jsx";
+import { BIO_PACKAGE } from "./packages/bio-studio/business-document.js";
 import { assertWorkspaceDraftBinding, publicationDraft } from "./workspace-draft-binding.mjs";
 import { createWorkspaceLoadScope } from "./workspace-load-scope.mjs";
 import { loadR2Thumbnail } from "./r2-thumbnail.mjs";
@@ -1225,7 +1227,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       const candidate = currentUrl.searchParams.get("page");
       const next = allowed.includes(candidate) ? candidate : "sites";
       if (next === "publish-plans" || next === "test-payments") setTestPaymentLoading(true);
-      const editingScreens = ["editor", "easy-editor", "advanced-editor", "professional-editor"];
+      const editingScreens = ["editor", "easy-editor", "advanced-editor", "professional-editor", "editor-mode"];
       if (editingScreens.includes(screenRef.current) && editorDirtyRef.current && next !== screenRef.current) {
         const leave = window.confirm("You have unsaved website changes. Leave this editor without saving?");
         if (!leave) {
@@ -2864,6 +2866,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       </section>
     </StudioRefreshShell>;
   }
+
+  if (screen === "editor-mode" && activeDraft?.packageId === BIO_PACKAGE && activeImageLeaseRef.current?.lease?.isCurrent()) return <div className="studio-app">
+    <BioBusinessDashboard key={activeDraft.draftId} initialDocument={activeDraft.document} initialAssetUrls={assetUrls} onSave={saveDocument} onPublish={publish} onUploadImage={uploadImage} onDirtyChange={setEditorDirty} onEdit={()=>requestEditorExit("easy-editor")} onExit={exitEditor}/>
+    {editorDiscardDialog}
+  </div>;
 
   if (screen === "editor-mode" && activeDraft) return <main className="studio-app av-mode-choice studio-editor-mode-page">
     <header className="studio-nav"><button className="studio-back" type="button" onClick={exitEditor}><ArrowLeft size={16}/> My Sites</button><span className="studio-brand"><Sparkles size={17}/> BRINGMYWEB SITE STUDIO</span><span className="studio-user">{user.email}</span></header>
