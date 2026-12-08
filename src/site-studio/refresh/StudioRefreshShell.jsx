@@ -1,14 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ArrowRight, CreditCard, LayoutDashboard, LifeBuoy, LogOut, Menu, Settings, Sparkles, X } from "lucide-react";
+import { ArrowRight, CreditCard, LayoutDashboard, LifeBuoy, LogOut, Menu, Settings, Sparkles, Users, X } from "lucide-react";
 import "./studio-refresh-shell.css";
 import "../reconstruction/workspace-shell.css";
 
 const CUSTOMER_SUPPORT_ENABLED = import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true";
 
+const AFFILIATE_ENABLED = import.meta.env.VITE_SITE_AFFILIATE_ENABLED === "true";
 const NAV_ITEMS = [
   { id: "sites", label: "My Sites", Icon: LayoutDashboard },
   { id: "templates", label: "Templates", Icon: Sparkles },
   { id: "billing", label: "Billing", Icon: CreditCard },
+  { id: "affiliate", label: "Affiliate", Icon: Users },
   { id: "help", label: "Help & Feedback", Icon: LifeBuoy }
 ];
 
@@ -50,7 +52,7 @@ export function StudioRefreshShell({ activeScreen="sites", breadcrumb, onNavigat
       </button>
       <div className="bmw-workspace-label"><span>MW</span><div><strong>My Workspace</strong><small>Your websites &amp; tools</small></div></div>
       <nav className="studio-refresh-nav" aria-label="Workspace navigation">
-        {NAV_ITEMS.filter(({id}) => id !== "help" || CUSTOMER_SUPPORT_ENABLED).map(({id,label,Icon})=><button key={id} type="button" className={activeScreen===id?"is-active":""} aria-current={activeScreen===id?"page":undefined} aria-label={label} title={label} onClick={()=>navigate(id)}><Icon size={19}/><span>{label}</span></button>)}
+        {NAV_ITEMS.filter(({id}) => (id !== "help" || CUSTOMER_SUPPORT_ENABLED) && (id !== "affiliate" || AFFILIATE_ENABLED)).map(({id,label,Icon})=><button key={id} type="button" className={activeScreen===id?"is-active":""} aria-current={activeScreen===id?"page":undefined} aria-label={label} title={label} onClick={()=>id==="affiliate"?window.location.assign("/studio?page=affiliate"):navigate(id)}><Icon size={19}/><span>{label}</span></button>)}
       </nav>
       <div className="studio-refresh-sidebar-bottom" aria-label="Account actions">
         <button type="button" className={activeScreen==="profile"?"is-active":""} aria-current={activeScreen==="profile"?"page":undefined} onClick={()=>navigate("profile")} aria-label="Profile and security" title="Profile & security"><Settings size={18}/><span>Profile &amp; security</span></button>
