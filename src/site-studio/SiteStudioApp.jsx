@@ -12,6 +12,8 @@ import { restoreAuthSession } from "./auth/session-restore.js";
 import { canPlatformOwnerEnterSiteStudio } from "./auth/site-studio-access.js";
 import { getPublicSiteSlug } from "./public-site-route.js";
 import SiteStudioAuthExperience from "./auth/SiteStudioAuthExperience.jsx";
+import { canShowLegalDraft } from "./legal/legal-release.js";
+const LazyLegalDraftCentre = lazy(() => import("./legal/LegalDraftCentre.jsx"));
 import "./site-studio-design-system.css";
 import "./site-studio-lavender-refresh.css";
 import "./familiar-flow-system.css";
@@ -266,6 +268,7 @@ export default function SiteStudioApp() {
   }, [authStatus, passwordRecovery, isAuthRoute]);
 
   // Keep the public entry point login-first; authenticated workspace routes remain behind account and RLS checks.
+  if (isPublicHomeRoute && canShowLegalDraft(deploymentAccess, window.location.search)) return <Suspense fallback={<SiteStudioLoading title="Opening policy drafts"/>}><LazyLegalDraftCentre/></Suspense>;
   if (isPublicHomeRoute) return <SiteStudioAuthExperience mode="signup" notice={callbackNotice}/>;
   if (!canResolveAuth || isPublicRoute) {
     const productionPending = deploymentAccess.status === "production-schema-pending";
