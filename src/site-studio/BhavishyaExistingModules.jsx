@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from "react";
+import OwnerAuthenticatorSetup from "./affiliate/OwnerAuthenticatorSetup.jsx";
 
 export function OwnerTemplateCatalogue(){
  const [state,setState]=useState({loading:true,items:[],error:false});
@@ -27,7 +28,8 @@ export function OwnerSecurityStatus({supabase,ownerId}){
  }catch{if(alive)setState({loading:false,error:true,level:null,verified:null});}})();
  return()=>{alive=false;};},[supabase,ownerId,revision]);
  return <div className="bhavishya-existing-module"><h1>Settings &amp; security</h1><p>Owner account security and session status. Affiliate financial operations require verified MFA.</p>
- {state.loading?<p role="status">Checking session…</p>:state.error?<p role="alert">Security status unavailable.</p>:<div className="bhavishya-module-grid"><article className="bhavishya-existing-card"><h2>Current assurance</h2><p>{state.level==="aal2"?"MFA verified for this session":state.level==="aal1"?"Password or primary sign-in only":"Unavailable"}</p></article><article className="bhavishya-existing-card"><h2>Authenticator</h2><p>{state.verified?"Verified authenticator available":"No verified authenticator. Complete enrollment through the approved account security process."}</p></article></div>}
+ {state.loading?<p role="status">Checking session…</p>:state.error?<p role="alert">Security status unavailable.</p>:<div className="bhavishya-module-grid"><article className="bhavishya-existing-card"><h2>Current assurance</h2><p>{state.level==="aal2"?"MFA verified for this session":state.level==="aal1"?"Password or primary sign-in only":"Unavailable"}</p></article><article className="bhavishya-existing-card"><h2>Authenticator</h2><p>{state.verified?"Verified authenticator available":"No verified authenticator. Set one up below."}</p></article></div>}
+ {!state.loading&&!state.error&&state.level!=="aal2"&&ownerId?<OwnerAuthenticatorSetup key={ownerId} supabase={supabase} ownerId={ownerId} hasVerifiedFactor={state.verified} onVerified={()=>setRevision(v=>v+1)}/>:null}
  <button type="button" className="bhavishya-secondary" disabled={state.loading} onClick={()=>setRevision(v=>v+1)}>Refresh security status</button></div>;
 }
 export function OwnerServiceStatus({summary,onRefresh}){
