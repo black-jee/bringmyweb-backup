@@ -120,7 +120,7 @@ jobs:
       - name: Check hosted worker entrypoint and durable cursor boundary
         run: |
           set -euo pipefail
-          npx --yes deno@2.9.6 check supabase/functions/affiliate-reconciliation-worker/index.ts
+          npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/affiliate-reconciliation-worker/index.ts
           db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
           psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-worker-schedule-assertions.sql
 
