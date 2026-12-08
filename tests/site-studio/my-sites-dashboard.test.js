@@ -131,3 +131,5 @@ test("My Sites recent-site showcase uses real owner-scoped previews instead of f
   assert.match(workspace, /<TemplateShowcaseCarousel[\s\S]*?document=\{preview\.document\}/);
 });
 
+
+ test("form-capable site cards have a dedicated cover bell, not an editing action",async()=>{const card=await readFile(cardPath,"utf8"),workspace=await readFile(workspacePath,"utf8");assert.match(card,/showEnquiries&&onOpenEnquiries&&<button type="button" className="bmw-art-enquiries"/);assert.ok(card.indexOf('className="bmw-art-enquiries"')<card.indexOf('className="bmw-library-body"'));assert.match(workspace,/onOpenEnquiries=\{openEnquiries\} showEnquiries=\{Boolean\(siteDraftIndex/);assert.match(workspace,/package_id!==BIO_PACKAGE/);});

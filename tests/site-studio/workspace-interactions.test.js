@@ -323,8 +323,8 @@ test("My Sites status badges stay compact inside thumbnail cards", () => {
 test("My Sites batches owner-scoped latest draft lookup and caches resolved thumbnail documents by revision", () => {
   assert.match(workspace, /const \[siteDraftIndex, setSiteDraftIndex\] = useState\(\{\}\)/);
   assert.match(workspace, /thumbnailPreviewCacheRef = React\.useRef\(new Map\(\)\)/);
-  assert.match(workspace, /\.from\("site_drafts"\)\.select\("id,project_id,updated_at"\)\.in\("project_id", siteIds\)\.eq\("owner_user_id", user\.id\)/);
-  assert.match(workspace, /latestDraftBySite\[draft\.project_id\] = draft/);
+  assert.match(workspace, /\.from\("site_drafts"\)\.select\("id,project_id,updated_at,package_id,document"\)\.in\("project_id", siteIds\)\.eq\("owner_user_id", user\.id\)/);
+  assert.match(workspace, /latestDraftBySite\[draft\.project_id\] = \{id:draft\.id,project_id:draft\.project_id,updated_at:draft\.updated_at,package_id:draft\.package_id,hasEnquiries:canOpenSiteEnquiries\(draft\.package_id,draft\.document\)\}/);
   assert.match(workspace, /const cacheKey = draft\.id \+ ":"/);
   assert.match(workspace, /thumbnailPreviewCacheRef\.current\.set\(cacheKey, pending\)/);
   assert.match(workspace, /thumbnailPreviewCacheRef\.current\.delete\(cacheKey\)/);

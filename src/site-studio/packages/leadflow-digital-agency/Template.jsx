@@ -200,7 +200,7 @@ function Enquiry({section,preview,onSubmitEnquiry}) {
  };
  const style=["minimal","modern","elegant","creative","corporate"].includes(p.formStyle)?p.formStyle:"modern";
  const unavailable=preview||typeof onSubmitEnquiry!=="function";
- return <section id={section.id} className="dimw-section dimw-enquiry" data-section-id={section.id} data-section-type="enquiry_form" data-form-style={style} data-layout-variant={p.layoutVariant || ""} data-bmw-id="section-enquiry">
+ return <section id={section.id} className="dimw-section dimw-enquiry" data-section-id={section.id} data-section-type="enquiry_form" data-layout-variant={p.layoutVariant || ""} data-form-style={style} data-bmw-id="section-enquiry">
   <div className={"dimw-form-card dimw-form-card--"+style}>
    <div className="dimw-form-intro"><span className="dimw-eyebrow">LET'S CONNECT</span><h2 {...bind("props.title")}>{p.title}</h2><p {...bind("props.description")}>{p.description}</p></div>
    <form onSubmit={submit}>
