@@ -852,7 +852,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (draftIndexError) throw draftIndexError;
       const latestDraftBySite = {};
       for (const draft of draftRows || []) {
-        if (draft?.project_id && !latestDraftBySite[draft.project_id]) latestDraftBySite[draft.project_id] = {...draft,hasEnquiries:canOpenSiteEnquiries(draft.package_id,draft.document)};
+        if (draft?.project_id && !latestDraftBySite[draft.project_id]) latestDraftBySite[draft.project_id] = {id:draft.id,project_id:draft.project_id,updated_at:draft.updated_at,package_id:draft.package_id,hasEnquiries:canOpenSiteEnquiries(draft.package_id,draft.document)};
       }
       const currentCacheKeys = new Set(Object.values(latestDraftBySite).map((draft) => draft.id + ":" + String(draft.updated_at || "")));
       for (const cacheKey of thumbnailPreviewCacheRef.current.keys()) {

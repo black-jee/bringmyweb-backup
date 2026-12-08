@@ -78,5 +78,8 @@ jobs:
       - name: Test SkillBridge academy and Creative Studio browser behavior
         if: github.ref_name == 'preview/skillbridge-reconstruction-20261208' || github.ref_name == 'preview/all-templates-reconstruction-20261208'
         run: NODE_PATH="$RUNNER_TEMP/bmw-browser/node_modules" node scripts/check-skillbridge-reactive-preview.cjs
+      - name: Test DIMW and LeadFlow Creative Studio browser behavior
+        if: github.ref_name == 'preview/all-templates-reconstruction-20261208'
+        run: NODE_PATH="$RUNNER_TEMP/bmw-browser/node_modules" node scripts/check-business-reactive-preview.cjs
       - name: Record source revision
         run: git rev-parse HEAD
