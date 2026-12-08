@@ -10,7 +10,7 @@ function AffiliatePanelSession({supabase,userId,enabled=false,origin}){
  const [state,setState]=useState({loading:true,error:null,summary:null});
  const [revision,setRevision]=useState(0);
  const [identity,setIdentity]=useState(null);
- useEffect(()=>{let alive=true;if(!testAffiliateEnabled||!enabled||!userId)return;supabase.rpc('bmw_test_affiliate_my_identity').then(r=>{if(alive&&!r.error)setIdentity(r.data);},()=>{});return()=>{alive=false;};},[supabase,enabled,userId,revision]);
+ useEffect(()=>{let alive=true;if(!enabled||!userId)return;supabase.rpc(testAffiliateEnabled?'bmw_test_affiliate_my_identity':'bmw_affiliate_my_identity').then(r=>{if(alive&&!r.error)setIdentity(r.data);},()=>{});return()=>{alive=false;};},[supabase,enabled,userId,revision]);
 
  const pending=useRef(false);
  useEffect(()=>{let alive=true;if(!enabled||!userId)return;setState({loading:true,error:null,summary:null});client.dashboard().then(summary=>{if(alive)setState({loading:false,error:null,summary});},()=>{if(alive)setState({loading:false,error:true,summary:null});});return()=>{alive=false;};},[client,userId,enabled,revision]);
