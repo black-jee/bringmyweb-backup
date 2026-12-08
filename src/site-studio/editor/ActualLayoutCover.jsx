@@ -9,7 +9,7 @@ function loadStaticRenderer() {
 
 /* Render only the chosen section, using the same component and assets as the live canvas.
    The sandboxed frame prevents duplicate DOM IDs, focus, navigation and form submission. */
-function ActualLayoutCover({ Renderer, document: siteDocument, section, designId, applyPreset, manifest, assetUrls }) {
+function ActualLayoutCover({ Renderer, document: siteDocument, section, designId, applyPreset, manifest, assetUrls, makePreviewDocument, fullPage = false }) {
   const host = useRef(null);
   const frame = useRef(null);
   const [visible, setVisible] = useState(false);
@@ -44,12 +44,13 @@ function ActualLayoutCover({ Renderer, document: siteDocument, section, designId
   const html = useMemo(() => {
     if (!visible || !staticRenderer || !Renderer || !presetSection) return "";
     try {
-      const sections = siteDocument.sections.filter(item => item.id === section.id || (section.type === "footer" && item.type === "header")).map(item => item.id === section.id ? { ...presetSection, enabled: true } : { ...item, enabled: false });
-      const markup = staticRenderer(<Renderer document={{ ...siteDocument, sections }} preview assetUrls={assetUrls} />);
+      const source = makePreviewDocument ? makePreviewDocument(siteDocument, section, designId) : siteDocument;
+      const sections = source.sections.filter(item => item.id === section.id || (section.type === "footer" && item.type === "header")).map(item => item.id === section.id ? { ...(makePreviewDocument ? item : presetSection), enabled: true } : { ...item, enabled: false });
+      const markup = staticRenderer(<Renderer document={fullPage ? source : { ...source, sections }} preview assetUrls={assetUrls} />);
       const styles = Array.from(window.document.querySelectorAll('style,link[rel="stylesheet"]')).map(node => node.outerHTML).join("");
       return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="' + window.location.origin + '/">' + styles + '<style>html,body{margin:0!important;padding:0!important;overflow:hidden!important}body{min-height:0!important}main{min-height:0!important}*{animation:none!important;transition:none!important}header,footer{position:static!important}</style></head><body>' + markup + '</body></html>';
     } catch { return ""; }
-  }, [visible, staticRenderer, Renderer, siteDocument, section, presetSection, assetUrls]);
+  }, [visible, staticRenderer, Renderer, siteDocument, section, presetSection, assetUrls, makePreviewDocument, designId, fullPage]);
   useEffect(() => {
     if (!html) { measurementCleanup.current(); setMeasured(0); }
   }, [html]);
@@ -58,7 +59,7 @@ function ActualLayoutCover({ Renderer, document: siteDocument, section, designId
     try {
       const doc = frame.current?.contentDocument;
       if (!doc?.body) return;
-      const target = Array.from(doc.querySelectorAll("[data-section-id]")).find(node => node.getAttribute("data-section-id") === section.id);
+      const target = !fullPage && Array.from(doc.querySelectorAll("[data-section-id]")).find(node => node.getAttribute("data-section-id") === section.id);
       const content = target || doc.body.firstElementChild || doc.body;
       const measure = () => setMeasured(Math.max(1, Math.ceil(content.getBoundingClientRect().bottom)));
       measure();

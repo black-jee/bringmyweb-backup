@@ -1,0 +1,35 @@
+/* BioStudio-only treatment of the shared PS5 canvas and contextual rail. */
+.ss-direct-workspace.bio-ps5{background:radial-gradient(ellipse at 15% 0%,#e6ddfc 0%,transparent 42%),radial-gradient(ellipse at 100% 75%,#dce5fc 0%,transparent 48%),#f9f8fc;color:#27243e}
+.bio-ps5 .ss-direct-topbar{position:relative;flex:0 0 auto;display:flex;justify-content:space-between;gap:8px;min-height:54px;background:linear-gradient(110deg,#ffffffeb,#f0ebfbe8);border-bottom:1px solid #d8d0ea;backdrop-filter:blur(16px)}
+.bio-ps5 .ss-direct-brand,.bio-ps5 .ss-direct-step{color:#51457e;font-size:10px;font-weight:750;letter-spacing:.1em}
+.bio-ps5-back,.bio-ps5 .bio-section-action{display:inline-flex;align-items:center;gap:5px;background:#6d5bbc;color:#fff;border:0;border-radius:12px;min-height:38px;padding:8px 14px;font:600 12px system-ui;cursor:pointer}
+.bio-ps5 .ss-direct-page{padding:0;flex:1;min-height:0}
+.bio-ps5 .ss-direct-canvas{padding:12px 12px 20px;background:transparent}
+.bio-ps5 .ss-direct-canvas>.bio-studio{max-width:880px;margin:0 auto;border:1px solid #e1dbe9;border-radius:20px;overflow:hidden;box-shadow:0 8px 40px #60538216}
+.bio-ps5 .ss-direct-context-menu{position:relative;left:auto;bottom:auto;transform:none;flex:0 1 auto;width:min(1100px,calc(100% - 24px));max-height:min(47dvh,440px);box-sizing:border-box;margin:0 auto 8px;padding:12px 16px 10px;border:1px solid #e1d9ef;border-radius:22px;background:linear-gradient(145deg,#fffffffa,#f0ebfcf5);color:#29243c;box-shadow:0 10px 42px #47366b18;backdrop-filter:blur(15px);animation:bio-dock-in .2s ease-out}
+@keyframes bio-dock-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.bio-ps5 .ss-direct-context-title strong,.bio-ps5 .ss-direct-context-title small,.bio-ps5 .ss-direct-context-kicker,.bio-ps5 .ss-direct-rail-heading span,.bio-ps5 .ss-direct-rail-heading small,.bio-ps5 .ss-direct-layout-confirm span{color:#524669}
+.bio-ps5 .ss-direct-section-tabs{background:#e8e2f6}.bio-ps5 .ss-direct-section-tabs button{color:#50466b;background:transparent}.bio-ps5 .ss-direct-section-tabs button[aria-pressed=true]{background:white;color:#5344a4;box-shadow:0 2px 8px #49357a15}
+.bio-ps5 .ss-direct-context-menu .ss-direct-design{background:#f9f7ff;border-color:#e2d9f2;flex-basis:clamp(170px,24vw,245px);border-radius:16px;min-height:180px}
+.bio-ps5 .ss-direct-context-menu .ss-direct-design.is-active{background:white;border-color:#8b76dc;box-shadow:0 0 0 2px #a28beb55,0 6px 18px #7c65bb22}
+.bio-ps5 .ss-direct-context-menu .ss-direct-design.is-current:not(.is-active){border-color:#93c4b5}
+.bio-ps5 .ss-direct-context-menu .ss-direct-context-close,.bio-ps5 .ss-direct-context-menu .ss-direct-context-tools button,.bio-ps5 .ss-direct-rail-nav{background:white;color:#625394;border:1px solid #ddd4ef}
+.bio-ps5 .ss-direct-context-menu .ss-direct-coming-soon{background:#f2edfb;color:#514569;border-color:#e3daee}
+.bio-ps5 .ss-direct-context-menu .ss-direct-layout-confirm{background:#f8f5ff;border-color:#e1d9f0}.bio-ps5 .ss-direct-layout-confirm button{background:#fff;color:#615198;border:1px solid #dcd2f0}.bio-ps5 .ss-direct-layout-confirm button:last-child{background:#6d5bbc;color:white;border-color:#6d5bbc}
+.bio-ps5 .ss-direct-rail{padding:5px 5px 12px;gap:12px}
+.bio-ps5-dock{flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:8px;padding:8px 12px max(8px,env(safe-area-inset-bottom));background:#fbfaffea;border-top:1px solid #ded6ef;overflow-x:auto;overscroll-behavior-inline:contain}
+.bio-ps5-dock>button{flex:0 0 76px;min-height:54px;display:grid;justify-items:center;align-content:center;gap:4px;border:1px solid transparent;background:transparent;color:#655982;border-radius:14px;font:600 11px system-ui;cursor:pointer;transition:background .16s,transform .16s}
+.bio-ps5-dock>button[aria-pressed=true]{background:linear-gradient(145deg,#f0e8ff,#ddd0fb);border-color:#c8b9ed;color:#5945aa;box-shadow:0 3px 10px #775abc15;transform:translateY(-2px)}
+.bio-ps5-history{display:flex;gap:5px}.bio-ps5-history button{border:1px solid #e1d9ef;background:white;color:#54477e;border-radius:9px;padding:8px;cursor:pointer;font:600 11px system-ui}
+.bio-ps5 button:disabled{opacity:.5;cursor:default}.bio-ps5 button:focus-visible{outline:2px solid #806ad0;outline-offset:2px}
+.bio-ps5-home-hint{text-align:center;font-size:11px;color:#6e618a;padding:7px}
+.bio-stack-tools{min-width:0;color:#332a46}.bio-stack-tools h1{font-size:18px;margin:6px 0}.bio-stack-tools p{font-size:13px;color:#655a77;line-height:1.5}
+.bio-tool-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0 8px}.bio-tool-heading strong{font-size:13px}.bio-tool-heading small{font-size:11px;color:#7a6c91}
+.bio-tool-rail{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;scroll-snap-type:x mandatory}
+.bio-tool-rail>button,.bio-tool-card button{flex:none;scroll-snap-align:start;border:1px solid #ded5ed;background:#fff;border-radius:12px;padding:9px 13px;min-height:40px;color:#544672;font:600 12px system-ui;cursor:pointer}
+.bio-tool-rail>button[aria-pressed=true]{outline:2px solid #8b76dc;outline-offset:-2px;background:#f8f5ff}
+.bio-tool-rail .bio-palette-card{width:135px;display:grid;gap:6px;text-align:left}.bio-tool-rail .bio-product-card{width:135px;display:grid;gap:5px;text-align:left}.bio-tool-rail .bio-add-card{width:110px;display:grid;place-content:center;justify-items:center;gap:6px;border-style:dashed}
+.bio-tool-card{background:#fff;border:1px solid #e2dced;border-radius:14px;padding:12px;margin:8px 0}.bio-tool-card label{display:grid;gap:5px;font-size:12px;font-weight:650;margin:8px 0}.bio-tool-card input,.bio-tool-card textarea{font:inherit;box-sizing:border-box;max-width:100%;width:100%;padding:9px;border:1px solid #ded5ed;border-radius:9px;background:#fff;color:#29243c}
+.bio-crop-overlay{z-index:1600}
+@media(max-width:760px){.bio-ps5 .ss-direct-topbar{min-height:46px;padding:6px 12px}.bio-ps5 .ss-direct-step{display:none}.bio-ps5 .ss-direct-canvas{padding:8px}.bio-ps5 .ss-direct-canvas>.bio-studio{border-radius:14px}.bio-ps5 .ss-direct-context-menu{width:calc(100% - 12px);max-height:49dvh;padding:10px 10px 6px;border-radius:17px;margin-bottom:4px}.bio-ps5 .ss-direct-context-menu .ss-direct-design{flex-basis:165px;min-height:160px}.bio-ps5 .ss-direct-context-menu .bmw-actual-layout-cover{height:94px}.bio-ps5-dock{justify-content:flex-start;gap:4px;padding:5px 6px max(5px,env(safe-area-inset-bottom))}.bio-ps5-dock>button{flex:0 0 59px;min-height:48px;font-size:10px}.bio-ps5-dock>button svg{width:20px;height:20px}.bio-ps5-history{flex:none}}
+@media(prefers-reduced-motion:reduce){.bio-ps5 .ss-direct-context-menu,.bio-ps5-dock>button{animation:none!important;transition:none!important;transform:none!important}}
