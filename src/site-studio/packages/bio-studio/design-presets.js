@@ -134,7 +134,7 @@ export const BIO_PALETTES = Object.freeze({
 });
 export const BIO_STYLES = Object.freeze({
   "minimal": {
-    "label": "Minimal Luxury",
+    "label": "The Minimalist",
     "palette": "warm",
     "header": "centered",
     "products": "list",
@@ -142,7 +142,7 @@ export const BIO_STYLES = Object.freeze({
     "button": "soft"
   },
   "bento": {
-    "label": "Modern Bento",
+    "label": "The Bento",
     "palette": "lavender",
     "header": "compact",
     "products": "bento",
@@ -150,7 +150,7 @@ export const BIO_STYLES = Object.freeze({
     "button": "rounded"
   },
   "dark": {
-    "label": "Dark Premium",
+    "label": "The Signature",
     "palette": "luxury",
     "header": "hero",
     "products": "grid",
@@ -158,7 +158,7 @@ export const BIO_STYLES = Object.freeze({
     "button": "outline"
   },
   "boutique": {
-    "label": "Soft Boutique",
+    "label": "The Showcase",
     "palette": "rose",
     "header": "centered",
     "products": "grid",
@@ -166,7 +166,7 @@ export const BIO_STYLES = Object.freeze({
     "button": "pill"
   },
   "editorial": {
-    "label": "Editorial",
+    "label": "The Editorial",
     "palette": "mono",
     "header": "left",
     "products": "featured",
@@ -174,7 +174,7 @@ export const BIO_STYLES = Object.freeze({
     "button": "square"
   },
   "creator": {
-    "label": "Bold Creator",
+    "label": "The Creator",
     "palette": "cobalt",
     "header": "hero",
     "products": "wide",
@@ -204,7 +204,7 @@ export function applyBioDesign(document,changes){
 }
 export function applyBioStyle(document,id){
  if(!own(BIO_STYLES,id))throw new Error("Unknown BioStudio style");
- const {label,...design}=BIO_STYLES[id];return applyBioDesign(document,design);
+ const {label,palette,...design}=BIO_STYLES[id];return applyBioDesign(document,design);
 }
 export function bioThemeVariables(palette){
  const p=own(BIO_PALETTES,palette)?BIO_PALETTES[palette]:BIO_PALETTES.rose;

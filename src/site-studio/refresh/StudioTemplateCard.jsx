@@ -23,13 +23,13 @@ export function StudioTemplateCard({ templatePackage, Preview, onPreview, onUse,
         <div className="bmw-template-card-meta"><span>{metadata.category}</span><span>{(metadata.tier || "free").toUpperCase()} STARTER</span></div>
         <h3>{metadata.name}</h3>
         <p>{metadata.description}</p>
-        {palettes.length > 0 && <div className="bmw-template-palettes" role="group" aria-label={"Preview colour palettes for " + metadata.name}>
-          <div className="bmw-template-palettes-heading"><strong>Colour palettes</strong><span>{selectedPalette?.label || "Choose a look"}</span></div>
+        {palettes.length > 0 && <details className="bmw-template-palettes"><summary>Color Palettes</summary>
+          <div className="bmw-template-palettes-heading"><span>{selectedPalette?.label || "Choose a look"}</span></div>
           <div className="bmw-template-palette-options">{palettes.map((palette) => <button type="button" key={palette.id} className={activePaletteId === palette.id ? "is-active" : ""} onClick={() => onPaletteChange?.(palette.id)} aria-label={"Preview " + palette.label + " palette"} aria-pressed={activePaletteId === palette.id} title={palette.label}>
             <span className="bmw-template-palette-swatches" aria-hidden="true">{palette.swatches.map((color,index) => <i key={palette.id + "-" + index} style={{backgroundColor:color}}/>)}</span>
             <span className="bmw-template-palette-name">{palette.label}</span>
           </button>)}</div>
-        </div>}
+        </details>}
         {Array.isArray(metadata.tags) && metadata.tags.length > 0 ? <div className="bmw-template-tags" aria-label="Template tags">{metadata.tags.slice(0, 4).map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
         {featureLabels.length > 0 ? <div className="bmw-template-card-benefits" aria-label="Included template capabilities">{featureLabels.slice(0, 3).map((feature) => <span key={feature}><Check size={14}/>{feature}</span>)}</div> : null}
         <div className="bmw-template-card-actions">

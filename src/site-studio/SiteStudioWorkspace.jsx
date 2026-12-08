@@ -1,4 +1,3 @@
-import BioBusinessDashboard from "./packages/bio-studio/BioBusinessDashboard.jsx";
 import { BIO_PACKAGE } from "./packages/bio-studio/business-document.js";
 import { assertWorkspaceDraftBinding, publicationDraft } from "./workspace-draft-binding.mjs";
 import { createWorkspaceLoadScope } from "./workspace-load-scope.mjs";
@@ -1222,8 +1221,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     window.history.replaceState({ siteStudioScreen: allowed.includes(requested) ? requested : "sites" }, "", url.href);
     screenUrlRef.current = url.href;
     const handlePopState = () => {
-      screenHistoryRef.current = true;
       const currentUrl = new URL(window.location.href);
+      // Same-URL subpanel history belongs to the local editor (including Android Back).
+      if(currentUrl.href===screenUrlRef.current && currentUrl.searchParams.get("page")===screenRef.current) return;
+      screenHistoryRef.current = true;
       const candidate = currentUrl.searchParams.get("page");
       const requestedNext = allowed.includes(candidate) ? candidate : "sites";
       // History must not reopen a business dashboard using a different or closed project lease.
@@ -1231,7 +1232,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       const next = requestedNext === "editor-mode" && (!binding?.lease?.isCurrent() || currentUrl.searchParams.get("project") !== binding.projectId) ? "sites" : requestedNext;
       if (next === "publish-plans" || next === "test-payments") setTestPaymentLoading(true);
       const editingScreens = ["editor", "easy-editor", "advanced-editor", "professional-editor", "editor-mode"];
-      if (editingScreens.includes(screenRef.current) && editorDirtyRef.current && next !== screenRef.current) {
+      if (editingScreens.includes(screenRef.current) && editorDirtyRef.current && (next !== screenRef.current || currentUrl.searchParams.get("project") !== activeImageLeaseRef.current?.projectId)) {
         const leave = window.confirm("You have unsaved website changes. Leave this editor without saving?");
         if (!leave) {
           screenHistoryRef.current = false;
@@ -1489,9 +1490,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       const { data, error: signedUrlError } = await supabase.storage.from(ASSET_BUCKET).createSignedUrl(path, 3600);
       if (signedUrlError || !data?.signedUrl) throw signedUrlError || new Error("The uploaded image preview could not be prepared.");
       if (!imageScope.lease.isCurrent()) throw new Error("Website selection has changed.");
+      setAssetUrls(current=>imageScope.lease.isCurrent()?{...current,[assetId]:data.signedUrl}:current);
       return { assetId, publicUrl: data.signedUrl };
     }
     const { data } = supabase.storage.from(ASSET_BUCKET).getPublicUrl(path);
+    setAssetUrls(current=>imageScope.lease.isCurrent()?{...current,[assetId]:data.publicUrl}:current);
     return { assetId, publicUrl: data.publicUrl };
   };
 
@@ -2714,13 +2717,12 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       }} disabled={busy}>{busy ? "Creating draft…" : "Use this template"} <ArrowRight size={16}/></button></header>
     {error && <div className="studio-alert" role="alert">{error}</div>}
     <div className="studio-template-preview-toolbar" role="group" aria-label="Preview device size"><span>Preview size</span><button type="button" className={previewViewport === "desktop" ? "is-active" : ""} aria-pressed={previewViewport === "desktop"} onClick={() => setPreviewViewport("desktop")}>Desktop</button><button type="button" className={previewViewport === "tablet" ? "is-active" : ""} aria-pressed={previewViewport === "tablet"} onClick={() => setPreviewViewport("tablet")}>Tablet</button><button type="button" className={previewViewport === "mobile" ? "is-active" : ""} aria-pressed={previewViewport === "mobile"} onClick={() => setPreviewViewport("mobile")}>Mobile</button></div>
-    {getTemplatePreviewPalettes(selectedTemplateId).length > 0 && <div className="studio-template-preview-palette" role="group" aria-label="Try colour palettes">
-      <span className="studio-template-preview-palette-label">Try a colour palette</span>
+    {getTemplatePreviewPalettes(selectedTemplateId).length > 0 && <details className="studio-template-preview-palette"><summary>Color Palettes</summary>
       <div className="studio-template-preview-palette-options">{getTemplatePreviewPalettes(selectedTemplateId).map((preset) => <button type="button" key={preset.id} className={previewThemePreset === preset.id ? "is-active" : ""} aria-label={"Preview " + preset.label + " palette"} aria-pressed={previewThemePreset === preset.id} onClick={() => setPreviewThemePreset(preset.id)}>
         <span className="studio-template-preview-palette-swatches" aria-hidden="true">{preset.swatches.map((color) => <i key={color} style={{ background: color }}/>)}</span>
         <span>{preset.label}</span>
       </button>)}</div>
-    </div>}
+    </details>}
     <div className={"studio-template-preview-frame is-" + previewViewport}>
       {(() => {
         const templatePackage = getSiteStudioTemplate(selectedTemplateId);
@@ -2870,12 +2872,17 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     </StudioRefreshShell>;
   }
 
-  if (screen === "editor-mode" && activeDraft?.packageId === BIO_PACKAGE && activeImageLeaseRef.current?.lease?.isCurrent()) return <div className="studio-app">
-    <BioBusinessDashboard key={activeDraft.draftId} initialDocument={activeDraft.document} initialAssetUrls={assetUrls} onSave={saveDocument} onPublish={publish} onUploadImage={uploadImage} onDirtyChange={setEditorDirty} onEdit={()=>requestEditorExit("easy-editor")} onExit={exitEditor} enquiryCount={enquiryCounts[activeDraft.projectId]} onOpenEnquiries={sites.some(s=>s.id===activeDraft.projectId)?()=>void openEnquiries(sites.find(s=>s.id===activeDraft.projectId)):undefined}/>
-    {editorDiscardDialog}
-  </div>;
-
-  if (screen === "editor-mode" && activeDraft?.packageId === BIO_PACKAGE) return <main className="studio-app"><section className="studio-empty"><h1>Reopen your BioStudio website</h1><p>Your saved website is safe.</p><button className="studio-primary" type="button" onClick={()=>setScreen("sites")}>My Sites</button></section></main>;
+  if (["editor-mode","easy-editor"].includes(screen) && activeDraft?.packageId === BIO_PACKAGE) {
+    let valid=false;try{assertRenderedDraft();valid=true;}catch{}
+    if(!valid)return <main className="studio-app"><section className="studio-empty"><h1>Reopen your BioStudio website</h1><p>Your saved website is safe.</p><button className="studio-primary" type="button" onClick={()=>setScreen("sites")}>My Sites</button></section></main>;
+    const templatePackage=getSiteStudioTemplate(BIO_PACKAGE);
+    const loadBioEnquiries=async()=>{
+      assertRenderedDraft();
+      const {data,error:queryError}=await supabase.from("site_enquiries").select("id,sender_name,sender_email,sender_phone,message,created_at").eq("project_id",activeDraft.projectId).eq("owner_user_id",user.id).order("created_at",{ascending:false}).limit(100);
+      if(queryError)throw queryError;assertRenderedDraft();return data||[];
+    };
+    return <div className="studio-app"><EasyEditingTemplateEditor key={activeDraft.draftId} initialDocument={activeDraft.document} manifest={templatePackage.manifest} Renderer={templatePackage.Renderer} templateName={templatePackage.metadata.name} initialAssetUrls={assetUrls} onUploadImage={uploadImage} onSave={saveDocument} onPublish={publish} onExit={exitEditor} onDirtyChange={setEditorDirty} onLoadBioEnquiries={loadBioEnquiries}/>{editorDiscardDialog}</div>;
+  }
 
   if (screen === "editor-mode" && activeDraft) return <main className="studio-app av-mode-choice studio-editor-mode-page">
     <header className="studio-nav"><button className="studio-back" type="button" onClick={exitEditor}><ArrowLeft size={16}/> My Sites</button><span className="studio-brand"><Sparkles size={17}/> BRINGMYWEB SITE STUDIO</span><span className="studio-user">{user.email}</span></header>

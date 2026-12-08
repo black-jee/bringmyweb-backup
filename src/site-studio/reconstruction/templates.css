@@ -28,3 +28,5 @@
 .bmw-reconstructed-shell .studio-template-gallery-filters button small{font-size:11px;color:var(--bmw-muted)}
 .bmw-reconstructed-shell .studio-template-gallery-filters button:focus-visible,.bmw-template-card button:focus-visible{outline:2px solid var(--bmw-primary);outline-offset:2px}
 @media(max-width:600px){.bmw-reconstructed-shell .studio-template-gallery-toolbar{align-items:flex-start;flex-wrap:wrap}.bmw-reconstructed-shell .studio-template-gallery-filters{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;padding:3px 2px 8px}.bmw-reconstructed-shell .studio-template-gallery-filters button{flex:none;white-space:nowrap}}
+
+.bmw-template-palettes>summary{cursor:pointer;font-weight:650;padding:8px 0;list-style:revert}.bmw-template-palettes:not([open]){padding-bottom:0}

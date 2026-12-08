@@ -1,3 +1,7 @@
+import BioCustomize from "../packages/bio-studio/BioCustomize.jsx";
+import BioPhotoEditor from "../packages/bio-studio/BioPhotoEditor.jsx";
+import {useBioPanelNavigation} from "../packages/bio-studio/useBioPanelNavigation.js";
+import {bioFrameRatio} from "../packages/bio-studio/crop-geometry.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { validateSiteDocument } from "../schema/validate-site-document.js";
 import { useSimpleEditorDocument } from "./useSimpleEditorDocument.js";
@@ -93,10 +97,12 @@ function EasyField({ field, value, id, assetUrls, uploading, uploadDisabled = fa
 
 export default function EasyEditingTemplateEditor({
   manifest, Renderer, templateName = "Website", initialDocument, initialAssetUrls = {},
-  onUploadImage, onSave, onPublish, onExit, onDirtyChange
+  onUploadImage, onSave, onPublish, onExit, onDirtyChange, onLoadBioEnquiries
 }) {
   const { document, setDocument, isDirty, markSaved, canUndo, canRedo, undo, redo } = useSimpleEditorDocument(initialDocument);
   const editingContract = useMemo(() => createUniversalSimpleEditingManifest(manifest, initialDocument), [manifest, initialDocument]);
+  const isBio = manifest.packageId === "tpl_biostudio_v1";
+  const bioNav = useBioPanelNavigation(isBio);
   const [assetUrls, setAssetUrls] = useState(() => ({ ...initialAssetUrls }));
   const [selection, setSelection] = useState(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -220,15 +226,17 @@ export default function EasyEditingTemplateEditor({
     const file = input.files?.[0];
     if (!file) return;
     if (typeof onUploadImage !== "function") { setError("Image upload is unavailable."); input.value = ""; return; }
-    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setError("Choose a JPG, PNG, WebP or AVIF image up to 5 MB."); input.value = ""; return;
+    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > (isBio ? 20 : 5) * 1024 * 1024) {
+      setError("Choose a JPG, PNG, WebP or AVIF image within the upload limit."); input.value = ""; return;
     }
     const key = sectionType + ":" + path;
     if (operationRef.current) { input.value = ""; return; }
     operationRef.current = true;
     setUploading(key); setError("");
     try {
-      const result = await onUploadImage(file);
+      const prepared = isBio ? await bioNav.requestCrop(file, bioFrameRatio(document,sectionType,path)) : file;
+      if (!prepared) return;
+      const result = await onUploadImage(prepared);
       if (!result?.assetId || !result?.publicUrl) throw new Error("The image service returned an invalid asset.");
       updateField(sectionType, path, result.assetId);
       setAssetUrls((current) => ({ ...current, [result.assetId]: result.publicUrl }));
@@ -241,13 +249,15 @@ export default function EasyEditingTemplateEditor({
     const file = input.files?.[0];
     if (!file) return;
     if (typeof onUploadImage !== "function") { setError("Image upload is unavailable."); input.value = ""; return; }
-    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > 5 * 1024 * 1024) { setError("Choose a JPG, PNG, WebP or AVIF image up to 5 MB."); input.value = ""; return; }
+    if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > (isBio ? 20 : 5) * 1024 * 1024) { setError("Choose a JPG, PNG, WebP or AVIF image within the upload limit."); input.value = ""; return; }
     const key = sectionType + ":" + path + ":" + itemId;
     if (operationRef.current) { input.value = ""; return; }
     operationRef.current = true;
     setUploading(key); setError("");
     try {
-      const result = await onUploadImage(file);
+      const prepared = isBio ? await bioNav.requestCrop(file, bioFrameRatio(document,sectionType,path)) : file;
+      if (!prepared) return;
+      const result = await onUploadImage(prepared);
       if (!result?.assetId || !result?.publicUrl) throw new Error("The image service returned an invalid asset.");
       const field = editingContract.sections.find((item) => item.type === sectionType)?.editor?.find((item) => item.path === path);
       if (!field?.collection) throw new Error("This collection image field is not configured.");
@@ -257,6 +267,13 @@ export default function EasyEditingTemplateEditor({
     finally { operationRef.current = false; setUploading(""); input.value = ""; }
   };
 
+  const uploadBioPhoto = async (file,ratio,apply) => {
+    if (operationRef.current || saving) return;
+    operationRef.current=true;setUploading("bio-product");setError("");
+    try { const prepared=await bioNav.requestCrop(file,ratio);if(!prepared)return;const result=await onUploadImage(prepared);if(!result?.assetId||!result?.publicUrl)throw Error("Image upload failed.");setAssetUrls(current=>({...current,[result.assetId]:result.publicUrl}));apply(result); }
+    catch(reason){setError(reason.message||"Could not upload photo.");}
+    finally{operationRef.current=false;setUploading("");}
+  };
   const save = async () => {
     if (saving || uploading || issues.length || operationRef.current) return;
     operationRef.current = true;
@@ -329,7 +346,7 @@ export default function EasyEditingTemplateEditor({
         <button type="button" onClick={undo} disabled={!canUndo || saving || Boolean(uploading)}>Undo</button>
         <button type="button" onClick={redo} disabled={!canRedo || saving || Boolean(uploading)}>Redo</button>
         <button type="button" onClick={() => openStackEditing()}>Edit content</button>
-        <button type="button" onClick={() => setStackModeOpen(true)} disabled={saving || Boolean(uploading)}>Change layout</button>
+        <button type="button" onClick={() => { if(isBio){closePanel();bioNav.navigate("hub");}else setStackModeOpen(true); }} disabled={saving || Boolean(uploading)}>Change layout</button>
         <button type="button" className="easy-editing__save" onClick={save} disabled={saving || Boolean(uploading) || issues.length > 0}>Save changes</button>
         <button type="button" className="is-primary" onClick={publish} disabled={saving || Boolean(uploading) || issues.length > 0}>Publish website</button>
       </div>
@@ -399,6 +416,8 @@ export default function EasyEditingTemplateEditor({
       </>}
       <footer className="easy-editing__panel-footer"><span>Changes appear on your website preview.</span><button type="button" onClick={closePanel}>Done</button></footer>
     </aside>}
+    {isBio && bioNav.panel && <BioCustomize document={document} setDocument={setDocument} assetUrls={assetUrls} panel={bioNav.panel} navigate={bioNav.navigate} back={bioNav.back} uploadPhoto={uploadBioPhoto} onLoadEnquiries={onLoadBioEnquiries} busy={saving||Boolean(uploading)} uploadError={error} Renderer={Renderer}/>}
+    {isBio && bioNav.crop && <BioPhotoEditor file={bioNav.crop.file} ratio={bioNav.crop.ratio} onCancel={()=>bioNav.finish(null)} onApply={file=>bioNav.finish(file)}/>}
     {stackModeOpen && <StackModeErrorBoundary onClose={() => setStackModeOpen(false)}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onUploadImage={onUploadImage} onAssetUploaded={(result) => setAssetUrls((current) => ({ ...current, [result.assetId]: result.publicUrl }))} onClose={() => setStackModeOpen(false)} /></StackModeErrorBoundary>}
     {issues.length > 0 && <div className="easy-editing__validation" role="status"><strong>Some content needs attention</strong>{issues.slice(0, 4).map((issue, index) => <p key={issue.path + index}>{issue.path}: {issue.message}</p>)}</div>}
   </main>;

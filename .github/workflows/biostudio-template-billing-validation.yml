@@ -1,7 +1,7 @@
 name: BioStudio and template billing isolated validation
 on:
   push:
-    branches: [preview/ui-reconstruction-20261206]
+    branches: [preview/ui-reconstruction-20261206, preview/biostudio-visual-20261208]
     paths:
       - '.github/workflows/biostudio-template-billing-validation.yml'
   workflow_dispatch:
@@ -30,7 +30,7 @@ jobs:
           cache: npm
       - name: Focused BioStudio and pricing candidate tests
         run: |
-          node --test tests/site-studio/bio-studio-contract.test.js tests/site-studio/bio-business-document.test.js tests/site-studio/bio-enquiry.test.js tests/site-studio/template-billing-catalogue.test.js tests/site-studio/template-billing-upgrade-quote.test.js tests/site-studio/public-submission-release-gates.test.js src/site-studio/workspace-draft-binding.test.mjs src/site-studio/workspace-load-scope.test.mjs
+          node --test tests/site-studio/bio-visual-editor.test.js tests/site-studio/bio-design-presets.test.js tests/site-studio/bio-studio-contract.test.js tests/site-studio/bio-business-document.test.js tests/site-studio/bio-enquiry.test.js tests/site-studio/template-billing-catalogue.test.js tests/site-studio/template-billing-upgrade-quote.test.js tests/site-studio/public-submission-release-gates.test.js src/site-studio/workspace-draft-binding.test.mjs src/site-studio/workspace-load-scope.test.mjs
       - name: Test catalogue and snapshot in minimal disposable PG17 fixture
         run: |
           set -euo pipefail

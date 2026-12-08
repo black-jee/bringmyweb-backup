@@ -1,0 +1,9 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {cropGeometry,bioFrameRatio} from "../../src/site-studio/packages/bio-studio/crop-geometry.js";
+import {applyBioStyle,applyBioDesign} from "../../src/site-studio/packages/bio-studio/design-presets.js";
+const base=new URL("../../src/site-studio/packages/bio-studio/",import.meta.url);
+test("crop remains inside original rotated image and fills frame",()=>{for(const rotation of [0,90,180,270])for(const ratio of [1,16/9,4/5])for(const zoom of [1,2,3])for(const x of [0,.5,1])for(const y of [0,.5,1]){const g=cropGeometry(3000,1800,ratio,zoom,x,y,rotation);assert.ok(g.sx>=0&&g.sy>=0&&g.sx+g.cw<=g.width+1e-8&&g.sy+g.ch<=g.height+1e-8);assert.ok(Math.abs(g.cw/g.ch-ratio)<1e-8);}});
+test("layout selection retains chosen palette and all content",async()=>{const doc=JSON.parse(await readFile(new URL("default-data.json",base),"utf8"));const colored=applyBioDesign(doc,{palette:"luxury"});const next=applyBioStyle(colored,"bento");assert.equal(next.metadata.theme.preset,"luxury");assert.equal(next.sections,doc.sections);assert.equal(bioFrameRatio(next,"header","logoAssetId"),1);});
+test("BioStudio editor uses one draft, frame adjustment precedes upload, and cover palettes are collapsed",async()=>{const read=async path=>readFile(new URL(path,import.meta.url),"utf8");const editor=await read("../../src/site-studio/editor/EasyEditingTemplateEditor.jsx");const workspace=await read("../../src/site-studio/SiteStudioWorkspace.jsx");const cover=await read("../../src/site-studio/refresh/StudioTemplateCard.jsx");assert.ok(editor.includes("bioNav.requestCrop(file, bioFrameRatio"));assert.ok(editor.includes("if (!prepared) return;"));assert.ok(editor.includes("bioNav.navigate(\"hub\")"));assert.ok(workspace.includes("currentUrl.href===screenUrlRef.current"));assert.ok(cover.includes("<details className=\"bmw-template-palettes\""));});
