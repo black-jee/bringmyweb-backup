@@ -1,11 +1,11 @@
-import {requestRazorpayApi} from "./razorpay-provider-core.js";
+import {requestAffiliateProviderEvidence} from "./affiliate-provider-transport.js";
 const collection=v=>v?.entity==="collection"&&Array.isArray(v.items)&&Number.isSafeInteger(v.count)&&v.count===v.items.length;
 const validPaymentId=id=>typeof id==="string"&&/^pay_[A-Za-z0-9_-]{1,120}$/.test(id);
 export async function inspectAffiliateProviderEvidence({paymentId,keyId,keySecret,fetchImpl=fetch}={}){
  const unknown={complete:false,hasRefund:null,hasDispute:null};
  if(!validPaymentId(paymentId))return unknown;
  try{
-  const read=path=>requestRazorpayApi({path,keyId,keySecret,mode:"live",fetchImpl});
+  const read=path=>requestAffiliateProviderEvidence({path,keyId,keySecret,mode:"live",fetchImpl});
   const [refunds,disputes]=await Promise.all([read("payments/"+paymentId+"/refunds?count=100"),read("disputes")]);
   if(!refunds.ok||!disputes.ok||!collection(refunds.body)||!collection(disputes.body))return unknown;
   if(refunds.body.items.some(x=>x?.entity!=="refund"||x.payment_id!==paymentId||typeof x.id!=="string"||!x.id.startsWith("rfnd_")))return unknown;

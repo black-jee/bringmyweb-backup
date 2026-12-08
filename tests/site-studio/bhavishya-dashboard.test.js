@@ -4,13 +4,20 @@ import { readFile } from "node:fs/promises";
 
 const root = new URL("../../", import.meta.url);
 
-test("First launch closes the legacy owner dashboard; archived component retains its owner checks", async () => {
+test("Production closes the owner route; explicitly enabled Testing001 Preview retains owner checks", async () => {
   const entry = await readFile(new URL("src/main.jsx", root), "utf8");
   const app = await readFile(new URL("src/site-studio/BhavishyaDashboardApp.jsx", root), "utf8");
   const css = await readFile(new URL("src/site-studio/bhavishya-dashboard.css", root), "utf8");
   assert.match(entry, /isBhavishyaDashboardRoute/);
   assert.match(entry, /isBhavishyaDashboardRoute\s*\?\s*Promise\.resolve\(\{ default: OwnerDashboardUnavailable \}\)/);
   assert.match(entry, /function OwnerDashboardUnavailable\(\)/);
+  assert.match(entry, /isBhavishyaDashboardRoute && ownerPreviewEnabled/);
+  assert.match(entry, /VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview"/);
+  assert.match(entry, /VITE_SITE_OWNER_PREVIEW_ENABLED === "true"/);
+  assert.ok(entry.includes("https://vctyqqzedytovfsayqae.supabase.co"));
+  const ownerEntry = await readFile(new URL("src/site-studio/BhavishyaOwnerPreview.jsx", root), "utf8");
+  assert.match(ownerEntry, /import BhavishyaDashboardApp/);
+  assert.match(ownerEntry, /import "\.\/bhavishya-dashboard\.css"/);
   assert.match(entry, /href="\/studio">Open Site Studio/);
   assert.doesNotMatch(entry, /import\("\.\/site-studio\/(?:bhavishya-dashboard\.css|BhavishyaDashboardApp\.jsx)"\)/);
   assert.doesNotMatch(entry, /classList\.add\("bhavishya(?:-dashboard)?-route"\)/);

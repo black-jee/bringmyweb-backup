@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {inspectAffiliateProviderEvidence} from "../../supabase/functions/_shared/affiliate-provider-evidence.js";
-import {requestRazorpayApi} from "../../supabase/functions/_shared/razorpay-provider-core.js";
+import {requestAffiliateProviderEvidence} from "../../supabase/functions/_shared/affiliate-provider-transport.js";
 const paymentId="pay_fixture";
 const opts={paymentId,keyId:"rzp_live_fixture",keySecret:"fixture-only"};
 const collection=items=>({entity:"collection",count:items.length,items});
@@ -20,6 +20,6 @@ test("malformed or unavailable evidence fails closed",async()=>{
 test("provider paths enforce live mode and prohibit writes",async()=>{
  let called=0;const fetchImpl=async()=>{called++;throw Error("unexpected");};
  for(const patch of [{mode:"test",keyId:"rzp_test_fixture"},{method:"POST",body:{}},{path:"disputes?unexpected=true"},{path:"payments/pay_fixture/refunds?count=101"}])
- await assert.rejects(requestRazorpayApi({path:"disputes",mode:"live",keyId:opts.keyId,keySecret:opts.keySecret,fetchImpl,...patch}),/razorpay_api_path_not_allowed/);
+ await assert.rejects(requestAffiliateProviderEvidence({path:"disputes",mode:"live",keyId:opts.keyId,keySecret:opts.keySecret,fetchImpl,...patch}),/razorpay_api_path_not_allowed|razorpay_live_credentials_required/);
  assert.equal(called,0);
 });

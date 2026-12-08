@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
   # Explicit workflow or targeted acceptance-contract edits only; ordinary application pushes do not start this build.
   push:
-    branches: [preview/ui-reconstruction-20261206]
+    branches: [preview/ui-reconstruction-20261206, feature/affiliate-foundation-20261208]
     paths:
       - '.github/workflows/bringmyweb-build-validation.yml'
       - 'tests/site-studio/advanced-editor-integration.test.js'
