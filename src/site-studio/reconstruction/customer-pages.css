@@ -83,3 +83,14 @@
 .bmw-reconstructed-shell .bmw-billing-layout>.studio-back{justify-self:start}
 @media(max-width:850px){.bmw-reconstructed-shell .studio-test-payment-details{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){.bmw-reconstructed-shell .studio-test-payment-details{grid-template-columns:minmax(0,1fr)}.bmw-reconstructed-shell .studio-test-payment-card>.studio-secondary,.bmw-reconstructed-shell .bmw-billing-record__main>button,.bmw-reconstructed-shell .bmw-billing-layout .studio-alert>button{width:100%;justify-self:stretch}.bmw-reconstructed-shell .bmw-billing-plan>button{width:100%}}
+
+/* Recovery actions come before offers and are never hidden behind a disclosure. */
+.bmw-checkout-recovery{display:grid;gap:10px;min-width:0;scroll-margin-block-start:16px}
+.bmw-checkout-recovery:empty{display:none}
+.bmw-checkout-recovery .bmw-billing-message{padding:14px 16px;border-radius:15px;gap:7px}
+.bmw-checkout-recovery-card{border-inline-start:4px solid var(--bmw-primary-hover)}
+.bmw-checkout-recovery-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;margin-top:3px}
+.bmw-checkout-recovery-actions>button{width:100%;margin:0;white-space:normal}
+.bmw-checkout-recovery-actions>.studio-primary{grid-column:1/-1}
+.bmw-checkout-recovery:focus-visible{outline:3px solid #818cf8;outline-offset:3px;border-radius:15px}
+@media(max-width:540px){.bmw-checkout-recovery{gap:8px;scroll-margin-block-start:12px}.bmw-checkout-recovery .bmw-billing-message{padding:12px;gap:6px}.bmw-checkout-recovery-actions{grid-template-columns:1fr 1fr;gap:6px}.bmw-checkout-recovery-actions>button:only-child{grid-column:1/-1}.bmw-checkout-recovery-actions>.studio-secondary{font-size:12px;padding:8px 10px}}

@@ -582,3 +582,14 @@
   .ss-schema-editor *,
   .ss-imported-editor * {scroll-behavior:auto!important;transition:none!important}
 }
+
+/* Optional contextual help: a compact, keyboard-operable disclosure. */
+details.ss-simple-getting-started{display:block;margin:0 0 10px;padding:0!important;background:#f7f5ff;border:1px solid #e2dcf6;border-radius:12px}
+details.ss-simple-getting-started>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;padding:9px 12px;min-height:44px}
+details.ss-simple-getting-started>summary::-webkit-details-marker{display:none}
+details.ss-simple-getting-started>summary::after{content:"+";font-size:20px;font-weight:500;margin-inline-start:auto;color:#6453ae;flex:none}
+details.ss-simple-getting-started[open]>summary::after{content:"−"}
+details.ss-simple-getting-started>summary:focus-visible{outline:3px solid #8170d3;outline-offset:-3px;border-radius:12px}
+details.ss-simple-getting-started .ss-simple-getting-started__spark{flex:none}
+details.ss-simple-getting-started>summary>div{min-width:0}
+details.ss-simple-getting-started .ss-simple-getting-started__intro,details.ss-simple-getting-started .ss-simple-getting-started__steps,details.ss-simple-getting-started .ss-simple-getting-started__tip{margin:8px 12px 12px}

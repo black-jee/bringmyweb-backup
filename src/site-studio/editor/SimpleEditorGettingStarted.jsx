@@ -14,14 +14,15 @@ export default function SimpleEditorGettingStarted({ imported = false }) {
         ["Check", "Your live preview updates as you work."]
       ];
 
-  return <section className="ss-simple-getting-started" aria-label="How to edit your website">
-    <div className="ss-simple-getting-started__heading">
+  return <details className="ss-simple-getting-started" aria-label="How to edit your website">
+    <summary className="ss-simple-getting-started__heading">
       <span className="ss-simple-getting-started__spark" aria-hidden="true">✦</span>
       <div>
-        <strong>Editing is simple — start here</strong>
-        <p>{imported ? "Your imported website is ready for careful, item-by-item edits." : "No website-building experience needed. Just follow these three steps."}</p>
+        <strong>Need help editing?</strong>
+        <p>{imported ? "Choose an item, change it, check the preview." : "Tap anything in the preview to edit it."}</p>
       </div>
-    </div>
+    </summary>
+    <p className="ss-simple-getting-started__intro">{imported ? "Your imported website is ready for careful, item-by-item edits." : "No website-building experience needed. Just follow these three steps."}</p>
     <ol className="ss-simple-getting-started__steps">
       {steps.map(([title, description], index) => <li key={title}>
         <span className="ss-simple-getting-started__number" aria-hidden="true">{index + 1}</span>
@@ -32,5 +33,5 @@ export default function SimpleEditorGettingStarted({ imported = false }) {
       </li>)}
     </ol>
     <p className="ss-simple-getting-started__tip">Tip: You can use Undo if you want to reverse your last change.</p>
-  </section>;
+  </details>;
 }

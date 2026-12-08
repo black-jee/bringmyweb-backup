@@ -650,6 +650,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [paymentHistoryError, setPaymentHistoryError] = useState("");
   const [entitlementResult, setTrialEntitlement] = useState(null);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const checkoutRecoveryRef = React.useRef(null);
+  const checkoutPageRef = React.useRef(null);
+  const revealCheckoutRecovery = React.useRef(false);
   const [productionPublicationPending, setProductionPublicationPending] = useState(null);
   const [productionBillingChecked, setProductionBillingChecked] = useState(false);
   const [trialActivationBusy, setTrialActivationBusy] = useState(false);
@@ -692,6 +695,16 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const currentPaidAccess = activePaid(trialEntitlement);
   const statusChecked = !trialEntitlement.error && !["checking", "not_released"].includes(trialEntitlement.status);
   const renewalChecksReady = !SITE_TEST_RENEWAL_READY || (statusChecked && testHistoryReady && !testPaymentLoading && !testPaymentError);
+  React.useEffect(() => {
+    if (screen !== "publish-plans") { revealCheckoutRecovery.current = false; return; }
+    if (!revealCheckoutRecovery.current || checkoutBusy || (!IS_PRODUCTION_DEPLOYMENT && (testPaymentLoading || !testHistoryReady && !testPaymentError))) return;
+    const panel = checkoutRecoveryRef.current;
+    const target = panel?.childElementCount ? panel : checkoutPageRef.current;
+    if (!target) return;
+    revealCheckoutRecovery.current = false;
+    target.focus({preventScroll:true});
+    target.scrollIntoView({block:"start",behavior:"auto"});
+  }, [screen, checkoutBusy, testPaymentLoading, testHistoryReady, testPaymentError, blockedPlanOrder, productionPublicationPending]);
   const [selectedTemplateId, setSelectedTemplateId] = useState(() => { const requested = new URLSearchParams(window.location.search).get("template"); return activeTemplatePackages.some((item) => item.manifest.packageId === requested) ? requested : activeTemplatePackages[0]?.manifest.packageId || ""; });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -1802,6 +1815,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           ondismiss: () => {
             // A checkout attempt is not a purchased plan. Keep the current
             // entitlement untouched and return control to the plan screen.
+            revealCheckoutRecovery.current = true;
             setCheckoutBusy(false);
             setError("");
             if (productionCheckout) {
@@ -2441,8 +2455,50 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   if (screen === "publish-plans" && activeDraft) return <StudioRefreshShell className="studio-billing-page studio-publish-choice-page" activeScreen="billing" breadcrumb="Choose a publishing plan" onNavigate={(next) => { if (next === "sites") { setScreen("sites"); return; } setScreen(next); }} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     {paymentConsent && <PaymentConsentDialog key={paymentConsent.id} request={paymentConsent} onResolve={resolvePaymentConsent}/>}
     {websiteAction?.kind === "plan-switch" && <WebsiteActionDialog key={websiteAction.orderId + ":" + websiteAction.plan.id} action={websiteAction} busy={checkoutBusy} onCancel={()=>{if (!websiteActionLock.current) setWebsiteAction(null);}} onConfirm={confirmWebsiteAction}/>}
-    <section className="studio-dashboard bmw-billing-layout">
+    <section className="studio-dashboard bmw-billing-layout" ref={checkoutPageRef} tabIndex={-1}>
       <button className="studio-back" type="button" onClick={() => setScreen("site-preview")}><ArrowLeft size={16}/> Back to website</button>
+      <div className="bmw-checkout-recovery" ref={checkoutRecoveryRef} tabIndex={-1} aria-label="Payment recovery and next steps">
+      {upgradePendingOrder && (
+        <div className="bmw-billing-message" role="status">
+          <strong>Upgrade order · Reconciliation pending</strong>
+          <span>Your existing publishing plan remains active until Razorpay confirms the upgrade. Do not create another payment.</span>
+          <button className="studio-primary" type="button"
+            onClick={() => void reconcileUpgradePayment(upgradePendingOrder.orderRecordId)}
+            disabled={upgradeBusy || checkoutBusy}>
+            Check same upgrade order
+          </button>
+          {upgradePendingOrder.planId && PUBLISHING_PLANS.some((plan) => plan.id === upgradePendingOrder.planId) && (
+            <button className="studio-secondary" type="button"
+              onClick={() => void startUpgradeCheckout(PUBLISHING_PLANS.find((plan) => plan.id === upgradePendingOrder.planId))}
+              disabled={upgradeBusy || checkoutBusy}>
+              {upgradeBusy ? "Preparing existing checkout…" : "Resume same upgrade checkout"}
+            </button>
+          )}
+        </div>
+      )}
+      {error && <div className="studio-alert" role="alert">{error}</div>}
+      {billingError && IS_PRODUCTION_DEPLOYMENT && <div className="studio-alert" role="alert">We could not verify existing Production billing access. Checkout is disabled until this check succeeds.</div>}
+      {IS_PRODUCTION_DEPLOYMENT && activeDraft && productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && ["created", "verification", "fulfillment"].includes(productionPublicationPending.phase) && <div className="bmw-billing-message" role="status"><strong>Payment status · Confirmation pending</strong><span>Your existing payment is being checked with Razorpay and the secure server. Do not make another payment.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy}>{busy ? "Checking payment…" : "Check payment status"}</button></div>}
+      {IS_PRODUCTION_DEPLOYMENT && activeDraft && ((productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && productionPublicationPending.phase === "publish") || (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active")) && <div className="bmw-billing-message" role="status"><strong>Paid publishing access · Continue publishing</strong><span>Your payment entitlement is active. Do not make another payment while publishing is being completed.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy || billingLoading}>{busy ? "Retrying publish…" : billingLoading ? "Checking paid access…" : "Retry publishing"}</button></div>}
+      {testPaymentError && <div className="studio-alert" role="alert">{testPaymentError}<button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()} disabled={testPaymentLoading}>{testPaymentLoading ? "Checking…" : "Retry order check"}</button></div>}
+      {blockedPlanOrder && <div className="bmw-billing-message bmw-checkout-recovery-card">
+        <strong>Continue or resolve your existing order</strong>
+        <span>{blockedPlanOrder.plan?.label || blockedPlanOrder.plan_id || "Test Mode plan"} · Your website access is unchanged until payment is verified.</span>
+        <span>₹{(Number(blockedPlanOrder.amount_minor || 0) / 100).toLocaleString("en-IN")} · {blockedPlanOrder.plan?.durationDays || "Plan duration unavailable"} days · {String(blockedPlanOrder.order_status).replaceAll("_", " ")}</span>
+        <div className="bmw-checkout-recovery-actions">
+        {["pending", "created"].includes(blockedPlanOrder.order_status) && <button className="studio-primary" type="button" onClick={() => {
+          const existingPlan = PUBLISHING_PLANS.find((entry) => entry.id === blockedPlanOrder.plan_id);
+          if (existingPlan) void startPaidCheckout(existingPlan);
+        }} disabled={checkoutBusy}>{checkoutBusy ? "Preparing existing order…" : "Continue existing ₹" + (Number(blockedPlanOrder.amount_minor || 0) / 100).toLocaleString("en-IN") + " order"}</button>}
+        {SITE_TEST_PAYMENT_REPLACEMENT_ENABLED && blockedPlanOrder.order_status === "created" && PUBLISHING_PLANS.filter((plan) => plan.id !== blockedPlanOrder.plan_id).map((plan) =>
+          <button key={plan.id} className="studio-secondary" type="button" disabled={checkoutBusy || testPaymentLoading}
+            onClick={() => void switchCreatedTestOrder(plan)}>Switch to {plan.label} · ₹{plan.amountRupees}</button>)}
+        {blockedPlanOrder.order_status === "pending" && <button className="studio-secondary" type="button" onClick={cancelUnclaimedTestOrder} disabled={checkoutBusy || testPaymentLoading}>Cancel unstarted order and choose a plan</button>}
+        {blockedPlanOrder.order_status === "paid" && <button className="studio-primary" type="button" onClick={() => void reconcileTestPaymentTransaction(blockedPlanOrder.transaction_id)} disabled={Boolean(reconcilingTransactionId)}>{reconcilingTransactionId === blockedPlanOrder.transaction_id ? "Verifying payment and publication…" : "Reconcile paid order"}</button>}
+        {["requesting", "provider_unknown"].includes(blockedPlanOrder.order_status) && <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>Check existing order status</button>}
+        </div>
+      </div>}
+      </div>
       <div className="bmw-page-heading"><span className="studio-kicker">PUBLISH YOUR WEBSITE</span><h1>Choose how to publish</h1><p>One account can publish only one website on its free trial. That first website gets 24 hours; every additional website requires a paid plan.</p></div>
       <div className="bmw-billing-message" role="status"><strong>{trialEntitlement.status === "not_released" ? "Publishing not released yet" : trialEntitlement.status === "checking" ? "Checking trial eligibility" : trialEntitlement.status === "eligible" ? "Trial eligible" : trialEntitlement.status === "active" ? (trialEntitlement.type === "trial" ? "Trial active" : "Publishing access active") : trialEntitlement.status === "expired" ? "Publishing period expired" : trialEntitlement.error ? "Eligibility check unavailable" : "Trial unavailable"}</strong><span>{trialEntitlement.status === "not_released" ? "Publishing entitlement checks and activation are not enabled in this environment. Your saved draft remains private." : trialEntitlement.status === "checking" ? "Checking this website's eligibility with the server…" : trialEntitlement.status === "eligible" ? (SITE_TRIAL_ACTIVATION_ENABLED ? "This account can claim its one 24-hour trial for this website. Activation publishes the saved draft immediately." : "This account is eligible, but activation is held until public expiry protection and private asset delivery are released. Your draft remains private.") : trialEntitlement.status === "active" ? (trialEntitlement.expiresAt ? (trialEntitlement.type === "trial" ? "This website's trial is active until " : "This website's publishing access is active until ") + formatBillingDate(trialEntitlement.expiresAt) + "." : "This website has an active publishing entitlement.") : trialEntitlement.status === "expired" ? "This website's publishing period has ended. A verified paid plan is required to resume it; saved content remains private." : trialEntitlement.error ? "The server entitlement-status service is not installed or could not be reached. This is a system-check failure, not a decision that your account has already used its trial. Your draft remains private." : "This account or website is not eligible for the free trial. Your draft remains private."}</span></div>
       {IS_PRODUCTION_DEPLOYMENT ? <div className="bmw-billing-message" role="status"><strong>Production publishing checkout</strong><span>{SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Razorpay Live Mode uses real payments. Publishing access is granted only after server verification. No automatic renewal." : "Production checkout is not released yet. Your saved website stays private until payment, entitlement and publishing checks are enabled."}</span></div> : <div className="bmw-billing-message" role="status"><strong>Razorpay Test Mode · Preview</strong><span>Preview uses Razorpay Test Mode only. A test payment cannot grant Production publishing access. Live Mode payments are disabled.</span></div>}
@@ -2483,43 +2539,6 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           </div>
         </section>
       )}
-      {upgradePendingOrder && (
-        <div className="bmw-billing-message" role="status">
-          <strong>Upgrade order · Reconciliation pending</strong>
-          <span>Your existing publishing plan remains active until Razorpay confirms the upgrade. Do not create another payment.</span>
-          <button className="studio-primary" type="button"
-            onClick={() => void reconcileUpgradePayment(upgradePendingOrder.orderRecordId)}
-            disabled={upgradeBusy || checkoutBusy}>
-            Check same upgrade order
-          </button>
-          {upgradePendingOrder.planId && PUBLISHING_PLANS.some((plan) => plan.id === upgradePendingOrder.planId) && (
-            <button className="studio-secondary" type="button"
-              onClick={() => void startUpgradeCheckout(PUBLISHING_PLANS.find((plan) => plan.id === upgradePendingOrder.planId))}
-              disabled={upgradeBusy || checkoutBusy}>
-              {upgradeBusy ? "Preparing existing checkout…" : "Resume same upgrade checkout"}
-            </button>
-          )}
-        </div>
-      )}
-      {error && <div className="studio-alert" role="alert">{error}</div>}
-      {billingError && IS_PRODUCTION_DEPLOYMENT && <div className="studio-alert" role="alert">We could not verify existing Production billing access. Checkout is disabled until this check succeeds.</div>}
-      {IS_PRODUCTION_DEPLOYMENT && activeDraft && productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && ["created", "verification", "fulfillment"].includes(productionPublicationPending.phase) && <div className="bmw-billing-message" role="status"><strong>Payment status · Confirmation pending</strong><span>Your existing payment is being checked with Razorpay and the secure server. Do not make another payment.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy}>{busy ? "Checking payment…" : "Check payment status"}</button></div>}
-      {IS_PRODUCTION_DEPLOYMENT && activeDraft && ((productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && productionPublicationPending.phase === "publish") || (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active")) && <div className="bmw-billing-message" role="status"><strong>Paid publishing access · Continue publishing</strong><span>Your payment entitlement is active. Do not make another payment while publishing is being completed.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy || billingLoading}>{busy ? "Retrying publish…" : billingLoading ? "Checking paid access…" : "Retry publishing"}</button></div>}
-      {testPaymentError && <div className="studio-alert" role="alert">{testPaymentError}<button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()} disabled={testPaymentLoading}>{testPaymentLoading ? "Checking…" : "Retry order check"}</button></div>}
-      {blockedPlanOrder && <div className="bmw-billing-message" role="status">
-        <strong>Existing order: {blockedPlanOrder.plan?.label || blockedPlanOrder.plan_id || "Test Mode plan"}</strong>
-        <span>₹{(Number(blockedPlanOrder.amount_minor || 0) / 100).toLocaleString("en-IN")} · {blockedPlanOrder.plan?.durationDays || "Plan duration unavailable"} days · {String(blockedPlanOrder.order_status).replaceAll("_", " ")}</span>
-        {["pending", "created"].includes(blockedPlanOrder.order_status) && <button className="studio-primary" type="button" onClick={() => {
-          const existingPlan = PUBLISHING_PLANS.find((entry) => entry.id === blockedPlanOrder.plan_id);
-          if (existingPlan) void startPaidCheckout(existingPlan);
-        }} disabled={checkoutBusy}>{checkoutBusy ? "Preparing existing order…" : "Continue existing ₹" + (Number(blockedPlanOrder.amount_minor || 0) / 100).toLocaleString("en-IN") + " order"}</button>}
-        {SITE_TEST_PAYMENT_REPLACEMENT_ENABLED && blockedPlanOrder.order_status === "created" && PUBLISHING_PLANS.filter((plan) => plan.id !== blockedPlanOrder.plan_id).map((plan) =>
-          <button key={plan.id} className="studio-secondary" type="button" disabled={checkoutBusy || testPaymentLoading}
-            onClick={() => void switchCreatedTestOrder(plan)}>Switch to {plan.label} · ₹{plan.amountRupees}</button>)}
-        {blockedPlanOrder.order_status === "pending" && <button className="studio-secondary" type="button" onClick={cancelUnclaimedTestOrder} disabled={checkoutBusy || testPaymentLoading}>Cancel unstarted order and choose a plan</button>}
-        {blockedPlanOrder.order_status === "paid" && <button className="studio-primary" type="button" onClick={() => void reconcileTestPaymentTransaction(blockedPlanOrder.transaction_id)} disabled={Boolean(reconcilingTransactionId)}>{reconcilingTransactionId === blockedPlanOrder.transaction_id ? "Verifying payment and publication…" : "Reconcile paid order"}</button>}
-        {["requesting", "provider_unknown"].includes(blockedPlanOrder.order_status) && <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>Check existing order status</button>}
-      </div>}
       {!IS_PRODUCTION_DEPLOYMENT && <button className="studio-secondary" type="button" onClick={() => setScreen("test-payments")}>View Test Mode transaction details</button>}
       <p className="bmw-billing-footnote">{IS_PRODUCTION_DEPLOYMENT ? "Production checkout requires approved Live payment configuration and public entitlement protection. Do not repeat an uncertain payment." : "This Preview workspace is configured for Razorpay Test Mode. Test payments do not activate Production access."}</p>
     </section>
