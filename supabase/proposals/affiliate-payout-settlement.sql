@@ -8,6 +8,7 @@ create table private.bmw_affiliate_transfer_evidence (
  amount_minor bigint not null check(amount_minor>=50000),
  currency text not null check(currency='INR'),
  destination_verified boolean not null check(destination_verified),
+ destination_id uuid not null references private.bmw_affiliate_verified_destinations(id),
  evidence_sha256 text not null check(evidence_sha256 ~ '^[a-f0-9]{64}$'),
  transferred_at timestamptz not null,
  verified_at timestamptz not null check(verified_at>=transferred_at)
@@ -26,6 +27,8 @@ begin
  select * into v_transfer from private.bmw_affiliate_transfer_evidence where payout_id=p_id;
  if not found or v_transfer.amount_minor<>v_payout.amount_minor or v_transfer.transferred_at<v_payout.requested_at or v_transfer.verified_at>pg_catalog.now() then
  raise exception 'affiliate_transfer_evidence_required' using errcode='23514'; end if;
+ if not exists(select 1 from private.bmw_affiliate_payout_destinations d where d.payout_id=p_id and d.affiliate_id=v_affiliate and d.destination_id=v_transfer.destination_id and d.bound_at<=v_transfer.transferred_at) then
+ raise exception 'affiliate_transfer_destination_mismatch' using errcode='23514';end if;
  if v_payout.status='paid' then
  if v_payout.bank_reference is distinct from v_transfer.bank_reference then raise exception 'affiliate_transfer_reference_mismatch' using errcode='23514'; end if;
  return true;
