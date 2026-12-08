@@ -84,7 +84,10 @@ begin
  insert into private.bmw_affiliate_payment_adjustments(commission_id,provider_event_id,provider_adjustment_id,kind,amount_minor,currency,payment_mode,payload_sha256,occurred_at)
  values(cid,'evt_late_fixture','rfnd_late_fixture','refund',120000,'INR','live',repeat('c',64),now()) returning id into adj;
  perform private.bmw_affiliate_apply_recorded_adjustment(adj);
- insert into private.bmw_affiliate_transfer_evidence values(pid,'BANK-FIXTURE-0001',72000,'INR',true,repeat('d',64),now(),now());
+ insert into private.bmw_affiliate_transfer_evidence(payout_id,bank_reference,amount_minor,currency,destination_verified,destination_id,evidence_sha256,transferred_at,verified_at)
+ select pid,'BANK-FIXTURE-0001',72000,'INR',true,id,repeat('d',64),now(),now() from private.bmw_affiliate_verified_destinations where affiliate_id=partner and revoked_at is not null;
+ begin perform private.bmw_affiliate_settle_recorded_transfer(pid);raise exception 'wrong transfer destination accepted';exception when check_violation then null;end;
+ update private.bmw_affiliate_transfer_evidence set destination_id=(select destination_id from private.bmw_affiliate_payout_destinations where payout_id=pid) where payout_id=pid;
  if not private.bmw_affiliate_settle_recorded_transfer(pid) or not private.bmw_affiliate_settle_recorded_transfer(pid) then raise exception 'settlement retry failed';end if;
  if not exists(select 1 from private.bmw_affiliate_recovery_debts where commission_id=cid and amount_minor=24000) then raise exception 'late refund recovery missing';end if;
  if (select count(*) from private.bmw_affiliate_payout_events where payout_id=pid and next_status='paid')<>1 then raise exception 'duplicate settlement audit';end if;
