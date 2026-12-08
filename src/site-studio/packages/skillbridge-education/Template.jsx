@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from "react";
 import UniversalFormSection from "../../forms/UniversalFormSection.jsx";
 import { validateEnquiryContact } from "../../renderer/enquiry-validation.js";
+import {skillThemeVariables,skillPalette} from "./design-presets.js";
 import "./styles.css";
+import "./reconstructed.css";
 
 const bind = (path, id) => ({
   "data-bmw-id": id || "bmw-" + String(path).replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, ""),
@@ -25,7 +27,7 @@ const asset = (id, urls) => id && urls && typeof urls[id] === "string" ? urls[id
 function ImageSlot({ assetId, alt, assetUrls, fieldPath, altPath, label, className = "" }) {
   const src = asset(assetId, assetUrls);
   return <div className={"dimw-image-slot " + className}>
-    {src ? <img src={src} alt={alt || label || "Business image"} loading="lazy" decoding="async" {...bind(fieldPath)} /> :
+    {src ? <img src={src} alt={alt || label || "Academy image"} loading={className==="dimw-hero-image"?"eager":"lazy"} decoding="async" {...bind(fieldPath)} /> :
       <div className="dimw-image-placeholder" role="img" aria-label={alt || label || "Image placeholder"} {...bind(fieldPath)}>
       {className === "dimw-hero-image" ? <svg className="skillbridge-study-art" viewBox="0 0 480 360" aria-hidden="true" focusable="false">
         <circle cx="240" cy="180" r="150" fill="#DBEAFE"/><circle cx="360" cy="70" r="27" fill="#FBBF24"/><path d="M45 294h390" stroke="#93C5FD" strokeWidth="3" strokeLinecap="round"/>
@@ -68,7 +70,7 @@ function Header({ section, assetUrls }) {
 function Hero({ section, assetUrls }) {
   const p = section.props || {};
   const variant = ["split-screen","centered-editorial","image-left","dark-panel","visual-showcase"].includes(p.layoutVariant) ? p.layoutVariant : "split-screen";
-  return <section id={section.id} className={"dimw-hero dimw-hero--" + variant} data-section-id={section.id} data-section-type="hero" data-bmw-id="section-hero">
+  return <section id={section.id} className={"dimw-hero dimw-hero--" + variant} data-section-id={section.id} data-section-type="hero" data-layout-variant={variant} data-bmw-id="section-hero">
     <div className="dimw-hero-copy">
       <span className="dimw-eyebrow" {...bind("props.eyebrow","hero-eyebrow")}>{p.eyebrow}</span>
       <h1 {...bind("props.headline","hero-headline")}>{p.headline}</h1>
@@ -88,7 +90,7 @@ function Hero({ section, assetUrls }) {
 function About({ section, assetUrls }) {
   const p=section.props||{};
   const layout=["asymmetric-story","manifesto-metrics","founder-spotlight"].includes(p.layoutVariant)?p.layoutVariant:"asymmetric-story";
-  return <section id={section.id} className={"dimw-section dimw-about dimw-about--"+layout} data-section-id={section.id} data-section-type="about" data-bmw-id="section-about">
+  return <section id={section.id} className={"dimw-section dimw-about dimw-about--"+layout} data-section-id={section.id} data-section-type="about" data-layout-variant={layout} data-bmw-id="section-about">
     <div className="dimw-about-copy"><SectionHeading eyebrow={p.eyebrow} title={p.title} base="about" /><p className="dimw-body" {...bind("props.body","about-body")}>{p.body}</p>
       {(p.highlights||[]).length ? <div className="dimw-highlights">{p.highlights.map(item=><div key={item.id} data-bmw-id={"highlight-"+item.id}><strong {...bind("props.highlights.@"+item.id+".value")}>{item.value}</strong><span {...bind("props.highlights.@"+item.id+".label")}>{item.label}</span></div>)}</div> : null}
     </div>
@@ -98,9 +100,9 @@ function About({ section, assetUrls }) {
 function Services({ section, assetUrls }) {
  const p=section.props||{};
  const layout=["three-col-cards","four-col-compact","featured-grid","horizontal-editorial","image-led-grid"].includes(p.layoutVariant)?p.layoutVariant:"three-col-cards";
- return <section id={section.id} className={"dimw-section dimw-section--soft dimw-services dimw-services--"+layout} data-section-id={section.id} data-section-type="services" data-bmw-id="section-services">
+ return <section id={section.id} className={"dimw-section dimw-section--soft dimw-services dimw-services--"+layout} data-section-id={section.id} data-section-type="services" data-layout-variant={layout} data-bmw-id="section-services">
   <SectionHeading title={p.title} subtitle={p.subtitle} base="services" />
-  <div className="dimw-card-grid">{(p.items||[]).map((item,index)=><article className="dimw-service-card" key={item.id} data-bmw-id={"service-"+item.id}>
+  <div className="dimw-card-grid">{(p.items||[]).map((item,index)=><article className="dimw-service-card" key={item.id} data-bio-item-id={item.id} data-bmw-id={"service-"+item.id}>
     {!item.assetId ? <span className="skillbridge-course-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{index % 3 === 0 ? <><path d="M4 5h6a2 2 0 0 1 2 2v14a3 3 0 0 0-3-3H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v14a3 3 0 0 1 3-3h5z"/></> : index % 3 === 1 ? <><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></> : <><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 22h8M12 18v4M8 9l-2 2 2 2m8-4 2 2-2 2"/></>}</svg></span> : null}
     {item.assetId ? <ImageSlot assetId={item.assetId} alt={item.altText} assetUrls={assetUrls} fieldPath={"props.items.@"+item.id+".assetId"} altPath={"props.items.@"+item.id+".altText"} label="Course image" className="dimw-card-image" /> : null}
     <span className="dimw-card-kicker" {...bind("props.items.@"+item.id+".label")}>{item.label}</span>
@@ -172,7 +174,7 @@ function Contact({section}) {
  const p=section.props||{};
  const phoneDigits=String(p.phone||"").replace(/[^0-9+]/g,"");
  const emailHref=p.email ? safeHref("mailto:"+p.email) : "#";
- const whatsapp=String(p.whatsapp||"").replace(/[^0-9]/g,"");
+ const rawWhatsApp=String(p.whatsapp||"").trim();let whatsapp=rawWhatsApp.replace(/[\s()+.-]/g,"");if(!rawWhatsApp.startsWith("+")&&/^[6-9][0-9]{9}$/.test(whatsapp))whatsapp="91"+whatsapp;if(!/^[1-9][0-9]{7,14}$/.test(whatsapp))whatsapp="";
  return <section id={section.id} className="dimw-section dimw-contact" data-section-id={section.id} data-section-type="contact_info" data-layout-variant={p.layoutVariant || ""} data-bmw-id="section-contact">
   <div className="dimw-contact-card"><div><SectionHeading title={p.title} base="contact"/>
    <p className="dimw-contact-note" {...bind("props.noteTitle","contact-note-title")}>{p.noteTitle}</p><p {...bind("props.noteBody","contact-note-body")}>{p.noteBody}</p>
@@ -299,7 +301,7 @@ export default function SkillBridgeEducationTemplate({document,preview=true,onSu
  const header=sections.find(s=>s.type==="header"&&s.enabled!==false);
  const footer=sections.find(s=>s.type==="footer"&&s.enabled!==false);
  const content=sections.filter(s=>s.enabled!==false&&s.type!=="header"&&s.type!=="footer");
- return <div className="skillbridge-template">
+ return <div className="skillbridge-template" data-skill-palette={skillPalette(document)} style={skillThemeVariables(document)}>
   {header?<Header section={header} assetUrls={assetUrls}/>:null}
   <main id="main-content">{content.map(section=>{const Component=RENDERERS[section.type];return Component?<Component key={section.id} section={section} assetUrls={assetUrls} preview={preview} onSubmitEnquiry={onSubmitEnquiry} onSubmitUnifiedForm={onSubmitUnifiedForm} privacyConfig={document?.privacyConfig}/>:null;})}</main>
   {footer?<Footer section={footer} sections={sections}/>:null}

@@ -1,10 +1,12 @@
 name: BioStudio and template billing isolated validation
 on:
   push:
-    branches: [preview/ui-reconstruction-20261206, preview/biostudio-visual-20261208]
+    branches: [preview/ui-reconstruction-20261206, preview/biostudio-visual-20261208, preview/skillbridge-reconstruction-20261208]
     paths:
       - '.github/workflows/biostudio-template-billing-validation.yml'
       - 'src/site-studio/packages/bio-studio/**'
+      - 'src/site-studio/packages/skillbridge-education/**'
+      - 'tests/site-studio/skillbridge-education.test.js'
       - 'tests/site-studio/bio-visual-editor.test.js'
       - 'scripts/check-bio-reactive-preview.cjs'
       - 'tests/site-studio/stack-mode-browse-navigation.test.js'

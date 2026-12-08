@@ -65,3 +65,7 @@ test("registry resolves SkillBridge through the shared renderer contract", async
   assert.match(registry, /id: SKILLBRIDGE_SCHEMA\.packageId/);
   assert.match(registry, /Renderer: SkillBridgeEducationTemplate/);
 });
+
+import {SKILL_STYLES,SKILL_PALETTES,applySkillStyle,applySkillPalette,skillPalette,skillThemeVariables} from "../../src/site-studio/packages/skillbridge-education/design-presets.js";
+test("all academy styles preserve content and validate against the existing manifest",()=>{for(const id of Object.keys(SKILL_STYLES)){const d=applySkillStyle(DOCUMENT,id);assert.deepEqual(validateSiteDocument(d,MANIFEST),[]);assert.deepEqual(d.sections.map(s=>({...s,props:Object.fromEntries(Object.entries(s.props).filter(([k])=>k!=="layoutVariant"))})),DOCUMENT.sections.map(s=>({...s,props:Object.fromEntries(Object.entries(s.props).filter(([k])=>k!=="layoutVariant"))})));}});
+test("six academy palettes update only theme metadata and keep all course content",()=>{for(const id of Object.keys(SKILL_PALETTES)){const d=applySkillPalette(DOCUMENT,id);assert.equal(skillPalette(d),id);assert.equal(skillThemeVariables(d)["--dimw-primary"],SKILL_PALETTES[id].accent);assert.deepEqual(d.sections,DOCUMENT.sections);assert.deepEqual(validateSiteDocument(d,MANIFEST),[]);}});

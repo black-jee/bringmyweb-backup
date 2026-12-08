@@ -1,3 +1,4 @@
+import {skillCropRatio,SKILL_PACKAGE} from "../packages/skillbridge-education/design-presets.js";
 import {bioTabStorage,writeBioRecovery,clearBioRecovery} from "../packages/bio-studio/draft-recovery.js";
 import BioPhotoEditor from "../packages/bio-studio/BioPhotoEditor.jsx";
 import {useBioPanelNavigation} from "../packages/bio-studio/useBioPanelNavigation.js";
@@ -99,7 +100,8 @@ export default function EasyEditingTemplateEditor({
   manifest, Renderer, templateName = "Website", initialDocument, initialAssetUrls = {},
   onUploadImage, onSave, onPublish, onExit, onDirtyChange, onLoadBioEnquiries, recoveryScope="", recoveryRevision, recoveredDocument, recoveryStatus="none"
 }) {
-  const isBio = manifest.packageId === "tpl_biostudio_v1";
+  const isSkill=manifest.packageId===SKILL_PACKAGE;
+  const isBio = manifest.packageId === "tpl_biostudio_v1"||isSkill;
   const [recoveryWarning,setRecoveryWarning]=useState(recoveryStatus==="conflict"?"A newer saved draft exists. Older local edits were not automatically restored.":recoveryStatus==="invalid"||recoveryStatus==="unavailable"?"Local draft recovery is unavailable. Save changes before refreshing.":"");
   const { document, setDocument, isDirty, markSaved, canUndo, canRedo, undo, redo } = useSimpleEditorDocument(initialDocument,{recoveredDocument:isBio?recoveredDocument:undefined,onChange:isBio&&recoveryScope?state=>{const ok=state.isDirty?writeBioRecovery(bioTabStorage(),recoveryScope,recoveryRevision,state.document):clearBioRecovery(bioTabStorage(),recoveryScope);setRecoveryWarning(ok?"":"Local recovery is unavailable. Save changes before refreshing.");}:undefined});
   const editingContract = useMemo(() => createUniversalSimpleEditingManifest(manifest, initialDocument), [manifest, initialDocument]);
@@ -237,7 +239,7 @@ export default function EasyEditingTemplateEditor({
     operationRef.current = true;
     setUploading(key); setError("");
     try {
-      const prepared = isBio ? await bioNav.requestCrop(file, bioFrameRatio(document,sectionType,path)) : file;
+      const prepared = isSkill ? await bioNav.requestCrop(file,skillCropRatio(document,sectionType,path)) : isBio ? await bioNav.requestCrop(file, bioFrameRatio(document,sectionType,path)) : file;
       if (!prepared) return;
       const result = await onUploadImage(prepared);
       if (!result?.assetId || !result?.publicUrl) throw new Error("The image service returned an invalid asset.");
@@ -258,7 +260,7 @@ export default function EasyEditingTemplateEditor({
     operationRef.current = true;
     setUploading(key); setError("");
     try {
-      const prepared = isBio ? await bioNav.requestCrop(file, bioFrameRatio(document,sectionType,path)) : file;
+      const prepared = isSkill ? await bioNav.requestCrop(file,skillCropRatio(document,sectionType,path)) : isBio ? await bioNav.requestCrop(file, bioFrameRatio(document,sectionType,path)) : file;
       if (!prepared) return;
       const result = await onUploadImage(prepared);
       if (!result?.assetId || !result?.publicUrl) throw new Error("The image service returned an invalid asset.");

@@ -1,3 +1,4 @@
+import {SKILL_PACKAGE} from "./packages/skillbridge-education/design-presets.js";
 import {bioRecoveryScope,readBioRecovery,clearBioRecovery,bioTabStorage} from "./packages/bio-studio/draft-recovery.js";
 import {validateSiteDocument} from "./schema/validate-site-document.js";
 import { BIO_PACKAGE } from "./packages/bio-studio/business-document.js";
@@ -754,7 +755,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     if (!request.isCurrent() || !lease.isCurrent()) throw new Error("Image preview has changed.");
     return urls;
   };
-  const loadBioRecovery = (loaded,projectId) => loaded.packageId===BIO_PACKAGE?readBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,projectId,loaded.draftId),loaded.revision,loaded.document,d=>validateSiteDocument(d,getSiteStudioTemplate(BIO_PACKAGE).manifest).length===0):{status:"none"};
+  const loadBioRecovery = (loaded,projectId) => [BIO_PACKAGE,SKILL_PACKAGE].includes(loaded.packageId)?readBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,projectId,loaded.draftId),loaded.revision,loaded.document,d=>validateSiteDocument(d,getSiteStudioTemplate(loaded.packageId).manifest).length===0):{status:"none"};
   const commitLoadedWebsite = (request, loaded, projectId, urls, siteStatus) => {
     if (!request.isCurrent() || !request.lease.isCurrent()) return false;
     activeImageLeaseRef.current = { projectId, draftId: loaded.draftId, owner: user.id, lease: request.lease };
@@ -1422,7 +1423,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const resolveEditorDiscard = (approved) => {
     const pending = discardTarget;
     setDiscardTarget(null);
-    if (approved === true && pending?.screen === screen) {if(activeDraft?.packageId===BIO_PACKAGE)clearBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,activeDraft.projectId,activeDraft.draftId));completeEditorExit(pending.target);}
+    if (approved === true && pending?.screen === screen) {if([BIO_PACKAGE,SKILL_PACKAGE].includes(activeDraft?.packageId))clearBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,activeDraft.projectId,activeDraft.draftId));completeEditorExit(pending.target);}
   };
   const editorDiscardDialog = discardTarget?.screen === screen ? <PaymentConsentDialog request={{kind:"discard",title:"Discard unsaved changes?",message:"Your changes since the last save will be lost. Your previously saved website is safe."}} onResolve={resolveEditorDiscard}/> : null;
 
@@ -1440,7 +1441,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     });
     if (!result.ok) throw new Error(result.issues.map(issue=>issue.message).join(" "));
     assertRenderedDraft();
-    if(activeDraft.packageId===BIO_PACKAGE)clearBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,activeDraft.projectId,activeDraft.draftId));
+    if([BIO_PACKAGE,SKILL_PACKAGE].includes(activeDraft.packageId))clearBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,activeDraft.projectId,activeDraft.draftId));
     setActiveDraft({ ...activeDraft, revision: result.revision, document: result.document, recovery:undefined });
     setNotice("All changes saved.");
     return result;
@@ -2882,10 +2883,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     </StudioRefreshShell>;
   }
 
-  if (["editor-mode","easy-editor"].includes(screen) && activeDraft?.packageId === BIO_PACKAGE) {
+  if (["editor-mode","easy-editor"].includes(screen) && [BIO_PACKAGE,SKILL_PACKAGE].includes(activeDraft?.packageId)) {
     let valid=false;try{assertRenderedDraft();valid=true;}catch{}
-    if(!valid)return <main className="studio-app"><section className="studio-empty"><h1>Reopen your BioStudio website</h1><p>Your saved website is safe.</p><button className="studio-primary" type="button" onClick={()=>setScreen("sites")}>My Sites</button></section></main>;
-    const templatePackage=getSiteStudioTemplate(BIO_PACKAGE);
+    if(!valid)return <main className="studio-app"><section className="studio-empty"><h1>Reopen your website</h1><p>Your saved website is safe.</p><button className="studio-primary" type="button" onClick={()=>setScreen("sites")}>My Sites</button></section></main>;
+    const templatePackage=getSiteStudioTemplate(activeDraft.packageId);
     const loadBioEnquiries=async()=>{
       assertRenderedDraft();
       const {data,error:queryError}=await supabase.from("site_enquiries").select("id,sender_name,sender_email,sender_phone,message,created_at").eq("project_id",activeDraft.projectId).eq("owner_user_id",user.id).order("created_at",{ascending:false}).limit(100);

@@ -83,3 +83,5 @@
 .bio-ps5 .bio-recovery-status{flex:none;text-align:center;font:500 10px/1.35 system-ui;color:#63567e;padding:3px 8px;background:#f6f2fd;overflow-wrap:anywhere}
 
 .bio-ps5 .bio-card[data-bio-editing=true]{outline:2px solid #8c76d0;outline-offset:2px}
+
+.skillbridge-ps5 .ss-direct-canvas>.skillbridge-template{width:100%;border-radius:20px;box-shadow:0 10px 35px #30254a12;overflow:hidden;flex:none}.skillbridge-ps5 .ss-direct-canvas>.skillbridge-template .dimw-header{z-index:1}.skillbridge-ps5 .ss-direct-canvas .dimw-service-card[data-bio-editing=true]{outline:2px solid #8c76d0;outline-offset:2px}
