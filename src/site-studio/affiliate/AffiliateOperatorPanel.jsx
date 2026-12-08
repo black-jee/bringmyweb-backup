@@ -3,6 +3,7 @@ import "./affiliate-dashboard.css";
 export default function AffiliateOperatorPanel({supabase,enabled=false,userId}){
  const [state,setState]=useState({loading:true,applications:[],payouts:[],error:false});
  const [revision,setRevision]=useState(0);
+ const [mfa,setMfa]=useState({factorId:"",code:"",error:"",required:false});
  const [reason,setReason]=useState("");
  const [selected,setSelected]=useState("");
  const [busy,setBusy]=useState(false);
@@ -11,13 +12,31 @@ export default function AffiliateOperatorPanel({supabase,enabled=false,userId}){
  setState({loading:true,applications:[],payouts:[],error:false});
  (async()=>{try{
  const assurance=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
- if(assurance.error||assurance.data?.currentLevel!=="aal2")throw Error("assurance_required");
+ if(assurance.error)throw Error("assurance_unavailable");
+ if(assurance.data?.currentLevel!=="aal2"){
+  const factors=await supabase.auth.mfa.listFactors();
+  if(!active)return;
+  const verified=factors.data?.totp?.find(f=>f.status==="verified");
+  setMfa({required:true,factorId:verified?.id||"",code:"",error:factors.error?"Unable to load MFA factors.":""});
+  setState({loading:false,applications:[],payouts:[],error:false});return;
+ }
+ if(active)setMfa({required:false,factorId:"",code:"",error:""});
  const [a,p]=await Promise.all([supabase.rpc("bmw_affiliate_owner_applications",{p_limit:50}),supabase.rpc("bmw_affiliate_owner_queue",{p_limit:50})]);
  if(a.error||p.error||!Array.isArray(a.data)||!Array.isArray(p.data))throw Error("operator_unavailable");
  if(active)setState({loading:false,applications:a.data,payouts:p.data,error:false});
  }catch{if(active)setState({loading:false,applications:[],payouts:[],error:true});}})();
  return()=>{active=false;};
  },[supabase,enabled,userId,revision]);
+ async function verifyMfa(e){
+ e.preventDefault();if(pending.current||!mfa.factorId||!/^\d{6}$/.test(mfa.code))return;
+ pending.current=true;setBusy(true);
+ try{
+ const result=await supabase.auth.mfa.challengeAndVerify({factorId:mfa.factorId,code:mfa.code});
+ if(result.error)throw Error("mfa_failed");
+ setMfa({required:false,factorId:"",code:"",error:""});setRevision(v=>v+1);
+ }catch{setMfa(v=>({...v,code:"",error:"Verification failed. Try a current authenticator code."}));}
+ finally{pending.current=false;setBusy(false);}
+ }
  async function approve(){
  if(pending.current||!selected||reason.trim().length<5||reason.trim().length>500)return;
  pending.current=true;setBusy(true);
@@ -27,6 +46,7 @@ export default function AffiliateOperatorPanel({supabase,enabled=false,userId}){
  }catch{setState(s=>({...s,error:true}));}finally{pending.current=false;setBusy(false);}
  }
  if(!enabled||!userId)return null;
+ if(mfa.required)return <section className="bmw-affiliate" aria-label="Affiliate owner verification"><h1>Verify your owner session</h1><p>Affiliate management requires multi-factor authentication.</p>{mfa.factorId?<form onSubmit={verifyMfa}><label>Authenticator code<input autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={mfa.code} onChange={e=>setMfa(v=>({...v,code:e.target.value.replace(/[^0-9]/g,"")}))}/></label><button disabled={busy||mfa.code.length!==6}>Verify</button></form>:<p>No verified authenticator is available. Configure MFA through the approved account security process.</p>}{mfa.error&&<p role="alert">{mfa.error}</p>}<button disabled={busy} onClick={()=>setRevision(v=>v+1)}>Retry</button></section>;
  return <section className="bmw-affiliate" aria-label="Affiliate operator review"><h1>Affiliate review</h1>
  <button disabled={busy||state.loading} onClick={()=>setRevision(v=>v+1)}>Refresh</button>
  {state.loading?<p role="status">Loading review queue…</p>:state.error?<p role="alert">Review unavailable. Verify owner access and try again.</p>:<>

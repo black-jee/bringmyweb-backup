@@ -100,6 +100,14 @@ begin
  if n<>6 then raise exception 'affiliate public API count mismatch: %',n;end if;
  if exists(select 1 from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='public' and p.proname like 'bmw_affiliate_%' and (has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE') or has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'affiliate public wrapper exposed';end if;
 end $api$;
+-- Hosted owner helper may check role only. Explicit JWT assurance must still deny AAL1.
+select set_config('fixture.owner','yes',true);
+select set_config('fixture.aal','aal1',true);
+do $aal$
+begin
+ begin perform private.bmw_affiliate_require_operator();raise exception 'AAL1 owner allowed';exception when insufficient_privilege then null;end;
+end $aal$;
+select set_config('fixture.aal','aal2',true);
 -- Exercise future customer grants only inside this disposable rollback fixture.
 grant execute on function public.bmw_affiliate_register(),public.bmw_affiliate_attribute(text),public.bmw_affiliate_dashboard() to authenticated;
 grant execute on function public.bmw_affiliate_owner_applications(integer,timestamptz,uuid) to authenticated;

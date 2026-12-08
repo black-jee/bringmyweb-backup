@@ -1,10 +1,10 @@
 -- PROPOSAL ONLY; do not install or expose before integration tests.
 begin;
 alter table private.bmw_affiliate_program_settings add column operator_enabled boolean not null default false;
-create function private.bmw_affiliate_require_operator()
+create or replace function private.bmw_affiliate_require_operator()
 returns void language plpgsql security definer set search_path='' as $$
 begin
- if not coalesce(private.is_platform_owner_aal2(),false) or not coalesce(private.is_active_account_for_write(),false) then
+ if auth.uid() is null or (auth.jwt()->>'aal') is distinct from 'aal2' or not coalesce(private.is_platform_owner_aal2(),false) or not coalesce(private.is_active_account_for_write(),false) then
    raise exception 'affiliate_owner_access_required' using errcode='42501';
  end if;
  perform 1 from private.bmw_affiliate_program_settings where singleton and enabled and operator_enabled for share;
