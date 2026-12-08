@@ -1,3 +1,5 @@
+import {CREATIVE_PACKAGES} from "./packages/business-creative-presets.js";
+import {canOpenSiteEnquiries} from "./refresh/site-enquiry-access.js";
 import {SKILL_PACKAGE} from "./packages/skillbridge-education/design-presets.js";
 import {bioRecoveryScope,readBioRecovery,clearBioRecovery,bioTabStorage} from "./packages/bio-studio/draft-recovery.js";
 import {validateSiteDocument} from "./schema/validate-site-document.js";
@@ -755,7 +757,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     if (!request.isCurrent() || !lease.isCurrent()) throw new Error("Image preview has changed.");
     return urls;
   };
-  const loadBioRecovery = (loaded,projectId) => [BIO_PACKAGE,SKILL_PACKAGE].includes(loaded.packageId)?readBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,projectId,loaded.draftId),loaded.revision,loaded.document,d=>validateSiteDocument(d,getSiteStudioTemplate(loaded.packageId).manifest).length===0):{status:"none"};
+  const loadBioRecovery = (loaded,projectId) => CREATIVE_PACKAGES.includes(loaded.packageId)?readBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,projectId,loaded.draftId),loaded.revision,loaded.document,d=>validateSiteDocument(d,getSiteStudioTemplate(loaded.packageId).manifest).length===0):{status:"none"};
   const commitLoadedWebsite = (request, loaded, projectId, urls, siteStatus) => {
     if (!request.isCurrent() || !request.lease.isCurrent()) return false;
     activeImageLeaseRef.current = { projectId, draftId: loaded.draftId, owner: user.id, lease: request.lease };
@@ -829,7 +831,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       const siteIds = ownedSites.map((site) => site.id);
       const [{ data: draftRows, error: draftIndexError }, countResults] = await Promise.all([
         siteIds.length
-          ? supabase.from("site_drafts").select("id,project_id,updated_at").in("project_id", siteIds).eq("owner_user_id", user.id).order("updated_at", { ascending: false }).abortSignal(controller.signal)
+          ? supabase.from("site_drafts").select("id,project_id,updated_at,package_id,document").in("project_id", siteIds).eq("owner_user_id", user.id).order("updated_at", { ascending: false }).abortSignal(controller.signal)
           : Promise.resolve({ data: [], error: null }),
         Promise.all(ownedSites.map(async (site) => {
         const [{ count: legacyCount, error: legacyError }, { count: structuredCount, error: structuredError }] = await Promise.all([
@@ -850,7 +852,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (draftIndexError) throw draftIndexError;
       const latestDraftBySite = {};
       for (const draft of draftRows || []) {
-        if (draft?.project_id && !latestDraftBySite[draft.project_id]) latestDraftBySite[draft.project_id] = draft;
+        if (draft?.project_id && !latestDraftBySite[draft.project_id]) latestDraftBySite[draft.project_id] = {...draft,hasEnquiries:canOpenSiteEnquiries(draft.package_id,draft.document)};
       }
       const currentCacheKeys = new Set(Object.values(latestDraftBySite).map((draft) => draft.id + ":" + String(draft.updated_at || "")));
       for (const cacheKey of thumbnailPreviewCacheRef.current.keys()) {
@@ -1423,7 +1425,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const resolveEditorDiscard = (approved) => {
     const pending = discardTarget;
     setDiscardTarget(null);
-    if (approved === true && pending?.screen === screen) {if([BIO_PACKAGE,SKILL_PACKAGE].includes(activeDraft?.packageId))clearBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,activeDraft.projectId,activeDraft.draftId));completeEditorExit(pending.target);}
+    if (approved === true && pending?.screen === screen) {if(CREATIVE_PACKAGES.includes(activeDraft?.packageId))clearBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,activeDraft.projectId,activeDraft.draftId));completeEditorExit(pending.target);}
   };
   const editorDiscardDialog = discardTarget?.screen === screen ? <PaymentConsentDialog request={{kind:"discard",title:"Discard unsaved changes?",message:"Your changes since the last save will be lost. Your previously saved website is safe."}} onResolve={resolveEditorDiscard}/> : null;
 
@@ -1441,7 +1443,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     });
     if (!result.ok) throw new Error(result.issues.map(issue=>issue.message).join(" "));
     assertRenderedDraft();
-    if([BIO_PACKAGE,SKILL_PACKAGE].includes(activeDraft.packageId))clearBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,activeDraft.projectId,activeDraft.draftId));
+    if(CREATIVE_PACKAGES.includes(activeDraft.packageId))clearBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,activeDraft.projectId,activeDraft.draftId));
     setActiveDraft({ ...activeDraft, revision: result.revision, document: result.document, recovery:undefined });
     setNotice("All changes saved.");
     return result;
@@ -2883,16 +2885,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     </StudioRefreshShell>;
   }
 
-  if (["editor-mode","easy-editor"].includes(screen) && [BIO_PACKAGE,SKILL_PACKAGE].includes(activeDraft?.packageId)) {
+  if (["editor-mode","easy-editor"].includes(screen) && CREATIVE_PACKAGES.includes(activeDraft?.packageId)) {
     let valid=false;try{assertRenderedDraft();valid=true;}catch{}
     if(!valid)return <main className="studio-app"><section className="studio-empty"><h1>Reopen your website</h1><p>Your saved website is safe.</p><button className="studio-primary" type="button" onClick={()=>setScreen("sites")}>My Sites</button></section></main>;
     const templatePackage=getSiteStudioTemplate(activeDraft.packageId);
-    const loadBioEnquiries=async()=>{
-      assertRenderedDraft();
-      const {data,error:queryError}=await supabase.from("site_enquiries").select("id,sender_name,sender_email,sender_phone,message,created_at").eq("project_id",activeDraft.projectId).eq("owner_user_id",user.id).order("created_at",{ascending:false}).limit(100);
-      if(queryError)throw queryError;assertRenderedDraft();return data||[];
-    };
-    return <div className="studio-app"><EasyEditingTemplateEditor key={activeDraft.draftId} initialDocument={activeDraft.document} recoveryScope={bioRecoveryScope(user.id,activeDraft.projectId,activeDraft.draftId)} recoveryRevision={activeDraft.revision} recoveredDocument={activeDraft.recovery?.document} recoveryStatus={activeDraft.recovery?.status} manifest={templatePackage.manifest} Renderer={templatePackage.Renderer} templateName={templatePackage.metadata.name} initialAssetUrls={assetUrls} onUploadImage={uploadImage} onSave={saveDocument} onPublish={publish} onExit={exitEditor} onDirtyChange={setEditorDirty} onLoadBioEnquiries={loadBioEnquiries}/>{editorDiscardDialog}</div>;
+    return <div className="studio-app"><EasyEditingTemplateEditor key={activeDraft.draftId} initialDocument={activeDraft.document} recoveryScope={bioRecoveryScope(user.id,activeDraft.projectId,activeDraft.draftId)} recoveryRevision={activeDraft.revision} recoveredDocument={activeDraft.recovery?.document} recoveryStatus={activeDraft.recovery?.status} manifest={templatePackage.manifest} Renderer={templatePackage.Renderer} templateName={templatePackage.metadata.name} initialAssetUrls={assetUrls} onUploadImage={uploadImage} onSave={saveDocument} onPublish={publish} onExit={exitEditor} onDirtyChange={setEditorDirty}/>{editorDiscardDialog}</div>;
   }
 
   if (screen === "editor-mode" && activeDraft) return <main className="studio-app av-mode-choice studio-editor-mode-page">
@@ -3063,7 +3060,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           </div>
           {error && <div className="studio-alert studio-reference-alert" role="alert">{error} <button className="studio-secondary" type="button" onClick={()=>void loadSites()} disabled={loading}>Try again</button></div>}
           {sites.length ? sortedSites.length ? <div className={"studio-site-grid studio-site-grid-v2 studio-reference-site-grid"+(siteView==="list"?" bmw-library-list":"")}>
-            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} onUnpublish={unpublish} onRename={renameSite} onBilling={() => setScreen("billing")} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
+            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={siteDraftIndex[site.id]?.hasEnquiries||Number.isInteger(enquiryCounts[site.id])&&enquiryCounts[site.id]>0&&siteDraftIndex[site.id]?.package_id!==BIO_PACKAGE?openEnquiries:undefined} onUnpublish={unpublish} onRename={renameSite} onBilling={() => setScreen("billing")} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
           </div> : <div className="studio-empty studio-workspace-no-results studio-reference-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching websites</h2><p>Try another name or change the selected status.</p><button className="studio-secondary" type="button" onClick={()=>{setSiteSearch("");setSiteFilter("all");}}>Clear search and filters</button></div> : <div className="studio-empty studio-reference-empty"><div className="studio-empty-icon"><LayoutDashboard size={24}/></div><h2>Your first website is waiting.</h2><p>Choose any available template, then customize your content in its editor.</p><button className="studio-secondary" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={18}/> Browse templates</button></div>}
           </>}
         </section>

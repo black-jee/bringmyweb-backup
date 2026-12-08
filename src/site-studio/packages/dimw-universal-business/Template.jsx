@@ -2,7 +2,9 @@ import React, { useEffect, useRef, useState } from "react";
 import UniversalFormSection from "../../forms/UniversalFormSection.jsx";
 import { validateEnquiryContact } from "../../renderer/enquiry-validation.js";
 import { buildDimwEnquiryPayload, getDimwEnquiryContactVisibility } from "./enquiry-submission.js";
+import {creativeThemeVariables,creativePalette,DIMW_PACKAGE} from "../business-creative-presets.js";
 import "./styles.css";
+import "./reconstructed.css";
 
 const bind = (path, id) => ({
   "data-bmw-id": id || "bmw-" + String(path).replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, ""),
@@ -26,7 +28,7 @@ const asset = (id, urls) => id && urls && typeof urls[id] === "string" ? urls[id
 function ImageSlot({ assetId, alt, assetUrls, fieldPath, altPath, label, className = "" }) {
   const src = asset(assetId, assetUrls);
   return <div className={"dimw-image-slot " + className}>
-    {src ? <img src={src} alt={alt || label || "Business image"} loading="lazy" decoding="async" {...bind(fieldPath)} /> :
+    {src ? <img src={src} alt={alt || label || "Business image"} loading={className==="dimw-hero-image"?"eager":"lazy"} decoding="async" {...bind(fieldPath)} /> :
       <div className="dimw-image-placeholder" role="img" aria-label={alt || label || "Image placeholder"} {...bind(fieldPath)}><span>{label || "Add your image"}</span></div>}
     <span hidden {...bind(altPath)} />
   </div>;
@@ -62,7 +64,7 @@ function Header({ section, assetUrls }) {
 function Hero({ section, assetUrls }) {
   const p = section.props || {};
   const variant = ["split","centered","contained","image-left","full-bleed","minimal","banner"].includes(p.layoutVariant) ? p.layoutVariant : "split";
-  return <section id={section.id} className={"dimw-hero dimw-hero--" + variant} data-section-id={section.id} data-section-type="hero" data-bmw-id="section-hero">
+  return <section id={section.id} className={"dimw-hero dimw-hero--" + variant} data-section-id={section.id} data-section-type="hero" data-layout-variant={variant} data-bmw-id="section-hero">
     <div className="dimw-hero-copy">
       <span className="dimw-eyebrow" {...bind("props.eyebrow","hero-eyebrow")}>{p.eyebrow}</span>
       <h1 {...bind("props.headline","hero-headline")}>{p.headline}</h1>
@@ -82,7 +84,7 @@ function Hero({ section, assetUrls }) {
 function About({ section, assetUrls }) {
   const p=section.props||{};
   const layout=["split","image-first","centered","card","wide","minimal"].includes(p.layoutVariant)?p.layoutVariant:"split";
-  return <section id={section.id} className={"dimw-section dimw-about dimw-about--"+layout} data-section-id={section.id} data-section-type="about" data-bmw-id="section-about">
+  return <section id={section.id} className={"dimw-section dimw-about dimw-about--"+layout} data-section-id={section.id} data-section-type="about" data-layout-variant={layout} data-bmw-id="section-about">
     <div className="dimw-about-copy"><SectionHeading eyebrow={p.eyebrow} title={p.title} base="about" /><p className="dimw-body" {...bind("props.body","about-body")}>{p.body}</p>
       {(p.highlights||[]).length ? <div className="dimw-highlights">{p.highlights.map(item=><div key={item.id} data-bmw-id={"highlight-"+item.id}><strong {...bind("props.highlights.@"+item.id+".value")}>{item.value}</strong><span {...bind("props.highlights.@"+item.id+".label")}>{item.label}</span></div>)}</div> : null}
     </div>
@@ -92,9 +94,9 @@ function About({ section, assetUrls }) {
 function Services({ section, assetUrls }) {
  const p=section.props||{};
  const layout=["cards","icon-list","image-cards","numbered","featured","minimal"].includes(p.layoutVariant)?p.layoutVariant:"cards";
- return <section id={section.id} className={"dimw-section dimw-section--soft dimw-services dimw-services--"+layout} data-section-id={section.id} data-section-type="services" data-bmw-id="section-services">
+ return <section id={section.id} className={"dimw-section dimw-section--soft dimw-services dimw-services--"+layout} data-section-id={section.id} data-section-type="services" data-layout-variant={layout} data-bmw-id="section-services">
   <SectionHeading title={p.title} subtitle={p.subtitle} base="services" />
-  <div className="dimw-card-grid">{(p.items||[]).map((item,index)=><article className="dimw-service-card" key={item.id} data-bmw-id={"service-"+item.id}>
+  <div className="dimw-card-grid">{(p.items||[]).map((item,index)=><article className="dimw-service-card" key={item.id} data-bio-item-id={item.id} data-bmw-id={"service-"+item.id}>
     {layout==="numbered"?<span className="dimw-service-number" aria-hidden="true">{String(index+1).padStart(2,"0")}</span>:null}
     {item.assetId ? <ImageSlot assetId={item.assetId} alt={item.altText} assetUrls={assetUrls} fieldPath={"props.items.@"+item.id+".assetId"} altPath={"props.items.@"+item.id+".altText"} label="Service image" className="dimw-card-image" /> : null}
     <span className="dimw-card-kicker" {...bind("props.items.@"+item.id+".label")}>{item.label}</span>
@@ -184,9 +186,10 @@ function Enquiry({section,preview,onSubmitEnquiry}) {
  const p=section.props||{};
  const contactVisibility=getDimwEnquiryContactVisibility(p);
  const [busy,setBusy]=useState(false),[success,setSuccess]=useState(""),[error,setError]=useState("");
+ const submitLock=useRef(false);
  const submit=async(event)=>{
   event.preventDefault();
-  if(preview||typeof onSubmitEnquiry!=="function") return;
+  if(preview||typeof onSubmitEnquiry!=="function"||submitLock.current) return;
   const form=event.currentTarget, data=new FormData(form);
   const formValues={name:String(data.get("name")||""),email:String(data.get("email")||""),phone:String(data.get("phone")||""),message:String(data.get("message")||"")};
   const validation=validateEnquiryContact(formValues);
@@ -194,14 +197,14 @@ function Enquiry({section,preview,onSubmitEnquiry}) {
   let payload;
   try{payload=buildDimwEnquiryPayload(formValues);}
   catch(validationError){setError(validationError.message);return;}
-  setBusy(true);setError("");setSuccess("");
+  submitLock.current=true;setBusy(true);setError("");setSuccess("");
   try{await onSubmitEnquiry(payload);form.reset();setSuccess(p.successMessage||"Thank you. Your enquiry has been received.");}
   catch{setError("We couldn't send your enquiry just now. Please try again.");}
-  finally{setBusy(false);}
+  finally{submitLock.current=false;setBusy(false);}
  };
  const style=["minimal","modern","elegant","creative","corporate"].includes(p.formStyle)?p.formStyle:"modern";
  const unavailable=preview||typeof onSubmitEnquiry!=="function";
- return <section id={section.id} className="dimw-section dimw-enquiry" data-section-id={section.id} data-section-type="enquiry_form" data-layout-variant={p.layoutVariant || ""} data-bmw-id="section-enquiry">
+ return <section id={section.id} className="dimw-section dimw-enquiry" data-section-id={section.id} data-section-type="enquiry_form" data-form-style={style} data-layout-variant={p.layoutVariant || ""} data-bmw-id="section-enquiry">
   <div className={"dimw-form-card dimw-form-card--"+style}>
    <div className="dimw-form-intro"><span className="dimw-eyebrow">LET'S CONNECT</span><h2 {...bind("props.title")}>{p.title}</h2><p {...bind("props.description")}>{p.description}</p></div>
    <form onSubmit={submit}>
@@ -290,7 +293,7 @@ export default function UniversalBusinessTemplate({document,preview=true,onSubmi
  const header=sections.find(s=>s.type==="header"&&s.enabled!==false);
  const footer=sections.find(s=>s.type==="footer"&&s.enabled!==false);
  const content=sections.filter(s=>s.enabled!==false&&s.type!=="header"&&s.type!=="footer");
- return <div className="dimw-universal-business">
+ return <div className="dimw-universal-business" data-business-palette={creativePalette(DIMW_PACKAGE,document)} style={creativeThemeVariables(DIMW_PACKAGE,document)}>
   {header?<Header section={header} assetUrls={assetUrls}/>:null}
   <main id="main-content">{content.map(section=>{const Component=RENDERERS[section.type];return Component?<Component key={section.id} section={section} assetUrls={assetUrls} preview={preview} onSubmitEnquiry={onSubmitEnquiry} onSubmitUnifiedForm={onSubmitUnifiedForm} privacyConfig={document?.privacyConfig}/>:null;})}</main>
   {footer?<Footer section={footer} sections={sections}/>:null}

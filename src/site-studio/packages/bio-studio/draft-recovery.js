@@ -18,6 +18,6 @@ export function normalizeBioPanel(value,document){
  if(["hub","styles","colours","products","settings"].includes(value))return value;
  if(typeof value!=="string")return "";
  if(value.startsWith("section:"))return document?.sections?.some(s=>s.enabled!==false&&s.id===value.slice(8))?value:"hub";
- if(value.startsWith("product:"))return document?.sections?.find(s=>s.type===(document?.metadata?.templateFamily==="skillbridge-education"?"services":"products"))?.props?.items?.some(p=>p.id===value.slice(8))?value:"products";
+ if(value.startsWith("product:"))return document?.sections?.find(s=>s.type===(["skillbridge-education","universal-business","leadflow-digital-agency"].includes(document?.metadata?.templateFamily)?"services":"products"))?.props?.items?.some(p=>p.id===value.slice(8))?value:"products";
  return value?"hub":"";
 }

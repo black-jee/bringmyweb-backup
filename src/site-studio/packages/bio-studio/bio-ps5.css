@@ -97,3 +97,5 @@
 .bio-ps5 .ss-direct-top-actions .bio-ps5-done{background:#6d5bbc;color:#fff;border:1px solid #6d5bbc}
 .bio-ps5 .ss-direct-top-actions button:focus-visible{outline:2px solid #8b76dc;outline-offset:2px}
 @media(max-width:760px){.bio-ps5 .ss-direct-topbar{padding:5px 8px;gap:5px}.bio-ps5 .ss-direct-top-actions{gap:4px}.bio-ps5 .ss-direct-top-actions .bio-ps5-back{min-height:40px;padding:6px 8px;font-size:11px}.bio-ps5 .ss-direct-top-actions .bio-ps5-back svg{width:13px;height:13px}.bio-ps5 .ss-direct-brand{font-size:9px;letter-spacing:.035em;line-height:1.25}}
+
+.skillbridge-ps5 .ss-direct-canvas>.dimw-universal-business,.skillbridge-ps5 .ss-direct-canvas>.leadflow-template{width:100%;border-radius:20px;overflow:hidden;flex:none;box-shadow:0 10px 35px #30254a12}.skillbridge-ps5 .ss-direct-canvas>.dimw-universal-business .dimw-header,.skillbridge-ps5 .ss-direct-canvas>.leadflow-template .dimw-header{z-index:1}

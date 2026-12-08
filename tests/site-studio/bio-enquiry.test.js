@@ -5,9 +5,10 @@ test("BioStudio enquiry payload uses only the established contact and message fi
 test("BioStudio rejects missing or invalid contact and oversized content",()=>{for(const values of [{name:"A",message:"Hi"},{name:"A",email:"wrong",message:"Hi"},{name:"A",phone:"123",message:"Hi"},{name:"A",phone:"9876543210",message:"x".repeat(4001)}])assert.throws(()=>buildBioEnquiry(values));});
 
 import {readFile} from "node:fs/promises";
-test("BioStudio public form cannot render in preview or with closed enquiry gate",async()=>{
+test("BioStudio is WhatsApp-first and has no public enquiry form even when shared gates are enabled",async()=>{
  const template=await readFile(new URL("../../src/site-studio/packages/bio-studio/Template.jsx",import.meta.url),"utf8");
- assert.ok(template.includes('!preview&&import.meta.env.VITE_SITE_PUBLIC_ENQUIRIES_ENABLED==="true"&&typeof onSubmitEnquiry==="function"'));
+ assert.doesNotMatch(template, /<BioEnquiryForm|<form\\b/);
+ assert.match(template,/Message on WhatsApp/);
  const app=await readFile(new URL("../../src/site-studio/SiteStudioPublicApp.jsx",import.meta.url),"utf8");
  assert.ok(app.includes('onSubmitEnquiry={PUBLIC_ENQUIRIES_ENABLED ? submitEnquiry : undefined}'));
 });
