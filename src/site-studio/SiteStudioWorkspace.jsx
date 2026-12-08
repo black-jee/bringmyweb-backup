@@ -2868,9 +2868,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   }
 
   if (screen === "editor-mode" && activeDraft?.packageId === BIO_PACKAGE && activeImageLeaseRef.current?.lease?.isCurrent()) return <div className="studio-app">
-    <BioBusinessDashboard key={activeDraft.draftId} initialDocument={activeDraft.document} initialAssetUrls={assetUrls} onSave={saveDocument} onPublish={publish} onUploadImage={uploadImage} onDirtyChange={setEditorDirty} onEdit={()=>requestEditorExit("easy-editor")} onExit={exitEditor}/>
+    <BioBusinessDashboard key={activeDraft.draftId} initialDocument={activeDraft.document} initialAssetUrls={assetUrls} onSave={saveDocument} onPublish={publish} onUploadImage={uploadImage} onDirtyChange={setEditorDirty} onEdit={()=>requestEditorExit("easy-editor")} onExit={exitEditor} enquiryCount={enquiryCounts[activeDraft.projectId]} onOpenEnquiries={sites.some(s=>s.id===activeDraft.projectId)?()=>void openEnquiries(sites.find(s=>s.id===activeDraft.projectId)):undefined}/>
     {editorDiscardDialog}
   </div>;
+
+  if (screen === "editor-mode" && activeDraft?.packageId === BIO_PACKAGE) return <main className="studio-app"><section className="studio-empty"><h1>Reopen your BioStudio website</h1><p>Your saved website is safe.</p><button className="studio-primary" type="button" onClick={()=>setScreen("sites")}>My Sites</button></section></main>;
 
   if (screen === "editor-mode" && activeDraft) return <main className="studio-app av-mode-choice studio-editor-mode-page">
     <header className="studio-nav"><button className="studio-back" type="button" onClick={exitEditor}><ArrowLeft size={16}/> My Sites</button><span className="studio-brand"><Sparkles size={17}/> BRINGMYWEB SITE STUDIO</span><span className="studio-user">{user.email}</span></header>
