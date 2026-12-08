@@ -85,3 +85,5 @@
 .bio-ps5 .bio-card[data-bio-editing=true]{outline:2px solid #8c76d0;outline-offset:2px}
 
 .skillbridge-ps5 .ss-direct-canvas>.skillbridge-template{width:100%;border-radius:20px;box-shadow:0 10px 35px #30254a12;overflow:hidden;flex:none}.skillbridge-ps5 .ss-direct-canvas>.skillbridge-template .dimw-header{z-index:1}.skillbridge-ps5 .ss-direct-canvas .dimw-service-card[data-bio-editing=true]{outline:2px solid #8c76d0;outline-offset:2px}
+
+.skillbridge-ps5 .skill-form-style-picker{display:grid;gap:6px;padding:4px 0}.skillbridge-ps5 .skill-form-style-picker>span{font-size:10px;letter-spacing:.09em;font-weight:750;color:#63567e}.skillbridge-ps5 .skill-form-style-picker>div{display:flex;gap:5px;overflow-x:auto;padding:2px 0 4px}.skillbridge-ps5 .skill-form-style-picker button{flex:0 0 auto;border:1px solid #dfd7ef;background:#fff;color:#51446c;border-radius:9px;padding:7px 12px;font:600 12px system-ui}.skillbridge-ps5 .skill-form-style-picker button[aria-pressed=true]{background:#eae2fa;border-color:#a48edc;color:#463279}

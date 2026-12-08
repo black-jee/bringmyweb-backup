@@ -103,7 +103,7 @@ function Services({ section, assetUrls }) {
  return <section id={section.id} className={"dimw-section dimw-section--soft dimw-services dimw-services--"+layout} data-section-id={section.id} data-section-type="services" data-layout-variant={layout} data-bmw-id="section-services">
   <SectionHeading title={p.title} subtitle={p.subtitle} base="services" />
   <div className="dimw-card-grid">{(p.items||[]).map((item,index)=><article className="dimw-service-card" key={item.id} data-bio-item-id={item.id} data-bmw-id={"service-"+item.id}>
-    {!item.assetId ? <span className="skillbridge-course-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{index % 3 === 0 ? <><path d="M4 5h6a2 2 0 0 1 2 2v14a3 3 0 0 0-3-3H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v14a3 3 0 0 1 3-3h5z"/></> : index % 3 === 1 ? <><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></> : <><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 22h8M12 18v4M8 9l-2 2 2 2m8-4 2 2-2 2"/></>}</svg></span> : null}
+    {!item.assetId ? <span className="skillbridge-course-icon" aria-hidden="true" {...bind("props.items.@"+item.id+".assetId")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{index % 3 === 0 ? <><path d="M4 5h6a2 2 0 0 1 2 2v14a3 3 0 0 0-3-3H4z"/><path d="M20 5h-6a2 2 0 0 0-2 2v14a3 3 0 0 1 3-3h5z"/></> : index % 3 === 1 ? <><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></> : <><rect x="3" y="5" width="18" height="13" rx="2"/><path d="M8 22h8M12 18v4M8 9l-2 2 2 2m8-4 2 2-2 2"/></>}</svg></span> : null}
     {item.assetId ? <ImageSlot assetId={item.assetId} alt={item.altText} assetUrls={assetUrls} fieldPath={"props.items.@"+item.id+".assetId"} altPath={"props.items.@"+item.id+".altText"} label="Course image" className="dimw-card-image" /> : null}
     <span className="dimw-card-kicker" {...bind("props.items.@"+item.id+".label")}>{item.label}</span>
     <h3 {...bind("props.items.@"+item.id+".title")}>{item.title}</h3>
@@ -208,7 +208,7 @@ function Enquiry({section,preview,onSubmitEnquiry}) {
  };
  const style=["minimal","modern","elegant","creative","corporate"].includes(p.formStyle)?p.formStyle:"modern";
  const unavailable=preview||typeof onSubmitEnquiry!=="function";
- return <section id={section.id} className="dimw-section dimw-enquiry" data-section-id={section.id} data-section-type="enquiry_form" data-layout-variant={p.layoutVariant || ""} data-bmw-id="section-enquiry">
+ return <section id={section.id} className="dimw-section dimw-enquiry" data-section-id={section.id} data-section-type="enquiry_form" data-form-style={style} data-layout-variant={p.layoutVariant || ""} data-bmw-id="section-enquiry">
   <div className={"dimw-form-card dimw-form-card--"+style}>
    <div className="dimw-form-intro"><span className="dimw-eyebrow">ADMISSION ENQUIRY</span><h2 {...bind("props.title")}>{p.title}</h2><p {...bind("props.description")}>{p.description}</p></div>
    <form onSubmit={submit}>
