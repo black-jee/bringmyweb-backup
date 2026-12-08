@@ -38,7 +38,7 @@ do $$begin
  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='private' and p.proname like 'bmw_affiliate_%' and (has_function_privilege('authenticated',p.oid,'EXECUTE') or has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'affiliate routine exposure';end if;
 end$$;
 -- Simulated mature commissions and independently recorded transfer; no real money.
-do $
+do $fixture$
 declare a uuid:=gen_random_uuid(); b uuid; partner uuid; code text; cid uuid; pid uuid; adj uuid; i integer;
 begin
  insert into auth.users(id) values(a);
