@@ -79,6 +79,8 @@ test("initial My Sites screen does not create a duplicate Android Back history e
   assert.match(app, /const initialScreenHistoryRef = React\.useRef\(true\)/);
   assert.match(app, /if \(initialScreenHistoryRef\.current\) \{ initialScreenHistoryRef\.current = false; return; \}/);
   assert.match(app, /window\.history\.replaceState\(\{ siteStudioScreen: allowed\.includes\(requested\) \? requested : "sites" \}/);
+  assert.ok(workspace.includes('previous?.siteStudioScreen===requested&&["editor-mode","easy-editor"].includes(requested)'));
+  assert.ok(workspace.includes("if(new URL(nextUrl,window.location.origin).href===window.location.href)"));
 });
 
 test("canceling Back from an unsaved editor restores the last editor URL, not the destination URL", () => {
@@ -116,7 +118,7 @@ test("opening an existing website has bounded waits for both draft lookup and sa
   assert.match(openSiteHandler, /withWorkspaceRequestTimeout\([\s\S]*?maybeSingle\(\)[\s\S]*?Finding your website draft/);
   assert.match(openSiteHandler, /withWorkspaceRequestTimeout\([\s\S]*?loadRegisteredTemplateDraft\(adapter, draft\.id\)[\s\S]*?Loading your saved website/);
   assert.match(openSiteHandler, /const request = beginWebsiteLoad\(\);/);
-  assert.match(openSiteHandler, /if \(!request\.isCurrent\(\)\) return;[\s\S]*?commitLoadedWebsite\(request, loaded, site\.id, urls, site\.status\)/);
+  assert.match(openSiteHandler, /if \(!request\.isCurrent\(\)\) return;[\s\S]*?const recovery=loadBioRecovery\(loaded,site\.id\);[\s\S]*?loadActiveSiteAssetUrls\(recovery\.document\|\|loaded\.document, site\.id, request\)[\s\S]*?commitLoadedWebsite\(request, \{\.\.\.loaded,recovery\}, site\.id, urls, site\.status\)/);
   assert.match(openSiteHandler, /finally \{ if \(request\.finish\(\)\) setBusy\(false\); \}/);
 });
  

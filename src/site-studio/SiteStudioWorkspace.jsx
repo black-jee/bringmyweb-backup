@@ -1223,7 +1223,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     const url = new URL(window.location.href);
     const requested = url.searchParams.get("page");
     const previous=window.history.state;
-    window.history.replaceState({ ...(previous?.siteStudioScreen===requested&&["editor-mode","easy-editor"].includes(requested)?previous:{}), siteStudioScreen: allowed.includes(requested) ? requested : "sites" }, "", url.href);
+    if(previous?.siteStudioScreen===requested&&["editor-mode","easy-editor"].includes(requested))window.history.replaceState({...previous,siteStudioScreen:requested},"",url.href);
+    else window.history.replaceState({ siteStudioScreen: allowed.includes(requested) ? requested : "sites" }, "", url.href);
     screenUrlRef.current = url.href;
     const handlePopState = () => {
       const currentUrl = new URL(window.location.href);

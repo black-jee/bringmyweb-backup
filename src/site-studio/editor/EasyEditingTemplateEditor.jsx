@@ -283,7 +283,7 @@ export default function EasyEditingTemplateEditor({
     operationRef.current = true;
     setSaving(true); setError(""); setNotice("");
     try { await onSave(document); markSaved(document); setNotice("Saved"); }
-    catch (reason) { setError(reason.message || "Could not save your changes."); }
+    catch (reason) { setError(isBio?(reason.message||"Could not save your changes.")+" Your edits are still in this editor. Try saving again.":reason.message||"Could not save your changes."); }
     finally { operationRef.current = false; setSaving(false); }
   };
   const publish = async () => {
@@ -355,7 +355,7 @@ export default function EasyEditingTemplateEditor({
         <button type="button" className="is-primary" onClick={publish} disabled={saving || Boolean(uploading) || issues.length > 0}>Publish website</button>
       </div>
     </header>
-    {error && <p className="easy-editing__error" role="alert">{error}</p>}
+    {error && !bioCustomizing && <p className="easy-editing__error" role="alert">{error}</p>}
     {!bioCustomizing && <section className="easy-editing__canvas" aria-label="Website preview">
       <div className="easy-editing__canvas-hint">YOUR WEBSITE PREVIEW <span>Tap text, images or buttons to edit</span></div>
       {Renderer ? <div className="easy-editing__render" onClickCapture={selectFromCanvas} onSubmitCapture={(event) => { event.preventDefault(); event.stopPropagation(); }} onDoubleClickCapture={(event) => { event.preventDefault(); event.stopPropagation(); }}><Renderer document={document} preview assetUrls={assetUrls}/></div> : <p className="easy-editing__note">This template renderer is unavailable.</p>}

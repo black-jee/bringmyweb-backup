@@ -81,3 +81,5 @@
 @media(prefers-reduced-motion:reduce){.bio-ps5 .ss-direct-context-menu .ss-direct-design{transition:none!important}}
 
 .bio-ps5 .bio-recovery-status{flex:none;text-align:center;font:500 10px/1.35 system-ui;color:#63567e;padding:3px 8px;background:#f6f2fd;overflow-wrap:anywhere}
+
+.bio-ps5 .bio-card[data-bio-editing=true]{outline:2px solid #8c76d0;outline-offset:2px}

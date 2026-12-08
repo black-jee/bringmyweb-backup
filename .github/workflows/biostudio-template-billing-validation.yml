@@ -8,6 +8,11 @@ on:
       - 'tests/site-studio/bio-visual-editor.test.js'
       - 'scripts/check-bio-reactive-preview.cjs'
       - 'tests/site-studio/stack-mode-browse-navigation.test.js'
+      - 'tests/site-studio/workspace-interactions.test.js'
+      - 'src/site-studio/editor/EasyEditingTemplateEditor.jsx'
+      - 'src/site-studio/editor/useSimpleEditorDocument.js'
+      - 'src/site-studio/editor/StackModeDirectWorkspace.jsx'
+      - 'src/site-studio/SiteStudioWorkspace.jsx'
   workflow_dispatch:
 permissions:
   contents: read
