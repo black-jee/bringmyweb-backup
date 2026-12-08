@@ -1,14 +1,73 @@
-.bmw-affiliate{box-sizing:border-box;max-width:960px;margin:auto;padding:clamp(16px,4vw,36px);background:#DCE4EF;color:#25344E;border-radius:20px;display:grid;gap:16px}.bmw-affiliate *{box-sizing:border-box}.bmw-affiliate header{padding:12px 0}.bmw-affiliate h1{font-size:clamp(24px,4vw,34px);margin:8px 0}.bmw-affiliate h2{font-size:14px;margin:0 0 8px}.bmw-affiliate p{line-height:1.5;margin:8px 0}.bmw-affiliate small{font-weight:700;letter-spacing:.1em}.bmw-affiliate-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:12px}.bmw-affiliate article{background:#F8FAFF;border:1px solid #B8C8DF;border-radius:14px;padding:16px;min-width:0}.bmw-affiliate strong{font-size:24px;overflow-wrap:anywhere}.bmw-affiliate button{background:#4169C9;color:white;border:0;border-radius:9px;min-height:44px;padding:10px 16px;font:inherit;cursor:pointer}.bmw-affiliate button:disabled{background:#B8C8DF;color:#25344E;cursor:not-allowed}.bmw-affiliate input{display:block;width:100%;margin:8px 0;padding:12px;border:1px solid #B8C8DF;border-radius:9px;background:white;color:#25344E}.bmw-affiliate :focus-visible{outline:3px solid #25344E;outline-offset:3px}
-
-.bmw-affiliate-payee{border-top:1px solid #B8C8DF;padding:14px 0;overflow-wrap:anywhere}.bmw-affiliate input[type=checkbox]{display:inline-block;width:auto;margin:0 8px 0 0}.bmw-affiliate button+button{margin:6px 0 0 6px}.bmw-affiliate-payee strong{font-size:18px}
-
-.bmw-affiliate-demo{border:2px solid #687FA6}.bmw-affiliate-demo-controls{display:flex;flex-wrap:wrap;gap:8px}.bmw-affiliate-demo-controls button[aria-pressed=true]{background:#25344E}.bmw-affiliate-demo-controls button+button{margin:0}.bmw-affiliate-demo .bmw-affiliate{padding:0;background:transparent}
-
-.bmw-affiliate-workspace{display:grid;gap:16px;min-width:0}.bmw-affiliate-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:14px 16px;border:1px solid #adc3e0;background:#edf4ff;border-radius:14px;color:#182d4e}.bmw-affiliate-strip span{font-size:12px;flex:1}.bmw-affiliate-strip button{margin:0}.bmw-affiliate-test-note{background:#edf4ff;border:1px solid #adc3e0;color:#1a365e;padding:12px;border-radius:12px}.bmw-affiliate-metrics article{margin:0!important;padding:16px!important}.bmw-affiliate-metrics strong{font-size:24px!important;line-height:1.3}.bmw-affiliate-metrics p{font-size:13px;margin:0 0 8px}.bmw-affiliate-plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.bmw-affiliate-plan-grid>div{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:12px;background:#edf4ff;color:#182d4e}.bmw-affiliate-tabs{display:flex;gap:8px;flex-wrap:wrap}.bmw-affiliate-tabs button{margin:0!important}.bmw-affiliate-tabs button[aria-pressed=false]{background:#edf4ff;color:#25344e}.bmw-affiliate-payee p{margin:6px 0}.bmw-affiliate-payee button{margin-top:6px}.bmw-affiliate-workspace input[type=checkbox]{width:auto!important}.bmw-affiliate-workspace article{min-width:0;overflow-wrap:anywhere}.bmw-affiliate-workspace input{box-sizing:border-box;max-width:100%}@media(max-width:480px){.bmw-affiliate-plan-grid{grid-template-columns:1fr}.bmw-affiliate-metrics strong{font-size:20px!important}.bmw-affiliate-strip span{flex-basis:100%}}
-
-.bmw-affiliate-identity{border:1px solid #c7d2fe!important;border-radius:14px!important;background:#f5f7ff!important;color:#182d4e!important;overflow-wrap:anywhere}.bmw-affiliate-identity h2{font-size:14px!important;margin:0 0 8px}.bmw-affiliate-identity>strong{font-size:17px!important}.bmw-affiliate-identity small,.bmw-affiliate-payee small{font-size:11px;overflow-wrap:anywhere}.bmw-affiliate-identity p{font-size:13px;margin:6px 0}.bmw-affiliate-workspace h2{font-size:17px!important;line-height:1.4}.bmw-affiliate-payee{min-width:0;overflow-wrap:anywhere}
-
-/* Shared customer and operator presentation. All financial decisions remain server-side. */
-.bmw-affiliate{font-family:inherit;max-width:1080px;width:100%;background:#f6f5fc;color:#26243e;border:1px solid #e4e0f2;border-radius:20px;padding:clamp(12px,3vw,28px);gap:14px;font-size:14px;line-height:1.5}
-.bmw-affiliate header{padding:0}.bmw-affiliate h1{font-size:clamp(23px,4vw,30px);letter-spacing:-.035em;line-height:1.2}.bmw-affiliate h2{font-size:16px;letter-spacing:-.01em;line-height:1.4}.bmw-affiliate h3{font-size:15px}.bmw-affiliate p{font-size:13px;color:#56536d;line-height:1.55}.bmw-affiliate small{font-size:11px;letter-spacing:.04em;color:#625c7d}.bmw-affiliate article{background:#fff;border-color:#e6e2f0;padding:clamp(14px,3vw,20px);border-radius:16px;box-shadow:0 2px 10px #30245406}.bmw-affiliate strong{font-size:20px;letter-spacing:-.025em}.bmw-affiliate button{background:#6553b4;color:#fff;border-radius:11px;min-height:44px;padding:11px 15px;font-weight:650;font-size:13px;transition:background .15s}.bmw-affiliate button:enabled:hover{background:#51429a}.bmw-affiliate button:disabled{background:#e8e5ef;color:#706b80}.bmw-affiliate button.bmw-affiliate-secondary,.bmw-affiliate-tabs button[aria-pressed=false]{background:#eeebf9;color:#51458b}.bmw-affiliate input{border-color:#dcd7e9;font:inherit;min-height:44px;border-radius:10px}.bmw-affiliate input[type=checkbox]{min-height:0;width:17px;height:17px;accent-color:#6553b4}.bmw-affiliate :focus-visible{outline:3px solid #8170d3;outline-offset:2px}.bmw-affiliate-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}.bmw-affiliate-heading>div{min-width:0;overflow-wrap:anywhere}.bmw-affiliate-heading button{flex-shrink:0}.bmw-affiliate-heading p{margin:4px 0}.bmw-affiliate-identity{background:#fff!important;border-color:#e6e2f0!important}.bmw-affiliate-identity h2{font-size:16px!important;margin:4px 0}.bmw-affiliate-status{justify-self:start;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:650;background:#ece8f7;color:#51458b}.bmw-affiliate-status[data-state=active]{background:#e4f6ea;color:#24633e}.bmw-affiliate-test-note,.bmw-affiliate-strip{background:#f0ecff;border:1px solid #ddd5fa;color:#51458b;border-radius:12px}.bmw-affiliate-strip strong{font-size:13px}.bmw-affiliate-hero{background:linear-gradient(145deg,#ece8ff,#f8f6ff)!important;border-color:#dcd5f9!important;display:grid;gap:8px}.bmw-affiliate-hero>h2{font-size:23px!important}.bmw-affiliate-hero .bmw-affiliate-balance{font-size:clamp(32px,7vw,44px);color:#35266c;line-height:1.2}.bmw-affiliate-hero progress{appearance:none;width:100%;height:8px;border:0;border-radius:999px;background:#dcd6ed;overflow:hidden}.bmw-affiliate-hero progress::-webkit-progress-bar{background:#dcd6ed}.bmw-affiliate-hero progress::-webkit-progress-value{background:#6553b4}.bmw-affiliate-hero progress::-moz-progress-bar{background:#6553b4}.bmw-affiliate-hero>button{justify-self:start}.bmw-affiliate-actions{display:flex;gap:8px;flex-wrap:wrap}.bmw-affiliate-actions button+button{margin:0}.bmw-affiliate-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:#ebe8f5;padding:5px;border-radius:13px}.bmw-affiliate-tabs button{font-size:12px;padding:9px 6px;min-width:0;overflow-wrap:anywhere}.bmw-affiliate-tabs button[aria-pressed=true]{background:#6553b4;color:#fff}.bmw-affiliate-payee{border-color:#ece9f4;padding:14px 0}.bmw-affiliate-payee strong{font-size:16px}.bmw-affiliate-plan-grid>div{background:#f4f1ff;color:#51458b}.bmw-affiliate-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}.bmw-affiliate-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.bmw-affiliate [role=alert]{background:#fff1f0;color:#8a2929;padding:12px;border-radius:10px}.bmw-affiliate [role=status]{overflow-wrap:anywhere}@media(max-width:600px){.bmw-affiliate{padding:12px;border-radius:15px}.bmw-affiliate-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.bmw-affiliate-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.bmw-affiliate-heading{align-items:flex-start}.bmw-affiliate-heading button{padding:10px}.bmw-affiliate-hero>button{width:100%}.bmw-affiliate-plan-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.bmw-affiliate-plan-grid>div{padding:10px 8px;font-size:11px}.bmw-affiliate-plan-grid strong{font-size:16px}}
-@media(prefers-reduced-motion:reduce){.bmw-affiliate *{transition:none!important}}
+@import "../reconstruction/design-tokens.css";
+/* The affiliate area uses the same canonical tokens as Templates, My Sites and Billing. */
+.bmw-affiliate-layout{width:100%;min-width:0;max-width:1120px;margin:0 auto;padding:24px 0 48px}
+.bmw-affiliate{box-sizing:border-box;min-width:0;width:100%;margin:0 auto;display:grid;gap:18px;align-content:start;color:var(--bmw-text);font:400 14px/1.6 var(--bmw-body);background:transparent}
+.bmw-affiliate *{box-sizing:border-box}
+.bmw-affiliate header{padding:0}
+.bmw-affiliate h1{font:750 clamp(22px,3vw,28px)/1.25 var(--bmw-heading);letter-spacing:-.035em;margin:8px 0 3px;color:var(--bmw-text)}
+.bmw-affiliate h2{font:750 17px/1.4 var(--bmw-heading);margin:0 0 8px;color:var(--bmw-text)}
+.bmw-affiliate h3{font:750 15px/1.4 var(--bmw-heading);color:var(--bmw-text)}
+.bmw-affiliate p{font:400 13px/1.6 var(--bmw-body);color:var(--bmw-muted);margin:6px 0 10px;overflow-wrap:anywhere}
+.bmw-affiliate small{font:650 11px/1.5 var(--bmw-body);color:var(--bmw-muted);overflow-wrap:anywhere}
+.bmw-affiliate strong{font:750 20px/1.3 var(--bmw-heading);overflow-wrap:anywhere}
+.bmw-affiliate article{min-width:0;padding:18px;border:1px solid var(--bmw-border);border-radius:var(--bmw-radius-card);background:var(--bmw-surface);box-shadow:var(--bmw-shadow);overflow-wrap:anywhere}
+.bmw-affiliate article article{box-shadow:none}
+.bmw-affiliate label{font:650 13px/1.5 var(--bmw-body);color:var(--bmw-text);overflow-wrap:anywhere}
+.bmw-affiliate button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;max-width:100%;padding:10px 14px;border:1px solid transparent;border-radius:var(--bmw-radius-control);background:var(--bmw-primary-hover);color:var(--bmw-surface);font:650 13px/1.4 var(--bmw-body);text-align:center;white-space:normal;overflow-wrap:anywhere;cursor:pointer;transition:background var(--bmw-duration) var(--bmw-ease),border-color var(--bmw-duration)}
+.bmw-affiliate button:enabled:hover{background:var(--bmw-primary)}
+.bmw-affiliate button:disabled{opacity:.6;cursor:not-allowed}
+.bmw-affiliate button+button{margin:6px 0 0 6px}
+.bmw-affiliate button.bmw-affiliate-secondary{border-color:var(--bmw-border);background:var(--bmw-surface);color:var(--bmw-text)}
+.bmw-affiliate button.bmw-affiliate-secondary:enabled:hover{background:var(--bmw-lavender);color:var(--bmw-primary-hover)}
+.bmw-affiliate input:not([type=checkbox]),.bmw-affiliate select,.bmw-affiliate textarea{display:block;width:100%;max-width:100%;min-height:44px;margin:8px 0;padding:10px 14px;border:1px solid var(--bmw-border);border-radius:var(--bmw-radius-control);background:var(--bmw-surface);color:var(--bmw-text);font:400 14px/1.5 var(--bmw-body)}
+.bmw-affiliate input[type=checkbox]{width:17px;height:17px;vertical-align:middle;margin:0 8px 0 0;accent-color:var(--bmw-primary-hover)}
+.bmw-affiliate :focus-visible{outline:2px solid var(--bmw-primary);outline-offset:2px}
+.bmw-affiliate-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0}
+.bmw-affiliate-heading>div{min-width:0;overflow-wrap:anywhere}
+.bmw-affiliate-heading button{flex-shrink:0}
+.bmw-affiliate-heading>div>small,.bmw-affiliate-hero>small{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:99px;background:var(--bmw-lavender);color:var(--bmw-primary-hover);font:700 11px/1.4 var(--bmw-body)}
+.bmw-affiliate-heading p{margin:0}
+.bmw-affiliate-workspace{display:grid;gap:18px;min-width:0}
+.bmw-affiliate-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:14px}
+.bmw-affiliate-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+.bmw-affiliate-metrics article{display:grid;gap:7px;align-content:start;padding:16px;margin:0}
+.bmw-affiliate-metrics p{font-weight:650;margin:0}
+.bmw-affiliate-metrics strong{font:750 26px/1.2 var(--bmw-heading)}
+.bmw-affiliate-identity h2{margin:5px 0}
+.bmw-affiliate-identity p{margin:0}
+.bmw-affiliate-status{justify-self:start;padding:5px 10px;border-radius:99px;background:var(--bmw-lavender);color:var(--bmw-primary-hover);font:700 11px/1.4 var(--bmw-body)}
+.bmw-affiliate-status[data-state=active]{background:var(--bmw-mint);color:var(--bmw-green)}
+.bmw-affiliate-status[data-state=pending],.bmw-affiliate-status[data-state=suspended],.bmw-affiliate-status[data-state=closed]{background:var(--bmw-peach);color:var(--bmw-amber)}
+.bmw-affiliate .bmw-affiliate-test-note,.bmw-affiliate-strip{margin:0;padding:12px 14px;border:1px solid var(--bmw-border);border-radius:var(--bmw-radius-control);background:var(--bmw-lavender);color:var(--bmw-text)}
+.bmw-affiliate-strip{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px}
+.bmw-affiliate-strip strong{font-size:13px}
+.bmw-affiliate-strip span{flex:1;font-size:12px}
+.bmw-affiliate .bmw-affiliate-hero{display:grid;gap:10px;background:var(--bmw-mesh)}
+.bmw-affiliate-hero>small{justify-self:start;background:var(--bmw-surface)}
+.bmw-affiliate-hero>h2{font-size:clamp(20px,3vw,27px)}
+.bmw-affiliate-hero>p{color:var(--bmw-text);margin:0}
+.bmw-affiliate-hero .bmw-affiliate-balance{font:750 clamp(32px,6vw,44px)/1.2 var(--bmw-heading);color:var(--bmw-text);letter-spacing:-.035em}
+.bmw-affiliate-hero progress{appearance:none;width:100%;height:8px;border:0;border-radius:99px;background:var(--bmw-surface);overflow:hidden}
+.bmw-affiliate-hero progress::-webkit-progress-bar{background:var(--bmw-surface)}
+.bmw-affiliate-hero progress::-webkit-progress-value{background:var(--bmw-primary-hover)}
+.bmw-affiliate-hero progress::-moz-progress-bar{background:var(--bmw-primary-hover)}
+.bmw-affiliate-hero>button{justify-self:start}
+.bmw-affiliate-plan-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bmw-affiliate-plan-grid>div{display:grid;gap:5px;padding:12px;border-radius:var(--bmw-radius-control);background:var(--bmw-lavender);color:var(--bmw-text);font-size:12px}
+.bmw-affiliate-plan-grid strong{font-size:17px}
+.bmw-affiliate-actions,.bmw-affiliate-tabs{display:flex;flex-wrap:wrap;gap:8px}
+.bmw-affiliate-actions button,.bmw-affiliate-tabs button{margin:0}
+.bmw-affiliate-tabs button{border:1px solid var(--bmw-border);border-radius:14px;background:var(--bmw-surface);color:var(--bmw-text)}
+.bmw-affiliate-tabs button[aria-pressed=true],.bmw-affiliate-tabs button:enabled:hover{border-color:var(--bmw-primary);background:var(--bmw-lavender);color:var(--bmw-primary-hover)}
+.bmw-affiliate-payee{min-width:0;padding:14px 0;border-top:1px solid var(--bmw-border);overflow-wrap:anywhere}
+.bmw-affiliate-payee strong{font-size:16px}
+.bmw-affiliate-payee button{margin-top:6px}
+.bmw-affiliate [role=alert]{padding:12px 14px;border-radius:var(--bmw-radius-control);background:var(--bmw-peach);color:var(--bmw-amber)}
+.bmw-affiliate [role=status]{overflow-wrap:anywhere}
+.bmw-affiliate-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.bmw-affiliate-demo-controls{display:flex;flex-wrap:wrap;gap:8px}
+.bmw-affiliate-demo-controls button{margin:0}
+.bmw-affiliate-demo-controls button[aria-pressed=true]{background:var(--bmw-lavender);color:var(--bmw-primary-hover)}
+@media(max-width:760px){.bmw-affiliate-layout{padding:16px 0 32px}.bmw-affiliate-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.bmw-affiliate-metrics article{padding:13px}.bmw-affiliate-metrics strong{font-size:22px}.bmw-affiliate-heading{align-items:flex-start}.bmw-affiliate article{padding:16px}}
+@media(max-width:480px){.bmw-affiliate,.bmw-affiliate-workspace{gap:12px}.bmw-affiliate article{padding:14px}.bmw-affiliate-heading button{padding-inline:10px}.bmw-affiliate-hero>button{width:100%}.bmw-affiliate-plan-grid>div{padding:9px 6px;font-size:11px}.bmw-affiliate-plan-grid strong{font-size:15px}.bmw-affiliate-tabs[aria-label]{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-inline:contain;padding:2px 2px 8px}.bmw-affiliate-tabs[aria-label] button{flex:none;white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){.bmw-affiliate *{transition:none}}

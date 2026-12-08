@@ -1,5 +1,5 @@
 /* Bring My Web reconstruction: canonical tokens, scoped away from published sites. */
-:where(.studio-auth-page,.studio-refresh-shell,.studio-loading-state:not(.studio-loading-state--public),.bmw-startup,.easy-editing,.site-privacy-settings-page,.studio-editor-mode-page,.studio-site-preview-page){
+:where(.studio-auth-page,.studio-refresh-shell,.bhavishya-shell,.bmw-affiliate,.studio-loading-state:not(.studio-loading-state--public),.bmw-startup,.easy-editing,.site-privacy-settings-page,.studio-editor-mode-page,.studio-site-preview-page){
  --bmw-cream:#FAF9F6;--bmw-surface:#fff;--bmw-border:#ECEAF3;
  --bmw-lavender:#F3F0FF;--bmw-lavender-strong:#EDE9FE;
  --bmw-primary:#6366F1;--bmw-primary-hover:#4F46E5;--bmw-text:#1E1B4B;
@@ -11,4 +11,4 @@
  --bmw-body:Inter,system-ui,sans-serif;--bmw-heading:"Plus Jakarta Sans",Inter,system-ui,sans-serif;
  --bmw-mesh:radial-gradient(circle at 15% 20%,rgba(196,181,253,.45),transparent 55%),radial-gradient(circle at 85% 80%,rgba(124,131,253,.35),transparent 55%),linear-gradient(135deg,#F3F0FF,#EDE9FE 55%,#E0E7FF);
 }
-@media(prefers-reduced-motion:reduce){:where(.studio-auth-page,.studio-refresh-shell,.bmw-startup,.easy-editing,.site-privacy-settings-page,.studio-editor-mode-page,.studio-site-preview-page){--bmw-duration:0ms}}
+@media(prefers-reduced-motion:reduce){:where(.studio-auth-page,.studio-refresh-shell,.bhavishya-shell,.bmw-affiliate,.bmw-startup,.easy-editing,.site-privacy-settings-page,.studio-editor-mode-page,.studio-site-preview-page){--bmw-duration:0ms}}

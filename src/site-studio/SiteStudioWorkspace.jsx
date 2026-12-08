@@ -46,6 +46,8 @@ import "./familiar-flow-system.css";
 import "./refresh/everyday-flow-theme.css";
 import "./reconstruction/private-preview.css";
 
+const LazyAffiliatePanel = lazy(() => import("./affiliate/AffiliatePanel.jsx"));
+const AFFILIATE_ENABLED = import.meta.env.VITE_SITE_AFFILIATE_ENABLED === "true";
 const AdvancedVisualEditor = lazy(() => import("./advanced-editor/AdvancedVisualEditor.jsx"));
 // Easy Editing is eagerly included in the workspace bundle so opening this mode
 // does not depend on a second, on-demand chunk request that can leave Suspense spinning.
@@ -679,7 +681,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [previewViewport, setPreviewViewport] = useState("desktop");
   const [previewThemePreset, setPreviewThemePreset] = useState("rose");
   const [templatePaletteSelections, setTemplatePaletteSelections] = useState({});
-  const [screen, setScreenState] = useState(() => { const requested = new URLSearchParams(window.location.search).get("page"); const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return IS_PRODUCTION_DEPLOYMENT && requested === "test-payments" ? "sites" : allowed.includes(requested) ? requested : "sites"; });
+  const [screen, setScreenState] = useState(() => { const requested = new URLSearchParams(window.location.search).get("page"); const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return requested === "affiliate" ? (AFFILIATE_ENABLED ? "affiliate" : "sites") : IS_PRODUCTION_DEPLOYMENT && requested === "test-payments" ? "sites" : allowed.includes(requested) ? requested : "sites"; });
   const [activeDraft, setActiveDraft] = useState(null);
   const activeHistoryScope = activeDraft?.projectId ? user.id + ":" + activeDraft.projectId : null;
   const latestHistoryScope = React.useRef(activeHistoryScope);
@@ -727,14 +729,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const activeImageLeaseRef = React.useRef(null);
   const workspaceLoadScope = useMemo(() => createWorkspaceLoadScope(r2ImageScope), [r2ImageScope]);
   const setScreen = useCallback((next) => {
-    if (next === "affiliate") {
-      if (import.meta.env.VITE_SITE_AFFILIATE_ENABLED !== "true") return;
-      workspaceLoadScope.close();
-      activeImageLeaseRef.current = null;
-      window.location.assign("/studio?page=affiliate");
-      return;
-    }
-    if (workspaceLoadScope.isPending() || ["sites", "templates", "template-preview", "profile", "billing", "help", "inbox"].includes(next)) {
+    if (next === "affiliate" && !AFFILIATE_ENABLED) return;
+    if (workspaceLoadScope.isPending() || ["sites", "templates", "template-preview", "profile", "billing", "help", "inbox", "affiliate"].includes(next)) {
       if (workspaceLoadScope.close()) { setBusy(false); setRouteRestoring(false); }
       activeImageLeaseRef.current = null;
       setAssetUrls({});
@@ -1242,7 +1238,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const screenUrlRef = React.useRef(window.location.href);
   const initialScreenHistoryRef = React.useRef(true);
   useEffect(() => {
-    const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments"];
+    const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", ...(AFFILIATE_ENABLED ? ["affiliate"] : [])];
     const url = new URL(window.location.href);
     const requested = url.searchParams.get("page");
     const previous=window.history.state;
@@ -2701,6 +2697,14 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         </div> : <div className="bmw-billing-message"><strong>No payment orders yet</strong><span>When you place a publishing order, its status and masked references will appear here.</span></div>}
       </section> : null}
       <p className="bmw-billing-footnote">Paid plans do not auto-renew. Each plan belongs to one website and template. You can edit and republish that website while access is active; republishing does not reset expiry. To publish, renew or upgrade, choose Manage this website and continue through its publish and billing flow. Downloadable tax invoices are not available in this first-launch view.</p>
+    </section>
+  </StudioRefreshShell>;
+
+  if (screen === "affiliate" && AFFILIATE_ENABLED) return <StudioRefreshShell className="studio-affiliate-page" activeScreen="affiliate" breadcrumb="Affiliate" onNavigate={setScreen} onSignOut={onSignOut} error={error} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+    <section className="studio-dashboard bmw-affiliate-layout">
+      <Suspense fallback={<StudioLoadingState title="Opening Affiliate" description="Loading your account and earnings…" variant="rows" count={3}/>}>
+        <LazyAffiliatePanel key={user.id} supabase={supabase} userId={user.id} enabled origin={window.location.origin}/>
+      </Suspense>
     </section>
   </StudioRefreshShell>;
 
