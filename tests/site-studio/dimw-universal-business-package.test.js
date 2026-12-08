@@ -61,7 +61,11 @@ test("Former designs are archived without deleting their registry package entrie
   const universalStart = registry.indexOf('name: "DIMW Universal Business"');
   assert.notEqual(universalStart, -1);
   const universalStatus = registry.slice(universalStart, registry.indexOf("status:", universalStart) + 32);
-  assert.ok(universalStatus.includes('"active"'));
+  assert.ok(universalStatus.includes('"retired"'), "DIMW must remain registered but unavailable for new selection");
+  const leadStart = registry.indexOf('name: "LeadFlow — Digital Agency Edition"');
+  assert.notEqual(leadStart, -1);
+  assert.ok(registry.slice(leadStart, registry.indexOf("status:", leadStart) + 32).includes('"retired"'));
+  assert.equal((registry.match(/status: "active"/g) || []).length, 2);
   assert.ok(registry.includes("UNIVERSAL_BUSINESS_SCHEMA"));
 });
 

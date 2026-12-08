@@ -22,7 +22,10 @@ test("full template preview offers all package-supported palettes before draft c
   assert.match(workspace, /aria-pressed=\{previewThemePreset === preset\.id\}/);
   assert.match(workspace, /setPreviewThemePreset\(preset\.id\)/);
   assert.match(workspace, /applyTemplatePreviewPalette\(selectedTemplateId, sourceDocument, previewThemePreset\)/);
-  assert.match(workspace, /<TemplateRenderer document=\{previewDocument\} preview \/>/);
+  assert.match(workspace, /if \(!showTemplateSamples \|\| !supportsSampleContent\(selectedTemplateId\)\) return <TemplateRenderer document=\{previewDocument\} preview \/>/);
+  assert.match(workspace, /buildCatalogueSamplePreview\(selectedTemplateId, previewDocument, \{\}, true\)/);
+  assert.match(workspace, /<TemplateRenderer document=\{display.document\} assetUrls=\{display.assetUrls\} preview \/>/);
+  assert.match(workspace, /const selectedDocument = sourceDocument[\s\S]*?applyTemplatePreviewPalette\(selectedTemplateId, sourceDocument, previewThemePreset\)[\s\S]*?createSite\(selectedTemplateId, selectedDocument\)/);
   assert.equal((maison.match(/^  (rose|lavender|sage|ocean|cocoa): \{/gm) || []).length, 5);
   assert.equal((lumen.match(/^  (indigo|graphite|ocean|forest|violet|ember): \{/gm) || []).length, 6);
   assert.match(adapter, /tpl_maison_velour_v1/);

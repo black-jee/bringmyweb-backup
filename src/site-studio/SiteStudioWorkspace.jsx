@@ -2776,8 +2776,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         const TemplateRenderer = templatePackage?.Renderer;
         const sourceDocument = templatePackage?.defaultDocument;
         const previewDocument = applyTemplatePreviewPalette(selectedTemplateId, sourceDocument, previewThemePreset);
-        const display = buildCatalogueSamplePreview(selectedTemplateId, previewDocument, {}, showTemplateSamples);
-        return TemplateRenderer && templatePackage.metadata.status === "active" ? <TemplateRenderer document={display.document} assetUrls={display.assetUrls} preview /> : <div className="studio-empty">Select an available template to preview.</div>;
+        if (!TemplateRenderer || templatePackage.metadata.status !== "active") return <div className="studio-empty">Select an available template to preview.</div>;
+        if (!showTemplateSamples || !supportsSampleContent(selectedTemplateId)) return <TemplateRenderer document={previewDocument} preview />;
+        const display = buildCatalogueSamplePreview(selectedTemplateId, previewDocument, {}, true);
+        return <TemplateRenderer document={display.document} assetUrls={display.assetUrls} preview />;
       })()}
     </div>
   </main>;

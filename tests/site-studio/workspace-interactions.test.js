@@ -38,7 +38,7 @@ test("My Sites actions remain connected through the reusable site card", () => {
 });
 
 test("template preview and selection create a Site Studio draft through the reusable card", () => {
-  assert.ok(workspace.includes('onPreview={(id, paletteId) => { setSelectedTemplateId(id); setPreviewThemePreset(paletteId || ""); setScreen("template-preview"); }}'));
+  assert.ok(workspace.includes('onPreview={(id, paletteId) => { setSelectedTemplateId(id); setPreviewThemePreset(paletteId || ""); setShowTemplateSamples(true); setScreen("template-preview"); }}'));
   assert.match(workspace, /packageId === "tpl_imported_website_v1"[\s\S]*temporarily paused/);
   assert.doesNotMatch(workspace, /HtmlWebsiteImporter|html-importer|Import HTML website/);
   assert.ok(workspace.includes("onUse={createSite}"));
@@ -98,7 +98,7 @@ test("public website Copy link has a fallback when the Clipboard API is unavaila
 });
 
 test("template selection resolves a registered package before opening its preview", () => {
-  assert.match(workspace, /onPreview=\{\(id, paletteId\) => \{ setSelectedTemplateId\(id\); setPreviewThemePreset\(paletteId \|\| ""\); setScreen\("template-preview"\); \}\}/);
+  assert.match(workspace, /onPreview=\{\(id, paletteId\) => \{ setSelectedTemplateId\(id\); setPreviewThemePreset\(paletteId \|\| ""\); setShowTemplateSamples\(true\); setScreen\("template-preview"\); \}\}/);
   assert.match(workspace, /setSelectedTemplateId\(loaded\.packageId\)/);
   assert.match(templateCard, /onPreview\(manifest\.packageId, activePaletteId\)/);
   assert.match(workspace, /getSiteStudioTemplate\(selectedTemplateId\)/);
