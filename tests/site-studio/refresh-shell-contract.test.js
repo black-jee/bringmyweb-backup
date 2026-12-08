@@ -9,7 +9,8 @@ const workspacePath = new URL("../../src/site-studio/SiteStudioWorkspace.jsx", i
 test("My Sites and Template Gallery use the separate refresh shell", async () => {
   const workspace = await readFile(workspacePath, "utf8");
   assert.match(workspace, /import \{ StudioRefreshShell \} from "\.\/refresh\/StudioRefreshShell\.jsx"/);
-  assert.equal((workspace.match(/<StudioRefreshShell/g) || []).length, 9);
+  assert.equal((workspace.match(/<StudioRefreshShell/g) || []).length, 10);
+  assert.match(workspace, /activeScreen="affiliate"/);
   assert.match(workspace, /activeScreen="sites"/);
   assert.match(workspace, /activeScreen="templates"/);
   assert.match(workspace, /activeScreen="profile"/);
@@ -120,7 +121,9 @@ test("My Sites and Template Gallery share one account and updates menu", async (
   const workspace = await readFile(workspacePath, "utf8");
   const menu = await readFile(accountMenuPath, "utf8");
   assert.match(workspace, /import \{ StudioWorkspaceAccountMenu \} from "\.\/refresh\/StudioWorkspaceAccountMenu\.jsx"/);
-  assert.equal((workspace.match(/<StudioWorkspaceAccountMenu/g) || []).length, 7);
+  assert.equal((workspace.match(/<StudioWorkspaceAccountMenu/g) || []).length, 8);
+  const affiliate=workspace.slice(workspace.indexOf('if (screen === "affiliate" && AFFILIATE_ENABLED)'),workspace.indexOf('if (screen === "templates")'));
+  assert.match(affiliate, /<StudioWorkspaceAccountMenu/);
   for (const token of ["Workspace updates", "Account profile", "Profile &amp; security", "Sign out", "onToggleUpdates", "onToggleProfile", "onOpenProfile", "onSignOut", "aria-expanded"]) {
     assert.ok(menu.includes(token), "missing shared account menu behavior: " + token);
   }
@@ -287,7 +290,12 @@ test("affiliate navigation preserves the callback contract and is gated at both 
  const shell=await readFile(shellPath,"utf8"),workspace=await readFile(workspacePath,"utf8");
  assert.match(shell,/\.filter\(\(\{id\}\) => id !== "affiliate" \|\| AFFILIATE_ENABLED\)/);
  assert.doesNotMatch(shell,/window\.location\.assign/);
- const handler=workspace.slice(workspace.indexOf('if (next === "affiliate")'),workspace.indexOf('if (workspaceLoadScope.isPending()'));
- assert.match(handler,/VITE_SITE_AFFILIATE_ENABLED !== "true"\) return/);
- assert.ok(handler.indexOf("workspaceLoadScope.close()")<handler.indexOf('window.location.assign("/studio?page=affiliate")'));
+ const handler=workspace.slice(workspace.indexOf('const setScreen = useCallback'),workspace.indexOf('const beginWebsiteLoad'));
+ assert.match(workspace,/const AFFILIATE_ENABLED = import\.meta\.env\.VITE_SITE_AFFILIATE_ENABLED === "true"/);
+ assert.match(handler,/if \(next === "affiliate" && !AFFILIATE_ENABLED\) return/);
+ assert.match(handler,/\["sites", "templates", "template-preview", "profile", "billing", "help", "inbox", "affiliate"\]\.includes\(next\)/);
+ assert.ok(handler.indexOf("workspaceLoadScope.close()")>=0 && handler.indexOf("workspaceLoadScope.close()")<handler.indexOf("setScreenState(next)"));
+ assert.doesNotMatch(handler,/window\.location\.assign/);
+ assert.match(workspace,/requested === "affiliate" \? \(AFFILIATE_ENABLED \? "affiliate" : "sites"\)/);
+ assert.match(workspace,/screen === "affiliate" && AFFILIATE_ENABLED\) return <StudioRefreshShell/);
 });

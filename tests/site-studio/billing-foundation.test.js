@@ -49,7 +49,7 @@ test("Site Studio billing page is read-only and does not activate checkout", asy
   assert.match(workspace, /The trial starts when the server confirms activation/);
   assert.match(workspace, /Trial has not started/);
   assert.match(workspace, /No trial date has been assumed/);
-  assert.match(workspace, /"billing",\s*"test-payments"\]/);
+  assert.match(workspace, /"billing",\s*"test-payments",\s*\.\.\.\(AFFILIATE_ENABLED \? \["affiliate"\] : \[\]\)\]/);
   assert.match(shell, /\{ id: "billing", label: "Billing", Icon: CreditCard \}/);
   assert.match(theme, /\.studio-billing-page \.studio-billing-card/);
   assert.doesNotMatch(billingPage, /razorpay\.com|checkout\.open|create-subscription|create-site-publishing-order/);
