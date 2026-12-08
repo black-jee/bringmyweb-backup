@@ -176,6 +176,27 @@ const canInsertUniversalForm = (manifest, form, layout) => {
   return result.compatible;
 };
 
+// Purpose presets reuse the existing validated enquiry submission fields.
+const enquiryPurposePresets = {
+  academy: [
+    ["Admission enquiry","Start your learning journey","Tell us which course interests you.","Course or learning goals","Course, class or learning goals","Send admission enquiry"],
+    ["Demo class","Request a demo class","Tell us your preferred subject and availability.","Subject and preferred time","Subject, class and preferred date or time","Request demo class"],
+    ["Course registration","Register your interest","Share your course choice so we can contact you.","Course and preferred batch","Course name and preferred batch","Request registration"],
+    ["Counselling","Request academic counselling","Tell us what guidance you need.","Learning goals and questions","Your goals or questions","Request counselling"]
+  ],
+  agency: [
+    ["Quick enquiry","Let's talk","Tell us how we can help your business.","Your enquiry","What do you need help with?","Send enquiry"],
+    ["Quotation","Request a quotation","Share your requirements for a tailored estimate.","Scope and budget","Services, approximate budget and timeline","Request quote"],
+    ["Consultation","Request a consultation","Tell us about your business and availability.","Goals and preferred time","Business goals and preferred date or time","Request consultation"],
+    ["Project brief","Tell us about your project","Share your objectives and requirements.","Project requirements","Scope, objectives, budget and timeline","Send project brief"]
+  ],
+  business: [
+    ["General enquiry","Send us an enquiry","Tell us how we can help.","Your enquiry","What would you like to know?","Send enquiry"],
+    ["Appointment","Request an appointment","Tell us your preferred service and time.","Service and preferred time","Service, preferred date and time","Request appointment"],
+    ["Service request","Request a service","Describe the service you need.","Service requirements","Service and relevant details","Request service"],
+    ["Callback","Request a callback","Tell us why you would like us to call.","Reason and preferred time","Reason for callback and preferred time","Request callback"]
+  ]
+};
 export default function StackModeDirectWorkspace({
   manifest,
   document,
@@ -597,6 +618,7 @@ export default function StackModeDirectWorkspace({
         <button type="button" className="ss-direct-context-close" disabled={bioBusy} onClick={returnToPage} aria-label="Close section menu">×</button>
       </div>
       {isBio&&selectedSection.type===(isSkill?"services":"products")&&<button type="button" className="bio-section-action" disabled={bioBusy} onClick={()=>openBioTool("products")}>{isAcademy?"Manage courses":isSkill?"Manage services":"Manage products"}</button>}{isBio&&selectedSection.type==="contact_info"&&<button type="button" className="bio-section-action" disabled={bioBusy} onClick={()=>openBioTool("settings")}>Business details</button>}<div className="ss-direct-section-tabs" role="group" aria-label="Section editing tools"><button type="button" aria-pressed={sectionTab === "layouts"} onClick={() => setSectionTab("layouts")}>Layouts</button><button type="button" aria-pressed={sectionTab === "manage"} onClick={() => { setPreviewDesign(null); setSectionTab("manage"); }}>Manage section</button></div>
+      {isSkill&&selectedSection.type==="enquiry_form"&&sectionTab==="layouts"&&<div className="skill-form-style-picker"><span>FORM PURPOSE · REPLACES FORM COPY</span><div role="group" aria-label="Form purpose">{enquiryPurposePresets[isAcademy?"academy":isLead?"agency":"business"].map(([label,title,description,messageLabel,messagePlaceholder,submitButtonLabel])=><button key={label} type="button" disabled={bioBusy} aria-pressed={selectedSection.props.title===title&&selectedSection.props.submitButtonLabel===submitButtonLabel} onClick={()=>{setPreviewDesign(null);setDocument(current=>({...current,sections:current.sections.map(item=>item.id===selectedSection.id?{...item,props:{...item.props,title,description,messageLabel,messagePlaceholder,submitButtonLabel}}:item)}));}}>{label}</button>)}</div></div>}
       {isSkill&&selectedSection.type==="enquiry_form"&&sectionTab==="layouts"&&<div className="skill-form-style-picker"><span>FORM APPEARANCE</span><div role="group" aria-label={isAcademy?"Admission form styles":"Enquiry form styles"}>{["minimal","modern","elegant","creative","corporate"].map(style=><button key={style} type="button" disabled={bioBusy} aria-pressed={selectedSection.props.formStyle===style} onClick={()=>{setPreviewDesign(null);setDocument(current=>({...current,sections:current.sections.map(item=>item.id===selectedSection.id?{...item,props:{...item.props,formStyle:style}}:item)}));}}>{humanizeLayout(style)}</button>)}</div></div>}
       {FORM_LIBRARY_ENABLED && sectionTab === "layouts" && ["enquiry_form", "universal_form"].includes(selectedSection.type) && <button type="button" className="ss-direct-form-add ss-direct-form-insert" disabled={!universalForms.some(form => canInsertUniversalForm(manifest, form, null))} onClick={() => openFormLibrary("add")}>＋ Add another form</button>}
       {sectionTab === "layouts" && selectedSection.type === "universal_form" && selectedUniversalForm ? <div className="ss-direct-form-layouts">
