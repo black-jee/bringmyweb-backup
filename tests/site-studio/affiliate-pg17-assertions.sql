@@ -39,7 +39,8 @@ begin
  begin perform private.bmw_affiliate_request_withdrawal();raise exception 'disabled withdrawal accepted';exception when insufficient_privilege then null;end;
  if not exists(select 1 from private.bmw_affiliate_dashboard() where held_minor=6000 and not withdrawals_enabled) then raise exception 'dashboard mismatch';end if;
  insert into private.bmw_affiliate_payment_clearance values(commission,now(),'pay_fixture',repeat('b',64),true);
- if not private.bmw_affiliate_block_payment_clearance('pay_fixture') or exists(select 1 from private.bmw_affiliate_payment_clearance where commission_id=commission and clear) then raise exception 'uncertain provider state did not revoke clearance';end if;
+ if not private.bmw_affiliate_block_payment_clearance('pay_fixture') then raise exception 'clearance block returned false';end if;
+ if exists(select 1 from private.bmw_affiliate_payment_clearance where commission_id=commission and clear) then raise exception 'uncertain provider state did not revoke clearance';end if;
  if private.bmw_affiliate_block_payment_clearance('pay_unknown') then raise exception 'unknown payment was accepted';end if;
  update private.bmw_affiliate_payment_clearance set clear=true where commission_id=commission;
  x:=private.bmw_affiliate_record_verified_adjustment('pay_fixture','evt_fixture','rfnd_fixture','refund',1000,'INR','live',repeat('a',64),now());
@@ -58,7 +59,7 @@ do $$begin
 end$$;
 -- Simulated mature commissions and independently recorded transfer; no real money.
 do $fixture$
-declare a uuid:=gen_random_uuid(); b uuid; partner uuid; code text; cid uuid; pid uuid; adj uuid; i integer;
+declare a uuid:=gen_random_uuid(); b uuid; partner uuid; code text; cid uuid; pid uuid; adj uuid; x_dummy uuid; i integer;
 begin
  insert into auth.users(id) values(a);
  perform set_config('fixture.uid',a::text,true);
@@ -89,6 +90,8 @@ begin
  if exists(select 1 from private.bmw_affiliate_payout_reservations where payout_id=pid) then raise exception 'reservation not released';end if;
  pid:=private.bmw_affiliate_request_withdrawal();
  -- Destination binding cannot be fabricated by an application role.
+ -- A verified destination cannot be replaced while an open request exists.
+ begin perform private.bmw_affiliate_record_verified_destination(partner,'fixture-provider-001','***@fixture',repeat('e',64),now());raise exception 'destination changed during open payout';exception when check_violation then null;end;
  begin perform private.bmw_affiliate_bind_payout_destination(pid);raise exception 'unverified destination accepted';exception when check_violation then null;end;
  insert into private.bmw_affiliate_verified_destinations(affiliate_id,provider_reference,masked_label,verification_sha256,verified_at)
  values(partner,'fixture-destination-001','***@fixture',repeat('e',64),now());
@@ -99,6 +102,10 @@ begin
  begin perform private.bmw_affiliate_bind_payout_destination(pid);raise exception 'revoked destination silently replaced';exception when check_violation then null;end;
  begin perform private.bmw_affiliate_review_payout(pid,'requested','reviewing');raise exception 'review with revoked destination accepted';exception when check_violation then null;end;
  perform private.bmw_affiliate_review_payout(pid,'requested','cancelled');
+ x_dummy:=private.bmw_affiliate_record_verified_destination(partner,'fixture-provider-003','***@verified',repeat('9',64),now());
+ if x_dummy is null then raise exception 'verified destination missing';end if;
+ if x_dummy is distinct from private.bmw_affiliate_record_verified_destination(partner,'fixture-provider-003','***@verified',repeat('9',64),now()) then raise exception 'destination retry mismatch';end if;
+ if (select count(*) from private.bmw_affiliate_verified_destinations where affiliate_id=partner and revoked_at is null)<>1 then raise exception 'multiple active destinations';end if;
  pid:=private.bmw_affiliate_request_withdrawal();
  perform private.bmw_affiliate_review_payout(pid,'requested','reviewing');
  begin perform private.bmw_affiliate_settle_recorded_transfer(pid);raise exception 'settlement without evidence accepted';exception when check_violation then null;end;
