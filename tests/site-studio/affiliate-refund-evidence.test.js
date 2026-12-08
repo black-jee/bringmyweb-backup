@@ -1,0 +1,7 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {readVerifiedAffiliateRefund} from "../../supabase/functions/_shared/affiliate-refund-evidence.js";
+const args={paymentId:"pay_fixture",refundId:"rfnd_fixture",expectedAmountMinor:30000,keyId:"rzp_live_fixture",keySecret:"fixture-only"};
+const good={entity:"refund",id:args.refundId,payment_id:args.paymentId,currency:"INR",status:"processed",amount:1000,created_at:1700000000};
+const mock=(body,ok=true)=>async(url,init)=>{assert.equal(url,"https://api.razorpay.com/v1/payments/pay_fixture/refunds/rfnd_fixture");assert.equal(init.method,"GET");return {ok,json:async()=>body};};
+test("verified processed partial refund produces deterministic evidence",async()=>{const a=await readVerifiedAffiliateRefund({...args,fetchImpl:mock(good)});assert.equal(a.amountMinor,1000);assert.match(a.digest,/^[a-f0-9]{64}$/);assert.deepEqual(a,await readVerifiedAffiliateRefund({...args,fetchImpl:mock({...good,notes:{changed:true}})}));});
+test("refund reader refuses mismatches, pending status, test keys and unavailable evidence",async()=>{for(const patch of [{id:"rfnd_other"},{payment_id:"pay_other"},{currency:"USD"},{status:"pending"},{amount:0},{amount:30001},{created_at:null}])assert.equal(await readVerifiedAffiliateRefund({...args,fetchImpl:mock({...good,...patch})}),null);assert.equal(await readVerifiedAffiliateRefund({...args,fetchImpl:mock(good,false)}),null);assert.equal(await readVerifiedAffiliateRefund({...args,keyId:"rzp_test_fixture",fetchImpl:()=>assert.fail("network")}),null);});

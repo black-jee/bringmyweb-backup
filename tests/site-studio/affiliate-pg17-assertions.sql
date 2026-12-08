@@ -38,8 +38,12 @@ begin
  perform set_config('fixture.uid',a::text,true);
  begin perform private.bmw_affiliate_request_withdrawal();raise exception 'disabled withdrawal accepted';exception when insufficient_privilege then null;end;
  if not exists(select 1 from private.bmw_affiliate_dashboard() where held_minor=6000 and not withdrawals_enabled) then raise exception 'dashboard mismatch';end if;
- insert into private.bmw_affiliate_payment_adjustments(commission_id,provider_event_id,provider_adjustment_id,kind,amount_minor,currency,payment_mode,payload_sha256,occurred_at) values(commission,'evt_fixture','rfnd_fixture','refund',30000,'INR','live',repeat('a',64),now()) returning id into x;
- perform private.bmw_affiliate_apply_recorded_adjustment(x);
+ insert into private.bmw_affiliate_payment_clearance values(commission,now(),'pay_fixture',repeat('b',64),true);
+ x:=private.bmw_affiliate_record_verified_adjustment('pay_fixture','evt_fixture','rfnd_fixture','refund',1000,'INR','live',repeat('a',64),now());
+ if x is null or x is distinct from private.bmw_affiliate_record_verified_adjustment('pay_fixture','evt_fixture','rfnd_fixture','refund',1000,'INR','live',repeat('a',64),now()) then raise exception 'adjustment retry mismatch';end if;
+ if exists(select 1 from private.bmw_affiliate_payment_clearance where commission_id=commission and clear) then raise exception 'refund clearance not revoked';end if;
+ begin perform private.bmw_affiliate_record_verified_adjustment('pay_fixture','evt_fixture','rfnd_fixture','refund',2000,'INR','live',repeat('a',64),now());raise exception 'adjustment conflict accepted';exception when check_violation then null;end;
+ begin perform private.bmw_affiliate_record_verified_adjustment('pay_fixture','evt_test','rfnd_test','refund',1000,'INR','test',repeat('a',64),now());raise exception 'test adjustment accepted';exception when invalid_parameter_value then null;end;
  if not exists(select 1 from private.bmw_affiliate_commissions where id=commission and status='reversed') then raise exception 'refund reversal missing';end if;
 end $$;
 do $$begin
