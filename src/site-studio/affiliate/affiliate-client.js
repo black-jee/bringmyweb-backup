@@ -1,0 +1,28 @@
+const KEY="bmw:affiliate-referral:v1";
+const TTL=30*24*60*60*1000;
+const validCode=code=>typeof code==="string"&&/^[A-Z0-9]{12,32}$/.test(code);
+export function readAffiliateReferral(storage,now=Date.now()){
+ try{const value=JSON.parse(storage.getItem(KEY)||"null");if(value&&validCode(value.code)&&Number.isFinite(value.at)&&value.at<=now&&now-value.at<TTL)return value.code;storage.removeItem(KEY);}catch{}
+ return null;
+}
+export function captureAffiliateReferral({search="",storage,enabled=false,now=Date.now()}={}){
+ if(!enabled)return null;
+ const existing=readAffiliateReferral(storage,now);if(existing)return existing;
+ const codes=new URLSearchParams(search).getAll("ref");
+ if(codes.length!==1||!validCode(codes[0]))return null;
+ try{storage.setItem(KEY,JSON.stringify({code:codes[0],at:now}));return codes[0];}catch{return null;}
+}
+export function clearAffiliateReferral(storage){try{storage.removeItem(KEY);}catch{}}
+export function createAffiliateClient({supabase,enabled=false}={}){
+ async function call(name,args={}){
+  if(!enabled)throw Error("affiliate_disabled");
+  const {data,error}=await supabase.rpc(name,args);
+  if(error)throw Error("affiliate_request_failed");
+  return data;
+ }
+ return {
+  async register(){return call("bmw_affiliate_register");},
+  async attribute(code){if(!validCode(code))throw Error("affiliate_invalid_code");return call("bmw_affiliate_attribute",{p_code:code});},
+  async dashboard(){const rows=await call("bmw_affiliate_dashboard");if(!Array.isArray(rows)||rows.length>1)throw Error("affiliate_invalid_summary");return rows[0]??null;}
+ };
+}
