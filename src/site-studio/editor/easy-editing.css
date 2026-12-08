@@ -103,3 +103,14 @@
 .easy-editing__panel-footer>button:hover{background:#4338CA}
 .easy-editing__panel-title h2{overflow-wrap:anywhere}
 @media(max-width:760px){.easy-editing__panel-footer{gap:10px;padding-top:10px}.easy-editing__panel-footer>button{min-width:90px}.easy-editing__panel-footer>span{font-size:11px}.easy-editing__panel:not(.is-stack-mode) .easy-editing__panel-body{flex:0 1 auto}}
+
+/* Shared explicit preview width survives the transition between editing surfaces. */
+.easy-editing[data-creative-device] .easy-editing__canvas{overflow-x:auto;background:#B8C8DF}
+.easy-editing[data-creative-device="desktop"] .easy-editing__render{width:1024px;min-width:1024px;max-width:none;margin-inline:auto}
+.easy-editing[data-creative-device="mobile"] .easy-editing__render{width:min(100%,390px);margin-inline:auto}
+.easy-editing[data-creative-device] .easy-editing__panel{background:#F8FAFF;border:1px solid #91A6C3;box-shadow:0 12px 36px #25344E33}
+.creative-intro{margin:12px;padding:16px;border:1px solid #B8C8DF;border-radius:14px;background:#F8FAFF;color:#25344E}
+.creative-intro p{margin:8px 0;line-height:1.5}
+.creative-intro>div{display:flex;flex-wrap:wrap;gap:8px}
+.creative-intro button{min-height:44px;padding:8px 12px;border:1px solid #B8C8DF;border-radius:9px;background:#fff;color:#25344E;cursor:pointer;font:inherit}
+.creative-intro button:first-child{background:#4169C9;color:white;border-color:#4169C9}
