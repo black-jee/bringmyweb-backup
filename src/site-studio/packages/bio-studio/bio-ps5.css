@@ -117,3 +117,10 @@
 .bio-ps5 button:focus-visible,.bio-ps5 .ss-direct-top-actions button:focus-visible{outline-color:#4169C9}
 .bio-ps5 :is(.bio-tool-card,.bio-tool-rail>button,.bio-tool-card input,.bio-tool-card textarea,.bio-ps5-history button){border-color:#B8C8DF;color:#25344E}
 .bio-ps5 .bio-recovery-status{background:#DCE4EF;color:#25344E}
+
+.bio-ps5[data-creative-device="desktop"] .ss-direct-canvas > :is(.bio-studio,.skillbridge-template,.dimw-universal-business,.leadflow-template){width:1024px;min-width:1024px;max-width:none;margin-inline:auto}
+.bio-ps5[data-creative-device="mobile"] .ss-direct-canvas > :is(.bio-studio,.skillbridge-template,.dimw-universal-business,.leadflow-template){width:min(100%,390px);min-width:0;max-width:390px;margin-inline:auto}
+.bio-ps5 .ss-direct-topbar{flex-wrap:wrap}
+.bio-ps5 .skill-form-style-picker>span{color:#25344E}
+.bio-ps5 .skill-form-style-picker button{border-color:#B8C8DF;background:#F8FAFF;color:#25344E}
+.bio-ps5 .skill-form-style-picker button[aria-pressed=true]{background:#DCE4EF;border-color:#4169C9;color:#25344E}
