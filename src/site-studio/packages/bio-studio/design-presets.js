@@ -186,16 +186,19 @@ export const BIO_HEADERS = Object.freeze(["centered","compact","hero","left","ca
 export const BIO_PRODUCTS = Object.freeze(["grid","list","bento","featured","wide","compact"]);
 export const BIO_FONTS = Object.freeze(["modern","editorial","bold","classic"]);
 export const BIO_BUTTONS = Object.freeze(["soft","rounded","outline","pill","square"]);
-const base = {palette:"rose",header:"centered",products:"grid",font:"modern",button:"soft"};
+export const BIO_CONTACTS=Object.freeze(["centered","card","left","panel"]);
+export const BIO_FOOTERS=Object.freeze(["centered","compact","card","split"]);
+export const BIO_SECTION_LAYOUTS=Object.freeze({hero:Object.freeze(["split","centered","contained","image-left","full-bleed","minimal","banner"]),about:Object.freeze(["split","image-first","centered","card","wide","minimal"]),services:Object.freeze(["cards","icon-list","image-cards","numbered","featured","minimal"])});
+const base = {palette:"rose",header:"centered",products:"grid",font:"modern",button:"soft",contact:"centered",footer:"centered"};
 const own=(o,k)=>typeof k==="string"&&Object.hasOwn(o,k);
 export function resolveBioDesign(document){
  const design=document?.metadata?.bioDesign||{};
  const theme=document?.metadata?.theme?.preset;
- return {palette:own(BIO_PALETTES,theme)?theme:base.palette,header:BIO_HEADERS.includes(design.header)?design.header:base.header,products:BIO_PRODUCTS.includes(design.products)?design.products:base.products,font:BIO_FONTS.includes(design.font)?design.font:base.font,button:BIO_BUTTONS.includes(design.button)?design.button:base.button};
+ return {palette:own(BIO_PALETTES,theme)?theme:base.palette,header:BIO_HEADERS.includes(design.header)?design.header:base.header,products:BIO_PRODUCTS.includes(design.products)?design.products:base.products,font:BIO_FONTS.includes(design.font)?design.font:base.font,button:BIO_BUTTONS.includes(design.button)?design.button:base.button,contact:BIO_CONTACTS.includes(design.contact)?design.contact:base.contact,footer:BIO_FOOTERS.includes(design.footer)?design.footer:base.footer};
 }
 export function applyBioDesign(document,changes){
  const next={...resolveBioDesign(document),...changes};
- if(!own(BIO_PALETTES,next.palette)||!BIO_HEADERS.includes(next.header)||!BIO_PRODUCTS.includes(next.products)||!BIO_FONTS.includes(next.font)||!BIO_BUTTONS.includes(next.button))throw new Error("Unknown BioStudio design choice");
+ if(!own(BIO_PALETTES,next.palette)||!BIO_HEADERS.includes(next.header)||!BIO_PRODUCTS.includes(next.products)||!BIO_FONTS.includes(next.font)||!BIO_BUTTONS.includes(next.button)||!BIO_CONTACTS.includes(next.contact)||!BIO_FOOTERS.includes(next.footer))throw new Error("Unknown BioStudio design choice");
  const {palette,...bioDesign}=next;
  return {...document,metadata:{...document.metadata,bioDesign,theme:{...document.metadata?.theme,preset:palette,overrides:{}}}};
 }
@@ -206,4 +209,10 @@ export function applyBioStyle(document,id){
 export function bioThemeVariables(palette){
  const p=own(BIO_PALETTES,palette)?BIO_PALETTES[palette]:BIO_PALETTES.rose;
  return Object.fromEntries(Object.entries(p).filter(([key])=>key!=="label").map(([key,value])=>["--bio-"+key,value]));
+}
+
+export function applyBioSectionLayout(document,type,layout){
+ if(!Object.hasOwn(BIO_SECTION_LAYOUTS,type)||!BIO_SECTION_LAYOUTS[type].includes(layout))throw new Error("Unknown BioStudio section layout");
+ if(document.sections.filter(s=>s.type===type).length!==1)throw new Error("Section unavailable");
+ return {...document,sections:document.sections.map(s=>s.type===type?{...s,props:{...s.props,layoutVariant:layout}}:s)};
 }

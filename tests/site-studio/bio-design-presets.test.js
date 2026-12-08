@@ -15,3 +15,10 @@ test("all independent layout/font/button options resolve and invalid values fail
  assert.throws(()=>applyBioStyle(doc,"__proto__"));assert.throws(()=>applyBioDesign(doc,{palette:"__proto__"}));assert.equal(resolveBioDesign({metadata:{theme:{preset:"bad"},bioDesign:{header:"bad"}}}).palette,"rose");
  assert.equal(bioThemeVariables("luxury")["--bio-onAccent"],"#181818");
 });
+
+import {BIO_CONTACTS,BIO_FOOTERS,BIO_SECTION_LAYOUTS,applyBioSectionLayout} from "../../src/site-studio/packages/bio-studio/design-presets.js";
+test("section variants change only the chosen layout and never enable hidden sections",()=>{
+ for(const [type,options] of Object.entries(BIO_SECTION_LAYOUTS))for(const option of options){const next=applyBioSectionLayout(doc,type,option);assert.deepEqual(validateSiteDocument(next,schema,{publish:true}),[]);for(const s of doc.sections){const changed=next.sections.find(x=>x.id===s.id);if(s.type===type){assert.equal(changed.enabled,s.enabled);assert.deepEqual(changed.props,{...s.props,layoutVariant:option});}else assert.equal(changed,s);}}
+ for(const [key,options] of [["contact",BIO_CONTACTS],["footer",BIO_FOOTERS]])for(const value of options){const next=applyBioDesign(doc,{[key]:value});assert.equal(resolveBioDesign(next)[key],value);assert.equal(next.sections,doc.sections);}
+ assert.throws(()=>applyBioSectionLayout(doc,"products","invalid"));
+});
