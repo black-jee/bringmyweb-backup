@@ -25,6 +25,9 @@ begin
  or exists(select 1 from private.bmw_affiliate_payment_adjustments a where a.commission_id=c.id)
  or exists(select 1 from private.site_live_payment_refund_reviews r where r.publishing_order_id=c.publishing_order_id and r.status<>'declined')))) then
  raise exception 'affiliate_payout_clearance_required' using errcode='23514'; end if;
+ if p_next='reviewing' then
+  perform private.bmw_affiliate_bind_payout_destination(p_id);
+ end if;
  update private.bmw_affiliate_payouts set status=p_next where id=p_id;
  if p_next in ('rejected','cancelled') then
  delete from private.bmw_affiliate_payout_reservations where payout_id=p_id;
