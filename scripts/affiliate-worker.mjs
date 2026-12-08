@@ -24,6 +24,18 @@ export function createWorkerDatabase({execute}={}){
  return execute(query);
  }
  return {
+ async accrueNext(after=null){
+  if(after!==null&&(!after||typeof after.paidAt!=="string"||!Number.isFinite(Date.parse(after.paidAt))||typeof after.orderId!=="string"||! /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(after.orderId)))throw Error("invalid_accrual_cursor");
+  const args=[after?.paidAt??null,after?.orderId??null];
+  // One order per transaction: no multi-affiliate lock accumulation.
+  const result=await execute("select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) from private.bmw_affiliate_reconcile_order_batch("+literal(args[0])+"::timestamptz,"+literal(args[1])+"::uuid,1) r;");
+  if(!Array.isArray(result)||result.length>1)throw Error("invalid_accrual_result");
+  if(!result.length)return null;
+  const row=result[0];
+  if(typeof row.order_id!=="string"||! /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(row.order_id)||typeof row.paid_at!=="string"||!Number.isFinite(Date.parse(row.paid_at)))throw Error("invalid_accrual_result");
+  if(after&&((row.paid_at===after.paidAt&&row.order_id===after.orderId)||Date.parse(row.paid_at)<Date.parse(after.paidAt)))throw Error("nonadvancing_accrual_cursor");
+  return {paidAt:row.paid_at,orderId:row.order_id,commissionId:row.commission_id};
+ },
  loadExpected:id=>call("context",[id]),
  paymentBatch:(after,limit)=>call("paymentBatch",[after,limit]),
  blockClearance:id=>call("block",[id]),
@@ -70,6 +82,21 @@ export async function runAffiliatePaymentBatch({db,worker,after=null,limit=5}={}
  const ids=await db.paymentBatch(after,limit);
  if(!Array.isArray(ids)||ids.length>limit||ids.some((id,i)=>!validPay(id)||(i===0?after!==null&&id<=after:id<=ids[i-1])))throw Error("invalid_payment_batch");
  const results=[];
- for(const id of ids){const result=await worker.reconcile(id);results.push({paymentId:id,clear:result.clear===true,reason:result.reason,recorded:Number.isSafeInteger(result.recorded)?result.recorded:0});}
+ for(const id of ids){const result=await worker.reconcile(id);
+ if(["worker_failed","block_failed","clearance_block_failed","adjustment_record_failed","reconciliation_failed","invalid_context","disabled_or_invalid"].includes(result.reason))throw Error("payment_batch_retry_required");
+ results.push({paymentId:id,clear:result.clear===true,reason:result.reason,recorded:Number.isSafeInteger(result.recorded)?result.recorded:0});}
  return {results,nextCursor:ids.length===limit?ids.at(-1):null,complete:ids.length<limit};
+}
+
+// Bounded accrual pass; commit one order at a time and never skip a failed order.
+export async function runAffiliateAccrualBatch({db,after=null,limit=5}={}){
+ if(!Number.isSafeInteger(limit)||limit<1||limit>20)throw Error("invalid_accrual_limit");
+ let cursor=after,processed=0,eligible=0;
+ for(let i=0;i<limit;i++){
+  const next=await db.accrueNext(cursor);
+  if(next===null)return {processed,eligible,nextCursor:null,complete:true};
+  processed++;if(next.commissionId)eligible++;
+  cursor={paidAt:next.paidAt,orderId:next.orderId};
+ }
+ return {processed,eligible,nextCursor:cursor,complete:false};
 }

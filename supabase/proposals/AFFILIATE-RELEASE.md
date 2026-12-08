@@ -12,3 +12,5 @@ The financial package is a closed candidate, not a deployment authorization.
 ## Worker entry point
 
 The one-shot runner is `node scripts/run-affiliate-worker.mjs batch [cursor]` or `payment <payment-id>`. It refuses unapproved targets and missing TLS/live credentials. No credentials are stored in Git. A dedicated restricted database login, deployment environment and external scheduler are still prerequisites. Persist the next cursor externally only after successful execution and repeat a complete sweep to catch late adjustments. Do not enable the provider coverage flag until actual merchant-account acceptance. The runner does not send money.
+
+Accrual command: `node scripts/run-affiliate-worker.mjs accrue [json-cursor]`. Each inspected order commits independently; a database failure stops the pass rather than returning a cursor that skips it. Retrying from the previous stored cursor is idempotent. No scheduled production execution is authorized.
