@@ -3,7 +3,7 @@ import "./affiliate-dashboard.css";
 
 const money=value=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(value||0)/100);
 const count=value=>new Intl.NumberFormat("en-IN").format(Number(value||0));
-export default function AffiliateDashboard({enabled=false,loading=false,error=null,summary=null,onRegister,onRetry,referralOrigin="",withdrawalPanel=null,testMode=false}){
+export default function AffiliateDashboard({enabled=false,loading=false,error=null,summary=null,onRegister,onRetry,referralOrigin="",withdrawalPanel=null,testMode=false,identity=null}){
  const [copyStatus,setCopyStatus]=useState("");
  if(!enabled)return null;
  const active=summary?.affiliate_status==="active";
@@ -15,6 +15,7 @@ export default function AffiliateDashboard({enabled=false,loading=false,error=nu
  return <section className="bmw-affiliate" aria-label="Affiliate dashboard">
   <header><small>BRINGMYWEB PARTNERS</small><h1>Affiliate dashboard</h1><p>Help businesses get online and earn from eligible referrals.</p></header>
   {testMode?<p className="bmw-affiliate-test-note" role="status">Test Mode · Real verified Razorpay test purchases, test-only earnings and withdrawals. No real money.</p>:import.meta.env.VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW === "true" && <p role="status">Testing preview only. Applications are for testing; no real earnings or payouts are created.</p>}
+  {identity&&<article className="bmw-affiliate-identity"><h2>Signed-in affiliate</h2><strong>{identity.display_name||"Your account"}</strong><p>{identity.email||"Verified email unavailable"} · {identity.provider}</p><small>Affiliate ID: {identity.affiliate_id}</small><p>Use this same account to see your earnings. Different login accounts have separate balances.</p></article>}
   {loading?<p role="status">Loading your affiliate account…</p>:error?<div role="alert"><p>We could not load your affiliate account.</p>{onRetry&&<button onClick={onRetry}>Try again</button>}</div>:!summary?<article><h2>Become a partner</h2><p>Free to join. Earn 20% on eligible first purchases, subject to program rules.</p><button disabled={!onRegister} onClick={onRegister}>Apply to join</button></article>:<>
    <p role="status">Account status: {summary.affiliate_status}</p>
    {!testMode&&<div className="bmw-affiliate-grid">
