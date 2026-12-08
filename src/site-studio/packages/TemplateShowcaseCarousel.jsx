@@ -1,3 +1,4 @@
+import { buildCatalogueSamplePreview } from "./sample-preview.js";
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { resolveTemplateShowcase } from "./showcase-resolver.js";
@@ -13,7 +14,8 @@ export function TemplateShowcaseCarousel({
   assetUrls = {},
   className = "",
   ariaLabel = "Website section showcase",
-  loadOnView = true
+  loadOnView = true,
+  sampleCatalogue = false
 }) {
   const viewportRef = useRef(null);
   const iframeRef = useRef(null);
@@ -52,8 +54,9 @@ export function TemplateShowcaseCarousel({
           if (typeof css !== "string") throw new Error("A registered preview stylesheet is unavailable.");
           return css.replace(/@import\s+[^;]+;/g, "");
         }))).join("\n");
+        const display = sampleCatalogue ? buildCatalogueSamplePreview(templatePackage.manifest.packageId, document, assetUrls, true) : null;
         const markup = renderToStaticMarkup(
-          <templatePackage.Renderer document={document} preview assetUrls={assetUrls} />
+          display ? <templatePackage.Renderer document={display.document} preview assetUrls={display.assetUrls} /> : <templatePackage.Renderer document={document} preview assetUrls={assetUrls} />
         );
         if (active) setRenderResult({ markup, packageStyles, error: "", ready: true });
       } catch {
@@ -65,7 +68,7 @@ export function TemplateShowcaseCarousel({
       active = false;
       cancelQueuedPreparation();
     };
-  }, [shouldMount, templatePackage, document, assetUrls, stylesheets]);
+  }, [shouldMount, templatePackage, document, assetUrls, stylesheets, sampleCatalogue]);
 
   const activeSlide = showcase.slides[activeIndex] || null;
   const srcDoc = useMemo(() => {

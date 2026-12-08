@@ -29,3 +29,11 @@ test("showcase preview document rejects non-HTTPS font stylesheets and safely se
   assert.ok(html.includes("\\u003c/script"));
   assert.match(html, /Actual page/);
 });
+
+test("static showcase fallbacks are restricted to approved local images",()=>{
+  const html=buildShowcaseSectionPreviewDocument({markup:'<img data-sample-fallback="/sample-content/study.svg" src="https://images.pexels.com/photo.jpg">'});
+  assert.match(html,/document.addEventListener\("error"/);
+  assert.match(html,/image.getAttribute\("data-sample-fallback"\)/);
+  assert.match(html,/\.includes\(fallback\)/);
+  assert.ok(html.indexOf('document.addEventListener("error"')<html.indexOf('</head>'));
+});

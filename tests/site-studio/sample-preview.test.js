@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { buildSamplePreview, sampleImageFallback, recoverSampleImage } from "../../src/site-studio/packages/sample-preview.js";
+import { buildSamplePreview, buildCatalogueSamplePreview, sampleImageFallback, recoverSampleImage } from "../../src/site-studio/packages/sample-preview.js";
 const ids=["tpl_biostudio_v1","tpl_skillbridge_education_v1"];
 for(const id of ids) {
   test(id+" sample assets are display-only, preserve real content and are reversible",()=>{
@@ -55,4 +55,33 @@ test("sample photos use fixed HTTPS sources, preserve fallback assets, and never
   assert.equal(target.src,"/sample-content/study.svg");
   recoverSampleImage({currentTarget:target},"real-user-image");
   assert.equal(target.src,"/sample-content/study.svg");
+});
+
+test("catalogue example copy and mentor records are isolated from the starter draft",()=>{
+  for(const [id,folder] of [[ids[0],"bio-studio"],[ids[1],"skillbridge-education"]]){
+    const original=JSON.parse(readFileSync("src/site-studio/packages/"+folder+"/default-data.json","utf8"));
+    const snapshot=JSON.stringify(original);
+    const on=buildCatalogueSamplePreview(id,original,{},true);
+    assert.notEqual(on.document.sections.find(s=>s.type==="header").props.brandName,original.sections.find(s=>s.type==="header").props.brandName);
+    assert.equal(JSON.stringify(original),snapshot);
+    assert.strictEqual(buildCatalogueSamplePreview(id,original,{},false).document,original);
+    assert.equal(JSON.stringify(buildSamplePreview(id,original,{},false).document),snapshot);
+    if(id===ids[1]) assert.ok(on.document.sections.find(s=>s.type==="portfolio").props.items.length>0);
+    assert.doesNotMatch(snapshot,/__bmw_sample_|sample_mentor_1/);
+  }
+});
+test("sample images stay in display paths, and the launch keeps advanced editors paused",()=>{
+  const read=path=>readFileSync("src/site-studio/"+path,"utf8");
+  const workspace=read("SiteStudioWorkspace.jsx");
+  const easy=read("editor/EasyEditingTemplateEditor.jsx");
+  const stack=read("editor/StackModeDirectWorkspace.jsx");
+  const cover=read("editor/ActualLayoutCover.jsx");
+  assert.match(workspace,/p_document: \{ \.\.\.clone\(documentOverride \|\| defaultDocument\)/);
+  assert.match(workspace,/PublicRenderer document=\{record.document\} preview=\{false\}/);
+  assert.match(workspace,/sampleCatalogue=\{supportsSampleContent/);
+  assert.match(workspace,/Editing is the only active editing experience/);
+  assert.match(easy,/showSampleImages=\{showSampleImages\} onShowSampleImagesChange=\{setShowSampleImages\}/);
+  assert.match(stack,/buildSamplePreview\(manifest\?\.packageId, previewDocument, assetUrls, showSampleImages\)/);
+  assert.match(cover,/sandbox="allow-same-origin"/);
+  assert.doesNotMatch(cover,/sandbox="allow-same-origin allow-scripts"/);
 });

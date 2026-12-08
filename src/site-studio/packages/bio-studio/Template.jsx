@@ -1,5 +1,5 @@
 import React from "react";
-import { recoverSampleImage } from "../sample-preview.js";
+import { recoverSampleImage, sampleImageFallback } from "../sample-preview.js";
 import {resolveBioDesign,bioThemeVariables} from "./design-presets.js";
 import { whatsappLink } from "./whatsapp.js";
 import "./styles.css";
@@ -10,7 +10,7 @@ const safeHref = value => {
   try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}
 };
 function Link({href,children,...props}){return href?<a href={href} {...props}>{children}</a>:<span {...props}>{children}</span>;}
-function Photo({id,alt,path,urls,profile=false}){const src=urls[id];return <div className={"bio-photo"+(profile?" bio-avatar":"")} {...bind(path)}>{src?<img key={src} src={src} onError={event=>recoverSampleImage(event,id)} referrerPolicy="no-referrer" alt={alt||""} loading={profile?"eager":"lazy"} decoding="async"/>:<span>{profile?"Your logo":"Add photo"}</span>}</div>;}
+function Photo({id,alt,path,urls,profile=false}){const src=urls[id];return <div className={"bio-photo"+(profile?" bio-avatar":"")} {...bind(path)}>{src?<img key={src} src={src} onError={event=>recoverSampleImage(event,id)} data-sample-fallback={sampleImageFallback(id)} referrerPolicy="no-referrer" alt={alt||""} loading={profile?"eager":"lazy"} decoding="async"/>:<span>{profile?"Your logo":"Add photo"}</span>}</div>;}
 export default function BioStudioTemplate({document,assetUrls={},preview=true,onSubmitEnquiry,previewContextDocument}){
  const sections=(document?.sections||[]).filter(s=>s&&s.enabled!==false);
  const context=preview&&previewContextDocument?previewContextDocument.sections.filter(s=>s&&s.enabled!==false):sections;

@@ -39,7 +39,7 @@ import { FREE_PUBLISHING_TRIAL, PUBLISHING_PLANS } from "../../supabase/function
 import { createSupabaseDraftAdapter } from "./drafts/supabase-draft-adapter.js";
 import { SITE_STUDIO_TEMPLATE_REGISTRY, getSiteStudioTemplate, loadRegisteredTemplateDraft, createRegisteredTemplateDraftService } from "./packages/registry.js";
 import { getTemplatePreviewPalettes, applyTemplatePreviewPalette } from "./packages/template-preview-themes.js";
-import { buildSamplePreview, supportsSampleContent } from "./packages/sample-preview.js";
+import { buildCatalogueSamplePreview, supportsSampleContent } from "./packages/sample-preview.js";
 import { TemplateShowcaseCarousel } from "./packages/TemplateShowcaseCarousel.jsx";
 import "./site-studio-app.css";
 import "./refresh/studio-refresh-theme.css";
@@ -357,6 +357,7 @@ function TemplateGalleryLivePreview({ templatePackage, document = templatePackag
       templatePackage={templatePackage}
       document={document}
       assetUrls={EMPTY_PREVIEW_ASSET_URLS}
+      sampleCatalogue={supportsSampleContent(templatePackage.manifest.packageId)}
       ariaLabel={templatePackage.metadata.name + " template sections"}
       loadOnView
     />
@@ -2762,7 +2763,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       }} disabled={busy}>{busy ? "Creating draft…" : "Use this template"} <ArrowRight size={16}/></button></header>
     {error && <div className="studio-alert" role="alert">{error}</div>}
     <div className="studio-template-preview-toolbar" role="group" aria-label="Preview device size"><span>Preview size</span><button type="button" className={previewViewport === "desktop" ? "is-active" : ""} aria-pressed={previewViewport === "desktop"} onClick={() => setPreviewViewport("desktop")}>Desktop</button><button type="button" className={previewViewport === "tablet" ? "is-active" : ""} aria-pressed={previewViewport === "tablet"} onClick={() => setPreviewViewport("tablet")}>Tablet</button><button type="button" className={previewViewport === "mobile" ? "is-active" : ""} aria-pressed={previewViewport === "mobile"} onClick={() => setPreviewViewport("mobile")}>Mobile</button></div>
-    {supportsSampleContent(selectedTemplateId) && <div className="studio-template-preview-toolbar" role="group" aria-label="Sample content"><span>Sample content</span><button type="button" aria-pressed={showTemplateSamples} className={showTemplateSamples ? "is-active" : ""} onClick={() => setShowTemplateSamples(true)}>With samples</button><button type="button" aria-pressed={!showTemplateSamples} className={!showTemplateSamples ? "is-active" : ""} onClick={() => setShowTemplateSamples(false)}>Without samples</button><small>Example images are for preview only.</small></div>}
+    {supportsSampleContent(selectedTemplateId) && <div className="studio-template-preview-toolbar" role="group" aria-label="Sample content"><span>Sample content</span><button type="button" aria-pressed={showTemplateSamples} className={showTemplateSamples ? "is-active" : ""} onClick={() => setShowTemplateSamples(true)}>With samples</button><button type="button" aria-pressed={!showTemplateSamples} className={!showTemplateSamples ? "is-active" : ""} onClick={() => setShowTemplateSamples(false)}>Without samples</button><small>Example photos and details are for preview only.</small></div>}
     {getTemplatePreviewPalettes(selectedTemplateId).length > 0 && <details className="studio-template-preview-palette" aria-label="Try colour palettes"><summary title="Try a colour palette">Color Palettes</summary>
       <div className="studio-template-preview-palette-options">{getTemplatePreviewPalettes(selectedTemplateId).map((preset) => <button type="button" key={preset.id} className={previewThemePreset === preset.id ? "is-active" : ""} aria-label={"Preview " + preset.label + " palette"} aria-pressed={previewThemePreset === preset.id} onClick={() => setPreviewThemePreset(preset.id)}>
         <span className="studio-template-preview-palette-swatches" aria-hidden="true">{preset.swatches.map((color) => <i key={color} style={{ background: color }}/>)}</span>
@@ -2775,7 +2776,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         const TemplateRenderer = templatePackage?.Renderer;
         const sourceDocument = templatePackage?.defaultDocument;
         const previewDocument = applyTemplatePreviewPalette(selectedTemplateId, sourceDocument, previewThemePreset);
-        const display = buildSamplePreview(selectedTemplateId, previewDocument, {}, showTemplateSamples);
+        const display = buildCatalogueSamplePreview(selectedTemplateId, previewDocument, {}, showTemplateSamples);
         return TemplateRenderer && templatePackage.metadata.status === "active" ? <TemplateRenderer document={display.document} assetUrls={display.assetUrls} preview /> : <div className="studio-empty">Select an available template to preview.</div>;
       })()}
     </div>

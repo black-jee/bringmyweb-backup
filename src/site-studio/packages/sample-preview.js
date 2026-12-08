@@ -51,3 +51,26 @@ export function buildSamplePreview(packageId, document, assetUrls = {}, enabled 
   });
   return { document: { ...document, sections }, assetUrls: urls };
 }
+
+/** Curated copy only for non-editable template catalogue previews. Never use for
+ * an existing customer draft or as the input to create_site_draft. */
+export function buildCatalogueSamplePreview(packageId, document, assetUrls = {}, enabled = false) {
+  if (!enabled || !supportsSampleContent(packageId) || !Array.isArray(document?.sections)) return { document, assetUrls };
+  const bio = packageId === "tpl_biostudio_v1";
+  const sections = document.sections.map(section => {
+    if (!section || section.enabled === false || !section.props) return section;
+    const p = section.props;
+    let props = p;
+    if (section.type === "header") props = { ...p, brandName: bio ? "The Bloom Store" : "Bright Future Academy", tagline: bio ? "Thoughtful finds, made for you" : "Learn with confidence" };
+    if (section.type === "hero") props = { ...p, headline: bio ? "Small treasures. Everyday joy." : "Build your future, one lesson at a time.", subheadline: bio ? "Discover everyday jewellery and thoughtful gifts. Message us to order." : "Explore example courses, meet the teaching team and discover a learning path." };
+    if (bio && section.type === "products" && Array.isArray(p.items)) {
+      props = { ...p, title: "Shop the collection", subtitle: "Example products and prices", items: p.items.map((item,i) => ({ ...item, title: i % 2 === 0 ? "Gold pendant necklace" : "Aquamarine bracelet", description: i % 2 === 0 ? "A delicate everyday accessory." : "A colourful handmade accessory.", price: i % 2 === 0 ? "₹499" : "₹299", priceNote: "Sample price" })) };
+    }
+    if (!bio && section.type === "portfolio" && Array.isArray(p.items) && p.items.length === 0) {
+      props = { ...p, subtitle: "Illustrative faculty section — not a real teacher profile.", items: [{ id: "sample_mentor_1", title: "Example mathematics mentor", description: "Introduce your teaching approach and qualifications here.", category: "Mathematics", assetId: "", altText: "Stock photograph of a teacher", url: "" }] };
+    }
+    if (section.type === "footer") props = { ...p, copyrightText: bio ? "© The Bloom Store · Sample website" : "© Bright Future Academy · Sample website" };
+    return props === p ? section : { ...section, props };
+  });
+  return buildSamplePreview(packageId, { ...document, sections }, assetUrls, true);
+}

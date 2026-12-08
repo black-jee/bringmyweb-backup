@@ -39,8 +39,17 @@ export function buildShowcaseSectionPreviewDocument({ markup, packageStyles, fon
   }, { once: true });
 })();
 </script>` : "";
+  // Only approved local sample fallbacks may replace failed stock images.
+  const sampleFallbackScript = `<script>
+document.addEventListener("error", (event) => {
+  const image = event.target;
+  if (image?.tagName !== "IMG") return;
+  const fallback = image.getAttribute("data-sample-fallback");
+  if (["/sample-content/shop-product.svg","/sample-content/shop-service.svg","/sample-content/study.svg","/sample-content/mentor.svg"].includes(fallback) && image.getAttribute("src") !== fallback) image.src = fallback;
+}, true);
+</script>`;
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=1440, initial-scale=1"><meta name="referrer" content="no-referrer"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
     + safeFontStylesheet(fontStylesheet)
     + '<style>html,body{margin:0;width:1440px;min-height:1100px;overflow-x:hidden;overflow-y:auto}body{padding:0;background:#fff}</style><style>'
-    + safeStyles + '</style></head><body>' + safeMarkup + focusScript + '</body></html>';
+    + safeStyles + '</style>' + sampleFallbackScript + '</head><body>' + safeMarkup + focusScript + '</body></html>';
 }

@@ -1,3 +1,4 @@
+import { buildSamplePreview } from "../packages/sample-preview.js";
 import React, { memo, useEffect, useMemo, useRef, useState } from "react";
 let staticRendererPromise;
 function loadStaticRenderer() {
@@ -9,7 +10,7 @@ function loadStaticRenderer() {
 
 /* Render only the chosen section, using the same component and assets as the live canvas.
    The sandboxed frame prevents duplicate DOM IDs, focus, navigation and form submission. */
-function ActualLayoutCover({ Renderer, document: siteDocument, section, designId, applyPreset, manifest, assetUrls, makePreviewDocument, fullPage = false }) {
+function ActualLayoutCover({ Renderer, document: siteDocument, section, designId, applyPreset, manifest, assetUrls, makePreviewDocument, fullPage = false, showSampleImages = false }) {
   const host = useRef(null);
   const frame = useRef(null);
   const [visible, setVisible] = useState(false);
@@ -47,11 +48,12 @@ function ActualLayoutCover({ Renderer, document: siteDocument, section, designId
     try {
       const source = makePreviewDocument ? makePreviewDocument(siteDocument, section, designId) : siteDocument;
       const sections = source.sections.filter(item => item.id === section.id || (section.type === "footer" && item.type === "header")).map(item => item.id === section.id ? { ...(makePreviewDocument ? item : presetSection), enabled: true } : { ...item, enabled: false });
-      const markup = staticRenderer(<Renderer document={fullPage ? source : { ...source, sections }} preview assetUrls={assetUrls} {...(bioCover ? {previewContextDocument:source} : {})} />);
+      const display = buildSamplePreview(manifest?.packageId, fullPage ? source : { ...source, sections }, assetUrls, showSampleImages);
+      const markup = staticRenderer(<Renderer document={display.document} preview assetUrls={display.assetUrls} {...(bioCover ? {previewContextDocument:source} : {})} />);
       const styles = Array.from(window.document.querySelectorAll('style,link[rel="stylesheet"]')).map(node => node.outerHTML).join("");
-      return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="' + window.location.origin + '/">' + styles + '<style>html,body{margin:0!important;padding:0!important;overflow:hidden!important}body{min-height:0!important}main{min-height:0!important}*{animation:none!important;transition:none!important}header,footer{position:static!important}</style></head><body>' + markup + '</body></html>';
+      return '<!doctype html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="' + window.location.origin + '/">' + styles + '<style>html,body{margin:0!important;padding:0!important;overflow:hidden!important}body{min-height:0!important}main{min-height:0!important}*{animation:none!important;transition:none!important}header,footer{position:static!important}</style></head><body>' + markup + '</body></html>';
     } catch { return ""; }
-  }, [visible, staticRenderer, Renderer, siteDocument, section, presetSection, assetUrls, makePreviewDocument, designId, fullPage, bioCover]);
+  }, [visible, staticRenderer, Renderer, siteDocument, section, presetSection, assetUrls, makePreviewDocument, designId, fullPage, bioCover, manifest, showSampleImages]);
   useEffect(() => {
     if (!html) { measurementCleanup.current(); setMeasured(0); }
   }, [html]);
@@ -60,6 +62,12 @@ function ActualLayoutCover({ Renderer, document: siteDocument, section, designId
     try {
       const doc = frame.current?.contentDocument;
       if (!doc?.body) return;
+      // This frame intentionally has no script permission; repair broken sample
+      // photos from the parent without relaxing its sandbox.
+      for (const img of doc.querySelectorAll("img[data-sample-fallback]")) {
+        const fallback=img.getAttribute("data-sample-fallback");
+        if (img.complete && img.naturalWidth===0 && /^\\/sample-content\\/(?:shop-product|shop-service|study|mentor)\\.svg$/.test(fallback||"") && img.getAttribute("src")!==fallback) img.src=fallback;
+      }
       const target = !fullPage && Array.from(doc.querySelectorAll("[data-section-id]")).find(node => node.getAttribute("data-section-id") === section.id);
       const content = target || doc.body.firstElementChild || doc.body;
       const measure = () => setMeasured(Math.max(1, Math.ceil(content.getBoundingClientRect().bottom)));

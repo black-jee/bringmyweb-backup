@@ -1,3 +1,4 @@
+import { buildSamplePreview, supportsSampleContent } from "../packages/sample-preview.js";
 import {DIMW_PACKAGE,LEAD_PACKAGE} from "../packages/business-creative-presets.js";
 import SkillStackTools from "../packages/skillbridge-education/SkillStackTools.jsx";
 import {LayoutTemplate,Palette,ShoppingBag,Settings,ArrowLeft,Home,Check} from "lucide-react";
@@ -206,7 +207,7 @@ export default function StackModeDirectWorkspace({
   onUploadImage,
   onAssetUploaded,
   onClose,
-  bioNav = null, bioTools = null, previewDevice = "auto", onPreviewDeviceChange
+  bioNav = null, bioTools = null, previewDevice = "auto", onPreviewDeviceChange, showSampleImages = false, onShowSampleImagesChange
 }) {
   const [localSelectedId, setLocalSelectedId] = useState("");
   const isBio = Boolean(bioNav);
@@ -285,6 +286,8 @@ export default function StackModeDirectWorkspace({
       )
     };
   }, [document, sections, selectedSection, activeDesignId, currentDesignId, previewDesign, manifest, isBio, bioDesignMode]);
+
+  const sampleDisplay = useMemo(() => buildSamplePreview(manifest?.packageId, previewDocument, assetUrls, showSampleImages), [manifest?.packageId, previewDocument, assetUrls, showSampleImages]);
 
   // Keep the committed baseline in sync with undo/redo or external draft updates.
   // An external applied-design change invalidates any transient preview for that section.
@@ -549,6 +552,7 @@ export default function StackModeDirectWorkspace({
       </div>
     </header>
     <section className="ss-direct-page" aria-label="Live website canvas">
+      {supportsSampleContent(manifest?.packageId) && onShowSampleImagesChange && <button type="button" className="ss-direct-sample-toggle" aria-pressed={showSampleImages} onClick={()=>onShowSampleImagesChange(!showSampleImages)}>{showSampleImages ? "Hide sample images" : "Show sample images"} <small>· Preview only</small></button>}
       {FORM_LIBRARY_ENABLED && formLibraryOpen ? <div className="ss-form-library-backdrop" role="presentation">
         <section className={"ss-form-library-modal" + (selectedFormPreview ? " ss-form-library-modal--detail" : "")} role="dialog" aria-modal="true" aria-labelledby="ss-form-library-title">
           {selectedFormPreview ? <div className="ss-form-library-detail">
@@ -610,7 +614,7 @@ export default function StackModeDirectWorkspace({
       {sections.some((item) => item.enabled === false) ? <section className="ss-direct-hidden-sections" aria-label="Hidden website sections"><strong>Hidden sections</strong>{sections.filter((item) => item.enabled === false).map((item) => <button type="button" key={item.id} onClick={() => setDocument((current) => ({ ...current, sections: current.sections.map((section) => section.id === item.id ? { ...section, enabled: true } : section) }))}>Show {labelFor(item)}</button>)}</section> : null}
       <div className="ss-direct-canvas" ref={canvasRef} onClickCapture={handleCanvasClick} onKeyDownCapture={handleCanvasKeyDown} onDragStartCapture={handleSectionDragStart} onDragOverCapture={handleSectionDragOver} onDropCapture={handleSectionDrop} onDragEndCapture={handleSectionDragEnd}>
         {selectedSection ? <style>{" .ss-direct-canvas [data-section-id=\"" + selectedSection.id.replace(/[^a-z0-9_-]/gi, "") + "\"]{outline:2px solid rgba(125,119,255,.9)!important;outline-offset:-2px;filter:drop-shadow(0 0 12px rgba(125,119,255,.24))}"}</style> : null}
-        {Renderer ? <Renderer document={previewDocument} preview assetUrls={assetUrls} /> : <p className="ss-direct-unavailable">The website preview is unavailable.</p>}
+        {Renderer ? (showSampleImages ? <Renderer document={sampleDisplay.document} preview assetUrls={sampleDisplay.assetUrls} /> : <Renderer document={previewDocument} preview assetUrls={assetUrls} />) : <p className="ss-direct-unavailable">The website preview is unavailable.</p>}
       </div>
     </section>
     {selectedSection ? <section className="ss-direct-context-menu" aria-label={labelFor(selectedSection) + " contextual options"}>
@@ -629,7 +633,7 @@ export default function StackModeDirectWorkspace({
         <div className="ss-direct-rail-heading"><span>CHOOSE A LAYOUT</span><div className="ss-direct-rail-heading__actions"><small>{designs.findIndex(item => item.id === activeDesignId) + 1} / {designs.length}</small><button type="button" className="ss-direct-rail-nav" aria-label="Previous layout" disabled={designs[0]?.id === activeDesignId} onClick={() => browseLayout(-1)}>‹</button><button type="button" className="ss-direct-rail-nav" aria-label="Next layout" disabled={designs[designs.length - 1]?.id === activeDesignId} onClick={() => browseLayout(1)}>›</button>{FORM_LIBRARY_ENABLED && selectedSection.type === "enquiry_form" ? <button type="button" className="ss-direct-form-add" aria-label="Open form library" title="Open form library" onClick={() => openFormLibrary("replace")}>Change form</button> : null}</div></div>
         <div className="ss-direct-rail" ref={railRef}  role="group" aria-label={labelFor(selectedSection) + " design variations"}>
           {designs.map((design, index) => <button type="button" key={design.id} data-design-id={design.id} className={"ss-direct-design" + (activeDesignId === design.id ? " is-active" : "") + (committedDesignId === design.id ? " is-current" : "")} aria-pressed={activeDesignId === design.id} onKeyDown={event => { if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); browseLayout(event.key === "ArrowLeft" ? -1 : 1, design.id); } }} onClick={() => previewDesignOption(design.id)}>
-            {isSkill?<ActualLayoutCover Renderer={Renderer} document={document} section={selectedSection} designId={design.id} applyPreset={applyManifestDesign} manifest={manifest} assetUrls={assetUrls}/>:<ActualLayoutCover Renderer={Renderer} document={document} section={selectedSection} designId={design.id} applyPreset={isBio?undefined:applyManifestDesign} makePreviewDocument={isBio?bioStackCoverDocument:undefined} manifest={manifest} assetUrls={assetUrls}/> }
+            {isSkill?<ActualLayoutCover Renderer={Renderer} document={document} section={selectedSection} designId={design.id} applyPreset={applyManifestDesign} manifest={manifest} assetUrls={assetUrls} showSampleImages={showSampleImages}/>:<ActualLayoutCover Renderer={Renderer} document={document} section={selectedSection} designId={design.id} applyPreset={isBio?undefined:applyManifestDesign} makePreviewDocument={isBio?bioStackCoverDocument:undefined} manifest={manifest} assetUrls={assetUrls} showSampleImages={showSampleImages}/> }
             <span className="ss-direct-design-meta"><small>{String(index + 1).padStart(2, "0")} · {design.category}</small><strong>{design.name}</strong><em>{design.description}</em></span>
             <span className="ss-direct-design-action">{committedDesignId === design.id ? "✓ Applied" : previewDesign?.sectionId === selectedSection.id && previewDesign.designId === design.id ? "Preview selected" : "Preview layout"}</span>
           </button>)}
