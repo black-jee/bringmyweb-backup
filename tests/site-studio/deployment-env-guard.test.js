@@ -26,7 +26,7 @@ function baseEnvironment(overrides = {}) {
   delete env.CLOUDFLARE_WORKERS;
   delete env.VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL;
   // Production simulations must never inherit enabled Preview-only features.
-  for (const key of ["VITE_SITE_OWNER_PREVIEW_ENABLED","VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW","VITE_SITE_AFFILIATE_ENABLED","VITE_SITE_AFFILIATE_OPERATOR_ENABLED"]) delete env[key];
+  for (const key of ["VITE_SITE_OWNER_PREVIEW_ENABLED","VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW","VITE_SITE_AFFILIATE_ENABLED","VITE_SITE_AFFILIATE_OPERATOR_ENABLED","VITE_SITE_AFFILIATE_WITHDRAWALS_ENABLED"]) delete env[key];
   return { ...env, ...withFlags(), ...overrides };
 }
 
@@ -279,7 +279,7 @@ for(const platform of [
   });
 }
 
-for (const flag of ["VITE_SITE_OWNER_PREVIEW_ENABLED","VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW","VITE_SITE_AFFILIATE_ENABLED","VITE_SITE_AFFILIATE_OPERATOR_ENABLED"]) {
+for (const flag of ["VITE_SITE_OWNER_PREVIEW_ENABLED","VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW","VITE_SITE_AFFILIATE_ENABLED","VITE_SITE_AFFILIATE_OPERATOR_ENABLED","VITE_SITE_AFFILIATE_WITHDRAWALS_ENABLED"]) {
  test("Production rejects unreleased flag "+flag,()=>{
   const result=run({VERCEL:"1",VERCEL_ENV:"production",VITE_SUPABASE_URL:"https://gttcbcmwibafbvkebhhh.supabase.co",VITE_SITE_STUDIO_PRODUCTION_SUPABASE_URL:"https://gttcbcmwibafbvkebhhh.supabase.co",VITE_SUPABASE_PUBLISHABLE_KEY:"sb_publishable_fixture",[flag]:"true"});
   assert.equal(result.status,1);assert.match(result.stderr,/unreleased owner or affiliate flags/);

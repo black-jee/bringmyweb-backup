@@ -70,7 +70,7 @@ if (deploymentEnvironment === "preview" && supabaseUrl.hostname !== testing001Ho
   process.exit(1);
 }
 
-if (deploymentEnvironment === "production" && ["VITE_SITE_OWNER_PREVIEW_ENABLED","VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW","VITE_SITE_AFFILIATE_ENABLED","VITE_SITE_AFFILIATE_OPERATOR_ENABLED"].some(name => process.env[name]?.trim().toLowerCase() === "true")) {
+if (deploymentEnvironment === "production" && ["VITE_SITE_OWNER_PREVIEW_ENABLED","VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW","VITE_SITE_AFFILIATE_ENABLED","VITE_SITE_AFFILIATE_OPERATOR_ENABLED","VITE_SITE_AFFILIATE_WITHDRAWALS_ENABLED"].some(name => process.env[name]?.trim().toLowerCase() === "true")) {
   console.error("[deployment-env] Refusing Production build: unreleased owner or affiliate flags are enabled.");
   process.exit(1);
 }

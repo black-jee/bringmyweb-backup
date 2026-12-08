@@ -13,7 +13,7 @@ export function captureAffiliateReferral({search="",storage,enabled=false,now=Da
  try{storage.setItem(KEY,JSON.stringify({code:codes[0],at:now}));return codes[0];}catch{return null;}
 }
 export function clearAffiliateReferral(storage){try{storage.removeItem(KEY);}catch{}}
-export function createAffiliateClient({supabase,enabled=false}={}){
+export function createAffiliateClient({supabase,enabled=false,withdrawalsEnabled=false}={}){
  async function call(name,args={}){
   if(!enabled)throw Error("affiliate_disabled");
   const {data,error}=await supabase.rpc(name,args);
@@ -22,6 +22,8 @@ export function createAffiliateClient({supabase,enabled=false}={}){
  }
  return {
   async register(){return call("bmw_affiliate_register");},
+  async withdrawalStatus(){if(!withdrawalsEnabled)throw Error("withdrawals_disabled");const rows=await call("bmw_affiliate_withdrawal_status");if(!Array.isArray(rows)||rows.length>1)throw Error("invalid_withdrawal_status");return rows[0]??null;},
+  async requestWithdrawal(){if(!withdrawalsEnabled)throw Error("withdrawals_disabled");const result=await call("bmw_affiliate_request_withdrawal");if(typeof result!=="string"||! /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(result))throw Error("invalid_withdrawal_receipt");return result;},
   async attribute(code){if(!validCode(code))throw Error("affiliate_invalid_code");return call("bmw_affiliate_attribute",{p_code:code});},
   async dashboard(){const rows=await call("bmw_affiliate_dashboard");if(!Array.isArray(rows)||rows.length>1)throw Error("affiliate_invalid_summary");return rows[0]??null;}
  };

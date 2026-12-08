@@ -80,7 +80,9 @@ begin
  insert into private.bmw_affiliate_payment_clearance values(cid,now(),'pay_payout_fixture_'||i,repeat('b',64),true);
  if not private.bmw_affiliate_approve_cleared_commission(cid) then raise exception 'clear commission approval failed';end if;
  end loop;
+ if not exists(select 1 from private.bmw_affiliate_withdrawal_status() where available_minor=72000 and request_enabled and minimum_minor=50000) then raise exception 'withdrawable balance mismatch';end if;
  pid:=private.bmw_affiliate_request_withdrawal();
+ if not exists(select 1 from private.bmw_affiliate_withdrawal_status() where open_request_id=pid and not request_enabled and available_minor=0) then raise exception 'reserved balance incorrectly available';end if;
  if pid is distinct from private.bmw_affiliate_request_withdrawal() then raise exception 'withdrawal retry mismatch';end if;
  if not exists(select 1 from private.bmw_affiliate_payouts where id=pid and amount_minor=72000) then raise exception 'payout total incorrect';end if;
  perform private.bmw_affiliate_review_payout(pid,'requested','cancelled');
@@ -116,7 +118,7 @@ do $api$
 declare n integer;
 begin
  select count(*) into n from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='public' and p.proname like 'bmw_affiliate_%';
- if n<>6 then raise exception 'affiliate public API count mismatch: %',n;end if;
+ if n<>8 then raise exception 'affiliate public API count mismatch: %',n;end if;
  if exists(select 1 from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='public' and p.proname like 'bmw_affiliate_%' and (has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE') or has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'affiliate public wrapper exposed';end if;
 end $api$;
 -- Hosted owner helper may check role only. Explicit JWT assurance must still deny AAL1.
