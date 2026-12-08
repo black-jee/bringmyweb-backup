@@ -5,6 +5,8 @@ on:
     paths:
       - 'supabase/proposals/affiliate-*.sql'
       - 'supabase/functions/_shared/affiliate-*.js'
+      - 'supabase/functions/affiliate-reconciliation-worker/**'
+      - 'tests/site-studio/affiliate-worker-schedule-assertions.sql'
       - 'tests/site-studio/affiliate-*.test.js'
       - 'src/site-studio/affiliate/**'
       - 'src/site-studio/BhavishyaDashboardApp.jsx'
@@ -114,6 +116,13 @@ jobs:
           psql "$db" -X -v ON_ERROR_STOP=1 -c "set role bmw_affiliate_worker; select private.bmw_affiliate_worker_payment_context('pay_untracked');"
           if psql "$db" -X -v ON_ERROR_STOP=1 -c 'set role bmw_affiliate_worker; select * from private.bmw_affiliate_commissions'; then echo 'worker direct table read accepted'; exit 1; fi
           if psql "$db" -X -v ON_ERROR_STOP=1 -c 'set role bmw_affiliate_worker; select private.bmw_affiliate_request_withdrawal()'; then echo 'worker withdrawal accepted'; exit 1; fi
+
+      - name: Check hosted worker entrypoint and durable cursor boundary
+        run: |
+          set -euo pipefail
+          npx --yes deno@2.9.6 check supabase/functions/affiliate-reconciliation-worker/index.ts
+          db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
+          psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-worker-schedule-assertions.sql
 
       - name: Verify separate payout evidence worker privilege boundary
         run: |
