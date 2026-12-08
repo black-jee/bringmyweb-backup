@@ -6,6 +6,9 @@ const loadWorkspaceModule = () => import("./SiteStudioWorkspace.jsx");
 const LazySiteStudioWorkspace = lazy(() => loadWorkspaceModule().then((module) => ({ default: module.SiteStudioWorkspace })));
 const LazySiteStudioPublicPage = lazy(() => loadWorkspaceModule().then((module) => ({ default: module.SiteStudioPublicPage })));
 import { getSiteStudioDeploymentAccess } from "./deployment-environment.js";
+import {captureAffiliateReferral,readAffiliateReferral,clearAffiliateReferral,createAffiliateClient} from "./affiliate/affiliate-client.js";
+const LazyAffiliatePanel=lazy(()=>import("./affiliate/AffiliatePanel.jsx"));
+const AFFILIATE_ENABLED=import.meta.env.VITE_SITE_AFFILIATE_ENABLED==="true";
 import { restoreAuthSession } from "./auth/session-restore.js";
 import { canPlatformOwnerEnterSiteStudio } from "./auth/site-studio-access.js";
 import { getPublicSiteSlug } from "./public-site-route.js";
@@ -52,6 +55,21 @@ export default function SiteStudioApp() {
   });
   const canOpenSiteStudio = deploymentAccess.allowed;
   const canResolveAuth = canOpenSiteStudio || deploymentAccess.status === "production-schema-pending";
+
+  useEffect(()=>{
+    if(!AFFILIATE_ENABLED||!canOpenSiteStudio||isPublicRoute||!(isPublicHomeRoute||isAuthRoute))return;
+    try{captureAffiliateReferral({search:window.location.search,storage:window.localStorage,enabled:true});}catch{}
+  },[canOpenSiteStudio,isPublicRoute,isPublicHomeRoute,isAuthRoute]);
+  useEffect(()=>{
+    if(!AFFILIATE_ENABLED||!canOpenSiteStudio||authStatus!=="allowed"||!user?.id||passwordRecovery)return;
+    let active=true;
+    try{
+      const storage=window.localStorage;
+      const code=readAffiliateReferral(storage);
+      if(code)createAffiliateClient({supabase,enabled:true}).attribute(code).then(()=>{if(active&&readAffiliateReferral(storage)===code)clearAffiliateReferral(storage);}).catch(()=>{});
+    }catch{}
+    return()=>{active=false;};
+  },[canOpenSiteStudio,authStatus,user?.id,passwordRecovery]);
 
   // Let React.lazy load the workspace only after the account access check.
   // Anonymous deep links must not eagerly download the private workspace.
@@ -273,6 +291,7 @@ export default function SiteStudioApp() {
   if (authStatus === "signed-out") return <SiteStudioAuthExperience mode={authMode} notice={accessMessage || callbackNotice} productionOwnerAuth={deploymentEnvironment === "production"}/>;
   if (!canOpenSiteStudio) return <main className="studio-state studio-status-page studio-deployment-status"><section className="studio-status-card" role="alert"><h1>Production Site Studio setup pending</h1><p>Owner identity verification is complete. Workspace data and public publishing remain paused until the Production readiness flag is explicitly enabled.</p></section></main>;
   if (!user) return <StudioLoadingState title="Opening your workspace" description="Your account is verified. Preparing your websites and tools…"/>;
+  if(AFFILIATE_ENABLED&&pathname==="/studio"&&new URLSearchParams(window.location.search).get("page")==="affiliate")return <Suspense fallback={<SiteStudioLoading/>}><main><a href="/studio">Back to workspace</a><LazyAffiliatePanel key={user.id} supabase={supabase} userId={user.id} enabled origin={window.location.origin}/></main></Suspense>;
   return <Suspense fallback={<SiteStudioLoading title="Preparing your workspace" message="Preparing your workspace… Loading your websites and tools…" />}><LazySiteStudioWorkspace user={user} onSignOut={()=>supabase.auth.signOut()}/></Suspense>;
 }
 
