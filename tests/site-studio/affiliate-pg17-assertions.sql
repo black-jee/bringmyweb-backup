@@ -5,7 +5,7 @@ begin
  insert into auth.users(id) values(a),(b),(c);
  perform set_config('fixture.uid',a::text,true);
  begin perform private.bmw_affiliate_register(); raise exception 'disabled registration accepted'; exception when insufficient_privilege then null; end;
- update private.bmw_affiliate_program_settings set enabled=true,operator_enabled=true;
+ update private.bmw_affiliate_program_settings set enabled=true,operator_enabled=true,accrual_enabled=true;
  partner:=private.bmw_affiliate_register();
  if partner is distinct from private.bmw_affiliate_register() then raise exception 'registration not idempotent';end if;
  select referral_code into code from private.bmw_affiliates where id=partner;
@@ -21,9 +21,18 @@ begin
  update private.site_publishing_orders set payment_mode='live' where id=o;
  if private.bmw_affiliate_record_verified_order(o) is not null then raise exception 'unverified commission accepted';end if;
  insert into private.site_publishing_payment_evidence values(o,'live','order_fixture','pay_fixture',30000,'INR','processed',now());
+ update private.bmw_affiliate_program_settings set accrual_enabled=false;
+ if private.bmw_affiliate_record_verified_order(o) is not null then raise exception 'closed accrual accepted';end if;
+ update private.bmw_affiliate_program_settings set accrual_enabled=true;
+ insert into private.site_live_payment_upgrade_orders values(gen_random_uuid(),b,'paid',now()-interval '1 day');
+ if private.bmw_affiliate_record_verified_order(o) is not null then raise exception 'historical upgrade commission accepted';end if;
+ delete from private.site_live_payment_upgrade_orders where owner_user_id=b;
  commission:=private.bmw_affiliate_record_verified_order(o);
  if commission is null then raise exception 'verified commission missing';end if;
  if commission is distinct from private.bmw_affiliate_record_verified_order(o) then raise exception 'commission retry mismatch';end if;
+ if not exists(select 1 from private.bmw_affiliate_reconcile_order_batch(null,null,1) r where r.order_id=o and r.commission_id=commission) then raise exception 'batch reconciliation failed';end if;
+ if exists(select 1 from private.bmw_affiliate_reconcile_order_batch(now(),o,1)) then raise exception 'batch cursor repeated order';end if;
+ begin perform private.bmw_affiliate_reconcile_order_batch(null,null,51);raise exception 'unbounded batch accepted';exception when invalid_parameter_value then null;end;
  if not exists(select 1 from private.bmw_affiliate_commissions where id=commission and commission_minor=6000 and status='held') then raise exception 'commission incorrect';end if;
  begin perform private.bmw_affiliate_owner_queue();raise exception 'nonowner admitted';exception when insufficient_privilege then null;end;
  perform set_config('fixture.uid',a::text,true);

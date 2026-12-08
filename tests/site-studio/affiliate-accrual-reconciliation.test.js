@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import {readFileSync} from "node:fs";
+const read=p=>readFileSync(new URL("../../"+p,import.meta.url),"utf8");
+test("accrual gate is independently disabled and prior upgrade history disqualifies",()=>{const s=read("supabase/proposals/affiliate-verified-commission.sql");assert.match(s,/accrual_enabled boolean not null default false/);assert.match(s,/site_live_payment_upgrade_orders/);assert.match(s,/amount_minor not in \(30000,70000,120000\)/);});
+test("reconciliation is bounded and private without payment-path hooks",()=>{const s=read("supabase/proposals/affiliate-accrual-reconciliation.sql");assert.match(s,/p_limit not between 1 and 50/);assert.match(s,/\(o.paid_at,o.id\)>\(p_after_paid_at,p_after_id\)/);assert.match(s,/revoke all on function private.bmw_affiliate_reconcile_order_batch/);assert.doesNotMatch(s,/create trigger|grant execute/i);});

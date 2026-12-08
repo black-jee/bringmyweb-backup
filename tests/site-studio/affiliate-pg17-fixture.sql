@@ -12,3 +12,5 @@ create function private.is_platform_owner_aal2() returns boolean language sql st
 create table private.site_publishing_orders(id uuid primary key, owner_user_id uuid, payment_mode text, status text, paid_at timestamptz, currency text, provider_order_id text,provider_payment_id text,amount_minor integer);
 create table private.site_publishing_payment_evidence(order_id uuid,payment_mode text,provider_order_id text,provider_payment_id text,amount_minor integer,currency text,processing_status text,processed_at timestamptz);
 create table private.site_live_payment_refund_reviews(publishing_order_id uuid,status text);
+
+create table private.site_live_payment_upgrade_orders(id uuid primary key,owner_user_id uuid,status text,paid_at timestamptz);

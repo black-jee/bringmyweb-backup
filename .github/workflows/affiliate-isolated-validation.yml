@@ -50,7 +50,7 @@ jobs:
           test "$(psql "$db" -X -qAt -c 'show server_version_num')" -ge 170000
           test "$(psql "$db" -X -qAt -c 'show server_version_num')" -lt 180000
           psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-pg17-fixture.sql
-          for f in foundation registration-attribution verified-commission dashboard-payout-ledger payout-reservations payment-adjustments owner-review owner-account-transitions withdrawal-request commission-approval payout-destination payout-review payout-settlement customer-api operator-api; do
+          for f in foundation registration-attribution verified-commission accrual-reconciliation dashboard-payout-ledger payout-reservations payment-adjustments owner-review owner-account-transitions withdrawal-request commission-approval payout-destination payout-review payout-settlement customer-api operator-api; do
             psql "$db" -X -v ON_ERROR_STOP=1 -f "supabase/proposals/affiliate-$f.sql"
           done
           psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-pg17-assertions.sql
@@ -65,7 +65,7 @@ jobs:
           psql "$base" -X -v ON_ERROR_STOP=1 -c 'create database affiliate_enrollment_fixture'
           db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_enrollment_fixture'
           sed '/^create role anon;/d' tests/site-studio/affiliate-pg17-fixture.sql | psql "$db" -X -v ON_ERROR_STOP=1
-          psql "$db" -X -v ON_ERROR_STOP=1 -c 'alter table private.site_publishing_orders drop column payment_mode; alter table private.site_publishing_payment_evidence drop column payment_mode; drop table private.site_live_payment_refund_reviews;'
+          psql "$db" -X -v ON_ERROR_STOP=1 -c 'alter table private.site_publishing_orders drop column payment_mode; alter table private.site_publishing_payment_evidence drop column payment_mode; drop table private.site_live_payment_refund_reviews; drop table private.site_live_payment_upgrade_orders;'
           python scripts/assemble-affiliate-enrollment-preview.py > /tmp/affiliate-enrollment.sql
           if psql "$base" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-enrollment.sql; then echo 'unsafe installation accepted'; exit 1; fi
           psql "$db" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-enrollment.sql
