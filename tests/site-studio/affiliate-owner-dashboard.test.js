@@ -29,3 +29,14 @@ test("remaining owner directory entries use real read-only sources",()=>{
  assert.ok(modules.includes('Provider health is not connected'));
  assert.doesNotMatch(modules,/\.enroll\(|\.updateUser\(|\.rpc\(/);
 });
+
+test("private owner route requires explicit Testing001 Preview flag and notifications respect feature gates",()=>{
+ const entry=read("src/main.jsx"),owner=read("src/site-studio/BhavishyaDashboardApp.jsx");
+ assert.match(entry,/VITE_SITE_OWNER_PREVIEW_ENABLED === "true"/);
+ assert.match(entry,/VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview"/);
+ assert.ok(entry.includes('https://vctyqqzedytovfsayqae.supabase.co'));
+ assert.ok(entry.includes('isBhavishyaDashboardRoute && ownerPreviewEnabled'));
+ assert.ok(owner.includes('if (CUSTOMER_SUPPORT_ENABLED) requests.push'));
+ assert.ok(owner.includes('onClick={() => openNotification(item)}'));
+ assert.ok(owner.includes('["websites","customers","billing","templates","health","security"].map'));
+});

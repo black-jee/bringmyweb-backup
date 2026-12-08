@@ -70,6 +70,11 @@ if (deploymentEnvironment === "preview" && supabaseUrl.hostname !== testing001Ho
   process.exit(1);
 }
 
+if (deploymentEnvironment === "production" && ["VITE_SITE_OWNER_PREVIEW_ENABLED","VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW","VITE_SITE_AFFILIATE_ENABLED","VITE_SITE_AFFILIATE_OPERATOR_ENABLED"].some(name => process.env[name]?.trim().toLowerCase() === "true")) {
+  console.error("[deployment-env] Refusing Production build: unreleased owner or affiliate flags are enabled.");
+  process.exit(1);
+}
+
 if (deploymentEnvironment === "production"
   && process.env.VITE_SITE_TEST_PAYMENT_LANE_ENABLED?.trim().toLowerCase() !== "false") {
   console.error("[deployment-env] Refusing Production build: VITE_SITE_TEST_PAYMENT_LANE_ENABLED must be false; Test Mode payment flows are QA-only.");

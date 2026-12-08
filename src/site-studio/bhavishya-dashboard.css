@@ -777,3 +777,5 @@ button.bhavishya-module-tile:hover{
 .bhavishya-existing-card p,.bhavishya-existing-card small{color:var(--bh-muted);line-height:1.55}
 .bhavishya-dashboard button:focus-visible,.bhavishya-dashboard input:focus-visible,.bhavishya-dashboard select:focus-visible{outline:3px solid var(--bh-accent);outline-offset:3px}
 @media(max-width:600px){.bhavishya-nav{flex-wrap:nowrap;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin}.bhavishya-nav button{flex-shrink:0;min-height:44px}.bhavishya-dashboard .bhavishya-overview{margin-top:16px}.bhavishya-existing-card{padding:16px}}
+
+.bhavishya-notification-list .bhavishya-notification-item{width:100%;display:flex;align-items:flex-start;gap:12px;text-align:left;background:transparent;border:0;border-radius:10px;color:inherit;font:inherit;padding:8px;cursor:pointer}.bhavishya-notification-item:hover{background:var(--bh-soft)}.bhavishya-notification-item>div{min-width:0;overflow-wrap:anywhere}

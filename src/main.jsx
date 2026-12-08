@@ -31,7 +31,8 @@ class AppErrorBoundary extends Component {
 const root = createRoot(document.getElementById("root"));
 const isPublishedSiteRoute = /^\/site\/[^/]+\/?$/.test(window.location.pathname);
 const isBhavishyaDashboardRoute = /^\/bhavishya\/?$/.test(window.location.pathname);
-// First launch is customer-only. Do not load the legacy owner dashboard or its login.
+// Production remains customer-only. Explicit Testing001 Preview can open the private owner workspace.
+const ownerPreviewEnabled = import.meta.env.VITE_SITE_OWNER_PREVIEW_ENABLED === "true" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
 // Retain the old route as a safe informational page instead of an authentication path.
 function OwnerDashboardUnavailable() {
   return (
@@ -68,6 +69,8 @@ if (isPublishedSiteRoute) {
 // template registry and visual editors are not downloaded by public visitors.
 const appModule = (isPublishedSiteRoute
   ? import("./site-studio/SiteStudioPublicApp.jsx")
+  : isBhavishyaDashboardRoute && ownerPreviewEnabled
+    ? import("./site-studio/BhavishyaOwnerPreview.jsx")
   : isBhavishyaDashboardRoute
     ? Promise.resolve({ default: OwnerDashboardUnavailable })
     : import("./site-studio/SiteStudioApp.jsx")
