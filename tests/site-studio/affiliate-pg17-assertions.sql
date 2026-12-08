@@ -84,9 +84,11 @@ begin
  insert into private.bmw_affiliate_commissions(affiliate_id,referred_user_id,provider_payment_id,payment_mode,currency,eligible_amount_minor,captured_at,eligible_after)
  values(partner,b,'pay_payout_fixture_'||i,'live','INR',120000,now()-interval '19 days',now()-interval '4 days') returning id into cid;
  perform set_config('fixture.uid',a::text,true);
- if private.bmw_affiliate_approve_cleared_commission(cid) then raise exception 'approval without clearance';end if;
+ if not exists(select 1 from public.bmw_affiliate_owner_commissions() where commission_id=cid and not can_approve) then raise exception 'uncleared review status missing';end if;
+ if public.bmw_affiliate_owner_approve_commission(cid) then raise exception 'approval without clearance';end if;
  insert into private.bmw_affiliate_payment_clearance values(cid,now(),'pay_payout_fixture_'||i,repeat('b',64),true);
- if not private.bmw_affiliate_approve_cleared_commission(cid) then raise exception 'clear commission approval failed';end if;
+ if not exists(select 1 from public.bmw_affiliate_owner_commissions() where commission_id=cid and can_approve) then raise exception 'cleared review status missing';end if;
+ if not public.bmw_affiliate_owner_approve_commission(cid) then raise exception 'clear commission approval failed';end if;
  end loop;
  if not exists(select 1 from private.bmw_affiliate_withdrawal_status() where available_minor=72000 and request_enabled and minimum_minor=50000) then raise exception 'withdrawable balance mismatch';end if;
  pid:=private.bmw_affiliate_request_withdrawal();
@@ -135,7 +137,7 @@ do $api$
 declare n integer;
 begin
  select count(*) into n from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='public' and p.proname like 'bmw_affiliate_%';
- if n<>10 then raise exception 'affiliate public API count mismatch: %',n;end if;
+ if n<>12 then raise exception 'affiliate public API count mismatch: %',n;end if;
  if exists(select 1 from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='public' and p.proname like 'bmw_affiliate_%' and (has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE') or has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'affiliate public wrapper exposed';end if;
 end $api$;
 -- Hosted owner helper may check role only. Explicit JWT assurance must still deny AAL1.

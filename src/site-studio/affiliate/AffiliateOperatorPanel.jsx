@@ -1,6 +1,7 @@
 import React,{useEffect,useState,useRef} from "react";
 import "./affiliate-dashboard.css";
 import AffiliatePayoutReview from "./AffiliatePayoutReview.jsx";
+import AffiliateCommissionReview from "./AffiliateCommissionReview.jsx";
 export default function AffiliateOperatorPanel({supabase,enabled=false,userId}){
  const enrollmentOnly=import.meta.env.VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW==="true";
  const payoutActionsEnabled=!enrollmentOnly&&import.meta.env.VITE_SITE_AFFILIATE_WITHDRAWALS_ENABLED==="true";
@@ -55,6 +56,7 @@ export default function AffiliateOperatorPanel({supabase,enabled=false,userId}){
  {state.loading?<p role="status">Loading review queue…</p>:state.error?<p role="alert">Review unavailable. Verify owner access and try again.</p>:<>
  <article><h2>Pending applications (latest 50)</h2>{state.applications.length===0?<p>No pending applications.</p>:state.applications.map(a=><p key={a.affiliate_id}><button disabled={busy} onClick={()=>{setSelected(a.affiliate_id);setReason("");}}>{a.affiliate_id}</button></p>)}
  {selected&&<div><p>Selected application: {selected}</p><label>Approval reason<input value={reason} maxLength={500} onChange={e=>setReason(e.target.value)}/></label><button disabled={busy||reason.trim().length<5} onClick={approve}>Approve application</button><button disabled={busy} onClick={()=>setSelected("")}>Cancel</button></div>}</article>
+ {payoutActionsEnabled&&<AffiliateCommissionReview key={userId} supabase={supabase} enabled={payoutActionsEnabled}/>}
  {!enrollmentOnly&&<article><h2>Latest 50 payout requests</h2>{state.payouts.length===0?<p>No payouts.</p>:state.payouts.map(p=><div key={p.payout_id}><p>{p.payout_id} · ₹{(Number(p.amount_minor)/100).toFixed(2)} · {p.payout_status}{p.has_adjustment?" · Adjustment recorded":""}{p.has_recovery_debt?" · Recovery debt":""}</p><AffiliatePayoutReview payout={p} supabase={supabase} enabled={payoutActionsEnabled} onUpdated={()=>setRevision(v=>v+1)}/></div>)}<p>No transfer is initiated by this dashboard. Settlement requires independently verified evidence.</p></article>}</>}
  </section>;
 }

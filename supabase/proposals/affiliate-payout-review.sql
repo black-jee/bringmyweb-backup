@@ -17,7 +17,7 @@ begin
  if v_payout.status is distinct from p_expected then raise exception 'affiliate_payout_state_changed' using errcode='40001'; end if;
  perform private.bmw_affiliate_assert_payout_integrity(p_id);
  if p_next='reviewing' and (
- not exists(select 1 from private.bmw_affiliates a where a.id=v_affiliate and a.status='active')
+ not exists(select 1 from private.bmw_affiliates a join auth.users u on u.id=a.owner_user_id where a.id=v_affiliate and a.status='active' and (u.banned_until is null or u.banned_until<=pg_catalog.now()) and coalesce(u.raw_app_meta_data->>'account_suspended','false')<>'true' and not exists(select 1 from private.account_deletion_jobs d where d.user_id=u.id))
  or exists(select 1 from private.bmw_affiliate_recovery_debts d join private.bmw_affiliate_commissions c on c.id=d.commission_id where c.affiliate_id=v_affiliate)
  or exists(select 1 from private.bmw_affiliate_payout_items i join private.bmw_affiliate_commissions c on c.id=i.commission_id
  where i.payout_id=p_id and (
