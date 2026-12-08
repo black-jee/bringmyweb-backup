@@ -198,7 +198,7 @@ export const SITE_STUDIO_TEMPLATE_REGISTRY = createTemplatePackageRegistry([
       tier: "free",
       tags: ["universal", "business", "services", "products", "portfolio", "enquiry"],
       useCases: ["Small business", "Salon", "Restaurant", "Shop", "Freelancer", "Consultant", "Coach", "Photographer", "Events", "Home services"],
-      status: "active"
+      status: "retired"
     },
     preview: {
       stylesheets: ["./packages/dimw-universal-business/styles.css"],
@@ -218,7 +218,7 @@ export const SITE_STUDIO_TEMPLATE_REGISTRY = createTemplatePackageRegistry([
       tier: "free",
       tags: ["digital-agency", "marketing", "lead-generation", "services", "portfolio", "enquiry"],
       useCases: ["Digital marketing agency", "Growth studio", "Performance marketing", "Creative agency", "Marketing consultant"],
-      status: "active"
+      status: "retired"
     },
     preview: {
       stylesheets: ["./packages/leadflow-digital-agency/styles.css"],

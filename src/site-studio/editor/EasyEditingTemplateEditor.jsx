@@ -1,3 +1,4 @@
+import { buildSamplePreview, supportsSampleContent } from "../packages/sample-preview.js";
 import {CREATIVE_PACKAGES,creativeCropRatio} from "../packages/business-creative-presets.js";
 import {skillCropRatio,SKILL_PACKAGE} from "../packages/skillbridge-education/design-presets.js";
 import {bioTabStorage,writeBioRecovery,clearBioRecovery} from "../packages/bio-studio/draft-recovery.js";
@@ -116,6 +117,8 @@ export default function EasyEditingTemplateEditor({
   useEffect(()=>{if(tourStep===1&&bioCustomizing)setTourStep(2);if(tourStep===3&&!bioCustomizing)setTourStep(4);},[tourStep,bioCustomizing]);
 
   const [assetUrls, setAssetUrls] = useState(() => ({ ...initialAssetUrls }));
+  const [showSampleImages, setShowSampleImages] = useState(false);
+  const display = useMemo(() => buildSamplePreview(manifest.packageId, document, assetUrls, showSampleImages), [manifest.packageId, document, assetUrls, showSampleImages]);
   const [selection, setSelection] = useState(null);
   const [panelOpen, setPanelOpen] = useState(false);
   const [stackModeOpen, setStackModeOpen] = useState(false);
@@ -372,7 +375,8 @@ export default function EasyEditingTemplateEditor({
     {error && !bioCustomizing && <p className="easy-editing__error" role="alert">{error}</p>}
     {!bioCustomizing && <section className="easy-editing__canvas" aria-label="Website preview">
       <div className="easy-editing__canvas-hint">YOUR WEBSITE PREVIEW <span>Tap text, images or buttons to edit</span></div>
-      {Renderer ? <div className="easy-editing__render" onClickCapture={selectFromCanvas} onSubmitCapture={(event) => { event.preventDefault(); event.stopPropagation(); }} onDoubleClickCapture={(event) => { event.preventDefault(); event.stopPropagation(); }}><Renderer document={document} preview assetUrls={assetUrls}/></div> : <p className="easy-editing__note">This template renderer is unavailable.</p>}
+      {supportsSampleContent(manifest.packageId) && <label className="easy-editing__sample-toggle" style={{display:"flex",alignItems:"center",gap:8,padding:"8px 12px"}}><input type="checkbox" checked={showSampleImages} onChange={event=>setShowSampleImages(event.target.checked)}/> Show sample images <small>(preview only)</small></label>}
+      {Renderer ? <div className="easy-editing__render" onClickCapture={selectFromCanvas} onSubmitCapture={(event) => { event.preventDefault(); event.stopPropagation(); }} onDoubleClickCapture={(event) => { event.preventDefault(); event.stopPropagation(); }}><Renderer document={display.document} preview assetUrls={display.assetUrls}/></div> : <p className="easy-editing__note">This template renderer is unavailable.</p>}
     </section>}
     {panelOpen && !bioCustomizing && <aside
       className={"easy-editing__panel" + (panelMode === "stack" ? " is-stack-mode" : "")}
