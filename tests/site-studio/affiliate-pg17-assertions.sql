@@ -16,11 +16,11 @@ begin
  perform set_config('fixture.owner','no',true);
  if not private.bmw_affiliate_attribute(code) then raise exception 'valid attribution rejected';end if;
  if private.bmw_affiliate_attribute(code) then raise exception 'duplicate attribution accepted';end if;
- insert into private.site_publishing_orders values(o,b,'test','paid',now(),'INR','order_fixture','pay_fixture',30000);
+ insert into private.site_publishing_orders(id,owner_user_id,payment_mode,status,paid_at,currency,provider_order_id,provider_payment_id,amount_minor) values(o,b,'test','paid',now(),'INR','order_fixture','pay_fixture',30000);
  if private.bmw_affiliate_record_verified_order(o) is not null then raise exception 'test commission accepted';end if;
  update private.site_publishing_orders set payment_mode='live' where id=o;
  if private.bmw_affiliate_record_verified_order(o) is not null then raise exception 'unverified commission accepted';end if;
- insert into private.site_publishing_payment_evidence values(o,'live','order_fixture','pay_fixture',30000,'INR','processed',now());
+ insert into private.site_publishing_payment_evidence(order_id,payment_mode,provider_order_id,provider_payment_id,amount_minor,currency,processing_status,processed_at) values(o,'live','order_fixture','pay_fixture',30000,'INR','processed',now());
  update private.bmw_affiliate_program_settings set accrual_enabled=false;
  if private.bmw_affiliate_record_verified_order(o) is not null then raise exception 'closed accrual accepted';end if;
  update private.bmw_affiliate_program_settings set accrual_enabled=true;
