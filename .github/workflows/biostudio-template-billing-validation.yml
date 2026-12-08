@@ -12,7 +12,7 @@ permissions:
 jobs:
   isolated:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 12
     services:
       postgres:
         image: postgres:17
@@ -53,5 +53,11 @@ jobs:
         run: |
           node scripts/check-site-studio-theme-isolation.mjs
           ./node_modules/.bin/vite build
+      - name: Install isolated browser test dependency
+        run: |
+          npm install --prefix "$RUNNER_TEMP/bmw-browser" --no-save --ignore-scripts playwright@1.58.2
+          "$RUNNER_TEMP/bmw-browser/node_modules/.bin/playwright" install chromium
+      - name: Test reactive BioStudio live preview on mobile and desktop
+        run: NODE_PATH="$RUNNER_TEMP/bmw-browser/node_modules" node scripts/check-bio-reactive-preview.cjs
       - name: Record source revision
         run: git rev-parse HEAD
