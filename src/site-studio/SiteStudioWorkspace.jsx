@@ -2826,7 +2826,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         <button className="studio-secondary" type="button" onClick={()=>setScreen("editor-mode")}>Edit website</button><button className="studio-primary" type="button" onClick={()=>void publish(activeDraft)} disabled={busy}>Publish website <ArrowRight size={16}/></button>
       </div>
     </header>
-    <div className="studio-preview-banner" role="status" aria-live="polite">Private preview · Publish when you are ready. Your saved changes stay private until publication is confirmed.</div>
+    <div className="studio-preview-banner" role="status" aria-live="polite">Private preview · Only you can see this version until you publish it. Publish when you are ready.</div>
     {(() => { const TemplateRenderer = getSiteStudioTemplate(activeDraft.packageId)?.Renderer; return TemplateRenderer ? <div className="studio-customer-site-renderer"><TemplateRenderer document={activeDraft.document} preview assetUrls={assetUrls} /></div> : <div className="studio-alert">This template release is not installed.</div>; })()}
   </main>;
 
