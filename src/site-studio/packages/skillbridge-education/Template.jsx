@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { recoverSampleImage } from "../sample-preview.js";
 import UniversalFormSection from "../../forms/UniversalFormSection.jsx";
 import { validateEnquiryContact } from "../../renderer/enquiry-validation.js";
 import {skillThemeVariables,skillPalette} from "./design-presets.js";
@@ -27,7 +28,7 @@ const asset = (id, urls) => id && urls && typeof urls[id] === "string" ? urls[id
 function ImageSlot({ assetId, alt, assetUrls, fieldPath, altPath, label, className = "" }) {
   const src = asset(assetId, assetUrls);
   return <div className={"dimw-image-slot " + className}>
-    {src ? <img src={src} alt={alt || label || "Academy image"} loading={className==="dimw-hero-image"?"eager":"lazy"} decoding="async" {...bind(fieldPath)} /> :
+    {src ? <img key={src} src={src} onError={event=>recoverSampleImage(event,assetId)} alt={alt || label || "Academy image"} loading={className==="dimw-hero-image"?"eager":"lazy"} decoding="async" {...bind(fieldPath)} /> :
       <div className="dimw-image-placeholder" role="img" aria-label={alt || label || "Image placeholder"} {...bind(fieldPath)}>
       {className === "dimw-hero-image" ? <svg className="skillbridge-study-art" viewBox="0 0 480 360" aria-hidden="true" focusable="false">
         <circle cx="240" cy="180" r="150" fill="#DBEAFE"/><circle cx="360" cy="70" r="27" fill="#FBBF24"/><path d="M45 294h390" stroke="#93C5FD" strokeWidth="3" strokeLinecap="round"/>

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { buildSamplePreview } from "../../src/site-studio/packages/sample-preview.js";
+import { buildSamplePreview, sampleImageFallback, recoverSampleImage } from "../../src/site-studio/packages/sample-preview.js";
 const ids=["tpl_biostudio_v1","tpl_skillbridge_education_v1"];
 for(const id of ids) {
   test(id+" sample assets are display-only, preserve real content and are reversible",()=>{
@@ -17,7 +17,7 @@ for(const id of ids) {
     assert.equal(on.assetUrls.real,"/real.jpg");
     assert.equal(JSON.stringify(doc),snapshot);
     assert.deepEqual(urls,{real:"/real.jpg"});
-    for(const [key,url] of Object.entries(on.assetUrls)) if(key.startsWith("__bmw_sample_")) assert.ok(existsSync("public"+url));
+    for(const [key,url] of Object.entries(on.assetUrls)) if(key.startsWith("__bmw_sample_")) assert.ok(existsSync("public"+(sampleImageFallback(key)||url)));
     assert.strictEqual(buildSamplePreview(id,doc,urls,false).document,doc);
   });
 }
@@ -26,4 +26,18 @@ test("retired templates remain registered but only BioStudio and SkillBridge are
   assert.equal((registry.match(/status: "active"/g)||[]).length,2);
   for(const name of ["DIMW Universal Business","LeadFlow — Digital Agency Edition"]) assert.match(registry.slice(registry.indexOf('name: "'+name+'"'),registry.indexOf('name: "'+name+'"')+850),/status: "retired"/);
   for(const name of ["BioStudio — Instagram Storefront","SkillBridge — Education & Coaching"]) assert.match(registry.slice(registry.indexOf('name: "'+name+'"'),registry.indexOf('name: "'+name+'"')+850),/status: "active"/);
+});
+
+test("sample photos use local paths, preserve fallback assets, and never replace real images",()=>{
+  const manifest=JSON.parse(readFileSync("public/sample-content/photo-sources.json","utf8"));
+  for(const [key,photo] of Object.entries(manifest.photos)){
+    assert.equal(sampleImageFallback("__bmw_sample_"+key),"/sample-content/"+photo.fallback+".svg");
+    assert.ok(existsSync("public"+sampleImageFallback("__bmw_sample_"+key)));
+    assert.equal(new URL(photo.download).hostname,"images.pexels.com");
+  }
+  const target={src:"/sample-content/study.jpg",getAttribute(){return this.src}};
+  recoverSampleImage({currentTarget:target},"__bmw_sample_study");
+  assert.equal(target.src,"/sample-content/study.svg");
+  recoverSampleImage({currentTarget:target},"real-user-image");
+  assert.equal(target.src,"/sample-content/study.svg");
 });

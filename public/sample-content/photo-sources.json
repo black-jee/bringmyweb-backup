@@ -1,0 +1,54 @@
+{
+  "license": "https://www.pexels.com/license/",
+  "purpose": "Preview-only sample photographs. Stock subjects are not actual merchants, students, or faculty. Never copy these into published customer content.",
+  "photos": {
+    "shop-product": {
+      "id": 13292955,
+      "source": "https://www.pexels.com/photo/close-up-photo-of-a-gold-necklace-13292955/",
+      "credit": "Maryam",
+      "description": "Gold pendant necklace",
+      "download": "https://images.pexels.com/photos/13292955/pexels-photo-13292955.jpeg?auto=compress&cs=tinysrgb&w=900",
+      "fallback": "shop-product"
+    },
+    "shop-bracelet": {
+      "id": 11121558,
+      "source": "https://www.pexels.com/photo/close-up-of-a-bracelet-11121558/",
+      "credit": "Alexey Demidov",
+      "description": "Aquamarine beaded bracelet",
+      "download": "https://images.pexels.com/photos/11121558/pexels-photo-11121558.jpeg?auto=compress&cs=tinysrgb&w=900",
+      "fallback": "shop-product"
+    },
+    "shop-service": {
+      "id": 9594430,
+      "source": "https://www.pexels.com/photo/close-up-photo-of-packaging-of-a-product-9594430/",
+      "credit": "Ron Lach",
+      "description": "Small business packaging",
+      "download": "https://images.pexels.com/photos/9594430/pexels-photo-9594430.jpeg?auto=compress&cs=tinysrgb&w=1280",
+      "fallback": "shop-service"
+    },
+    "academy-classroom": {
+      "id": 8199143,
+      "source": "https://www.pexels.com/photo/students-studying-in-the-classroom-8199143/",
+      "credit": "Yan Krukau",
+      "description": "Students in a classroom",
+      "download": "https://images.pexels.com/photos/8199143/pexels-photo-8199143.jpeg?auto=compress&cs=tinysrgb&w=1280",
+      "fallback": "study"
+    },
+    "study": {
+      "id": 20593094,
+      "source": "https://www.pexels.com/photo/an-open-book-and-a-notebook-lying-next-to-a-laptop-20593094/",
+      "credit": "Beyza Yalçın",
+      "description": "Open book, notebook and laptop",
+      "download": "https://images.pexels.com/photos/20593094/pexels-photo-20593094/free-photo-of-an-open-book-and-a-notebook-lying-next-to-a-laptop.jpeg?auto=compress&cs=tinysrgb&w=900",
+      "fallback": "study"
+    },
+    "mentor": {
+      "id": 6325933,
+      "source": "https://www.pexels.com/photo/photo-of-teacher-writing-on-whiteboard-6325933/",
+      "credit": "Vanessa Garcia",
+      "description": "Teacher explaining mathematics",
+      "download": "https://images.pexels.com/photos/6325933/pexels-photo-6325933.jpeg?auto=compress&cs=tinysrgb&w=900",
+      "fallback": "mentor"
+    }
+  }
+}
