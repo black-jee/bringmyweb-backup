@@ -281,3 +281,13 @@ test("dark mode controls and styling remain paused across Site Studio", async ()
   assert.ok(!easyEditor.includes("Switch editor to dark mode") && !easyEditor.includes("Switch editor to light mode"));
   assert.ok(easyEditor.includes('data-theme="light"'));
 });
+
+
+test("affiliate navigation preserves the callback contract and is gated at both entry points",async()=>{
+ const shell=await readFile(shellPath,"utf8"),workspace=await readFile(workspacePath,"utf8");
+ assert.match(shell,/\.filter\(\(\{id\}\) => id !== "affiliate" \|\| AFFILIATE_ENABLED\)/);
+ assert.doesNotMatch(shell,/window\.location\.assign/);
+ const handler=workspace.slice(workspace.indexOf('if (next === "affiliate")'),workspace.indexOf('if (workspaceLoadScope.isPending()'));
+ assert.match(handler,/VITE_SITE_AFFILIATE_ENABLED !== "true"\) return/);
+ assert.ok(handler.indexOf("workspaceLoadScope.close()")<handler.indexOf('window.location.assign("/studio?page=affiliate")'));
+});

@@ -28,6 +28,7 @@ on:
       - 'tests/site-studio/workspace-stylesheet-preload.test.js'
       - 'tests/site-studio/auth-captcha-contract.test.js'
       - 'tests/site-studio/bhavishya-dashboard.test.js'
+      - 'tests/site-studio/refresh-shell-contract.test.js'
       - 'tests/site-studio/public-homepage-entry.test.js'
 
 permissions:

@@ -714,6 +714,13 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const activeImageLeaseRef = React.useRef(null);
   const workspaceLoadScope = useMemo(() => createWorkspaceLoadScope(r2ImageScope), [r2ImageScope]);
   const setScreen = useCallback((next) => {
+    if (next === "affiliate") {
+      if (import.meta.env.VITE_SITE_AFFILIATE_ENABLED !== "true") return;
+      workspaceLoadScope.close();
+      activeImageLeaseRef.current = null;
+      window.location.assign("/studio?page=affiliate");
+      return;
+    }
     if (workspaceLoadScope.isPending() || ["sites", "templates", "template-preview", "profile", "billing", "help", "inbox"].includes(next)) {
       if (workspaceLoadScope.close()) { setBusy(false); setRouteRestoring(false); }
       activeImageLeaseRef.current = null;
