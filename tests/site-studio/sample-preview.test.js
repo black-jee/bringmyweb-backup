@@ -28,14 +28,29 @@ test("retired templates remain registered but only BioStudio and SkillBridge are
   for(const name of ["BioStudio — Instagram Storefront","SkillBridge — Education & Coaching"]) assert.match(registry.slice(registry.indexOf('name: "'+name+'"'),registry.indexOf('name: "'+name+'"')+850),/status: "active"/);
 });
 
-test("sample photos use local paths, preserve fallback assets, and never replace real images",()=>{
+test("sample photos use fixed HTTPS sources, preserve fallback assets, and never replace real images",()=>{
   const manifest=JSON.parse(readFileSync("public/sample-content/photo-sources.json","utf8"));
   for(const [key,photo] of Object.entries(manifest.photos)){
     assert.equal(sampleImageFallback("__bmw_sample_"+key),"/sample-content/"+photo.fallback+".svg");
     assert.ok(existsSync("public"+sampleImageFallback("__bmw_sample_"+key)));
     assert.equal(new URL(photo.download).hostname,"images.pexels.com");
   }
-  const target={src:"/sample-content/study.jpg",getAttribute(){return this.src}};
+  const doc={sections:[{type:"header",props:{logoAssetId:""}},{type:"hero",props:{heroImageAssetId:""}},{type:"products",props:{items:[{assetId:""},{assetId:""}]}},{type:"services",props:{items:[{assetId:""}]}},{type:"portfolio",props:{items:[{assetId:""}]}}]};
+  const seen=new Set();
+  for(const packageId of ids){
+    const display=buildSamplePreview(packageId,doc,{},true);
+    for(const [key,url] of Object.entries(display.assetUrls)){
+      const slot=key.replace("__bmw_sample_","");
+      if(Object.hasOwn(manifest.photos,slot)){
+        assert.equal(url,manifest.photos[slot].download);
+        assert.equal(new URL(url).origin,"https://images.pexels.com");
+        seen.add(slot);
+      } else assert.ok(url.startsWith("/sample-content/"));
+    }
+    assert.deepEqual(buildSamplePreview(packageId,doc,{},false).assetUrls,{});
+  }
+  assert.deepEqual([...seen].sort(),Object.keys(manifest.photos).sort());
+  const target={src:manifest.photos.study.download,getAttribute(){return this.src}};
   recoverSampleImage({currentTarget:target},"__bmw_sample_study");
   assert.equal(target.src,"/sample-content/study.svg");
   recoverSampleImage({currentTarget:target},"real-user-image");

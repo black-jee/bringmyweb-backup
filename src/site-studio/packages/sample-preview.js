@@ -4,6 +4,15 @@ const SUPPORTED = new Set(["tpl_biostudio_v1", "tpl_skillbridge_education_v1"]);
 export const supportsSampleContent = packageId => SUPPORTED.has(packageId);
 const PREFIX = "__bmw_sample_";
 const ROOT = "/sample-content/";
+// Fixed, curated external sources for private previews only. No arbitrary user URLs.
+const PHOTO_URLS = Object.freeze({
+  "shop-product": "https://images.pexels.com/photos/13292955/pexels-photo-13292955.jpeg?auto=compress&cs=tinysrgb&w=900",
+  "shop-bracelet": "https://images.pexels.com/photos/11121558/pexels-photo-11121558.jpeg?auto=compress&cs=tinysrgb&w=900",
+  "shop-service": "https://images.pexels.com/photos/9594430/pexels-photo-9594430.jpeg?auto=compress&cs=tinysrgb&w=1280",
+  "academy-classroom": "https://images.pexels.com/photos/8199143/pexels-photo-8199143.jpeg?auto=compress&cs=tinysrgb&w=1280",
+  "study": "https://images.pexels.com/photos/20593094/pexels-photo-20593094/free-photo-of-an-open-book-and-a-notebook-lying-next-to-a-laptop.jpeg?auto=compress&cs=tinysrgb&w=900",
+  "mentor": "https://images.pexels.com/photos/6325933/pexels-photo-6325933.jpeg?auto=compress&cs=tinysrgb&w=900"
+});
 const PHOTO_SLOTS = Object.freeze({"shop-product":"shop-product","shop-bracelet":"shop-product","shop-service":"shop-service","academy-classroom":"study","study":"study","mentor":"mentor"});
 export function sampleImageFallback(id) {
   if (typeof id !== "string" || !id.startsWith(PREFIX)) return undefined;
@@ -24,7 +33,7 @@ export function buildSamplePreview(packageId, document, assetUrls = {}, enabled 
   const setImage = (props, field, illustration) => {
     if (!Object.hasOwn(props, field) || props[field]) return props;
     const id = PREFIX + illustration;
-    urls[id] = ROOT + illustration + (Object.hasOwn(PHOTO_SLOTS,illustration) ? ".jpg" : ".svg");
+    urls[id] = Object.hasOwn(PHOTO_URLS, illustration) ? PHOTO_URLS[illustration] : ROOT + illustration + ".svg";
     return { ...props, [field]: id };
   };
   const sections = document.sections.map(section => {
