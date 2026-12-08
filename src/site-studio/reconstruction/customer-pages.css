@@ -88,7 +88,7 @@
 .bmw-checkout-recovery{display:grid;gap:10px;min-width:0;scroll-margin-block-start:16px}
 .bmw-checkout-recovery:empty{display:none}
 .bmw-checkout-recovery .bmw-billing-message{padding:14px 16px;border-radius:15px;gap:7px}
-.bmw-checkout-recovery-card{border-inline-start:4px solid var(--bmw-primary-hover)}
+.bmw-checkout-recovery [data-recovery-card=true]{border-inline-start:4px solid var(--bmw-primary-hover)}
 .bmw-checkout-recovery-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;margin-top:3px}
 .bmw-checkout-recovery-actions>button{width:100%;margin:0;white-space:normal}
 .bmw-checkout-recovery-actions>.studio-primary{grid-column:1/-1}
