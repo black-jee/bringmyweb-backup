@@ -58,7 +58,11 @@ export function buildCatalogueSamplePreview(packageId, document, assetUrls = {},
   if (!enabled || !supportsSampleContent(packageId) || !Array.isArray(document?.sections)) return { document, assetUrls };
   const bio = packageId === "tpl_biostudio_v1";
   const sections = document.sections.map(section => {
-    if (!section || section.enabled === false || !section.props) return section;
+    if (!section || !section.props) return section;
+    // Show the optional faculty section in the read-only catalogue example only.
+    // Never enable a hidden section in a customer draft.
+    const showFaculty = !bio && section.type === "portfolio" && Array.isArray(section.props.items) && section.props.items.length === 0;
+    if (section.enabled === false && !showFaculty) return section;
     const p = section.props;
     let props = p;
     if (section.type === "header") props = { ...p, brandName: bio ? "The Bloom Store" : "Bright Future Academy", tagline: bio ? "Thoughtful finds, made for you" : "Learn with confidence" };
@@ -70,7 +74,7 @@ export function buildCatalogueSamplePreview(packageId, document, assetUrls = {},
       props = { ...p, subtitle: "Illustrative faculty section — not a real teacher profile.", items: [{ id: "sample_mentor_1", title: "Example mathematics mentor", description: "Introduce your teaching approach and qualifications here.", category: "Mathematics", assetId: "", altText: "Stock photograph of a teacher", url: "" }] };
     }
     if (section.type === "footer") props = { ...p, copyrightText: bio ? "© The Bloom Store · Sample website" : "© Bright Future Academy · Sample website" };
-    return props === p ? section : { ...section, props };
+    return props === p ? section : { ...section, ...(showFaculty ? { enabled: true } : {}), props };
   });
   return buildSamplePreview(packageId, { ...document, sections }, assetUrls, true);
 }

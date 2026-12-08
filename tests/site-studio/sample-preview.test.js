@@ -66,7 +66,13 @@ test("catalogue example copy and mentor records are isolated from the starter dr
     assert.equal(JSON.stringify(original),snapshot);
     assert.strictEqual(buildCatalogueSamplePreview(id,original,{},false).document,original);
     assert.equal(JSON.stringify(buildSamplePreview(id,original,{},false).document),snapshot);
-    if(id===ids[1]) assert.ok(on.document.sections.find(s=>s.type==="portfolio").props.items.length>0);
+    if(id===ids[1]) {
+      const mentor=on.document.sections.find(s=>s.type==="portfolio");
+      assert.ok(mentor.props.items.length>0);
+      assert.equal(mentor.enabled,true);
+      assert.equal(original.sections.find(s=>s.type==="portfolio").enabled,false);
+      assert.ok(on.assetUrls[mentor.props.items[0].assetId]);
+    }
     assert.doesNotMatch(snapshot,/__bmw_sample_|sample_mentor_1/);
   }
 });
