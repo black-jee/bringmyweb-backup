@@ -103,6 +103,7 @@ export default function EasyEditingTemplateEditor({
   const editingContract = useMemo(() => createUniversalSimpleEditingManifest(manifest, initialDocument), [manifest, initialDocument]);
   const isBio = manifest.packageId === "tpl_biostudio_v1";
   const bioNav = useBioPanelNavigation(isBio);
+  const bioCustomizing = isBio && Boolean(bioNav.panel);
   const [assetUrls, setAssetUrls] = useState(() => ({ ...initialAssetUrls }));
   const [selection, setSelection] = useState(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -352,11 +353,11 @@ export default function EasyEditingTemplateEditor({
       </div>
     </header>
     {error && <p className="easy-editing__error" role="alert">{error}</p>}
-    <section className="easy-editing__canvas" aria-label="Website preview">
+    {!bioCustomizing && <section className="easy-editing__canvas" aria-label="Website preview">
       <div className="easy-editing__canvas-hint">YOUR WEBSITE PREVIEW <span>Tap text, images or buttons to edit</span></div>
       {Renderer ? <div className="easy-editing__render" onClickCapture={selectFromCanvas} onSubmitCapture={(event) => { event.preventDefault(); event.stopPropagation(); }} onDoubleClickCapture={(event) => { event.preventDefault(); event.stopPropagation(); }}><Renderer document={document} preview assetUrls={assetUrls}/></div> : <p className="easy-editing__note">This template renderer is unavailable.</p>}
-    </section>
-    {panelOpen && <aside
+    </section>}
+    {panelOpen && !bioCustomizing && <aside
       className={"easy-editing__panel" + (panelMode === "stack" ? " is-stack-mode" : "")}
       role="dialog"
       aria-label={panelMode === "stack" ? "Stack editing panel" : "Edit selected website content"}
@@ -416,7 +417,7 @@ export default function EasyEditingTemplateEditor({
       </>}
       <footer className="easy-editing__panel-footer"><span>Changes appear on your website preview.</span><button type="button" onClick={closePanel}>Done</button></footer>
     </aside>}
-    {isBio && bioNav.panel && <BioCustomize document={document} setDocument={setDocument} assetUrls={assetUrls} panel={bioNav.panel} navigate={bioNav.navigate} back={bioNav.back} uploadPhoto={uploadBioPhoto} onLoadEnquiries={onLoadBioEnquiries} busy={saving||Boolean(uploading)} uploadError={error} Renderer={Renderer}/>}
+    {bioCustomizing && <BioCustomize document={document} setDocument={setDocument} assetUrls={assetUrls} panel={bioNav.panel} navigate={bioNav.navigate} back={bioNav.back} uploadPhoto={uploadBioPhoto} onLoadEnquiries={onLoadBioEnquiries} busy={saving||Boolean(uploading)} uploadError={error} Renderer={Renderer} canUndo={canUndo} canRedo={canRedo} undo={undo} redo={redo} isDirty={isDirty}/>}
     {isBio && bioNav.crop && <BioPhotoEditor file={bioNav.crop.file} ratio={bioNav.crop.ratio} onCancel={()=>bioNav.finish(null)} onApply={file=>bioNav.finish(file)}/>}
     {stackModeOpen && <StackModeErrorBoundary onClose={() => setStackModeOpen(false)}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onUploadImage={onUploadImage} onAssetUploaded={(result) => setAssetUrls((current) => ({ ...current, [result.assetId]: result.publicUrl }))} onClose={() => setStackModeOpen(false)} /></StackModeErrorBoundary>}
     {issues.length > 0 && <div className="easy-editing__validation" role="status"><strong>Some content needs attention</strong>{issues.slice(0, 4).map((issue, index) => <p key={issue.path + index}>{issue.path}: {issue.message}</p>)}</div>}
