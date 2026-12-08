@@ -5,6 +5,7 @@ begin;
 create table private.bmw_affiliate_verified_destinations (
  id uuid primary key default gen_random_uuid(),
  affiliate_id uuid not null references private.bmw_affiliates(id),
+ verification_source text not null default 'provider' check(verification_source in ('provider','owner_manual')),
  provider_reference text not null unique check(char_length(provider_reference) between 8 and 160),
  masked_label text not null check(char_length(masked_label) between 3 and 80),
  verification_sha256 text not null check(verification_sha256 ~ '^[a-f0-9]{64}$'),

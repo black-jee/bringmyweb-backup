@@ -139,7 +139,7 @@ do $api$
 declare n integer;
 begin
  select count(*) into n from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='public' and p.proname like 'bmw_affiliate_%';
- if n<>12 then raise exception 'affiliate public API count mismatch: %',n;end if;
+ if n<>18 then raise exception 'affiliate public API count mismatch: %',n;end if;
  if exists(select 1 from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='public' and p.proname like 'bmw_affiliate_%' and (has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE') or has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'affiliate public wrapper exposed';end if;
 end $api$;
 -- Hosted owner helper may check role only. Explicit JWT assurance must still deny AAL1.

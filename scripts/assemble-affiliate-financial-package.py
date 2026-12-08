@@ -17,7 +17,7 @@ MODULES = (
     "positive-clearance", "commission-approval", "payout-destination",
     "destination-ingestion", "payout-review", "payout-settlement",
     "transfer-ingestion", "customer-api", "operator-api", "withdrawal-api",
-    "payout-operator-api", "commission-operator-api", "worker-context", "payout-worker-context",
+    "payout-operator-api", "commission-operator-api", "worker-context", "payout-worker-context", "manual-payout",
 )
 ENROLLMENT = frozenset((
     "foundation", "registration-attribution", "dashboard-payout-ledger",
@@ -84,7 +84,7 @@ alter table private.bmw_affiliate_payouts drop constraint bmw_affiliate_preview_
     chunks.append("""
 do $verify$
 begin
- if not exists(select 1 from private.bmw_affiliate_program_settings where singleton and not enabled and not operator_enabled and not withdrawals_enabled and not accrual_enabled and not provider_clearance_enabled) then raise exception 'affiliate_financial_flags_not_closed';end if;
+ if not exists(select 1 from private.bmw_affiliate_program_settings where singleton and not enabled and not operator_enabled and not withdrawals_enabled and not accrual_enabled and not provider_clearance_enabled and not manual_payout_enabled) then raise exception 'affiliate_financial_flags_not_closed';end if;
  if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('public','private') and p.proname like 'bmw_affiliate_%' and (has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE') or has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'affiliate_financial_excessive_grants';end if;
  if exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relkind='r' and (c.relname like 'bmw_affiliate_%' or c.relname='bmw_affiliates') and (not c.relrowsecurity or has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE') or has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE') or has_table_privilege('service_role',c.oid,'SELECT,INSERT,UPDATE,DELETE'))) then raise exception 'affiliate_financial_table_exposure';end if;
 end $verify$;
