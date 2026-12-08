@@ -1,3 +1,4 @@
+import {getTemplatePreviewPalettes,applyTemplatePreviewPalette} from "../packages/template-preview-themes.js";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { validateSiteDocument } from "../schema/validate-site-document.js";
 import { useSimpleEditorDocument } from "./useSimpleEditorDocument.js";
@@ -97,6 +98,7 @@ export default function EasyEditingTemplateEditor({
 }) {
   const { document, setDocument, isDirty, markSaved, canUndo, canRedo, undo, redo } = useSimpleEditorDocument(initialDocument);
   const editingContract = useMemo(() => createUniversalSimpleEditingManifest(manifest, initialDocument), [manifest, initialDocument]);
+  const premiumPalettes = useMemo(() => getTemplatePreviewPalettes(manifest.packageId), [manifest.packageId]);
   const [assetUrls, setAssetUrls] = useState(() => ({ ...initialAssetUrls }));
   const [selection, setSelection] = useState(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -329,6 +331,7 @@ export default function EasyEditingTemplateEditor({
         <button type="button" onClick={undo} disabled={!canUndo || saving || Boolean(uploading)}>Undo</button>
         <button type="button" onClick={redo} disabled={!canRedo || saving || Boolean(uploading)}>Redo</button>
         <button type="button" onClick={() => openStackEditing()}>Edit content</button>
+        {premiumPalettes.length > 0 && <label className="easy-editing__palette">Colours <select aria-label="Website colour palette" disabled={saving || Boolean(uploading)} value={document.metadata?.theme?.preset || ""} onChange={event=>{const preset=event.target.value;if(preset)setDocument(current=>applyTemplatePreviewPalette(manifest.packageId,current,preset));}}><option value="" disabled>Choose palette</option>{premiumPalettes.map(p=><option key={p.id} value={p.id}>{p.label}</option>)}</select></label>}
         <button type="button" onClick={() => setStackModeOpen(true)} disabled={saving || Boolean(uploading)}>Change layout</button>
         <button type="button" className="easy-editing__save" onClick={save} disabled={saving || Boolean(uploading) || issues.length > 0}>Save changes</button>
         <button type="button" className="is-primary" onClick={publish} disabled={saving || Boolean(uploading) || issues.length > 0}>Publish website</button>

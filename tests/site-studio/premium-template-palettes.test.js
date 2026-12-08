@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {getTemplatePreviewPalettes,applyTemplatePreviewPalette} from "../../src/site-studio/packages/template-preview-themes.js";
+import {validateSiteDocument} from "../../src/site-studio/schema/validate-site-document.js";
+import {paletteVariables as vars0} from "../../src/site-studio/packages/dimw-universal-business/theme-presets.js";
+import {paletteVariables as vars1} from "../../src/site-studio/packages/leadflow-digital-agency/theme-presets.js";
+import {paletteVariables as vars2} from "../../src/site-studio/packages/skillbridge-education/theme-presets.js";
+const cases=[["tpl_dimw_universal_business_v1","dimw-universal-business",vars0],["tpl_leadflow_digital_agency_v1","leadflow-digital-agency",vars1],["tpl_skillbridge_education_v1","skillbridge-education",vars2]];
+for(const [id,dir,vars] of cases)test(id+" six independent palettes preserve saved content",async()=>{const base=new URL("../../src/site-studio/packages/"+dir+"/",import.meta.url);const doc=JSON.parse(await readFile(new URL("default-data.json",base),"utf8")),schema=JSON.parse(await readFile(new URL("schema.json",base),"utf8"));const choices=getTemplatePreviewPalettes(id);assert.equal(choices.length,6);assert.equal(vars({}),undefined);for(const choice of choices){const next=applyTemplatePreviewPalette(id,doc,choice.id);assert.equal(next.sections,doc.sections);assert.equal(next.site,doc.site);assert.deepEqual(validateSiteDocument(next,schema),[]);assert.equal(vars(next)["--dimw-primary"],choice.swatches[1]);}assert.equal(applyTemplatePreviewPalette(id,doc,"__proto__"),doc);});

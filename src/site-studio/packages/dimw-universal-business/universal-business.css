@@ -1,4 +1,4 @@
-:root{--dimw-canvas:#faf8f5;--dimw-surface:#fff;--dimw-soft:#f4f1fa;--dimw-lavender:#e8e9fb;--dimw-primary:#6268d8;--dimw-primary-dark:#4d54bf;--dimw-ink:#24243a;--dimw-muted:#68687d;--dimw-border:#e8e5ef;--dimw-radius:24px;--dimw-shadow:0 18px 54px rgba(42,39,84,.09)}
+.dimw-universal-business{--dimw-canvas:#faf8f5;--dimw-surface:#fff;--dimw-soft:#f4f1fa;--dimw-lavender:#e8e9fb;--dimw-primary:#6268d8;--dimw-primary-dark:#4d54bf;--dimw-ink:#24243a;--dimw-muted:#68687d;--dimw-border:#e8e5ef;--dimw-radius:24px;--dimw-shadow:0 18px 54px rgba(42,39,84,.09)}
 .dimw-universal-business{color:var(--dimw-ink);background:var(--dimw-canvas);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.65;overflow:hidden}
 .dimw-universal-business *{box-sizing:border-box}.dimw-universal-business a{color:inherit;text-decoration:none}.dimw-universal-business img{display:block;max-width:100%}
 .dimw-universal-business button,.dimw-universal-business input,.dimw-universal-business textarea{font:inherit}
@@ -158,3 +158,9 @@
  .dimw-services--featured .dimw-service-card:first-child .dimw-card-image{grid-column:1;grid-row:auto}
  .dimw-services--featured .dimw-service-card:first-child .dimw-card-image,.dimw-services--featured .dimw-service-card:first-child .dimw-card-image img,.dimw-services--featured .dimw-service-card:first-child .dimw-card-image .dimw-image-placeholder{height:190px;min-height:190px}
 }
+
+/* Explicitly selected premium palette; preserve original styles by default. */
+.dimw-universal-business[data-premium-palette="selected"] .dimw-hero{background:linear-gradient(130deg,var(--dimw-lavender),var(--dimw-canvas) 58%,var(--dimw-soft))}
+.dimw-universal-business[data-premium-palette="selected"] .dimw-section--soft{background:var(--dimw-soft)}
+.dimw-universal-business[data-premium-palette="selected"] .dimw-image-placeholder{background:var(--dimw-lavender);color:var(--dimw-muted)}
+.dimw-universal-business[data-premium-palette="selected"] .dimw-button:focus-visible{outline-color:var(--dimw-primary)}

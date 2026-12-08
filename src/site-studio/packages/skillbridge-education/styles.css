@@ -251,3 +251,9 @@
 .skillbridge-template .dimw-final-cta-card{border-radius:20px}
 @media(max-width:640px){.skillbridge-template .dimw-hero--split-screen{min-height:0;padding:28px 20px;gap:20px}.skillbridge-template .dimw-hero-image .dimw-image-placeholder{min-height:0}.skillbridge-template .dimw-hero-art{min-height:0}.skillbridge-template .dimw-hero h1{font-size:clamp(2rem,9vw,3rem)}.skillbridge-template .dimw-hero-actions{flex-wrap:wrap}.skillbridge-template .dimw-brand{font-size:1rem}}
 @media(prefers-reduced-motion:reduce){.skillbridge-template *, .skillbridge-template *::before,.skillbridge-template *::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+
+/* Explicitly selected premium palette; preserve original styles by default. */
+.skillbridge-template[data-premium-palette="selected"] .dimw-hero{background:linear-gradient(130deg,var(--dimw-lavender),var(--dimw-canvas) 58%,var(--dimw-soft))}
+.skillbridge-template[data-premium-palette="selected"] .dimw-section--soft{background:var(--dimw-soft)}
+.skillbridge-template[data-premium-palette="selected"] .dimw-image-placeholder{background:var(--dimw-lavender);color:var(--dimw-muted)}
+.skillbridge-template[data-premium-palette="selected"] .dimw-button:focus-visible{outline-color:var(--dimw-primary)}

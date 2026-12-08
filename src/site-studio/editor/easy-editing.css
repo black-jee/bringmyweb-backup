@@ -103,3 +103,5 @@
 .easy-editing__panel-footer>button:hover{background:#4338CA}
 .easy-editing__panel-title h2{overflow-wrap:anywhere}
 @media(max-width:760px){.easy-editing__panel-footer{gap:10px;padding-top:10px}.easy-editing__panel-footer>button{min-width:90px}.easy-editing__panel-footer>span{font-size:11px}.easy-editing__panel:not(.is-stack-mode) .easy-editing__panel-body{flex:0 1 auto}}
+
+.easy-editing__palette{display:flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}.easy-editing__palette select{max-width:160px;border:1px solid #d6d7e4;border-radius:8px;padding:6px;background:white;color:#292943;font:inherit}

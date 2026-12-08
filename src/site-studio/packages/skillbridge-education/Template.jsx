@@ -1,3 +1,4 @@
+import {paletteVariables} from "./theme-presets.js";
 import React, { useEffect, useRef, useState } from "react";
 import UniversalFormSection from "../../forms/UniversalFormSection.jsx";
 import { validateEnquiryContact } from "../../renderer/enquiry-validation.js";
@@ -299,7 +300,7 @@ export default function SkillBridgeEducationTemplate({document,preview=true,onSu
  const header=sections.find(s=>s.type==="header"&&s.enabled!==false);
  const footer=sections.find(s=>s.type==="footer"&&s.enabled!==false);
  const content=sections.filter(s=>s.enabled!==false&&s.type!=="header"&&s.type!=="footer");
- return <div className="skillbridge-template">
+ return <div className="skillbridge-template" style={paletteVariables(document)} data-premium-palette={paletteVariables(document)?"selected":undefined}>
   {header?<Header section={header} assetUrls={assetUrls}/>:null}
   <main id="main-content">{content.map(section=>{const Component=RENDERERS[section.type];return Component?<Component key={section.id} section={section} assetUrls={assetUrls} preview={preview} onSubmitEnquiry={onSubmitEnquiry} onSubmitUnifiedForm={onSubmitUnifiedForm} privacyConfig={document?.privacyConfig}/>:null;})}</main>
   {footer?<Footer section={footer} sections={sections}/>:null}
