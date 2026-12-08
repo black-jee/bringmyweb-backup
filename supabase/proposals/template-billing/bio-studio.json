@@ -1,0 +1,22 @@
+{
+  "packageId": "tpl_biostudio_v1",
+  "revision": 1,
+  "currency": "INR",
+  "plans": [
+    {
+      "id": "publish_1_month",
+      "amountMinor": 30000,
+      "durationDays": 30
+    },
+    {
+      "id": "publish_3_months",
+      "amountMinor": 70000,
+      "durationDays": 90
+    },
+    {
+      "id": "publish_6_months",
+      "amountMinor": 120000,
+      "durationDays": 180
+    }
+  ]
+}
