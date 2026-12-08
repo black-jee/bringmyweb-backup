@@ -206,7 +206,7 @@ export default function StackModeDirectWorkspace({
   onUploadImage,
   onAssetUploaded,
   onClose,
-  bioNav = null, bioTools = null
+  bioNav = null, bioTools = null, previewDevice = "auto", onPreviewDeviceChange
 }) {
   const [localSelectedId, setLocalSelectedId] = useState("");
   const isBio = Boolean(bioNav);
@@ -538,11 +538,12 @@ export default function StackModeDirectWorkspace({
   const openBioTool=panel=>{if(bioBusy)return;setPreviewDesign(null);bioNav.navigate(panel);};
   useEffect(()=>{if(!isBio||!bioToolOpen)return;const type=bioPanel==="products"||bioPanel.startsWith("product:")?(isSkill?"services":"products"):bioPanel==="settings"?"contact_info":bioPanel==="styles"?"header":"";if(!type)return;const canvas=canvasRef.current,section=canvas?.querySelector("[data-section-type=\""+type+"\"]");if(!canvas||!section)return;const item=bioPanel.startsWith("product:")?Array.from(section.querySelectorAll("[data-bio-item-id]")).find(n=>n.dataset.bioItemId===bioPanel.slice(8)):null;const node=item||section;if(item)item.setAttribute("data-bio-editing","true");const frame=requestAnimationFrame(()=>{canvas.scrollTop=Math.max(0,node.getBoundingClientRect().top-canvas.getBoundingClientRect().top+canvas.scrollTop-8);});return()=>{cancelAnimationFrame(frame);item?.removeAttribute("data-bio-editing");};},[isBio,bioPanel,bioToolOpen]);
 
-  return <main className={"ss-direct-workspace"+(isBio?" bio-ps5":"")+(isSkill?" skillbridge-ps5":"") + (sections.some((item) => item.enabled === false) ? " ss-direct-workspace--has-hidden-sections" : "")} data-editing-section={selectedSection?.type || "none"} aria-label="Change website layout">
+  return <main className={"ss-direct-workspace"+(isBio?" bio-ps5":"")+(isSkill?" skillbridge-ps5":"") + (sections.some((item) => item.enabled === false) ? " ss-direct-workspace--has-hidden-sections" : "")} data-creative-device={isBio?previewDevice:undefined} data-editing-section={selectedSection?.type || "none"} aria-label="Change website layout">
     <header className="ss-direct-topbar">
       <span className="ss-direct-brand">{isDimw?"DIMW · CREATIVE STUDIO":isLead?"LEADFLOW · CREATIVE STUDIO":isSkill?"SKILLBRIDGE · CREATIVE STUDIO":isBio?"BIOSTUDIO · CREATIVE STUDIO":"CHANGE LAYOUT"}</span>
       <span className="ss-direct-step">{selectedSection ? "CUSTOMIZE " + labelFor(selectedSection).toUpperCase() : "TAP A SECTION TO CHANGE ITS LOOK"}</span>
       <div className="ss-direct-top-actions">
+        {isBio&&onPreviewDeviceChange&&<button type="button" className="bio-ps5-back bio-ps5-back-secondary" aria-label="Switch preview device" onClick={()=>onPreviewDeviceChange(previewDevice==="desktop"?"mobile":"desktop")}>{previewDevice==="desktop"?"Mobile":"Desktop"}</button>}
         {!isBio&&!selectedSection ? <button type="button" className="ss-direct-add-section" onClick={() => setAddSectionOpen((open) => !open)}>{addSectionOpen ? "Close section library" : "＋ Add section"}</button> : null}
         {isBio&&<>{bioPanel!=="hub"&&<><button type="button" className="bio-ps5-back bio-ps5-back-secondary" disabled={bioBusy} onClick={()=>{setPreviewDesign(null);bioNav.back();}}><ArrowLeft size={15}/> Back</button><button type="button" className="bio-ps5-back bio-ps5-home" aria-label="Main screen" title="Return to customization home" disabled={bioBusy} onClick={()=>{setPreviewDesign(null);setCommittedDesign(null);setSectionTab("layouts");bioNav.home();}}><Home size={15}/> Main</button></>}<button type="button" className="bio-ps5-back bio-ps5-done" title="Return to Easy Editing" disabled={bioBusy} onClick={()=>{setPreviewDesign(null);bioNav.exit();}}><Check size={15}/> Done</button></>}{!isBio&&<button type="button" className="ss-direct-exit" onClick={onClose}>Done</button>}
       </div>
