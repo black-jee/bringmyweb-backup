@@ -2,7 +2,8 @@ import React,{useEffect,useState,useMemo,useRef} from "react";
 import AffiliateDashboard from "./AffiliateDashboard.jsx";
 import AffiliateWithdrawal from "./AffiliateWithdrawal.jsx";
 import {createAffiliateClient} from "./affiliate-client.js";
-export default function AffiliatePanel({supabase,userId,enabled=false,origin}){
+export default function AffiliatePanel(props){return <AffiliatePanelSession key={props.userId||"signed-out"} {...props}/>;}
+function AffiliatePanelSession({supabase,userId,enabled=false,origin}){
  const withdrawalsEnabled=import.meta.env.VITE_SITE_AFFILIATE_WITHDRAWALS_ENABLED==="true"&&import.meta.env.VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW!=="true";
  const client=useMemo(()=>createAffiliateClient({supabase,enabled,withdrawalsEnabled}),[supabase,enabled,withdrawalsEnabled]);
  const [state,setState]=useState({loading:true,error:null,summary:null});

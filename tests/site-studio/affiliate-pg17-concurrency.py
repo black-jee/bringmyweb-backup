@@ -20,6 +20,7 @@ sql(f"""
 insert into auth.users(id) values('{A}'),('{OWNER}');
 insert into private.bmw_affiliates(id,owner_user_id,referral_code,status) values('{PARTNER}','{A}','CONCURRENCYFIXTURE001','active');
 update private.bmw_affiliate_program_settings set enabled=true,operator_enabled=true,accrual_enabled=true,withdrawals_enabled=true;
+select private.bmw_affiliate_record_verified_destination('{PARTNER}','fixture-concurrency-destination','***@fixture',repeat('d',64),now());
 do $fixture$
 declare u uuid; c uuid; i integer;
 begin

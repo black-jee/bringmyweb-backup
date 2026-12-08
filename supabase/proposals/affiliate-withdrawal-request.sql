@@ -30,6 +30,7 @@ begin
  -- Retry returns existing request rather than creating another reservation.
  select id into v_payout from private.bmw_affiliate_payouts where affiliate_id=v_affiliate and status in ('requested','reviewing') order by requested_at,id limit 1;
  if v_payout is not null then return v_payout; end if;
+ if not exists(select 1 from private.bmw_affiliate_verified_destinations d where d.affiliate_id=v_affiliate and d.revoked_at is null and d.verified_at<=pg_catalog.now()) then raise exception 'affiliate_verified_destination_required' using errcode='23514';end if;
  select array_agg(c.id order by c.id),coalesce(sum(c.commission_minor),0) into v_ids,v_total
  from private.bmw_affiliate_commissions c
  join private.bmw_affiliate_payment_clearance k on k.commission_id=c.id and k.provider_payment_id=c.provider_payment_id

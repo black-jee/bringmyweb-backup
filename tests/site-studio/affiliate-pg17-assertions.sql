@@ -90,7 +90,10 @@ begin
  if not exists(select 1 from public.bmw_affiliate_owner_commissions() where commission_id=cid and can_approve) then raise exception 'cleared review status missing';end if;
  if not public.bmw_affiliate_owner_approve_commission(cid) then raise exception 'clear commission approval failed';end if;
  end loop;
- if not exists(select 1 from private.bmw_affiliate_withdrawal_status() where available_minor=72000 and request_enabled and minimum_minor=50000) then raise exception 'withdrawable balance mismatch';end if;
+ if not exists(select 1 from private.bmw_affiliate_withdrawal_status() where available_minor=72000 and not request_enabled and not destination_verified and minimum_minor=50000) then raise exception 'unverified destination status mismatch';end if;
+ begin perform private.bmw_affiliate_request_withdrawal();raise exception 'unverified withdrawal accepted';exception when check_violation then null;end;
+ x_dummy:=private.bmw_affiliate_record_verified_destination(partner,'fixture-destination-001','***@fixture',repeat('e',64),now());
+ if not exists(select 1 from private.bmw_affiliate_withdrawal_status() where available_minor=72000 and request_enabled and destination_verified and destination_label='***@fixture' and minimum_minor=50000) then raise exception 'verified withdrawable balance mismatch';end if;
  pid:=private.bmw_affiliate_request_withdrawal();
  if not exists(select 1 from private.bmw_affiliate_withdrawal_status() where open_request_id=pid and not request_enabled and available_minor=0) then raise exception 'reserved balance incorrectly available';end if;
  if pid is distinct from private.bmw_affiliate_request_withdrawal() then raise exception 'withdrawal retry mismatch';end if;
@@ -101,9 +104,7 @@ begin
  -- Destination binding cannot be fabricated by an application role.
  -- A verified destination cannot be replaced while an open request exists.
  begin perform private.bmw_affiliate_record_verified_destination(partner,'fixture-provider-001','***@fixture',repeat('e',64),now());raise exception 'destination changed during open payout';exception when check_violation then null;end;
- begin perform private.bmw_affiliate_bind_payout_destination(pid);raise exception 'unverified destination accepted';exception when check_violation then null;end;
- insert into private.bmw_affiliate_verified_destinations(affiliate_id,provider_reference,masked_label,verification_sha256,verified_at)
- values(partner,'fixture-destination-001','***@fixture',repeat('e',64),now());
+ -- Initial destination was verified before requesting; replacement remains forbidden.
  if private.bmw_affiliate_bind_payout_destination(pid) is distinct from private.bmw_affiliate_bind_payout_destination(pid) then raise exception 'destination binding retry mismatch';end if;
  update private.bmw_affiliate_verified_destinations set revoked_at=now() where affiliate_id=partner;
  insert into private.bmw_affiliate_verified_destinations(affiliate_id,provider_reference,masked_label,verification_sha256,verified_at)
