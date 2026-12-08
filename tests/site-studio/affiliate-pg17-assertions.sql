@@ -76,5 +76,5 @@ begin
  if not private.bmw_affiliate_settle_recorded_transfer(pid) or not private.bmw_affiliate_settle_recorded_transfer(pid) then raise exception 'settlement retry failed';end if;
  if not exists(select 1 from private.bmw_affiliate_recovery_debts where commission_id=cid and amount_minor=24000) then raise exception 'late refund recovery missing';end if;
  if (select count(*) from private.bmw_affiliate_payout_events where payout_id=pid and next_status='paid')<>1 then raise exception 'duplicate settlement audit';end if;
-end $;
+end $fixture$;
 rollback;
