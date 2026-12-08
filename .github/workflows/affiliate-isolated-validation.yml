@@ -50,7 +50,7 @@ jobs:
           test "$(psql "$db" -X -qAt -c 'show server_version_num')" -ge 170000
           test "$(psql "$db" -X -qAt -c 'show server_version_num')" -lt 180000
           psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-pg17-fixture.sql
-          for f in foundation registration-attribution verified-commission accrual-reconciliation dashboard-payout-ledger payout-reservations payment-adjustments owner-review owner-account-transitions withdrawal-request adjustment-ingestion clearance-block commission-approval payout-destination destination-ingestion payout-review payout-settlement customer-api operator-api withdrawal-api payout-operator-api; do
+          for f in foundation registration-attribution verified-commission accrual-reconciliation dashboard-payout-ledger payout-reservations payment-adjustments owner-review owner-account-transitions withdrawal-request adjustment-ingestion clearance-block commission-approval payout-destination destination-ingestion payout-review payout-settlement transfer-ingestion customer-api operator-api withdrawal-api payout-operator-api; do
             psql "$db" -X -v ON_ERROR_STOP=1 -f "supabase/proposals/affiliate-$f.sql"
           done
           psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-pg17-assertions.sql

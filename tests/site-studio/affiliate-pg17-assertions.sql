@@ -115,7 +115,10 @@ begin
  insert into private.bmw_affiliate_transfer_evidence(payout_id,bank_reference,amount_minor,currency,destination_verified,destination_id,evidence_sha256,transferred_at,verified_at)
  select pid,'BANK-FIXTURE-0001',72000,'INR',true,id,repeat('d',64),now(),now() from private.bmw_affiliate_verified_destinations where affiliate_id=partner and revoked_at is not null order by verified_at,id limit 1;
  begin perform private.bmw_affiliate_settle_recorded_transfer(pid);raise exception 'wrong transfer destination accepted';exception when check_violation then null;end;
- update private.bmw_affiliate_transfer_evidence set destination_id=(select destination_id from private.bmw_affiliate_payout_destinations where payout_id=pid) where payout_id=pid;
+ delete from private.bmw_affiliate_transfer_evidence where payout_id=pid;
+ if not private.bmw_affiliate_record_verified_transfer(pid,(select destination_id from private.bmw_affiliate_payout_destinations where payout_id=pid),'BANK-FIXTURE-0001',72000,repeat('d',64),now()) then raise exception 'trusted transfer ingestion failed';end if;
+ if not private.bmw_affiliate_record_verified_transfer(pid,(select destination_id from private.bmw_affiliate_payout_destinations where payout_id=pid),'BANK-FIXTURE-0001',72000,repeat('d',64),now()) then raise exception 'trusted transfer retry failed';end if;
+ begin perform private.bmw_affiliate_record_verified_transfer(pid,(select destination_id from private.bmw_affiliate_payout_destinations where payout_id=pid),'BANK-FIXTURE-0002',72000,repeat('d',64),now());raise exception 'transfer evidence overwritten';exception when check_violation then null;end;
  if not public.bmw_affiliate_owner_settle_payout(pid) or not public.bmw_affiliate_owner_settle_payout(pid) then raise exception 'settlement retry failed';end if;
  if not exists(select 1 from private.bmw_affiliate_recovery_debts where commission_id=cid and amount_minor=24000) then raise exception 'late refund recovery missing';end if;
  if (select count(*) from private.bmw_affiliate_payout_events where payout_id=pid and next_status='paid')<>1 then raise exception 'duplicate settlement audit';end if;
