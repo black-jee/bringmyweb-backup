@@ -4,6 +4,8 @@ on:
     branches: [feature/affiliate-foundation-20261208]
     paths:
       - 'supabase/proposals/affiliate-*.sql'
+      - 'supabase/functions/_shared/affiliate-*.js'
+      - 'tests/site-studio/affiliate-*.test.js'
       - 'tests/site-studio/affiliate-pg17-*.sql'
       - '.github/workflows/affiliate-isolated-validation.yml'
   workflow_dispatch:
@@ -41,3 +43,6 @@ jobs:
             psql "$db" -X -v ON_ERROR_STOP=1 -f "supabase/proposals/affiliate-$f.sql"
           done
           psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-pg17-assertions.sql
+
+      - name: Validate read-only affiliate reconciliation
+        run: node --test tests/site-studio/affiliate-payment-clearance.test.js
