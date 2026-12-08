@@ -16,6 +16,7 @@ on:
       - 'src/site-studio/bhavishya-dashboard.css'
       - 'src/site-studio/SiteStudioApp.jsx'
       - 'scripts/assemble-affiliate-enrollment-preview.py'
+      - 'scripts/assemble-affiliate-financial-package.py'
       - 'tests/site-studio/affiliate-pg17-*.sql'
       - 'tests/site-studio/affiliate-enrollment-*.sql'
       - '.github/workflows/affiliate-isolated-validation.yml'
@@ -50,9 +51,9 @@ jobs:
           test "$(psql "$db" -X -qAt -c 'show server_version_num')" -ge 170000
           test "$(psql "$db" -X -qAt -c 'show server_version_num')" -lt 180000
           psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-pg17-fixture.sql
-          for f in foundation registration-attribution verified-commission accrual-reconciliation dashboard-payout-ledger payout-reservations payment-adjustments owner-review owner-account-transitions withdrawal-request adjustment-ingestion clearance-block positive-clearance commission-approval payout-destination destination-ingestion payout-review payout-settlement transfer-ingestion customer-api operator-api withdrawal-api payout-operator-api; do
-            psql "$db" -X -v ON_ERROR_STOP=1 -f "supabase/proposals/affiliate-$f.sql"
-          done
+          python scripts/assemble-affiliate-financial-package.py > /tmp/affiliate-financial.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-financial.sql
+          if psql "$db" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-financial.sql; then echo 'duplicate installation accepted'; exit 1; fi
           psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-pg17-assertions.sql
 
       - name: Validate read-only affiliate reconciliation
@@ -76,3 +77,16 @@ jobs:
 
           psql "$db" -X -v ON_ERROR_STOP=1 -f supabase/proposals/affiliate-enrollment-owner-release.sql
           psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-enrollment-owner-assertions.sql
+
+      - name: Validate atomic enrollment-to-financial transition on disposable Live-shaped fixture
+        run: |
+          set -euo pipefail
+          db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_enrollment_fixture'
+          python scripts/assemble-affiliate-financial-package.py --transition-enrollment > /tmp/affiliate-transition.sql
+          if psql "$db" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-transition.sql; then echo 'transition accepted Test-shaped database'; exit 1; fi
+          psql "$db" -X -v ON_ERROR_STOP=1 -c "insert into auth.users(id) values('40000000-0000-4000-8000-000000000001'); insert into private.bmw_affiliates(owner_user_id,referral_code,status) values('40000000-0000-4000-8000-000000000001','TRANSITIONFIXTURE001','active');"
+          psql "$db" -X -v ON_ERROR_STOP=1 -c 'alter table private.site_publishing_orders add column payment_mode text; alter table private.site_publishing_payment_evidence add column payment_mode text; create table private.site_live_payment_refund_reviews(publishing_order_id uuid,status text); create table private.site_live_payment_upgrade_orders(id uuid primary key,owner_user_id uuid,status text,paid_at timestamptz);'
+          psql "$db" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-transition.sql
+          test "$(psql "$db" -X -qAt -c "select count(*) from private.bmw_affiliates where referral_code='TRANSITIONFIXTURE001' and status='active'")" = 1
+          if psql "$db" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-transition.sql; then echo 'duplicate transition accepted'; exit 1; fi
+          psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-pg17-assertions.sql
