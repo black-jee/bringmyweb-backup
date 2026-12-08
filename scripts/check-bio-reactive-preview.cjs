@@ -22,6 +22,12 @@ async function main(){
  await context.route("**/*",r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
  const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto(base+"/"+html,{waitUntil:"domcontentloaded"});
+ const intro=page.getByRole("region",{name:"Getting started with editing"});await intro.getByRole("button",{name:"Use desktop preview",exact:true}).click();
+ const tour=page.getByRole("region",{name:"Editing tutorial"});await tour.getByRole("button",{name:"Open Change layout",exact:true}).click();
+ const studio=page.locator(".bio-ps5");await studio.waitFor();assert.equal(await studio.getAttribute("data-creative-device"),"desktop");
+ await tour.getByRole("button",{name:"Next",exact:true}).click();await tour.getByRole("button",{name:"Return to editor",exact:true}).click();await tour.getByRole("button",{name:"Finish tutorial",exact:true}).click();assert.equal(await page.locator("[data-easy-editing-root]").getAttribute("data-creative-device"),"desktop");
+ await page.getByRole("button",{name:"Change layout",exact:true}).click();assert.equal(await studio.getAttribute("data-creative-device"),"desktop");assert.equal(await studio.getByRole("group",{name:"Form purpose",exact:true}).count(),0);await studio.getByRole("button",{name:"Done",exact:true}).click();assert.equal(await page.locator("[data-easy-editing-root]").getAttribute("data-creative-device"),"desktop");
+ await page.reload({waitUntil:"domcontentloaded"});await page.getByRole("button",{name:"Change layout",exact:true}).waitFor();assert.equal(await intro.count(),0);
  await page.getByRole("button",{name:"Change layout",exact:true}).click();
  const hub=page.locator(".bio-ps5"),live=hub.locator(".ss-direct-canvas>.bio-studio");
  await live.waitFor({state:"visible"});assert.equal(await page.locator(".bio-studio").count(),1);
