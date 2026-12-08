@@ -9,6 +9,7 @@ on:
       - 'tests/site-studio/skillbridge-education.test.js'
       - 'tests/site-studio/bio-visual-editor.test.js'
       - 'scripts/check-bio-reactive-preview.cjs'
+      - 'scripts/check-skillbridge-reactive-preview.cjs'
       - 'tests/site-studio/stack-mode-browse-navigation.test.js'
       - 'tests/site-studio/workspace-interactions.test.js'
       - 'src/site-studio/editor/EasyEditingTemplateEditor.jsx'
@@ -68,5 +69,8 @@ jobs:
           "$RUNNER_TEMP/bmw-browser/node_modules/.bin/playwright" install chromium
       - name: Test reactive BioStudio live preview on mobile and desktop
         run: NODE_PATH="$RUNNER_TEMP/bmw-browser/node_modules" node scripts/check-bio-reactive-preview.cjs
+      - name: Test SkillBridge academy and Creative Studio browser behavior
+        if: github.ref_name == 'preview/skillbridge-reconstruction-20261208'
+        run: NODE_PATH="$RUNNER_TEMP/bmw-browser/node_modules" node scripts/check-skillbridge-reactive-preview.cjs
       - name: Record source revision
         run: git rev-parse HEAD
