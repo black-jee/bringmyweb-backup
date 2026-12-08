@@ -19,6 +19,7 @@ on:
       - 'tests/site-studio/stack-mode-browse-navigation.test.js'
       - 'tests/site-studio/workspace-interactions.test.js'
       - 'src/site-studio/editor/EasyEditingTemplateEditor.jsx'
+      - 'src/site-studio/editor/easy-editing.css'
       - 'src/site-studio/editor/useSimpleEditorDocument.js'
       - 'src/site-studio/editor/StackModeDirectWorkspace.jsx'
       - 'src/site-studio/SiteStudioWorkspace.jsx'
