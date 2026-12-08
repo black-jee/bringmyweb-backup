@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {runAffiliatePaymentBatch} from "../../scripts/affiliate-worker.mjs";
+import {spawnSync} from "node:child_process";
+test("bounded batch returns deterministic cursor and reconciles each payment once",async()=>{const seen=[];const db={paymentBatch:async(after,limit)=>{assert.equal(after,"pay_0");assert.equal(limit,2);return ["pay_1","pay_2"];}};const worker={reconcile:async id=>{seen.push(id);return {clear:false,reason:"blocked",recorded:0};}};const r=await runAffiliatePaymentBatch({db,worker,after:"pay_0",limit:2});assert.deepEqual(seen,["pay_1","pay_2"]);assert.equal(r.nextCursor,"pay_2");assert.equal(r.complete,false);});
+test("invalid or repeated cursor fails before provider calls",async()=>{await assert.rejects(runAffiliatePaymentBatch({db:{paymentBatch:async()=>["pay_1","pay_1"]},worker:{reconcile:()=>assert.fail("provider")},limit:2}),/invalid_payment_batch/);});
+test("CLI cannot start with missing release credentials",()=>{const r=spawnSync(process.execPath,["scripts/run-affiliate-worker.mjs","batch"],{encoding:"utf8",env:{PATH:process.env.PATH}});assert.equal(r.status,1);assert.match(r.stderr,/not authorized/);});

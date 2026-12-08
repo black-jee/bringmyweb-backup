@@ -10,6 +10,7 @@ const safeString=v=>typeof v==="string"&&v.length<=200&&/^[A-Za-z0-9_:.+ -]+$/.t
 const literal=v=>v===null?"null":typeof v==="number"&&Number.isSafeInteger(v)?String(v):safeString(v)?"'"+v+"'":(()=>{throw Error("invalid_database_argument");})();
 const operations={
  context:["bmw_affiliate_worker_payment_context",["text"]],
+ paymentBatch:["bmw_affiliate_worker_payment_batch",["text","integer"]],
  block:["bmw_affiliate_block_payment_clearance",["text"]],
  adjustment:["bmw_affiliate_record_verified_adjustment",["text","text","text","text","integer","text","text","text","timestamptz"]],
  clearance:["bmw_affiliate_record_verified_clearance",["text","text","integer","timestamptz","text"]],
@@ -24,6 +25,7 @@ export function createWorkerDatabase({execute}={}){
  }
  return {
  loadExpected:id=>call("context",[id]),
+ paymentBatch:(after,limit)=>call("paymentBatch",[after,limit]),
  blockClearance:id=>call("block",[id]),
  recordAdjustment:e=>call("adjustment",[e.paymentId,e.eventId,e.adjustmentId,e.kind,e.amountMinor,e.currency,e.mode,e.digest,e.occurredAt]),
  recordClearance:e=>call("clearance",[e.paymentId,e.orderId,e.amountMinor,e.checkedAt,e.digest])
@@ -44,7 +46,7 @@ export function createPsqlExecutor({env=process.env}={}){
  });
 }
 export function createAffiliateWorker({db,keyId,keySecret,enabled=false,providerCoverageAccepted=false,webhookSecret,merchantAccountId,fetchImpl=fetch}={}){
- return {
+ const worker={
  async reconcile(paymentId){
  if(!enabled||!validPay(paymentId))return {clear:false,reason:"disabled_or_invalid"};
  try{
@@ -59,4 +61,15 @@ export function createAffiliateWorker({db,keyId,keySecret,enabled=false,provider
  },
  event(rawBody,signature){return handleAffiliateProviderEvent({rawBody,signature,webhookSecret,merchantAccountId,keyId,keySecret,enabled,loadExpected:db.loadExpected,blockClearance:db.blockClearance,recordAdjustment:db.recordAdjustment,fetchImpl});}
  };
+ return worker;
+}
+// One bounded pass, no hidden timer or scheduler. Advance cursor only after
+// the caller has persisted the result. A new full pass catches late evidence.
+export async function runAffiliatePaymentBatch({db,worker,after=null,limit=5}={}){
+ if((after!==null&&!validPay(after))||!Number.isSafeInteger(limit)||limit<1||limit>20)throw Error("invalid_batch");
+ const ids=await db.paymentBatch(after,limit);
+ if(!Array.isArray(ids)||ids.length>limit||ids.some((id,i)=>!validPay(id)||(i===0?after!==null&&id<=after:id<=ids[i-1])))throw Error("invalid_payment_batch");
+ const results=[];
+ for(const id of ids){const result=await worker.reconcile(id);results.push({paymentId:id,clear:result.clear===true,reason:result.reason,recorded:Number.isSafeInteger(result.recorded)?result.recorded:0});}
+ return {results,nextCursor:ids.length===limit?ids.at(-1):null,complete:ids.length<limit};
 }

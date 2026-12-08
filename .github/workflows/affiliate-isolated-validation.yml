@@ -18,6 +18,7 @@ on:
       - 'scripts/assemble-affiliate-enrollment-preview.py'
       - 'scripts/assemble-affiliate-financial-package.py'
       - 'scripts/affiliate-worker.mjs'
+      - 'scripts/run-affiliate-worker.mjs'
       - 'tests/site-studio/affiliate-pg17-*.sql'
       - 'tests/site-studio/affiliate-pg17-concurrency.py'
       - 'tests/site-studio/affiliate-enrollment-*.sql'
