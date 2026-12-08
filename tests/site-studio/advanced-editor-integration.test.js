@@ -33,7 +33,7 @@ test("Site Studio exposes Easy Editing only and preserves paused editor implemen
 
 
 test("browser Back protects unsaved changes in Easy Editing and retained paused routes", () => {
-  assert.ok(workspace.includes('const editingScreens = ["editor", "easy-editor", "advanced-editor", "professional-editor"]'));
+  assert.ok(workspace.includes('const editingScreens = ["editor", "easy-editor", "advanced-editor", "professional-editor", "editor-mode"]'));
   assert.match(workspace, /editingScreens\.includes\(screenRef\.current\) && editorDirtyRef\.current && next !== screenRef\.current/);
   assert.match(workspace, /window\.history\.pushState\(\{ siteStudioScreen: screenRef\.current \}/);
 });

@@ -1,4 +1,5 @@
 import React from "react";
+import {resolveBioDesign,bioThemeVariables} from "./design-presets.js";
 import BioEnquiryForm from "./BioEnquiryForm.jsx";
 import { whatsappLink } from "./whatsapp.js";
 import "./styles.css";
@@ -15,7 +16,8 @@ export default function BioStudioTemplate({document,assetUrls={},preview=true,on
  const contact=sections.find(s=>s.type==="contact_info")?.props||{};
  const brand=sections.find(s=>s.type==="header")?.props||{};
  const link=whatsappLink(contact.whatsapp);
- return <div className="bio-studio"><main className="bio-page">
+ const design=resolveBioDesign(document);
+ return <div className="bio-studio" style={bioThemeVariables(design.palette)} data-bio-header={design.header} data-bio-products={design.products} data-bio-font={design.font} data-bio-button={design.button}><main className="bio-page">
  {sections.map(section=>{const p=section.props||{}, common={id:section.id,"data-section-id":section.id,"data-section-type":section.type,"data-bmw-id":"section-"+section.id,"data-layout-variant":p.layoutVariant||""};
  switch(section.type){
  case "header":return <header key={section.id} {...common} className="bio-profile">

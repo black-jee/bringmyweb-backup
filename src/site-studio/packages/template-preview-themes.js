@@ -1,3 +1,4 @@
+import { BIO_PALETTES } from "./bio-studio/design-presets.js";
 import { MAISON_VELOUR_THEME_PRESETS } from "./maison-velour/theme-presets.js";
 import { LUMEN_FOLIO_PALETTES } from "./lumen-folio/theme-presets.js";
 import { VIBE_CARD_PALETTES } from "./vibe-card/theme-presets.js";
@@ -5,6 +6,7 @@ import { VIBE_CARD_PALETTES } from "./vibe-card/theme-presets.js";
 // Explicit package adapters keep preview controls limited to palettes that the
 // corresponding renderer actually understands. New packages opt in here.
 const PREVIEW_THEME_ADAPTERS = Object.freeze({
+  tpl_biostudio_v1: { presets: BIO_PALETTES, swatches: p => [p.canvas,p.accent,p.ink,p.surface] },
   tpl_vibe_card_v1: {
     presets: VIBE_CARD_PALETTES,
     swatches: (preset) => [preset.canvas, preset.accent, preset.ink, preset.surface]
