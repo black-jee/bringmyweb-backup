@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
 import AffiliateManualDestination from "./AffiliateManualDestination.jsx";
+import AffiliatePaymentHistory from "./AffiliatePaymentHistory.jsx";
 const money=v=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(v)/100);
 export default function AffiliateWithdrawal({client}){
  const [state,setState]=useState({loading:true,status:null,error:false}),[revision,setRevision]=useState(0),[confirm,setConfirm]=useState(false),[busy,setBusy]=useState(false),[receipt,setReceipt]=useState(null);
@@ -19,5 +20,5 @@ export default function AffiliateWithdrawal({client}){
  <p>Payout destination: {status.destination_verified===true?status.destination_label:"Not verified. Contact support to complete verification before requesting a withdrawal."}</p>
  {!status.open_request_id&&<AffiliateManualDestination client={client} onUpdated={()=>setRevision(v=>v+1)}/>}
  {status.open_request_id?<p role="status">Existing request: {status.open_request_status} · {money(status.open_request_minor)}</p>:status.request_enabled===true?<><label><input type="checkbox" checked={confirm} disabled={busy} onChange={e=>setConfirm(e.target.checked)}/> I understand this reserves my eligible earnings for manual review.</label><button type="button" disabled={busy||!confirm} onClick={request}>{busy?"Submitting…":"Request withdrawal"}</button></>:<p>Withdrawal not available. A verified payout destination and approved earnings meeting the current clearance and minimum-balance checks are required.</p>}</>:<p>Withdrawal unavailable.</p>}
- <button type="button" disabled={busy||state.loading} onClick={()=>{setConfirm(false);setRevision(v=>v+1);}}>Refresh withdrawal status</button></article>;
+ <button type="button" disabled={busy||state.loading} onClick={()=>{setConfirm(false);setRevision(v=>v+1);}}>Refresh withdrawal status</button><AffiliatePaymentHistory client={client} revision={revision}/></article>;
 }

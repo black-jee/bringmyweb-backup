@@ -21,6 +21,7 @@ export function createAffiliateClient({supabase,enabled=false,withdrawalsEnabled
   return data;
  }
  return {
+  async payoutHistory(before=null){if(!withdrawalsEnabled)throw Error("withdrawals_disabled");const rows=await call("bmw_affiliate_customer_payout_history",{p_limit:25,p_before:before?.requested_at??null,p_before_id:before?.payout_id??null});if(!Array.isArray(rows))throw Error("invalid_payout_history");return rows;},
   async manualDestinationStatus(){if(!withdrawalsEnabled)throw Error("withdrawals_disabled");return call("bmw_affiliate_manual_destination_status");},
   async submitManualDestination(vpa,consent){if(!withdrawalsEnabled||consent!==true)throw Error("withdrawals_disabled");return call("bmw_affiliate_submit_manual_destination",{p_vpa:vpa,p_consent:true});},
   async register(){return call("bmw_affiliate_register");},

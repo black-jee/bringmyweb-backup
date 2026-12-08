@@ -1,9 +1,10 @@
 import React,{useEffect,useState,useRef} from "react";
 import "./affiliate-dashboard.css";
-import AffiliatePayoutReview from "./AffiliatePayoutReview.jsx";
+import AffiliatePayableQueue from "./AffiliatePayableQueue.jsx";
 import AffiliateCommissionReview from "./AffiliateCommissionReview.jsx";
 import AffiliateManualOwner from "./AffiliateManualOwner.jsx";
-export default function AffiliateOperatorPanel({supabase,enabled=false,userId}){
+export default function AffiliateOperatorPanel(props){return <AffiliateOperatorSession key={props.userId||"signed-out"} {...props}/>;}
+function AffiliateOperatorSession({supabase,enabled=false,userId}){
  const enrollmentOnly=import.meta.env.VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW==="true";
  const payoutActionsEnabled=!enrollmentOnly&&import.meta.env.VITE_SITE_AFFILIATE_WITHDRAWALS_ENABLED==="true";
  const [state,setState]=useState({loading:true,applications:[],payouts:[],error:false});
@@ -26,7 +27,7 @@ export default function AffiliateOperatorPanel({supabase,enabled=false,userId}){
   setState({loading:false,applications:[],payouts:[],error:false});return;
  }
  if(active)setMfa({required:false,factorId:"",code:"",error:""});
- const [a,p]=await Promise.all([supabase.rpc("bmw_affiliate_owner_applications",{p_limit:50}),enrollmentOnly?Promise.resolve({data:[],error:null}):supabase.rpc("bmw_affiliate_owner_queue",{p_limit:50})]);
+ const [a,p]=await Promise.all([supabase.rpc("bmw_affiliate_owner_applications",{p_limit:50}),Promise.resolve({data:[],error:null})]);
  if(a.error||p.error||!Array.isArray(a.data)||!Array.isArray(p.data))throw Error("operator_unavailable");
  if(active)setState({loading:false,applications:a.data,payouts:p.data,error:false});
  }catch{if(active)setState({loading:false,applications:[],payouts:[],error:true});}})();
@@ -59,6 +60,6 @@ export default function AffiliateOperatorPanel({supabase,enabled=false,userId}){
  {selected&&<div><p>Selected application: {selected}</p><label>Approval reason<input value={reason} maxLength={500} onChange={e=>setReason(e.target.value)}/></label><button disabled={busy||reason.trim().length<5} onClick={approve}>Approve application</button><button disabled={busy} onClick={()=>setSelected("")}>Cancel</button></div>}</article>
  {payoutActionsEnabled&&<AffiliateManualOwner key={userId} supabase={supabase} enabled onUpdated={()=>setRevision(v=>v+1)}/>}
  {payoutActionsEnabled&&<AffiliateCommissionReview key={userId} supabase={supabase} enabled={payoutActionsEnabled}/>}
- {!enrollmentOnly&&<article><h2>Latest 50 payout requests</h2>{state.payouts.length===0?<p>No payouts.</p>:state.payouts.map(p=><div key={p.payout_id}><p>{p.payout_id} · ₹{(Number(p.amount_minor)/100).toFixed(2)} · {p.payout_status}{p.has_adjustment?" · Adjustment recorded":""}{p.has_recovery_debt?" · Recovery debt":""}</p><AffiliatePayoutReview payout={p} supabase={supabase} enabled={payoutActionsEnabled} onUpdated={()=>setRevision(v=>v+1)}/></div>)}<p>No transfer is initiated by this dashboard. Manual transfers require your bank confirmation and a unique transaction reference.</p></article>}</>}
+ {payoutActionsEnabled&&<AffiliatePayableQueue key={userId} supabase={supabase} enabled/>}</>}
  </section>;
 }

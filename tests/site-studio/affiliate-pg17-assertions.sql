@@ -136,7 +136,7 @@ begin
 end $fixture$;
 -- Manual UPI lane: independently segregated fixture; no real transfer.
 do $manual$
-declare a uuid:=gen_random_uuid();b uuid;partner uuid;req uuid;pid uuid;cid uuid;i integer;t timestamptz:=now();prepared jsonb;
+declare a uuid:=gen_random_uuid();b uuid;partner uuid;req uuid;pid uuid;cid uuid;i integer;t timestamptz:=now();prepared jsonb;queue jsonb;
 begin
  insert into auth.users(id) values(a);
  perform set_config('fixture.uid',a::text,true);
@@ -157,6 +157,8 @@ begin
  insert into private.bmw_affiliate_payment_clearance values(cid,now(),'pay_manual_fixture_'||i,repeat('a',64),true);
  end loop;
  pid:=private.bmw_affiliate_request_withdrawal();
+ queue:=public.bmw_affiliate_owner_manual_queue();
+ if (queue->>'pending_count')::integer<1 or not exists(select 1 from jsonb_array_elements(queue->'requests') r where r->>'payout_id'=pid::text and (r->>'clearance_ready')::boolean and (r->>'amount_minor')::bigint=72000) then raise exception 'manual payable queue mismatch';end if;
  perform private.bmw_affiliate_review_payout(pid,'requested','reviewing');
  if private.bmw_affiliate_worker_payout_context(pid) is not null then raise exception 'manual payout leaked to provider context';end if;
  prepared:=public.bmw_affiliate_owner_prepare_manual_transfer(pid);
@@ -165,13 +167,17 @@ begin
  begin perform public.bmw_affiliate_owner_confirm_manual_transfer(pid,'MANUALFIXTURE001',71000,t,true);raise exception 'wrong amount accepted';exception when check_violation then null;end;
  if not public.bmw_affiliate_owner_confirm_manual_transfer(pid,'MANUALFIXTURE001',72000,t,true) or not public.bmw_affiliate_owner_confirm_manual_transfer(pid,'MANUALFIXTURE001',72000,t,true) then raise exception 'manual payment retry failed';end if;
  if not exists(select 1 from private.bmw_affiliate_payouts where id=pid and status='paid' and bank_reference='MANUALFIXTURE001') or (select count(*) from private.bmw_affiliate_manual_transfers where payout_id=pid)<>1 or exists(select 1 from private.bmw_affiliate_transfer_evidence where payout_id=pid) then raise exception 'manual evidence isolation failed';end if;
+ if not exists(select 1 from public.bmw_affiliate_customer_payout_history() where payout_id=pid and payout_status='paid' and evidence_source='owner_manual') then raise exception 'customer payout history missing';end if;
+ perform set_config('fixture.uid',b::text,true);perform set_config('fixture.owner','no',true);
+ if exists(select 1 from public.bmw_affiliate_customer_payout_history()) then raise exception 'cross-account history leak';end if;
+ begin perform public.bmw_affiliate_owner_manual_queue();raise exception 'nonowner queue allowed';exception when insufficient_privilege then null;end;
 end $manual$;
 -- All draft API wrappers must remain uncallable by application roles.
 do $api$
 declare n integer;
 begin
  select count(*) into n from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='public' and p.proname like 'bmw_affiliate_%';
- if n<>18 then raise exception 'affiliate public API count mismatch: %',n;end if;
+ if n<>20 then raise exception 'affiliate public API count mismatch: %',n;end if;
  if exists(select 1 from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='public' and p.proname like 'bmw_affiliate_%' and (has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE') or has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'affiliate public wrapper exposed';end if;
 end $api$;
 -- Hosted owner helper may check role only. Explicit JWT assurance must still deny AAL1.

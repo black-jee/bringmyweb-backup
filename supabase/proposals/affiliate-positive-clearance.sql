@@ -18,7 +18,14 @@ begin
  insert into private.bmw_affiliate_payment_clearance(commission_id,checked_at,provider_payment_id,evidence_sha256,clear) values(v_commission.id,p_checked_at,p_payment_id,p_digest,true)
  on conflict(commission_id) do update set checked_at=excluded.checked_at,evidence_sha256=excluded.evidence_sha256,clear=true
  where private.bmw_affiliate_payment_clearance.checked_at<excluded.checked_at;
- return found;
+ if not found then return false;end if;
+ -- Automatic maturation is part of the trusted clearance transaction. No
+ -- browser can approve earnings or invent a successful provider scan.
+ update private.bmw_affiliate_commissions c set status='approved'
+ where c.id=v_commission.id and c.status='held' and c.eligible_after<=pg_catalog.now()
+ and exists(select 1 from private.bmw_affiliates a join auth.users u on u.id=a.owner_user_id where a.id=c.affiliate_id and a.status='active' and (u.banned_until is null or u.banned_until<=pg_catalog.now()) and coalesce(u.raw_app_meta_data->>'account_suspended','false')<>'true' and not exists(select 1 from private.account_deletion_jobs d where d.user_id=u.id))
+ and not exists(select 1 from private.bmw_affiliate_recovery_debts d join private.bmw_affiliate_commissions dc on dc.id=d.commission_id where dc.affiliate_id=c.affiliate_id);
+ return true;
 end $fn$;
 revoke all on function private.bmw_affiliate_record_verified_clearance(text,text,integer,timestamptz,text) from public,anon,authenticated,service_role;
 -- Digest alone is not authenticity. No public or service-role grant.

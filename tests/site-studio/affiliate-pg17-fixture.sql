@@ -1,7 +1,7 @@
 -- Disposable fixture only. Never run against a real Supabase project.
 create role anon; create role authenticated; create role service_role;
 create schema auth; create schema private;
-create table auth.users(id uuid primary key,created_at timestamptz not null default now(),banned_until timestamptz,raw_app_meta_data jsonb);
+create table auth.users(id uuid primary key,email text,created_at timestamptz not null default now(),banned_until timestamptz,raw_app_meta_data jsonb);
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('fixture.uid',true),'')::uuid$$;
 -- Simulate hosted helper drift: role alone does not establish MFA.
 create function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('aal',coalesce(nullif(current_setting('fixture.aal',true),''),'aal2'))$$;
