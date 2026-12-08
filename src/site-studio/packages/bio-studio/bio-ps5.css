@@ -48,3 +48,18 @@
 .bio-ps5 .bio-tool-rail .bio-product-card img,.bio-ps5 .bio-product-placeholder{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;background:#eae5f4;display:grid;place-items:center;color:#71658d}
 .bio-ps5 .bio-palette-strip{display:flex;height:26px;border-radius:6px;overflow:hidden}.bio-ps5 .bio-palette-strip i{flex:1}
 @media(max-width:760px){.bio-ps5 .ss-direct-context-menu{max-height:49dvh;bottom:auto}.bio-ps5 .ss-direct-context-menu .ss-direct-design{min-height:160px}.bio-ps5 .ss-direct-canvas{padding:8px}.bio-ps5-dock>button{flex:0 0 57px}}
+
+/* All four tools remain visible; history actions no longer disappear off-screen. */
+.bio-ps5-dock>button{flex:0 1 92px;min-width:0}
+.bio-ps5 .bio-tool-rail>button{transition:background .15s,border-color .15s}
+.bio-ps5 .bio-tool-rail .bio-product-card strong,.bio-ps5 .bio-tool-rail .bio-product-card small{overflow-wrap:anywhere;line-height:1.35}
+.bio-ps5 .bio-tool-rail .bio-product-card strong{font-size:13px}
+.bio-ps5 .bio-tool-rail .bio-product-card small{color:#75698a}
+.bio-ps5 .bio-tool-card summary{cursor:pointer;padding:5px 0;font-weight:650;color:#51446c}
+.bio-ps5 .bio-tool-card input:focus,.bio-ps5 .bio-tool-card textarea:focus{outline:2px solid #9d8ad8;outline-offset:1px}
+.bio-ps5 .bio-whatsapp-note{margin:8px 0 0;font-size:12px;color:#5d526e}
+.bio-ps5 .ss-direct-context-menu .bmw-actual-layout-cover{background:#f6f3fc;border-color:#ddd5ee;border-radius:12px}
+.bio-ps5 .ss-direct-design-meta{gap:4px}
+.bio-ps5 .ss-direct-context-menu .ss-direct-design.is-active{transform:translateY(-2px)}
+@media(max-width:760px){.bio-ps5-dock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:2px;padding:5px 4px max(5px,env(safe-area-inset-bottom));overflow:visible}.bio-ps5-dock>button{width:100%;min-width:0;min-height:48px;padding:4px 0}.bio-ps5-history{display:grid;grid-template-columns:1fr;gap:3px}.bio-ps5-history button{min-height:24px;font-size:10px;padding:3px 7px}.bio-ps5 .bio-tool-card input,.bio-ps5 .bio-tool-card textarea{font-size:16px}.bio-ps5 .ss-direct-context-menu .ss-direct-design.is-active{transform:none}}
+@media(prefers-reduced-motion:reduce){.bio-ps5 .bio-tool-rail>button{transition:none}.bio-ps5 .ss-direct-context-menu .ss-direct-design.is-active{transform:none!important}}

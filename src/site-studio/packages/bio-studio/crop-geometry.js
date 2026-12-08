@@ -11,7 +11,9 @@ export function bioFrameRatio(document,sectionType,path){
  const layout=s?.props?.layoutVariant;
  if(sectionType==="hero")return ["banner","full-bleed"].includes(layout)?16/9:layout==="minimal"?2:1;
  if(sectionType==="about")return layout==="wide"?16/9:layout==="minimal"?3:1;
- if(sectionType==="services")return layout==="image-cards"?4/3:1;
- if(sectionType==="products")return document.metadata?.bioDesign?.products==="wide"?16/9:1;
+ const itemId=/\.items\.@([^.]*)\./.exec(path||"")?.[1];
+ const firstItem=Boolean(itemId&&s?.props?.items?.[0]?.id===itemId);
+ if(sectionType==="services")return layout==="image-cards"?4/3:layout==="featured"&&firstItem?16/9:1;
+ if(sectionType==="products"){const style=document.metadata?.bioDesign?.products;return style==="wide"||style==="bento"&&firstItem?16/9:1;}
  return 1;
 }
