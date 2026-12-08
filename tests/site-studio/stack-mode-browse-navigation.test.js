@@ -21,7 +21,7 @@ test("Stack Mode Back navigation closes nested browsing surfaces before returnin
 });
 
 test("the contextual close control returns to the page canvas", () => {
-  assert.ok(workspace.includes('className="ss-direct-context-close" onClick={returnToPage}'));
+  assert.ok(workspace.includes('className="ss-direct-context-close" disabled={bioBusy} onClick={returnToPage}'));
   assert.ok(workspace.includes('setSelectedId("");'));
 });
 

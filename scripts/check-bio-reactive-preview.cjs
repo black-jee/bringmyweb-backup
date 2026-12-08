@@ -23,49 +23,34 @@ async function main(){
  const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto(base+"/"+html,{waitUntil:"domcontentloaded"});
  await page.getByRole("button",{name:"Change layout",exact:true}).click();
- const hub=page.locator(".bio-customize"),live=hub.locator(".bio-live-render .bio-studio");
- await live.waitFor({state:"visible"});
- assert.equal(await page.locator(".bio-studio").count(),1);
- await page.evaluate(()=>{window.__liveNode=document.querySelector(".bio-live-render .bio-studio");window.__fixtureMarker=1234;});
- await hub.getByRole("button",{name:/Colours Palettes and typography/}).click();
- for(const [id,p] of Object.entries(BIO_PALETTES)){
-   await hub.getByRole("button",{name:p.label,exact:true}).click();
-   await page.waitForFunction(accent=>document.querySelector(".bio-live-render .bio-studio")?.style.getPropertyValue("--bio-accent")===accent,p.accent);
- }
+ const hub=page.locator(".bio-ps5"),live=hub.locator(".ss-direct-canvas>.bio-studio");
+ await live.waitFor({state:"visible"});assert.equal(await page.locator(".bio-studio").count(),1);
+ await page.evaluate(()=>{window.__liveNode=document.querySelector(".ss-direct-canvas>.bio-studio");window.__fixtureMarker=1234;});
+ const dock=hub.locator(".bio-ps5-dock");
+ await dock.getByRole("button",{name:"Colours",exact:true}).click();
+ for(const [id,p] of Object.entries(BIO_PALETTES)){await hub.getByRole("button",{name:p.label,exact:true}).click();await page.waitForFunction(accent=>document.querySelector(".ss-direct-canvas>.bio-studio")?.style.getPropertyValue("--bio-accent")===accent,p.accent);}
  const last=Object.values(BIO_PALETTES).at(-1),previous=Object.values(BIO_PALETTES).at(-2);
- await hub.getByRole("button",{name:"Undo",exact:true}).click();await page.waitForFunction(accent=>document.querySelector(".bio-live-render .bio-studio")?.style.getPropertyValue("--bio-accent")===accent,previous.accent);
- await hub.getByRole("button",{name:"Redo",exact:true}).click();await page.waitForFunction(accent=>document.querySelector(".bio-live-render .bio-studio")?.style.getPropertyValue("--bio-accent")===accent,last.accent);
- await hub.getByRole("button",{name:"Editorial",exact:true}).click();await page.waitForFunction(()=>document.querySelector(".bio-live-render .bio-studio")?.dataset.bioFont==="editorial");
- await hub.getByRole("button",{name:"Outline",exact:true}).click();await page.waitForFunction(()=>document.querySelector(".bio-live-render .bio-studio")?.dataset.bioButton==="outline");
- await page.goBack({waitUntil:"commit"});await hub.getByRole("heading",{name:"Make it yours"}).waitFor();
- await hub.getByRole("button",{name:/Design Choose a complete look/}).click();
- for(const p of Object.values(BIO_STYLES)){
-  await hub.getByRole("button",{name:p.label,exact:true}).click();
-  await page.waitForFunction(expected=>{const node=document.querySelector(".bio-live-render .bio-studio");return node?.dataset.bioHeader===expected.header&&node.dataset.bioProducts===expected.products&&node.dataset.bioFont===expected.font&&node.dataset.bioButton===expected.button;},p);
-  assert.equal(await live.evaluate(n=>n.style.getPropertyValue("--bio-accent")),last.accent);
- }
- assert.equal(await page.evaluate(()=>window.__liveNode===document.querySelector(".bio-live-render .bio-studio")),true,"renderer remounted during customization");
- await hub.getByRole("button",{name:"Back",exact:true}).click();await hub.getByRole("heading",{name:"Make it yours"}).waitFor();
- await hub.getByRole("button",{name:/Products Manage your collection/}).click();
- const before=await live.locator('[data-section-type="products"] .bio-card').count();
- await hub.getByRole("button",{name:"Add product",exact:true}).click();await hub.getByRole("heading",{name:"Edit product",exact:true}).waitFor();
- await hub.getByLabel("Title",{exact:true}).fill("Reactive test product");
- await live.getByText("Reactive test product",{exact:true}).waitFor({state:"attached"});
- assert.equal(await live.locator('[data-section-type="products"] .bio-card').count(),before+1);
- assert.equal(await page.evaluate(()=>window.__liveNode===document.querySelector(".bio-live-render .bio-studio")),true);
- const bounds=await page.locator(".bio-live-region").boundingBox(),controls=await page.locator(".bio-customize-body").boundingBox();
- assert.ok(bounds&&controls&&bounds.height>100&&controls.height>100,"preview and controls need visible space");
- if(viewport.width===390)assert.ok(bounds.y+bounds.height<=controls.y+2,"mobile should stack preview above controls");
- else assert.ok(bounds.x+bounds.width<=controls.x+2,"desktop should display side-by-side");
- await page.goBack({waitUntil:"commit"});await hub.getByRole("heading",{name:"Your products",exact:true}).waitFor();
- await page.goBack({waitUntil:"commit"});await hub.getByRole("heading",{name:"Make it yours"}).waitFor();
- await page.goBack({waitUntil:"commit"});await hub.waitFor({state:"detached"});
- assert.equal(await page.locator(".bio-studio").count(),1);
- assert.equal(await page.evaluate(()=>window.__fixtureMarker),1234,"page reloaded");
- assert.deepEqual(await page.evaluate(()=>window.__fixture),{saves:0,publishes:0,exits:0});
+ await dock.getByRole("button",{name:"Undo",exact:true}).click();await page.waitForFunction(accent=>document.querySelector(".ss-direct-canvas>.bio-studio")?.style.getPropertyValue("--bio-accent")===accent,previous.accent);
+ await dock.getByRole("button",{name:"Redo",exact:true}).click();await page.waitForFunction(accent=>document.querySelector(".ss-direct-canvas>.bio-studio")?.style.getPropertyValue("--bio-accent")===accent,last.accent);
+ await hub.getByRole("button",{name:"Editorial",exact:true}).click();await page.waitForFunction(()=>document.querySelector(".ss-direct-canvas>.bio-studio")?.dataset.bioFont==="editorial");
+ await hub.getByRole("button",{name:"Outline",exact:true}).click();await page.waitForFunction(()=>document.querySelector(".ss-direct-canvas>.bio-studio")?.dataset.bioButton==="outline");
+ await page.goBack({waitUntil:"commit"});await hub.locator(".bio-ps5-home-hint").waitFor();
+ await dock.getByRole("button",{name:"Design",exact:true}).click();
+ for(const p of Object.values(BIO_STYLES)){await hub.getByRole("button",{name:new RegExp(p.label)}).click();await page.waitForFunction(expected=>{const node=document.querySelector(".ss-direct-canvas>.bio-studio");return node?.dataset.bioHeader===expected.header&&node.dataset.bioProducts===expected.products&&node.dataset.bioFont===expected.font&&node.dataset.bioButton===expected.button;},p);assert.equal(await live.evaluate(n=>n.style.getPropertyValue("--bio-accent")),last.accent);}
+ await hub.locator(".bio-style-rail iframe").first().waitFor({state:"attached"});
+ await page.goBack({waitUntil:"commit"});await hub.locator(".bio-ps5-home-hint").waitFor();
+ const productSection=live.locator('[data-section-type="products"]');await productSection.locator("h2").click();const rail=hub.getByRole("group",{name:"Products design variations"});await rail.waitFor();await rail.locator('[data-design-id="list"]').click();await page.waitForFunction(()=>document.querySelector(".ss-direct-canvas>.bio-studio").dataset.bioProducts==="list");
+ await hub.getByRole("button",{name:"Cancel preview"}).click();await page.waitForFunction(()=>document.querySelector(".ss-direct-canvas>.bio-studio").dataset.bioProducts==="wide");
+ await rail.locator('[data-design-id="grid"]').click();await hub.getByRole("button",{name:"Apply layout"}).click();await page.waitForFunction(()=>document.querySelector(".ss-direct-canvas>.bio-studio").dataset.bioProducts==="grid");
+ await page.goBack({waitUntil:"commit"});await hub.locator(".bio-ps5-home-hint").waitFor();
+ await dock.getByRole("button",{name:"Products",exact:true}).click();const before=await live.locator('[data-section-type="products"] .bio-card').count();
+ await hub.getByRole("button",{name:"Add product",exact:true}).click();await hub.getByRole("heading",{name:"Edit product",exact:true}).waitFor();await hub.getByLabel("Title",{exact:true}).fill("Reactive test product");await live.getByText("Reactive test product",{exact:true}).waitFor({state:"attached"});assert.equal(await live.locator('[data-section-type="products"] .bio-card').count(),before+1);
+ assert.equal(await page.evaluate(()=>window.__liveNode===document.querySelector(".ss-direct-canvas>.bio-studio")),true,"renderer remounted during customization");
+ const canvas=await hub.locator(".ss-direct-canvas").boundingBox(),controls=await hub.locator(".bio-tool-dock").boundingBox();assert.ok(canvas&&controls&&canvas.height>100&&controls.height>100);assert.ok(canvas.y+canvas.height<=controls.y+3,"contextual dock must not obscure live canvas");
+ await page.goBack({waitUntil:"commit"});await hub.getByRole("heading",{name:"Your products",exact:true}).waitFor();await page.goBack({waitUntil:"commit"});await hub.locator(".bio-ps5-home-hint").waitFor();await page.goBack({waitUntil:"commit"});await hub.waitFor({state:"detached"});assert.equal(await page.locator(".bio-studio").count(),1);assert.equal(await page.evaluate(()=>window.__fixtureMarker),1234,"page reloaded");assert.deepEqual(await page.evaluate(()=>window.__fixture),{saves:0,publishes:0,exits:0});
  await page.getByRole("button",{name:"Save changes",exact:true}).click();await page.waitForFunction(()=>window.__fixture.saves===1);
  assert.deepEqual(errors,[]);
- console.log("PASS "+viewport.width+"px: all 12 palettes, all 6 styles, fonts, buttons, undo/redo, product editing, Back navigation, single renderer, no reload, explicit save");
+ console.log("PASS "+viewport.width+"px: all 12 palettes, all 6 styles, fonts, buttons, undo/redo, product editing, Back navigation, actual PS5 covers, section preview/cancel/apply, single renderer, no reload, explicit save");
  }finally{await context.close();}
  }
  }finally{if(browser)await browser.close();if(server)server.kill();await fs.rm(html,{force:true});await fs.rm(jsx,{force:true});}

@@ -1,3 +1,4 @@
+import "./bio-visual-editor.css";
 import React,{useEffect,useRef,useState} from "react";
 import {cropGeometry} from "./crop-geometry.js";
 export default function BioPhotoEditor({file,ratio=1,onCancel,onApply}){

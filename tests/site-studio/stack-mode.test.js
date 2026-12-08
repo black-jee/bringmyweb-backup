@@ -405,9 +405,9 @@ test("real layout covers defer one shared rendering engine and apply the individ
   assert.doesNotMatch(cover, /from "react-dom\/server"/);
   assert.ok(cover.includes("if (!visible || staticRenderer) return"));
   assert.ok(cover.includes("applyPreset(section, designId, manifest)"));
-  assert.ok(workspace.includes("designId={design.id} applyPreset={applyManifestDesign}"));
+  assert.ok(workspace.includes("designId={design.id} applyPreset={isBio?undefined:applyManifestDesign}"));
   assert.ok(cover.includes('sandbox="allow-same-origin"'));
-  assert.ok(cover.includes("item.id === section.id ? { ...presetSection, enabled: true }"));
+  assert.ok(cover.includes("item.id === section.id ? { ...(makePreviewDocument ? item : presetSection), enabled: true }"));
   assert.ok(cover.includes('window.removeEventListener("resize", measure)'));
   assert.ok(cover.includes("height:viewport === 390 ? 844 : 768"));
 });

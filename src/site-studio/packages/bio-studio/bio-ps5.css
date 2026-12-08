@@ -33,3 +33,18 @@
 .bio-crop-overlay{z-index:1600}
 @media(max-width:760px){.bio-ps5 .ss-direct-topbar{min-height:46px;padding:6px 12px}.bio-ps5 .ss-direct-step{display:none}.bio-ps5 .ss-direct-canvas{padding:8px}.bio-ps5 .ss-direct-canvas>.bio-studio{border-radius:14px}.bio-ps5 .ss-direct-context-menu{width:calc(100% - 12px);max-height:49dvh;padding:10px 10px 6px;border-radius:17px;margin-bottom:4px}.bio-ps5 .ss-direct-context-menu .ss-direct-design{flex-basis:165px;min-height:160px}.bio-ps5 .ss-direct-context-menu .bmw-actual-layout-cover{height:94px}.bio-ps5-dock{justify-content:flex-start;gap:4px;padding:5px 6px max(5px,env(safe-area-inset-bottom))}.bio-ps5-dock>button{flex:0 0 59px;min-height:48px;font-size:10px}.bio-ps5-dock>button svg{width:20px;height:20px}.bio-ps5-history{flex:none}}
 @media(prefers-reduced-motion:reduce){.bio-ps5 .ss-direct-context-menu,.bio-ps5-dock>button{animation:none!important;transition:none!important;transform:none!important}}
+
+/* The dock reserves space instead of covering the active section. */
+.bio-ps5 .ss-direct-page{position:relative;inset:auto;display:flex;height:auto;background:transparent}
+.bio-ps5 .ss-direct-canvas{position:relative;inset:auto;height:auto;flex:1;min-height:0}
+.bio-ps5.ss-direct-workspace[data-editing-section="header"] .ss-direct-topbar{opacity:1;visibility:visible;pointer-events:auto;transform:none}
+.bio-ps5.ss-direct-workspace--has-hidden-sections .ss-direct-canvas,.bio-ps5.ss-direct-workspace--has-hidden-sections[data-editing-section]:not([data-editing-section="none"]) .ss-direct-canvas{padding-bottom:20px;scroll-padding-bottom:0}
+.bio-ps5 .ss-direct-hidden-sections{display:none}
+.bio-ps5 .ss-direct-context-menu .ss-direct-design-meta strong{color:#322848}
+.bio-ps5 .ss-direct-context-menu .ss-direct-design-meta small,.bio-ps5 .ss-direct-context-menu .ss-direct-design-meta em{color:#685c81}
+.bio-ps5 .ss-direct-context-menu .ss-direct-design-action{color:#6150a8}
+.bio-ps5 .ss-direct-context-menu .ss-direct-design.is-current .ss-direct-design-action{color:#356f58}
+.bio-crop-overlay{z-index:1600!important}
+.bio-ps5 .bio-tool-rail .bio-product-card img,.bio-ps5 .bio-product-placeholder{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;background:#eae5f4;display:grid;place-items:center;color:#71658d}
+.bio-ps5 .bio-palette-strip{display:flex;height:26px;border-radius:6px;overflow:hidden}.bio-ps5 .bio-palette-strip i{flex:1}
+@media(max-width:760px){.bio-ps5 .ss-direct-context-menu{max-height:49dvh;bottom:auto}.bio-ps5 .ss-direct-context-menu .ss-direct-design{min-height:160px}.bio-ps5 .ss-direct-canvas{padding:8px}.bio-ps5-dock>button{flex:0 0 57px}}

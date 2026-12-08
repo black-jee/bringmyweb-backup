@@ -327,6 +327,7 @@ export default function StackModeDirectWorkspace({
   };
 
   const handleSectionDragStart = (event) => {
+    if(bioBusy){event.preventDefault();return;}
     const node = event.target.closest?.("[data-section-id]");
     const section = sections.find((item) => item.id === node?.getAttribute("data-section-id"));
     if (!section || ["header", "footer"].includes(section.type) || !event.dataTransfer) { event.preventDefault(); return; }
@@ -346,6 +347,7 @@ export default function StackModeDirectWorkspace({
   };
 
   const handleSectionDrop = (event) => {
+    if(bioBusy){event.preventDefault();return;}
     const node = event.target.closest?.("[data-section-id]");
     const targetId = node?.getAttribute("data-section-id");
     const sourceId = event.dataTransfer?.getData("text/plain");
@@ -506,6 +508,7 @@ export default function StackModeDirectWorkspace({
   }, [isBio]);
   useEffect(()=>{if(!isBio||!selectedId)return;const canvas=canvasRef.current;const node=Array.from(canvas?.querySelectorAll("[data-section-id]")||[]).find(n=>n.dataset.sectionId===selectedId);if(node)canvas.scrollTop=Math.max(0,node.getBoundingClientRect().top-canvas.getBoundingClientRect().top+canvas.scrollTop);},[isBio,selectedId]);
   const openBioTool=panel=>{if(bioBusy)return;setPreviewDesign(null);bioNav.navigate(panel);};
+  useEffect(()=>{if(!isBio||!bioToolOpen)return;const type=bioPanel==="products"||bioPanel.startsWith("product:")?"products":bioPanel==="settings"?"contact_info":bioPanel==="styles"?"header":"";if(!type)return;const canvas=canvasRef.current,node=canvas?.querySelector("[data-section-type=\""+type+"\"]");if(node)canvas.scrollTop=Math.max(0,node.getBoundingClientRect().top-canvas.getBoundingClientRect().top+canvas.scrollTop);},[isBio,bioPanel,bioToolOpen]);
 
   return <main className={"ss-direct-workspace"+(isBio?" bio-ps5":"") + (sections.some((item) => item.enabled === false) ? " ss-direct-workspace--has-hidden-sections" : "")} data-editing-section={selectedSection?.type || "none"} aria-label="Change website layout">
     <header className="ss-direct-topbar">
