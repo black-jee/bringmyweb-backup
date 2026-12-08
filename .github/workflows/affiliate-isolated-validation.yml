@@ -73,3 +73,6 @@ jobs:
 
           psql "$db" -X -v ON_ERROR_STOP=1 -f supabase/proposals/affiliate-enrollment-preview-release.sql
           psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-enrollment-release-assertions.sql
+
+          psql "$db" -X -v ON_ERROR_STOP=1 -f supabase/proposals/affiliate-enrollment-owner-release.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-enrollment-owner-assertions.sql

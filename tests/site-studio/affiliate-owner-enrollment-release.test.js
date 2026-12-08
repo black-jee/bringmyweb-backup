@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import {readFileSync} from "node:fs";
+const read=p=>readFileSync(new URL("../../"+p,import.meta.url),"utf8");
+test("enrollment operator never receives a payout grant",()=>{const sql=read("supabase/proposals/affiliate-enrollment-owner-release.sql");assert.match(sql,/CHECK \(false\)/);assert.match(sql,/grant execute on function public.bmw_affiliate_owner_applications/);assert.doesNotMatch(sql,/grant execute[^;]*owner_queue/);assert.match(sql,/affiliate_preview_excessive_grants/);});
+test("enrollment only UI does not query financial queue",()=>{const panel=read("src/site-studio/affiliate/AffiliateOperatorPanel.jsx");assert.match(panel,/enrollmentOnly\?Promise.resolve\(\{data:\[\],error:null\}\):supabase.rpc\("bmw_affiliate_owner_queue"/);assert.match(panel,/No commissions, withdrawal requests or payouts can be created/);});

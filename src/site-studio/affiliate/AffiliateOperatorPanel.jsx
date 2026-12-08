@@ -1,6 +1,7 @@
 import React,{useEffect,useState,useRef} from "react";
 import "./affiliate-dashboard.css";
 export default function AffiliateOperatorPanel({supabase,enabled=false,userId}){
+ const enrollmentOnly=import.meta.env.VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW==="true";
  const [state,setState]=useState({loading:true,applications:[],payouts:[],error:false});
  const [revision,setRevision]=useState(0);
  const [mfa,setMfa]=useState({factorId:"",code:"",error:"",required:false});
@@ -21,12 +22,12 @@ export default function AffiliateOperatorPanel({supabase,enabled=false,userId}){
   setState({loading:false,applications:[],payouts:[],error:false});return;
  }
  if(active)setMfa({required:false,factorId:"",code:"",error:""});
- const [a,p]=await Promise.all([supabase.rpc("bmw_affiliate_owner_applications",{p_limit:50}),supabase.rpc("bmw_affiliate_owner_queue",{p_limit:50})]);
+ const [a,p]=await Promise.all([supabase.rpc("bmw_affiliate_owner_applications",{p_limit:50}),enrollmentOnly?Promise.resolve({data:[],error:null}):supabase.rpc("bmw_affiliate_owner_queue",{p_limit:50})]);
  if(a.error||p.error||!Array.isArray(a.data)||!Array.isArray(p.data))throw Error("operator_unavailable");
  if(active)setState({loading:false,applications:a.data,payouts:p.data,error:false});
  }catch{if(active)setState({loading:false,applications:[],payouts:[],error:true});}})();
  return()=>{active=false;};
- },[supabase,enabled,userId,revision]);
+ },[supabase,enabled,userId,revision,enrollmentOnly]);
  async function verifyMfa(e){
  e.preventDefault();if(pending.current||!mfa.factorId||!/^\d{6}$/.test(mfa.code))return;
  pending.current=true;setBusy(true);
@@ -47,11 +48,11 @@ export default function AffiliateOperatorPanel({supabase,enabled=false,userId}){
  }
  if(!enabled||!userId)return null;
  if(mfa.required)return <section className="bmw-affiliate" aria-label="Affiliate owner verification"><h1>Verify your owner session</h1><p>Affiliate management requires multi-factor authentication.</p>{mfa.factorId?<form onSubmit={verifyMfa}><label>Authenticator code<input autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={mfa.code} onChange={e=>setMfa(v=>({...v,code:e.target.value.replace(/[^0-9]/g,"")}))}/></label><button disabled={busy||mfa.code.length!==6}>Verify</button></form>:<p>No verified authenticator is available. Configure MFA through the approved account security process.</p>}{mfa.error&&<p role="alert">{mfa.error}</p>}<button disabled={busy} onClick={()=>setRevision(v=>v+1)}>Retry</button></section>;
- return <section className="bmw-affiliate" aria-label="Affiliate operator review"><h1>Affiliate review</h1>
+ return <section className="bmw-affiliate" aria-label="Affiliate operator review"><h1>Affiliate review</h1>{enrollmentOnly&&<p role="status">Testing001 enrollment review only. No commissions, withdrawal requests or payouts can be created.</p>}
  <button disabled={busy||state.loading} onClick={()=>setRevision(v=>v+1)}>Refresh</button>
  {state.loading?<p role="status">Loading review queue…</p>:state.error?<p role="alert">Review unavailable. Verify owner access and try again.</p>:<>
  <article><h2>Pending applications (latest 50)</h2>{state.applications.length===0?<p>No pending applications.</p>:state.applications.map(a=><p key={a.affiliate_id}><button disabled={busy} onClick={()=>{setSelected(a.affiliate_id);setReason("");}}>{a.affiliate_id}</button></p>)}
  {selected&&<div><p>Selected application: {selected}</p><label>Approval reason<input value={reason} maxLength={500} onChange={e=>setReason(e.target.value)}/></label><button disabled={busy||reason.trim().length<5} onClick={approve}>Approve application</button><button disabled={busy} onClick={()=>setSelected("")}>Cancel</button></div>}</article>
- <article><h2>Latest 50 payout requests</h2>{state.payouts.length===0?<p>No payouts.</p>:state.payouts.map(p=><p key={p.payout_id}>{p.payout_id} · ₹{(Number(p.amount_minor)/100).toFixed(2)} · {p.payout_status}{p.has_adjustment?" · Adjustment recorded":""}{p.has_recovery_debt?" · Recovery debt":""}</p>)}<p>Transfers and settlements are not enabled.</p></article></>}
+ {!enrollmentOnly&&<article><h2>Latest 50 payout requests</h2>{state.payouts.length===0?<p>No payouts.</p>:state.payouts.map(p=><p key={p.payout_id}>{p.payout_id} · ₹{(Number(p.amount_minor)/100).toFixed(2)} · {p.payout_status}{p.has_adjustment?" · Adjustment recorded":""}{p.has_recovery_debt?" · Recovery debt":""}</p>)}<p>Transfers and settlements are not enabled.</p></article>}</>}
  </section>;
 }
