@@ -4,6 +4,7 @@ import { restoreAuthSession } from "./auth/session-restore.js";
 import WebsiteSubscriptionsPanel from "./WebsiteSubscriptionsPanel.jsx";
 import TemplateRequestsPanel from "./TemplateRequestsPanel.jsx";
 import AffiliateOperatorPanel from "./affiliate/AffiliateOperatorPanel.jsx";
+import { OwnerTemplateCatalogue, OwnerSecurityStatus, OwnerServiceStatus } from "./BhavishyaExistingModules.jsx";
 import { summarizeSiteEntitlements } from "./bhavishya-dashboard-summary.js";
 
 const TEMPLATE_ON_DEMAND_ENABLED = import.meta.env.VITE_SITE_TEMPLATE_ON_DEMAND_ENABLED === "true";
@@ -37,6 +38,7 @@ export default function BhavishyaDashboardApp() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [platformSummary, setPlatformSummary] = useState(EMPTY_PLATFORM_SUMMARY);
+  const [summaryRefresh, setSummaryRefresh] = useState(0);
   const [dashboardView, setDashboardView] = useState("overview");
   const [supportTickets, setSupportTickets] = useState([]);
   const [supportTicket, setSupportTicket] = useState(null);
@@ -134,7 +136,7 @@ export default function BhavishyaDashboardApp() {
       active = false;
       window.clearInterval(timer);
     };
-  }, [status]);
+  }, [status, summaryRefresh]);
 
   useEffect(() => {
     document.title = "BHAVISHYA DASHBOARD";
@@ -559,18 +561,20 @@ export default function BhavishyaDashboardApp() {
           <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => setDashboardView("websites")}><span className="bhavishya-tile-icon">⌂</span><span className="bhavishya-tile-copy"><strong>Websites</strong><small>Browse verified website inventory and public status</small></span><span className="bhavishya-tile-status">Open inventory</span></button>
           <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => setDashboardView("customers")}><span className="bhavishya-tile-icon">♙</span><span className="bhavishya-tile-copy"><strong>Customers</strong><small>Browse website owners and their associated sites</small></span><span className="bhavishya-tile-status">Open inventory</span></button>
           <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => setDashboardView("subscriptions")}><span className="bhavishya-tile-icon">◷</span><span className="bhavishya-tile-copy"><strong>Website subscriptions</strong><small>Trials, paid plans, expiry countdowns and in-app reminders</small></span><span className="bhavishya-tile-status">Owner monitor</span></button>
-          <article className="bhavishya-module-tile"><span className="bhavishya-tile-icon">◈</span><span className="bhavishya-tile-copy"><strong>Template manager</strong><small>Template catalogue and availability</small></span><span className="bhavishya-tile-status">Planned</span></article>
+          <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => setDashboardView("templates")}><span className="bhavishya-tile-icon">◈</span><span className="bhavishya-tile-copy"><strong>Template manager</strong><small>Installed template catalogue and build status</small></span><span className="bhavishya-tile-status">Open catalogue</span></button>
           {TEMPLATE_ON_DEMAND_ENABLED ? <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => setDashboardView("template-requests")}><span className="bhavishya-tile-icon">▤</span><span className="bhavishya-tile-copy"><strong>Template on Demand</strong><small>Custom-template requests, free consultation preferences and progress</small></span><span className="bhavishya-tile-status">Open inbox</span></button> : null}
           {AFFILIATE_OPERATOR_ENABLED ? <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => setDashboardView("affiliates")}><span className="bhavishya-tile-icon">↗</span><span className="bhavishya-tile-copy"><strong>Affiliate management</strong><small>Review applications and payout records</small></span><span className="bhavishya-tile-status">Owner review</span></button> : null}
           <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => setDashboardView("billing")}><span className="bhavishya-tile-icon">◇</span><span className="bhavishya-tile-copy"><strong>Billing</strong><small>Review paid plans and recorded payment dates</small></span><span className="bhavishya-tile-status">Owner monitor</span></button>
           <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => { setDashboardView("reviews"); setSupportStatusFilter("all"); void loadCustomerReviews(); void loadSupportTickets("all"); }}><span className="bhavishya-tile-icon">♡</span><span className="bhavishya-tile-copy"><strong>Customer Reviews</strong><small>Read ratings and moderate submitted reviews</small></span><span className="bhavishya-tile-status">Open inbox</span></button>
           {CUSTOMER_SUPPORT_ENABLED ? <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => { setDashboardView("support"); void loadSupportTickets(); }}><span className="bhavishya-tile-icon">♡</span><span className="bhavishya-tile-copy"><strong>Customer Help &amp; Feedback</strong><small>Private customer support tickets and internal notes</small></span><span className="bhavishya-tile-status">Open inbox</span></button> : null}
-          <article className="bhavishya-module-tile"><span className="bhavishya-tile-icon">⌁</span><span className="bhavishya-tile-copy"><strong>System health</strong><small>Preview deployment and service status</small></span><span className="bhavishya-tile-status">Planned</span></article>
-          <article className="bhavishya-module-tile"><span className="bhavishya-tile-icon">⚙</span><span className="bhavishya-tile-copy"><strong>Settings & security</strong><small>Owner access and platform preferences</small></span><span className="bhavishya-tile-status">Planned</span></article>
+          <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => setDashboardView("health")}><span className="bhavishya-tile-icon">⌁</span><span className="bhavishya-tile-copy"><strong>System health</strong><small>Verified owner service connection</small></span><span className="bhavishya-tile-status">Check status</span></button>
+          <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => setDashboardView("security")}><span className="bhavishya-tile-icon">⚙</span><span className="bhavishya-tile-copy"><strong>Settings & security</strong><small>Session assurance and authenticator status</small></span><span className="bhavishya-tile-status">Open settings</span></button>
         </div>
         <p className="bhavishya-data-note">Only counts returned by the owner-authorized inventory service are displayed. No sample or estimated customer data is used.</p>
       </section>
 
+    ) : ["templates", "health", "security"].includes(dashboardView) ? (
+      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button>{dashboardView === "templates" ? <OwnerTemplateCatalogue/> : dashboardView === "security" ? <OwnerSecurityStatus key={verifiedOwnerId} supabase={supabase} ownerId={verifiedOwnerId}/> : <OwnerServiceStatus summary={platformSummary} onRefresh={() => setSummaryRefresh(v => v+1)}/>}</section>
     ) : dashboardView === "affiliates" && AFFILIATE_OPERATOR_ENABLED ? (
       <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><AffiliateOperatorPanel key={verifiedOwnerId} supabase={supabase} userId={verifiedOwnerId} enabled={status === "owner" && Boolean(verifiedOwnerId)}/></section>
     ) : ["subscriptions", "websites", "customers", "billing"].includes(dashboardView) ? (

@@ -20,3 +20,12 @@ test("owner workspace links inventory, customer and billing cards to existing au
  assert.ok(inventory.includes('!customerId || row.owner_user_id === customerId'));
  assert.ok(inventory.includes('loaded ? counts.total : "—"'));
 });
+
+test("remaining owner directory entries use real read-only sources",()=>{
+ const owner=read("src/site-studio/BhavishyaDashboardApp.jsx"),modules=read("src/site-studio/BhavishyaExistingModules.jsx");
+ for(const view of ["templates","health","security"])assert.ok(owner.includes('setDashboardView("'+view+'")'));
+ assert.ok(modules.includes('listSiteStudioTemplates({includeNonActive:true})'));
+ assert.ok(modules.includes('supabase.auth.mfa.listFactors()'));
+ assert.ok(modules.includes('Provider health is not connected'));
+ assert.doesNotMatch(modules,/\.enroll\(|\.updateUser\(|\.rpc\(/);
+});
