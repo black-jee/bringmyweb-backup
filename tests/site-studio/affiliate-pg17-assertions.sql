@@ -1,0 +1,40 @@
+begin;
+do $$
+declare a uuid:='10000000-0000-0000-0000-000000000001'; b uuid:='10000000-0000-0000-0000-000000000002'; c uuid:='10000000-0000-0000-0000-000000000003'; o uuid:='20000000-0000-0000-0000-000000000001'; partner uuid; code text; commission uuid; x uuid;
+begin
+ insert into auth.users(id) values(a),(b),(c);
+ perform set_config('fixture.uid',a::text,true);
+ begin perform private.bmw_affiliate_register(); raise exception 'disabled registration accepted'; exception when insufficient_privilege then null; end;
+ update private.bmw_affiliate_program_settings set enabled=true,operator_enabled=true;
+ partner:=private.bmw_affiliate_register();
+ if partner is distinct from private.bmw_affiliate_register() then raise exception 'registration not idempotent';end if;
+ select referral_code into code from private.bmw_affiliates where id=partner;
+ perform set_config('fixture.owner','yes',true);
+ perform private.bmw_affiliate_transition_account(partner,'pending','active','fixture approval');
+ if private.bmw_affiliate_attribute(code) then raise exception 'self referral accepted';end if;
+ perform set_config('fixture.uid',b::text,true);
+ perform set_config('fixture.owner','no',true);
+ if not private.bmw_affiliate_attribute(code) then raise exception 'valid attribution rejected';end if;
+ if private.bmw_affiliate_attribute(code) then raise exception 'duplicate attribution accepted';end if;
+ insert into private.site_publishing_orders values(o,b,'test','paid',now(),'INR','order_fixture','pay_fixture',30000);
+ if private.bmw_affiliate_record_verified_order(o) is not null then raise exception 'test commission accepted';end if;
+ update private.site_publishing_orders set payment_mode='live' where id=o;
+ if private.bmw_affiliate_record_verified_order(o) is not null then raise exception 'unverified commission accepted';end if;
+ insert into private.site_publishing_payment_evidence values(o,'live','order_fixture','pay_fixture',30000,'INR','processed',now());
+ commission:=private.bmw_affiliate_record_verified_order(o);
+ if commission is null then raise exception 'verified commission missing';end if;
+ if commission is distinct from private.bmw_affiliate_record_verified_order(o) then raise exception 'commission retry mismatch';end if;
+ if not exists(select 1 from private.bmw_affiliate_commissions where id=commission and commission_minor=6000 and status='held') then raise exception 'commission incorrect';end if;
+ begin perform private.bmw_affiliate_owner_queue();raise exception 'nonowner admitted';exception when insufficient_privilege then null;end;
+ perform set_config('fixture.uid',a::text,true);
+ begin perform private.bmw_affiliate_request_withdrawal();raise exception 'disabled withdrawal accepted';exception when insufficient_privilege then null;end;
+ if not exists(select 1 from private.bmw_affiliate_dashboard() where held_minor=6000 and not withdrawals_enabled) then raise exception 'dashboard mismatch';end if;
+ insert into private.bmw_affiliate_payment_adjustments(commission_id,provider_event_id,provider_adjustment_id,kind,amount_minor,currency,payment_mode,payload_sha256,occurred_at) values(commission,'evt_fixture','rfnd_fixture','refund',30000,'INR','live',repeat('a',64),now()) returning id into x;
+ perform private.bmw_affiliate_apply_recorded_adjustment(x);
+ if not exists(select 1 from private.bmw_affiliate_commissions where id=commission and status='reversed') then raise exception 'refund reversal missing';end if;
+end $$;
+do $$begin
+ if exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relname like 'bmw_affiliate_%' and c.relkind='r' and (not c.relrowsecurity or has_table_privilege('authenticated',c.oid,'SELECT') or has_table_privilege('anon',c.oid,'INSERT'))) then raise exception 'affiliate table exposure';end if;
+ if exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='private' and p.proname like 'bmw_affiliate_%' and (has_function_privilege('authenticated',p.oid,'EXECUTE') or has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'affiliate routine exposure';end if;
+end$$;
+rollback;
