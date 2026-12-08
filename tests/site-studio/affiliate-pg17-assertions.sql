@@ -107,16 +107,16 @@ begin
  if x_dummy is distinct from private.bmw_affiliate_record_verified_destination(partner,'fixture-provider-003','***@verified',repeat('9',64),now()) then raise exception 'destination retry mismatch';end if;
  if (select count(*) from private.bmw_affiliate_verified_destinations where affiliate_id=partner and revoked_at is null)<>1 then raise exception 'multiple active destinations';end if;
  pid:=private.bmw_affiliate_request_withdrawal();
- perform private.bmw_affiliate_review_payout(pid,'requested','reviewing');
- begin perform private.bmw_affiliate_settle_recorded_transfer(pid);raise exception 'settlement without evidence accepted';exception when check_violation then null;end;
+ if public.bmw_affiliate_owner_review_payout(pid,'requested','reviewing')<>'reviewing' then raise exception 'review wrapper failed';end if;
+ begin perform public.bmw_affiliate_owner_settle_payout(pid);raise exception 'settlement without evidence accepted';exception when check_violation then null;end;
  insert into private.bmw_affiliate_payment_adjustments(commission_id,provider_event_id,provider_adjustment_id,kind,amount_minor,currency,payment_mode,payload_sha256,occurred_at)
  values(cid,'evt_late_fixture','rfnd_late_fixture','refund',120000,'INR','live',repeat('c',64),now()) returning id into adj;
  perform private.bmw_affiliate_apply_recorded_adjustment(adj);
  insert into private.bmw_affiliate_transfer_evidence(payout_id,bank_reference,amount_minor,currency,destination_verified,destination_id,evidence_sha256,transferred_at,verified_at)
- select pid,'BANK-FIXTURE-0001',72000,'INR',true,id,repeat('d',64),now(),now() from private.bmw_affiliate_verified_destinations where affiliate_id=partner and revoked_at is not null;
+ select pid,'BANK-FIXTURE-0001',72000,'INR',true,id,repeat('d',64),now(),now() from private.bmw_affiliate_verified_destinations where affiliate_id=partner and revoked_at is not null order by verified_at,id limit 1;
  begin perform private.bmw_affiliate_settle_recorded_transfer(pid);raise exception 'wrong transfer destination accepted';exception when check_violation then null;end;
  update private.bmw_affiliate_transfer_evidence set destination_id=(select destination_id from private.bmw_affiliate_payout_destinations where payout_id=pid) where payout_id=pid;
- if not private.bmw_affiliate_settle_recorded_transfer(pid) or not private.bmw_affiliate_settle_recorded_transfer(pid) then raise exception 'settlement retry failed';end if;
+ if not public.bmw_affiliate_owner_settle_payout(pid) or not public.bmw_affiliate_owner_settle_payout(pid) then raise exception 'settlement retry failed';end if;
  if not exists(select 1 from private.bmw_affiliate_recovery_debts where commission_id=cid and amount_minor=24000) then raise exception 'late refund recovery missing';end if;
  if (select count(*) from private.bmw_affiliate_payout_events where payout_id=pid and next_status='paid')<>1 then raise exception 'duplicate settlement audit';end if;
 end $fixture$;
@@ -125,7 +125,7 @@ do $api$
 declare n integer;
 begin
  select count(*) into n from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='public' and p.proname like 'bmw_affiliate_%';
- if n<>8 then raise exception 'affiliate public API count mismatch: %',n;end if;
+ if n<>10 then raise exception 'affiliate public API count mismatch: %',n;end if;
  if exists(select 1 from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='public' and p.proname like 'bmw_affiliate_%' and (has_function_privilege('anon',p.oid,'EXECUTE') or has_function_privilege('authenticated',p.oid,'EXECUTE') or has_function_privilege('service_role',p.oid,'EXECUTE'))) then raise exception 'affiliate public wrapper exposed';end if;
 end $api$;
 -- Hosted owner helper may check role only. Explicit JWT assurance must still deny AAL1.
