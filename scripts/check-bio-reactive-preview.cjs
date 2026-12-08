@@ -4,14 +4,14 @@ const {chromium}=require("playwright");
 const fs=require("node:fs/promises");
 const {spawn}=require("node:child_process");
 const base="http://127.0.0.1:4179";
-const html=".__bio_reactive_fixture.html",jsx=".__bio_reactive_fixture.jsx";
+const html="bio-reactive-fixture-test.html",jsx="bio-reactive-fixture-test.jsx";
 async function main(){
  assert.equal(process.env.GITHUB_ACTIONS,"true");
  await fs.writeFile(html,'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module" src="/'+jsx+'"></script></body></html>',{flag:"wx"});
  let server,browser;
  try{
  await fs.writeFile(jsx,`import React from "react";import {createRoot} from "react-dom/client";import Editor from "./src/site-studio/editor/EasyEditingTemplateEditor.jsx";import Renderer from "./src/site-studio/packages/bio-studio/Template.jsx";import manifest from "./src/site-studio/packages/bio-studio/schema.json";import initialDocument from "./src/site-studio/packages/bio-studio/default-data.json";window.__fixture={saves:0,publishes:0,exits:0};createRoot(document.getElementById("root")).render(<Editor manifest={manifest} Renderer={Renderer} templateName="BioStudio" initialDocument={initialDocument} onSave={async document=>{window.__fixture.saves++;return {ok:true,document}}} onPublish={async()=>{window.__fixture.publishes++}} onExit={()=>{window.__fixture.exits++}} onDirtyChange={()=>{}} onLoadBioEnquiries={async()=>[]}/>);`,{flag:"wx"});
- server=spawn(process.execPath,["node_modules/vite/bin/vite.js","--host","127.0.0.1","--port","4179","--strictPort"],{stdio:["ignore","pipe","pipe"]});
+ server=spawn(process.execPath,["node_modules/vite/bin/vite.js","--host","127.0.0.1","--port","4179","--strictPort","--base","/"],{stdio:["ignore","pipe","pipe"]});
  let startup="";server.stdout.on("data",d=>startup+=d);server.stderr.on("data",d=>startup+=d);
  for(let attempt=0;attempt<100;attempt++){try{if((await fetch(base+"/"+html)).ok)break;}catch{}if(attempt===99)throw Error("Fixture server unavailable: "+startup.slice(-1000));await new Promise(r=>setTimeout(r,150));}
  browser=await chromium.launch({headless:true});

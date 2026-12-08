@@ -6,6 +6,7 @@ on:
       - '.github/workflows/biostudio-template-billing-validation.yml'
       - 'src/site-studio/packages/bio-studio/**'
       - 'tests/site-studio/bio-visual-editor.test.js'
+      - 'scripts/check-bio-reactive-preview.cjs'
   workflow_dispatch:
 permissions:
   contents: read
