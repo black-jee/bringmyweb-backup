@@ -1,0 +1,62 @@
+// Server-side runner. Not a browser module or a deployed endpoint.
+// A dedicated externally provisioned database login must be allowed to SET ROLE
+// bmw_affiliate_worker. Use PG connection environment with verified TLS.
+import {spawn} from "node:child_process";
+import {readCompleteAffiliateClearance} from "../supabase/functions/_shared/affiliate-complete-clearance.js";
+import {reconcileAffiliateAdjustments} from "../supabase/functions/_shared/affiliate-adjustment-reconciliation.js";
+import {handleAffiliateProviderEvent} from "../supabase/functions/_shared/affiliate-signed-events.js";
+const validPay=v=>typeof v==="string"&&/^pay_[A-Za-z0-9_-]{1,120}$/.test(v);
+const safeString=v=>typeof v==="string"&&v.length<=200&&/^[A-Za-z0-9_:.+ -]+$/.test(v);
+const literal=v=>v===null?"null":typeof v==="number"&&Number.isSafeInteger(v)?String(v):safeString(v)?"'"+v+"'":(()=>{throw Error("invalid_database_argument");})();
+const operations={
+ context:["bmw_affiliate_worker_payment_context",["text"]],
+ block:["bmw_affiliate_block_payment_clearance",["text"]],
+ adjustment:["bmw_affiliate_record_verified_adjustment",["text","text","text","text","integer","text","text","text","timestamptz"]],
+ clearance:["bmw_affiliate_record_verified_clearance",["text","text","integer","timestamptz","text"]],
+};
+export function createWorkerDatabase({execute}={}){
+ if(typeof execute!=="function")throw Error("database_executor_required");
+ async function call(op,args){
+ const [name,types]=operations[op];if(args.length!==types.length)throw Error("invalid_argument_count");
+ // All SQL identifiers/types are fixed; literals are strictly allowlisted.
+ const query="select coalesce(to_jsonb(private."+name+"("+args.map((v,i)=>literal(v)+"::"+types[i]).join(",")+")), 'null'::jsonb);";
+ return execute(query);
+ }
+ return {
+ loadExpected:id=>call("context",[id]),
+ blockClearance:id=>call("block",[id]),
+ recordAdjustment:e=>call("adjustment",[e.paymentId,e.eventId,e.adjustmentId,e.kind,e.amountMinor,e.currency,e.mode,e.digest,e.occurredAt]),
+ recordClearance:e=>call("clearance",[e.paymentId,e.orderId,e.amountMinor,e.checkedAt,e.digest])
+ };
+}
+export function createPsqlExecutor({env=process.env}={}){
+ if(env.BMW_AFFILIATE_WORKER_ENABLED!=="true"||env.PGSSLMODE!=="verify-full"||!env.PGHOST||!env.PGUSER||!env.PGDATABASE)throw Error("worker_connection_not_authorized");
+ // No secrets in argv, no shell, no query/error output in logs.
+ const pgEnv=Object.fromEntries(["PATH","HOME","PGHOST","PGPORT","PGUSER","PGDATABASE","PGPASSWORD","PGSSLMODE","PGSSLROOTCERT","PGCONNECT_TIMEOUT"].filter(k=>typeof env[k]==="string").map(k=>[k,env[k]]));
+ return query=>new Promise((resolve,reject)=>{
+ const child=spawn("psql",["-X","-qAt","-w","-v","ON_ERROR_STOP=1"],{env:pgEnv,stdio:["pipe","pipe","ignore"]});
+ let output="",failed=false;const fail=()=>{if(!failed){failed=true;reject(Error("worker_database_unavailable"));}};
+ const timer=setTimeout(()=>{child.kill("SIGKILL");fail();},20000);
+ child.stdout.on("data",b=>{output+=b.toString();if(output.length>65536){child.kill("SIGKILL");fail();}});
+ child.on("error",fail);child.stdin.on("error",fail);
+ child.on("close",code=>{clearTimeout(timer);if(failed)return;if(code!==0){fail();return;}try{resolve(JSON.parse(output.trim()));}catch{fail();}});
+ child.stdin.end("begin;\nset local statement_timeout='15s';\nset local role bmw_affiliate_worker;\n"+query+"\ncommit;\n");
+ });
+}
+export function createAffiliateWorker({db,keyId,keySecret,enabled=false,providerCoverageAccepted=false,webhookSecret,merchantAccountId,fetchImpl=fetch}={}){
+ return {
+ async reconcile(paymentId){
+ if(!enabled||!validPay(paymentId))return {clear:false,reason:"disabled_or_invalid"};
+ try{
+ const expected=await db.loadExpected(paymentId);
+ if(expected?.paymentId!==paymentId||expected.mode!=="live")return {clear:false,reason:"untracked_payment"};
+ const adjustments=await reconcileAffiliateAdjustments({expected,keyId,keySecret,blockClearance:db.blockClearance,recordAdjustment:db.recordAdjustment,fetchImpl});
+ if(adjustments.recorded>0||adjustments.reason!=="complete_provider_coverage_unverified"||!providerCoverageAccepted)return {clear:false,reason:adjustments.reason,recorded:adjustments.recorded};
+ const evidence=await readCompleteAffiliateClearance({expected,keyId,keySecret,fetchImpl});
+ if(!evidence.clear)return evidence;
+ return await db.recordClearance(evidence)===true?{clear:true,reason:"clearance_recorded"}:{clear:false,reason:"clearance_rejected"};
+ }catch{return {clear:false,reason:"worker_failed"};}
+ },
+ event(rawBody,signature){return handleAffiliateProviderEvent({rawBody,signature,webhookSecret,merchantAccountId,keyId,keySecret,enabled,loadExpected:db.loadExpected,blockClearance:db.blockClearance,recordAdjustment:db.recordAdjustment,fetchImpl});}
+ };
+}

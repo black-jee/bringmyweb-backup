@@ -17,7 +17,7 @@ MODULES = (
     "positive-clearance", "commission-approval", "payout-destination",
     "destination-ingestion", "payout-review", "payout-settlement",
     "transfer-ingestion", "customer-api", "operator-api", "withdrawal-api",
-    "payout-operator-api",
+    "payout-operator-api", "worker-context",
 )
 ENROLLMENT = frozenset((
     "foundation", "registration-attribution", "dashboard-payout-ledger",

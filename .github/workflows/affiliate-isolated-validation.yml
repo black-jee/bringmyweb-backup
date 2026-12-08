@@ -17,6 +17,7 @@ on:
       - 'src/site-studio/SiteStudioApp.jsx'
       - 'scripts/assemble-affiliate-enrollment-preview.py'
       - 'scripts/assemble-affiliate-financial-package.py'
+      - 'scripts/affiliate-worker.mjs'
       - 'tests/site-studio/affiliate-pg17-*.sql'
       - 'tests/site-studio/affiliate-pg17-concurrency.py'
       - 'tests/site-studio/affiliate-enrollment-*.sql'
@@ -101,3 +102,12 @@ jobs:
           sed '/^create role anon;/d' tests/site-studio/affiliate-pg17-fixture.sql | psql "$db" -X -v ON_ERROR_STOP=1
           python scripts/assemble-affiliate-financial-package.py | psql "$db" -X -v ON_ERROR_STOP=1
           python tests/site-studio/affiliate-pg17-concurrency.py "$db"
+
+      - name: Verify restricted worker role on disposable database
+        run: |
+          set -euo pipefail
+          db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
+          psql "$db" -X -v ON_ERROR_STOP=1 -f supabase/proposals/affiliate-worker-role.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -c "set role bmw_affiliate_worker; select private.bmw_affiliate_worker_payment_context('pay_untracked');"
+          if psql "$db" -X -v ON_ERROR_STOP=1 -c 'set role bmw_affiliate_worker; select * from private.bmw_affiliate_commissions'; then echo 'worker direct table read accepted'; exit 1; fi
+          if psql "$db" -X -v ON_ERROR_STOP=1 -c 'set role bmw_affiliate_worker; select private.bmw_affiliate_request_withdrawal()'; then echo 'worker withdrawal accepted'; exit 1; fi
