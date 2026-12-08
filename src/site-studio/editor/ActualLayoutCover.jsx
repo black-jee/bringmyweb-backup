@@ -26,31 +26,32 @@ function ActualLayoutCover({ Renderer, document: siteDocument, section, designId
   const [measured, setMeasured] = useState(0);
   const measurementCleanup = useRef(() => {});
   useEffect(() => () => measurementCleanup.current(), []);
-  const [viewport, setViewport] = useState(() => typeof window !== "undefined" && window.innerWidth <= 760 ? 390 : 1024);
+  const bioCover = Boolean(makePreviewDocument);
+  const [viewport, setViewport] = useState(() => typeof window !== "undefined" && window.innerWidth <= 760 ? 390 : bioCover ? 720 : 1024);
   const presetSection = useMemo(() => section && applyPreset ? applyPreset(section, designId, manifest) : section, [section, designId, applyPreset, manifest]);
   useEffect(() => {
     const node = host.current;
     if (!node) return;
-    const measure = () => { setWidth(node.clientWidth); setHeight(node.clientHeight); setViewport(window.innerWidth <= 760 ? 390 : 1024); };
+    const measure = () => { setWidth(node.clientWidth); setHeight(node.clientHeight); setViewport(window.innerWidth <= 760 ? 390 : bioCover ? 720 : 1024); };
     measure();
     const resize = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
     resize?.observe(node);
     window.addEventListener("resize", measure, { passive: true });
     if (typeof IntersectionObserver === "undefined") setVisible(true);
-    const observer = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(entries => setVisible(entries.some(entry => entry.isIntersecting)), { rootMargin: "80px" }) : null;
+    const observer = typeof IntersectionObserver !== "undefined" ? new IntersectionObserver(entries => setVisible(previous => (bioCover && previous) || entries.some(entry => entry.isIntersecting)), { rootMargin: "80px" }) : null;
     observer?.observe(node);
     return () => { observer?.disconnect(); resize?.disconnect(); window.removeEventListener("resize", measure); };
-  }, []);
+  }, [bioCover]);
   const html = useMemo(() => {
     if (!visible || !staticRenderer || !Renderer || !presetSection) return "";
     try {
       const source = makePreviewDocument ? makePreviewDocument(siteDocument, section, designId) : siteDocument;
       const sections = source.sections.filter(item => item.id === section.id || (section.type === "footer" && item.type === "header")).map(item => item.id === section.id ? { ...(makePreviewDocument ? item : presetSection), enabled: true } : { ...item, enabled: false });
-      const markup = staticRenderer(<Renderer document={fullPage ? source : { ...source, sections }} preview assetUrls={assetUrls} />);
+      const markup = staticRenderer(<Renderer document={fullPage ? source : { ...source, sections }} preview assetUrls={assetUrls} {...(bioCover ? {previewContextDocument:source} : {})} />);
       const styles = Array.from(window.document.querySelectorAll('style,link[rel="stylesheet"]')).map(node => node.outerHTML).join("");
       return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><base href="' + window.location.origin + '/">' + styles + '<style>html,body{margin:0!important;padding:0!important;overflow:hidden!important}body{min-height:0!important}main{min-height:0!important}*{animation:none!important;transition:none!important}header,footer{position:static!important}</style></head><body>' + markup + '</body></html>';
     } catch { return ""; }
-  }, [visible, staticRenderer, Renderer, siteDocument, section, presetSection, assetUrls, makePreviewDocument, designId, fullPage]);
+  }, [visible, staticRenderer, Renderer, siteDocument, section, presetSection, assetUrls, makePreviewDocument, designId, fullPage, bioCover]);
   useEffect(() => {
     if (!html) { measurementCleanup.current(); setMeasured(0); }
   }, [html]);
@@ -68,7 +69,7 @@ function ActualLayoutCover({ Renderer, document: siteDocument, section, designId
       measurementCleanup.current = () => observer?.disconnect();
     } catch { /* frame remains noninteractive */ }
   };
-  const scale = Math.min(width / viewport || 1, height / (measured || viewport) || 1);
+  const scale = Math.min(width / viewport || 1, height / (bioCover ? Math.min(measured || viewport,viewport * .78) : measured || viewport) || 1);
   return <span ref={host} className="bmw-actual-layout-cover" aria-hidden="true">
     {html ? <iframe ref={frame} title="Layout preview" tabIndex={-1} sandbox="allow-same-origin" srcDoc={html} onLoad={measureFrame} style={{width:viewport,height:viewport === 390 ? 844 : 768,transform:"translateX(-50%) scale("+scale+")", visibility: measured ? "visible" : "hidden"}}/> : <span className="bmw-actual-layout-cover-placeholder">{rendererFailed || (visible && staticRenderer) ? "Preview unavailable" : "Loading preview…"}</span>}
   </span>;

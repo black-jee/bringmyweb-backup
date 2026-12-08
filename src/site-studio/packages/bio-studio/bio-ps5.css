@@ -63,3 +63,19 @@
 .bio-ps5 .ss-direct-context-menu .ss-direct-design.is-active{transform:translateY(-2px)}
 @media(max-width:760px){.bio-ps5-dock{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:2px;padding:5px 4px max(5px,env(safe-area-inset-bottom));overflow:visible}.bio-ps5-dock>button{width:100%;min-width:0;min-height:48px;padding:4px 0}.bio-ps5-history{display:grid;grid-template-columns:1fr;gap:3px}.bio-ps5-history button{min-height:24px;font-size:10px;padding:3px 7px}.bio-ps5 .bio-tool-card input,.bio-ps5 .bio-tool-card textarea{font-size:16px}.bio-ps5 .ss-direct-context-menu .ss-direct-design.is-active{transform:none}}
 @media(prefers-reduced-motion:reduce){.bio-ps5 .bio-tool-rail>button{transition:none}.bio-ps5 .ss-direct-context-menu .ss-direct-design.is-active{transform:none!important}}
+
+/* Micro-polish: horizontal selection motion never scrolls the website. */
+.bio-ps5 .ss-direct-context-menu .ss-direct-design{opacity:.86;transition:opacity .18s ease,border-color .18s ease,box-shadow .18s ease,transform .18s ease}
+.bio-ps5 .ss-direct-context-menu .ss-direct-design.is-active{opacity:1}
+.bio-ps5 .ss-direct-rail{scroll-padding-inline:10px;scroll-snap-type:x proximity;scrollbar-width:thin}
+.bio-ps5 .ss-direct-context-menu .ss-direct-design{scroll-snap-align:center}
+.bio-ps5 .bio-tool-sr-only{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.bio-ps5 .bio-tool-card label{line-height:1.5}
+.bio-ps5 .bio-tool-card textarea{min-height:88px;resize:vertical}
+.bio-ps5 .bio-tool-card input[type=file]{font-size:13px;max-width:100%}
+.bio-ps5 .bio-tool-card input::file-selector-button{border:0;background:#eee9fa;color:#51446c;padding:8px;border-radius:7px;font:600 12px system-ui;margin-right:8px;cursor:pointer}
+.bio-ps5 .ss-direct-context-menu [role=alert]{padding:10px 12px;border-radius:10px;background:#fff1ef;color:#8d362e;overflow-wrap:anywhere}
+.bio-ps5 .ss-direct-context-menu .bio-section-action{margin-bottom:4px}
+.bio-ps5 .ss-direct-canvas{overflow-anchor:none}
+@media(max-width:360px){.bio-ps5 .ss-direct-context-menu{padding-inline:7px}.bio-ps5-dock>button{font-size:9px}.bio-ps5-history button{padding-inline:5px}.bio-ps5 .ss-direct-context-title small{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.bio-ps5 .ss-direct-context-menu .ss-direct-design{transition:none!important}}

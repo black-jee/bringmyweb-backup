@@ -10,14 +10,14 @@ async function main(){
  await fs.writeFile(html,'<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><div id="root"></div><script type="module" src="/'+jsx+'"></script></body></html>',{flag:"wx"});
  let server,browser;
  try{
- await fs.writeFile(jsx,`import React from "react";import {createRoot} from "react-dom/client";import Editor from "./src/site-studio/editor/EasyEditingTemplateEditor.jsx";import Renderer from "./src/site-studio/packages/bio-studio/Template.jsx";import manifest from "./src/site-studio/packages/bio-studio/schema.json";import initialDocument from "./src/site-studio/packages/bio-studio/default-data.json";window.__fixture={saves:0,publishes:0,exits:0};createRoot(document.getElementById("root")).render(<Editor manifest={manifest} Renderer={Renderer} templateName="BioStudio" initialDocument={initialDocument} onSave={async document=>{window.__fixture.saves++;return {ok:true,document}}} onPublish={async()=>{window.__fixture.publishes++}} onExit={()=>{window.__fixture.exits++}} onDirtyChange={()=>{}} onLoadBioEnquiries={async()=>[]}/>);`,{flag:"wx"});
+ await fs.writeFile(jsx,`import React from "react";import {createRoot} from "react-dom/client";import Editor from "./src/site-studio/editor/EasyEditingTemplateEditor.jsx";import Renderer from "./src/site-studio/packages/bio-studio/Template.jsx";import manifest from "./src/site-studio/packages/bio-studio/schema.json";import initialDocument from "./src/site-studio/packages/bio-studio/default-data.json";window.__fixture={saves:0,publishes:0,exits:0};createRoot(document.getElementById("root")).render(<Editor manifest={manifest} Renderer={Renderer} templateName="BioStudio" initialDocument={initialDocument} onSave={async document=>{window.__fixture.saves++;return {ok:true,document}}} onPublish={async()=>{window.__fixture.publishes++}} onExit={()=>{window.__fixture.exits++}} onDirtyChange={()=>{}} onLoadBioEnquiries={async()=>[]} onUploadImage={async file=>{const bitmap=await createImageBitmap(file);window.__cropUpload={width:bitmap.width,height:bitmap.height,type:file.type,size:file.size};bitmap.close();return {assetId:"00000000-0000-4000-8000-000000000001",publicUrl:URL.createObjectURL(file)};}}/>);`,{flag:"wx"});
  server=spawn(process.execPath,["node_modules/vite/bin/vite.js","--host","127.0.0.1","--port","4179","--strictPort","--base","/"],{stdio:["ignore","pipe","pipe"]});
  let startup="";server.stdout.on("data",d=>startup+=d);server.stderr.on("data",d=>startup+=d);
  for(let attempt=0;attempt<100;attempt++){try{if((await fetch(base+"/"+html)).ok)break;}catch{}if(attempt===99)throw Error("Fixture server unavailable: "+startup.slice(-1000));await new Promise(r=>setTimeout(r,150));}
  browser=await chromium.launch({headless:true});
  const {BIO_PALETTES,BIO_STYLES}=await import("../src/site-studio/packages/bio-studio/design-presets.js");
- for(const viewport of [{width:390,height:844},{width:1440,height:900}]){
- const context=await browser.newContext({viewport,isMobile:viewport.width===390,hasTouch:viewport.width===390,serviceWorkers:"block"});
+ for(const viewport of [{width:360,height:740},{width:390,height:844},{width:1440,height:900}]){
+ const context=await browser.newContext({viewport,isMobile:viewport.width<=760,hasTouch:viewport.width<=760,serviceWorkers:"block"});
  try{
  await context.route("**/*",r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
  const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
@@ -47,12 +47,22 @@ async function main(){
  await page.goBack({waitUntil:"commit"});await hub.locator(".bio-ps5-home-hint").waitFor();
  await dock.getByRole("button",{name:"Products",exact:true}).click();const before=await live.locator('[data-section-type="products"] .bio-card').count();
  await hub.getByRole("button",{name:"Add product",exact:true}).click();await hub.getByRole("heading",{name:"Edit product",exact:true}).waitFor();await hub.getByLabel("Title",{exact:true}).fill("Reactive test product");await live.getByText("Reactive test product",{exact:true}).waitFor({state:"attached"});assert.equal(await live.locator('[data-section-type="products"] .bio-card').count(),before+1);const productLink=live.getByText("Reactive test product",{exact:true}).locator("..").locator("a.bio-button");assert.match(new URL(await productLink.getAttribute("href")).searchParams.get("text"),/Reactive test product/);
+ const png=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=400;c.height=200;const g=c.getContext("2d");g.fillStyle="#d9c0ec";g.fillRect(0,0,200,200);g.fillStyle="#51446c";g.fillRect(200,0,200,200);return c.toDataURL("image/png").split(",")[1];});
+ const file={name:"crop-fixture.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")};
+ await hub.getByLabel("Product photo",{exact:true}).setInputFiles(file);
+ const crop=page.getByRole("dialog",{name:"Adjust photo"});await crop.waitFor();
+ await crop.getByRole("button",{name:"Cancel",exact:true}).click();await crop.waitFor({state:"detached"});
+ assert.equal(await page.evaluate(()=>window.__cropUpload),undefined);
+ await hub.getByLabel("Product photo",{exact:true}).setInputFiles(file);await crop.waitFor();await crop.getByRole("button",{name:"Apply photo"}).waitFor();await crop.getByRole("button",{name:"Rotate 90°"}).click();await crop.getByLabel("Zoom",{exact:true}).fill("1.5");await crop.getByRole("button",{name:"Apply photo"}).click();await crop.waitFor({state:"detached"});await page.waitForFunction(()=>Boolean(window.__cropUpload));
+ assert.deepEqual(await page.evaluate(()=>[window.__cropUpload.width,window.__cropUpload.height]),[1200,1200]);
+ assert.ok(await page.evaluate(()=>window.__cropUpload.size>0));await live.getByText("Reactive test product",{exact:true}).locator("../..").locator("img").waitFor({state:"attached"});
+ 
  assert.equal(await page.evaluate(()=>window.__liveNode===document.querySelector(".ss-direct-canvas>.bio-studio")),true,"renderer remounted during customization");
  const canvas=await hub.locator(".ss-direct-canvas").boundingBox(),controls=await hub.locator(".bio-tool-dock").boundingBox();assert.ok(canvas&&controls&&canvas.height>100&&controls.height>100);assert.ok(canvas.y+canvas.height<=controls.y+3,"contextual dock must not obscure live canvas");
  await page.goBack({waitUntil:"commit"});await hub.getByRole("heading",{name:"Your products",exact:true}).waitFor();await page.goBack({waitUntil:"commit"});await hub.locator(".bio-ps5-home-hint").waitFor();await page.goBack({waitUntil:"commit"});await hub.waitFor({state:"detached"});assert.equal(await page.locator(".bio-studio").count(),1);assert.equal(await page.evaluate(()=>window.__fixtureMarker),1234,"page reloaded");assert.deepEqual(await page.evaluate(()=>window.__fixture),{saves:0,publishes:0,exits:0});
  await page.getByRole("button",{name:"Save changes",exact:true}).click();await page.waitForFunction(()=>window.__fixture.saves===1);
  assert.deepEqual(errors,[]);
- console.log("PASS "+viewport.width+"px: all 12 palettes, all 6 styles, fonts, buttons, undo/redo, product editing, Back navigation, actual PS5 covers, section preview/cancel/apply, single renderer, no reload, explicit save");
+ console.log("PASS "+viewport.width+"px: all 12 palettes, all 6 styles, fonts, buttons, undo/redo, product editing, Back navigation, actual PS5 covers, section preview/cancel/apply, crop cancel/apply and mock upload, single renderer, no reload, explicit save");
  }finally{await context.close();}
  }
  }finally{if(browser)await browser.close();if(server)server.kill();await fs.rm(html,{force:true});await fs.rm(jsx,{force:true});}

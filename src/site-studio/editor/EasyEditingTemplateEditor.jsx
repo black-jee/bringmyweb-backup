@@ -269,6 +269,7 @@ export default function EasyEditingTemplateEditor({
 
   const uploadBioPhoto = async (file,ratio,apply) => {
     if (operationRef.current || saving) return;
+    if (typeof onUploadImage !== "function") { setError("Image upload is unavailable."); return; }
     operationRef.current=true;setUploading("bio-product");setError("");
     try { const prepared=await bioNav.requestCrop(file,ratio);if(!prepared)return;const result=await onUploadImage(prepared);if(!result?.assetId||!result?.publicUrl)throw Error("Image upload failed.");setAssetUrls(current=>({...current,[result.assetId]:result.publicUrl}));apply(result); }
     catch(reason){setError(reason.message||"Could not upload photo.");}

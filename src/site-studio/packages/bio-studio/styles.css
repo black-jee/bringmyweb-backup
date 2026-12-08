@@ -61,3 +61,17 @@
 .bio-studio .bio-footer nav a{min-width:0;overflow-wrap:anywhere}
 @media(max-width:519px){.bio-studio .bio-intro[data-layout-variant="image-left"]{display:flex;flex-direction:column;text-align:left;gap:10px}.bio-studio .bio-intro[data-layout-variant="image-left"] .bio-photo{order:-1}.bio-studio .bio-intro[data-layout-variant="split"]{text-align:left}.bio-studio .bio-about[data-layout-variant="split"]{text-align:left}.bio-studio .bio-profile h1{font-size:clamp(25px,7vw,34px)}.bio-studio .bio-card-copy .bio-button{font-size:12px;padding-inline:6px}}
 @media(prefers-reduced-motion:reduce){.bio-studio .bio-button,.bio-studio .bio-secondary{transition:none;transform:none!important}}
+
+/* Distinguish the existing layouts at mobile widths without changing their schema. */
+.bio-studio .bio-card-copy small{line-height:1.4}
+.bio-studio .bio-card .bio-photo{flex:0 0 auto}
+.bio-studio[data-bio-products="compact"] [data-section-type="products"] .bio-grid{gap:8px}
+.bio-studio[data-bio-products="compact"] [data-section-type="products"] .bio-card{border-radius:12px}
+.bio-studio[data-bio-products="compact"] [data-section-type="products"] .bio-card-copy h3{font-size:14px}
+.bio-studio[data-bio-products="compact"] [data-section-type="products"] .bio-card-copy strong{font-size:16px}
+.bio-studio[data-bio-products="wide"] [data-section-type="products"] .bio-card-copy{padding:16px}
+.bio-studio[data-bio-header="card"] .bio-avatar{border:3px solid var(--bio-border);border-radius:24px}
+.bio-studio[data-bio-footer="split"] .bio-footer{border-top:1px solid var(--bio-border)}
+.bio-studio[data-bio-contact="panel"] .bio-contact{border:1px solid var(--bio-border)}
+.bio-studio .bio-photo img{display:block}
+@media(max-width:340px){.bio-studio[data-bio-products="list"] [data-section-type="products"] .bio-card{grid-template-columns:minmax(0,32%) minmax(0,1fr)}}

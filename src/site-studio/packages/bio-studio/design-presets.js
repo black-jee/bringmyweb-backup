@@ -71,7 +71,7 @@ export const BIO_PALETTES = Object.freeze({
     "surface": "#FFFFFF",
     "ink": "#432B25",
     "muted": "#78534B",
-    "accent": "#A64B36",
+    "accent": "#98402D",
     "onAccent": "#FFFFFF",
     "soft": "#FFD6C4",
     "border": "#E6C6BA"
