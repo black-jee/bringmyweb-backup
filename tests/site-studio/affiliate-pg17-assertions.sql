@@ -39,6 +39,9 @@ begin
  begin perform private.bmw_affiliate_request_withdrawal();raise exception 'disabled withdrawal accepted';exception when insufficient_privilege then null;end;
  if not exists(select 1 from private.bmw_affiliate_dashboard() where held_minor=6000 and not withdrawals_enabled) then raise exception 'dashboard mismatch';end if;
  insert into private.bmw_affiliate_payment_clearance values(commission,now(),'pay_fixture',repeat('b',64),true);
+ if not private.bmw_affiliate_block_payment_clearance('pay_fixture') or exists(select 1 from private.bmw_affiliate_payment_clearance where commission_id=commission and clear) then raise exception 'uncertain provider state did not revoke clearance';end if;
+ if private.bmw_affiliate_block_payment_clearance('pay_unknown') then raise exception 'unknown payment was accepted';end if;
+ update private.bmw_affiliate_payment_clearance set clear=true where commission_id=commission;
  x:=private.bmw_affiliate_record_verified_adjustment('pay_fixture','evt_fixture','rfnd_fixture','refund',1000,'INR','live',repeat('a',64),now());
  if x is null or x is distinct from private.bmw_affiliate_record_verified_adjustment('pay_fixture','evt_fixture','rfnd_fixture','refund',1000,'INR','live',repeat('a',64),now()) then raise exception 'adjustment retry mismatch';end if;
  if exists(select 1 from private.bmw_affiliate_payment_clearance where commission_id=commission and clear) then raise exception 'refund clearance not revoked';end if;
