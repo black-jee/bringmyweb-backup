@@ -64,9 +64,14 @@ function ActualLayoutCover({ Renderer, document: siteDocument, section, designId
       if (!doc?.body) return;
       // This frame intentionally has no script permission; repair broken sample
       // photos from the parent without relaxing its sandbox.
+      const sampleListeners=[];
       for (const img of doc.querySelectorAll("img[data-sample-fallback]")) {
         const fallback=img.getAttribute("data-sample-fallback");
-        if (img.complete && img.naturalWidth===0 && /^\\/sample-content\\/(?:shop-product|shop-service|study|mentor)\\.svg$/.test(fallback||"") && img.getAttribute("src")!==fallback) img.src=fallback;
+        if (!["/sample-content/shop-product.svg","/sample-content/shop-service.svg","/sample-content/study.svg","/sample-content/mentor.svg"].includes(fallback)) continue;
+        const repair=()=>{if(img.getAttribute("src")!==fallback) img.src=fallback;};
+        img.addEventListener("error",repair);
+        sampleListeners.push([img,repair]);
+        if(img.complete && img.naturalWidth===0) repair();
       }
       const target = !fullPage && Array.from(doc.querySelectorAll("[data-section-id]")).find(node => node.getAttribute("data-section-id") === section.id);
       const content = target || doc.body.firstElementChild || doc.body;
@@ -74,7 +79,7 @@ function ActualLayoutCover({ Renderer, document: siteDocument, section, designId
       measure();
       const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
       observer?.observe(content);
-      measurementCleanup.current = () => observer?.disconnect();
+      measurementCleanup.current = () => { observer?.disconnect(); for(const [img,repair] of sampleListeners) img.removeEventListener("error",repair); };
     } catch { /* frame remains noninteractive */ }
   };
   const scale = Math.min(width / viewport || 1, height / (bioCover ? Math.min(measured || viewport,viewport * .78) : measured || viewport) || 1);
