@@ -11,3 +11,12 @@ test("affiliate operator lives only in the private owner dashboard",()=>{
  assert.match(owner,/VITE_SITE_AFFILIATE_OPERATOR_ENABLED === "true"/);
  assert.match(panel,/currentLevel!=="aal2"/);
 });
+
+test("owner workspace links inventory, customer and billing cards to existing authorized service",()=>{
+ const owner=read("src/site-studio/BhavishyaDashboardApp.jsx"),inventory=read("src/site-studio/WebsiteSubscriptionsPanel.jsx");
+ for(const view of ["websites","customers","billing"])assert.ok(owner.includes('setDashboardView("'+view+'")'));
+ assert.ok(owner.includes('initialFilter={dashboardView === "billing" ? "paid" : "all"}'));
+ assert.ok(inventory.includes('admin_list_site_entitlement_monitor'));
+ assert.ok(inventory.includes('!customerId || row.owner_user_id === customerId'));
+ assert.ok(inventory.includes('loaded ? counts.total : "—"'));
+});

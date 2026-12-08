@@ -8,6 +8,7 @@ on:
       - 'tests/site-studio/affiliate-*.test.js'
       - 'src/site-studio/affiliate/**'
       - 'src/site-studio/BhavishyaDashboardApp.jsx'
+      - 'src/site-studio/WebsiteSubscriptionsPanel.jsx'
       - 'src/site-studio/SiteStudioApp.jsx'
       - 'scripts/assemble-affiliate-enrollment-preview.py'
       - 'tests/site-studio/affiliate-pg17-*.sql'

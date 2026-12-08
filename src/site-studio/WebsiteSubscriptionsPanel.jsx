@@ -27,9 +27,11 @@ function remainingLabel(seconds) {
   return Number(seconds) <= 0 ? "Expired · " + value : value + " remaining";
 }
 
-export default function WebsiteSubscriptionsPanel() {
+export default function WebsiteSubscriptionsPanel({ initialFilter = "all", viewMode = "subscriptions" } = {}) {
   const [rows, setRows] = useState([]);
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState(initialFilter);
+  const [customerId, setCustomerId] = useState(null);
+  const [loaded, setLoaded] = useState(false);
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [busyProject, setBusyProject] = useState(null);
@@ -46,13 +48,15 @@ export default function WebsiteSubscriptionsPanel() {
     if (requestError) {
       setError("The subscription monitor is not activated yet, or its private data service is unavailable.");
       setRows([]);
+      setLoaded(false);
     } else {
       setRows(Array.isArray(data) ? data : []);
+      setLoaded(Array.isArray(data));
       const serverTime = data?.[0]?.server_now;
       setServerNow(serverTime ? new Date(serverTime).getTime() : Date.now());
     }
     setLoading(false);
-  }, [filter]);
+  }, []);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
@@ -75,9 +79,20 @@ export default function WebsiteSubscriptionsPanel() {
       const matchesSearch = !query || [
         row.site_name, row.site_slug, row.owner_email, row.project_id
       ].some(value => String(value || "").toLowerCase().includes(query));
-      return matchesFilter && matchesSearch;
+      return matchesFilter && matchesSearch && (!customerId || row.owner_user_id === customerId);
     });
-  }, [rows, search, filter, serverNow]);
+  }, [rows, search, filter, serverNow, customerId]);
+
+  const customers = useMemo(() => {
+    const map = new Map();
+    for (const row of rows) {
+      if (!row.owner_user_id) continue;
+      const customer = map.get(row.owner_user_id) || { id: row.owner_user_id, email: row.owner_email || "Email unavailable", websites: 0 };
+      customer.websites += 1;
+      map.set(customer.id, customer);
+    }
+    return [...map.values()].sort((a,b) => a.email.localeCompare(b.email));
+  }, [rows]);
 
   const sendManualReminder = async (row) => {
     if (!row.project_id || busyProject) return;
@@ -106,15 +121,16 @@ export default function WebsiteSubscriptionsPanel() {
   return <section className="bhavishya-reports bhavishya-subscriptions" aria-labelledby="bhavishya-subscriptions-title">
     <button className="bhavishya-back" type="button" onClick={() => window.dispatchEvent(new CustomEvent("bhavishya:subscriptions-back"))}>← Back to overview</button>
     <div className="bhavishya-reports-heading">
-      <div><p className="bhavishya-kicker">WEBSITE ACCESS CONTROL</p><h1 id="bhavishya-subscriptions-title">Website subscriptions</h1><p>Monitor every trial and paid website, expiry time, pause status and reminder history.</p></div>
+      <div><p className="bhavishya-kicker">WEBSITE ACCESS CONTROL</p><h1 id="bhavishya-subscriptions-title">{viewMode === "customers" ? "Customers with websites" : viewMode === "websites" ? "Website inventory" : viewMode === "billing" ? "Paid plans & billing" : "Website subscriptions"}</h1><p>{viewMode === "customers" ? "Browse distinct owners in the authorized website inventory. This is not a list of every registered account." : viewMode === "billing" ? "Review paid website plans and payment dates. This is not a revenue or refund ledger." : "Monitor websites, trials, paid plans, expiry time and reminder history."}</p></div>
       <span className="bhavishya-preview-label">OWNER ONLY</span>
     </div>
     <div className="bhavishya-subscription-metrics">
-      <article><small>Websites tracked</small><strong>{counts.total}</strong></article>
-      <article><small>Active trials</small><strong>{counts.trials}</strong></article>
-      <article><small>Paid websites</small><strong>{counts.paid}</strong></article>
-      <article><small>Needs review</small><strong>{counts.review}</strong></article>
+      <article><small>Websites tracked</small><strong>{loaded ? counts.total : "—"}</strong></article>
+      <article><small>Active trials</small><strong>{loaded ? counts.trials : "—"}</strong></article>
+      <article><small>Paid websites</small><strong>{loaded ? counts.paid : "—"}</strong></article>
+      <article><small>Needs review</small><strong>{loaded ? counts.review : "—"}</strong></article>
     </div>
+    {viewMode === "customers" && loaded ? <div className="bhavishya-support-toolbar"><label>Customer<select value={customerId || ""} onChange={e => setCustomerId(e.target.value || null)}><option value="">All customers ({customers.length})</option>{customers.map(c => <option key={c.id} value={c.id}>{c.email} · {c.websites} website(s)</option>)}</select></label></div> : null}
     <div className="bhavishya-support-toolbar bhavishya-subscription-toolbar">
       <label>Filter
         <select value={filter} onChange={event => setFilter(event.target.value)}>
@@ -129,7 +145,7 @@ export default function WebsiteSubscriptionsPanel() {
     <p className="bhavishya-subscription-note">All countdowns use server timestamps. Reminders are delivered inside the website only; email notifications are disabled.</p>
     {notice ? <p className="bhavishya-success" role="status">{notice}</p> : null}
     {error ? <p className="bhavishya-error" role="alert">{error}</p> : null}
-    {loading && !rows.length ? <p>Loading subscription records…</p> : visibleRows.length ? <div className="bhavishya-subscription-list">
+    {error && !loaded ? null : loading && !rows.length ? <p>Loading subscription records…</p> : visibleRows.length ? <div className="bhavishya-subscription-list">
       {visibleRows.map(row => {
         const expiry = row.expires_at ? new Date(row.expires_at).getTime() : null;
         const seconds = expiry == null ? null : Math.floor((expiry - serverNow) / 1000);
