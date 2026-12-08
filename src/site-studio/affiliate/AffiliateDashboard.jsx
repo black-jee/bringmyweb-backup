@@ -14,6 +14,7 @@ export default function AffiliateDashboard({enabled=false,loading=false,error=nu
  async function copy(){try{await navigator.clipboard.writeText(link);setCopyStatus("Referral link copied.");}catch{setCopyStatus("Copy the link manually.");}}
  return <section className="bmw-affiliate" aria-label="Affiliate dashboard">
   <header><small>BRINGMYWEB PARTNERS</small><h1>Affiliate dashboard</h1><p>Help businesses get online and earn from eligible referrals.</p></header>
+  {import.meta.env.VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW === "true" && <p role="status">Testing preview only. Applications are for testing; no real earnings or payouts are created.</p>}
   {loading?<p role="status">Loading your affiliate account…</p>:error?<div role="alert"><p>We could not load your affiliate account.</p>{onRetry&&<button onClick={onRetry}>Try again</button>}</div>:!summary?<article><h2>Become a partner</h2><p>Free to join. Earn 20% on eligible first purchases, subject to program rules.</p><button disabled={!onRegister} onClick={onRegister}>Apply to join</button></article>:<>
    <p role="status">Account status: {summary.affiliate_status}</p>
    <div className="bmw-affiliate-grid">
