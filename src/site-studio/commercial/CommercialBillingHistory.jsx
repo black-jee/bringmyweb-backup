@@ -1,0 +1,71 @@
+import React,{useEffect,useRef,useState} from "react";
+import {fetchHistoryPage,historyKey,historyPresentation} from "./commercial-test-history.js";
+const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
+const date=v=>new Date(v).toLocaleString("en-IN");
+export function CommercialBillingHistory({client,projectId=null,sites=[],onManage,onReconcile,onRefreshAccess,disabled=false}){
+ const [cursors,setCursors]=useState([null]),[revision,setRevision]=useState(0),[result,setResult]=useState(null);
+ const [checking,setChecking]=useState(null),[actionMessage,setActionMessage]=useState("");
+ const lock=useRef(false),mounted=useRef(false);
+ const cursor=cursors[cursors.length-1],pageKey=JSON.stringify([projectId,cursor,revision]);
+ const page=result?.key===pageKey?result:null;
+ useEffect(()=>{mounted.current=true;return()=>{mounted.current=false;};},[]);
+ useEffect(()=>{
+  let current=true;
+  fetchHistoryPage(client,projectId,cursor).then(data=>{if(current)setResult({key:pageKey,...data});})
+   .catch(()=>{if(current)setResult({key:pageKey,error:true});});
+  return()=>{current=false;};
+ },[client,projectId,pageKey]);
+ function refresh(){
+  setCursors([null]);setRevision(v=>v+1);setResult(null);
+ }
+ async function reconcile(row){
+  if(lock.current||disabled||!onReconcile||projectId!==row.project_id||!historyPresentation(row).recovery)return;
+  lock.current=true;setChecking(historyKey(row));setActionMessage("");
+  try{
+   await onReconcile(row.order_id);
+   if(mounted.current)setActionMessage("Order status check completed. Review the refreshed records and any status message above before making another payment.");
+  }catch{if(mounted.current)setActionMessage("Status could not be confirmed. Do not pay again; retry the same order check.");}
+  finally{
+   lock.current=false;
+   if(mounted.current){setChecking(null);refresh();}
+  }
+ }
+ const locked=disabled||Boolean(checking);
+ return <section className="bmw-billing-payment-history" aria-label="Commercial payment history">
+  <div className="bmw-billing-section-title"><h2>Payment history</h2><p>{projectId?"Orders for this website.":"Orders across your saved websites."} Prices, capture evidence and purchased periods are recorded separately. References are masked.</p></div>
+  <button type="button" className="studio-secondary" disabled={locked} onClick={()=>{setActionMessage("");refresh();onRefreshAccess?.();}}>Refresh payment history</button>
+  {actionMessage&&<p role="status">{actionMessage}</p>}
+  {!page?<p role="status">Checking payment records…</p>:page.error?<div role="alert" className="studio-alert">Payment history could not be confirmed. Refresh before relying on these records.</div>:page.rows.length===0?<div className="bmw-billing-message"><strong>{cursors.length===1?"No payment orders yet":"No older records"}</strong><span>Verified payments and saved order attempts appear here.</span></div>:<div className="bmw-billing-list">
+   {page.rows.map(row=>{
+    const p=historyPresentation(row),site=sites.find(s=>s.id===row.project_id);
+    return <article className="bmw-billing-record" key={historyKey(row)}>
+     <div className="bmw-billing-record__main">
+      <span className="bmw-billing-record__site">{site?.name||"Saved website"}</span>
+      <strong>{p.term} · {p.status}</strong>
+      <p>{p.mode} · Ordered {date(row.order_created_at)}</p>
+      <p>Quoted order amount: {money(row.quoted_amount_minor)}{row.price_reason?" · "+row.price_reason+" price":""}</p>
+      {row.captured_amount_minor!==null&&<p>Amount with capture evidence: {money(row.captured_amount_minor)}</p>}
+      {p.paidLabel&&<p>{p.paidLabel}: {money(row.recorded_paid_amount_minor)}</p>}
+      {row.fulfilled_at&&<p>Fulfillment recorded: {date(row.fulfilled_at)}</p>}
+      {p.showPeriod?<><p>Purchased period starts: {date(row.purchased_starts_at)}</p><p>Purchased period ends: {date(row.purchased_expires_at)}</p></>:<p>Purchased dates not confirmed for this record.</p>}
+      {row.is_current_billing_order&&<p>Order linked to current billing record. Check website access for current publication status.</p>}
+      {p.refundLabel&&<p>{p.refundLabel}</p>}
+      {row.payment_status==="captured_pending_fulfillment"&&<p role="status">Payment evidence recorded; do not pay again while publication is being confirmed.</p>}
+      {row.payment_status==="payment_review"&&<p role="status">Payment evidence needs review. Do not create another order.</p>}
+      {row.receipt_reference&&<p>Receipt: {row.receipt_reference}</p>}
+      {row.provider_order_reference_masked&&<p>Order: {row.provider_order_reference_masked}</p>}
+      {row.provider_payment_reference_masked&&<p>Payment: {row.provider_payment_reference_masked}</p>}
+      {projectId&&p.recovery&&onReconcile&&<button className="studio-secondary" type="button" disabled={locked} onClick={()=>void reconcile(row)}>{checking===historyKey(row)?"Checking same order…":"Check same payment order"}</button>}
+      {!projectId&&site&&onManage&&<button className="studio-secondary" type="button" disabled={locked} onClick={()=>onManage(site)}>Manage website and payment</button>}
+     </div>
+     <span className={"bmw-billing-status is-"+(row.payment_status==="paid"?"paid":"processing")}>{p.status}</span>
+    </article>;
+   })}
+  </div>}
+  <div className="bmw-checkout-recovery-actions">
+   <button type="button" className="studio-secondary" disabled={locked||cursors.length===1||!page} onClick={()=>setCursors(v=>v.slice(0,-1))}>Newer records</button>
+   <button type="button" className="studio-secondary" disabled={locked||!page?.next} onClick={()=>setCursors(v=>[...v,page.next])}>Older records</button>
+  </div>
+  <p className="bmw-billing-footnote">These records are not tax invoices or proof of a refund. Test Mode payments do not grant Production publishing access.</p>
+ </section>;
+}
