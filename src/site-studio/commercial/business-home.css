@@ -23,3 +23,6 @@ body:has(.bh) { margin:0; }
 .bh-details summary { cursor:pointer; font-weight:650; }
 .bh-details a { margin-top:1.5rem; }
 .bh :focus-visible { outline:3px solid #7051b5; outline-offset:3px; }
+
+.bh-result form { display:grid; justify-items:start; gap:.7rem; }
+.bh-result select { display:block; max-width:100%; font:inherit; margin-top:.25rem; }

@@ -23,9 +23,11 @@ const isAllowedSiteOrigin = (origin: string) => {
     if (parsed.origin !== origin) return false;
     const isBringMyWebPreviewOrigin =
       /^bringmyweb-[a-z0-9-]+-bhavishyacodzs-projects\.vercel\.app$/i.test(parsed.hostname);
+    const isTestingProjectPreview = supabaseUrl === "https://vctyqqzedytovfsayqae.supabase.co" &&
+      /^bringmyweb-backup-[a-z0-9-]+-black-jee\.vercel\.app$/i.test(parsed.hostname);
     return !parsed.username &&
       !parsed.password &&
-      (allowedOrigins.has(parsed.origin) || isBringMyWebPreviewOrigin);
+      (allowedOrigins.has(parsed.origin) || isBringMyWebPreviewOrigin || isTestingProjectPreview);
   } catch {
     return false;
   }

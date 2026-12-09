@@ -1,3 +1,4 @@
+import { OwnerPrivateOffer } from "./PrivateOfferReview.jsx";
 import React, { useCallback, useEffect, useState } from "react";
 
 function PriceForm({ row, client, reload }) {
@@ -22,12 +23,12 @@ function PriceForm({ row, client, reload }) {
       setError(reason.code === "40001" ? "Another update was saved. Refresh prices before editing again." : "Could not save these prices. Check both amounts and your owner session.");
     } finally { setBusy(false); }
   }
-  return <form onSubmit={save}><h3>{row.package_id === "tpl_biostudio_v1" ? "BioStudio" : "SkillBridge"} · {row.days} days</h3>
+  return <section><form onSubmit={save}><h3>{row.package_id === "tpl_biostudio_v1" ? "BioStudio" : "SkillBridge"} · {row.days} days</h3>
     <label>First purchase (₹) <input required type="number" min="500" max={standard} step=".01" value={intro} onChange={e => setIntro(e.target.value)}/></label>
     <label>Renewal (₹) <input required type="number" min="500" max="100000" step=".01" value={standard} onChange={e => setStandard(e.target.value)}/></label>
     <button className="bhavishya-secondary" disabled={busy}>{busy ? "Saving…" : "Save draft price"}</button>
     {error && <p role="alert">{error}</p>}
-  </form>;
+  </form><OwnerPrivateOffer client={client} row={row}/></section>;
 }
 
 export default function OwnerDraftPrices({ client }) {

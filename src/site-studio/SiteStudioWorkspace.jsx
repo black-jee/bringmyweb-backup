@@ -1,3 +1,4 @@
+import { CustomerPriceReview } from "./commercial/PrivateOfferReview.jsx";
 import {CREATIVE_PACKAGES} from "./packages/business-creative-presets.js";
 import {canOpenSiteEnquiries} from "./refresh/site-enquiry-access.js";
 import {SKILL_PACKAGE} from "./packages/skillbridge-education/design-presets.js";
@@ -2605,6 +2606,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       {trialEntitlement.error && <button className="studio-secondary" type="button" onClick={() => setEntitlementRefresh(value => value + 1)}>Retry access check</button>}
       {LEGAL_ACCEPTANCE_PREVIEW && legalPublicationStatus==="held" && <div className="bmw-billing-message" role="status"><strong>Policy review required</strong><span>Your current publication is not public. If your paid access is active, review the policies and republish without paying again.</span></div>}
       {currentPaidAccess && !IS_PRODUCTION_DEPLOYMENT && <button className="studio-primary" type="button" onClick={() => void startTrialActivation()} disabled={trialActivationBusy || checkoutBusy || upgradeBusy || Boolean(upgradePendingOrder) || Boolean(blockedPlanOrder && blockedPlanOrder.order_status !== "paid")}>{legalPublicationStatus==="held"?"Review policies & republish — no charge":"Republish with existing access"}</button>}
+      {SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co" && import.meta.env.VITE_COMMERCIAL_PRICE_REVIEW === "true" && activeDraft?.draftId && <CustomerPriceReview key={activeDraft.draftId} client={supabase} draftId={activeDraft.draftId}/>}
       <article className="bmw-billing-trial" aria-label="24-hour free trial">
         <div className="bmw-billing-trial__copy"><span className="bmw-billing-plan__eyebrow">NO PAYMENT DETAILS REQUIRED</span><h2>1-day free trial</h2><p>Only your first website can use this account's one free trial. It stays public for 24 hours, then pauses automatically. A second website or resuming after expiry requires a paid plan.</p><span className="bmw-billing-plan__detail">One website per account · 24 hours · ₹0</span></div>
         <div className="bmw-billing-trial__price"><strong>₹0</strong><span>for 24 hours</span></div>

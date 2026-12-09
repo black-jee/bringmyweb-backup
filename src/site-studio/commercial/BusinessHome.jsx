@@ -3,6 +3,8 @@ import "./business-home.css";
 
 function BusinessExample({ shop }) {
   const [opened, setOpened] = useState(false);
+  const [question, setQuestion] = useState("Are weekend seats available?");
+  const [submitted, setSubmitted] = useState("");
   return <article className={shop ? "bh-example bh-shop" : "bh-example bh-course"}>
     <small>Fictional {shop ? "BioStudio shop" : "SkillBridge course"} example</small>
     <h2>{shop ? "Clay & Kiln" : "Orbit Maths"}</h2>
@@ -16,7 +18,13 @@ function BusinessExample({ shop }) {
     </button>
     {opened && <div className="bh-result" role="status">{shop ?
       <>The buyer’s WhatsApp draft reads “Hi, is the speckled chai cup available?” The buyer chooses whether to send it.</> :
-      <>A visitor asks “Are weekend seats available?” The tutor sees the question under this website’s enquiries in My Sites.</>}
+      <form onSubmit={event => { event.preventDefault(); setSubmitted(question); }}>
+        <label>Sample question <select value={question} onChange={event => { setQuestion(event.target.value); setSubmitted(""); }}>
+          <option>Are weekend seats available?</option><option>Can I attend a trial class?</option>
+        </select></label>
+        <button type="submit">Try a sample submission</button>
+        {submitted && <p><strong>Example tutor inbox</strong><br/>Class 10 algebra · “{submitted}”</p>}
+      </form>}
     </div>}
   </article>;
 }
@@ -35,6 +43,9 @@ export default function BusinessHome() {
       <details><summary>What does publishing include?</summary><p>Publishing covers hosting and a Bring My Web address for the active period. You can edit and republish the same website during that period.</p></details>
       <details><summary>Can I see the price before paying?</summary><p>Yes. Your workspace shows the available publishing periods and the price before you start checkout.</p></details>
       <details><summary>Do I receive a personal domain?</summary><p>The included address uses Bring My Web. A personal .in or .com registration is separate.</p></details>
+      {import.meta.env.VITE_SITE_TEMPLATE_ON_DEMAND_ENABLED === "true" && <details>
+        <summary>Can someone help me choose a template?</summary><p>Sign in, open Templates and select “Request a custom template” to request one free 15-minute introductory call. We’ll confirm a time with you. Custom work is quoted separately from publishing.</p>
+      </details>}
       <a className="bh-primary" href="/signup">Create your website</a>
     </section>
   </main>;
