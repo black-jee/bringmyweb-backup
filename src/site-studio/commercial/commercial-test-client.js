@@ -10,7 +10,7 @@ function validTerms(v){return !!v&&v.currency==="INR"&&typeof v.expires_at==="st
 export function validateQuote(v,days,kind=days<=30?"flex":"fixed"){if(!validTerms(v)||v.review_only!==true||!validId(v.quote_id)||v.days!==days||(kind==="monthly"?v.price_reason!=="monthly":kind==="flex"?v.price_reason!=="flex":kind!=="fixed"||["monthly","flex"].includes(v.price_reason)))throw Error("commercial_quote_invalid");return v}
 
 export function validateCheckoutState(v){
- if(!v||typeof v.enabled!=="boolean"||(v.monthly_enabled!==undefined&&typeof v.monthly_enabled!=="boolean")||!("reservation" in v))throw Error("commercial_state_invalid");
+ if(!v||typeof v.enabled!=="boolean"||["monthly_enabled","flex_enabled","exception_enabled"].some(flag=>v[flag]!==undefined&&typeof v[flag]!=="boolean")||!("reservation" in v))throw Error("commercial_state_invalid");
  const r=v.reservation;
  if(r!==null){
   if(!validTerms(r)||![r.id,r.quote_id,r.project_id,r.draft_id].every(validId)||!["reserved","submitted"].includes(r.status)||typeof r.can_cancel!=="boolean"||typeof r.reconciliation_required!=="boolean")throw Error("commercial_reservation_invalid");
@@ -40,10 +40,10 @@ export function classifyReconciliation(v){if(v?.ok!==true||v.reconciled!==true)r
 
 export async function submitCheckout(client,r){const {data,error}=await client.functions.invoke("create-site-test-payment-order",{body:{quoteId:r.quote_id,reservationId:r.id}});if(error)throw Error("commercial_checkout_needs_status_check");return validateCheckoutOrder(data,r)}
 
-export async function reconcileCheckout(client,id){if(!validId(id))throw Error("commercial_order_invalid");const {data,error}=await client.functions.invoke("reconcile-site-test-payment-order",{body:{orderId:id}});return error?"unknown":classifyReconciliation(data)}
+export async function reconcileCheckout(client,id){if(!validId(id))throw Error("commercial_order_invalid");try{const {data,error}=await client.functions.invoke("reconcile-site-test-payment-order",{body:{orderId:id}});return error?"unknown":classifyReconciliation(data)}catch{return "unknown"}}
 
 export async function verifyCheckout(client,o,payment){
- if(typeof payment?.razorpay_payment_id!=="string"||!/^pay_[A-Za-z0-9_-]{1,120}$/.test(payment.razorpay_payment_id)||typeof payment?.razorpay_signature!=="string"||! /^[a-f0-9]{64}$/i.test(payment.razorpay_signature))return reconcileCheckout(client,o.orderRecordId);
+ if(payment?.razorpay_order_id!==o.orderId||typeof payment?.razorpay_payment_id!=="string"||!/^pay_[A-Za-z0-9_-]{1,120}$/.test(payment.razorpay_payment_id)||typeof payment?.razorpay_signature!=="string"||! /^[a-f0-9]{64}$/i.test(payment.razorpay_signature))return reconcileCheckout(client,o.orderRecordId);
  try{const {data,error}=await client.functions.invoke("verify-site-test-payment",{body:{orderRecordId:o.orderRecordId,paymentId:payment.razorpay_payment_id,signature:payment.razorpay_signature}});if(!error&&data?.ok===true&&data.published===true)return "verified";if(!error&&data?.payment==="captured_publication_pending")return "captured"}catch{}
  return reconcileCheckout(client,o.orderRecordId);
 }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {validateQuote,validateCheckoutState,reservationAction,validateCheckoutOrder,classifyReconciliation,submitCheckout,verifyCheckout} from "../../src/site-studio/commercial/commercial-test-client.js";
+import {validateQuote,validateCheckoutState,reservationAction,validateCheckoutOrder,classifyReconciliation,submitCheckout,verifyCheckout,reconcileCheckout} from "../../src/site-studio/commercial/commercial-test-client.js";
 const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const r={id:id(1),quote_id:id(2),project_id:id(3),draft_id:id(4),days:90,due_minor:51000,renewal_minor:69900,currency:"INR",price_reason:"personal",expires_at:"2099-01-01T00:00:00Z",status:"reserved",can_cancel:true,reconciliation_required:false};
 const o={orderRecordId:id(5),orderId:"order_fixture",keyId:"rzp_test_fixture",mode:"test",projectId:r.project_id,quoteId:r.quote_id,reservationId:r.id,amount:51000,currency:"INR",durationDays:90,planId:"commercial_test_90d"};
@@ -31,7 +31,7 @@ test("submit sends only reserved identity, verification falls back to same order
  const calls=[];const client={functions:{async invoke(name,args){calls.push({name,args});return {data:name==="create-site-test-payment-order"?o:name==="verify-site-test-payment"?{ok:false}:{ok:true,reconciled:true,payment:"verified",published:true}}}}};
  assert.equal((await submitCheckout(client,r)).orderRecordId,id(5));
  assert.deepEqual(calls[0].args.body,{quoteId:r.quote_id,reservationId:r.id});
- assert.equal(await verifyCheckout(client,o,{razorpay_payment_id:"pay_fixture",razorpay_signature:"a".repeat(64)}),"verified");
+ assert.equal(await verifyCheckout(client,o,{razorpay_order_id:o.orderId,razorpay_payment_id:"pay_fixture",razorpay_signature:"a".repeat(64)}),"verified");
  assert.equal(calls[2].name,"reconcile-site-test-payment-order");
 });
 
@@ -48,4 +48,27 @@ test("monthly quote and 30-day Flex quote are disjoint, and monthly has its own 
  assert.equal(reservationAction({enabled:true,monthly_enabled:false,reservation:{...m,status:"submitted",order_status:"created",order_id:id(5)}},scope),"recover");
  assert.equal(validateCheckoutOrder({...o,amount:39900,durationDays:30,planId:"commercial_test_monthly"},m).amount,39900);
  assert.throws(()=>validateCheckoutOrder({...o,amount:39900,durationDays:30,planId:"commercial_test_flex"},m));
+});
+
+test("mismatched or missing callback order identity only checks the original saved order",async()=>{
+ for(const returnedOrder of ["order_other",undefined,null]){
+  const calls=[];const client={functions:{async invoke(name,args){calls.push({name,args});return {data:{ok:true,reconciled:true,payment:"captured_publication_pending"}}}}};
+  assert.equal(await verifyCheckout(client,o,{razorpay_order_id:returnedOrder,razorpay_payment_id:"pay_fixture",razorpay_signature:"a".repeat(64)}),"captured");
+  assert.deepEqual(calls,[{name:"reconcile-site-test-payment-order",args:{body:{orderId:o.orderRecordId}}}]);
+ }
+});
+test("reconciliation transport failure remains unknown and never creates a replacement order",async()=>{
+ const calls=[];const client={functions:{async invoke(name,args){calls.push({name,args});throw Error("network unavailable");}}};
+ assert.equal(await reconcileCheckout(client,o.orderRecordId),"unknown");
+ assert.equal(await verifyCheckout(client,o,{razorpay_order_id:o.orderId,razorpay_payment_id:"pay_fixture",razorpay_signature:"a".repeat(64)}),"unknown");
+ assert.deepEqual(calls.map(c=>c.name),["reconcile-site-test-payment-order","verify-site-test-payment","reconcile-site-test-payment-order"]);
+ assert.equal(calls[2].args.body.orderId,o.orderRecordId);
+ await assert.rejects(reconcileCheckout(client,"invalid"),/commercial_order_invalid/);
+ assert.equal(calls.length,3);
+});
+test("malformed optional release flags cannot be treated as a valid checkout state",()=>{
+ for(const flag of ["monthly_enabled","flex_enabled","exception_enabled"]){
+  for(const malformed of ["true",1,null])assert.throws(()=>validateCheckoutState({enabled:true,reservation:null,[flag]:malformed}),/commercial_state_invalid/);
+  assert.equal(validateCheckoutState({enabled:true,reservation:null,[flag]:false})[flag],false);
+ }
 });
