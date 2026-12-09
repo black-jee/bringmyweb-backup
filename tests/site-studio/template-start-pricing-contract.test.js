@@ -18,13 +18,14 @@ test("both use-template routes enter review without creating a draft",()=>{
 });
 test("selected-template review is read-only, dynamic, and cannot block free editing on a price failure",()=>{
  const intro=between(review,"export function TemplateStartReview","export function CommercialPriceShowcase");
- assert.match(intro,/client\.rpc\("commercial_test_template_catalogue",\{p_package:packageId\}\)/);
- assert.match(intro,/data\.package_id!==packageId/);
- assert.match(intro,/rows\.map\(row=>/);
- assert.match(intro,/No payment is collected here/);
- assert.match(intro,/Editing does not start the trial/);
+ const reviewHook=between(review,"function usePlanReview","function PlanValueStrip");
+ assert.match(reviewHook,/client\.rpc\("commercial_test_template_catalogue",\{p_package:packageId\}\)/);
+ assert.match(reviewHook,/validateCatalogue\(data,packageId\)/);
+ assert.match(review,/cards\.map\(card=>/);
+ assert.match(intro,/No plan selection or payment is collected here/);
+ assert.match(review,/Editing does not start the trial/);
  assert.match(intro,/disabled=\{busy\} aria-busy=\{busy\} onClick=\{onContinue\}/);
- assert.doesNotMatch(intro,/create_site_draft|reserve_quote|prepare_quote|startPaidCheckout|Razorpay/);
+ assert.doesNotMatch(review,/create_site_draft|reserve_quote|prepare_quote|startPaidCheckout|Razorpay/);
 });
 test("free-editor CTA preserves the selected palette and creates one private draft only after continue",()=>{
  const gate=between(workspace,'if(screen==="template-start"&&COMMERCIAL_PRICING_PREVIEW)','if (screen === "template-preview")');
