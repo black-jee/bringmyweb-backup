@@ -10,7 +10,8 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
  const [term,setTerm]=useState("90"),monthly=term==="monthly",days=monthly?30:Number(term),[state,setState]=useState(null),[quote,setQuote]=useState(null);
  const [refresh,setRefresh]=useState(0),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const [loadError,setLoadError]=useState(false);
- const lock=useRef(false),alive=useRef(false),request=useRef(null),flexSelection=useRef(null),handledSelection=useRef(null);
+ const lock=useRef(false),alive=useRef(false),request=useRef(null),flexSelection=useRef(null);
+ const [handledSelection,setHandledSelection]=useState(null);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;if(lock.current)onBusy(false);};},[]);
  useEffect(()=>{
    let current=true;
@@ -34,10 +35,10 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
    return()=>{current=false;};
  },[client,draftId,term,refresh]);
  // A card selection only changes the reviewed term. Saved orders always win.
- const pendingSelection=!!requestedSelection&&requestedSelection!==handledSelection.current;
+ const pendingSelection=!!requestedSelection&&requestedSelection!==handledSelection;
  useEffect(()=>{
   if(!pendingSelection||!state||busy||disabled)return;
-  handledSelection.current=requestedSelection;
+  setHandledSelection(requestedSelection);
   const next=selectedPublishingTerm(requestedSelection,state);
   if(!next||(next.flex&&!FLEX_UI)){
    setMessage(state.reservation?"Resolve your existing saved order before choosing another plan.":"This publishing option is not currently available. Refresh the price and order status.");
