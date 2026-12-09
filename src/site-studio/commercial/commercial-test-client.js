@@ -5,7 +5,7 @@ function validMoney(v){return Number.isSafeInteger(v)&&v>=50000&&v<=10000000}
 
 function validTime(v){return typeof v==="string"&&Number.isFinite(Date.parse(v))}
 
-function validTerms(v){return !!v&&v.currency==="INR"&&typeof v.expires_at==="string"&&Number.isFinite(Date.parse(v.expires_at))&&(v.price_reason==="flex"?Number.isInteger(v.days)&&v.days>=1&&v.days<=30&&Number.isInteger(v.flex_daily_minor)&&v.flex_daily_minor>=1000&&v.flex_daily_minor<=10000&&v.due_minor===v.days*v.flex_daily_minor&&v.renewal_minor===v.due_minor:[90,365].includes(v.days)&&Number.isSafeInteger(v.due_minor)&&v.due_minor>=50000&&v.due_minor<=10000000&&Number.isSafeInteger(v.renewal_minor)&&v.renewal_minor>=v.due_minor&&v.renewal_minor<=10000000&&v.flex_daily_minor==null&&["standard","personal","introductory"].includes(v.price_reason))}
+function validTerms(v){return !!v&&v.currency==="INR"&&typeof v.expires_at==="string"&&Number.isFinite(Date.parse(v.expires_at))&&(v.price_reason==="exceptional"?[90,365].includes(v.days)&&v.flex_daily_minor==null&&Number.isInteger(v.exception_discount_bps)&&v.exception_discount_bps>=1&&v.exception_discount_bps<=9000&&Number.isSafeInteger(v.renewal_minor)&&v.renewal_minor>=50000&&v.renewal_minor<=10000000&&v.due_minor===Math.ceil(v.renewal_minor*(10000-v.exception_discount_bps)/10000):v.exception_discount_bps!=null?false:v.price_reason==="flex"?Number.isInteger(v.days)&&v.days>=1&&v.days<=30&&Number.isInteger(v.flex_daily_minor)&&v.flex_daily_minor>=1000&&v.flex_daily_minor<=10000&&v.due_minor===v.days*v.flex_daily_minor&&v.renewal_minor===v.due_minor:[90,365].includes(v.days)&&Number.isSafeInteger(v.due_minor)&&v.due_minor>=50000&&v.due_minor<=10000000&&Number.isSafeInteger(v.renewal_minor)&&v.renewal_minor>=v.due_minor&&v.renewal_minor<=10000000&&v.flex_daily_minor==null&&["standard","personal","introductory"].includes(v.price_reason))}
 
 export function validateQuote(v,days){if(!validTerms(v)||v.review_only!==true||!validId(v.quote_id)||v.days!==days)throw Error("commercial_quote_invalid");return v}
 
@@ -24,7 +24,7 @@ export function reservationAction(state,scope,now=Date.now()){
  if(!state)return "loading";
  if(!r)return state.enabled?"reserve":"disabled";
  if(r.project_id!==scope.projectId||r.draft_id!==scope.draftId)return "other_site";
- const enabled=state.enabled&&(r.price_reason!=="flex"||state.flex_enabled===true);
+ const enabled=state.enabled&&(r.price_reason!=="flex"||state.flex_enabled===true)&&(r.price_reason!=="exceptional"||state.exception_enabled===true);
  if(r.status==="reserved")return !enabled?"disabled":Date.parse(r.expires_at)<=now?"expired":"checkout";
  if(r.order_status==="pending")return enabled?"checkout":"disabled";
  if(r.order_status==="created")return enabled?"check_then_resume":"recover";
