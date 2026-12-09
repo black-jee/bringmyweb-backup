@@ -39,12 +39,12 @@ function usePlanReview(client,packageId,draftId){
  // Recheck the catalogue at real campaign boundaries and on return to the tab.
  useEffect(()=>{
   if(result.loading||result.failed)return;
-  const deadlines=result.rows.map(r=>Date.parse(r.campaign?.ends_at||"")).filter(t=>Number.isFinite(t)&&t>Date.now());
+  const deadlines=[...result.rows,result.shortPlans.monthly,result.shortPlans.flex].filter(Boolean).map(r=>Date.parse(r.campaign?.ends_at||"")).filter(t=>Number.isFinite(t)&&t>Date.now());
   if(!deadlines.length)return;
   const delay=Math.min(...deadlines)-Date.now()+100;
   const timer=setTimeout(()=>setRefresh(v=>v+1),Math.min(Math.max(100,delay),2147483647));
   return()=>clearTimeout(timer);
- },[result.rows,result.loading,result.failed]);
+ },[result.rows,result.shortPlans,result.loading,result.failed]);
  useEffect(()=>{
   let last=Date.now();
   const recheck=()=>{if(document.visibilityState==="visible"&&Date.now()-last>=15000){last=Date.now();setRefresh(v=>v+1);}};
@@ -68,7 +68,7 @@ function FixedPlanCard({card,loading,publish,onSelect,canSelect=false,selectionD
    {card.discountMinor>0&&<div className="bmw-plan-offer"><span>{card.campaign?.title||priceLabel(card.reason)}</span><span>Save {money(card.discountMinor)}</span></div>}
    <div className="bmw-plan-price-row">{card.discountMinor>0&&<del>{money(card.standardMinor)}</del>}<strong className="bmw-plan-amount">{money(price)}</strong><small>/ {card.days} days</small></div>
    <p className="bmw-plan-daily">About {money(Math.round(price/card.days))}/day · paid once</p>
-   {card.kind==="monthly"?<p className="bmw-plan-note">{card.proposed?"Proposed monthly price · not available to purchase yet.":"Monthly access is a separate 30-day plan. The current exact price is checked again before purchase."}</p>:<>
+   {card.kind==="monthly"?<>{card.campaign&&<p className="bmw-plan-note">First eligible purchase only · offer ends {new Date(card.campaign.ends_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})} IST. Current regular price {money(card.standardMinor)}.</p>}<p className="bmw-plan-note">{card.proposed?"Proposed monthly price · not available to purchase yet.":"Monthly access is a separate 30-day plan. The current exact price is checked again before purchase."}</p></>:<>
     {!card.accountReviewed&&!card.verified&&card.firstMinor<card.standardMinor&&<p className="bmw-plan-first-offer">First eligible purchase: <b>{money(card.firstMinor)}</b> · eligibility confirmed before payment.</p>}
     {card.campaign&&<p className="bmw-plan-note">Offer ends {new Date(card.campaign.ends_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})} IST. Subject to eligibility at checkout.</p>}
     {card.discountMinor>0&&<p className="bmw-plan-note">For this eligible purchase only. Regular renewal: {money(card.standardMinor)} / {card.days} days.</p>}
@@ -87,6 +87,7 @@ function FlexPlan({packageId,shortPlans,onSelect,canSelect=false,selectionDisabl
  if(!result)return null;
  return <article className="bmw-commercial-flex bmw-flex-card">
   <div className="bmw-flex-heading"><div><span className="bmw-plan-kicker">SHORT CAMPAIGNS & SMALL BUDGETS</span><h3>Flex Publish</h3><p>Choose exactly how long you need to stay online.</p></div><div><strong>{money(result.dailyMinor)}</strong><small> / day</small></div></div>
+  {shortPlans.flex?.campaign&&<><div className="bmw-plan-offer"><span>{shortPlans.flex.campaign.title}</span><span>Save {money(shortPlans.flex.regularMinor-result.dailyMinor)}/day</span></div><p className="bmw-plan-note">First eligible purchase only · regular {money(shortPlans.flex.regularMinor)}/day · ends {new Date(shortPlans.flex.campaign.ends_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})} IST.</p></>}
   <div className="bmw-commercial-toggle" role="group" aria-label="Calculate by days or budget"><button type="button" aria-pressed={mode==="days"} onClick={()=>setMode("days")}>Choose days</button><button type="button" aria-pressed={mode==="budget"} onClick={()=>setMode("budget")}>Set budget</button></div>
   {mode==="days"?<label>Publishing duration <span className="bmw-flex-slider"><input type="range" min="1" max="30" value={days} onChange={e=>setDays(e.target.value)}/><b>{days} days</b></span></label>:<label>Your budget (₹)<input type="number" min="0" step="1" value={budget} onChange={e=>setBudget(e.target.value)}/></label>}
   <div className="bmw-flex-total"><div><small>Estimated total</small><strong>{money(result.totalMinor)}</strong></div><div><b>{result.days} {result.days===1?"day":"days"}</b>{result.unspentMinor!==null&&<p>Unspent budget: {money(result.unspentMinor)}</p>}</div></div>
