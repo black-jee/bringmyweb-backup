@@ -43,3 +43,28 @@
 @media(max-width:600px){.bmw-template-start-free{grid-template-columns:1fr;gap:8px}.bmw-plan-trial{padding:15px}.bmw-plan-trial button{width:100%;justify-content:center}.bmw-plan-card-top{min-height:0}.bmw-commercial-guide-grid{grid-template-columns:1fr}.bmw-plan-value-strip{display:grid;gap:10px}.bmw-plan-review{padding:14px;gap:14px}.bmw-template-start{padding:12px;gap:12px}}
 
 .bmw-plan-trial.is-trial-unavailable{background:#e9edf5;color:#46536c}.bmw-plan-trial.is-trial-unavailable :is(p,.bmw-plan-kicker){color:#53617b}
+
+/* Align customer pricing with the workspace collection and billing system. */
+.bmw-commercial-guide{background:var(--bmw-lavender,#F3F0FF);color:var(--bmw-text,#1E1B4B);border:1px solid var(--bmw-border,#ECEAF3);border-radius:var(--bmw-radius-card,24px)}
+.bmw-commercial-guide h2,.bmw-template-start h1{font-family:var(--bmw-heading,Inter,system-ui,sans-serif)}
+.bmw-commercial-guide p,.bmw-commercial-guide article small{color:var(--bmw-muted,#64748B)}
+.bmw-commercial-tag,.bmw-plan-kicker{color:var(--bmw-primary-hover,#4F46E5)}
+.bmw-commercial-guide article{background:var(--bmw-surface,#fff);border:1px solid var(--bmw-border,#ECEAF3);border-radius:var(--bmw-radius-card,24px);box-shadow:var(--bmw-shadow,none)}
+.bmw-commercial-guide article strong{color:var(--bmw-text,#1E1B4B);font-variant-numeric:tabular-nums}
+.bmw-commercial-guide .bmw-plan-card{display:flex;flex-direction:column;min-width:0}
+.bmw-commercial-guide .bmw-plan-card.is-best-value{background:var(--bmw-lavender-strong,#EDE9FE);border-color:var(--bmw-primary,#6366F1)}
+.bmw-plan-value-label,.bmw-plan-status,.bmw-plan-value-strip,.bmw-flex-total{background:var(--bmw-lavender-strong,#EDE9FE);color:var(--bmw-text,#1E1B4B)}
+.bmw-plan-offer span,.bmw-plan-first-offer,.bmw-plan-trial{background:var(--bmw-mint,#ECFDF5);color:var(--bmw-green,#047857)}
+.bmw-plan-trial.is-trial-unavailable{background:var(--bmw-surface,#fff);border:1px solid var(--bmw-border,#ECEAF3);color:var(--bmw-muted,#64748B)}
+.bmw-template-start{color:var(--bmw-text,#1E1B4B)}
+.bmw-template-start-hero{background:var(--bmw-mesh,linear-gradient(135deg,#F3F0FF,#E0E7FF));border-radius:var(--bmw-radius-card,24px)}
+.bmw-template-start-free{border:1px solid var(--bmw-border,#ECEAF3);border-radius:var(--bmw-radius-card,24px)}
+.bmw-template-start-continue{background:var(--bmw-surface,#fff);border:1px solid var(--bmw-border,#ECEAF3)}
+.bmw-commercial-guide :is(button,summary),.bmw-template-start .studio-primary{min-height:44px;box-sizing:border-box}
+.bmw-commercial-guide button:not(:disabled){cursor:pointer}
+.bmw-commercial-guide :is(button,summary,input):focus-visible,.bmw-template-start button:focus-visible{outline:3px solid var(--bmw-primary-hover,#4F46E5);outline-offset:3px}
+.bmw-commercial-toggle{background:var(--bmw-lavender-strong,#EDE9FE);border-radius:var(--bmw-radius-control,16px)}
+.bmw-commercial-toggle button[aria-pressed=true]{color:var(--bmw-primary-hover,#4F46E5)}
+.bmw-commercial-flex input{accent-color:var(--bmw-primary-hover,#4F46E5)}
+.bmw-plan-card-foot{border-color:var(--bmw-border,#ECEAF3)}
+@media(max-width:600px){.bmw-template-start-continue{padding-bottom:max(12px,env(safe-area-inset-bottom))}.bmw-commercial-guide{gap:14px}.bmw-commercial-guide article{padding:16px}}
