@@ -74,7 +74,7 @@ test("password reset UI waits for Supabase recovery session restoration", () => 
 test("authenticated workspace code waits for resolved customer access", () => {
   assert.doesNotMatch(app, /void loadWorkspaceModule\(/);
   assert.match(app, /const LazySiteStudioWorkspace = lazy\(\(\) => loadWorkspaceModule\(\)/);
-  const render=app.indexOf("<LazySiteStudioWorkspace user={user}");
+  const render=app.indexOf("<LazySiteStudioWorkspace key={user.id} user={user}");
   assert.ok(render>0);
   for(const guard of ['if (authStatus === "checking")','if (authStatus === "blocked")','if (authStatus === "signed-out")','if (!canOpenSiteStudio) return','if (!user) return']) {
     const index=app.indexOf(guard);
