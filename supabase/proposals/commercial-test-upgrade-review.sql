@@ -116,6 +116,6 @@ end $$;
 revoke all on function public.commercial_test_review_upgrade(uuid,integer) from public,anon,authenticated,service_role;
 grant execute on function public.commercial_test_review_upgrade(uuid,integer) to authenticated;
 -- Compatibility wrapper for the existing annual-only review fixture.
-create function public.commercial_test_review_upgrade(p_project uuid) returns jsonb language sql security invoker set search_path='' as $select public.commercial_test_review_upgrade(p_project,365)$;
+create function public.commercial_test_review_upgrade(p_project uuid) returns jsonb language sql security invoker set search_path='' as $$select public.commercial_test_review_upgrade(p_project,365)$$;
 revoke all on function public.commercial_test_review_upgrade(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.commercial_test_review_upgrade(uuid) to authenticated;
