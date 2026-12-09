@@ -1,4 +1,5 @@
 import { buildSamplePreview, supportsSampleContent } from "../packages/sample-preview.js";
+import SampleReviewNotice from "./SampleReviewNotice.jsx";
 import {DIMW_PACKAGE,LEAD_PACKAGE} from "../packages/business-creative-presets.js";
 import SkillStackTools from "../packages/skillbridge-education/SkillStackTools.jsx";
 import {LayoutTemplate,Palette,ShoppingBag,Settings,ArrowLeft,Home,Check} from "lucide-react";
@@ -492,7 +493,7 @@ export default function StackModeDirectWorkspace({
   };
 
   const moveSelectedSection = (direction) => {
-    if (!selectedSection || ["header", "footer"].includes(selectedSection.type)) return;
+    if (bioBusy || !selectedSection || ["header", "footer"].includes(selectedSection.type)) return;
     setDocument((current) => {
       const next = [...current.sections];
       const indices = next.map((item, index) => ({ item, index })).filter(({ item }) => !["header", "footer"].includes(item.type)).map(({ index }) => index);
@@ -502,7 +503,8 @@ export default function StackModeDirectWorkspace({
       [next[indices[position]], next[indices[target]]] = [next[indices[target]], next[indices[position]]];
       return { ...current, sections: next };
     });
-    returnToPage();
+    // Keep the current section ID and Manage tab open for repeated moves.
+    setPreviewDesign(null);
   };
 
   const returnToPage = () => {
@@ -612,6 +614,7 @@ export default function StackModeDirectWorkspace({
       </div> : null}
       {addSectionOpen ? <section className="ss-direct-add-library" aria-label="Add a website section"><div><strong>Ready-made sections</strong><span>Choose a part to add to your page.</span></div>{FORM_LIBRARY_ENABLED && <button type="button" onClick={() => openFormLibrary("add")} disabled={!universalForms.some(form => canInsertUniversalForm(manifest, form, null))}>＋ Add a form</button>}{addableSections.length ? <div className="ss-direct-add-grid">{addableSections.map((item) => <button type="button" key={item.type} onClick={() => addNativeSection(item.type)}><strong>{item.name}</strong><small>{item.description}</small><span>Add section →</span></button>)}</div> : <p>All available sections are already on this page.</p>}</section> : null}
       {sections.some((item) => item.enabled === false) ? <section className="ss-direct-hidden-sections" aria-label="Hidden website sections"><strong>Hidden sections</strong>{sections.filter((item) => item.enabled === false).map((item) => <button type="button" key={item.id} onClick={() => setDocument((current) => ({ ...current, sections: current.sections.map((section) => section.id === item.id ? { ...section, enabled: true } : section) }))}>Show {labelFor(item)}</button>)}</section> : null}
+      <SampleReviewNotice packageId={manifest?.packageId} document={document} displayDocument={sampleDisplay.document} canvasClass="ss-direct-canvas" disabled={bioBusy} onEditSection={bioTools?.onEditContent}/>
       <div className="ss-direct-canvas" ref={canvasRef} onClickCapture={handleCanvasClick} onKeyDownCapture={handleCanvasKeyDown} onDragStartCapture={handleSectionDragStart} onDragOverCapture={handleSectionDragOver} onDropCapture={handleSectionDrop} onDragEndCapture={handleSectionDragEnd}>
         {selectedSection ? <style>{" .ss-direct-canvas [data-section-id=\"" + selectedSection.id.replace(/[^a-z0-9_-]/gi, "") + "\"]{outline:2px solid rgba(125,119,255,.9)!important;outline-offset:-2px;filter:drop-shadow(0 0 12px rgba(125,119,255,.24))}"}</style> : null}
         {Renderer ? (showSampleImages ? <Renderer document={sampleDisplay.document} preview assetUrls={sampleDisplay.assetUrls} /> : <Renderer document={previewDocument} preview assetUrls={assetUrls} />) : <p className="ss-direct-unavailable">The website preview is unavailable.</p>}
@@ -643,8 +646,8 @@ export default function StackModeDirectWorkspace({
       {selectedSection.type === "carousel" ? <button type="button" className="ss-direct-carousel-manage" onClick={() => setCarouselManagerOpen((open) => !open)}>{carouselManagerOpen ? "Close carousel controls" : "Manage carousel content and slides"}</button> : null}
       {selectedSection.type === "carousel" && carouselManagerOpen ? <StackModeCarouselManager section={selectedSection} setDocument={setDocument} assetUrls={assetUrls} onUploadImage={onUploadImage} onAssetUploaded={onAssetUploaded} onDone={() => setCarouselManagerOpen(false)} /> : null}
       {sectionTab === "manage" && <div className="ss-direct-context-tools" aria-label="Section tools">
-        <button type="button" onClick={() => moveSelectedSection(-1)} disabled={["header", "footer"].includes(selectedSection.type) || sections.filter((item) => !["header", "footer"].includes(item.type)).findIndex((item) => item.id === selectedSection.id) <= 0}>↑ Move up</button>
-        <button type="button" onClick={() => moveSelectedSection(1)} disabled={["header", "footer"].includes(selectedSection.type) || sections.filter((item) => !["header", "footer"].includes(item.type)).findIndex((item) => item.id === selectedSection.id) === sections.filter((item) => !["header", "footer"].includes(item.type)).length - 1}>↓ Move down</button>
+        <button type="button" onClick={() => moveSelectedSection(-1)} disabled={bioBusy || ["header", "footer"].includes(selectedSection.type) || sections.filter((item) => !["header", "footer"].includes(item.type)).findIndex((item) => item.id === selectedSection.id) <= 0}>↑ Move up</button>
+        <button type="button" onClick={() => moveSelectedSection(1)} disabled={bioBusy || ["header", "footer"].includes(selectedSection.type) || sections.filter((item) => !["header", "footer"].includes(item.type)).findIndex((item) => item.id === selectedSection.id) === sections.filter((item) => !["header", "footer"].includes(item.type)).length - 1}>↓ Move down</button>
         <button type="button" onClick={() => { setDocument((current) => ({ ...current, sections: current.sections.map((item) => item.id === selectedSection.id ? { ...item, enabled: item.enabled === false } : item) })); returnToPage(); }}>{selectedSection.enabled === false ? "Show" : "Hide"}</button>
         <button type="button" onClick={() => { const definition = manifest?.sections?.find((item) => item.type === selectedSection.type); if (definition?.required) return; if (!window.confirm("Remove " + labelFor(selectedSection) + " from your website? You can undo this change in Easy Editing before saving.")) return; setDocument((current) => ({ ...current, sections: current.sections.filter((item) => item.id !== selectedSection.id) })); returnToPage(); }} disabled={manifest?.sections?.find((item) => item.type === selectedSection.type)?.required === true}>Remove section</button>
       </div>}
