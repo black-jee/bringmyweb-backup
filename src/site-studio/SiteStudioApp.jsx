@@ -28,12 +28,13 @@ const BusinessHome = lazy(() => import("./commercial/BusinessHome.jsx"));
 function SiteStudioLoading({ title = "Opening your workspace", message = "Preparing your secure workspace…" }) {
   return <StudioLoadingState title={title} description={message} variant="cards" count={3}/>;
 }
-function SiteStudioAccessBlocked({ message, onSignOut }) {
+function SiteStudioAccessBlocked({ message, onSignOut, onRetry }) {
   return <main className="studio-state studio-status-page studio-access-blocked-page"><section className="studio-empty studio-status-card" role="alert">
     <h1>Site Studio access is restricted</h1>
     <p>{message}</p>
     <button className="studio-primary" type="button" onClick={onSignOut}>Sign out</button>
-    <a href="/">Back to Company-001</a>
+    {onRetry && <button className="studio-secondary" type="button" onClick={onRetry}>Retry secure session</button>}
+    <a href="/">Back to BringMyWeb</a>
   </section></main>;
 }
 
@@ -51,6 +52,8 @@ export default function SiteStudioApp() {
   const [passwordRecovery, setPasswordRecovery] = useState(() => isPasswordRecoveryCallback(window.location));
   const [callbackNotice, setCallbackNotice] = useState(() => getOAuthCallbackError(window.location.search));
   const authResolutionRef = React.useRef(0);
+  const signOutInFlight = React.useRef(false);
+  const verifiedAccount = React.useRef(null);
   const deploymentEnvironment = String(import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT || (typeof __VERCEL_ENV__ === "string" ? __VERCEL_ENV__ : "development")).toLowerCase();
   // Production schema is intentionally gated until the reviewed Site Studio migrations
   // are validated and explicitly applied to Production Supabase.
@@ -62,6 +65,27 @@ export default function SiteStudioApp() {
   });
   const canOpenSiteStudio = deploymentAccess.allowed;
   const canResolveAuth = canOpenSiteStudio || deploymentAccess.status === "production-schema-pending";
+
+  const signOut = async () => {
+    if (signOutInFlight.current) return;
+    signOutInFlight.current = true;
+    authResolutionRef.current += 1;
+    verifiedAccount.current = null;
+    setUser(null); setOwnerMfaUser(null); setAuthStatus("checking");
+    try {
+      window.sessionStorage.removeItem(AUTH_RETURN_TO_KEY);
+    } catch {}
+    try {
+      const {error} = await restoreAuthSession(() => supabase.auth.signOut({scope:"local"}), {timeoutMs:20000});
+      if(error) throw error;
+      window.location.replace("/login");
+    } catch {
+      setAccessMessage("Sign-out could not be confirmed. Retry sign out before switching accounts.");
+      setAuthStatus("blocked");
+    } finally {
+      signOutInFlight.current = false;
+    }
+  };
 
   useEffect(()=>{
     if(!AFFILIATE_ENABLED||!canOpenSiteStudio||isPublicRoute||!(isPublicHomeRoute||isAuthRoute))return;
@@ -105,19 +129,25 @@ export default function SiteStudioApp() {
     let authSubscription = null;
 
     const resolveAccess = async (nextUser) => {
+      if (!active || signOutInFlight.current) return;
       const version = ++authResolutionRef.current;
+      const current = () => active && version === authResolutionRef.current && !signOutInFlight.current;
       if (!nextUser) {
+        verifiedAccount.current = null;
         setUser(null);
         setOwnerMfaUser(null);
         setAccessMessage("");
         setAuthStatus("signed-out");
         return;
       }
+      verifiedAccount.current = null;
+      setUser(null); setOwnerMfaUser(null); setAccessMessage("");
       setAuthStatus("checking");
       const isProductionOwner = deploymentEnvironment === "production"
         && nextUser.email?.trim().toLowerCase() === "bhavishyanamdeo23@gmail.com";
       if (isProductionOwner) {
         const { data: assurance, error: assuranceError } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (!current()) return;
         if (assuranceError) {
           setUser(nextUser);
           setAccessMessage("Production owner authenticator status could not be verified. Please sign in again.");
@@ -162,8 +192,9 @@ export default function SiteStudioApp() {
         setAuthStatus("blocked");
         return;
       }
-      if (isProductionOwner && profile.platform_role === "member") {
+      if (isProductionOwner && profile?.platform_role === "member") {
         const { error: bootstrapError } = await supabase.functions.invoke("production-owner-bootstrap", { body: {} });
+        if (!current()) return;
         if (bootstrapError) {
           setUser(nextUser);
           setAccessMessage("Production owner setup could not be completed safely. Contact support for review.");
@@ -175,6 +206,7 @@ export default function SiteStudioApp() {
           .select("platform_role")
           .eq("id", nextUser.id)
           .maybeSingle();
+        if (!current()) return;
         if (refreshedProfileError || refreshedProfile?.platform_role !== "owner") {
           setUser(nextUser);
           setAccessMessage("Production owner role could not be independently verified after setup. Contact support for review.");
@@ -183,6 +215,7 @@ export default function SiteStudioApp() {
         }
         profile = refreshedProfile;
       }
+      if (!current()) return;
       setOwnerMfaUser(null);
       if (!canPlatformOwnerEnterSiteStudio(nextUser, profile)) {
         setUser(nextUser);
@@ -190,6 +223,7 @@ export default function SiteStudioApp() {
         setAuthStatus("blocked");
         return;
       }
+      verifiedAccount.current = nextUser.id;
       setUser(nextUser);
       setAccessMessage("");
       setAuthStatus("allowed");
@@ -203,7 +237,10 @@ export default function SiteStudioApp() {
       if (!active || authSubscription) return;
       const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
         if (!active) return;
+        if (signOutInFlight.current) return;
         if (event === "PASSWORD_RECOVERY") {
+          authResolutionRef.current += 1;
+          verifiedAccount.current = null;
           recoveryDetected = true;
           setPasswordRecovery(true);
           setUser(session?.user || null);
@@ -211,38 +248,50 @@ export default function SiteStudioApp() {
           return;
         }
         if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
+        if (event === "SIGNED_OUT") {
+          authResolutionRef.current += 1;
+          verifiedAccount.current = null;
+          setUser(null); setOwnerMfaUser(null);
+          setAccessMessage(""); setAuthStatus("signed-out");
+          try { window.sessionStorage.removeItem(AUTH_RETURN_TO_KEY); } catch {}
+          return;
+        }
+        if (event === "SIGNED_IN" && verifiedAccount.current === session?.user?.id) return;
+        const eventVersion = ++authResolutionRef.current;
+        verifiedAccount.current = null;
+        setUser(null); setOwnerMfaUser(null); setAuthStatus("checking");
         window.setTimeout(() => {
-          if (active && !recoveryDetected) void resolveAccess(session?.user || null);
+          if (active && !recoveryDetected && eventVersion === authResolutionRef.current) void resolveAccess(session?.user || null);
         }, 0);
       });
       authSubscription = listener.subscription;
     };
 
-    restoreAuthSession(() => supabase.auth.getSession(), { timeoutMs: 12000 }).then(({ data, error }) => {
-      if (!active) return;
+    // A timeout does not cancel getSession or release the SDK lock. Never register
+    // the listener or offer a second sign-in while that original request is pending.
+    const initialSession = Promise.resolve().then(() => supabase.auth.getSession());
+    const initialVersion = authResolutionRef.current;
+    let completed = false;
+    const finishInitial = ({data,error}) => {
+      if (!active || completed || signOutInFlight.current || initialVersion !== authResolutionRef.current) return;
+      completed = true;
       subscribeToAuthChanges();
       if (recoveryDetected) {
         setUser(data?.session?.user || null);
         setAuthStatus("recovery");
-        return;
-      }
-      if (error) {
+      } else if (error) {
         setAccessMessage("We could not restore your sign-in session. Please sign in again.");
         setAuthStatus("signed-out");
-        return;
-      }
-      void resolveAccess(data?.session?.user || null);
-    }).catch((reason) => {
-      if (!active) return;
-      subscribeToAuthChanges();
-      if (recoveryDetected) {
-        setAuthStatus("recovery");
-        return;
-      }
-      setAccessMessage(reason?.name === "AuthSessionTimeoutError"
-        ? "Restoring your sign-in session took too long. Please sign in again."
-        : "We could not restore your sign-in session. Please sign in again.");
-      setAuthStatus("signed-out");
+      } else void resolveAccess(data?.session?.user || null);
+    };
+    restoreAuthSession(() => initialSession, {timeoutMs:20000}).then(finishInitial).catch(reason => {
+      if (!active || completed || initialVersion !== authResolutionRef.current) return;
+      if (reason?.name === "AuthSessionTimeoutError") {
+        setAccessMessage("Your secure session is taking longer than expected. Retry to reopen the workspace; you do not need to choose another account yet.");
+        setAuthStatus("restore-timeout");
+        // If the original SDK request eventually finishes, use its result.
+        initialSession.then(finishInitial, error => finishInitial({error}));
+      } else finishInitial({error:reason});
     });
 
     return () => {
@@ -297,11 +346,12 @@ export default function SiteStudioApp() {
   }
   if (authStatus === "checking") return <SiteStudioLoading title="Opening your workspace" message="Restoring your sign-in session…" />;
   if (authStatus === "owner-mfa" && ownerMfaUser) return <SiteStudioAuthExperience mode="signin" productionOwnerAuth={true} ownerMfaUser={ownerMfaUser}/>;
-  if (authStatus === "blocked") return <SiteStudioAccessBlocked message={accessMessage} onSignOut={() => supabase.auth.signOut()}/>;
+  if (authStatus === "restore-timeout") return <main className="studio-state studio-status-page"><section className="studio-status-card" role="alert"><h1>Secure session still connecting</h1><p>{accessMessage}</p><button className="studio-primary" type="button" onClick={()=>window.location.reload()}>Retry secure session</button><a href="/">Return to BringMyWeb</a></section></main>;
+  if (authStatus === "blocked") return <SiteStudioAccessBlocked message={accessMessage} onSignOut={signOut} onRetry={()=>window.location.reload()}/>;
   if (authStatus === "signed-out") return <SiteStudioAuthExperience mode={authMode} notice={accessMessage || callbackNotice} productionOwnerAuth={deploymentEnvironment === "production"}/>;
   if (!canOpenSiteStudio) return <main className="studio-state studio-status-page studio-deployment-status"><section className="studio-status-card" role="alert"><h1>Production Site Studio setup pending</h1><p>Owner identity verification is complete. Workspace data and public publishing remain paused until the Production readiness flag is explicitly enabled.</p></section></main>;
   if (!user) return <StudioLoadingState title="Opening your workspace" description="Your account is verified. Preparing your websites and tools…"/>;
-  if (isLegalOperatorPreviewRoute(pathname,deploymentEnvironment,SUPABASE_URL)) return <Suspense fallback={<SiteStudioLoading title="Checking legal operator access"/>}><LazyLegalOperator key={user.id} client={supabase} onSignOut={()=>supabase.auth.signOut()}/></Suspense>;
-  return <Suspense fallback={<SiteStudioLoading title="Preparing your workspace" message="Preparing your workspace… Loading your websites and tools…" />}><LazySiteStudioWorkspace user={user} onSignOut={()=>supabase.auth.signOut()}/></Suspense>;
+  if (isLegalOperatorPreviewRoute(pathname,deploymentEnvironment,SUPABASE_URL)) return <Suspense fallback={<SiteStudioLoading title="Checking legal operator access"/>}><LazyLegalOperator key={user.id} client={supabase} onSignOut={signOut}/></Suspense>;
+  return <Suspense fallback={<SiteStudioLoading title="Preparing your workspace" message="Preparing your workspace… Loading your websites and tools…" />}><LazySiteStudioWorkspace key={user.id} user={user} onSignOut={signOut}/></Suspense>;
 }
 
