@@ -8,7 +8,7 @@ const money=minor=>(minor/100).toLocaleString("en-IN",{style:"currency",currency
 // Both screens use the same selected-template catalogue. An owned draft also
 // permits the server to confirm the exact current account-specific price.
 function usePlanReview(client,packageId,draftId){
- const empty=()=>({rows:[],quotes:{},shortPlans:shortPlanReview(null,packageId),loading:true,failed:false,quoteFailed:false});
+ const empty=()=>({rows:[],quotes:{},paymentEnabled:false,shortPlans:shortPlanReview(null,packageId),loading:true,failed:false,quoteFailed:false});
  const [result,setResult]=useState(empty);
  const [refresh,setRefresh]=useState(0);
  useEffect(()=>{
@@ -20,16 +20,16 @@ function usePlanReview(client,packageId,draftId){
     const {data,error}=await client.rpc("commercial_test_template_catalogue",{p_package:packageId}).abortSignal(controller.signal);
     if(error)throw Error("Catalogue unavailable");
     const rows=validateCatalogue(data,packageId);
-    const shortPlans=shortPlanReview(data,packageId);
+    const shortPlans=shortPlanReview(data,packageId),paymentEnabled=data.payment_enabled===true;
     if(!active)return;
-    setResult({rows,quotes:{},shortPlans,loading:!!draftId,failed:false,quoteFailed:false});
+    setResult({rows,quotes:{},shortPlans,paymentEnabled,loading:!!draftId,failed:false,quoteFailed:false});
     if(!draftId)return;
     const reviews=await Promise.allSettled(FIXED_TERMS.filter(term=>rows.some(row=>row.days===term)).map(async term=>{
      const {data,error}=await client.rpc("commercial_test_review_my_price",{p_draft:draftId,p_days:term}).abortSignal(controller.signal);
      if(error)throw Error("Price unavailable");
      return [term,validateDraftReview(data,term)];
     }));
-    if(active)setResult({rows,shortPlans,quotes:Object.fromEntries(reviews.filter(r=>r.status==="fulfilled").map(r=>r.value)),loading:false,failed:false,quoteFailed:reviews.some(r=>r.status==="rejected")});
+    if(active)setResult({rows,shortPlans,paymentEnabled,quotes:Object.fromEntries(reviews.filter(r=>r.status==="fulfilled").map(r=>r.value)),loading:false,failed:false,quoteFailed:reviews.some(r=>r.status==="rejected")});
    }catch{if(active)setResult({...empty(),loading:false,failed:true});}
    finally{clearTimeout(timer);}
   };
@@ -58,7 +58,7 @@ function PlanValueStrip(){
   <span><Globe2 size={17}/> Hosting & public link</span><span><Check size={17}/> Unlimited updates during access</span><span><ShieldCheck size={17}/> One-time payment · no auto-renewal</span>
  </div>;
 }
-function FixedPlanCard({card,loading,publish}){
+function FixedPlanCard({card,loading,publish,onSelect,canSelect=false,selectionDisabled=false}){
  const price=card.displayMinor;
  return <article className={"bmw-plan-card"+(card.bestDailyValue?" is-best-value":"")}>
   <div className="bmw-plan-card-top"><span className="bmw-plan-kicker">{card.days===30?"MONTHLY FLEXIBILITY":card.days===90?"GROW YOUR BUSINESS":"LONG-TERM VALUE"}</span>
@@ -68,7 +68,7 @@ function FixedPlanCard({card,loading,publish}){
    {card.discountMinor>0&&<div className="bmw-plan-offer"><span>{card.campaign?.title||priceLabel(card.reason)}</span><span>Save {money(card.discountMinor)}</span></div>}
    <div className="bmw-plan-price-row">{card.discountMinor>0&&<del>{money(card.standardMinor)}</del>}<strong className="bmw-plan-amount">{money(price)}</strong><small>/ {card.days} days</small></div>
    <p className="bmw-plan-daily">About {money(Math.round(price/card.days))}/day · paid once</p>
-   {card.proposed?<p className="bmw-plan-note">Proposed monthly price · not available to purchase yet.</p>:<>
+   {card.kind==="monthly"?<p className="bmw-plan-note">{card.proposed?"Proposed monthly price · not available to purchase yet.":"Monthly access is a separate 30-day plan. The current exact price is checked again before purchase."}</p>:<>
     {!card.accountReviewed&&!card.verified&&card.firstMinor<card.standardMinor&&<p className="bmw-plan-first-offer">First eligible purchase: <b>{money(card.firstMinor)}</b> · eligibility confirmed before payment.</p>}
     {card.campaign&&<p className="bmw-plan-note">Offer ends {new Date(card.campaign.ends_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})} IST. Subject to eligibility at checkout.</p>}
     {card.discountMinor>0&&<p className="bmw-plan-note">For this eligible purchase only. Regular renewal: {money(card.standardMinor)} / {card.days} days.</p>}
@@ -78,9 +78,10 @@ function FixedPlanCard({card,loading,publish}){
    </>}
   </>}
   <div className="bmw-plan-card-foot"><Check size={14}/> One website · all template tools</div>
+  {canSelect&&<button type="button" className="studio-primary bmw-plan-select" disabled={selectionDisabled} onClick={()=>onSelect({kind:card.kind,days:card.days})}>Choose {card.title}</button>}
  </article>;
 }
-function FlexPlan({packageId,shortPlans}){
+function FlexPlan({packageId,shortPlans,onSelect,canSelect=false,selectionDisabled=false}){
  const [mode,setMode]=useState("days"),[days,setDays]=useState("7"),[budget,setBudget]=useState("100");
  const result=flexReview(packageId,mode,mode==="days"?days:budget,shortPlans);
  if(!result)return null;
@@ -89,37 +90,41 @@ function FlexPlan({packageId,shortPlans}){
   <div className="bmw-commercial-toggle" role="group" aria-label="Calculate by days or budget"><button type="button" aria-pressed={mode==="days"} onClick={()=>setMode("days")}>Choose days</button><button type="button" aria-pressed={mode==="budget"} onClick={()=>setMode("budget")}>Set budget</button></div>
   {mode==="days"?<label>Publishing duration <span className="bmw-flex-slider"><input type="range" min="1" max="30" value={days} onChange={e=>setDays(e.target.value)}/><b>{days} days</b></span></label>:<label>Your budget (₹)<input type="number" min="0" step="1" value={budget} onChange={e=>setBudget(e.target.value)}/></label>}
   <div className="bmw-flex-total"><div><small>Estimated total</small><strong>{money(result.totalMinor)}</strong></div><div><b>{result.days} {result.days===1?"day":"days"}</b>{result.unspentMinor!==null&&<p>Unspent budget: {money(result.unspentMinor)}</p>}</div></div>
-  <p>1–30 consecutive days. This calculator is illustrative until Flex is released.</p>
+  <p>1–30 consecutive days. {shortPlans.flex?.paymentEnabled?"Review the exact quote before reserving. Unspent budget is never charged.":"This calculator is illustrative until Flex is released."}</p>
+  {canSelect&&<button type="button" className="studio-primary bmw-plan-select" disabled={selectionDisabled||result.days<1} onClick={()=>onSelect({kind:"flex",days:result.days,totalMinor:result.totalMinor,unspentMinor:result.unspentMinor})}>Choose {result.days} {result.days===1?"day":"days"}</button>}
  </article>;
 }
 // Shared cards and pricing hierarchy: no separate plan arrays per screen.
-export function PublishingPlanReview({client,packageId,draftId,templateName,trialAction,trialStatus,paidAccess=false,checkoutUi=false,publish=false}){
- const {rows,quotes,shortPlans,loading,failed,quoteFailed,retry}=usePlanReview(client,packageId,draftId);
- const cards=publishingCards(packageId,rows,quotes,shortPlans);
+export function PublishingPlanReview({client,packageId,draftId,templateName,trialAction,trialStatus,paidAccess=false,checkoutUi=false,publish=false,onSelectPlan,selectionDisabled=false,flexUi=false}){
+ const {rows,quotes,shortPlans,paymentEnabled,loading,failed,quoteFailed,retry}=usePlanReview(client,packageId,draftId);
+ const released=checkoutUi&&paymentEnabled;
+ const visibleShort={monthly:shortPlans.monthly?{...shortPlans.monthly,paymentEnabled:released&&shortPlans.monthly.paymentEnabled}:null,flex:shortPlans.flex?{...shortPlans.flex,paymentEnabled:released&&flexUi&&shortPlans.flex.paymentEnabled}:null};
+ const cards=publishingCards(packageId,rows,quotes,visibleShort);
+ const selectionReady=publish&&released&&typeof onSelectPlan==="function"&&!loading&&!failed;
  const trialAvailable=!publish||(!paidAccess&&trialStatus==="eligible");
  const trialActive=publish&&!paidAccess&&trialStatus==="active";
  return <section className="bmw-commercial-guide bmw-plan-review" aria-label="Publishing options">
   <header className="bmw-plan-review-heading"><span className="bmw-commercial-tag">PUBLISH ON YOUR TERMS</span><h2>Choose the time that works for you</h2><p>{templateName||"Your selected website"} · same design and editing features with every plan.</p></header>
   <div className={"bmw-plan-trial"+(!trialAvailable&&!trialActive?" is-trial-unavailable":"")}><div className="bmw-plan-trial-copy"><span className="bmw-plan-kicker"><Sparkles size={15}/> {trialActive?"YOUR CURRENT TRIAL":trialAvailable?"TRY YOUR LIVE WEBSITE FIRST":"TRIAL INFORMATION"}</span><h3>24-hour free trial</h3><p>{paidAccess?"You already have publishing access. Use Publish changes to update your live website.":trialActive?"Your trial is already active. Editing does not restart it.":publish&&trialStatus==="expired"?"Your previous publishing period has ended. Check the paid options below.":publish&&trialStatus==="checking"?"Checking your trial eligibility.":publish&&!trialAvailable?"Trial eligibility is not currently confirmed for this website.": "One trial per eligible account. Editing does not start the trial."}</p></div><div className="bmw-plan-trial-price"><strong>₹0</strong><small>for 24 hours</small></div>{trialAction}</div>
-  <div className="bmw-commercial-guide-grid bmw-fixed-plan-grid">{cards.map(card=><FixedPlanCard key={card.days} card={card} loading={loading} publish={publish}/>)}</div>
-  <FlexPlan packageId={packageId} shortPlans={shortPlans}/>
+  <div className="bmw-commercial-guide-grid bmw-fixed-plan-grid">{cards.map(card=><FixedPlanCard key={card.days} card={card} loading={loading} publish={publish} onSelect={onSelectPlan} canSelect={selectionReady&&!card.unavailable&&(card.kind==="monthly"?card.paymentEnabled===true:card.verified)} selectionDisabled={selectionDisabled}/>)}</div>
+  <FlexPlan packageId={packageId} shortPlans={visibleShort} onSelect={onSelectPlan} canSelect={selectionReady&&visibleShort.flex?.paymentEnabled===true} selectionDisabled={selectionDisabled}/>
   <PlanValueStrip/>
   {loading&&<p role="status">Checking the current catalogue{publish?" and your account price":""}…</p>}
   {(failed||quoteFailed)&&<div className="bmw-plan-status" role="alert"><p>{failed?"The price catalogue is temporarily unavailable.":"Some account-specific prices could not be verified."} {publish?"No new payment can be made until the exact price is verified.":"You can still start editing for free."}</p><button type="button" className="studio-secondary" disabled={loading} onClick={retry}>Retry price check</button></div>}
   <details className="bmw-plan-terms"><summary>Price, access and offer details</summary><p>All amounts are for one website and its selected template. Introductory and personal offers apply only when eligible. Final account price and availability are verified before checkout. Editing and saving private drafts are free. A BringMyWeb address is included during active access; a personal domain is not included. Future renewal prices may change.</p></details>
-  <div className="bmw-plan-status bmw-plan-release-note"><Clock3 size={17}/><p>{checkoutUi?"Prices are for review. The separate secure checkout verifies available terms and the final amount.":"Preview review only. New commercial checkout is not yet released."} Monthly and the illustrated Flex rates are proposed options; existing payment recovery and paid access remain unchanged.</p></div>
+  <div className="bmw-plan-status bmw-plan-release-note"><Clock3 size={17}/><p>{released?"Choose a plan when ready to publish. The secure checkout rechecks the exact amount and account eligibility.":"Preview review only. New commercial checkout is not yet released."} Existing payment recovery and paid access remain unchanged.</p></div>
  </section>;
 }
-export function TemplateStartReview({client,packageId,templateName,busy,error,onBack,onContinue}){
+export function TemplateStartReview({client,packageId,templateName,busy,error,onBack,onContinue,checkoutUi=false,flexUi=false}){
  return <section className="bmw-template-start" aria-labelledby="bmw-template-start-heading">
   <button className="studio-back" type="button" onClick={onBack} disabled={busy}>← Back to designs</button>
   <header className="bmw-template-start-hero"><span className="bmw-commercial-tag">YOUR SELECTED DESIGN · {templateName}</span><h1 id="bmw-template-start-heading">Create for free.<br/>Go live when you're ready.</h1><p>Build your website first. Only choose publishing access when you're happy with your design.</p><div className="bmw-template-start-steps"><span>01 · Choose design</span><span>02 · Edit for free</span><span>03 · Publish</span></div></header>
   <section className="bmw-template-start-free"><div><span className="bmw-commercial-tag">NO PAYMENT REQUIRED</span><h2>Start creating today</h2><p>No plan selection or payment is collected here.</p></div><ul><li><Check size={16}/> Customize layouts & colours</li><li><Check size={16}/> Add content & images within limits</li><li><Check size={16}/> Save and preview your private draft</li><li><Check size={16}/> Return to editing whenever you want</li></ul></section>
-  <PublishingPlanReview client={client} packageId={packageId} templateName={templateName}/>
+  <PublishingPlanReview client={client} packageId={packageId} templateName={templateName} checkoutUi={checkoutUi} flexUi={flexUi}/>
   {error&&<div className="studio-alert" role="alert">{error}</div>}
   <footer className="bmw-template-start-continue"><button className="studio-primary" type="button" disabled={busy} aria-busy={busy} onClick={onContinue}>{busy?"Preparing your private draft…":<>Start editing for free <ArrowRight size={18}/></>}</button><p>No payment required now. No plan commitment.</p></footer>
  </section>;
 }
-export function CommercialPriceShowcase({client,draftId,packageId,templateName,trialAction,trialStatus,paidAccess,checkoutUi}){
- return <PublishingPlanReview client={client} draftId={draftId} packageId={packageId} templateName={templateName} trialAction={trialAction} trialStatus={trialStatus} paidAccess={paidAccess} checkoutUi={checkoutUi} publish/>;
+export function CommercialPriceShowcase({client,draftId,packageId,templateName,trialAction,trialStatus,paidAccess,checkoutUi,onSelectPlan,selectionDisabled,flexUi}){
+ return <PublishingPlanReview client={client} draftId={draftId} packageId={packageId} templateName={templateName} trialAction={trialAction} trialStatus={trialStatus} paidAccess={paidAccess} checkoutUi={checkoutUi} flexUi={flexUi} onSelectPlan={onSelectPlan} selectionDisabled={selectionDisabled} publish/>;
 }
