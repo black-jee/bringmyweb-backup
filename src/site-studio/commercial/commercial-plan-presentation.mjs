@@ -8,6 +8,7 @@ export const PROPOSED_SHORT_PLANS=Object.freeze({
 });
 const validMoney=(v,min=50000)=>Number.isSafeInteger(v)&&v>=min&&v<=10000000;
 const personalReasons=new Set(["personal","personal_offer","exceptional"]);
+const validExceptional=(due,regular,bps)=>validMoney(due,5000)&&validMoney(regular)&&Number.isSafeInteger(bps)&&bps>=1&&bps<=9000&&due===Math.ceil(regular*(10000-bps)/10000);
 export function priceLabel(reason){
  return personalReasons.has(reason)?"Private offer":reason==="introductory"?"First-purchase offer":"Regular price";
 }
@@ -18,19 +19,34 @@ export function validateCatalogue(data,packageId){
   if(!FIXED_TERMS.includes(row.days)||terms.has(row.days)||!Number.isSafeInteger(row.revision)||row.revision<1||!validMoney(row.first_minor)||!validMoney(row.standard_minor)||row.first_minor>row.standard_minor)throw Error("Invalid catalogue row");
   terms.add(row.days);
   const account=row.account_price;
-  if(account!=null&&(!validMoney(account.due_minor)||account.due_minor>row.standard_minor||!["standard","introductory","personal"].includes(account.price_reason)||(account.price_reason==="standard"&&account.due_minor!==row.standard_minor)||(account.price_reason==="introductory"&&account.due_minor!==row.first_minor)||(account.price_reason!=="standard"&&account.due_minor>=row.standard_minor)))throw Error("Invalid account review");
-  return {days:row.days,revision:row.revision,first_minor:row.first_minor,standard_minor:row.standard_minor,account_price:account?{due_minor:account.due_minor,price_reason:account.price_reason}:null};
+  if(account!=null&&(!["standard","introductory","personal","exceptional"].includes(account.price_reason)||!(account.price_reason==="exceptional"?validExceptional(account.due_minor,row.standard_minor,account.discount_bps):validMoney(account.due_minor)&&account.discount_bps==null)||account.due_minor>row.standard_minor||(account.price_reason==="standard"&&account.due_minor!==row.standard_minor)||(account.price_reason==="introductory"&&account.due_minor!==row.first_minor)||(account.price_reason!=="standard"&&account.due_minor>=row.standard_minor)))throw Error("Invalid account review");
+  return {days:row.days,revision:row.revision,first_minor:row.first_minor,standard_minor:row.standard_minor,account_price:account?{due_minor:account.due_minor,price_reason:account.price_reason,discount_bps:account.discount_bps??null}:null};
  }).sort((a,b)=>a.days-b.days);
 }
 export function validateDraftReview(data,term){
  const exceptional=data?.price_reason==="exceptional";
- if(data?.review_only!==true||data.currency!=="INR"||data.days!==term||!validMoney(data.due_minor,exceptional?1:50000)||!validMoney(data.renewal_minor)||data.renewal_minor<data.due_minor||!Number.isSafeInteger(data.revision)||data.revision<1||!["standard","introductory","personal","personal_offer","exceptional"].includes(data.price_reason)||(data.price_reason==="standard"?data.due_minor!==data.renewal_minor:data.due_minor>=data.renewal_minor))throw Error("Invalid verified review");
+ if(data?.review_only!==true||data.currency!=="INR"||data.days!==term||!(exceptional?validExceptional(data.due_minor,data.renewal_minor,data.discount_bps):validMoney(data.due_minor)&&data.discount_bps==null)||!validMoney(data.renewal_minor)||data.renewal_minor<data.due_minor||!Number.isSafeInteger(data.revision)||data.revision<1||!["standard","introductory","personal","personal_offer","exceptional"].includes(data.price_reason)||(data.price_reason==="standard"?data.due_minor!==data.renewal_minor:data.due_minor>=data.renewal_minor))throw Error("Invalid verified review");
  return data;
 }
-export function publishingCards(packageId,rows=[],quotes={}){
- const short=PROPOSED_SHORT_PLANS[packageId];
+// Older installed catalogue lacks separate short-term products. Retain clearly
+// marked proposals until the final unified catalogue is installed.
+export function shortPlanReview(data,packageId){
+ const fallback=PROPOSED_SHORT_PLANS[packageId];
+ const monthly=data?.monthly,flex=data?.flex;
+ const hasMonthly=!!data&&Object.prototype.hasOwnProperty.call(data,"monthly");
+ const hasFlex=!!data&&Object.prototype.hasOwnProperty.call(data,"flex");
+ const reviewed=(v,kind)=>v?.kind===kind&&v.review_only===true&&v.payment_enabled===false&&Number.isSafeInteger(v.revision)&&v.revision>0;
+ if(hasMonthly&&monthly!==null&&(!reviewed(monthly,"monthly")||monthly.sku!=="commercial_test_monthly"||monthly.days!==30||!validMoney(monthly.amount_minor,1000)))throw Error("Invalid monthly catalogue");
+ if(hasFlex&&flex!==null&&(!reviewed(flex,"flex")||flex.sku!=="commercial_test_flex"||flex.max_days!==30||!validMoney(flex.daily_minor,1000)||flex.daily_minor>10000))throw Error("Invalid Flex catalogue");
+ return {
+  monthly:hasMonthly?(monthly?{amountMinor:monthly.amount_minor,revision:monthly.revision,source:"catalogue"}:null):fallback?{amountMinor:fallback.monthlyMinor,source:"proposal"}:null,
+  flex:hasFlex?(flex?{dailyMinor:flex.daily_minor,revision:flex.revision,source:"catalogue"}:null):fallback?{dailyMinor:fallback.flexDailyMinor,source:"proposal"}:null
+ };
+}
+export function publishingCards(packageId,rows=[],quotes={},shortPlans=shortPlanReview(null,packageId)){
+ const monthly=shortPlans.monthly;
  const cards=REVIEW_TERMS.map(days=>{
-  if(days===30)return short?{kind:"monthly",days,title:"Monthly",subtitle:"Keep it simple for one month",proposed:true,standardMinor:short.monthlyMinor,displayMinor:short.monthlyMinor}:null;
+  if(days===30)return monthly?{kind:"monthly",days,title:"Monthly",subtitle:"Keep it simple for one month",proposed:true,standardMinor:monthly.amountMinor,displayMinor:monthly.amountMinor,source:monthly.source,revision:monthly.revision}:null;
   const r=rows.find(row=>row.days===days);
   if(!r)return {kind:"fixed",days,title:days===90?"90-day access":"Annual",subtitle:days===90?"Build momentum for your business":"A full year of online presence",unavailable:true};
   const q=quotes[days];
@@ -43,8 +59,8 @@ export function publishingCards(packageId,rows=[],quotes={}){
  const lowest=available.length>1?available.reduce((a,b)=>a.displayMinor*b.days<=b.displayMinor*a.days?a:b):null;
  return cards.map(c=>({...c,bestDailyValue:lowest?.days===c.days,discountMinor:Number.isSafeInteger(c.standardMinor)&&Number.isSafeInteger(c.displayMinor)?Math.max(0,c.standardMinor-c.displayMinor):0}));
 }
-export function flexReview(packageId,mode,value){
- const rate=PROPOSED_SHORT_PLANS[packageId]?.flexDailyMinor;
+export function flexReview(packageId,mode,value,shortPlans=shortPlanReview(null,packageId)){
+ const rate=shortPlans.flex?.dailyMinor;
  if(!rate)return null;
  const number=Number(value);
  const amount=Number.isFinite(number)?Math.max(0,number):0;
