@@ -1,4 +1,4 @@
-import { CustomerPriceReview } from "./commercial/PrivateOfferReview.jsx";
+import { CommercialPriceGuide, CommercialPriceShowcase } from "./commercial/CommercialPriceShowcase.jsx";
 import { CommercialCheckout } from "./commercial/CommercialCheckout.jsx";
 import { CommercialBillingHistory } from "./commercial/CommercialBillingHistory.jsx";
 import {CREATIVE_PACKAGES} from "./packages/business-creative-presets.js";
@@ -94,6 +94,7 @@ const clone = (value) => JSON.parse(JSON.stringify(value));
 const SITE_STUDIO_DEPLOYMENT_ENVIRONMENT = String(import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT || (typeof __VERCEL_ENV__ === "string" ? __VERCEL_ENV__ : "development")).toLowerCase();
 const IS_PRODUCTION_DEPLOYMENT = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "production";
 const ACCESS_PASS_UI = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co" && import.meta.env.VITE_ACCESS_PASS_UI === "true";
+const COMMERCIAL_PRICING_PREVIEW = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
 const COMMERCIAL_CHECKOUT_UI = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co" && import.meta.env.VITE_COMMERCIAL_TEST_CHECKOUT_UI === "true" && import.meta.env.VITE_SITE_TEST_PAYMENT_LANE_ENABLED === "true";
 // Only Testing001 Preview has the acceptance API installed. No production activation.
 const LEGAL_ACCEPTANCE_PREVIEW = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
@@ -2597,7 +2598,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           const existingPlan = PUBLISHING_PLANS.find((entry) => entry.id === blockedPlanOrder.plan_id);
           if (existingPlan) void startPaidCheckout(existingPlan);
         }} disabled={checkoutBusy}>{checkoutBusy ? "Preparing existing order…" : "Continue existing ₹" + (Number(blockedPlanOrder.amount_minor || 0) / 100).toLocaleString("en-IN") + " order"}</button>}
-        {!COMMERCIAL_CHECKOUT_UI && SITE_TEST_PAYMENT_REPLACEMENT_ENABLED && blockedPlanOrder.order_status === "created" && PUBLISHING_PLANS.filter((plan) => plan.id !== blockedPlanOrder.plan_id).map((plan) =>
+        {!COMMERCIAL_PRICING_PREVIEW && !COMMERCIAL_CHECKOUT_UI && SITE_TEST_PAYMENT_REPLACEMENT_ENABLED && blockedPlanOrder.order_status === "created" && PUBLISHING_PLANS.filter((plan) => plan.id !== blockedPlanOrder.plan_id).map((plan) =>
           <button key={plan.id} className="studio-secondary" type="button" disabled={checkoutBusy || testPaymentLoading}
             onClick={() => void switchCreatedTestOrder(plan)}>Switch to {plan.label} · ₹{plan.amountRupees}</button>)}
         {blockedPlanOrder.order_status === "pending" && <button className="studio-secondary" type="button" onClick={cancelUnclaimedTestOrder} disabled={checkoutBusy || testPaymentLoading}>Cancel unstarted order and choose a plan</button>}
@@ -2614,15 +2615,15 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       {ACCESS_PASS_UI && activeDraft?.draftId && <AccessPassPanel key={user.id+":"+activeDraft.draftId} client={supabase} projectId={activeDraft.projectId} draftId={activeDraft.draftId} disabled={checkoutBusy||trialActivationBusy||upgradeBusy||Boolean(upgradePendingOrder)||Boolean(blockedPlanOrder&&blockedPlanOrder.order_status!=="paid")} refreshKey={entitlementRefresh} onBusy={setTrialActivationBusy} onClaimed={()=>setEntitlementRefresh(v=>v+1)}/>}
       {currentComplimentaryAction && <button type="button" className="studio-primary" disabled={checkoutBusy||trialActivationBusy||upgradeBusy||Boolean(upgradePendingOrder)||Boolean(blockedPlanOrder)} onClick={()=>void startTrialActivation()}>{trialActivationBusy?"Publishing your website…":currentComplimentaryAction==="activate"?"Publish with complimentary access · ₹0":"Republish with complimentary access · ₹0"}</button>}
       {currentPaidAccess && !IS_PRODUCTION_DEPLOYMENT && <button className="studio-primary" type="button" onClick={() => void startTrialActivation()} disabled={trialActivationBusy || checkoutBusy || upgradeBusy || Boolean(upgradePendingOrder) || Boolean(blockedPlanOrder && blockedPlanOrder.order_status !== "paid")}>{legalPublicationStatus==="held"?"Review policies & republish — no charge":"Republish with existing access"}</button>}
-      {COMMERCIAL_CHECKOUT_UI && activeDraft?.draftId ? <CommercialCheckout key={user.id+":"+activeDraft.draftId} client={supabase} projectId={activeDraft.projectId} draftId={activeDraft.draftId} disabled={checkoutBusy || trialActivationBusy || upgradeBusy || Boolean(upgradePendingOrder)} loadCheckout={loadRazorpayCheckout} reviewPolicies={()=>reviewPublishingPolicies(activeDraft)} confirmPayment={requestPaymentConsent} onBusy={setCheckoutBusy} onVerified={async()=>{setEntitlementRefresh(v=>v+1);await loadSites();await loadTestPaymentTransactions();}}/> : SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co" && activeDraft?.draftId && <CustomerPriceReview key={activeDraft.draftId} client={supabase} draftId={activeDraft.draftId} readOnly={import.meta.env.VITE_COMMERCIAL_PRICE_REVIEW !== "true"}/>}
+      {COMMERCIAL_CHECKOUT_UI && activeDraft?.draftId ? <CommercialCheckout key={user.id+":"+activeDraft.draftId} client={supabase} projectId={activeDraft.projectId} draftId={activeDraft.draftId} disabled={checkoutBusy || trialActivationBusy || upgradeBusy || Boolean(upgradePendingOrder)} loadCheckout={loadRazorpayCheckout} reviewPolicies={()=>reviewPublishingPolicies(activeDraft)} confirmPayment={requestPaymentConsent} onBusy={setCheckoutBusy} onVerified={async()=>{setEntitlementRefresh(v=>v+1);await loadSites();await loadTestPaymentTransactions();}}/> : COMMERCIAL_PRICING_PREVIEW && activeDraft?.draftId && <CommercialPriceShowcase key={user.id+":"+activeDraft.draftId} client={supabase} draftId={activeDraft.draftId} packageId={activeDraft.packageId}/>}
       {trialEntitlement.type!=="complimentary" && <article className="bmw-billing-trial" aria-label="24-hour free trial">
         <div className="bmw-billing-trial__copy"><span className="bmw-billing-plan__eyebrow">NO PAYMENT DETAILS REQUIRED</span><h2>1-day free trial</h2><p>{COMMERCIAL_CHECKOUT_UI ? "One 24-hour trial per account, bound to this website. When the trial expires, purchase access to resume publication of the same website." : "Only your first website can use this account's one free trial. It stays public for 24 hours, then pauses automatically. A second website or resuming after expiry requires a paid plan."}</p><span className="bmw-billing-plan__detail">One website per account · 24 hours · ₹0</span></div>
         <div className="bmw-billing-trial__price"><strong>₹0</strong><span>for 24 hours</span></div>
         <button className="studio-primary" type="button" onClick={() => void startTrialActivation()} disabled={trialActivationBusy || checkoutBusy || upgradeBusy || !currentTrialAction || Boolean(productionPublicationPending) || Boolean(upgradePendingOrder) || Boolean(blockedPlanOrder)}>{trialActivationBusy ? "Publishing your website…" : currentTrialAction === "republish" ? "Republish — no charge" : trialEntitlement.status === "active" && trialEntitlement.type === "trial" ? "Trial access requires refresh" : trialEntitlement.status === "expired" ? "Trial expired" : trialEntitlement.status === "not_released" ? "Publishing not released yet" : trialEntitlement.status === "checking" ? "Checking eligibility…" : trialEntitlement.status === "eligible" ? SITE_TRIAL_ACTIVATION_ENABLED ? "Start free 24-hour trial" : "Trial activation not released yet" : "Trial unavailable"}</button>
       </article>}
-      <div className="bmw-billing-section-title"><h2>One-time publishing plans</h2><p>Publishing starts only after payment is verified. No automatic renewal.</p></div>
+      <div className="bmw-billing-section-title"><h2>{COMMERCIAL_PRICING_PREVIEW ? "What your publishing access includes" : "One-time publishing plans"}</h2><p>Publishing starts only after payment is verified. No automatic renewal.</p></div>
       <PublishingPlanBenefits/>
-      {!COMMERCIAL_CHECKOUT_UI && <div className="bmw-billing-plans" aria-label="Paid publishing plans">
+      {!COMMERCIAL_PRICING_PREVIEW && !COMMERCIAL_CHECKOUT_UI && <div className="bmw-billing-plans" aria-label="Paid publishing plans">
         {PUBLISHING_PLANS.map((plan) => <article className={"bmw-billing-plan" + (plan.id === "publish_6_months" ? " bmw-billing-plan--best-value" : "")} key={plan.id}>
           <span className="bmw-billing-plan__eyebrow">ONE-TIME PAYMENT</span><h3>{plan.label}</h3>
           <strong className="bmw-billing-plan__price">₹{plan.amountRupees.toLocaleString("en-IN")}</strong>
@@ -2633,7 +2634,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         </article>)}
       </div>
       }
-      {!COMMERCIAL_CHECKOUT_UI && (SITE_TEST_PAYMENT_UPGRADES_ENABLED || (IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED)) &&
+      {!COMMERCIAL_PRICING_PREVIEW && !COMMERCIAL_CHECKOUT_UI && (SITE_TEST_PAYMENT_UPGRADES_ENABLED || (IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED)) &&
         (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active") && (
         <section className="bmw-billing-message" aria-label="Upgrade publishing plan">
           <strong>Upgrade this website's current plan</strong>
@@ -2764,7 +2765,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         <p>Choose a one-time publishing duration. No subscription and no automatic renewal.</p>
       </div>
       <PublishingPlanBenefits/>
-      {COMMERCIAL_CHECKOUT_UI ? <div className="bmw-billing-message"><strong>90-day and annual publishing options</strong><span>Open your saved website to check its exact account-specific price, renewal price and availability. No payment is required to review your options.</span></div> : <div className="bmw-billing-plans" aria-label="One-time publishing plans">
+      {COMMERCIAL_PRICING_PREVIEW && !COMMERCIAL_CHECKOUT_UI ? <CommercialPriceGuide/> : COMMERCIAL_CHECKOUT_UI ? <div className="bmw-billing-message"><strong>90-day and annual publishing options</strong><span>Open your saved website to check its exact account-specific price, renewal price and availability. No payment is required to review your options.</span></div> : <div className="bmw-billing-plans" aria-label="One-time publishing plans">
         {PUBLISHING_PLANS.map((plan) => <article className={"bmw-billing-plan" + (plan.id === "publish_6_months" ? " bmw-billing-plan--best-value" : "")} key={plan.id}>
           <span className="bmw-billing-plan__eyebrow">ONE-TIME PAYMENT</span>
           <h3>{plan.label}</h3>
@@ -2848,6 +2849,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
               <div><span className="studio-kicker">YOUR WORKSPACE</span><h1>Templates</h1><p>Find a design that fits your idea, then make it yours.</p></div>
               <div className="studio-template-heading-actions"><button className="studio-secondary studio-template-back-button" type="button" onClick={() => setScreen("sites")}><ArrowLeft size={16}/> Back to My Sites</button></div>
             </div>
+            {COMMERCIAL_PRICING_PREVIEW && <CommercialPriceGuide/>}
             <StudioTemplateGalleryControls visibleCount={visibleTemplates.length} totalCount={galleryTemplatePackages.length} templateCategories={templateCategories} templateTiers={templateTiers} packages={galleryTemplatePackages} templateCategory={templateCategory} templateTier={templateTier} onCategoryChange={setTemplateCategory} onTierChange={setTemplateTier}/>
             {visibleTemplates.length ? <div className="studio-template-gallery-grid">
               {visibleTemplates.map((templatePackage) => {
