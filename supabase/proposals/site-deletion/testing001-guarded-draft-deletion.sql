@@ -100,7 +100,7 @@ begin
  select id into strict v_other from auth.users where id<>v_owner and (banned_until is null or banned_until<=clock_timestamp()) and coalesce(raw_app_meta_data->>'account_suspended','false')<>'true' and not exists(select 1 from private.account_deletion_jobs j where j.user_id=auth.users.id) limit 1;
  select p.id,p.owner_user_id into strict v_protected,v_protected_owner from public.site_projects p join public.site_billing_accounts b on b.project_id=p.id join auth.users u on u.id=p.owner_user_id where (u.banned_until is null or u.banned_until<=clock_timestamp()) and coalesce(u.raw_app_meta_data->>'account_suspended','false')<>'true' and not exists(select 1 from private.account_deletion_jobs j where j.user_id=p.owner_user_id) and exists(select 1 from public.site_drafts d where d.project_id=p.id) limit 1;
  begin
-  insert into public.site_projects(id,owner_user_id,name,status) values(v_project,v_owner,'Synthetic deletion fixture','draft');
+  insert into public.site_projects(id,owner_user_id,name,slug,status) values(v_project,v_owner,'Synthetic deletion fixture','qa-delete-'||replace(v_project::text,'-',''),'draft');
   insert into public.site_drafts(id,project_id,owner_user_id,revision,package_id,package_version,schema_version,document) values(v_draft,v_project,v_owner,1,v_source.package_id,v_source.package_version,v_source.schema_version,v_source.document);
   perform set_config('request.jwt.claim.sub',v_other::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',v_other,'role','authenticated')::text,true);
   execute 'set local role authenticated';
