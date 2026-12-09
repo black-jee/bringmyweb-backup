@@ -54,7 +54,7 @@ export function OwnerPrivateOffer({ client, row }) {
   </form>{offer && <button disabled={busy} onClick={revoke}>Revoke this offer</button>}<p role="status">{notice}</p></details>;
 }
 
-export function CustomerPriceReview({ client,draftId }) {
+export function CustomerPriceReview({ client,draftId,readOnly=false }) {
   const [days,setDays] = useState(90);
   const [reservation,setReservation] = useState(null);
   const [pending,setPending] = useState(false);
@@ -68,6 +68,14 @@ export function CustomerPriceReview({ client,draftId }) {
     setQuote(null);
     setError("");
     setReady(false);
+    if(readOnly){
+      client.rpc("commercial_test_review_my_price",{p_draft:draftId,p_days:days}).then(({data,error})=>{
+        if(!active)return;
+        if(error||data?.review_only!==true||data.currency!=="INR"||data.days!==days||!Number.isInteger(data.due_minor)||data.due_minor<50000||!Number.isInteger(data.renewal_minor)||data.renewal_minor<data.due_minor){setError("Commercial price review unavailable.");return;}
+        setQuote(data);setReservation(null);setReady(true);
+      }).catch(()=>{if(active)setError("Could not load the review.");});
+      return ()=>{active=false;};
+    }
     Promise.all([
       client.rpc("commercial_test_prepare_quote",{p_draft:draftId,p_days:days}),
       client.rpc("commercial_test_my_reservation")
@@ -83,8 +91,9 @@ export function CustomerPriceReview({ client,draftId }) {
       }
     }).catch(()=>{ if(active) setError("Could not load the review."); });
     return ()=>{ active=false; };
-  },[client,draftId,days,refresh]);
+  },[client,draftId,days,refresh,readOnly]);
   async function changeReservation() {
+    if(readOnly)return;
     setPending(true);
     setError("");
     try {
@@ -107,10 +116,10 @@ export function CustomerPriceReview({ client,draftId }) {
     <label>Publishing period <select disabled={pending} value={days} onChange={e=>setDays(Number(e.target.value))}><option value={90}>90 days</option><option value={365}>365 days</option></select></label>
     {quote ? <p>{money(quote.due_minor)} · {quote.price_reason} price. Renewal for {quote.days} days at the current draft price is {money(quote.renewal_minor)}.</p> : <p role="status">{error || "Checking your account’s price…"}</p>}
     {ready && reservation && <p role="status">Reserved for this account · {money(reservation.due_minor)} for {reservation.days} days, until {new Date(reservation.expires_at).toLocaleTimeString()}.</p>}
-    {ready && quote && <button type="button" className="studio-secondary" disabled={pending} onClick={changeReservation}>{reservation ? "Release reserved quote" : "Reserve test quote"}</button>}
+    {!readOnly && ready && quote && <button type="button" className="studio-secondary" disabled={pending} onClick={changeReservation}>{reservation ? "Release reserved quote" : "Reserve test quote"}</button>}
     {quote && error && <p role="alert">{error}</p>}
-    {quote && <small>Quote expires {new Date(quote.expires_at).toLocaleString()}.</small>}
+    {quote?.expires_at && <small>Quote expires {new Date(quote.expires_at).toLocaleString()}.</small>}
     <button type="button" className="studio-secondary" disabled={pending} onClick={()=>setRefresh(value=>value+1)}>Refresh quote</button>
-    <p>For review only. The checkout below uses its existing test prices.</p>
+    <p>For review only. New commercial payments are not enabled. Existing checkout uses legacy Test Mode prices; do not use it to test the new commercial prices.</p>
   </section>;
 }
