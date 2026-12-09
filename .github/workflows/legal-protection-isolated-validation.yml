@@ -14,7 +14,7 @@ jobs:
   legal-isolated:
     if: github.ref_name == 'internal-legal-validation-20261209'
     runs-on: ubuntu-24.04
-    timeout-minutes: 6
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -26,3 +26,11 @@ jobs:
         run: node --test tests/site-studio/legal-*.test.js tests/site-studio/public-asset-final-access.test.js
       - name: Isolated PGlite legal integration
         run: npm run test:legal-runtime
+      - name: Install locked frontend dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Full frontend regression
+        run: npm run test:site-studio
+      - name: Release contract checks
+        run: npm run test:release
+      - name: Supplemental frontend bundle compilation (not deployment approval)
+        run: npx --no-install vite build
