@@ -73,3 +73,5 @@
 @media(prefers-reduced-motion:reduce){.bmw-affiliate *{transition:none}}
 
 .bmw-affiliate-section-detail{display:grid;gap:14px;min-width:0;scroll-margin-block-start:80px}.bmw-affiliate-section-detail:focus-visible{outline:2px solid var(--bmw-primary);outline-offset:3px;border-radius:var(--bmw-radius-card)}
+
+.bmw-affiliate-application{display:grid;gap:12px;margin-top:18px}.bmw-affiliate-application label{display:grid;gap:6px;font-size:.9rem;font-weight:600}.bmw-affiliate-application :is(input:not([type=checkbox]),select,textarea){box-sizing:border-box;width:100%;min-height:44px;border:1px solid #d0d8e9;border-radius:10px;background:#fff;color:#25344e;padding:10px 12px;font:inherit}.bmw-affiliate-application label:has(input[type=checkbox]){display:flex;align-items:flex-start;gap:8px;font-weight:500}.bmw-affiliate-application input[type=checkbox]{accent-color:#4169c9;margin-top:3px;flex:none}.bmw-affiliate-application :is(input,select,textarea):focus-visible{outline:2px solid #4169c9;outline-offset:2px}
