@@ -2,11 +2,13 @@
 -- Install after commercial-test-affiliate-candidates.sql, before enabling any commercial payouts.
 -- This is deliberately not connected to existing payout RPCs, actual transfers, refund APIs,
 -- or Live Mode. An authorized verified-event adapter and approved eligible basis are required.
+-- Low-value Flex/exceptional captures and frozen premium rates use the same non-payable candidate evidence.
+-- This widens only the simulation ledger; the ordinary catalogue and payout minimum remain unchanged.
 create table private.commercial_test_commission_simulations(
  order_id uuid primary key references private.commercial_test_order_terms(order_id),
  affiliate_id uuid not null,
- captured_minor integer not null check(captured_minor between 50000 and 10000000),
- rate_bps integer not null check(rate_bps between 100 and 3000),
+ captured_minor integer not null check(captured_minor between 1 and 10000000),
+ rate_bps integer not null check(rate_bps between 100 and 5000),
  basis text not null check(basis='gross_test_simulation_v1'),
  recorded_at timestamptz not null,
  unique(order_id,affiliate_id)
@@ -59,7 +61,7 @@ create view private.commercial_test_commission_simulation_balances with (securit
  (c.captured_minor-coalesce(r.refunded_minor,0))*c.rate_bps/10000 net_minor,
  c.captured_minor::bigint*c.rate_bps/10000-(c.captured_minor-coalesce(r.refunded_minor,0))*c.rate_bps/10000 reversed_minor,
  coalesce(r.refund_count,0) refund_count,
- coalesce(v.candidate_status='basis_and_refund_validation_required' and v.gross_simulated_commission_minor=c.captured_minor::bigint*c.rate_bps/10000,false) evidence_clear
+ coalesce(v.candidate_status='basis_and_refund_validation_required' and v.amount_minor=c.captured_minor and v.rate_bps=c.rate_bps and v.payable=false and v.gross_simulated_commission_minor=c.captured_minor::bigint*c.rate_bps/10000,false) evidence_clear
  from private.commercial_test_commission_simulations c
  left join private.commercial_test_affiliate_candidates v on v.order_id=c.order_id and v.affiliate_id=c.affiliate_id
  left join lateral (select sum(f.amount_minor) refunded_minor,count(*) refund_count
@@ -97,7 +99,7 @@ begin
    return false;
  end if;
  select * into strict c from private.commercial_test_affiliate_candidates v where v.order_id=p_order;
- if c.candidate_status<>'basis_and_refund_validation_required' or c.gross_simulated_commission_minor is distinct from (c.amount_minor::bigint*c.rate_bps/10000)::integer or c.payable then
+ if c.candidate_status is distinct from 'basis_and_refund_validation_required' or c.gross_simulated_commission_minor is distinct from (c.amount_minor::bigint*c.rate_bps/10000)::integer or c.payable is distinct from false then
    raise exception 'simulation_commission_requires_review';
  end if;
  insert into private.commercial_test_commission_simulations values(p_order,c.affiliate_id,c.amount_minor,c.rate_bps,'gross_test_simulation_v1',clock_timestamp());
