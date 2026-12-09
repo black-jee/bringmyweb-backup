@@ -64,7 +64,7 @@ declare prices jsonb; monthly jsonb; flex jsonb;
 begin
  if auth.uid() is null or not coalesce(private.is_active_account_for_write(),false) then raise insufficient_privilege; end if;
  select coalesce(jsonb_agg(jsonb_build_object('days',r.days,'revision',r.revision,'first_minor',r.first_minor,
- 'standard_minor',r.standard_minor,'account_price',jsonb_build_object('due_minor',q.value->'due_minor','price_reason',q.value->'price_reason')) order by r.days),'[]'::jsonb) into prices
+ 'standard_minor',r.standard_minor,'account_price',jsonb_build_object('due_minor',q.value->'due_minor','price_reason',q.value->'price_reason','discount_bps',q.value->'discount_bps')) order by r.days),'[]'::jsonb) into prices
  from (select distinct on (days) days,revision,first_minor,standard_minor from private.commercial_price_revisions
  where package_id=p_package and days in (90,365) order by days,revision desc) r
  cross join lateral (select private.commercial_test_account_catalogue_review(p_package,r.days) as value) q;
