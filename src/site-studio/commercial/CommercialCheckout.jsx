@@ -1,15 +1,16 @@
 import React, {useEffect,useRef,useState} from "react";
+import {selectedPublishingTerm} from "./commercial-plan-presentation.mjs";
 import {FlexPublishReview} from "./FlexPublishReview.jsx";
 import {validateQuote,validateCheckoutState,reservationAction,submitCheckout,reconcileCheckout,verifyCheckout} from "./commercial-test-client.js";
 const FLEX_UI = import.meta.env.VITE_FLEX_PUBLISH_REVIEW === "true" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
 const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const messages={verified:"Payment verified. Refresh My Sites and Billing to check the current publishing access.",captured:"Payment received. Publication is still pending. Do not pay again.",unpaid:"The same order is not paid. Continue it only after checking its status.",unknown:"Payment status is uncertain. Do not start another payment. Check the same order."};
 
-export function CommercialCheckout({client,projectId,draftId,disabled,loadCheckout,reviewPolicies,confirmPayment,onBusy,onVerified}){
+export function CommercialCheckout({client,projectId,draftId,disabled,loadCheckout,reviewPolicies,confirmPayment,onBusy,onVerified,requestedSelection,sharedPlanSelection=false}){
  const [term,setTerm]=useState("90"),monthly=term==="monthly",days=monthly?30:Number(term),[state,setState]=useState(null),[quote,setQuote]=useState(null);
  const [refresh,setRefresh]=useState(0),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const [loadError,setLoadError]=useState(false);
- const lock=useRef(false),alive=useRef(false),request=useRef(null),flexSelection=useRef(null);
+ const lock=useRef(false),alive=useRef(false),request=useRef(null),flexSelection=useRef(null),handledSelection=useRef(null);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;if(lock.current)onBusy(false);};},[]);
  useEffect(()=>{
    let current=true;
@@ -32,6 +33,20 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
    })();
    return()=>{current=false;};
  },[client,draftId,term,refresh]);
+ // A card selection only changes the reviewed term. Saved orders always win.
+ const pendingSelection=!!requestedSelection&&requestedSelection!==handledSelection.current;
+ useEffect(()=>{
+  if(!pendingSelection||!state||busy||disabled)return;
+  handledSelection.current=requestedSelection;
+  const next=selectedPublishingTerm(requestedSelection,state);
+  if(!next||(next.flex&&!FLEX_UI)){
+   setMessage(state.reservation?"Resolve your existing saved order before choosing another plan.":"This publishing option is not currently available. Refresh the price and order status.");
+   return;
+  }
+  flexSelection.current=next.flex;
+  setQuote(null);setState(null);setTerm(next.term);setRefresh(v=>v+1);
+  setMessage("Checking the exact current price for your selection.");
+ },[requestedSelection,pendingSelection,state,busy,disabled]);
  const r=state?.reservation;
  const action=reservationAction(state,{projectId,draftId});
  const sameSite=r&&r.project_id===projectId&&r.draft_id===draftId;
@@ -45,7 +60,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
    if(status==="verified")await onVerified();
  };
  async function perform(task){
-   if(lock.current||disabled)return;
+   if(lock.current||disabled||pendingSelection)return;
    lock.current=true;setBusy(true);onBusy(true);setMessage("");
    let modalOpened=false;
    try{modalOpened=await task()===true;}
@@ -99,9 +114,9 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
    instance.on("payment.failed",()=>{if(alive.current)setMessage("Payment not confirmed. Close checkout and check the same order.");});
    instance.open();return true;
  });
- const locked=busy||disabled||!state;
+ const locked=busy||disabled||!state||pendingSelection;
  const chooseFlex=review=>{if(locked||r||!FLEX_UI||state?.flex_enabled!==true||!Number.isInteger(review?.days)||review.days<1||review.days>30)return;flexSelection.current=review;setState(null);setQuote(null);setTerm(String(review.days));setMessage("Checking the current price for your selected Flex duration.");setRefresh(v=>v+1);};
- return <section className="bmw-billing-message" aria-label="Commercial publishing checkout">
+ return <section id="commercial-publishing-checkout" className="bmw-billing-message" aria-label="Commercial publishing checkout">
    <strong>Publishing plans · Test Mode</strong>
    <p>One website and selected template. Hosting and updates included during active access. No automatic renewal or custom domain.</p>
    {loadError?<p role="alert">Unable to check your saved order. No new checkout is available until this check succeeds.</p>:!state?<p role="status">Checking your account’s current quote and payment…</p>:null}
@@ -116,7 +131,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
        <button className="studio-primary" type="button" disabled={locked||budgetExceeded||(quote.price_reason==="monthly"&&state.monthly_enabled!==true)||(quote.price_reason==="exceptional"&&state.exception_enabled!==true)} onClick={reserve}>Reserve this price</button>
        {budgetExceeded&&<p role="alert">This price exceeds your selected budget. Review a new Flex duration or budget before reserving.</p>}</>}
    </>}
-   {!r&&state&&FLEX_UI&&<FlexPublishReview key={projectId+":"+draftId} client={client} projectId={projectId} draftId={draftId} disabled={busy||disabled} onChoose={state.enabled&&state.flex_enabled===true?chooseFlex:null}/>}
+   {!sharedPlanSelection&&!r&&state&&FLEX_UI&&<FlexPublishReview key={projectId+":"+draftId} client={client} projectId={projectId} draftId={draftId} disabled={busy||disabled} onChoose={state.enabled&&state.flex_enabled===true?chooseFlex:null}/>}
    {sameSite&&<>
      <p><strong>{money(r.due_minor)}</strong> · {r.days} days · {r.price_reason} price</p>
      {r.price_reason==="exceptional"&&<p>Private {r.exception_discount_bps/100}% one-time discount. {state.exception_enabled!==true?"New exceptional payments are disabled; use recovery or release the unstarted reservation.":""}</p>}
