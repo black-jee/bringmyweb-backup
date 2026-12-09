@@ -29,6 +29,6 @@ export function AccessPassPanel({client,projectId,draftId,disabled,refreshKey,on
   {error&&<><p role="alert">{error}</p><button className="studio-secondary" type="button" disabled={disabled||busy} onClick={()=>setRevision(v=>v+1)}>Refresh invitation</button></>}
   {state?.status==="invited"&&<><p>You have {duration(state.hours)} of free publishing on this website. Claiming binds this account to this website and template. Your time starts when publishing succeeds.</p>{state.claimBy&&<p>Claim by {new Date(state.claimBy).toLocaleString("en-IN")}.</p>}<button type="button" className="studio-primary" disabled={disabled||busy||!state.enabled} onClick={()=>void claim()}>{busy?"Claiming…":"Claim free access · ₹0"}</button></>}
   {state?.status==="claimed"&&<p>{duration(state.hours)} reserved. {state.enabled?"Review the policies and publish with the free access button below.":"New access-pass activation is temporarily disabled."}</p>}
-  {state?.status==="active"&&<p>Complimentary access ends {new Date(state.expiresAt).toLocaleString("en-IN")}. Republish without a charge while active. Paid purchases are separate.</p>}
+  {state?.status==="active"&&<p>Complimentary access ends {new Date(state.expiresAt).toLocaleString("en-IN")}. Republish without a charge while active. Paid purchases are separate. When converting a complimentary-only website to a paid plan, the paid period starts at verified payment; it is not automatically added after the free period.</p>}
  </section>;
 }
