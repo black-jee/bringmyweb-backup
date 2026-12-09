@@ -1,0 +1,47 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {runInNewContext} from "node:vm";
+import ts from "typescript";
+
+// Execute the real component's event handlers with a minimal deterministic hook harness.
+// This is component-logic coverage, not a DOM/browser or backend integration test.
+const source=readFileSync(new URL("../../src/site-studio/commercial/BusinessHome.jsx",import.meta.url),"utf8");
+const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText;
+function harness(legalPreview=false){
+  const state=[];let cursor=0;
+  const react={createElement:(type,props,...children)=>({type,props:props||{},children}),useState(initial){const index=cursor++;if(!(index in state))state[index]=initial;return [state[index],value=>{state[index]=typeof value==="function"?value(state[index]):value;}];}};
+  const exports={};
+  const denied=()=>{throw new Error("Public sample attempted an external side effect");};
+  runInNewContext(compiled,{exports,require:id=>{if(id==="react")return react;if(id==="./business-home.css")return {};return denied();},fetch:denied,XMLHttpRequest:denied,navigator:{sendBeacon:denied},window:{open:denied,location:{assign:denied,replace:denied}},localStorage:{setItem:denied},sessionStorage:{setItem:denied}});
+  return ()=>{cursor=0;return exports.default({legalPreview});};
+}
+function nodes(x){return Array.isArray(x)?x.flatMap(nodes):x&&typeof x==="object"&&x.type?[x,...nodes(x.children)]:[];}
+function words(x){return Array.isArray(x)?x.map(words).join(""):x&&typeof x==="object"?words(x.children):typeof x==="string"?x:"";}
+function click(render,label){const button=nodes(render()).find(x=>x.type==="button"&&(x.props["aria-label"]===label||words(x).includes(label)));assert.ok(button,label);assert.equal(button.props.type,"button");button.props.onClick();return render();}
+function status(tree){return nodes(tree).find(x=>x.props.role==="status");}
+
+test("seller and tutor sample enquiries stay local and reset when goals change",()=>{
+  const render=harness();assert.match(words(render()),/BioStudio/);assert.ok(!status(render()));
+  assert.match(words(status(click(render,"Try a WhatsApp enquiry"))),/Nothing was sent in this sample\./);
+  const tutor=click(render,"Grow my coaching business");assert.match(words(tutor),/My SkillBridge/);assert.ok(!status(tutor));
+  assert.match(words(status(click(render,"Try a course enquiry"))),/Nothing was sent in this sample\./);
+  assert.ok(!status(click(render,"Sell my products")));
+});
+test("sample device and colour controls change local presentation only",()=>{
+  const render=harness();const sample=tree=>nodes(tree).find(x=>x.props.className?.startsWith("bh-demo-site"));
+  assert.match(sample(click(render,"Mobile")).props.className,/is-mobile/);
+  assert.equal(sample(click(render,"Colour 2")).props.style["--demo-accent"],"#235E51");
+  assert.equal(sample(click(render,"Colour 3")).props.style["--demo-accent"],"#315D9D");
+  assert.equal(sample(click(render,"Colour 1")).props.style["--demo-accent"],"#4338CA");
+  assert.doesNotMatch(sample(click(render,"Desktop")).props.className,/is-mobile/);
+});
+test("public landing exposes only informational and authentication links, no purchase or submission form",()=>{
+  for(const legalPreview of [false,true]){
+    const render=harness(legalPreview);const tree=render();const all=nodes(tree);
+    const allowed=new Set(["/","#why-us","#about","/login","/signup",...(legalPreview?["/?legal-preview=1"]:[])]);
+    for(const link of all.filter(x=>x.type==="a"))assert.ok(allowed.has(link.props.href),link.props.href);
+    assert.ok(!all.some(x=>x.type==="form"||x.props.onSubmit));
+    for(const button of all.filter(x=>x.type==="button"))assert.equal(button.props.type,"button");
+  }
+});
