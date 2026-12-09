@@ -26,7 +26,7 @@ test("policy acceptance requires verified current scope",async()=>{
 test("only Preview uses review; known order recovery is not wrapped",()=>{
  const source=readFileSync(new URL("../../src/site-studio/SiteStudioWorkspace.jsx",import.meta.url),"utf8");
  assert.match(source,/LEGAL_ACCEPTANCE_PREVIEW = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview"/);
- assert.match(source,/if \(!blockedPlanOrder && !await reviewPublishingPolicies\(activeDraft\)\) return;/);
- assert.match(source,/if \(!savedPending\?\.orderRecordId && !await reviewPublishingPolicies\(activeDraft\)\) return;/);
+ assert.match(source,/blockedPlanOrder\.order_status === "pending"\) && !await reviewPublishingPolicies/);
+ assert.match(source,/const alreadyCompleted = await reconcileUpgradePayment\(savedPending\.orderRecordId\);[\s\S]*?if \(!await reviewPublishingPolicies\(activeDraft\)\) return;/);
  assert.doesNotMatch(source.slice(source.indexOf("const retryProductionPublication ="),source.indexOf("const retryProductionPublication =")+2000),/reviewPublishingPolicies/);
 });

@@ -1750,8 +1750,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     // runs; a retry/resume must not erase the only route back to that order.
     try {
       const requestStorageKey = "bringmyweb:publishing-order:" + activeDraft.projectId + ":" + plan.id;
-      // A known existing payable order must remain recoverable. New intents review policy first.
-      if (!blockedPlanOrder && !await reviewPublishingPolicies(activeDraft)) return;
+      // A pending order may still need its first provider claim. Review before new or pending checkout; already-issued orders remain recoverable.
+      if ((!blockedPlanOrder || blockedPlanOrder.order_status === "pending") && !await reviewPublishingPolicies(activeDraft)) return;
       let clientRequestId = "";
       try {
         clientRequestId = window.localStorage.getItem(requestStorageKey) || "";
@@ -2077,8 +2077,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         const alreadyCompleted = await reconcileUpgradePayment(savedPending.orderRecordId);
         if (alreadyCompleted) return;
       }
-      // Recover existing orders before requesting consent for any new payment intent.
-      if (!savedPending?.orderRecordId && !await reviewPublishingPolicies(activeDraft)) return;
+      // Reconcile existing orders first. Any subsequent attempt to open checkout must have current acceptance; dedicated reconciliation is never gated.
+      if (!await reviewPublishingPolicies(activeDraft)) return;
       let quote = savedPending?.quote || null;
       if (!quote) {
         const { data: quoteRows, error: quoteError } = await supabase.rpc(
