@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { publicationPresentation } from "../../src/site-studio/legal/publication-recovery.js";
 
 const overviewPath = new URL("../../src/site-studio/refresh/StudioSitesOverview.jsx", import.meta.url);
 const cardPath = new URL("../../src/site-studio/refresh/StudioSiteCard.jsx", import.meta.url);
@@ -29,7 +30,13 @@ test("Reconstructed site cards preserve every existing website operation", async
   }
   assert.match(source, /bmw-library-card/);
   assert.match(source, /bmw-library-art/);
-  assert.match(source, /published\?"Live":"Draft"/);
+  assert.match(source, /presentation=publicationPresentation\(site\),published=presentation\.live/);
+  assert.match(source, /\{presentation\.label\}/);
+  assert.match(source, /published&&site\.slug&&<div className="bmw-library-public-actions"/);
+  assert.equal(publicationPresentation({status:"draft"}).label,"Draft");
+  assert.equal(publicationPresentation({status:"published",legalPublicationStatus:"live"}).label,"Live");
+  assert.equal(publicationPresentation({status:"published",legalPublicationStatus:"held"}).label,"Policy review");
+  for (const status of ["held","unknown","private"]) assert.equal(publicationPresentation({status:"published",legalPublicationStatus:status}).live,false);
   assert.doesNotMatch(source, /Preview website/);
   assert.match(source, /Open enquiries for /);
   assert.match(source, /bmw-library-actions/);

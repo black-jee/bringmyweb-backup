@@ -8,10 +8,11 @@ export function StudioSitesOverview({ totalSites, publishedSites, draftSites, to
   const [selectedId, setSelectedId] = useState(null);
   const recent = useMemo(() => [...sites].sort((a,b)=>new Date(b.updated_at||0)-new Date(a.updated_at||0)).slice(0,6),[sites]);
   const selected = recent.find(site=>site.id===selectedId) || recent[0];
+  const hasNonPublicPublications=sites.some(site=>site.status==="published"&&!publicationPresentation(site).live);
   const metrics = [
     {id:"all",label:"All websites",value:totalSites,note:"In your workspace",Icon:LayoutDashboard,tone:"library"},
     {id:"published",label:"Published",value:publishedSites,note:"Live and shareable",Icon:Globe2,tone:"published"},
-    {id:"draft",label:"Not public",value:draftSites,note:"Drafts or access review",Icon:Clock3,tone:"draft"},
+    {id:"draft",label:hasNonPublicPublications?"Not confirmed live":"Private drafts",value:draftSites,note:hasNonPublicPublications?"Drafts or access review":"In progress",Icon:Clock3,tone:"draft"},
     {id:"enquiries",label:"Total enquiries",value:totalEnquiries,note:"Across your websites",Icon:Inbox,tone:"enquiries",static:true}
   ];
   function scroll(direction){strip.current?.scrollBy({left:direction*280,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});}

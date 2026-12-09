@@ -173,7 +173,11 @@ test("My Sites status metrics filter published and private websites", () => {
   assert.match(overview, /siteFilter\s*===\s*id\s*\?\s*" is-selected"\s*:\s*""/);
   assert.match(overview, /siteFilter\s*===\s*id\s*\?\s*" is-selected"\s*:\s*""/);
   assert.match(overview, /label:\s*"Published"/);
-  assert.match(overview, /label:\s*"Private drafts"/);
+  assert.match(overview, /label:hasNonPublicPublications\?"Not confirmed live":"Private drafts"/);
+  assert.match(workspace, /const publishedSiteCount = sites\.filter\(site=>publicationPresentation\(site\)\.live\)\.length/);
+  assert.match(workspace, /const isPublic=publicationPresentation\(site\)\.live/);
+  assert.match(workspace, /siteFilter === "published" && isPublic/);
+  assert.match(workspace, /siteFilter === "draft" && !isPublic/);
 });
 
 test("unpublishing a website requires an explicit confirmation first", () => {

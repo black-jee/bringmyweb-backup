@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { publicationPresentation } from "../../src/site-studio/legal/publication-recovery.js";
 
 const shellPath = new URL("../../src/site-studio/refresh/StudioRefreshShell.jsx", import.meta.url);
 const shellCssPath = new URL("../../src/site-studio/refresh/studio-refresh-shell.css", import.meta.url);
@@ -63,9 +64,12 @@ test("My Sites uses a reusable site card without dropping site actions", async (
   for (const action of ["onEdit={openSite}", "onPreview={openPreview}", "onCopyLink={copyPublicLink}", "onOpenEnquiries={openEnquiries}", "onUnpublish={unpublish}"]) {
     assert.ok(workspace.includes(action), "missing site action callback: " + action);
   }
-  for (const token of ["Edit website", "Preview", "Open website", "Copy link", "Open enquiries for", "onUnpublish(site)", "Make website private", "Draft", "Live"]) {
+  for (const token of ["Edit website", "Preview", "Open website", "Copy link", "Open enquiries for", "onUnpublish(site)", "Make website private", "publicationPresentation(site)", "presentation.label", "Review & republish"]) {
     assert.ok(card.includes(token), "missing site card behavior: " + token);
   }
+  assert.equal(publicationPresentation({status:"draft"}).label,"Draft");
+  assert.equal(publicationPresentation({status:"published"}).label,"Live");
+  assert.equal(publicationPresentation({status:"published",legalPublicationStatus:"held"}).live,false);
 });
 
 test("Template Gallery uses a reusable card and retains live preview and creation callbacks", async () => {
@@ -87,7 +91,7 @@ test("My Sites overview metrics are isolated from workspace orchestration", asyn
   const overview = await readFile(overviewPath, "utf8");
   assert.match(workspace, /import \{ StudioSitesOverview \} from "\.\/refresh\/StudioSitesOverview\.jsx"/);
   assert.match(workspace, /<StudioSitesOverview\b[^>]*totalSites=\{sites\.length\}/);
-  for (const label of ["All websites", "Published", "Private drafts"]) {
+  for (const label of ["All websites", "Published", "Private drafts", "Not confirmed live"]) {
     assert.ok(overview.includes(label), "missing overview metric: " + label);
   }
   for (const callback of ["onFilterChange", "onBrowseTemplates"]) {
