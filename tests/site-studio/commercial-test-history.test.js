@@ -30,3 +30,11 @@ test("cursor preserves microseconds and rejects a repeated record",async()=>{
  assert.equal(calls[0].n,"get_my_commercial_test_billing_history");
  await assert.rejects(fetchHistoryPage(client,id(1),page.next,1),/history_cursor_repeated/);
 });
+
+test("monthly payment history retains fixed plan identity, not Flex",()=>{
+ const m={...paid,plan_id:"commercial_test_monthly",price_reason:"monthly",duration_days:30,quoted_amount_minor:39900,captured_amount_minor:39900,recorded_paid_amount_minor:39900,purchased_expires_at:"2027-01-08T10:00:02Z"};
+ assert.equal(historyPresentation(validateHistoryPage([m],id(1))[0]).term,"Monthly · 30 days");
+ assert.throws(()=>validateHistoryPage([{...m,plan_id:"commercial_test_flex"}]));
+ assert.throws(()=>validateHistoryPage([{...m,price_reason:"standard"}]));
+ assert.throws(()=>validateHistoryPage([{...m,duration_days:29}]));
+});
