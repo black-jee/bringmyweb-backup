@@ -1125,5 +1125,8 @@ test("Professional canvas selection follows registered section roots and prevent
   assert.match(professional, /sections\.some\(\(section\) => section\.id === sectionId\)/);
   assert.match(professional, /onClickCapture=\{handleCanvasClick\}/);
   assert.match(professional, /data-professional-selected/);
-  assert.match(professionalCss, /\[data-professional-selected="true"\]/);
+  // Section selection remains functional without a decorative section outline.
+  assert.doesNotMatch(professionalCss, /\[data-professional-selected="true"\]\s*\{[^}]*outline:/);
+  assert.match(professionalCss, /\.professional-selection-frame\s*\{[^}]*outline:/);
+  assert.match(professionalCss, /\.professional-selection-frame span\s*\{/);
 });
