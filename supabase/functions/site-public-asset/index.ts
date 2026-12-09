@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { collectReferencedAssetIds } from "../_shared/site-public-assets.ts";
 import { budgetReservationStatus, MAX_SITE_PUBLIC_ASSET_BYTES, MAX_SITE_PUBLIC_ASSET_RESERVATION_BYTES } from "../_shared/site-public-asset-budget.ts";
 import { matchesAllowedImageSignature } from "../_shared/site-asset-content.ts";
+import { confirmCurrentPublicAssetAccess } from "../_shared/public-asset-final-access.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ASSET_ID = /^ast_[A-Za-z0-9_-]{8,80}$/;
@@ -157,6 +158,27 @@ Deno.serve(async (req: Request) => {
   if (!ALLOWED_TYPES.has(contentType)) return reply(415, "unsupported_asset_type");
   const signature = new Uint8Array(await object.slice(0, 32).arrayBuffer());
   if (!matchesAllowedImageSignature(signature, contentType)) return reply(415, "asset_content_type_mismatch");
+
+  // Storage retrieval may overlap a takedown, expiry or republish. Recheck the
+  // exact publication pointer, release switch and canonical public authorization
+  // after download and signature validation, immediately before returning bytes.
+  const stillAvailable = await confirmCurrentPublicAssetAccess({
+    expectedVersionId: publication.version_id,
+    readRelease: async () => {
+      const result = await admin.rpc("site_public_asset_delivery_is_enabled");
+      return !result.error && result.data === true;
+    },
+    readPublication: async () => {
+      const result = await admin.from("site_publications")
+        .select("version_id,is_published").eq("project_id", projectId).maybeSingle();
+      return result.error ? null : result.data;
+    },
+    readEntitlement: async () => {
+      const result = await admin.rpc("site_project_has_public_entitlement", { p_project_id: projectId });
+      return !result.error && result.data === true;
+    },
+  });
+  if (!stillAvailable) return reply(404, "site_asset_not_available");
 
   return new Response(object, {
     status: 200,
