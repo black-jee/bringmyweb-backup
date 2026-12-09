@@ -75,19 +75,21 @@ function FlexPlan({packageId}){
  </article>;
 }
 // Shared cards and pricing hierarchy: no separate plan arrays per screen.
-export function PublishingPlanReview({client,packageId,draftId,templateName,trialAction,publish=false}){
+export function PublishingPlanReview({client,packageId,draftId,templateName,trialAction,trialStatus,paidAccess=false,checkoutUi=false,publish=false}){
  const {rows,quotes,loading,failed,quoteFailed,retry}=usePlanReview(client,packageId,draftId);
  const cards=publishingCards(packageId,rows,quotes);
+ const trialAvailable=!publish||(!paidAccess&&trialStatus==="eligible");
+ const trialActive=publish&&!paidAccess&&trialStatus==="active";
  return <section className="bmw-commercial-guide bmw-plan-review" aria-label="Publishing options">
   <header className="bmw-plan-review-heading"><span className="bmw-commercial-tag">PUBLISH ON YOUR TERMS</span><h2>Choose the time that works for you</h2><p>{templateName||"Your selected website"} · same design and editing features with every plan.</p></header>
-  <div className="bmw-plan-trial"><div className="bmw-plan-trial-copy"><span className="bmw-plan-kicker"><Sparkles size={15}/> TRY YOUR LIVE WEBSITE FIRST</span><h3>24-hour free trial</h3><p>One trial per eligible account. Editing does not start the trial.</p></div><div className="bmw-plan-trial-price"><strong>₹0</strong><small>for 24 hours</small></div>{trialAction}</div>
+  <div className={"bmw-plan-trial"+(!trialAvailable&&!trialActive?" is-trial-unavailable":"")}><div className="bmw-plan-trial-copy"><span className="bmw-plan-kicker"><Sparkles size={15}/> {trialActive?"YOUR CURRENT TRIAL":trialAvailable?"TRY YOUR LIVE WEBSITE FIRST":"TRIAL INFORMATION"}</span><h3>24-hour free trial</h3><p>{paidAccess?"You already have publishing access. Use Publish changes to update your live website.":trialActive?"Your trial is already active. Editing does not restart it.":publish&&trialStatus==="expired"?"Your previous publishing period has ended. Check the paid options below.":publish&&trialStatus==="checking"?"Checking your trial eligibility.":publish&&!trialAvailable?"Trial eligibility is not currently confirmed for this website.": "One trial per eligible account. Editing does not start the trial."}</p></div><div className="bmw-plan-trial-price"><strong>₹0</strong><small>for 24 hours</small></div>{trialAction}</div>
   <div className="bmw-commercial-guide-grid bmw-fixed-plan-grid">{cards.map(card=><FixedPlanCard key={card.days} card={card} loading={loading} publish={publish}/>)}</div>
   <FlexPlan packageId={packageId}/>
   <PlanValueStrip/>
   {loading&&<p role="status">Checking the current catalogue{publish?" and your account price":""}…</p>}
   {(failed||quoteFailed)&&<div className="bmw-plan-status" role="alert"><p>{failed?"The price catalogue is temporarily unavailable.":"Some account-specific prices could not be verified."} {publish?"No new payment can be made until the exact price is verified.":"You can still start editing for free."}</p><button type="button" className="studio-secondary" disabled={loading} onClick={retry}>Retry price check</button></div>}
   <details className="bmw-plan-terms"><summary>Price, access and offer details</summary><p>All amounts are for one website and its selected template. Introductory and personal offers apply only when eligible. Final account price and availability are verified before checkout. Editing and saving private drafts are free. A BringMyWeb address is included during active access; a personal domain is not included. Future renewal prices may change.</p></details>
-  <div className="bmw-plan-status bmw-plan-release-note"><Clock3 size={17}/><p>Preview review only. New commercial checkout is not yet released. Monthly and Flex are proposed options; existing payment recovery and paid access remain unchanged.</p></div>
+  <div className="bmw-plan-status bmw-plan-release-note"><Clock3 size={17}/><p>{checkoutUi?"Prices are for review. The separate secure checkout verifies available terms and the final amount.":"Preview review only. New commercial checkout is not yet released."} Monthly and the illustrated Flex rates are proposed options; existing payment recovery and paid access remain unchanged.</p></div>
  </section>;
 }
 export function TemplateStartReview({client,packageId,templateName,busy,error,onBack,onContinue}){
@@ -100,6 +102,6 @@ export function TemplateStartReview({client,packageId,templateName,busy,error,on
   <footer className="bmw-template-start-continue"><button className="studio-primary" type="button" disabled={busy} aria-busy={busy} onClick={onContinue}>{busy?"Preparing your private draft…":<>Start editing for free <ArrowRight size={18}/></>}</button><p>No payment required now. No plan commitment.</p></footer>
  </section>;
 }
-export function CommercialPriceShowcase({client,draftId,packageId,templateName,trialAction}){
- return <PublishingPlanReview client={client} draftId={draftId} packageId={packageId} templateName={templateName} trialAction={trialAction} publish/>;
+export function CommercialPriceShowcase({client,draftId,packageId,templateName,trialAction,trialStatus,paidAccess,checkoutUi}){
+ return <PublishingPlanReview client={client} draftId={draftId} packageId={packageId} templateName={templateName} trialAction={trialAction} trialStatus={trialStatus} paidAccess={paidAccess} checkoutUi={checkoutUi} publish/>;
 }
