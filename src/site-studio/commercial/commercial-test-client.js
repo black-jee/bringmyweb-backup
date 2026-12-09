@@ -1,0 +1,48 @@
+// Client checks are defense in depth; the database and Edge authorize all payments.
+function validId(v){return typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v)}
+
+function validMoney(v){return Number.isSafeInteger(v)&&v>=50000&&v<=10000000}
+
+function validTime(v){return typeof v==="string"&&Number.isFinite(Date.parse(v))}
+
+function validTerms(v){return v&&[90,365].includes(v.days)&&validMoney(v.due_minor)&&validMoney(v.renewal_minor)&&v.renewal_minor>=v.due_minor&&v.currency==="INR"&&["standard","personal","introductory"].includes(v.price_reason)&&validTime(v.expires_at)}
+
+export function validateQuote(v,days){if(!validTerms(v)||v.review_only!==true||!validId(v.quote_id)||v.days!==days)throw Error("commercial_quote_invalid");return v}
+
+export function validateCheckoutState(v){
+ if(!v||typeof v.enabled!=="boolean"||!("reservation" in v))throw Error("commercial_state_invalid");
+ const r=v.reservation;
+ if(r!==null){
+  if(!validTerms(r)||![r.id,r.quote_id,r.project_id,r.draft_id].every(validId)||!["reserved","submitted"].includes(r.status)||typeof r.can_cancel!=="boolean"||typeof r.reconciliation_required!=="boolean")throw Error("commercial_reservation_invalid");
+  if(r.status==="submitted"&&(!validId(r.order_id)||!["pending","requesting","provider_unknown","created","captured_pending_fulfillment"].includes(r.order_status)))throw Error("commercial_reservation_invalid");
+ }
+ return v;
+}
+
+export function reservationAction(state,scope,now=Date.now()){
+ const r=state?.reservation;
+ if(!state)return "loading";
+ if(!r)return state.enabled?"reserve":"disabled";
+ if(r.project_id!==scope.projectId||r.draft_id!==scope.draftId)return "other_site";
+ if(r.status==="reserved")return !state.enabled?"disabled":Date.parse(r.expires_at)<=now?"expired":"checkout";
+ if(r.order_status==="pending")return state.enabled?"checkout":"disabled";
+ if(r.order_status==="created")return state.enabled?"check_then_resume":"recover";
+ return "recover";
+}
+
+export function validateCheckoutOrder(o,r){
+ if(!o||!validId(o.orderRecordId)||typeof o.orderId!=="string"||!/^order_[A-Za-z0-9_-]{1,120}$/.test(o.orderId)||typeof o.keyId!=="string"||!/^rzp_test_[A-Za-z0-9]+$/.test(o.keyId)||o.mode!=="test"||o.projectId!==r.project_id||o.quoteId!==r.quote_id||o.reservationId!==r.id||o.amount!==r.due_minor||o.currency!==r.currency||o.durationDays!==r.days||o.planId!==(r.days===90?"commercial_test_90d":"commercial_test_365d")||(r.order_id&&o.orderRecordId!==r.order_id))throw Error("commercial_checkout_contract_mismatch");
+ return o;
+}
+
+export function classifyReconciliation(v){if(v?.ok!==true||v.reconciled!==true)return "unknown";if(v.payment==="verified"&&v.published===true)return "verified";if(v.payment==="not_paid")return "unpaid";if(v.payment==="captured_publication_pending")return "captured";return "unknown"}
+
+export async function submitCheckout(client,r){const {data,error}=await client.functions.invoke("create-site-test-payment-order",{body:{quoteId:r.quote_id,reservationId:r.id}});if(error)throw Error("commercial_checkout_needs_status_check");return validateCheckoutOrder(data,r)}
+
+export async function reconcileCheckout(client,id){if(!validId(id))throw Error("commercial_order_invalid");const {data,error}=await client.functions.invoke("reconcile-site-test-payment-order",{body:{orderId:id}});return error?"unknown":classifyReconciliation(data)}
+
+export async function verifyCheckout(client,o,payment){
+ if(typeof payment?.razorpay_payment_id!=="string"||!/^pay_[A-Za-z0-9_-]{1,120}$/.test(payment.razorpay_payment_id)||typeof payment?.razorpay_signature!=="string"||! /^[a-f0-9]{64}$/i.test(payment.razorpay_signature))return reconcileCheckout(client,o.orderRecordId);
+ try{const {data,error}=await client.functions.invoke("verify-site-test-payment",{body:{orderRecordId:o.orderRecordId,paymentId:payment.razorpay_payment_id,signature:payment.razorpay_signature}});if(!error&&data?.ok===true&&data.published===true)return "verified";if(!error&&data?.payment==="captured_publication_pending")return "captured"}catch{}
+ return reconcileCheckout(client,o.orderRecordId);
+}
