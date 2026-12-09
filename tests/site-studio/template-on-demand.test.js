@@ -13,7 +13,7 @@ test("template gallery offers a guided Template on Demand request", async () => 
   assert.match(gallery, /TEMPLATE_ON_DEMAND_ENABLED && requestOpen/);
   assert.match(gallery, /Can’t find the right template/);
   assert.match(gallery, /Request a custom template/);
-  assert.match(form, /free 30-minute consultation/);
+  assert.match(form, /free 15-minute consultation/);
   assert.match(form, /Any day/);
   assert.match(form, /All time \/ Flexible/);
   assert.match(form, /Morning/);

@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
   const timezone = str(raw.timezone, 80) || "Asia/Kolkata";
   let validTimezone = true;
   try { new Intl.DateTimeFormat("en-US", { timeZone: timezone }); } catch { validTimezone = false; }
-  const consultation_duration_minutes = 30;
+  const consultation_duration_minutes = isTemplateRequest ? 15 : 30;
   const preferred_time = isTemplateRequest
     ? preferred_time_windows.includes("all-time") ? "All time / Flexible" : preferred_time_windows.join(", ")
     : str(raw.preferred_time, 160);
@@ -130,11 +130,22 @@ Deno.serve(async (req: Request) => {
   }
   if (!allowed) return reply(origin, 429, { error: "Too many attempts. Please wait a few minutes before trying again." });
 
+  let introAccountId: string | null = null;
+  if (isTemplateRequest) {
+    if (raw.contact_consent !== true) return reply(origin, 400, { error: "Contact permission is required." });
+    const token = req.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+    if (!token) return reply(origin, 401, { error: "Please sign in to request a consultation." });
+    const { data: identity, error: authError } = await admin.auth.getUser(token);
+    if (authError || !identity.user) return reply(origin, 401, { error: "Please sign in again." });
+    introAccountId = identity.user.id;
+  }
   const { data, error } = await admin.from("consultation_requests").insert({
     name, email, phone, project_type, requirements, preferred_time,
     request_kind, contact_preference, preferred_days, preferred_time_windows,
-    timezone, consultation_duration_minutes
+    timezone, consultation_duration_minutes, intro_account_id: introAccountId,
+    contact_consent_at: isTemplateRequest ? new Date().toISOString() : null
   }).select("id").single();
+  if (isTemplateRequest && error?.code === "23505") return reply(origin, 409, { error: "Introductory call already requested." });
   if (error || !data) {
     console.error("consultation_insert_failed");
     return reply(origin, 503, { error: "We could not save your enquiry right now. Please try again later." });

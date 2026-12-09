@@ -30,6 +30,7 @@ export function TemplateOnDemandRequest({ onClose }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [reference, setReference] = useState("");
+  const [contactConsent, setContactConsent] = useState(false);
   const [honeypot, setHoneypot] = useState("");
 
   const toggleChoice = (current, value, allValue) => {
@@ -71,10 +72,11 @@ export function TemplateOnDemandRequest({ onClose }) {
           preferred_time_windows: times,
           preferred_time: preferredTime,
           timezone,
-          consultation_duration_minutes: 30,
+          contact_consent: contactConsent,
           website: honeypot
         }
       });
+      if (requestError?.context?.status === 409) throw new Error("You already requested your introductory call. We’ll contact you using the details you provided.");
       if (requestError || data?.ok !== true) throw requestError || new Error(data?.error || "Your request could not be submitted.");
       setReference(data.reference || "received");
     } catch (submitError) {
@@ -91,13 +93,13 @@ export function TemplateOnDemandRequest({ onClose }) {
         <span className="tod-success-mark">✓</span>
         <p className="tod-eyebrow">REQUEST RECEIVED</p>
         <h2 id="tod-title">We’ll take it from here.</h2>
-        <p>Your custom-template consultation request is in the BHAVISHYA review queue. Your 30-minute call is <strong>not confirmed yet</strong>; we’ll contact you to agree on a time.</p>
+        <p>We received your request. Your 15-minute call is <strong>not confirmed yet</strong>; we’ll contact you to agree on a time.</p>
         <div className="tod-reference">Request reference <strong>{reference}</strong></div>
         <button className="tod-submit" type="button" onClick={onClose}>Done</button>
       </div> : <>
         <p className="tod-eyebrow">TEMPLATE ON DEMAND · FREE CONSULTATION</p>
         <h2 id="tod-title">Let’s create the right template for you.</h2>
-        <p className="tod-intro">Tell us what you have in mind. Request a free 30-minute consultation; we’ll confirm the call with you manually.</p>
+        <p className="tod-intro">Tell us what you have in mind. Request a free 15-minute consultation; we’ll confirm the call with you manually.</p>
         <form className="tod-form" onSubmit={submit}>
           <div className="tod-honeypot" aria-hidden="true"><label>Leave this field empty<input value={honeypot} onChange={(event) => setHoneypot(event.target.value)} tabIndex={-1} autoComplete="off"/></label></div>
           <div className="tod-two-col">
@@ -120,8 +122,9 @@ export function TemplateOnDemandRequest({ onClose }) {
             <label className="tod-choice tod-time tod-flexible"><input type="checkbox" checked={times.includes("all-time")} onChange={() => setTimes((current) => toggleChoice(current,"all-time","all-time"))}/><span><strong>All time / Flexible</strong><small>Any time window works</small></span></label>
           </div><p className="tod-timezone">Times are interpreted in your device’s time zone: {Intl.DateTimeFormat().resolvedOptions().timeZone || "local time"}.</p></fieldset>
           <label>Tell us what you need<textarea value={requirements} onChange={(event) => setRequirements(event.target.value)} minLength={15} maxLength={3000} rows={4} required placeholder="What is your business or idea? What pages, features, style, or examples do you have in mind?"/></label>
+          <label><input type="checkbox" required checked={contactConsent} onChange={(event) => setContactConsent(event.target.checked)}/> You may contact me about this consultation.</label>
           {error ? <p className="tod-error" role="alert">{error}</p> : null}
-          <div className="tod-form-footer"><span>Free · 30 minutes · No payment required</span><button className="tod-submit" type="submit" disabled={busy}>{busy ? "Sending request…" : "Request my free consultation"}</button></div>
+          <div className="tod-form-footer"><span>Free · 15 minutes · No payment required</span><button className="tod-submit" type="submit" disabled={busy}>{busy ? "Sending request…" : "Request my free consultation"}</button></div>
         </form>
       </>}
     </section>

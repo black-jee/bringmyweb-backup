@@ -23,6 +23,8 @@ import "./site-studio-lavender-refresh.css";
 import "./familiar-flow-system.css";
 import { AUTH_RETURN_TO_KEY, getOAuthCallbackError, getSafeSiteStudioReturnTo, getSiteStudioAuthMode, isPasswordRecoveryCallback } from "./auth/auth-routing.js";
 
+const BusinessHome = lazy(() => import("./commercial/BusinessHome.jsx"));
+
 function SiteStudioLoading({ title = "Opening your workspace", message = "Preparing your secure workspace…" }) {
   return <StudioLoadingState title={title} description={message} variant="cards" count={3}/>;
 }
@@ -271,10 +273,11 @@ export default function SiteStudioApp() {
     if (current !== destination) window.location.replace(destination);
   }, [authStatus, passwordRecovery, isAuthRoute]);
 
-  // Keep the public entry point login-first; authenticated workspace routes remain behind account and RLS checks.
+  // Review and callback routes take precedence over the public home.
   if (isPublicHomeRoute && isCommercialReviewRoute({environment:deploymentEnvironment,supabaseUrl:SUPABASE_URL,allowed:deploymentAccess.allowed,search:window.location.search})) return <Suspense fallback={<SiteStudioLoading title="Opening pricing review"/>}><LazyCommercialReview/></Suspense>;
   if (isPublicHomeRoute && canShowLegalDraft(deploymentAccess, window.location.search)) return <Suspense fallback={<SiteStudioLoading title="Opening policy drafts"/>}><LazyLegalDraftCentre/></Suspense>;
-  if (isPublicHomeRoute) return <SiteStudioAuthExperience mode="signup" notice={callbackNotice}/>;
+  if (isPublicHomeRoute && callbackNotice) return <SiteStudioAuthExperience mode="signup" notice={callbackNotice}/>;
+  if (isPublicHomeRoute) return <Suspense fallback={<SiteStudioLoading title="Opening Bring My Web"/>}><BusinessHome/></Suspense>;
   if (!canResolveAuth || isPublicRoute) {
     const productionPending = deploymentAccess.status === "production-schema-pending";
     const title = productionPending ? "Production Site Studio setup pending" : "Site Studio is safely paused";

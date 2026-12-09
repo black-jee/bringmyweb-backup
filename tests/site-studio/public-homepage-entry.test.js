@@ -6,10 +6,10 @@ const entry = readFileSync(new URL("../../src/main.jsx", import.meta.url), "utf8
 const authApp = readFileSync(new URL("../../src/site-studio/SiteStudioApp.jsx", import.meta.url), "utf8");
 const publicApp = readFileSync(new URL("../../src/site-studio/SiteStudioPublicApp.jsx", import.meta.url), "utf8");
 
-test("public root opens the customer signup experience directly", () => {
+test("public root opens the business examples before signup", () => {
   assert.doesNotMatch(entry, /isMarketingHomeRoute|BringMyWebLanding/);
   assert.match(entry, /: import\("\.\/site-studio\/SiteStudioApp\.jsx"\)/);
-  assert.match(authApp, /if \(isPublicHomeRoute\) return <SiteStudioAuthExperience mode="signup"/);
+  assert.match(authApp, /if \(isPublicHomeRoute\) return <Suspense[^\n]+<BusinessHome\//);
 });
 
 test("customer signup and login routes remain handled by the authentication experience", () => {

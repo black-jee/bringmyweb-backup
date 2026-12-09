@@ -3010,3 +3010,10 @@ References:
 2. Fix every failure and independently validate all referenced live schema columns and RPC signatures against a disposable PostgreSQL 17 replay.
 3. Review webhook retry behavior and the provider-order lookup pagination boundary.
 4. Only after the above pass, request explicit approval for the Preview/Test Mode SQL proposal and Preview Edge Function deployment. Keep Production isolated and disabled.
+
+### Commercial implementation · 9 December 2026
+
+- Integrated the deployed d6ae987 baseline and the c0fbd75 customer-benefit change on work/commercial-launch-20261209. New public examples lead to existing signup/login routes. Local browser checks at 390px and 1440px exercised both examples and signup navigation.
+- Testing001 installed commercial_intro_consultation (20261209083614) and commercial_owner_draft_prices (20261209083728). Existing bookings retain their duration. The signed-in template intake and owner scheduling changes require a coordinated Edge/frontend release. The new owner catalogue stores immutable revisions and rejects stale updates. Draft prices do not feed the old payment ledger.
+- Testing001 installed commercial_test_first_acquisition (20261209083823), stored in supabase/proposals/commercial-test-acquisition.sql to exclude it from cross-environment migration replay. Seven historical accounts were recorded. All existing earning rows and amounts matched before and after. The new view additionally requires matching acquisition identity. Late conflicting first payments flag review. A full refund, concurrent capture and payout exercise remains necessary.
+- Existing order/fulfilment constraints pin the three historical amounts in several independent contracts. Switching only displayed prices would break payment fulfilment. Versioned order snapshots, personal offer redemption, custom partner rates, margin policy, authorised Preview release, signed-in acceptance and Production remain open.
