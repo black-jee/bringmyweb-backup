@@ -1,0 +1,122 @@
+import React, {useEffect,useRef,useState} from "react";
+import {validateQuote,validateCheckoutState,reservationAction,submitCheckout,reconcileCheckout,verifyCheckout} from "./commercial-test-client.js";
+const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
+const messages={verified:"Payment verified. Refresh My Sites and Billing to check the current publishing access.",captured:"Payment received. Publication is still pending. Do not pay again.",unpaid:"The same order is not paid. Continue it only after checking its status.",unknown:"Payment status is uncertain. Do not start another payment. Check the same order."};
+
+export function CommercialCheckout({client,projectId,draftId,disabled,loadCheckout,reviewPolicies,confirmPayment,onBusy,onVerified}){
+ const [days,setDays]=useState(90),[state,setState]=useState(null),[quote,setQuote]=useState(null);
+ const [refresh,setRefresh]=useState(0),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
+ const [loadError,setLoadError]=useState(false);
+ const lock=useRef(false),alive=useRef(false),request=useRef(null);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;if(lock.current)onBusy(false);};},[]);
+ useEffect(()=>{
+   let current=true;
+   setState(null);setQuote(null);setLoadError(false);
+   (async()=>{
+     try{
+       const result=await client.rpc("commercial_test_my_checkout_state");
+       if(result.error)throw Error();
+       const next=validateCheckoutState(result.data);
+       let nextQuote=null;
+       if(!next.reservation&&next.enabled){
+         const result=await client.rpc("commercial_test_prepare_quote",{p_draft:draftId,p_days:days});
+         if(result.error)throw Error();
+         nextQuote=validateQuote(result.data,days);
+       }
+       if(current){setState(next);setQuote(nextQuote);}
+     }catch{if(current)setLoadError(true);}
+   })();
+   return()=>{current=false;};
+ },[client,draftId,days,refresh]);
+ const r=state?.reservation;
+ const action=reservationAction(state,{projectId,draftId});
+ const sameSite=r&&r.project_id===projectId&&r.draft_id===draftId;
+ const finish=()=>{
+   lock.current=false;
+   if(alive.current){setBusy(false);onBusy(false);setRefresh(v=>v+1);}
+ };
+ const report=async status=>{
+   if(!alive.current)return;
+   setMessage(messages[status]||messages.unknown);
+   if(status==="verified")await onVerified();
+ };
+ async function perform(task){
+   if(lock.current||disabled)return;
+   lock.current=true;setBusy(true);onBusy(true);setMessage("");
+   let modalOpened=false;
+   try{modalOpened=await task()===true;}
+   catch{if(alive.current)setMessage("Could not confirm this action. Refreshing the saved order; do not create another payment.");}
+   finally{if(!modalOpened)finish();}
+ }
+ const reserve=()=>perform(async()=>{
+   if(action!=="reserve"||!quote||Date.parse(quote.expires_at)<=Date.now())throw Error();
+   if(request.current?.quote!==quote.quote_id)request.current={quote:quote.quote_id,id:crypto.randomUUID()};
+   const result=await client.rpc("commercial_test_reserve_quote",{p_quote:quote.quote_id,p_request:request.current.id});
+   if(result.error||result.data?.status!=="reserved")throw Error();
+   setMessage("Price reserved. Review the exact amount before opening Test Mode checkout.");
+ });
+ const cancel=()=>perform(async()=>{
+   if(!sameSite||!r.can_cancel)throw Error();
+   const result=await client.rpc("commercial_test_cancel_reservation",{p_id:r.id});
+   if(result.error||result.data!==true)throw Error();
+   request.current=null;setMessage("Reservation released.");
+ });
+ const check=()=>perform(async()=>{if(!sameSite||!r.order_id)throw Error();await report(await reconcileCheckout(client,r.order_id));});
+ const checkout=()=>perform(async()=>{
+   if(!sameSite||!["checkout","check_then_resume"].includes(action))throw Error();
+   if(r.status==="reserved"&&Date.parse(r.expires_at)<=Date.now())throw Error();
+   if(!await reviewPolicies()||!alive.current)return;
+   if(!await confirmPayment("Confirm Test Mode payment",money(r.due_minor)+" for "+r.days+" days of publishing on this website. No automatic renewal. The current renewal price is "+money(r.renewal_minor)+".")||!alive.current)return;
+   // An existing created order must be checked with the provider before reopening.
+   if(action==="check_then_resume"){
+     const status=await reconcileCheckout(client,r.order_id);
+     if(status!=="unpaid"){await report(status);return;}
+   }
+   const order=await submitCheckout(client,r);
+   if(!alive.current)return;
+   // Even a fresh submit may have replayed a created order from another tab.
+   const status=await reconcileCheckout(client,order.orderRecordId);
+   if(status!=="unpaid"){await report(status);return;}
+   const Razorpay=await loadCheckout();
+   if(!alive.current)return;
+   let finalizing=false,closed=false;
+   const done=()=>{if(!closed){closed=true;finish();}};
+   const instance=new Razorpay({key:order.keyId,order_id:order.orderId,amount:order.amount,currency:order.currency,
+     name:"BringMyWeb",description:r.days+" days of publishing (Test Mode)",theme:{color:"#6D5CE8"},
+     modal:{ondismiss:()=>{if(finalizing)return;if(alive.current)setMessage("Checkout closed. No payment confirmed. Check or continue the same order.");done();}},
+     handler:async payment=>{
+       if(finalizing||closed)return;
+       finalizing=true;
+       try{await report(await verifyCheckout(client,order,payment));}
+       catch{if(alive.current)setMessage(messages.unknown);}
+       finally{done();}
+     }});
+   instance.on("payment.failed",()=>{if(alive.current)setMessage("Payment not confirmed. Close checkout and check the same order.");});
+   instance.open();return true;
+ });
+ const locked=busy||disabled||!state;
+ return <section className="bmw-billing-message" aria-label="Commercial publishing checkout">
+   <strong>Publishing plans · Test Mode</strong>
+   <p>One website and selected template. Hosting and updates included during active access. No automatic renewal or custom domain.</p>
+   {loadError?<p role="alert">Unable to check your saved order. No new checkout is available until this check succeeds.</p>:!state?<p role="status">Checking your account’s current quote and payment…</p>:null}
+   {state&&!state.enabled&&<p role="status">New commercial checkout is not released. Existing payment recovery remains available.</p>}
+   {r&&!sameSite&&<p role="status">A reservation or payment belongs to another saved website. Return to that website in My Sites to resolve it.</p>}
+   {!r&&state?.enabled&&<>
+     <label>Publishing period <select disabled={locked} value={days} onChange={e=>{setState(null);setQuote(null);setDays(Number(e.target.value));}}><option value={90}>90 days</option><option value={365}>365 days</option></select></label>
+     {quote&&<><p><strong>{money(quote.due_minor)}</strong> · {quote.price_reason} price · {quote.days} days</p>
+       <p>Current renewal price: {money(quote.renewal_minor)} for {quote.days} days. Future prices may change.</p>
+       <button className="studio-primary" type="button" disabled={locked} onClick={reserve}>Reserve this price</button></>}
+   </>}
+   {sameSite&&<>
+     <p><strong>{money(r.due_minor)}</strong> · {r.days} days · {r.price_reason} price</p>
+     <p>Current renewal price: {money(r.renewal_minor)}. No automatic renewal.</p>
+     <p role="status">{r.status==="reserved"?"Reserved until "+new Date(r.expires_at).toLocaleString():"Saved payment order · "+r.order_status.replaceAll("_"," ")}</p>
+     {["checkout","check_then_resume"].includes(action)&&<button type="button" className="studio-primary" disabled={locked} onClick={checkout}>{action==="check_then_resume"?"Check and continue same order":"Continue to Test Mode checkout"}</button>}
+     {r.order_id&&r.order_status!=="pending"&&<button type="button" className="studio-secondary" disabled={locked} onClick={check}>Check payment status</button>}
+     {r.can_cancel&&<button type="button" className="studio-secondary" disabled={locked} onClick={cancel}>Release unstarted reservation</button>}
+     {action==="expired"&&<p>Quote expired. Refresh before reserving again.</p>}
+   </>}
+   {message&&<p role="status">{message}</p>}
+   <button type="button" className="studio-secondary" disabled={busy||disabled} onClick={()=>setRefresh(v=>v+1)}>Refresh order and price</button>
+ </section>;
+}
