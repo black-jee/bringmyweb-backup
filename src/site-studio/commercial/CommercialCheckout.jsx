@@ -1,4 +1,5 @@
 import React, {useEffect,useRef,useState} from "react";
+import {FlexPublishReview} from "./FlexPublishReview.jsx";
 import {validateQuote,validateCheckoutState,reservationAction,submitCheckout,reconcileCheckout,verifyCheckout} from "./commercial-test-client.js";
 const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const messages={verified:"Payment verified. Refresh My Sites and Billing to check the current publishing access.",captured:"Payment received. Publication is still pending. Do not pay again.",unpaid:"The same order is not paid. Continue it only after checking its status.",unknown:"Payment status is uncertain. Do not start another payment. Check the same order."};
@@ -107,6 +108,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
        <p>Current renewal price: {money(quote.renewal_minor)} for {quote.days} days. Future prices may change.</p>
        <button className="studio-primary" type="button" disabled={locked} onClick={reserve}>Reserve this price</button></>}
    </>}
+   {!r&&state&&(import.meta.env.VITE_FLEX_PUBLISH_REVIEW === "true" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co")&&<FlexPublishReview key={projectId+":"+draftId} client={client} projectId={projectId} draftId={draftId} disabled={busy||disabled}/>}
    {sameSite&&<>
      <p><strong>{money(r.due_minor)}</strong> · {r.days} days · {r.price_reason} price</p>
      <p>Current renewal price: {money(r.renewal_minor)}. No automatic renewal.</p>
