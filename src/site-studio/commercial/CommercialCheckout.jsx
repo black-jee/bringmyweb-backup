@@ -1,6 +1,7 @@
 import React, {useEffect,useRef,useState} from "react";
 import {FlexPublishReview} from "./FlexPublishReview.jsx";
 import {validateQuote,validateCheckoutState,reservationAction,submitCheckout,reconcileCheckout,verifyCheckout} from "./commercial-test-client.js";
+const FLEX_UI = import.meta.env.VITE_FLEX_PUBLISH_REVIEW === "true" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
 const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const messages={verified:"Payment verified. Refresh My Sites and Billing to check the current publishing access.",captured:"Payment received. Publication is still pending. Do not pay again.",unpaid:"The same order is not paid. Continue it only after checking its status.",unknown:"Payment status is uncertain. Do not start another payment. Check the same order."};
 
@@ -8,7 +9,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
  const [days,setDays]=useState(90),[state,setState]=useState(null),[quote,setQuote]=useState(null);
  const [refresh,setRefresh]=useState(0),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const [loadError,setLoadError]=useState(false);
- const lock=useRef(false),alive=useRef(false),request=useRef(null);
+ const lock=useRef(false),alive=useRef(false),request=useRef(null),flexSelection=useRef(null);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;if(lock.current)onBusy(false);};},[]);
  useEffect(()=>{
    let current=true;
@@ -19,10 +20,12 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
        if(result.error)throw Error();
        const next=validateCheckoutState(result.data);
        let nextQuote=null;
+       if(!next.reservation&&next.enabled&&days<=30&&(!FLEX_UI||next.flex_enabled!==true)){if(current){flexSelection.current=null;setDays(90);}return;}
        if(!next.reservation&&next.enabled){
          const result=await client.rpc("commercial_test_prepare_quote",{p_draft:draftId,p_days:days});
          if(result.error)throw Error();
          nextQuote=validateQuote(result.data,days);
+         if(current&&flexSelection.current&&days<=30&&nextQuote.due_minor!==flexSelection.current.due_minor)setMessage("The daily price changed. Review the new exact amount before reserving; your earlier budget is not automatically charged.");
        }
        if(current){setState(next);setQuote(nextQuote);}
      }catch{if(current)setLoadError(true);}
@@ -50,7 +53,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
    finally{if(!modalOpened)finish();}
  }
  const reserve=()=>perform(async()=>{
-   if(action!=="reserve"||!quote||Date.parse(quote.expires_at)<=Date.now())throw Error();
+   if(action!=="reserve"||!quote||Date.parse(quote.expires_at)<=Date.now()||(quote.price_reason==="flex"&&(!FLEX_UI||state.flex_enabled!==true)))throw Error();
    if(request.current?.quote!==quote.quote_id)request.current={quote:quote.quote_id,id:crypto.randomUUID()};
    const result=await client.rpc("commercial_test_reserve_quote",{p_quote:quote.quote_id,p_request:request.current.id});
    if(result.error||result.data?.status!=="reserved")throw Error();
@@ -96,6 +99,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
    instance.open();return true;
  });
  const locked=busy||disabled||!state;
+ const chooseFlex=review=>{if(locked||r||!FLEX_UI||state?.flex_enabled!==true||!Number.isInteger(review?.days)||review.days<1||review.days>30)return;flexSelection.current=review;setState(null);setQuote(null);setDays(review.days);setMessage("Checking the current price for your selected Flex duration.");setRefresh(v=>v+1);};
  return <section className="bmw-billing-message" aria-label="Commercial publishing checkout">
    <strong>Publishing plans · Test Mode</strong>
    <p>One website and selected template. Hosting and updates included during active access. No automatic renewal or custom domain.</p>
@@ -103,14 +107,16 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
    {state&&!state.enabled&&<p role="status">New commercial checkout is not released. Existing payment recovery remains available.</p>}
    {r&&!sameSite&&<p role="status">A reservation or payment belongs to another saved website. Return to that website in My Sites to resolve it.</p>}
    {!r&&state?.enabled&&<>
-     <label>Publishing period <select disabled={locked} value={days} onChange={e=>{setState(null);setQuote(null);setDays(Number(e.target.value));}}><option value={90}>90 days</option><option value={365}>365 days</option></select></label>
+     <label>Publishing period <select disabled={locked} value={days} onChange={e=>{flexSelection.current=null;setState(null);setQuote(null);setDays(Number(e.target.value));}}>{days<=30&&<option value={days}>Flex · {days} {days===1?"day":"days"}</option>}<option value={90}>90 days</option><option value={365}>365 days</option></select></label>
      {quote&&<><p><strong>{money(quote.due_minor)}</strong> · {quote.price_reason} price · {quote.days} days</p>
+       {quote.price_reason==="flex"&&<p>{money(quote.flex_daily_minor)} per day. {flexSelection.current?.unspent_budget_minor!==null&&flexSelection.current?.unspent_budget_minor!==undefined&&<span>Selected budget: {money(flexSelection.current.due_minor+flexSelection.current.unspent_budget_minor)}. {quote.due_minor>flexSelection.current.due_minor+flexSelection.current.unspent_budget_minor?"New price exceeds your earlier budget.":"Unspent budget: "+money(flexSelection.current.due_minor+flexSelection.current.unspent_budget_minor-quote.due_minor)+"."}</span>}</p>}
        <p>Current renewal price: {money(quote.renewal_minor)} for {quote.days} days. Future prices may change.</p>
        <button className="studio-primary" type="button" disabled={locked} onClick={reserve}>Reserve this price</button></>}
    </>}
-   {!r&&state&&(import.meta.env.VITE_FLEX_PUBLISH_REVIEW === "true" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co")&&<FlexPublishReview key={projectId+":"+draftId} client={client} projectId={projectId} draftId={draftId} disabled={busy||disabled}/>}
+   {!r&&state&&FLEX_UI&&<FlexPublishReview key={projectId+":"+draftId} client={client} projectId={projectId} draftId={draftId} disabled={busy||disabled} onChoose={state.enabled&&state.flex_enabled===true?chooseFlex:null}/>}
    {sameSite&&<>
      <p><strong>{money(r.due_minor)}</strong> · {r.days} days · {r.price_reason} price</p>
+     {r.price_reason==="flex"&&<p>Frozen daily price: {money(r.flex_daily_minor)}. {state.flex_enabled!==true?"New Flex payments are disabled; use recovery or release the unstarted reservation.":""}</p>}
      <p>Current renewal price: {money(r.renewal_minor)}. No automatic renewal.</p>
      <p role="status">{r.status==="reserved"?"Reserved until "+new Date(r.expires_at).toLocaleString():"Saved payment order · "+r.order_status.replaceAll("_"," ")}</p>
      {["checkout","check_then_resume"].includes(action)&&<button type="button" className="studio-primary" disabled={locked} onClick={checkout}>{action==="check_then_resume"?"Check and continue same order":"Continue to Test Mode checkout"}</button>}
