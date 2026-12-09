@@ -60,3 +60,35 @@ end $$;
 create trigger commercial_test_guard_checkout_release before insert or update of status on private.site_test_payment_orders
  for each row execute function private.commercial_test_guard_checkout_release();
 revoke all on function private.commercial_test_guard_checkout_release() from public,anon,authenticated,service_role;
+
+-- Customer context for the gated commercial client. The old review RPC stays compatible.
+create function public.commercial_test_my_checkout_state()
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid(); r jsonb; q private.commercial_test_quotes%rowtype; enabled_now boolean;
+begin
+ if actor is null or not coalesce(private.is_active_account_for_write(),false) then
+   raise exception 'account_unavailable' using errcode='42501';
+ end if;
+ select exists(select 1 from private.commercial_test_checkout_release where singleton and enabled)
+   and exists(select 1 from private.site_test_payment_lane_settings where singleton and enabled)
+   and coalesce(private.site_preview_publishing_release_ready(),false)
+   and coalesce(private.site_studio_schema_installation_ready(),false) into enabled_now;
+ r:=public.commercial_test_my_reservation();
+ if r is not null then
+   select * into strict q from private.commercial_test_quotes x where x.id=(r->>'quote_id')::uuid and x.account_id=actor;
+   if not exists(select 1 from public.site_projects p where p.id=q.project_id and p.owner_user_id=actor) then
+     raise exception 'commercial_reservation_site_unavailable' using errcode='42501';
+   end if;
+   r:=r||jsonb_build_object('project_id',q.project_id,'draft_id',q.draft_id,'currency','INR',
+      'renewal_minor',q.renewal_minor,'price_reason',q.price_reason);
+   if r->>'status'='submitted' and exists(
+     select 1 from private.site_test_payment_webhook_events e where e.order_id=(r->>'order_id')::uuid
+       and e.verification_source in ('webhook','checkout_api','reconciliation_api')
+       and e.processing_status in ('received','processed')) then
+     r:=r||jsonb_build_object('order_status','captured_pending_fulfillment','can_cancel',false,'reconciliation_required',true);
+   end if;
+ end if;
+ return jsonb_build_object('enabled',enabled_now,'reservation',r);
+end $$;
+revoke all on function public.commercial_test_my_checkout_state() from public,anon,authenticated,service_role;
+grant execute on function public.commercial_test_my_checkout_state() to authenticated;
