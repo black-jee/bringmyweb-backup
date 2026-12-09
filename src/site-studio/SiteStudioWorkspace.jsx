@@ -21,6 +21,8 @@ import { selectBlockingTestOrder, isVerifiedHistoricalPayment } from "./test-pay
 import { attachRefundReviews, canRequestLiveRefundReview, normalizeRefundReason, reviewPresentation, isReviewId } from "./refund-review-ui.js";
 import { StudioRefreshShell } from "./refresh/StudioRefreshShell.jsx";
 import WebsiteActionDialog from "./reconstruction/WebsiteActionDialog.jsx";
+import SiteDeletionDialog from "./refresh/SiteDeletionDialog.jsx";
+import {deleteUnusedDraft} from "./refresh/site-deletion-client.js";
 import PaymentConsentDialog from "./reconstruction/PaymentConsentDialog.jsx";
 import PolicyAcceptanceDialog from "./legal/PolicyAcceptanceDialog.jsx";
 import {readPublicationStatus,readPublicationStatuses,publicationPresentation,POLICY_HOLD_MESSAGE,PUBLICATION_CHECK_MESSAGE} from "./legal/publication-recovery.js";
@@ -2407,6 +2409,24 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     finally { setBusy(false); }
   };
 
+  const requestSiteDeletion = (site) => {
+    if (LEGAL_ACCEPTANCE_PREVIEW && !busy && !loading && !websiteActionLock.current) setWebsiteAction({kind:"delete-draft",site});
+  };
+  const confirmDraftDeletion = async (site,status) => {
+    if (!LEGAL_ACCEPTANCE_PREVIEW || busy || loading || websiteActionLock.current || websiteAction?.kind!=="delete-draft" || websiteAction.site.id!==site.id) throw new Error("Website selection changed. Reopen the deletion dialog.");
+    websiteActionLock.current=true;setBusy(true);setError("");setNotice("");
+    try {
+      await deleteUnusedDraft(supabase,site.id,status);
+      const draftId=siteDraftIndex[site.id]?.id;
+      if(draftId)clearBioRecovery(bioTabStorage(),bioRecoveryScope(user.id,site.id,draftId));
+      setSites(current=>current.filter(item=>item.id!==site.id));
+      setActiveDraft(current=>current?.projectId===site.id?null:current);
+      setWebsiteAction(null);
+      await loadSites();
+      setNotice("Your unpublished draft was deleted. No payment or publishing history was removed.");
+    } finally {websiteActionLock.current=false;setBusy(false);}
+  };
+
   const unpublish = (site) => {
     if (!busy && !websiteActionLock.current) setWebsiteAction({ kind: "unpublish", site });
   };
@@ -2418,7 +2438,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (unpublishError) throw unpublishError;
       if (data !== true) throw new Error("The server did not confirm that the website was unpublished.");
       await loadSites();
-      setNotice("Your website is now private. Its public link is no longer active.");
+      setNotice("Your website is now private. Its public link is no longer active. Your saved content and original plan validity are unchanged.");
     } catch (reason) { setError(reason.message || "Could not unpublish this website."); }
     finally { setBusy(false); }
   };
@@ -3150,7 +3170,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     
       
       
-        {websiteAction && websiteAction.kind !== "plan-switch" && <WebsiteActionDialog key={websiteAction.kind + ":" + websiteAction.site.id} action={websiteAction} busy={busy} onCancel={()=>{if (!websiteActionLock.current) setWebsiteAction(null);}} onConfirm={confirmWebsiteAction}/>}
+        {websiteAction?.kind==="delete-draft"&&LEGAL_ACCEPTANCE_PREVIEW&&<SiteDeletionDialog key={websiteAction.site.id} client={supabase} site={websiteAction.site} busy={busy} onCancel={()=>{if(!websiteActionLock.current)setWebsiteAction(null);}} onConfirm={confirmDraftDeletion} onMakePrivate={unpublish} onBilling={()=>{if(!websiteActionLock.current){setWebsiteAction(null);setScreen("billing");}}} onSupport={CUSTOMER_SUPPORT_ENABLED?site=>{if(!websiteActionLock.current){setWebsiteAction(null);setSupportProjectId(site.id);setScreen("help");}}:undefined}/>}
+        {websiteAction && websiteAction.kind !== "plan-switch" && websiteAction.kind!=="delete-draft" && <WebsiteActionDialog key={websiteAction.kind + ":" + websiteAction.site.id} action={websiteAction} busy={busy} onCancel={()=>{if (!websiteActionLock.current) setWebsiteAction(null);}} onConfirm={confirmWebsiteAction}/>}
         <section className="studio-dashboard studio-dashboard-v2 studio-reference-dashboard studio-my-sites-page">
           {loading && sites.length === 0 ? <div className="studio-dashboard-loading" role="status" aria-live="polite" aria-label="Loading your websites"><StudioLoadingSkeleton variant="dashboard" count={3}/></div> : <>
           <SiteTrialReminderPanel onUpgrade={() => setScreen("billing")}/>
@@ -3169,7 +3190,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           </div>
           {error && <div className="studio-alert studio-reference-alert" role="alert">{error} <button className="studio-secondary" type="button" onClick={()=>void loadSites()} disabled={loading}>Try again</button></div>}
           {sites.length ? sortedSites.length ? <div className={"studio-site-grid studio-site-grid-v2 studio-reference-site-grid"+(siteView==="list"?" bmw-library-list":"")}>
-            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} showEnquiries={Boolean(siteDraftIndex[site.id]?.package_id&&siteDraftIndex[site.id].package_id!==BIO_PACKAGE&&(siteDraftIndex[site.id].hasEnquiries||Number.isInteger(enquiryCounts[site.id])&&enquiryCounts[site.id]>0))} onUnpublish={unpublish} onRename={renameSite} onBilling={() => setScreen("billing")} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
+            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} showEnquiries={Boolean(siteDraftIndex[site.id]?.package_id&&siteDraftIndex[site.id].package_id!==BIO_PACKAGE&&(siteDraftIndex[site.id].hasEnquiries||Number.isInteger(enquiryCounts[site.id])&&enquiryCounts[site.id]>0))} onUnpublish={unpublish} onRename={renameSite} onDelete={LEGAL_ACCEPTANCE_PREVIEW?requestSiteDeletion:undefined} onBilling={() => setScreen("billing")} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
           </div> : <div className="studio-empty studio-workspace-no-results studio-reference-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching websites</h2><p>Try another name or change the selected status.</p><button className="studio-secondary" type="button" onClick={()=>{setSiteSearch("");setSiteFilter("all");}}>Clear search and filters</button></div> : <div className="studio-empty studio-reference-empty"><div className="studio-empty-icon"><LayoutDashboard size={24}/></div><h2>Your first website is waiting.</h2><p>Choose any available template, then customize your content in its editor.</p><button className="studio-primary" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={18}/> Browse templates</button></div>}
           </>}
         </section>

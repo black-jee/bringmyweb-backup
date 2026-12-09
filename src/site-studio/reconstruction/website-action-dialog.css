@@ -22,3 +22,5 @@
 .bmw-website-action-dialog .bmw-action-buttons button{overflow-wrap:anywhere}
 .bmw-website-action-dialog[open]{margin:auto}
 @media(max-height:440px){.bmw-website-action-dialog{max-height:calc(100dvh - 16px);padding:16px}}
+
+.bmw-deletion-site-name{font-weight:750!important;color:#25344E!important}.bmw-action-icon--danger{background:#FFF1F1;color:#9F1239}.bmw-deletion-plan{display:grid;gap:4px;border:1px solid #B8C8DF;border-radius:12px;background:#F8FAFF;color:#25344E;padding:12px;font-size:13px}.bmw-deletion-plan span{color:#536581}.bmw-site-deletion-dialog .bmw-deletion-error{color:#9F1239}.bmw-library-menu button.bmw-library-delete-action{color:#9F1239;border-top:1px solid #E9D8DC}
