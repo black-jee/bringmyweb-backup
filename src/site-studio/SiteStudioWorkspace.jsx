@@ -1389,7 +1389,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     if(screen==="sites"){url.searchParams.delete("palette");url.searchParams.delete("from");}
     const nextUrl = url.pathname + url.search + url.hash;
     if(new URL(nextUrl,window.location.origin).href===window.location.href){screenUrlRef.current=window.location.href;return;}
-    if(screen==="editor-mode"&&replaceTemplateStartHistory.current){
+    const previousUrl=new URL(window.location.href);
+    const sameTemplateScreen=["template-preview","template-start"].includes(screen)&&previousUrl.searchParams.get("page")===screen&&previousUrl.searchParams.get("template")===selectedTemplateId;
+    if((screen==="editor-mode"&&replaceTemplateStartHistory.current)||sameTemplateScreen){
       replaceTemplateStartHistory.current=false;
       window.history.replaceState({siteStudioScreen:screen},"",nextUrl);
     }else window.history.pushState({ siteStudioScreen: screen }, "", nextUrl);
