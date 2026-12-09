@@ -19,6 +19,8 @@ import {
 import "./easy-editing.css";
 import StackModeDirectWorkspace from "./StackModeDirectWorkspace.jsx";
 import SampleReviewNotice from "./SampleReviewNotice.jsx";
+import EditorPreviewMode from "./EditorPreviewMode.jsx";
+import {LayoutTemplate,Save,Globe,PenLine} from "lucide-react";
 import { readEasyEditingPath } from "./easy-editing-paths.js";
 
 class StackModeErrorBoundary extends React.Component {
@@ -71,7 +73,7 @@ function EasyField({ field, value, id, assetUrls, uploading, uploadDisabled = fa
   const control = field.control || "text";
   if (control === "toggle") return <label className="easy-editing__toggle"><input id={id} type="checkbox" checked={Boolean(value)} onChange={(event) => onChange(event.target.checked)} disabled={editingDisabled}/><span>Enabled</span></label>;
   if (control === "color") return <input id={id} type="color" value={/^#[0-9a-f]{6}$/i.test(value || "") ? value : "#ffffff"} onChange={(event) => onChange(event.target.value)} disabled={editingDisabled}/>;
-  if (control === "image-asset") return <div className="easy-editing__image-control"><input id={id} type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={onUpload} disabled={uploading || uploadDisabled || editingDisabled}/><small className="easy-editing__note">Uploaded images are publicly accessible by URL, even before your website is published. Only upload images you intend to share publicly.</small>{uploading && <small role="status">Uploading…</small>}{value && assetUrls[value] && <img src={assetUrls[value]} alt={(field.label || "Selected image") + " preview"}/>}</div>;
+  if (control === "image-asset") return <div className="easy-editing__image-control"><input id={id} type="file" accept="image/jpeg,image/png,image/webp,image/avif" onChange={onUpload} disabled={uploading || uploadDisabled || editingDisabled}/><small className="easy-editing__note">Use images you have permission to share. Images on a published website may be visible to visitors.</small>{uploading && <small role="status">Uploading…</small>}{value && assetUrls[value] && <img src={assetUrls[value]} alt={(field.label || "Selected image") + " preview"}/>}</div>;
   if (control === "select") return <select id={id} value={value ?? ""} onChange={(event) => onChange(event.target.value)} disabled={editingDisabled}><option value="">Choose an option</option>{(field.options || field.enum || []).map((option) => <option key={typeof option === "string" ? option : option.value} value={typeof option === "string" ? option : option.value}>{typeof option === "string" ? option : option.label}</option>)}</select>;
   if (control === "collection") {
     const definition = field.collection;
@@ -364,11 +366,11 @@ export default function EasyEditingTemplateEditor({
       <div className="easy-editing__actions">
         <button type="button" onClick={undo} disabled={!canUndo || saving || Boolean(uploading)}>Undo</button>
         <button type="button" onClick={redo} disabled={!canRedo || saving || Boolean(uploading)}>Redo</button>
-        <button type="button" onClick={() => openStackEditing()}>Edit content</button>
+        <button type="button" className="ss-editor-content-action" disabled={saving||Boolean(uploading)} onClick={() => openStackEditing()}><PenLine size={15} aria-hidden="true"/>Edit content</button>
         {isBio&&<button type="button" aria-label="Switch preview device" onClick={()=>setPreviewDevice(d=>d==="desktop"?"mobile":"desktop")}>{previewDevice==="desktop"?"Mobile preview":"Desktop preview"}</button>}
-        <button type="button" data-creative-tour-target="layout" onClick={() => { if(isBio){closePanel();bioNav.navigate("hub");}else setStackModeOpen(true); }} disabled={saving || Boolean(uploading)}>Change layout</button>
-        <button type="button" className="easy-editing__save" data-creative-tour-target="save" onClick={save} disabled={saving || Boolean(uploading) || issues.length > 0}>Save changes</button>
-        <button type="button" className="is-primary" onClick={publish} disabled={saving || Boolean(uploading) || issues.length > 0}>Publish website</button>
+        <button type="button" className="ss-editor-layout-action" data-creative-tour-target="layout" onClick={() => { if(isBio){closePanel();bioNav.navigate("hub");}else setStackModeOpen(true); }} disabled={saving || Boolean(uploading)}><LayoutTemplate size={16} aria-hidden="true"/>Change layout</button>
+        <button type="button" className="easy-editing__save" data-dirty={isDirty} data-creative-tour-target="save" onClick={save} disabled={saving || Boolean(uploading) || issues.length > 0}><Save size={16} aria-hidden="true"/>Save changes</button>
+        <button type="button" className="is-primary" onClick={publish} disabled={saving || Boolean(uploading) || issues.length > 0}><Globe size={16} aria-hidden="true"/>Publish website</button>
       </div>
       {issues.length>0&&<p className="easy-editing__action-hint" role="status">Fix the highlighted content issues before saving or publishing.</p>}
     </header>
@@ -376,8 +378,8 @@ export default function EasyEditingTemplateEditor({
     {introOpen&&!bioCustomizing&&<div className="creative-intro" role="region" aria-label="Getting started with editing"><strong>Make your website yours</strong><p>Start with Change layout, choose a section design, customize your content, then select Done and Save changes. Desktop preview gives you a wider canvas; mobile editing is always available.</p><div><button type="button" onClick={()=>finishIntro("desktop")}>Use desktop preview</button><button type="button" onClick={()=>finishIntro("mobile")}>Continue on mobile</button><button type="button" onClick={()=>finishIntro()}>Skip</button></div></div>}
     {error && !bioCustomizing && <p className="easy-editing__error" role="alert">{error}</p>}
     {!bioCustomizing && <section className="easy-editing__canvas" aria-label="Website preview">
-      <div className="easy-editing__canvas-hint">YOUR WEBSITE PREVIEW <span>Tap text, images or buttons to edit</span></div>
-      {supportsSampleContent(manifest.packageId) && <label className="easy-editing__sample-toggle" style={{display:"flex",alignItems:"center",gap:8,padding:"8px 12px"}}><input type="checkbox" checked={showSampleImages} onChange={event=>setShowSampleImages(event.target.checked)}/> Show sample images <small>(preview only)</small></label>}
+      <div className="easy-editing__canvas-hint">YOUR WEBSITE PREVIEW <span>Tap content to edit · Save your draft before leaving</span></div>
+      {supportsSampleContent(manifest.packageId) && <EditorPreviewMode sample={showSampleImages} onChange={setShowSampleImages} disabled={saving||Boolean(uploading)}/>}
       <SampleReviewNotice packageId={manifest.packageId} document={document} displayDocument={display.document} onEditSection={openStackEditing} disabled={saving||Boolean(uploading)}/>
       {Renderer ? <div className="easy-editing__render" onClickCapture={selectFromCanvas} onSubmitCapture={(event) => { event.preventDefault(); event.stopPropagation(); }} onDoubleClickCapture={(event) => { event.preventDefault(); event.stopPropagation(); }}><Renderer document={display.document} preview assetUrls={display.assetUrls}/></div> : <p className="easy-editing__note">This template renderer is unavailable.</p>}
     </section>}
@@ -439,9 +441,9 @@ export default function EasyEditingTemplateEditor({
           {activeStackDefinition.editor.length === 0 && <p className="easy-editing__note">This section has no editable settings declared yet. Its design is preserved.</p>}
         </div> : <p className="easy-editing__note">This section is not present in the current website document.</p>}
       </>}
-      <footer className="easy-editing__panel-footer"><span>Changes appear on your website preview.</span><button type="button" onClick={closePanel}>Done</button></footer>
+      <footer className="easy-editing__panel-footer"><span>Done closes this panel. Save changes stores your draft.</span><button type="button" disabled={saving||Boolean(uploading)} onClick={closePanel}>Done</button></footer>
     </aside>}
-    {bioCustomizing && <StackModeErrorBoundary onClose={bioNav.exit}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onClose={bioNav.exit} previewDevice={previewDevice} onPreviewDeviceChange={setPreviewDevice} showSampleImages={showSampleImages} onShowSampleImagesChange={setShowSampleImages} bioNav={bioNav} bioTools={{onDoneItem:async()=>{if(await save())bioNav.back();},onEditContent:type=>{bioNav.exit();openStackEditing(type);},uploadPhoto:uploadBioPhoto,busy:saving||Boolean(uploading),uploadError:error,canUndo,canRedo,undo,redo,isDirty,recoveryWarning,recoveryProtected:Boolean(recoveryScope)&&!recoveryWarning}}/></StackModeErrorBoundary>}
+    {bioCustomizing && <StackModeErrorBoundary onClose={bioNav.exit}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onClose={bioNav.exit} previewDevice={previewDevice} onPreviewDeviceChange={setPreviewDevice} showSampleImages={showSampleImages} onShowSampleImagesChange={setShowSampleImages} bioNav={bioNav} bioTools={{onDoneItem:async()=>{if(await save())bioNav.back();},onEditContent:type=>{bioNav.exit();openStackEditing(type);},uploadPhoto:uploadBioPhoto,saving,busy:saving||Boolean(uploading),uploadError:error,canUndo,canRedo,undo,redo,isDirty,recoveryWarning,recoveryProtected:Boolean(recoveryScope)&&!recoveryWarning}}/></StackModeErrorBoundary>}
     {tourStep>0&&!introOpen&&!(isBio&&bioNav.crop)&&<aside className="creative-tour" role="region" aria-label="Editing tutorial" aria-live="polite"><small>GETTING STARTED · {tourStep} OF 4</small><strong>{["","Start with Change layout","Explore your website","Return to Easy Editing","Save your changes"][tourStep]}</strong><p>{["","Open Change layout to see the full customization workspace.","Tap a website section to explore layouts, or use the design tools. Changes are yours to keep or undo.","Choose Done when ready. Your selected preview device will remain the same.","Use Save changes to store your draft. Publishing is a separate action."][tourStep]}</p><div>{tourStep===1?<button type="button" disabled={saving||Boolean(uploading)} onClick={()=>{closePanel();bioNav.navigate("hub");}}>Open Change layout</button>:tourStep===2?<button type="button" onClick={()=>setTourStep(3)}>Next</button>:tourStep===3?<button type="button" disabled={saving||Boolean(uploading)} onClick={()=>bioNav.exit()}>Return to editor</button>:<button type="button" onClick={finishTour}>Finish tutorial</button>}<button type="button" onClick={finishTour}>Skip tutorial</button></div></aside>}
     {isBio && bioNav.crop && <BioPhotoEditor file={bioNav.crop.file} ratio={bioNav.crop.ratio} onCancel={()=>bioNav.finish(null)} onApply={file=>bioNav.finish(file)}/>}
     {stackModeOpen && <StackModeErrorBoundary onClose={() => setStackModeOpen(false)}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onUploadImage={onUploadImage} onAssetUploaded={(result) => setAssetUrls((current) => ({ ...current, [result.assetId]: result.publicUrl }))} onClose={() => setStackModeOpen(false)} /></StackModeErrorBoundary>}
