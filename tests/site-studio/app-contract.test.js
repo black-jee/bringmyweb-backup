@@ -155,7 +155,7 @@ test("the app entry separates published websites from the authenticated Site Stu
 test("gallery cards are rendered from filtered active registered packages through the reusable card", () => {
   assert.ok(workspace.includes("visibleTemplates.map((templatePackage) => {") && workspace.includes("<StudioTemplateCard key={packageId}"));
   assert.ok(workspace.includes('import { StudioTemplateCard } from "./refresh/StudioTemplateCard.jsx"'));
-  assert.ok(workspace.includes("onUse={createSite}"));
+  assert.match(workspace,/onUse=\{\(id,document\)=>COMMERCIAL_PRICING_PREVIEW \? showTemplateStart\(id,selectedPaletteId,"templates"\) : createSite\(id,document\)\}/);
   assert.ok(templateCard.includes("metadata.name"));
   assert.ok(templateCard.includes("metadata.description"));
   assert.ok(templateCard.includes("manifest.packageId"));
