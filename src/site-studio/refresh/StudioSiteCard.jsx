@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { ArrowRight, Bell, Clock3, CreditCard, ExternalLink, Globe2, LifeBuoy, MoreHorizontal, Trash2 } from "lucide-react";
 import "../reconstruction/library.css";
+import "../reconstruction/collection-cards.css";
 import {publicationPresentation} from "../legal/publication-recovery.js";
 export function StudioSiteCard({ site, Preview, loadPreview, previewRevision, busy, enquiryCount, onEdit, onPreview, onCopyLink, onOpenEnquiries, showEnquiries=false, onUnpublish, onRename, onDelete, onBilling, onReport, formatUpdatedAt }) {
  const presentation=publicationPresentation(site),published=presentation.live, countReady=Number.isInteger(enquiryCount);
