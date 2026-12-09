@@ -96,3 +96,38 @@
 @keyframes bmw-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @keyframes bmw-fade{from{opacity:0}to{opacity:1}}
 @keyframes bmw-float{50%{transform:translateY(-5px)}}
+
+/* Interactive business discovery; demo styles remain isolated from published sites. */
+.bmw-landing{--bmw-ink:#1E1B4B;--bmw-muted:#64748B;--bmw-purple:#4F46E5;--bmw-lilac:#F3F0FF;--bmw-paper:#FAF9F6;font-family:Inter,system-ui,sans-serif}
+.bmw-landing .bmw-primary-cta{background:#4F46E5;border-radius:16px}
+.bmw-landing .bmw-primary-cta:hover{background:#3730a3}
+.bmw-landing .bmw-hero{gap:clamp(20px,4vw,56px)}
+.bmw-landing .bmw-hero h1{font-size:clamp(44px,5.4vw,72px);letter-spacing:-.06em}
+.bmw-goals{display:grid;gap:10px;margin-top:24px}
+.bmw-goals button{display:grid;grid-template-columns:1fr auto;gap:6px;text-align:left;padding:16px;border:1px solid #ECEAF3;border-radius:16px;background:#fff;color:#1E1B4B;font:inherit;font-weight:700;cursor:pointer}
+.bmw-goals button[aria-pressed=true]{border-color:#6366F1;background:#F3F0FF;box-shadow:0 0 0 1px #6366F1}
+.bmw-goals small{grid-column:1/-1;font-size:12px;font-weight:400;color:#475569;line-height:1.5}
+.bmw-live-demo{min-width:0;border:1px solid #ECEAF3;border-radius:24px;background:#fff;box-shadow:0 24px 64px #312e8120;overflow:hidden}
+.bmw-demo-toolbar,.bmw-demo-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:16px}
+.bmw-demo-toolbar strong{font-size:14px}
+.bmw-demo-toolbar>div,.bmw-demo-footer>div{display:flex;gap:6px}
+.bmw-demo-toolbar button{border:1px solid #ECEAF3;background:#fff;color:#1E1B4B;border-radius:10px;padding:9px 12px;cursor:pointer;font:inherit;font-size:12px}
+.bmw-demo-toolbar button[aria-pressed=true]{background:#EDE9FE;border-color:#6366F1}
+.bmw-demo-stage{padding:18px;background:radial-gradient(at top left,#EDE9FE,#F8FAFC);min-height:360px;display:flex;align-items:flex-start;justify-content:center}
+.bmw-demo-site{width:100%;max-width:520px;background:white;border:1px solid #ECEAF3;border-radius:18px;overflow:hidden;transition:max-width .18s ease}
+.bmw-demo-site.bmw-demo-mobile{max-width:245px}
+.bmw-demo-banner{padding:24px;background:var(--demo-accent);color:white}
+.bmw-demo-banner small{font-size:10px;font-weight:700;letter-spacing:.12em}
+.bmw-demo-banner h2{font-size:clamp(24px,3vw,38px);line-height:1.08;margin:12px 0;letter-spacing:-.04em}
+.bmw-demo-banner p{margin:0;font-size:12px;line-height:1.5}
+.bmw-demo-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px}
+.bmw-demo-mobile .bmw-demo-items{grid-template-columns:1fr}
+.bmw-demo-items article{display:grid;gap:5px;min-width:0;padding:10px;background:#F8FAFC;border-radius:12px;font-size:12px}
+.bmw-demo-items small{color:#475569;font-size:10px}
+.bmw-demo-symbol{min-height:64px;border-radius:8px;display:grid;place-items:center;background:#EDE9FE;color:var(--demo-accent);font-size:24px;font-weight:700}
+.bmw-demo-action{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 28px);margin:0 14px 14px;padding:12px;background:var(--demo-accent);color:#fff;border:0;border-radius:12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+.bmw-demo-feedback{margin:0 14px 14px;font-size:12px;color:#334155;line-height:1.5}
+.bmw-demo-footer{font-size:12px;color:#475569}
+.bmw-demo-footer button{width:36px;height:36px;border:2px solid white;box-shadow:0 0 0 1px #CBD5E1;border-radius:50%;display:grid;place-items:center;color:white;cursor:pointer}
+.bmw-landing :is(button,a):focus-visible{outline:3px solid #6366F1;outline-offset:4px}
+@media(max-width:600px){.bmw-demo-toolbar,.bmw-demo-footer{padding:12px}.bmw-demo-stage{padding:10px}.bmw-demo-banner{padding:18px}.bmw-demo-toolbar button{min-height:44px}.bmw-demo-footer button{width:44px;height:44px}}
