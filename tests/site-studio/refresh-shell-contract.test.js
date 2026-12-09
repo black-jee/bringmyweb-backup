@@ -20,7 +20,7 @@ test("My Sites and Template Gallery use the separate refresh shell", async () =>
   assert.match(workspace, /setTemplateSearch/);
   assert.match(workspace, /setTemplateCategory/);
   assert.match(workspace, /setTemplateTier/);
-  for (const callback of ["onUse={createSite}", "onEdit={openSite}", "onPreview={openPreview}", "onOpenEnquiries={openEnquiries}", "onUnpublish={unpublish}", "onCopyLink={copyPublicLink}"]) {
+  for (const callback of ["showTemplateStart(id,selectedPaletteId,\"templates\") : createSite(id,document)", "onEdit={openSite}", "onPreview={openPreview}", "onOpenEnquiries={openEnquiries}", "onUnpublish={unpublish}", "onCopyLink={copyPublicLink}"]) {
     assert.ok(workspace.includes(callback), "existing workspace action was removed: " + callback);
   }
 });
@@ -78,7 +78,7 @@ test("Template Gallery uses a reusable card and retains live preview and creatio
   assert.match(workspace, /import \{ StudioTemplateCard \} from "\.\/refresh\/StudioTemplateCard\.jsx"/);
   assert.match(workspace, /<StudioTemplateCard key=\{packageId\}/);
   assert.match(workspace, /Preview=\{TemplateGalleryLivePreview\}/);
-  assert.match(workspace, /onUse=\{createSite\}/);
+  assert.match(workspace, /onUse=\{\(id,document\)=>COMMERCIAL_PRICING_PREVIEW \? showTemplateStart\(id,selectedPaletteId,"templates"\) : createSite\(id,document\)\}/);
   for (const token of ["Full preview", "Use template", "resolveTemplateCapabilityLabels", "Included template capabilities", "metadata.tags"]) {
     assert.ok(card.includes(token), "missing template card behavior: " + token);
   }
@@ -297,7 +297,7 @@ test("affiliate navigation preserves the callback contract and is gated at both 
  const handler=workspace.slice(workspace.indexOf('const setScreen = useCallback'),workspace.indexOf('const beginWebsiteLoad'));
  assert.match(workspace,/const AFFILIATE_ENABLED = import\.meta\.env\.VITE_SITE_AFFILIATE_ENABLED === "true"/);
  assert.match(handler,/if \(next === "affiliate" && !AFFILIATE_ENABLED\) return/);
- assert.match(handler,/\["sites", "templates", "template-preview", "profile", "billing", "help", "inbox", "affiliate"\]\.includes\(next\)/);
+ assert.match(handler,/\["sites", "templates", "template-preview", "template-start", "profile", "billing", "help", "inbox", "affiliate"\]\.includes\(next\)/);
  assert.ok(handler.indexOf("workspaceLoadScope.close()")>=0 && handler.indexOf("workspaceLoadScope.close()")<handler.indexOf("setScreenState(next)"));
  assert.doesNotMatch(handler,/window\.location\.assign/);
  assert.match(workspace,/requested === "affiliate" \? \(AFFILIATE_ENABLED \? "affiliate" : "sites"\)/);
