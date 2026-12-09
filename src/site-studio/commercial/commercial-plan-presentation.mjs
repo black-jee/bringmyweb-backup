@@ -20,7 +20,9 @@ export function validateCatalogue(data,packageId){
   terms.add(row.days);
   const account=row.account_price;
   if(account!=null&&(!["standard","introductory","personal","exceptional"].includes(account.price_reason)||!(account.price_reason==="exceptional"?validExceptional(account.due_minor,row.standard_minor,account.discount_bps):validMoney(account.due_minor)&&account.discount_bps==null)||account.due_minor>row.standard_minor||(account.price_reason==="standard"&&account.due_minor!==row.standard_minor)||(account.price_reason==="introductory"&&account.due_minor!==row.first_minor)||(account.price_reason!=="standard"&&account.due_minor>=row.standard_minor)))throw Error("Invalid account review");
-  return {days:row.days,revision:row.revision,first_minor:row.first_minor,standard_minor:row.standard_minor,account_price:account?{due_minor:account.due_minor,price_reason:account.price_reason,discount_bps:account.discount_bps??null}:null};
+  const campaign=row.campaign;
+  if(campaign!=null&&(typeof campaign.title!=="string"||campaign.title.length<3||campaign.title.length>80||typeof campaign.ends_at!=="string"||!Number.isFinite(Date.parse(campaign.ends_at))))throw Error("Invalid campaign");
+  return {days:row.days,revision:row.revision,first_minor:row.first_minor,standard_minor:row.standard_minor,campaign:campaign?{title:campaign.title,ends_at:campaign.ends_at}:null,account_price:account?{due_minor:account.due_minor,price_reason:account.price_reason,discount_bps:account.discount_bps??null}:null};
  }).sort((a,b)=>a.days-b.days);
 }
 export function validateDraftReview(data,term){
@@ -53,7 +55,7 @@ export function publishingCards(packageId,rows=[],quotes={},shortPlans=shortPlan
   const due=q?.due_minor??r.account_price?.due_minor??r.standard_minor;
   const regular=q?.renewal_minor??r.standard_minor;
   const reason=q?.price_reason??r.account_price?.price_reason??"standard";
-  return {kind:"fixed",days,title:days===90?"90-day access":"Annual",subtitle:days===90?"Build momentum for your business":"A full year of online presence",standardMinor:regular,displayMinor:due,firstMinor:r.first_minor,reason,verified:!!q,accountReviewed:!!r.account_price,changed:!!q&&(q.revision!==r.revision||q.renewal_minor!==r.standard_minor||(r.account_price&&q.due_minor!==r.account_price.due_minor))};
+  return {kind:"fixed",days,title:days===90?"90-day access":"Annual",subtitle:days===90?"Build momentum for your business":"A full year of online presence",standardMinor:regular,displayMinor:due,firstMinor:r.first_minor,reason,campaign:reason==="introductory"&&due===r.first_minor&&(!q||q.revision===r.revision)?r.campaign:null,verified:!!q,accountReviewed:!!r.account_price,changed:!!q&&(q.revision!==r.revision||q.renewal_minor!==r.standard_minor||(r.account_price&&q.due_minor!==r.account_price.due_minor))};
  }).filter(Boolean);
  const available=cards.filter(c=>Number.isSafeInteger(c.displayMinor)&&c.days>0&&!c.proposed);
  const lowest=available.length>1?available.reduce((a,b)=>a.displayMinor*b.days<=b.displayMinor*a.days?a:b):null;
