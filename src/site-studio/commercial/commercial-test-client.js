@@ -5,12 +5,12 @@ function validMoney(v){return Number.isSafeInteger(v)&&v>=50000&&v<=10000000}
 
 function validTime(v){return typeof v==="string"&&Number.isFinite(Date.parse(v))}
 
-function validTerms(v){return !!v&&v.currency==="INR"&&typeof v.expires_at==="string"&&Number.isFinite(Date.parse(v.expires_at))&&(v.price_reason==="exceptional"?[90,365].includes(v.days)&&v.flex_daily_minor==null&&Number.isInteger(v.exception_discount_bps)&&v.exception_discount_bps>=1&&v.exception_discount_bps<=9000&&Number.isSafeInteger(v.renewal_minor)&&v.renewal_minor>=50000&&v.renewal_minor<=10000000&&v.due_minor===Math.ceil(v.renewal_minor*(10000-v.exception_discount_bps)/10000):v.exception_discount_bps!=null?false:v.price_reason==="flex"?Number.isInteger(v.days)&&v.days>=1&&v.days<=30&&Number.isInteger(v.flex_daily_minor)&&v.flex_daily_minor>=1000&&v.flex_daily_minor<=10000&&v.due_minor===v.days*v.flex_daily_minor&&v.renewal_minor===v.due_minor:[90,365].includes(v.days)&&Number.isSafeInteger(v.due_minor)&&v.due_minor>=50000&&v.due_minor<=10000000&&Number.isSafeInteger(v.renewal_minor)&&v.renewal_minor>=v.due_minor&&v.renewal_minor<=10000000&&v.flex_daily_minor==null&&["standard","personal","introductory"].includes(v.price_reason))}
+function validTerms(v){return !!v&&v.currency==="INR"&&typeof v.expires_at==="string"&&Number.isFinite(Date.parse(v.expires_at))&&(v.price_reason==="exceptional"?[90,365].includes(v.days)&&v.flex_daily_minor==null&&Number.isInteger(v.exception_discount_bps)&&v.exception_discount_bps>=1&&v.exception_discount_bps<=9000&&Number.isSafeInteger(v.renewal_minor)&&v.renewal_minor>=50000&&v.renewal_minor<=10000000&&v.due_minor===Math.ceil(v.renewal_minor*(10000-v.exception_discount_bps)/10000):v.exception_discount_bps!=null?false:v.price_reason==="monthly"?v.days===30&&v.flex_daily_minor==null&&Number.isSafeInteger(v.due_minor)&&v.due_minor>=1000&&v.due_minor<=10000000&&v.renewal_minor===v.due_minor:v.price_reason==="flex"?Number.isInteger(v.days)&&v.days>=1&&v.days<=30&&Number.isInteger(v.flex_daily_minor)&&v.flex_daily_minor>=1000&&v.flex_daily_minor<=10000&&v.due_minor===v.days*v.flex_daily_minor&&v.renewal_minor===v.due_minor:[90,365].includes(v.days)&&Number.isSafeInteger(v.due_minor)&&v.due_minor>=50000&&v.due_minor<=10000000&&Number.isSafeInteger(v.renewal_minor)&&v.renewal_minor>=v.due_minor&&v.renewal_minor<=10000000&&v.flex_daily_minor==null&&["standard","personal","introductory"].includes(v.price_reason))}
 
-export function validateQuote(v,days){if(!validTerms(v)||v.review_only!==true||!validId(v.quote_id)||v.days!==days)throw Error("commercial_quote_invalid");return v}
+export function validateQuote(v,days,kind=days<=30?"flex":"fixed"){if(!validTerms(v)||v.review_only!==true||!validId(v.quote_id)||v.days!==days||(kind==="monthly"?v.price_reason!=="monthly":kind==="flex"?v.price_reason!=="flex":kind!=="fixed"||["monthly","flex"].includes(v.price_reason)))throw Error("commercial_quote_invalid");return v}
 
 export function validateCheckoutState(v){
- if(!v||typeof v.enabled!=="boolean"||!("reservation" in v))throw Error("commercial_state_invalid");
+ if(!v||typeof v.enabled!=="boolean"||(v.monthly_enabled!==undefined&&typeof v.monthly_enabled!=="boolean")||!("reservation" in v))throw Error("commercial_state_invalid");
  const r=v.reservation;
  if(r!==null){
   if(!validTerms(r)||![r.id,r.quote_id,r.project_id,r.draft_id].every(validId)||!["reserved","submitted"].includes(r.status)||typeof r.can_cancel!=="boolean"||typeof r.reconciliation_required!=="boolean")throw Error("commercial_reservation_invalid");
@@ -24,7 +24,7 @@ export function reservationAction(state,scope,now=Date.now()){
  if(!state)return "loading";
  if(!r)return state.enabled?"reserve":"disabled";
  if(r.project_id!==scope.projectId||r.draft_id!==scope.draftId)return "other_site";
- const enabled=state.enabled&&(r.price_reason!=="flex"||state.flex_enabled===true)&&(r.price_reason!=="exceptional"||state.exception_enabled===true);
+ const enabled=state.enabled&&(r.price_reason!=="flex"||state.flex_enabled===true)&&(r.price_reason!=="exceptional"||state.exception_enabled===true)&&(r.price_reason!=="monthly"||state.monthly_enabled===true);
  if(r.status==="reserved")return !enabled?"disabled":Date.parse(r.expires_at)<=now?"expired":"checkout";
  if(r.order_status==="pending")return enabled?"checkout":"disabled";
  if(r.order_status==="created")return enabled?"check_then_resume":"recover";
@@ -32,7 +32,7 @@ export function reservationAction(state,scope,now=Date.now()){
 }
 
 export function validateCheckoutOrder(o,r){
- if(!validTerms(r)||!o||!validId(o.orderRecordId)||typeof o.orderId!=="string"||!/^order_[A-Za-z0-9_-]{1,120}$/.test(o.orderId)||typeof o.keyId!=="string"||!/^rzp_test_[A-Za-z0-9]+$/.test(o.keyId)||o.mode!=="test"||o.projectId!==r.project_id||o.quoteId!==r.quote_id||o.reservationId!==r.id||o.amount!==r.due_minor||o.currency!==r.currency||o.durationDays!==r.days||o.planId!==(r.price_reason==="flex"?"commercial_test_flex":r.days===90?"commercial_test_90d":"commercial_test_365d")||(r.order_id&&o.orderRecordId!==r.order_id))throw Error("commercial_checkout_contract_mismatch");
+ if(!validTerms(r)||!o||!validId(o.orderRecordId)||typeof o.orderId!=="string"||!/^order_[A-Za-z0-9_-]{1,120}$/.test(o.orderId)||typeof o.keyId!=="string"||!/^rzp_test_[A-Za-z0-9]+$/.test(o.keyId)||o.mode!=="test"||o.projectId!==r.project_id||o.quoteId!==r.quote_id||o.reservationId!==r.id||o.amount!==r.due_minor||o.currency!==r.currency||o.durationDays!==r.days||o.planId!==(r.price_reason==="monthly"?"commercial_test_monthly":r.price_reason==="flex"?"commercial_test_flex":r.days===90?"commercial_test_90d":"commercial_test_365d")||(r.order_id&&o.orderRecordId!==r.order_id))throw Error("commercial_checkout_contract_mismatch");
  return o;
 }
 
