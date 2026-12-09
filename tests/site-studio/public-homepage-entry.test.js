@@ -9,7 +9,7 @@ const publicApp = readFileSync(new URL("../../src/site-studio/SiteStudioPublicAp
 test("public root opens the business examples before signup", () => {
   assert.doesNotMatch(entry, /isMarketingHomeRoute|BringMyWebLanding/);
   assert.match(entry, /: import\("\.\/site-studio\/SiteStudioApp\.jsx"\)/);
-  assert.match(authApp, /if \(isPublicHomeRoute\) return <Suspense[^\n]+<BusinessHome\//);
+  assert.match(authApp, /if \(isPublicHomeRoute\) return <Suspense[^\n]+<BusinessHome\s+legalPreview=\{canShowLegalDraft\(deploymentAccess,"\?legal-preview=1"\)\}\s*\/>/);
 });
 
 test("customer signup and login routes remain handled by the authentication experience", () => {
