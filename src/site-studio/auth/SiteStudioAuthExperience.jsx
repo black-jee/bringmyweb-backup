@@ -159,6 +159,18 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
   const emailSubmitLock = useRef(false);
 
   const googleSubmitLock = useRef(false);
+  useEffect(() => {
+    const onPageShow = event => {
+      // Back navigation from the Google account picker can restore the form
+      // from the browser's back/forward cache with its old pending UI.
+      if (event.persisted && googleSubmitLock.current) {
+        googleSubmitLock.current = false;
+        setBusy(false);
+      }
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
   const signInWithGoogle = async () => {
     if (busy || googleSubmitLock.current || emailSubmitLock.current) return;
     googleSubmitLock.current = true;
