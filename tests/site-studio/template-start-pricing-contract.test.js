@@ -5,7 +5,10 @@ const read=p=>readFileSync(new URL("../../src/site-studio/"+p,import.meta.url),"
 const workspace=read("SiteStudioWorkspace.jsx"),review=read("commercial/CommercialPriceShowcase.jsx"),home=read("commercial/BusinessHome.jsx");
 const between=(s,a,b)=>{const start=s.indexOf(a),end=s.indexOf(b,start+1);assert.ok(start>=0&&end>start);return s.slice(start,end);};
 test("landing and gallery remain free of plan catalogue displays",()=>{
- assert.doesNotMatch(home,/CommercialPriceGuide|CommercialPriceShowcase|TemplateStartReview|BioStudio|SkillBridge|₹/);
+ assert.doesNotMatch(home,/CommercialPriceGuide|CommercialPriceShowcase|TemplateStartReview|commercial_test_template_catalogue|prepare_quote|reserve_quote|startPaidCheckout|₹/);
+ assert.match(home,/Illustrative sample/);
+ assert.match(home,/Nothing was sent in this sample\./);
+ assert.doesNotMatch(home,/fetch\s*\(|supabase\.|\.rpc\(/);
  const gallery=between(workspace,'if (screen === "templates")','if(screen==="template-start"');
  assert.doesNotMatch(gallery,/CommercialPriceGuide|CommercialPriceShowcase|TemplateStartReview/);
  assert.match(gallery,/showTemplateStart\(id,selectedPaletteId,"templates"\)/);
