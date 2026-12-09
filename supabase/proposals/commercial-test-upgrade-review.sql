@@ -1,6 +1,6 @@
 -- Review-only commercial Test Mode upgrade pricing. No charge, reservation, or entitlement mutation.
--- Depends on all prior commercial proposals. The annual target uses the current standard
--- price, not an introductory price or a personal offer. This is a proposed upgrade policy.
+-- Depends on all prior commercial proposals including verified refunds and short campaigns.
+-- 90-day or annual targets use the current standard price, never an introductory or private offer.
 -- Credit only proven unused purchased time, including queued early-renewal segments.
 -- Historical legacy predecessors whose unused paid amount cannot be proven are held for review.
 create function private.commercial_test_upgrade_segment_credit(
@@ -17,7 +17,7 @@ begin
 end $$;
 revoke all on function private.commercial_test_upgrade_segment_credit(integer,timestamptz,timestamptz,timestamptz) from public,anon,authenticated,service_role;
 
-create function public.commercial_test_review_upgrade(p_project uuid)
+create function public.commercial_test_review_upgrade(p_project uuid,p_target_days integer)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
  actor uuid:=auth.uid(); as_of timestamptz; b public.site_billing_accounts%rowtype;
@@ -31,12 +31,14 @@ begin
    raise exception 'account_unavailable' using errcode='42501';
  end if;
  if p_project is null then raise exception 'commercial_upgrade_project_required' using errcode='22023'; end if;
+ if p_target_days is null or p_target_days not in (90,365) then raise exception 'commercial_upgrade_target_unavailable';end if;
+ if current_setting('transaction_isolation')<>'read committed' then raise exception 'commercial_requires_read_committed';end if;
  perform pg_advisory_xact_lock(hashtextextended(actor::text,0));
  perform pg_advisory_xact_lock(hashtextextended('site-test-payment:'||p_project::text,0));
  -- Reuse the account-level barrier: no competing financial intent may alter the source.
  perform private.commercial_test_assert_new_intent(actor,p_project,null);
  select * into b from public.site_billing_accounts x where x.project_id=p_project and x.owner_user_id=actor for share;
- if not found or b.pricing_version<>'bmw-commercial-test-v1' or b.billing_plan_id is distinct from 'commercial_test_90d' then
+ if not found or b.pricing_version is distinct from 'bmw-commercial-test-v1' or b.billing_plan_id is null or b.billing_plan_id not in ('commercial_test_monthly','commercial_test_flex','commercial_test_90d') or (b.billing_plan_id='commercial_test_90d' and p_target_days<>365) then
    raise exception 'commercial_upgrade_source_not_eligible' using errcode='55000';
  end if;
  if not exists(select 1 from private.commercial_test_acquisitions a where a.account_id=actor and not a.needs_review) then
@@ -46,8 +48,8 @@ begin
  if not found then raise exception 'commercial_upgrade_publication_required' using errcode='55000'; end if;
  select * into v from public.site_versions x where x.id=pub.version_id and x.project_id=p_project and x.owner_user_id=actor;
  if not found then raise exception 'commercial_upgrade_template_mismatch' using errcode='55000'; end if;
- perform pg_advisory_xact_lock(hashtextextended('commercial-price:'||v.package_id||':365',0));
- select * into price from private.commercial_price_revisions x where x.package_id=v.package_id and x.days=365 order by x.revision desc limit 1 for share;
+ perform pg_advisory_xact_lock(hashtextextended('commercial-price:'||v.package_id||':'||p_target_days::text,0));
+ select * into price from private.commercial_price_revisions x where x.package_id=v.package_id and x.days=p_target_days order by x.revision desc limit 1 for share;
  if not found then raise exception 'commercial_upgrade_target_unavailable' using errcode='55000'; end if;
  as_of:=clock_timestamp();
  if private.test_checkout_state(p_project,actor,as_of) is distinct from 'active'
@@ -55,8 +57,8 @@ begin
  or not private.site_legal_action_allowed(actor,p_project,null,null) then
    raise exception 'commercial_upgrade_source_not_eligible' using errcode='55000';
  end if;
- target_end:=as_of+interval '8760 hours';
- if b.billing_period_end>=target_end then raise exception 'commercial_upgrade_would_not_extend_access' using errcode='55000'; end if;
+ target_end:=as_of+make_interval(hours=>p_target_days*24);
+ if b.billing_period_end is null or b.billing_period_end>=target_end then raise exception 'commercial_upgrade_would_not_extend_access' using errcode='55000'; end if;
  provider:=b.razorpay_order_id;
  expected_end:=b.billing_period_end;
  loop
@@ -85,11 +87,12 @@ begin
    into captures,exact_capture from private.site_test_payment_webhook_events e
     where e.order_id=o.id and e.verification_source in ('webhook','checkout_api','reconciliation_api') and e.processing_status in ('received','processed');
    if captures<>1 or not exact_capture then raise exception 'commercial_upgrade_source_evidence_invalid' using errcode='55000'; end if;
-   -- Review-only: actual provider refund ingestion is not installed. Do not infer
-   -- that a support ticket was refunded or credit money flagged for reconciliation.
+   -- Review-only: provider inventory and dispute completeness are not established.
+   -- Do not credit a known refund or a payment flagged for reconciliation.
    if exists(select 1 from private.site_customer_support_tickets k where k.owner_user_id=actor and k.test_refund_payment_id=c.provider_payment_id)
-   or exists(select 1 from private.commercial_test_refund_simulations f where f.order_id=c.order_id)
+   or exists(select 1 from private.commercial_test_verified_refunds f where f.order_id=c.order_id)
    then raise exception 'commercial_upgrade_refund_review_required' using errcode='55000'; end if;
+   if c.duration_days>=p_target_days then raise exception 'commercial_upgrade_target_not_longer';end if;
    piece:=private.commercial_test_upgrade_segment_credit(t.amount_minor,c.starts_at,c.expires_at,as_of);
    credit:=credit+piece;
    segments:=segments||jsonb_build_array(jsonb_build_object('order_id',c.order_id,'amount_minor',t.amount_minor,
@@ -105,10 +108,14 @@ begin
  return jsonb_build_object('review_only',true,'payment_enabled',false,'currency','INR','project_id',p_project,
    'package_id',v.package_id,'package_version',v.package_version,'schema_version',v.schema_version,'published_version_id',pub.version_id,
    'source_plan_id',b.billing_plan_id,'source_expires_at',b.billing_period_end,'source_order_id',seen[1],
-   'target_plan_id','commercial_test_365d','target_days',365,'target_revision',price.revision,'target_amount_minor',price.standard_minor,
+   'target_plan_id',case when p_target_days=90 then 'commercial_test_90d' else 'commercial_test_365d' end,'target_days',p_target_days,'target_revision',price.revision,'target_amount_minor',price.standard_minor,
    'unused_credit_minor',credit,'amount_due_minor',price.standard_minor-credit,'credit_segments',segments,
    'quote_as_of',as_of,'illustrative_target_expires_at',target_end,'commission_minor',0,
    'requires_verified_refund_check',true);
 end $$;
+revoke all on function public.commercial_test_review_upgrade(uuid,integer) from public,anon,authenticated,service_role;
+grant execute on function public.commercial_test_review_upgrade(uuid,integer) to authenticated;
+-- Compatibility wrapper for the existing annual-only review fixture.
+create function public.commercial_test_review_upgrade(p_project uuid) returns jsonb language sql security invoker set search_path='' as $select public.commercial_test_review_upgrade(p_project,365)$;
 revoke all on function public.commercial_test_review_upgrade(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.commercial_test_review_upgrade(uuid) to authenticated;
