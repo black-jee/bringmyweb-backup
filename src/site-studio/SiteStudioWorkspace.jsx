@@ -1,4 +1,4 @@
-import { CommercialPriceGuide, CommercialPriceShowcase } from "./commercial/CommercialPriceShowcase.jsx";
+import { TemplateStartReview, CommercialPriceShowcase } from "./commercial/CommercialPriceShowcase.jsx";
 import { CommercialCheckout } from "./commercial/CommercialCheckout.jsx";
 import { CommercialBillingHistory } from "./commercial/CommercialBillingHistory.jsx";
 import {CREATIVE_PACKAGES} from "./packages/business-creative-presets.js";
@@ -706,10 +706,13 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [templateCategory, setTemplateCategory] = useState("all");
   const [templateTier, setTemplateTier] = useState("all");
   const [previewViewport, setPreviewViewport] = useState("desktop");
-  const [previewThemePreset, setPreviewThemePreset] = useState("rose");
+  const [previewThemePreset, setPreviewThemePreset] = useState(() => new URLSearchParams(window.location.search).get("palette") || "rose");
+  const [templateStartSource,setTemplateStartSource]=useState(()=>new URLSearchParams(window.location.search).get("from")==="preview"?"template-preview":"templates");
+  const templateStartLock=React.useRef(false);
+  const replaceTemplateStartHistory=React.useRef(false);
   const [showTemplateSamples, setShowTemplateSamples] = useState(true);
   const [templatePaletteSelections, setTemplatePaletteSelections] = useState({});
-  const [screen, setScreenState] = useState(() => { const requested = new URLSearchParams(window.location.search).get("page"); const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return requested === "affiliate" ? (AFFILIATE_ENABLED ? "affiliate" : "sites") : IS_PRODUCTION_DEPLOYMENT && requested === "test-payments" ? "sites" : allowed.includes(requested) ? requested : "sites"; });
+  const [screen, setScreenState] = useState(() => { const requested = new URLSearchParams(window.location.search).get("page"); const allowed = ["sites", "templates", "template-preview", ...(COMMERCIAL_PRICING_PREVIEW ? ["template-start"] : []), "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return requested === "affiliate" ? (AFFILIATE_ENABLED ? "affiliate" : "sites") : IS_PRODUCTION_DEPLOYMENT && requested === "test-payments" ? "sites" : allowed.includes(requested) ? requested : "sites"; });
   const [activeDraft, setActiveDraft] = useState(null);
   const [legalPublicationCheck,setLegalPublicationCheck]=useState(null);
   const [legalReview, setLegalReview] = useState(null);
@@ -799,7 +802,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const workspaceLoadScope = useMemo(() => createWorkspaceLoadScope(r2ImageScope), [r2ImageScope]);
   const setScreen = useCallback((next) => {
     if (next === "affiliate" && !AFFILIATE_ENABLED) return;
-    if (workspaceLoadScope.isPending() || ["sites", "templates", "template-preview", "profile", "billing", "help", "inbox", "affiliate"].includes(next)) {
+    if (workspaceLoadScope.isPending() || ["sites", "templates", "template-preview", "template-start", "profile", "billing", "help", "inbox", "affiliate"].includes(next)) {
       if (workspaceLoadScope.close()) { setBusy(false); setRouteRestoring(false); }
       activeImageLeaseRef.current = null;
       setAssetUrls({});
@@ -1323,7 +1326,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const screenUrlRef = React.useRef(window.location.href);
   const initialScreenHistoryRef = React.useRef(true);
   useEffect(() => {
-    const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", ...(AFFILIATE_ENABLED ? ["affiliate"] : [])];
+    const allowed = ["sites", "templates", "template-preview", ...(COMMERCIAL_PRICING_PREVIEW ? ["template-start"] : []), "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", ...(AFFILIATE_ENABLED ? ["affiliate"] : [])];
     const url = new URL(window.location.href);
     const requested = url.searchParams.get("page");
     const previous=window.history.state;
@@ -1354,6 +1357,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       screenUrlRef.current = currentUrl.href;
       const templateId = currentUrl.searchParams.get("template");
       if (templateId && activeTemplatePackages.some((item) => item.manifest.packageId === templateId)) setSelectedTemplateId(templateId);
+      if (next==="template-start" || next==="template-preview") {
+        const palette=currentUrl.searchParams.get("palette")||"";
+        setPreviewThemePreset(getTemplatePreviewPalettes(templateId).some(p=>p.id===palette)?palette:"");
+        if(next==="template-start")setTemplateStartSource(currentUrl.searchParams.get("from")==="preview"?"template-preview":"templates");
+      }
       setScreen(next);
       if (next === "sites") setInboxSite(null);
     };
@@ -1370,14 +1378,31 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       const projectId = activeDraft?.projectId || inboxSite?.id;
       if (["site-preview", "privacy-settings", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox"].includes(screen) && projectId) url.searchParams.set("project", projectId);
       else url.searchParams.delete("project");
-      if (screen === "template-preview") url.searchParams.set("template", selectedTemplateId);
-      else url.searchParams.delete("template");
+      if (screen === "template-preview" || screen === "template-start") {
+        url.searchParams.set("template", selectedTemplateId);
+        if(getTemplatePreviewPalettes(selectedTemplateId).some(p=>p.id===previewThemePreset))url.searchParams.set("palette",previewThemePreset);
+        else url.searchParams.delete("palette");
+        if(screen==="template-start")url.searchParams.set("from",templateStartSource==="template-preview"?"preview":"gallery");
+        else url.searchParams.delete("from");
+      } else { url.searchParams.delete("template");url.searchParams.delete("palette");url.searchParams.delete("from"); }
     }
+    if(screen==="sites"){url.searchParams.delete("palette");url.searchParams.delete("from");}
     const nextUrl = url.pathname + url.search + url.hash;
     if(new URL(nextUrl,window.location.origin).href===window.location.href){screenUrlRef.current=window.location.href;return;}
-    window.history.pushState({ siteStudioScreen: screen }, "", nextUrl);
+    if(screen==="editor-mode"&&replaceTemplateStartHistory.current){
+      replaceTemplateStartHistory.current=false;
+      window.history.replaceState({siteStudioScreen:screen},"",nextUrl);
+    }else window.history.pushState({ siteStudioScreen: screen }, "", nextUrl);
     screenUrlRef.current = new URL(nextUrl, window.location.origin).href;
-  }, [screen, activeDraft?.projectId, inboxSite?.id, selectedTemplateId]);
+  }, [screen, activeDraft?.projectId, inboxSite?.id, selectedTemplateId, previewThemePreset, templateStartSource]);
+
+  const showTemplateStart = (packageId,paletteId,source) => {
+    if(busy||templateStartLock.current||!availableTemplatePackages.some(p=>p.manifest.packageId===packageId&&p.metadata.status==="active"))return;
+    setError("");setNotice("");setSelectedTemplateId(packageId);
+    setPreviewThemePreset(getTemplatePreviewPalettes(packageId).some(p=>p.id===paletteId)?paletteId:"");
+    setTemplateStartSource(source==="template-preview"?"template-preview":"templates");
+    setScreen("template-start");
+  };
 
   const createSite = async (packageId = selectedTemplateId, documentOverride = null, throwOnError = false) => {
     const request = beginWebsiteLoad();
@@ -1408,6 +1433,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (!commitLoadedWebsite(request, loaded, created.project_id, urls)) return;
       request.finish();
       setBusy(false);
+      if(screenRef.current==="template-start")replaceTemplateStartHistory.current=true;
       setScreenState("editor-mode");
       setNotice("Your private " + metadata.name + " website draft is ready.");
       void loadSites();
@@ -2765,7 +2791,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         <p>Choose a one-time publishing duration. No subscription and no automatic renewal.</p>
       </div>
       <PublishingPlanBenefits/>
-      {COMMERCIAL_PRICING_PREVIEW && !COMMERCIAL_CHECKOUT_UI ? <CommercialPriceGuide/> : COMMERCIAL_CHECKOUT_UI ? <div className="bmw-billing-message"><strong>90-day and annual publishing options</strong><span>Open your saved website to check its exact account-specific price, renewal price and availability. No payment is required to review your options.</span></div> : <div className="bmw-billing-plans" aria-label="One-time publishing plans">
+      {COMMERCIAL_PRICING_PREVIEW && !COMMERCIAL_CHECKOUT_UI ? <div className="bmw-billing-message"><strong>Manage publishing for your saved website</strong><span>Open your website and choose Publish to review its current prices, validity and renewal options. Editing and saving remain free.</span></div> : COMMERCIAL_CHECKOUT_UI ? <div className="bmw-billing-message"><strong>90-day and annual publishing options</strong><span>Open your saved website to check its exact account-specific price, renewal price and availability. No payment is required to review your options.</span></div> : <div className="bmw-billing-plans" aria-label="One-time publishing plans">
         {PUBLISHING_PLANS.map((plan) => <article className={"bmw-billing-plan" + (plan.id === "publish_6_months" ? " bmw-billing-plan--best-value" : "")} key={plan.id}>
           <span className="bmw-billing-plan__eyebrow">ONE-TIME PAYMENT</span>
           <h3>{plan.label}</h3>
@@ -2849,7 +2875,6 @@ function SiteStudioWorkspace({ user, onSignOut }) {
               <div><span className="studio-kicker">YOUR WORKSPACE</span><h1>Templates</h1><p>Find a design that fits your idea, then make it yours.</p></div>
               <div className="studio-template-heading-actions"><button className="studio-secondary studio-template-back-button" type="button" onClick={() => setScreen("sites")}><ArrowLeft size={16}/> Back to My Sites</button></div>
             </div>
-            {COMMERCIAL_PRICING_PREVIEW && <CommercialPriceGuide/>}
             <StudioTemplateGalleryControls visibleCount={visibleTemplates.length} totalCount={galleryTemplatePackages.length} templateCategories={templateCategories} templateTiers={templateTiers} packages={galleryTemplatePackages} templateCategory={templateCategory} templateTier={templateTier} onCategoryChange={setTemplateCategory} onTierChange={setTemplateTier}/>
             {visibleTemplates.length ? <div className="studio-template-gallery-grid">
               {visibleTemplates.map((templatePackage) => {
@@ -2860,12 +2885,21 @@ function SiteStudioWorkspace({ user, onSignOut }) {
                   selectedPaletteId={selectedPaletteId}
                   onPaletteChange={(paletteId) => setTemplatePaletteSelections((current) => ({ ...current, [packageId]: paletteId }))}
                   onPreview={(id, paletteId) => { setSelectedTemplateId(id); setPreviewThemePreset(paletteId || ""); setShowTemplateSamples(true); setScreen("template-preview"); }}
-                  onUse={createSite} busy={busy}/>;
+                  onUse={(id,document)=>COMMERCIAL_PRICING_PREVIEW ? showTemplateStart(id,selectedPaletteId,"templates") : createSite(id,document)} busy={busy}/>;
               })}
             </div> : <div className="studio-empty studio-reference-empty studio-template-gallery-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching templates</h2><p>Try another search or choose a different category.</p><button className="studio-secondary" type="button" onClick={() => {setTemplateSearch("");setTemplateCategory("all");setTemplateTier("all");}}>Clear filters</button></div>}
             <footer className="studio-template-gallery-footer"><span>BRINGMYWEB / SITE STUDIO</span><span>{visibleTemplates.length} templates shown</span></footer>
           </section>
     </StudioRefreshShell>;
+  }
+  if(screen==="template-start"&&COMMERCIAL_PRICING_PREVIEW){
+    const chosen=availableTemplatePackages.find(p=>p.manifest.packageId===selectedTemplateId&&p.metadata.status==="active");
+    if(!chosen)return <main className="studio-app"><section className="studio-empty"><h1>Design unavailable</h1><button type="button" className="studio-primary" onClick={()=>setScreen("templates")}>Return to templates</button></section></main>;
+    return <main className="studio-app"><TemplateStartReview key={user.id+":"+selectedTemplateId} client={supabase} packageId={selectedTemplateId} templateName={chosen.metadata.name} busy={busy} error={error} onBack={()=>{setError("");setScreen(templateStartSource);}} onContinue={async()=>{
+      if(busy||templateStartLock.current||screenRef.current!=="template-start")return;
+      templateStartLock.current=true;
+      try{const selectedDocument=applyTemplatePreviewPalette(selectedTemplateId,chosen.defaultDocument,previewThemePreset);await createSite(selectedTemplateId,selectedDocument);}finally{templateStartLock.current=false;}
+    }}/></main>;
   }
   if (screen === "template-preview") return <main className="studio-app studio-template-preview">
     <header className="studio-nav"><button className="studio-back" type="button" onClick={()=>setScreen("templates")}><ArrowLeft size={16}/> Templates</button><span className="studio-brand"><Sparkles size={17}/> {getSiteStudioTemplate(selectedTemplateId)?.metadata.name || "TEMPLATE PREVIEW"}</span><button className="studio-primary" type="button" onClick={() => {
@@ -2874,6 +2908,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         const selectedDocument = sourceDocument
           ? applyTemplatePreviewPalette(selectedTemplateId, sourceDocument, previewThemePreset)
           : null;
+        if(COMMERCIAL_PRICING_PREVIEW){showTemplateStart(selectedTemplateId,previewThemePreset,"template-preview");return;}
         void createSite(selectedTemplateId, selectedDocument);
       }} disabled={busy}>{busy ? "Creating draft…" : "Use this template"} <ArrowRight size={16}/></button></header>
     {error && <div className="studio-alert" role="alert">{error}</div>}
