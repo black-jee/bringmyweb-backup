@@ -69,6 +69,10 @@ begin
    raise exception 'commercial_intent_project_not_owned' using errcode='42501';
  end if;
 
+ if exists(select 1 from private.commercial_test_access_bindings b where b.account_id=p_owner and b.project_id<>p_project) then
+   raise exception 'access_account_already_bound' using errcode='55000';
+ end if;
+
  if exists(select 1 from private.commercial_test_upgrade_submission_intents i join private.commercial_test_upgrade_reservations r on r.id=i.reservation_id where r.account_id=p_owner) then
    raise exception 'commercial_upgrade_submission_requires_resolution' using errcode='55000';
  end if;

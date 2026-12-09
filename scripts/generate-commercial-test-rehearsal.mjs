@@ -104,11 +104,11 @@ const modules=[
   },
   {
     "path": "supabase/proposals/commercial-test-upgrade-reservation.sql",
-    "sha": "32783176b59fd5835a4e414680cf39eff94ac36e"
+    "sha": "a26e8c0300381f6a52dd7bd0e92d459f417d1913"
   },
   {
     "path": "supabase/proposals/commercial-test-upgrade-submission-guard.sql",
-    "sha": "e8791cb498fbf701470269d17b76567260e37e5a"
+    "sha": "943179fc49ee7464d2e430c602ed403fd5567781"
   },
   {
     "path": "supabase/proposals/commercial-test-upgrade-provider-evidence.sql",
