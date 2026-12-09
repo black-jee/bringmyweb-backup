@@ -63,8 +63,19 @@ function PublishingPlanBenefits() {
       <li>Publish one website using your selected template, with hosting on BringMyWeb and a shareable public website link.</li>
       <li>Edit, save and republish the same website as often as you need during your active publishing period, without paying for each update.</li>
       <li>Responsive website layouts for mobile and desktop, with the editing tools available for your selected template.</li>
-      <li>Access to your saved website, plan details and customer support.</li>
+      <li>Access to your saved website and plan details.</li>
+      {CUSTOMER_SUPPORT_ENABLED && <li>Access to customer support through your workspace.</li>}
     </ul>
+    <strong>Why BringMyWeb?</strong>
+    <span>Choose a ready-to-edit business website instead of setting up hosting, installing software or building a layout from scratch. Hosting is included for your selected validity, and you can update your own content without paying for every edit.</span>
+    <details>
+      <summary>Why not use traditional hosting or a free link-in-bio page?</summary>
+      <p>Traditional hosting may suit businesses that need custom development, independent infrastructure or more control. A free link-in-bio page may be enough if you only need to share links. BringMyWeb is designed for customers who want a ready-made business website with the features of their selected template and a simple editing experience.</p>
+    </details>
+    <details>
+      <summary>Do I need to buy hosting or a domain separately?</summary>
+      <p>Separate hosting is not required during your active publishing period. Your plan includes a shareable BringMyWeb website link; a custom domain is not included.</p>
+    </details>
     <strong>Before you pay</strong>
     <span>All paid plans include the same publishing benefits; only the price and validity differ. Payment is one-time, with no automatic renewal. Your paid period starts after payment verification. When it expires, public access pauses but your saved content remains available to edit. Renew to restore public access. A paid plan cannot be transferred to a different website or template. A custom domain is not included.</span>
   </section>;
