@@ -3,7 +3,7 @@ import { createClaimedBaseOrder } from "./claimed-base-order.ts";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const PROVIDER = /^order_[A-Za-z0-9_-]{1,120}$/;
-const safeErrors = new Set(["commercial_quote_checkout_unavailable","flex_checkout_unavailable","commercial_quote_changed","commercial_offer_changed","commercial_reservation_expired_or_released","commercial_existing_order_requires_resolution","commercial_existing_reservation_requires_resolution","commercial_account_already_bound_to_site","commercial_site_not_payable","account_unavailable"]);
+const safeErrors = new Set(["commercial_quote_checkout_unavailable","flex_checkout_unavailable","exception_checkout_unavailable","commercial_quote_changed","commercial_offer_changed","commercial_reservation_expired_or_released","commercial_existing_order_requires_resolution","commercial_existing_reservation_requires_resolution","commercial_account_already_bound_to_site","commercial_site_not_payable","account_unavailable"]);
 
 export function isCommercialTestCheckoutEnabled({ url, flag, lane, mode, keyId }) {
   // Canonical Testing001 project only. No custom domain, embedded credentials,
@@ -31,7 +31,7 @@ export async function runCommercialTestCheckout({ request, config, userClient, a
     const rpc=await userClient.rpc("commercial_test_submit_reservation",{p_quote:input.quoteId,p_reservation:input.reservationId});
     if (rpc.error) {
       const code=safeErrors.has(rpc.error.message)?rpc.error.message:rpc.error.code==="42501"?"site_not_available":"commercial_order_unavailable";
-      return result(code==="account_unavailable"?403:code==="site_not_available"?404:code==="commercial_quote_checkout_unavailable"||code==="flex_checkout_unavailable"||code==="commercial_order_unavailable"?503:409,{error:code});
+      return result(code==="account_unavailable"?403:code==="site_not_available"?404:code==="commercial_quote_checkout_unavailable"||code==="flex_checkout_unavailable"||code==="exception_checkout_unavailable"||code==="commercial_order_unavailable"?503:409,{error:code});
     }
     order=rpc.data;
   } catch { return result(503,{error:"commercial_order_unavailable"}); }
