@@ -158,7 +158,10 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
   const captcha = useAuthTurnstile({ mode, active: !ownerMfa && !isReset });
   const emailSubmitLock = useRef(false);
 
+  const googleSubmitLock = useRef(false);
   const signInWithGoogle = async () => {
+    if (busy || googleSubmitLock.current || emailSubmitLock.current) return;
+    googleSubmitLock.current = true;
     setBusy(true);
     setError("");
     setSuccess("");
@@ -168,19 +171,21 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
         provider: "google",
         options: {
           // /studio is the existing callback URL; do not require a Supabase allowlist change.
-          redirectTo: window.location.origin + "/studio"
+          redirectTo: window.location.origin + "/studio",
+          queryParams: { prompt: "select_account" }
         }
       });
       if (oauthError) throw oauthError;
     } catch (reason) {
       setError(reason?.message || "Google sign-in could not be started. Please try again.");
+      googleSubmitLock.current = false;
       setBusy(false);
     }
   };
 
   const submit = async (event) => {
     event.preventDefault();
-    if (busy || emailSubmitLock.current) return;
+    if (busy || emailSubmitLock.current || googleSubmitLock.current) return;
     emailSubmitLock.current = true;
     let captchaUsed = false;
     const captchaOptions = () => {
