@@ -27,8 +27,8 @@ create table private.commercial_test_exception_offers(
  reason text not null check(length(btrim(reason)) between 8 and 500),
  created_by uuid not null,
  created_at timestamptz not null,
- expires_at timestamptz not null,
- check(expires_at>created_at and expires_at<=created_at+interval '30 days'),
+ expires_at timestamptz,
+ check(expires_at is null or (isfinite(expires_at) and expires_at>created_at)),
  check(final_minor=private.commercial_test_exception_price(standard_minor,discount_bps))
 );
 create table private.commercial_test_exception_rates(
@@ -38,8 +38,8 @@ create table private.commercial_test_exception_rates(
  reason text not null check(length(btrim(reason)) between 8 and 500),
  created_by uuid not null,
  starts_at timestamptz not null,
- ends_at timestamptz not null,
- check(ends_at>starts_at and ends_at<=starts_at+interval '90 days')
+ ends_at timestamptz,
+ check(ends_at is null or (isfinite(ends_at) and ends_at>starts_at))
 );
 create table private.commercial_test_exception_revocations(
  kind text not null check(kind in ('offer','rate')),
@@ -90,9 +90,9 @@ begin
  select * into strict price from private.commercial_price_revisions where package_id=p_package and days=p_days order by revision desc limit 1 for share;
  if price.revision<>p_revision then raise exception 'exception_catalog_changed'; end if;
  now_at:=clock_timestamp();
- if p_expiry is null or p_expiry<=now_at or p_expiry>now_at+interval '30 days' then raise exception 'exception_offer_expiry_invalid'; end if;
+ if p_expiry is not null and (not isfinite(p_expiry) or p_expiry<=now_at) then raise exception 'exception_offer_expiry_invalid'; end if;
  if p_reason is null or length(btrim(p_reason)) not between 8 and 500 then raise exception 'exception_reason_required'; end if;
- if exists(select 1 from private.commercial_test_exception_offers o where o.customer_id=p_customer and o.package_id=p_package and o.days=p_days and o.expires_at>now_at
+ if exists(select 1 from private.commercial_test_exception_offers o where o.customer_id=p_customer and o.package_id=p_package and o.days=p_days and (o.expires_at is null or o.expires_at>now_at)
   and not exists(select 1 from private.commercial_test_exception_revocations r where r.kind='offer' and r.exception_id=o.id)) then raise exception 'exception_offer_already_exists'; end if;
  insert into private.commercial_test_exception_offers(customer_id,package_id,days,revision,standard_minor,discount_bps,final_minor,reason,created_by,created_at,expires_at)
  values(p_customer,p_package,p_days,p_revision,price.standard_minor,p_discount_bps,private.commercial_test_exception_price(price.standard_minor,p_discount_bps),btrim(p_reason),actor,now_at,p_expiry)
@@ -115,9 +115,9 @@ begin
   and not exists(select 1 from private.account_deletion_jobs j where j.user_id=a.owner_user_id))
  then raise exception 'exception_affiliate_unavailable'; end if;
  now_at:=clock_timestamp();
- if p_expiry is null or p_expiry<=now_at or p_expiry>now_at+interval '90 days' then raise exception 'exception_rate_expiry_invalid'; end if;
+ if p_expiry is not null and (not isfinite(p_expiry) or p_expiry<=now_at) then raise exception 'exception_rate_expiry_invalid'; end if;
  if p_reason is null or length(btrim(p_reason)) not between 8 and 500 then raise exception 'exception_reason_required'; end if;
- if exists(select 1 from private.commercial_test_exception_rates e where e.affiliate_id=p_affiliate and e.ends_at>now_at
+ if exists(select 1 from private.commercial_test_exception_rates e where e.affiliate_id=p_affiliate and (e.ends_at is null or e.ends_at>now_at)
    and not exists(select 1 from private.commercial_test_exception_revocations r where r.kind='rate' and r.exception_id=e.id)) then raise exception 'exception_rate_already_exists'; end if;
  insert into private.commercial_test_exception_rates(affiliate_id,rate_bps,reason,created_by,starts_at,ends_at)
  values(p_affiliate,p_rate_bps,btrim(p_reason),actor,now_at,p_expiry) returning id into result;
@@ -131,7 +131,7 @@ create function private.commercial_test_exception_rate_at(p_affiliate uuid,p_at 
 returns table(exception_id uuid,rate_bps integer)
 language sql stable set search_path='' as $$
  select e.id,e.rate_bps from private.commercial_test_exception_rates e
- where e.affiliate_id=p_affiliate and e.starts_at<=p_at and p_at<e.ends_at
+ where e.affiliate_id=p_affiliate and e.starts_at<=p_at and (e.ends_at is null or p_at<e.ends_at)
  and not exists(select 1 from private.commercial_test_exception_revocations r where r.kind='rate' and r.exception_id=e.id and r.revoked_at<=p_at)
  order by e.starts_at desc,e.id desc limit 1
 $$;
