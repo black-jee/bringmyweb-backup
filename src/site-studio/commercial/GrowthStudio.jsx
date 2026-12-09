@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from "react";
+import {OwnerFlexPrices} from "./FlexPublishReview.jsx";
 import {percentBps,durationHours,optionalExpiry,discountFinal,validateGrowthOverview} from "./growth-studio-client.js";
 const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const template=v=>v==="tpl_biostudio_v1"?"BioStudio":v==="tpl_skillbridge_education_v1"?"My SkillBridge":"Any one launch template";
@@ -62,6 +63,7 @@ export default function GrowthStudio({client}){
     <button className="bhavishya-primary" disabled={disabled||kind==="offer"&&estimate===null}>{busy?"Saving…":"Save "+(kind==="pass"?"access pass":kind==="offer"?"personal offer":"special commission")}</button>
    </form>
   </article>
+  {(import.meta.env.VITE_FLEX_PUBLISH_REVIEW === "true" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co")&&<OwnerFlexPrices client={client}/>}
   <h2>Recent growth records</h2><p>Up to 100 of each type. Configured exceptional pricing is not evidence of a payment or payout. Access pass records do not prove a live public route.</p>
   {records.length===0&&overview&&<p>No records found.</p>}
   {records.map(r=><article className="bhavishya-review-card" key={r.kind+":"+r.id}><strong>{r.recipient_email||"Historical account"} · {r.kind==="pass"?"Complimentary pass":r.kind==="offer"?"Personal offer":"Partner rate"}</strong><p>{r.status} · {r.kind==="pass"?r.duration_hours+" hours · "+template(r.allowed_package):r.kind==="offer"?money(r.final_minor)+" · "+r.days+" days":r.rate_bps/100+"%"}</p><p>{r.reason}</p><p>{r.kind==="pass"?(r.ends_at?"Access period ends: "+date(r.ends_at):"Claim deadline: "+date(r.claim_by)):"Expiry: "+date(r.expires_at||r.ends_at)}</p><p>Record ID: {r.id}</p>
