@@ -26,7 +26,9 @@ export function validateHistoryPage(data,projectId=null,limit=25){
    !["frozen_settlement","verified_current_billing","unavailable"].includes(row.period_source)||
    ![null,"open","closed"].includes(row.refund_review_status)||
    !Number.isInteger(row.capture_count)||row.capture_count<0||
-   ![null,"standard","personal","introductory"].includes(row.price_reason))throw Error("history_contract_invalid");
+   ![null,"standard","personal","introductory","flex"].includes(row.price_reason)||
+   (row.price_reason==="flex"&&(row.source_lane!=="test_base"||row.plan_id!=="commercial_test_flex"||row.duration_days>30||row.quoted_amount_minor<1000*row.duration_days||row.quoted_amount_minor>10000*row.duration_days||row.quoted_amount_minor%row.duration_days!==0))||
+   (row.plan_id==="commercial_test_flex"&&row.price_reason!=="flex"))throw Error("history_contract_invalid");
   for(const field of ["captured_amount_minor","recorded_paid_amount_minor"]){
    if(row[field]!==null&&(!isMinor(row[field])||row[field]!==row.quoted_amount_minor))throw Error("history_amount_invalid");
   }
@@ -45,7 +47,7 @@ export function validateHistoryPage(data,projectId=null,limit=25){
 export function historyPresentation(row){
  const labels={paid:"Paid / verified",historical_recorded_paid:"Historical recorded payment",failed:"Order closed / failed",checking_payment:"Checking payment",awaiting_payment:"Awaiting payment",preparing:"Preparing checkout",payment_review:"Payment review required",refund_review:"Refund review",captured_pending_fulfillment:"Captured · publication pending"};
  const recovery=row.source_lane==="test_base"&&["awaiting_payment","checking_payment","captured_pending_fulfillment","payment_review"].includes(row.payment_status)&&["requesting","provider_unknown","created","paid"].includes(row.order_status);
- return {status:labels[row.payment_status],term:(row.order_kind==="upgrade"?"Upgrade · ":"")+row.duration_days+" days",showPeriod:row.period_source!=="unavailable",recovery,mode:row.source_lane==="legacy_publishing"?"Legacy publishing record · provider mode not established":"Razorpay Test Mode",paidLabel:row.recorded_paid_amount_minor!==null?(row.source_lane==="legacy_publishing"?"Historically recorded amount":"Recorded paid amount"):null,refundLabel:row.refund_review_status==="open"?"Review open — no refund confirmation":row.refund_review_status==="closed"?"Review closed — not proof of refund":row.payment_status==="refund_review"?"Refund status needs review":null};
+ return {status:labels[row.payment_status],term:(row.order_kind==="upgrade"?"Upgrade · ":row.price_reason==="flex"?"Flex Publish · ":"")+row.duration_days+(row.duration_days===1?" day":" days"),showPeriod:row.period_source!=="unavailable",recovery,mode:row.source_lane==="legacy_publishing"?"Legacy publishing record · provider mode not established":"Razorpay Test Mode",paidLabel:row.recorded_paid_amount_minor!==null?(row.source_lane==="legacy_publishing"?"Historically recorded amount":"Recorded paid amount"):null,refundLabel:row.refund_review_status==="open"?"Review open — no refund confirmation":row.refund_review_status==="closed"?"Review closed — not proof of refund":row.payment_status==="refund_review"?"Refund status needs review":null};
 }
 
 export async function fetchHistoryPage(client,projectId,cursor=null,limit=25){
