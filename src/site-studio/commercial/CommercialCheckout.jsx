@@ -33,7 +33,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
  const sameSite=r&&r.project_id===projectId&&r.draft_id===draftId;
  const finish=()=>{
    lock.current=false;
-   if(alive.current){setBusy(false);onBusy(false);setRefresh(v=>v+1);}
+   if(alive.current){setState(null);setQuote(null);setBusy(false);onBusy(false);setRefresh(v=>v+1);}
  };
  const report=async status=>{
    if(!alive.current)return;
