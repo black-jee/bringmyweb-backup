@@ -70,3 +70,20 @@ test("explicit live mode accepts only live credentials and retains path restrict
   assert.equal((await requestRazorpayApi({ ...options, mode: "live", keyId: "rzp_live_unit123" })).ok, true);
   assert.equal(calls, 1);
 });
+
+test("refund discovery permits only bounded Test Mode GET collection pages", async () => {
+  const calls=[];
+  const fetchImpl=async(url,init)=>{calls.push({url,init});return response({entity:"collection",count:0,items:[]});};
+  const base={keyId,keySecret,fetchImpl};
+  for(const skip of [0,100,900]){
+    const r=await requestRazorpayApi({...base,path:"payments/pay_unit_123/refunds?count=100&skip="+skip});
+    assert.equal(r.ok,true);
+  }
+  for(const path of ["payments/pay_unit_123/refunds","payments/pay_unit_123/refunds?count=100&skip=1","payments/pay_unit_123/refunds?count=100&skip=1000","payments/pay_unit_123/refunds?count=101&skip=0","payments/pay_unit_123/refunds?count=100&skip=0&extra=1"]){
+    await assert.rejects(requestRazorpayApi({...base,path}),/razorpay_api_path_not_allowed/);
+  }
+  await assert.rejects(requestRazorpayApi({...base,path:"payments/pay_unit_123/refunds?count=100&skip=0",method:"POST"}),/razorpay_api_path_not_allowed/);
+  await assert.rejects(requestRazorpayApi({...base,path:"payments/pay_unit_123/refunds?count=100&skip=0",mode:"live",keyId:"rzp_live_unit123"}),/razorpay_api_path_not_allowed/);
+  assert.equal(calls.length,3);
+  assert.ok(calls.every(c=>c.init.method==="GET"&&c.init.body===undefined));
+});
