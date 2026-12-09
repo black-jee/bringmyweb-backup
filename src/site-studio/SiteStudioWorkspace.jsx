@@ -1,5 +1,6 @@
 import { CustomerPriceReview } from "./commercial/PrivateOfferReview.jsx";
 import { CommercialCheckout } from "./commercial/CommercialCheckout.jsx";
+import { CommercialBillingHistory } from "./commercial/CommercialBillingHistory.jsx";
 import {CREATIVE_PACKAGES} from "./packages/business-creative-presets.js";
 import {canOpenSiteEnquiries} from "./refresh/site-enquiry-access.js";
 import {SKILL_PACKAGE} from "./packages/skillbridge-education/design-presets.js";
@@ -1072,7 +1073,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   };
 
   useEffect(() => {
-    if (screen === "billing" && BILLING_HISTORY_AVAILABLE) void loadPaymentHistory();
+    if (screen === "billing" && BILLING_HISTORY_AVAILABLE && !COMMERCIAL_CHECKOUT_UI) void loadPaymentHistory();
   }, [screen, loadPaymentHistory]);
 
   useEffect(() => {
@@ -2657,7 +2658,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       <div className="bmw-page-heading"><span className="studio-kicker">RAZORPAY TEST MODE</span><h1>Test transactions</h1><p>Order and payment records for this website, including server verification and webhook delivery.</p></div>
       <div className="bmw-billing-message" role="status"><strong>Test Mode payment records · Owner only</strong><span>Only the signed-in owner can view these records. A verified captured payment activates the selected plan. Public access also depends on publishing and policy checks.</span></div>
       {testPaymentError && <div className="studio-alert" role="alert">{testPaymentError}<button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()}>Try again</button></div>}
-      {testPaymentLoading || (!testHistoryReady && !testPaymentError) ? <StudioLoadingSkeleton variant="rows" count={2}/> : testPaymentTransactions.length ? <div className="studio-test-payment-list">
+      {COMMERCIAL_CHECKOUT_UI ? <CommercialBillingHistory key={user.id+":"+activeDraft.projectId} client={supabase} projectId={activeDraft.projectId} sites={sites} onReconcile={reconcileTestPaymentTransaction} disabled={Boolean(reconcilingTransactionId)} onRefreshAccess={()=>void loadTestPaymentTransactions()}/> : testPaymentLoading || (!testHistoryReady && !testPaymentError) ? <StudioLoadingSkeleton variant="rows" count={2}/> : testPaymentTransactions.length ? <div className="studio-test-payment-list">
         {testPaymentTransactions.map((item) => {
           const plan = PUBLISHING_PLANS.find((entry) => entry.id === item.plan_id);
           const status = String(item.order_status || "unknown").replaceAll("_", " ");
@@ -2680,7 +2681,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           </article>;
         })}
       </div> : <div className="bmw-billing-message"><strong>No Test Mode transactions yet</strong><span>When you place a Test Mode order, its provider status and reconciliation history will appear here.</span></div>}
-      <button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()} disabled={testPaymentLoading}>Refresh transaction details</button>
+      {!COMMERCIAL_CHECKOUT_UI && <button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()} disabled={testPaymentLoading}>Refresh transaction details</button>}
     </section>
   </StudioRefreshShell>;
 
@@ -2727,7 +2728,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
               <span className="bmw-billing-record__site">{site.name}</span>
               <strong>{details.title}</strong>
               <p>{details.note}</p>
-              {plan ? <p>Plan: {plan.label} · {plan.durationDays} days</p> : null}
+              {plan ? <p>Plan: {plan.label} · {plan.durationDays} days</p> : COMMERCIAL_CHECKOUT_UI && ["commercial_test_90d","commercial_test_365d"].includes(account?.billing_plan_id) ? <p>Plan: {account.billing_plan_id==="commercial_test_90d"?"90-day":"Annual"} publishing</p> : null}
               {periodStart ? <p>Started: {formatBillingDate(periodStart)}</p> : null}
               {periodEnd ? <p>Access ends: {formatBillingDate(periodEnd)}</p> : null}
               {Number.isFinite(remainingSeconds) ? <p>{remainingSeconds > 0 ? "Time remaining: " + formatTrialRemaining(remainingSeconds) : "Access period ended"}</p> : null}
@@ -2758,7 +2759,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         <p>Choose a one-time publishing duration. No subscription and no automatic renewal.</p>
       </div>
       <PublishingPlanBenefits/>
-      <div className="bmw-billing-plans" aria-label="One-time publishing plans">
+      {COMMERCIAL_CHECKOUT_UI ? <div className="bmw-billing-message"><strong>90-day and annual publishing options</strong><span>Open your saved website to check its exact account-specific price, renewal price and availability. No payment is required to review your options.</span></div> : <div className="bmw-billing-plans" aria-label="One-time publishing plans">
         {PUBLISHING_PLANS.map((plan) => <article className={"bmw-billing-plan" + (plan.id === "publish_6_months" ? " bmw-billing-plan--best-value" : "")} key={plan.id}>
           <span className="bmw-billing-plan__eyebrow">ONE-TIME PAYMENT</span>
           <h3>{plan.label}</h3>
@@ -2767,8 +2768,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           {plan.savingsRupees > 0 ? <span className="bmw-billing-plan__saving">Save ₹{plan.savingsRupees} vs monthly</span> : <span className="bmw-billing-plan__detail">Flexible short-term option</span>}
           <span className="bmw-billing-plan__detail">No automatic renewal</span>
         </article>)}
-      </div>
-      {BILLING_HISTORY_AVAILABLE ? <section className="bmw-billing-payment-history" aria-labelledby="studio-billing-payment-history-title">
+      </div>}
+      {COMMERCIAL_CHECKOUT_UI ? <CommercialBillingHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site)} onRefreshAccess={()=>void loadBillingStatuses()}/> : BILLING_HISTORY_AVAILABLE ? <section className="bmw-billing-payment-history" aria-labelledby="studio-billing-payment-history-title">
         <div className="bmw-billing-section-title"><h2 id="studio-billing-payment-history-title">Payment history</h2><p>Recent one-time orders across your websites. References are masked for safety.</p></div>
         {paymentHistoryError ? <div className="studio-alert" role="alert">{paymentHistoryError}<button className="studio-secondary" type="button" onClick={() => void loadPaymentHistory()} disabled={paymentHistoryLoading}>Try again</button></div> : null}
         {paymentHistoryLoading ? <StudioLoadingSkeleton variant="rows" count={2}/> : paymentHistory.length ? <div className="bmw-billing-list">
