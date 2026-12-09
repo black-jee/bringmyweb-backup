@@ -37,18 +37,19 @@ export function shortPlanReview(data,packageId){
  const monthly=data?.monthly,flex=data?.flex;
  const hasMonthly=!!data&&Object.prototype.hasOwnProperty.call(data,"monthly");
  const hasFlex=!!data&&Object.prototype.hasOwnProperty.call(data,"flex");
+ const campaign=(v,rate)=>{if(v.regular_minor===undefined&&v.campaign==null)return {regularMinor:rate,campaign:null};if(!validMoney(v.regular_minor,1000)||v.regular_minor<rate||(v.kind==="flex"&&v.regular_minor>10000))throw Error("Invalid regular short-plan price");const c=v.campaign;if(c==null){if(v.regular_minor!==rate)throw Error("Unexplained short-plan discount");return {regularMinor:rate,campaign:null};}if(v.regular_minor<=rate||typeof c.title!=="string"||c.title.length<3||c.title.length>80||typeof c.ends_at!=="string"||!Number.isFinite(Date.parse(c.ends_at)))throw Error("Invalid short-plan campaign");return {regularMinor:v.regular_minor,campaign:{title:c.title,ends_at:c.ends_at}};};
  const reviewed=(v,kind)=>v?.kind===kind&&v.review_only===true&&typeof v.payment_enabled==="boolean"&&(!v.payment_enabled||data.payment_enabled===true)&&Number.isSafeInteger(v.revision)&&v.revision>0;
  if(hasMonthly&&monthly!==null&&(!reviewed(monthly,"monthly")||monthly.sku!=="commercial_test_monthly"||monthly.days!==30||!validMoney(monthly.amount_minor,1000)))throw Error("Invalid monthly catalogue");
  if(hasFlex&&flex!==null&&(!reviewed(flex,"flex")||flex.sku!=="commercial_test_flex"||flex.max_days!==30||!validMoney(flex.daily_minor,1000)||flex.daily_minor>10000))throw Error("Invalid Flex catalogue");
  return {
-  monthly:hasMonthly?(monthly?{amountMinor:monthly.amount_minor,revision:monthly.revision,source:"catalogue",paymentEnabled:monthly.payment_enabled}:null):fallback?{amountMinor:fallback.monthlyMinor,source:"proposal"}:null,
-  flex:hasFlex?(flex?{dailyMinor:flex.daily_minor,revision:flex.revision,source:"catalogue",paymentEnabled:flex.payment_enabled}:null):fallback?{dailyMinor:fallback.flexDailyMinor,source:"proposal"}:null
+  monthly:hasMonthly?(monthly?{amountMinor:monthly.amount_minor,...campaign(monthly,monthly.amount_minor),revision:monthly.revision,source:"catalogue",paymentEnabled:monthly.payment_enabled}:null):fallback?{amountMinor:fallback.monthlyMinor,source:"proposal"}:null,
+  flex:hasFlex?(flex?{dailyMinor:flex.daily_minor,...campaign(flex,flex.daily_minor),revision:flex.revision,source:"catalogue",paymentEnabled:flex.payment_enabled}:null):fallback?{dailyMinor:fallback.flexDailyMinor,source:"proposal"}:null
  };
 }
 export function publishingCards(packageId,rows=[],quotes={},shortPlans=shortPlanReview(null,packageId)){
  const monthly=shortPlans.monthly;
  const cards=REVIEW_TERMS.map(days=>{
-  if(days===30)return monthly?{kind:"monthly",days,title:"Monthly",subtitle:"Keep it simple for one month",proposed:monthly.paymentEnabled!==true,paymentEnabled:monthly.paymentEnabled===true,standardMinor:monthly.amountMinor,displayMinor:monthly.amountMinor,source:monthly.source,revision:monthly.revision}:null;
+  if(days===30)return monthly?{kind:"monthly",days,title:"Monthly",subtitle:"Keep it simple for one month",proposed:monthly.paymentEnabled!==true,paymentEnabled:monthly.paymentEnabled===true,standardMinor:monthly.regularMinor??monthly.amountMinor,displayMinor:monthly.amountMinor,campaign:monthly.campaign??null,source:monthly.source,revision:monthly.revision}:null;
   const r=rows.find(row=>row.days===days);
   if(!r)return {kind:"fixed",days,title:days===90?"90-day access":"Annual",subtitle:days===90?"Build momentum for your business":"A full year of online presence",unavailable:true};
   const q=quotes[days];
