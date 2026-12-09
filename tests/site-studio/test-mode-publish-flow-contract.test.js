@@ -275,8 +275,8 @@ test("checkout exit refreshes only owner-scoped order history and exposes resuma
   assert.match(loader, /setBlockedPlanOrder\(\{ \.\.\.openOrder, plan: existingPlan \|\| null \}\)/);
   // Legacy orders keep their recovery card; commercial orders use the separate
   // same-site reconciliation panel rather than entering legacy checkout.
-  assert.match(workspace, /blockedPlanOrder && !\(COMMERCIAL_CHECKOUT_UI && \["commercial_test_90d","commercial_test_365d","commercial_test_flex"\]\.includes\(blockedPlanOrder\.plan_id\)\) && <div className="bmw-billing-message" role="status"/);
-  assert.match(workspace, /COMMERCIAL_CHECKOUT_UI && activeDraft\?\.draftId \? <CommercialCheckout/);
+  assert.match(workspace, /blockedPlanOrder && !\(COMMERCIAL_CHECKOUT_UI && \["commercial_test_90d","commercial_test_365d","commercial_test_flex","commercial_test_monthly"\]\.includes\(blockedPlanOrder\.plan_id\)\) && <div className="bmw-billing-message" role="status"/);
+  assert.match(workspace, /COMMERCIAL_CHECKOUT_UI && activeDraft\?\.draftId && <CommercialCheckout/);
   assert.match(workspace, /Continue existing/);
   assert.match(workspace, /blockedPlanOrder\.order_status === "paid"[\s\S]*?reconcileTestPaymentTransaction\(blockedPlanOrder\.transaction_id\)/);
   assert.match(workspace, /Reconcile paid order/);
