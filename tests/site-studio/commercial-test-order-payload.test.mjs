@@ -88,3 +88,9 @@ test('provider timeout leaves a durable reconciliation requirement in the mock',
   assert.equal(retry.status,409);
   assert.equal(f.posts,0);
 });
+
+test("monthly payload requires exact fixed plan identity and amount",()=>{
+ const monthly={...order,plan_id:"commercial_test_monthly",price_reason:"monthly",duration_days:30,amount_minor:39900,renewal_minor:39900};
+ assert.equal(buildCommercialTestOrderPayload(monthly).amount,39900);
+ for(const bad of [{plan_id:"commercial_test_flex"},{price_reason:"standard"},{duration_days:29},{renewal_minor:45000},{flex_daily_minor:1330},{exception_discount_bps:100},{amount_minor:999},{payment_mode:"live"}])assert.throws(()=>buildCommercialTestOrderPayload({...monthly,...bad}));
+});
