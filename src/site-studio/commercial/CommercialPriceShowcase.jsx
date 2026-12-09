@@ -66,7 +66,7 @@ export function CommercialPriceShowcase({client,draftId,packageId,templateName})
    const q=quotes[term];return <article key={term}><span className="bmw-commercial-tag">{term===365?"LOWEST DAILY COST":"GET STARTED"}</span><h3>{term===365?"Annual access":"90-day access"}</h3>
     <strong>{q?money(q.due_minor/100):loading?"Checking…":"Unavailable"}</strong>
     <p>{term} days of hosting · one website</p>
-    {q&&<><p>{q.price_reason==="introductory"?"First-purchase price":q.price_reason==="personal_offer"?"Personal offer":"Your reviewed price"}</p><p>Current renewal: {money(q.renewal_minor/100)}</p></>}
+    {q&&<><p>{q.price_reason==="introductory"?"First-purchase price":["personal","personal_offer","exceptional"].includes(q.price_reason)?"Personal offer":"Your reviewed price"}</p><p>Current renewal: {money(q.renewal_minor/100)}</p></>}
     <button className="studio-secondary" type="button" disabled>Checkout not released</button>
    </article>;
   })}</div>
