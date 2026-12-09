@@ -22,6 +22,8 @@ import { attachRefundReviews, canRequestLiveRefundReview, normalizeRefundReason,
 import { StudioRefreshShell } from "./refresh/StudioRefreshShell.jsx";
 import WebsiteActionDialog from "./reconstruction/WebsiteActionDialog.jsx";
 import PaymentConsentDialog from "./reconstruction/PaymentConsentDialog.jsx";
+import PolicyAcceptanceDialog from "./legal/PolicyAcceptanceDialog.jsx";
+import { ensureLegalAcceptance, legalDraftScope } from "./legal/publishing-policy-review.js";
 import RefundReviewDialog from "./reconstruction/RefundReviewDialog.jsx";
 import { StudioSiteCard } from "./refresh/StudioSiteCard.jsx";
 import { StudioTemplateCard } from "./refresh/StudioTemplateCard.jsx";
@@ -73,6 +75,8 @@ function PublishingPlanBenefits() {
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const SITE_STUDIO_DEPLOYMENT_ENVIRONMENT = String(import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT || (typeof __VERCEL_ENV__ === "string" ? __VERCEL_ENV__ : "development")).toLowerCase();
 const IS_PRODUCTION_DEPLOYMENT = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "production";
+// Only Testing001 Preview has the acceptance API installed. No production activation.
+const LEGAL_ACCEPTANCE_PREVIEW = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
 const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
 const R2_READ_ENDPOINT = releasedR2Endpoint({ enabled: import.meta.env.VITE_SITE_R2_READ_ENABLED === "true", environment: SITE_STUDIO_DEPLOYMENT_ENVIRONMENT, supabaseUrl: SUPABASE_URL, privateDelivery: PRIVATE_ASSET_DELIVERY_ENABLED, endpoint: import.meta.env.VITE_SITE_R2_ENDPOINT, productionReady: import.meta.env.VITE_SITE_R2_PRODUCTION_READY === "true", productionSchemaReady: import.meta.env.VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY === "true", publicEnforcement: import.meta.env.VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED === "true" });
 const R2_UPLOAD_REQUESTED = import.meta.env.VITE_SITE_R2_UPLOAD_ENABLED === "true";
@@ -686,6 +690,45 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [templatePaletteSelections, setTemplatePaletteSelections] = useState({});
   const [screen, setScreenState] = useState(() => { const requested = new URLSearchParams(window.location.search).get("page"); const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return requested === "affiliate" ? (AFFILIATE_ENABLED ? "affiliate" : "sites") : IS_PRODUCTION_DEPLOYMENT && requested === "test-payments" ? "sites" : allowed.includes(requested) ? requested : "sites"; });
   const [activeDraft, setActiveDraft] = useState(null);
+  const [legalReview, setLegalReview] = useState(null);
+  const legalReviewResolver = React.useRef(null);
+  const legalReviewScopeRef = React.useRef(null);
+  const legalReviewMounted = React.useRef(false);
+  const currentLegalScope = screen === "publish-plans" ? legalDraftScope(user.id, activeDraft) : null;
+  legalReviewScopeRef.current = currentLegalScope;
+  const resolveLegalReview = useCallback((accepted) => {
+    const pending = legalReviewResolver.current;
+    legalReviewResolver.current = null;
+    setLegalReview(null);
+    pending?.resolve(accepted === true && pending.scope === legalReviewScopeRef.current);
+  }, []);
+  useEffect(() => {
+    legalReviewMounted.current = true;
+    return () => {
+      legalReviewMounted.current = false;
+      const pending = legalReviewResolver.current;
+      legalReviewResolver.current = null;
+      pending?.resolve(false);
+    };
+  }, []);
+  useEffect(() => {
+    if (legalReviewResolver.current && legalReviewResolver.current.scope !== currentLegalScope) resolveLegalReview(false);
+  }, [currentLegalScope, resolveLegalReview]);
+  const reviewPublishingPolicies = async (draft) => {
+    if (!LEGAL_ACCEPTANCE_PREVIEW) return true;
+    const scope = legalDraftScope(user.id, draft);
+    const isCurrent = () => legalReviewMounted.current && scope !== null && legalReviewScopeRef.current === scope;
+    return ensureLegalAcceptance({
+      client: supabase, draft, isCurrent,
+      requestReview: state => {
+        if (!isCurrent() || legalReviewResolver.current || paymentConsentResolver.current) return Promise.resolve(false);
+        return new Promise(resolve => {
+          legalReviewResolver.current = { scope, resolve };
+          setLegalReview({ scope, state });
+        });
+      }
+    });
+  };
   const activeHistoryScope = activeDraft?.projectId ? user.id + ":" + activeDraft.projectId : null;
   const latestHistoryScope = React.useRef(activeHistoryScope);
   latestHistoryScope.current = activeHistoryScope;
@@ -1587,6 +1630,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     setError("");
     setNotice("");
     try {
+      if (!await reviewPublishingPolicies(draft)) return;
       // Production must claim explicitly; generic publication uses existing access.
       const args = {p_site_draft_id: draft.draftId, p_expected_revision: draft.revision};
       const { data, error: publishError } = await (IS_PRODUCTION_DEPLOYMENT && action === "activate"
@@ -1669,6 +1713,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     setCheckoutBusy(true);
     setError("");
     try {
+      if (!await reviewPublishingPolicies(activeDraft)) return;
       const { data, error } = await supabase.rpc("replace_my_test_checkout", {
         p_project_id: projectId, p_old_order_id: blockedPlanOrder.transaction_id,
         p_plan_id: plan.id, p_client_request_id: clientRequestId,
@@ -1705,6 +1750,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     // runs; a retry/resume must not erase the only route back to that order.
     try {
       const requestStorageKey = "bringmyweb:publishing-order:" + activeDraft.projectId + ":" + plan.id;
+      // A known existing payable order must remain recoverable. New intents review policy first.
+      if (!blockedPlanOrder && !await reviewPublishingPolicies(activeDraft)) return;
       let clientRequestId = "";
       try {
         clientRequestId = window.localStorage.getItem(requestStorageKey) || "";
@@ -2030,6 +2077,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         const alreadyCompleted = await reconcileUpgradePayment(savedPending.orderRecordId);
         if (alreadyCompleted) return;
       }
+      // Recover existing orders before requesting consent for any new payment intent.
+      if (!savedPending?.orderRecordId && !await reviewPublishingPolicies(activeDraft)) return;
       let quote = savedPending?.quote || null;
       if (!quote) {
         const { data: quoteRows, error: quoteError } = await supabase.rpc(
@@ -2453,6 +2502,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
 
   if (screen === "publish-plans" && activeDraft) return <StudioRefreshShell className="studio-billing-page studio-publish-choice-page" activeScreen="billing" breadcrumb="Choose a publishing plan" onNavigate={(next) => { if (next === "sites") { setScreen("sites"); return; } setScreen(next); }} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     {paymentConsent && <PaymentConsentDialog key={paymentConsent.id} request={paymentConsent} onResolve={resolvePaymentConsent}/>}
+    {legalReview && legalReview.scope === currentLegalScope && <PolicyAcceptanceDialog key={legalReview.scope + ":" + legalReview.state.version} client={supabase} state={legalReview.state} onResolve={resolveLegalReview}/>}
     {websiteAction?.kind === "plan-switch" && <WebsiteActionDialog key={websiteAction.orderId + ":" + websiteAction.plan.id} action={websiteAction} busy={checkoutBusy} onCancel={()=>{if (!websiteActionLock.current) setWebsiteAction(null);}} onConfirm={confirmWebsiteAction}/>}
     <section className="studio-dashboard bmw-billing-layout" ref={checkoutPageRef} tabIndex={-1}>
       <button className="studio-back" type="button" onClick={() => setScreen("site-preview")}><ArrowLeft size={16}/> Back to website</button>
