@@ -36,3 +36,12 @@ export async function discoverCommercialTestRefunds({payment,providerGet,maxPage
  return {payment,providerOrder:last.orderId,capturedMinor:last.amountMinor,reportedRefundedMinor:last.refundedMinor,processedMinor,processedIds:processed.map(r=>r.id),pendingCount:pending.length,
  complete:ended&&stable&&pending.length===0&&processedMinor===last.refundedMinor,payable:false};
 }
+
+// An internal request names exactly one provider identifier. Never accept amounts,
+// pagination parameters, local user IDs, credentials, or release overrides.
+export function parseCommercialRefundReviewRequest(body){
+ if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).length!==1)throw Error("invalid_refund_review_request");
+ if(typeof body.refundId==="string"&&refundId.test(body.refundId))return {kind:"refund",id:body.refundId};
+ if(typeof body.paymentId==="string"&&paymentId.test(body.paymentId))return {kind:"inventory",id:body.paymentId};
+ throw Error("invalid_refund_review_request");
+}
