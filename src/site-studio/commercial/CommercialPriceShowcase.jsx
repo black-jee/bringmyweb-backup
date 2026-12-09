@@ -50,11 +50,12 @@ function FixedPlanCard({card,loading,publish}){
    {card.bestDailyValue&&<span className="bmw-plan-value-label">Best daily value</span>}</div>
   <h3>{card.title}</h3><p>{card.subtitle}</p>
   {card.unavailable?<strong className="bmw-plan-amount">{loading?"Checking…":"Unavailable"}</strong>:<>
-   {card.discountMinor>0&&<div className="bmw-plan-offer"><span>{priceLabel(card.reason)}</span><span>Save {money(card.discountMinor)}</span></div>}
+   {card.discountMinor>0&&<div className="bmw-plan-offer"><span>{card.campaign?.title||priceLabel(card.reason)}</span><span>Save {money(card.discountMinor)}</span></div>}
    <div className="bmw-plan-price-row">{card.discountMinor>0&&<del>{money(card.standardMinor)}</del>}<strong className="bmw-plan-amount">{money(price)}</strong><small>/ {card.days} days</small></div>
    <p className="bmw-plan-daily">About {money(Math.round(price/card.days))}/day · paid once</p>
    {card.proposed?<p className="bmw-plan-note">Proposed monthly price · not available to purchase yet.</p>:<>
     {!card.accountReviewed&&!card.verified&&card.firstMinor<card.standardMinor&&<p className="bmw-plan-first-offer">First eligible purchase: <b>{money(card.firstMinor)}</b> · eligibility confirmed before payment.</p>}
+    {card.campaign&&<p className="bmw-plan-note">Offer ends {new Date(card.campaign.ends_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})} IST. Subject to eligibility at checkout.</p>}
     {card.discountMinor>0&&<p className="bmw-plan-note">For this eligible purchase only. Regular renewal: {money(card.standardMinor)} / {card.days} days.</p>}
     {card.changed&&<p className="bmw-plan-note" role="status">Your verified price has changed. Review this updated amount before purchasing.</p>}
     {publish&&card.verified&&<p className="bmw-plan-verified"><Check size={14}/> Account price checked</p>}
