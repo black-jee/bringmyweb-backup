@@ -328,7 +328,7 @@ export default function SiteStudioApp() {
   if (isPublicHomeRoute && isCommercialReviewRoute({environment:deploymentEnvironment,supabaseUrl:SUPABASE_URL,allowed:deploymentAccess.allowed,search:window.location.search})) return <Suspense fallback={<SiteStudioLoading title="Opening pricing review"/>}><LazyCommercialReview/></Suspense>;
   if (isPublicHomeRoute && canShowLegalDraft(deploymentAccess, window.location.search)) return <Suspense fallback={<SiteStudioLoading title="Opening policy drafts"/>}><LazyLegalDraftCentre/></Suspense>;
   if (isPublicHomeRoute && callbackNotice) return <SiteStudioAuthExperience mode="signup" notice={callbackNotice}/>;
-  if (isPublicHomeRoute) return <Suspense fallback={<SiteStudioLoading title="Opening Bring My Web"/>}><BusinessHome/></Suspense>;
+  if (isPublicHomeRoute) return <Suspense fallback={<SiteStudioLoading title="Opening Bring My Web"/>}><BusinessHome legalPreview={canShowLegalDraft(deploymentAccess,"?legal-preview=1")}/></Suspense>;
   if (!canResolveAuth || isPublicRoute) {
     const productionPending = deploymentAccess.status === "production-schema-pending";
     const title = productionPending ? "Production Site Studio setup pending" : "Site Studio is safely paused";
