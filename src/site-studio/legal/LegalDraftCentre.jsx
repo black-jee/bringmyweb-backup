@@ -1,6 +1,7 @@
 import React from "react";
 import { LEGAL_DRAFTS, LEGAL_DRAFT_VERSION } from "./legal-drafts.js";
 import "./legal-draft-centre.css";
+import ComplaintDraftForm from "./ComplaintDraftForm.jsx";
 
 export default function LegalDraftCentre() {
   return <main className="bmw-legal-draft">
@@ -16,6 +17,7 @@ export default function LegalDraftCentre() {
       <h2>{policy.title}</h2><p className="bmw-legal-summary">{policy.summary}</p>
       {policy.paragraphs.map((paragraph,index)=><p key={index}>{paragraph}</p>)}
     </section>)}
+    <ComplaintDraftForm/>
     <footer>Operator identity, verified complaint contact, final terms and enforcement require approval before release.</footer>
   </main>;
 }
