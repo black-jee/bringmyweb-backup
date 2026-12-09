@@ -18,7 +18,10 @@ test("Site Studio loading and access states use the shared status-page shell", a
   assert.match(source, /Opening your workspace/);
   assert.match(source, /Preparing your workspace/);
   assert.match(source, /This deployment is not connected to its permitted Supabase project/);
-  assert.match(source, /onSignOut=\{\(\) => supabase\.auth\.signOut\(\)\}/);
+  assert.match(source, /onSignOut=\{signOut\}/);
+  assert.match(source, /supabase\.auth\.signOut\(\{scope:"local"\}\)/);
+  assert.match(source, /window\.location\.replace\("\/login"\)/);
+  assert.match(source, /authStatus === "restore-timeout"/);
 });
 
 test("status screens use the lavender system, responsive controls and reduced-motion support", async () => {
