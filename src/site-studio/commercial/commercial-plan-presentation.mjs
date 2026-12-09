@@ -24,7 +24,7 @@ export function validateCatalogue(data,packageId){
 }
 export function validateDraftReview(data,term){
  const exceptional=data?.price_reason==="exceptional";
- if(data?.review_only!==true||data.currency!=="INR"||data.days!==term||!validMoney(data.due_minor,exceptional?1:50000)||!validMoney(data.renewal_minor)||data.renewal_minor<data.due_minor||!Number.isSafeInteger(data.revision)||data.revision<1||!["standard","introductory","personal","personal_offer","exceptional"].includes(data.price_reason))throw Error("Invalid verified review");
+ if(data?.review_only!==true||data.currency!=="INR"||data.days!==term||!validMoney(data.due_minor,exceptional?1:50000)||!validMoney(data.renewal_minor)||data.renewal_minor<data.due_minor||!Number.isSafeInteger(data.revision)||data.revision<1||!["standard","introductory","personal","personal_offer","exceptional"].includes(data.price_reason)||(data.price_reason==="standard"?data.due_minor!==data.renewal_minor:data.due_minor>=data.renewal_minor))throw Error("Invalid verified review");
  return data;
 }
 export function publishingCards(packageId,rows=[],quotes={}){
@@ -48,7 +48,9 @@ export function flexReview(packageId,mode,value){
  if(!rate)return null;
  const number=Number(value);
  const amount=Number.isFinite(number)?Math.max(0,number):0;
- const budgetMinor=Math.min(Number.MAX_SAFE_INTEGER,Math.floor(amount*100));
+ // Parse decimal budget without binary floating-point rounding (never round up).
+ const match=String(value??"").trim().match(/^(\d+)(?:\.(\d*))?$/);
+ const budgetMinor=match?Math.min(Number.MAX_SAFE_INTEGER,Number(match[1])*100+Number((match[2]||"").slice(0,2).padEnd(2,"0"))):0;
  const days=Math.max(0,Math.min(30,Math.floor(mode==="budget"?budgetMinor/rate:amount)));
  return {days,dailyMinor:rate,totalMinor:days*rate,unspentMinor:mode==="budget"?budgetMinor-days*rate:null};
 }
