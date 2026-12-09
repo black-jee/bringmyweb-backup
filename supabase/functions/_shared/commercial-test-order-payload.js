@@ -4,13 +4,15 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const RECEIPT = /^[A-Za-z0-9_-]{1,40}$/;
 
+function flexOrderValid(o){return o?.plan_id==="commercial_test_flex"&&o.price_reason==="flex"&&Number.isInteger(o.duration_days)&&o.duration_days>=1&&o.duration_days<=30&&Number.isInteger(o.flex_daily_minor)&&o.flex_daily_minor>=1000&&o.flex_daily_minor<=10000&&o.amount_minor===o.duration_days*o.flex_daily_minor}
+function regularOrderValid(o){return o&&[90,365].includes(o.duration_days)&&Number.isSafeInteger(o.amount_minor)&&o.amount_minor>=50000&&o.amount_minor<=10000000&&o.price_reason!=="flex"&&o.flex_daily_minor==null&&(o.plan_id==null||o.plan_id===(o.duration_days===90?"commercial_test_90d":"commercial_test_365d"))}
+
 export function buildCommercialTestOrderPayload(order) {
   if (!order || typeof order !== "object" || Array.isArray(order) ||
       order.payment_mode !== "test" || order.currency !== "INR" ||
       ![order.order_id, order.quote_id, order.reservation_id].every(id => typeof id === "string" && UUID.test(id)) ||
       typeof order.receipt !== "string" || !RECEIPT.test(order.receipt) ||
-      !Number.isSafeInteger(order.amount_minor) || order.amount_minor < 50000 || order.amount_minor > 10000000 ||
-      ![90, 365].includes(order.duration_days)) {
+      !(flexOrderValid(order) || regularOrderValid(order))) {
     throw new TypeError("invalid_frozen_commercial_test_order");
   }
   return {
