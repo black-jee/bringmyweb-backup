@@ -259,7 +259,12 @@ test("checkout dismissal and payment failure are UI-only outcomes, never entitle
   assert.doesNotMatch(failed, /supabase\.functions\.invoke|setTrialEntitlement|setBillingAccounts/);
 });
 
-test("checkout exit refreshes only owner-scoped order history and exposes resumable open orders", () => {
+test("checkout exit refreshes only owner-scoped order history and exposes resumable open orders", async () => {
+  const commercial = await readFile(new URL("../../src/site-studio/commercial/CommercialCheckout.jsx", import.meta.url), "utf8");
+  assert.match(commercial, /r\.project_id===projectId&&r\.draft_id===draftId/);
+  assert.match(commercial, /if\(!sameSite\|\|!r\.order_id\)throw Error\(\);await report\(await reconcileCheckout\(client,r\.order_id\)\)/);
+  assert.match(commercial, /Check and continue same order/);
+  assert.match(commercial, /Check payment status/);
   const loaderStart = workspace.indexOf("const loadTestPaymentTransactions = useCallback");
   const loaderEnd = workspace.indexOf("const reconcileTestPaymentTransaction", loaderStart);
   const loader = workspace.slice(loaderStart, loaderEnd);
@@ -268,7 +273,10 @@ test("checkout exit refreshes only owner-scoped order history and exposes resuma
   assert.match(loader, /setTestPaymentTransactions\(history\)/);
   assert.match(loader, /\["pending", "requesting", "provider_unknown", "created", "paid"\]\.includes\(item\.order_status\)/);
   assert.match(loader, /setBlockedPlanOrder\(\{ \.\.\.openOrder, plan: existingPlan \|\| null \}\)/);
-  assert.match(workspace, /blockedPlanOrder && <div className="bmw-billing-message" role="status"/);
+  // Legacy orders keep their recovery card; commercial orders use the separate
+  // same-site reconciliation panel rather than entering legacy checkout.
+  assert.match(workspace, /blockedPlanOrder && !\(COMMERCIAL_CHECKOUT_UI && \["commercial_test_90d","commercial_test_365d","commercial_test_flex"\]\.includes\(blockedPlanOrder\.plan_id\)\) && <div className="bmw-billing-message" role="status"/);
+  assert.match(workspace, /COMMERCIAL_CHECKOUT_UI && activeDraft\?\.draftId \? <CommercialCheckout/);
   assert.match(workspace, /Continue existing/);
   assert.match(workspace, /blockedPlanOrder\.order_status === "paid"[\s\S]*?reconcileTestPaymentTransaction\(blockedPlanOrder\.transaction_id\)/);
   assert.match(workspace, /Reconcile paid order/);
