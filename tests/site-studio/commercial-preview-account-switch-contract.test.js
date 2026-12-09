@@ -20,4 +20,12 @@ const checks=[
 ];
 for(const [name,path,pattern] of checks)test(name,()=>assert.match(readFileSync(new URL("../../src/site-studio/"+path,import.meta.url),"utf8"),pattern));
 
-test("public landing has no template or price catalogue",()=>assert.doesNotMatch(readFileSync(new URL("../../src/site-studio/commercial/BusinessHome.jsx",import.meta.url),"utf8"),/CommercialPriceGuide|TemplateStartReview|BioStudio|SkillBridge|id="pricing"|₹/));
+test("public landing has illustrative template demos but no real price catalogue or checkout",()=>{
+  const home=readFileSync(new URL("../../src/site-studio/commercial/BusinessHome.jsx",import.meta.url),"utf8");
+  assert.match(home,/BioStudio/);
+  assert.match(home,/SkillBridge/);
+  assert.match(home,/Illustrative sample/);
+  assert.match(home,/Nothing was sent in this sample\./);
+  assert.doesNotMatch(home,/CommercialPriceGuide|CommercialPriceShowcase|TemplateStartReview|commercial_test_template_catalogue|prepare_quote|reserve_quote|startPaidCheckout|id="pricing"|₹/);
+  assert.doesNotMatch(home,/create_site_draft|submit[_-](?:site|business)[_-]enquiry|startTrialActivation|Razorpay|fetch\s*\(|supabase\.|\.rpc\(|\.functions\.invoke\(|XMLHttpRequest|sendBeacon|<form\b/);
+});
