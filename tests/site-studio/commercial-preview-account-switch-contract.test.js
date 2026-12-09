@@ -13,8 +13,8 @@ const checks=[
   ["new Preview cards scoped to Testing001","SiteStudioWorkspace.jsx",/const COMMERCIAL_PRICING_PREVIEW = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && SUPABASE_URL === "https:\/\/vctyqqzedytovfsayqae\.supabase\.co"/],
   ["old price cards suppressed in commercial preview","SiteStudioWorkspace.jsx",/!COMMERCIAL_PRICING_PREVIEW && !COMMERCIAL_CHECKOUT_UI && <div className="bmw-billing-plans" aria-label="Paid publishing plans"/],
   ["same-order recovery remains","SiteStudioWorkspace.jsx",/void reconcileTestPaymentTransaction\(blockedPlanOrder\.transaction_id\)/],
-  ["two verified price reviews","commercial/CommercialPriceShowcase.jsx",/Promise\.all\(\[90,365\]\.map[\s\S]+commercial_test_review_my_price/],
-  ["review never enables checkout","commercial/CommercialPriceShowcase.jsx",/<button className="studio-secondary" type="button" disabled>Checkout not released/],
+  ["fixed terms use owned-draft verified reviews","commercial/CommercialPriceShowcase.jsx",/Promise\.allSettled\(FIXED_TERMS\.filter[\s\S]+commercial_test_review_my_price/],
+  ["review never enables checkout","commercial/CommercialPriceShowcase.jsx",/New commercial checkout is not yet released/],
   ["Flex is illustrative","commercial/CommercialPriceShowcase.jsx",/This calculator is illustrative until Flex is released/],
   ["landing has brand content","commercial/BusinessHome.jsx",/id="why-us"[\s\S]+id="about"/]
 ];
