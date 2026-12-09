@@ -112,7 +112,7 @@ const modules=[
   },
   {
     "path": "supabase/proposals/commercial-test-upgrade-provider-evidence.sql",
-    "sha": "8df1e5ec9922de22657a519c2b9606d7aaa7fdeb"
+    "sha": "51cfcf2c072fd6c857ff2eb5162c262409a8ab72"
   }
 ];
 const parts=modules.map(({path,sha})=>{
