@@ -36,6 +36,21 @@ function usePlanReview(client,packageId,draftId){
   void get();
   return()=>{active=false;clearTimeout(timer);controller.abort();};
  },[client,packageId,draftId,refresh]);
+ // Recheck the catalogue at real campaign boundaries and on return to the tab.
+ useEffect(()=>{
+  if(result.loading||result.failed)return;
+  const deadlines=result.rows.map(r=>Date.parse(r.campaign?.ends_at||"")).filter(t=>Number.isFinite(t)&&t>Date.now());
+  if(!deadlines.length)return;
+  const delay=Math.min(...deadlines)-Date.now()+100;
+  const timer=setTimeout(()=>setRefresh(v=>v+1),Math.min(Math.max(100,delay),2147483647));
+  return()=>clearTimeout(timer);
+ },[result.rows,result.loading,result.failed]);
+ useEffect(()=>{
+  let last=Date.now();
+  const recheck=()=>{if(document.visibilityState==="visible"&&Date.now()-last>=15000){last=Date.now();setRefresh(v=>v+1);}};
+  document.addEventListener("visibilitychange",recheck);
+  return()=>document.removeEventListener("visibilitychange",recheck);
+ },[packageId,draftId]);
  return {...result,retry:()=>setRefresh(v=>v+1)};
 }
 function PlanValueStrip(){
