@@ -26,9 +26,10 @@ export function validateHistoryPage(data,projectId=null,limit=25){
    !["frozen_settlement","verified_current_billing","unavailable"].includes(row.period_source)||
    ![null,"open","closed"].includes(row.refund_review_status)||
    !Number.isInteger(row.capture_count)||row.capture_count<0||
-   ![null,"standard","personal","introductory","flex"].includes(row.price_reason)||
+   ![null,"standard","personal","introductory","flex","exceptional"].includes(row.price_reason)||
    (row.price_reason==="flex"&&(row.source_lane!=="test_base"||row.plan_id!=="commercial_test_flex"||row.duration_days>30||row.quoted_amount_minor<1000*row.duration_days||row.quoted_amount_minor>10000*row.duration_days||row.quoted_amount_minor%row.duration_days!==0))||
-   (row.plan_id==="commercial_test_flex"&&row.price_reason!=="flex"))throw Error("history_contract_invalid");
+   (row.plan_id==="commercial_test_flex"&&row.price_reason!=="flex")||
+   (row.price_reason==="exceptional"&&(row.source_lane!=="test_base"||![90,365].includes(row.duration_days)||row.plan_id!==(row.duration_days===90?"commercial_test_90d":"commercial_test_365d")||row.quoted_amount_minor<5000||row.quoted_amount_minor>10000000)))throw Error("history_contract_invalid");
   for(const field of ["captured_amount_minor","recorded_paid_amount_minor"]){
    if(row[field]!==null&&(!isMinor(row[field])||row[field]!==row.quoted_amount_minor))throw Error("history_amount_invalid");
   }
