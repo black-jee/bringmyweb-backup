@@ -40,7 +40,10 @@ export async function requestRazorpayApi({
     /^orders\?count=100&receipt=upg_[0-9a-f]{32}$/.test(path)
   );
   const validRefundReadRequest = typeof path === "string" && /^refunds\/rfnd_[A-Za-z0-9_-]{1,120}$/.test(path) && method === "GET" && body === undefined;
-  if (!validOrdersRequest && !validPaymentRequest && !validOrderReadRequest && !validRefundReadRequest) throw new Error("razorpay_api_path_not_allowed");
+  // Bounded Test Mode discovery only. No mutation, arbitrary query or Live list.
+  const refundListMatch = typeof path === "string" && /^payments\/pay_[A-Za-z0-9_-]{1,120}\/refunds\?count=100&skip=(0|[1-9][0-9]{0,2})$/.exec(path);
+  const validRefundListRequest = mode === "test" && refundListMatch && Number(refundListMatch[1]) % 100 === 0 && method === "GET" && body === undefined;
+  if (!validOrdersRequest && !validPaymentRequest && !validOrderReadRequest && !validRefundReadRequest && !validRefundListRequest) throw new Error("razorpay_api_path_not_allowed");
 
   const headers = { Authorization: `Basic ${btoa(`${keyId}:${keySecret}`)}` };
   const init = {
