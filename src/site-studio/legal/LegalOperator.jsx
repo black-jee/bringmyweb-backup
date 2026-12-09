@@ -2,6 +2,7 @@ import React,{useState,useEffect,useRef} from "react";
 import {REASONS,ACTIONS,ACTION_LABELS,registrationArgs,decisionArgs,operatorRpc,operatorStatus,casePage} from "./operator-client.js";
 import "./legal-draft-centre.css";
 import "./legal-operator.css";
+import CaseEvidencePanel from "./CaseEvidencePanel.jsx";
 const stamp=v=>v?new Date(v).toLocaleString():"Not set";
 const nowInput=()=>{const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);};
 const iso=v=>v?new Date(v).toISOString():"";
@@ -51,6 +52,7 @@ export default function LegalOperator({client,onSignOut}){
  <section className="bmw-legal-policy"><h2>Case register</h2>{rows.length===0?<p>No cases registered.</p>:<div className="bmw-legal-case-list">{rows.map(row=><button key={row.case_id} type="button" disabled={busy} aria-pressed={selected?.case_id===row.case_id} onClick={()=>void selectCase(row)}><strong>{REASONS[row.reason_code]||row.reason_code}</strong><span>{row.site_slug||"Archived website"} · {row.review_status.replaceAll("_"," ")}</span><small>{row.receipt_reference} · {stamp(row.received_at)}</small></button>)}</div>}
  {rows.length>0&&rows.length%30===0&&<button type="button" disabled={busy} onClick={()=>void run(async()=>{const next=await casePage(client,rows.at(-1));setRows(old=>[...old,...next.filter(r=>!old.some(x=>x.case_id===r.case_id))]);if(!next.length)setNotice("No more cases.");})}>Load more</button>}</section>
  {selected&&<section className="bmw-legal-policy"><h2>Case review</h2><p>Case: {selected.case_id}</p><p>Website: {selected.site_slug||"Archived website"} · Deadline: {stamp(selected.review_deadline)}</p><p>Status: {selected.review_status.replaceAll("_"," ")} · Revision {selected.review_revision}</p>
+ <CaseEvidencePanel key={selected.case_id} client={client} caseId={selected.case_id} busy={busy} run={run}/>
  <h3>Decision history</h3>{events.length?<ol>{events.map(e=><li key={e.revision}>{ACTION_LABELS[e.action]||e.action} · {e.decision_reference} · {stamp(e.recorded_at)}</li>)}</ol>:<p>No recorded decisions.</p>}
  {eventsMore&&<button type="button" disabled={busy} onClick={()=>void run(()=>loadEvents(selected,events.at(-1).revision))}>More history</button>}
  {ACTIONS[selected.review_status]?.length>0&&<form className="bmw-legal-complaint" onSubmit={e=>{e.preventDefault();void run(async()=>{const revision=await operatorRpc(client,"decide_site_legal_operator_case",decisionArgs(selected,action,reference,confirmed));if(revision!==selected.review_revision+1)throw Error("Decision not confirmed");await reload();setNotice("Decision recorded. Review the updated case.");});}}>
