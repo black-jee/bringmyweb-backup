@@ -38,3 +38,15 @@ test("monthly payment history retains fixed plan identity, not Flex",()=>{
  assert.throws(()=>validateHistoryPage([{...m,price_reason:"standard"}]));
  assert.throws(()=>validateHistoryPage([{...m,duration_days:29}]));
 });
+
+test("commercial upgrades retain actual difference cash and distinct pagination lane",async()=>{
+ const upgrade={...paid,source_lane:"commercial_upgrade",order_kind:"upgrade",price_reason:"upgrade",quoted_amount_minor:60901,captured_amount_minor:60901,recorded_paid_amount_minor:60901};
+ assert.equal(validateHistoryPage([upgrade],id(1))[0].recorded_paid_amount_minor,60901);
+ assert.equal(historyPresentation(upgrade).term,"Upgrade · 90 days");
+ const p={...upgrade,order_status:"created",payment_status:"captured_pending_fulfillment",recorded_paid_amount_minor:null,fulfilled_at:null,purchased_starts_at:null,purchased_expires_at:null,period_source:"unavailable"};
+ assert.equal(historyPresentation(validateHistoryPage([p])[0]).status,"Captured · upgrade pending");
+ assert.equal(historyPresentation(p).recovery,false); // never invoke the base-order reconciliation adapter
+ for(const bad of [{price_reason:null},{order_kind:"publishing"},{plan_id:"commercial_test_flex"},{duration_days:30},{recorded_paid_amount_minor:69900},{source_lane:"test_upgrade"}]) assert.throws(()=>validateHistoryPage([{...upgrade,...bad}]));
+ const client={rpc:async(n,args)=>{assert.equal(args.p_before_lane,"commercial_upgrade");return {data:[]}}};
+ assert.deepEqual(await fetchHistoryPage(client,id(1),historyCursor(upgrade),25),{rows:[],next:null});
+});
