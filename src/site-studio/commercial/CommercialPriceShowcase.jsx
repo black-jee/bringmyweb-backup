@@ -6,11 +6,43 @@ const catalogue={
  "tpl_skillbridge_education_v1":{name:"My SkillBridge",intro:749,regular:899,annual:2499,daily:19}
 };
 const money=n=>"₹"+Number(n).toLocaleString("en-IN",{maximumFractionDigits:2});
-export function CommercialPriceGuide(){
- return <section className="bmw-commercial-guide" aria-label="Commercial pricing preview">
-  <div><span className="bmw-commercial-tag">UPCOMING PUBLISHING PLANS · REVIEW ONLY</span><h2>Choose your website. Pay for your time online.</h2><p>Build and save before paying. One website per plan; no automatic renewal.</p></div>
-  <div className="bmw-commercial-guide-grid">{Object.entries(catalogue).map(([id,c])=><article key={id}><h3>{c.name}</h3><strong>{money(c.intro)} <small>/ first 90 days</small></strong><p>{money(c.regular)} renewal · {money(c.annual)} / year</p><p>Proposed Flex: {money(c.daily)} / day</p></article>)}</div>
-  <p>Reference prices for commercial review. Your signed-in website shows verified account-specific prices. New commercial payments are not yet available.</p>
+// General catalogue prices are displayed before any draft is created.
+// This is deliberately not a personalized payment quote or an entitlement check.
+export function TemplateStartReview({client,packageId,templateName,busy,error,onBack,onContinue}){
+ const [rows,setRows]=useState([]),[loading,setLoading]=useState(true),[failed,setFailed]=useState(false),[refresh,setRefresh]=useState(0);
+ const daily=catalogue[packageId]?.daily;
+ useEffect(()=>{
+  let active=true;setRows([]);setLoading(true);setFailed(false);
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+  client.rpc("commercial_test_template_catalogue",{p_package:packageId}).abortSignal(controller.signal).then(({data,error})=>{
+   if(!active)return;
+   if(error||data?.review_only!==true||data.currency!=="INR"||data.package_id!==packageId||!Array.isArray(data.prices))throw Error("Invalid catalogue");
+   const terms=new Set();
+   for(const row of data.prices){
+    if(![90,365].includes(row.days)||terms.has(row.days)||!Number.isInteger(row.revision)||row.revision<1||!Number.isInteger(row.first_minor)||!Number.isInteger(row.standard_minor)||row.first_minor<50000||row.standard_minor<row.first_minor)throw Error("Invalid catalogue row");
+    terms.add(row.days);
+   }
+   setRows([...data.prices].sort((a,b)=>a.days-b.days));
+  }).catch(()=>{if(active)setFailed(true);}).finally(()=>{clearTimeout(timer);if(active)setLoading(false);});
+  return()=>{active=false;clearTimeout(timer);controller.abort();};
+ },[client,packageId,refresh]);
+ return <section className="bmw-template-start" aria-labelledby="bmw-template-start-heading">
+  <button className="studio-back" type="button" onClick={onBack} disabled={busy}>← Back to designs</button>
+  <header className="bmw-template-start-hero"><span className="bmw-commercial-tag">YOUR SELECTED DESIGN · {templateName}</span><h1 id="bmw-template-start-heading">Create freely. Publish when you're ready.</h1><p>Editing is completely free. Customize your website first, then choose publishing access when you're happy with it.</p><div className="bmw-template-start-steps"><span>01 · Review</span><span>02 · Free editor</span><span>03 · Publish</span></div></header>
+  <section className="bmw-template-start-free"><span className="bmw-commercial-tag">NO PAYMENT OR PLAN SELECTION REQUIRED</span><h2>Everything you can do for free</h2><ul><li>Customize your design, layouts and colours</li><li>Add your own content and images within available limits</li><li>Save your progress and preview your private website</li><li>Return to your editor whenever you want</li></ul><p>Your 24-hour trial, if eligible, starts only when trial publication succeeds. Editing does not start the trial.</p></section>
+  <section className="bmw-commercial-guide" aria-label="Publishing options before editing"><div><span className="bmw-commercial-tag">PUBLISHING OPTIONS · PREVIEW REVIEW</span><h2>When you're ready to go live</h2><p>These are informational prices for the selected design. No payment is collected here.</p></div>
+   <div className="bmw-commercial-guide-grid">
+    <article><h3>Free trial</h3><strong>₹0</strong><p>24 hours of publishing, subject to account eligibility.</p></article>
+    {rows.map(row=><article key={row.days}><h3>{row.days===365?"Annual access":"90-day access"}</h3><strong>{money(row.first_minor/100)}</strong><p>{row.days} days of hosting · one website</p>{row.first_minor<row.standard_minor&&<p>Eligible first purchase only</p>}<p>Current regular price: {money(row.standard_minor/100)}</p></article>)}
+    {daily&&<article><span className="bmw-commercial-tag">PROPOSED FLEX RATE</span><h3>Flex Publish</h3><strong>{money(daily)}<small> / day</small></strong><p>Choose 1–30 days when Flex is released.</p></article>}
+   </div>
+   {loading&&<p role="status">Checking the latest catalogue prices…</p>}
+   {!loading&&!failed&&rows.length===0&&<p role="status">No commercial prices are available for this design yet. You can still edit for free.</p>}
+   {failed&&<><p role="alert">The price catalogue is temporarily unavailable. You can still edit for free, and verify the prices later.</p><button className="studio-secondary" type="button" disabled={busy} onClick={()=>setRefresh(v=>v+1)}>Retry price check</button></>}
+   <p>Hosting and a BringMyWeb address are included during active access. No automatic renewal. Your final account-specific price, offers and trial eligibility will be verified on Publish. New commercial checkout is not yet released in this Preview.</p>
+  </section>
+  {error&&<div className="studio-alert" role="alert">{error}</div>}
+  <footer className="bmw-template-start-continue"><button className="studio-primary" type="button" disabled={busy} aria-busy={busy} onClick={onContinue}>{busy?"Preparing your private draft…":"Start editing for free →"}</button><p>No payment required now. No plan commitment.</p></footer>
  </section>;
 }
 export function CommercialPriceShowcase({client,draftId,packageId}){
