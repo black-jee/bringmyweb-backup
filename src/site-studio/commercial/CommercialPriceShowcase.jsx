@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from "react";
 import {ArrowRight,Check,Clock3,Globe2,ShieldCheck,Sparkles} from "lucide-react";
-import {FIXED_TERMS,validateCatalogue,validateDraftReview,publishingCards,flexReview,priceLabel} from "./commercial-plan-presentation.mjs";
+import {FIXED_TERMS,validateCatalogue,validateDraftReview,publishingCards,flexReview,priceLabel,shortPlanReview} from "./commercial-plan-presentation.mjs";
 import "./commercial-price-showcase.css";
 
 const money=minor=>(minor/100).toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2});
@@ -8,27 +8,29 @@ const money=minor=>(minor/100).toLocaleString("en-IN",{style:"currency",currency
 // Both screens use the same selected-template catalogue. An owned draft also
 // permits the server to confirm the exact current account-specific price.
 function usePlanReview(client,packageId,draftId){
- const [result,setResult]=useState({rows:[],quotes:{},loading:true,failed:false,quoteFailed:false});
+ const empty=()=>({rows:[],quotes:{},shortPlans:shortPlanReview(null,packageId),loading:true,failed:false,quoteFailed:false});
+ const [result,setResult]=useState(empty);
  const [refresh,setRefresh]=useState(0);
  useEffect(()=>{
   let active=true;
-  setResult({rows:[],quotes:{},loading:true,failed:false,quoteFailed:false});
+  setResult(empty());
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
   const get=async()=>{
    try{
     const {data,error}=await client.rpc("commercial_test_template_catalogue",{p_package:packageId}).abortSignal(controller.signal);
     if(error)throw Error("Catalogue unavailable");
     const rows=validateCatalogue(data,packageId);
+    const shortPlans=shortPlanReview(data,packageId);
     if(!active)return;
-    setResult({rows,quotes:{},loading:!!draftId,failed:false,quoteFailed:false});
+    setResult({rows,quotes:{},shortPlans,loading:!!draftId,failed:false,quoteFailed:false});
     if(!draftId)return;
     const reviews=await Promise.allSettled(FIXED_TERMS.filter(term=>rows.some(row=>row.days===term)).map(async term=>{
      const {data,error}=await client.rpc("commercial_test_review_my_price",{p_draft:draftId,p_days:term}).abortSignal(controller.signal);
      if(error)throw Error("Price unavailable");
      return [term,validateDraftReview(data,term)];
     }));
-    if(active)setResult({rows,quotes:Object.fromEntries(reviews.filter(r=>r.status==="fulfilled").map(r=>r.value)),loading:false,failed:false,quoteFailed:reviews.some(r=>r.status==="rejected")});
-   }catch{if(active)setResult({rows:[],quotes:{},loading:false,failed:true,quoteFailed:false});}
+    if(active)setResult({rows,shortPlans,quotes:Object.fromEntries(reviews.filter(r=>r.status==="fulfilled").map(r=>r.value)),loading:false,failed:false,quoteFailed:reviews.some(r=>r.status==="rejected")});
+   }catch{if(active)setResult({...empty(),loading:false,failed:true});}
    finally{clearTimeout(timer);}
   };
   void get();
@@ -62,9 +64,9 @@ function FixedPlanCard({card,loading,publish}){
   <div className="bmw-plan-card-foot"><Check size={14}/> One website · all template tools</div>
  </article>;
 }
-function FlexPlan({packageId}){
+function FlexPlan({packageId,shortPlans}){
  const [mode,setMode]=useState("days"),[days,setDays]=useState("7"),[budget,setBudget]=useState("100");
- const result=flexReview(packageId,mode,mode==="days"?days:budget);
+ const result=flexReview(packageId,mode,mode==="days"?days:budget,shortPlans);
  if(!result)return null;
  return <article className="bmw-commercial-flex bmw-flex-card">
   <div className="bmw-flex-heading"><div><span className="bmw-plan-kicker">SHORT CAMPAIGNS & SMALL BUDGETS</span><h3>Flex Publish</h3><p>Choose exactly how long you need to stay online.</p></div><div><strong>{money(result.dailyMinor)}</strong><small> / day</small></div></div>
@@ -76,15 +78,15 @@ function FlexPlan({packageId}){
 }
 // Shared cards and pricing hierarchy: no separate plan arrays per screen.
 export function PublishingPlanReview({client,packageId,draftId,templateName,trialAction,trialStatus,paidAccess=false,checkoutUi=false,publish=false}){
- const {rows,quotes,loading,failed,quoteFailed,retry}=usePlanReview(client,packageId,draftId);
- const cards=publishingCards(packageId,rows,quotes);
+ const {rows,quotes,shortPlans,loading,failed,quoteFailed,retry}=usePlanReview(client,packageId,draftId);
+ const cards=publishingCards(packageId,rows,quotes,shortPlans);
  const trialAvailable=!publish||(!paidAccess&&trialStatus==="eligible");
  const trialActive=publish&&!paidAccess&&trialStatus==="active";
  return <section className="bmw-commercial-guide bmw-plan-review" aria-label="Publishing options">
   <header className="bmw-plan-review-heading"><span className="bmw-commercial-tag">PUBLISH ON YOUR TERMS</span><h2>Choose the time that works for you</h2><p>{templateName||"Your selected website"} · same design and editing features with every plan.</p></header>
   <div className={"bmw-plan-trial"+(!trialAvailable&&!trialActive?" is-trial-unavailable":"")}><div className="bmw-plan-trial-copy"><span className="bmw-plan-kicker"><Sparkles size={15}/> {trialActive?"YOUR CURRENT TRIAL":trialAvailable?"TRY YOUR LIVE WEBSITE FIRST":"TRIAL INFORMATION"}</span><h3>24-hour free trial</h3><p>{paidAccess?"You already have publishing access. Use Publish changes to update your live website.":trialActive?"Your trial is already active. Editing does not restart it.":publish&&trialStatus==="expired"?"Your previous publishing period has ended. Check the paid options below.":publish&&trialStatus==="checking"?"Checking your trial eligibility.":publish&&!trialAvailable?"Trial eligibility is not currently confirmed for this website.": "One trial per eligible account. Editing does not start the trial."}</p></div><div className="bmw-plan-trial-price"><strong>₹0</strong><small>for 24 hours</small></div>{trialAction}</div>
   <div className="bmw-commercial-guide-grid bmw-fixed-plan-grid">{cards.map(card=><FixedPlanCard key={card.days} card={card} loading={loading} publish={publish}/>)}</div>
-  <FlexPlan packageId={packageId}/>
+  <FlexPlan packageId={packageId} shortPlans={shortPlans}/>
   <PlanValueStrip/>
   {loading&&<p role="status">Checking the current catalogue{publish?" and your account price":""}…</p>}
   {(failed||quoteFailed)&&<div className="bmw-plan-status" role="alert"><p>{failed?"The price catalogue is temporarily unavailable.":"Some account-specific prices could not be verified."} {publish?"No new payment can be made until the exact price is verified.":"You can still start editing for free."}</p><button type="button" className="studio-secondary" disabled={loading} onClick={retry}>Retry price check</button></div>}
