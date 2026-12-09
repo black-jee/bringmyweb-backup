@@ -1,4 +1,5 @@
 import { CustomerPriceReview } from "./commercial/PrivateOfferReview.jsx";
+import { CommercialCheckout } from "./commercial/CommercialCheckout.jsx";
 import {CREATIVE_PACKAGES} from "./packages/business-creative-presets.js";
 import {canOpenSiteEnquiries} from "./refresh/site-enquiry-access.js";
 import {SKILL_PACKAGE} from "./packages/skillbridge-education/design-presets.js";
@@ -90,6 +91,7 @@ function PublishingPlanBenefits() {
 const clone = (value) => JSON.parse(JSON.stringify(value));
 const SITE_STUDIO_DEPLOYMENT_ENVIRONMENT = String(import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT || (typeof __VERCEL_ENV__ === "string" ? __VERCEL_ENV__ : "development")).toLowerCase();
 const IS_PRODUCTION_DEPLOYMENT = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "production";
+const COMMERCIAL_CHECKOUT_UI = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co" && import.meta.env.VITE_COMMERCIAL_TEST_CHECKOUT_UI === "true" && import.meta.env.VITE_SITE_TEST_PAYMENT_LANE_ENABLED === "true";
 // Only Testing001 Preview has the acceptance API installed. No production activation.
 const LEGAL_ACCEPTANCE_PREVIEW = SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
 const PRIVATE_ASSET_DELIVERY_ENABLED = import.meta.env.VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY === "true";
@@ -2582,7 +2584,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       {IS_PRODUCTION_DEPLOYMENT && activeDraft && productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && ["created", "verification", "fulfillment"].includes(productionPublicationPending.phase) && <div className="bmw-billing-message" role="status"><strong>Payment status · Confirmation pending</strong><span>Your existing payment is being checked with Razorpay and the secure server. Do not make another payment.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy}>{busy ? "Checking payment…" : "Check payment status"}</button></div>}
       {IS_PRODUCTION_DEPLOYMENT && activeDraft && ((productionPublicationPending?.projectId === activeDraft.projectId && productionPublicationPending?.draftId === activeDraft.draftId && productionPublicationPending.phase === "publish") || (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active")) && <div className="bmw-billing-message" role="status"><strong>Paid publishing access · Continue publishing</strong><span>Your payment entitlement is active. Do not make another payment while publishing is being completed.</span><button className="studio-primary" type="button" onClick={() => void retryProductionPublication()} disabled={busy || billingLoading}>{busy ? "Retrying publish…" : billingLoading ? "Checking paid access…" : "Retry publishing"}</button></div>}
       {testPaymentError && <div className="studio-alert" role="alert">{testPaymentError}<button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()} disabled={testPaymentLoading}>{testPaymentLoading ? "Checking…" : "Retry order check"}</button></div>}
-      {blockedPlanOrder && <div className="bmw-billing-message" role="status" data-recovery-card="true">
+      {blockedPlanOrder && !(COMMERCIAL_CHECKOUT_UI && ["commercial_test_90d","commercial_test_365d"].includes(blockedPlanOrder.plan_id)) && <div className="bmw-billing-message" role="status" data-recovery-card="true">
         <strong>Continue or resolve your existing order</strong>
         <span>{blockedPlanOrder.plan?.label || blockedPlanOrder.plan_id || "Test Mode plan"} · Your website access is unchanged until payment is verified.</span>
         <span>₹{(Number(blockedPlanOrder.amount_minor || 0) / 100).toLocaleString("en-IN")} · {blockedPlanOrder.plan?.durationDays || "Plan duration unavailable"} days · {String(blockedPlanOrder.order_status).replaceAll("_", " ")}</span>
@@ -2591,7 +2593,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           const existingPlan = PUBLISHING_PLANS.find((entry) => entry.id === blockedPlanOrder.plan_id);
           if (existingPlan) void startPaidCheckout(existingPlan);
         }} disabled={checkoutBusy}>{checkoutBusy ? "Preparing existing order…" : "Continue existing ₹" + (Number(blockedPlanOrder.amount_minor || 0) / 100).toLocaleString("en-IN") + " order"}</button>}
-        {SITE_TEST_PAYMENT_REPLACEMENT_ENABLED && blockedPlanOrder.order_status === "created" && PUBLISHING_PLANS.filter((plan) => plan.id !== blockedPlanOrder.plan_id).map((plan) =>
+        {!COMMERCIAL_CHECKOUT_UI && SITE_TEST_PAYMENT_REPLACEMENT_ENABLED && blockedPlanOrder.order_status === "created" && PUBLISHING_PLANS.filter((plan) => plan.id !== blockedPlanOrder.plan_id).map((plan) =>
           <button key={plan.id} className="studio-secondary" type="button" disabled={checkoutBusy || testPaymentLoading}
             onClick={() => void switchCreatedTestOrder(plan)}>Switch to {plan.label} · ₹{plan.amountRupees}</button>)}
         {blockedPlanOrder.order_status === "pending" && <button className="studio-secondary" type="button" onClick={cancelUnclaimedTestOrder} disabled={checkoutBusy || testPaymentLoading}>Cancel unstarted order and choose a plan</button>}
@@ -2606,7 +2608,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       {trialEntitlement.error && <button className="studio-secondary" type="button" onClick={() => setEntitlementRefresh(value => value + 1)}>Retry access check</button>}
       {LEGAL_ACCEPTANCE_PREVIEW && legalPublicationStatus==="held" && <div className="bmw-billing-message" role="status"><strong>Policy review required</strong><span>Your current publication is not public. If your paid access is active, review the policies and republish without paying again.</span></div>}
       {currentPaidAccess && !IS_PRODUCTION_DEPLOYMENT && <button className="studio-primary" type="button" onClick={() => void startTrialActivation()} disabled={trialActivationBusy || checkoutBusy || upgradeBusy || Boolean(upgradePendingOrder) || Boolean(blockedPlanOrder && blockedPlanOrder.order_status !== "paid")}>{legalPublicationStatus==="held"?"Review policies & republish — no charge":"Republish with existing access"}</button>}
-      {SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co" && import.meta.env.VITE_COMMERCIAL_PRICE_REVIEW === "true" && activeDraft?.draftId && <CustomerPriceReview key={activeDraft.draftId} client={supabase} draftId={activeDraft.draftId}/>}
+      {COMMERCIAL_CHECKOUT_UI && activeDraft?.draftId ? <CommercialCheckout key={user.id+":"+activeDraft.draftId} client={supabase} projectId={activeDraft.projectId} draftId={activeDraft.draftId} disabled={trialActivationBusy || upgradeBusy || Boolean(upgradePendingOrder)} loadCheckout={loadRazorpayCheckout} reviewPolicies={()=>reviewPublishingPolicies(activeDraft)} confirmPayment={requestPaymentConsent} onBusy={setCheckoutBusy} onVerified={async()=>{setEntitlementRefresh(v=>v+1);await loadSites();await loadTestPaymentTransactions();}}/> : SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co" && import.meta.env.VITE_COMMERCIAL_PRICE_REVIEW === "true" && activeDraft?.draftId && <CustomerPriceReview key={activeDraft.draftId} client={supabase} draftId={activeDraft.draftId}/>}
       <article className="bmw-billing-trial" aria-label="24-hour free trial">
         <div className="bmw-billing-trial__copy"><span className="bmw-billing-plan__eyebrow">NO PAYMENT DETAILS REQUIRED</span><h2>1-day free trial</h2><p>Only your first website can use this account's one free trial. It stays public for 24 hours, then pauses automatically. A second website or resuming after expiry requires a paid plan.</p><span className="bmw-billing-plan__detail">One website per account · 24 hours · ₹0</span></div>
         <div className="bmw-billing-trial__price"><strong>₹0</strong><span>for 24 hours</span></div>
@@ -2614,7 +2616,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       </article>
       <div className="bmw-billing-section-title"><h2>One-time publishing plans</h2><p>Publishing starts only after payment is verified. No automatic renewal.</p></div>
       <PublishingPlanBenefits/>
-      <div className="bmw-billing-plans" aria-label="Paid publishing plans">
+      {!COMMERCIAL_CHECKOUT_UI && <div className="bmw-billing-plans" aria-label="Paid publishing plans">
         {PUBLISHING_PLANS.map((plan) => <article className={"bmw-billing-plan" + (plan.id === "publish_6_months" ? " bmw-billing-plan--best-value" : "")} key={plan.id}>
           <span className="bmw-billing-plan__eyebrow">ONE-TIME PAYMENT</span><h3>{plan.label}</h3>
           <strong className="bmw-billing-plan__price">₹{plan.amountRupees.toLocaleString("en-IN")}</strong>
@@ -2624,7 +2626,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           <button className="studio-secondary" type="button" onClick={() => void startPaidCheckout(plan)} disabled={checkoutBusy || trialActivationBusy || upgradeBusy || Boolean(upgradePendingOrder) || testPaymentLoading || Boolean(testPaymentError) || Boolean(blockedPlanOrder) || (IS_PRODUCTION_DEPLOYMENT ? !statusChecked || !SITE_PRODUCTION_PAYMENT_LANE_ENABLED || !productionBillingChecked || billingLoading || Boolean(productionPublicationPending?.projectId === activeDraft.projectId) || (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active") : (!SITE_TEST_PAYMENT_LANE_ENABLED || !testHistoryReady || !renewalChecksReady || (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active")))}>{checkoutBusy ? "Preparing secure checkout…" : testPaymentLoading ? "Checking existing orders…" : blockedPlanOrder ? "Resolve existing order first" : testPaymentError ? "Order status unavailable — retry check" : IS_PRODUCTION_DEPLOYMENT ? !SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Production checkout not released yet" : !statusChecked || !productionBillingChecked || billingLoading ? "Checking existing publishing access…" : (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active") ? "Publishing access already active" : "Continue to secure checkout" : (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active") ? "Publishing access already active" : SITE_TEST_PAYMENT_LANE_ENABLED ? !testHistoryReady || !renewalChecksReady ? "Checking existing access…" : SITE_TEST_RENEWAL_READY && trialEntitlement.status === "expired" ? "Renew securely in Test Mode" : "Pay securely in Test Mode" : "Test Mode setup not enabled yet"}</button>
         </article>)}
       </div>
-      {(SITE_TEST_PAYMENT_UPGRADES_ENABLED || (IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED)) &&
+      }
+      {!COMMERCIAL_CHECKOUT_UI && (SITE_TEST_PAYMENT_UPGRADES_ENABLED || (IS_PRODUCTION_DEPLOYMENT && SITE_PRODUCTION_PAYMENT_LANE_ENABLED)) &&
         (IS_PRODUCTION_DEPLOYMENT || SITE_TEST_RENEWAL_READY ? currentPaidAccess : billingByProject.get(activeDraft.projectId)?.billing_status === "active") && (
         <section className="bmw-billing-message" aria-label="Upgrade publishing plan">
           <strong>Upgrade this website's current plan</strong>
