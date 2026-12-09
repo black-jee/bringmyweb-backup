@@ -245,7 +245,7 @@ test("anonymous deep links do not eagerly import the authenticated workspace", a
   assert.doesNotMatch(source, /void loadWorkspaceModule\(/);
   assert.equal((source.match(/loadWorkspaceModule\(\)/g)||[]).length,2);
   const signedOut=source.indexOf('if (authStatus === "signed-out")');
-  const workspace=source.indexOf("<LazySiteStudioWorkspace user={user}");
+  const workspace=source.indexOf("<LazySiteStudioWorkspace key={user.id} user={user}");
   assert.ok(signedOut>=0&&workspace>signedOut);
   assert.match(source,/if \(!user\) return/);
 });
