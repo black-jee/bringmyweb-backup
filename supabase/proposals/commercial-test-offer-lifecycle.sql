@@ -147,6 +147,7 @@ declare
  started timestamptz;
 begin
  if actor is null or not coalesce(private.is_active_account_for_write(),false) then raise insufficient_privilege; end if;
+ perform pg_advisory_xact_lock(hashtextextended(actor::text,0));
  perform pg_advisory_xact_lock(hashtextextended('commercial-test-quote:'||actor::text,0));
  started := clock_timestamp();
  select d.project_id,d.package_id,q.value as price,o.id as offer_id,o.expires_at as offer_expiry into strict terms
@@ -196,7 +197,8 @@ declare
 begin
   if actor is null or not coalesce(private.is_active_account_for_write(),false) then raise insufficient_privilege; end if;
   if p_request is null or p_quote is null then raise exception 'Missing quote or request'; end if;
-  perform pg_advisory_xact_lock(hashtextextended('commercial-test-quote:'||actor::text,0));
+  perform pg_advisory_xact_lock(hashtextextended(actor::text,0));
+ perform pg_advisory_xact_lock(hashtextextended('commercial-test-quote:'||actor::text,0));
   update private.commercial_test_reservations set status='expired'
     where account_id=actor and status='reserved' and expires_at<=clock_timestamp();
   select * into strict snapshot from private.commercial_test_quotes where id=p_quote and account_id=actor;
@@ -239,6 +241,7 @@ declare
 begin
  if actor is null or not coalesce(private.is_active_account_for_write(),false) then raise insufficient_privilege; end if;
  if current_setting('transaction_isolation')<>'read committed' then raise exception 'commercial_requires_read_committed'; end if;
+ perform pg_advisory_xact_lock(hashtextextended(actor::text,0));
  perform pg_advisory_xact_lock(hashtextextended('commercial-test-quote:'||actor::text,0));
  select * into strict r from private.commercial_test_reservations where id=p_reservation and account_id=actor and quote_id=p_quote for update;
  select * into t from private.commercial_test_order_terms where reservation_id=r.id and account_id=actor;
@@ -298,6 +301,7 @@ returns boolean language plpgsql security definer set search_path='' as $$
 declare actor uuid:=auth.uid(); r private.commercial_test_reservations%rowtype; t private.commercial_test_order_terms%rowtype;
 begin
  if actor is null or not coalesce(private.is_active_account_for_write(),false) then raise insufficient_privilege; end if;
+ perform pg_advisory_xact_lock(hashtextextended(actor::text,0));
  perform pg_advisory_xact_lock(hashtextextended('commercial-test-quote:'||actor::text,0));
  select * into r from private.commercial_test_reservations where id=p_id and account_id=actor for update;
  if not found then return false; end if;
