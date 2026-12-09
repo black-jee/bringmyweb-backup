@@ -64,6 +64,20 @@ create trigger commercial_test_protect_order_terms before insert or update on pr
  for each row execute function private.commercial_test_protect_order_terms();
 revoke all on function private.commercial_test_protect_order_terms() from public,anon,authenticated,service_role;
 
+create function private.commercial_test_checkout_state_allowed(p_project uuid,p_owner uuid,p_at timestamptz,p_commercial boolean)
+returns boolean language plpgsql security definer set search_path='' as $$
+declare state text;
+begin
+ state:=private.test_checkout_state(p_project,p_owner,p_at);
+ if not p_commercial then return state in ('new','trial','renewal'); end if;
+ if state in ('new','trial') then return true; end if;
+ if state in ('active','renewal') then
+   return exists(select 1 from private.commercial_test_acquisitions a where a.account_id=p_owner);
+ end if;
+ return false;
+end $$;
+revoke all on function private.commercial_test_checkout_state_allowed(uuid,uuid,timestamptz,boolean) from public,anon,authenticated,service_role;
+
 create function private.commercial_test_accept_reservation(p_reservation uuid,p_quote uuid)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
@@ -97,7 +111,7 @@ begin
  on (pr.package_id,pr.package_version,pr.schema_version)=(d.package_id,d.package_version,d.schema_version)
  where d.id=q.draft_id and d.project_id=q.project_id and d.owner_user_id=actor and d.package_id=q.package_id and pr.is_active for share of d,pr;
  if not found then raise insufficient_privilege; end if;
- if private.test_checkout_state(q.project_id,actor,clock_timestamp()) not in ('new','trial','renewal')
+ if not coalesce(private.commercial_test_checkout_state_allowed(q.project_id,actor,clock_timestamp(),true),false)
  or not private.site_legal_public_access_allowed(q.project_id)
  or not private.site_legal_action_allowed(actor,q.project_id,null,null) then raise exception 'commercial_site_not_payable'; end if;
  if exists(select 1 from private.site_test_payment_orders where owner_user_id=actor and status in ('pending','requesting','provider_unknown','created'))
