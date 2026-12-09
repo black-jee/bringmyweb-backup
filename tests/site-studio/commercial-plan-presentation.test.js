@@ -118,3 +118,15 @@ test("direct plan selection cannot override existing order or a closed independe
  assert.equal(selectedPublishingTerm({kind:"fixed",days:90},{...state,reservation:{id:"existing"}}),null);
  assert.equal(selectedPublishingTerm({kind:"fixed",days:90},{...state,enabled:false}),null);
 });
+
+test("Monthly and Flex campaigns show their actual savings and reject inconsistent reference prices",()=>{
+ const deadline={title:"Launch special",ends_at:"2099-01-01T00:00:00Z"};
+ const raw={...catalogue(bio,base),payment_enabled:true,monthly:{kind:"monthly",sku:"commercial_test_monthly",days:30,revision:2,amount_minor:29900,regular_minor:39900,campaign:deadline,review_only:true,payment_enabled:true},flex:{kind:"flex",sku:"commercial_test_flex",max_days:30,revision:2,daily_minor:1200,regular_minor:1500,campaign:deadline,review_only:true,payment_enabled:true}};
+ const short=shortPlanReview(raw,bio),card=publishingCards(bio,validateCatalogue(raw,bio),{},short)[0];
+ assert.equal(card.displayMinor,29900);assert.equal(card.discountMinor,10000);assert.deepEqual(card.campaign,deadline);
+ assert.equal(flexReview(bio,"budget","100",short).days,8);assert.equal(flexReview(bio,"budget","100",short).totalMinor,9600);assert.equal(short.flex.regularMinor,1500);
+ assert.throws(()=>shortPlanReview({...raw,monthly:{...raw.monthly,campaign:null}},bio));
+ assert.throws(()=>shortPlanReview({...raw,monthly:{...raw.monthly,regular_minor:29900}},bio));
+ assert.throws(()=>shortPlanReview({...raw,flex:{...raw.flex,regular_minor:10001}},bio));
+ assert.throws(()=>shortPlanReview({...raw,flex:{...raw.flex,campaign:{...deadline,ends_at:"invalid"}}},bio));
+});
