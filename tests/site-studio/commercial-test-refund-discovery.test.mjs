@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {discoverCommercialTestRefunds} from "../../supabase/functions/_shared/commercial-test-refund-discovery.js";
+import {discoverCommercialTestRefunds,parseCommercialRefundReviewRequest} from "../../supabase/functions/_shared/commercial-test-refund-discovery.js";
 const payment={id:"pay_fixture",entity:"payment",order_id:"order_fixture",currency:"INR",amount:39900,amount_refunded:1500,status:"captured",captured:true};
 const refund=(i,amount=1500,status="processed")=>({id:"rfnd_fixture_"+i,entity:"refund",payment_id:payment.id,currency:"INR",amount,status});
 function fixture(pages,{before={},after={},maxPages=3}={}){
@@ -15,3 +15,9 @@ test("failed refund does not enter processed total",async()=>{const r=await fixt
 test("full pages are bounded and a missing terminal page is never complete",async()=>{const items=Array.from({length:100},(_,i)=>refund(i,15));assert.equal((await fixture([items],{maxPages:1}).run()).complete,false);assert.equal((await fixture([items,[]]).run()).complete,true);});
 test("duplicate, foreign, malformed and excessive refund facts fail closed",async()=>{for(const items of [[refund(1),refund(1)],[{...refund(1),payment_id:"pay_other"}],[{...refund(1),currency:"USD"}],[refund(1,30000),refund(2,30000)]])await assert.rejects(fixture([items]).run());});
 test("invalid payment or page limit rejects discovery",async()=>{await assert.rejects(fixture([[]],{before:{captured:false}}).run());await assert.rejects(fixture([[]],{maxPages:11}).run());});
+
+test("internal request names exactly one provider identifier and cannot supply amounts or release overrides",()=>{
+ assert.deepEqual(parseCommercialRefundReviewRequest({refundId:"rfnd_fixture"}),{kind:"refund",id:"rfnd_fixture"});
+ assert.deepEqual(parseCommercialRefundReviewRequest({paymentId:"pay_fixture"}),{kind:"inventory",id:"pay_fixture"});
+ for(const body of [null,[],{}, {paymentId:"pay_fixture",refundId:"rfnd_fixture"},{refundId:"rfnd_fixture",amount:5},{paymentId:"pay_fixture",maxPages:100},{paymentId:"pay_fixture",mode:"live"},{paymentId:"../../secret"},{refundId:"pay_fixture"}])assert.throws(()=>parseCommercialRefundReviewRequest(body));
+});
