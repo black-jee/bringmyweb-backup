@@ -80,7 +80,7 @@ export default function SiteStudioApp() {
       if(error) throw error;
       window.location.replace("/login");
     } catch {
-      setAccessMessage("Sign-out could not be confirmed. Retry sign out before switching accounts.");
+      setAccessMessage("Sign-out could not be confirmed. Retry the secure session before switching accounts.");
       setAuthStatus("blocked");
     } finally {
       signOutInFlight.current = false;
@@ -249,6 +249,8 @@ export default function SiteStudioApp() {
         }
         if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
         if (event === "SIGNED_OUT") {
+          recoveryDetected = false;
+          setPasswordRecovery(false);
           authResolutionRef.current += 1;
           verifiedAccount.current = null;
           setUser(null); setOwnerMfaUser(null);
@@ -336,6 +338,7 @@ export default function SiteStudioApp() {
     return <main className="studio-state studio-status-page studio-deployment-status"><section className="studio-status-card" role="alert"><h1>{title}</h1><p>{message}</p></section></main>;
   }
   if (isPublicRoute) return <Suspense fallback={<StudioLoadingState title="Loading your website" description="Preparing the published website and its content…" variant="public"/>}><LazySiteStudioPublicPage slug={slug}/></Suspense>;
+  if (authStatus === "restore-timeout") return <main className="studio-state studio-status-page"><section className="studio-status-card" role="alert"><h1>Secure session still connecting</h1><p>{accessMessage}</p><button className="studio-primary" type="button" onClick={()=>window.location.reload()}>Retry secure session</button><a href="/">Return to BringMyWeb</a></section></main>;
   // A recovery URL can render before Supabase has restored the recovery session.
   // Keep the reset form gated until the callback/session check completes.
   if (passwordRecovery && authStatus === "checking") {
@@ -346,7 +349,6 @@ export default function SiteStudioApp() {
   }
   if (authStatus === "checking") return <SiteStudioLoading title="Opening your workspace" message="Restoring your sign-in session…" />;
   if (authStatus === "owner-mfa" && ownerMfaUser) return <SiteStudioAuthExperience mode="signin" productionOwnerAuth={true} ownerMfaUser={ownerMfaUser}/>;
-  if (authStatus === "restore-timeout") return <main className="studio-state studio-status-page"><section className="studio-status-card" role="alert"><h1>Secure session still connecting</h1><p>{accessMessage}</p><button className="studio-primary" type="button" onClick={()=>window.location.reload()}>Retry secure session</button><a href="/">Return to BringMyWeb</a></section></main>;
   if (authStatus === "blocked") return <SiteStudioAccessBlocked message={accessMessage} onSignOut={signOut} onRetry={()=>window.location.reload()}/>;
   if (authStatus === "signed-out") return <SiteStudioAuthExperience mode={authMode} notice={accessMessage || callbackNotice} productionOwnerAuth={deploymentEnvironment === "production"}/>;
   if (!canOpenSiteStudio) return <main className="studio-state studio-status-page studio-deployment-status"><section className="studio-status-card" role="alert"><h1>Production Site Studio setup pending</h1><p>Owner identity verification is complete. Workspace data and public publishing remain paused until the Production readiness flag is explicitly enabled.</p></section></main>;
