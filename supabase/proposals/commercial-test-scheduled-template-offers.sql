@@ -85,10 +85,10 @@ begin
  select e.* into exceptional from private.commercial_test_exception_offers e where e.customer_id=auth.uid() and e.package_id=package and e.days=p_days and e.revision=price.revision and e.standard_minor=price.standard_minor and e.created_at<=statement_timestamp() and (e.expires_at is null or e.expires_at>statement_timestamp()) and e.final_minor<due
  and not exists(select 1 from private.commercial_test_exception_revocations r where r.kind='offer' and r.exception_id=e.id)
  and not exists(select 1 from private.commercial_test_offer_holds h where h.offer_id=e.id and h.state in ('held','redeemed')) order by e.final_minor,e.created_at desc,e.id limit 1;
- if found then return jsonb_build_object('review_only',true,'currency','INR','days',price.days,'revision',price.revision,'due_minor',exceptional.final_minor,'renewal_minor',price.standard_minor,'price_reason','exceptional','exception_offer_id',exceptional.id,'discount_bps',exceptional.discount_bps); end if;
+ if found then return jsonb_build_object('review_only',true,'currency','INR','days',price.days,'revision',price.revision,'due_minor',exceptional.final_minor,'renewal_minor',price.standard_minor,'price_reason','exceptional','exception_offer_id',exceptional.id,'discount_bps',exceptional.discount_bps,'effective_first_minor',coalesce(campaign.offer_minor,price.first_minor),'campaign',case when campaign.id is not null then jsonb_build_object('title',campaign.title,'ends_at',campaign.ends_at) end); end if;
  end if;
  return jsonb_build_object('review_only',true,'currency','INR','days',price.days,'revision',price.revision,
-  'due_minor',due,'renewal_minor',price.standard_minor,'price_reason',reason,'campaign_ends_at',case when reason='introductory' then campaign.ends_at end);
+  'due_minor',due,'renewal_minor',price.standard_minor,'price_reason',reason,'campaign_ends_at',case when reason='introductory' then campaign.ends_at end,'effective_first_minor',coalesce(campaign.offer_minor,price.first_minor),'campaign',case when campaign.id is not null then jsonb_build_object('title',campaign.title,'ends_at',campaign.ends_at) end);
 end $$;
 revoke all on function private.commercial_test_account_catalogue_review(text,integer) from public,anon,authenticated,service_role;
 create or replace function public.commercial_test_template_catalogue(p_package text)
@@ -96,12 +96,11 @@ returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare prices jsonb; monthly jsonb; flex jsonb;
 begin
  if auth.uid() is null or not coalesce(private.is_active_account_for_write(),false) then raise insufficient_privilege; end if;
- select coalesce(jsonb_agg(jsonb_build_object('days',r.days,'revision',r.revision,'first_minor',coalesce(c.offer_minor,r.first_minor),
- 'standard_minor',r.standard_minor,'account_price',jsonb_build_object('due_minor',q.value->'due_minor','price_reason',q.value->'price_reason','discount_bps',q.value->'discount_bps'),'campaign',case when c.id is not null then jsonb_build_object('title',c.title,'ends_at',c.ends_at) end) order by r.days),'[]'::jsonb) into prices
+ select coalesce(jsonb_agg(jsonb_build_object('days',r.days,'revision',r.revision,'first_minor',(q.value->>'effective_first_minor')::int,
+ 'standard_minor',r.standard_minor,'account_price',jsonb_build_object('due_minor',q.value->'due_minor','price_reason',q.value->'price_reason','discount_bps',q.value->'discount_bps'),'campaign',q.value->'campaign') order by r.days),'[]'::jsonb) into prices
  from (select distinct on (days) days,revision,first_minor,standard_minor from private.commercial_price_revisions
  where package_id=p_package and days in (90,365) order by days,revision desc) r
- cross join lateral (select private.commercial_test_account_catalogue_review(p_package,r.days) as value) q
- left join lateral private.commercial_test_active_campaign(p_package,r.days,r.revision) c on true;
+ cross join lateral (select private.commercial_test_account_catalogue_review(p_package,r.days) as value) q;
  select jsonb_build_object('kind','monthly','sku','commercial_test_monthly','days',30,'revision',m.revision,'amount_minor',m.amount_minor,'review_only',true,'payment_enabled',false)
  into monthly from private.commercial_test_monthly_catalogue m where m.package_id=p_package order by m.revision desc limit 1;
  select jsonb_build_object('kind','flex','sku','commercial_test_flex','revision',f.revision,'daily_minor',f.daily_minor,'max_days',30,'review_only',true,
