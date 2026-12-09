@@ -1,83 +1,105 @@
 import React,{useEffect,useState} from "react";
+import {ArrowRight,Check,Clock3,Globe2,ShieldCheck,Sparkles} from "lucide-react";
+import {FIXED_TERMS,validateCatalogue,validateDraftReview,publishingCards,flexReview,priceLabel} from "./commercial-plan-presentation.mjs";
 import "./commercial-price-showcase.css";
 
-// Flex remains a clearly labeled illustration until its own server catalogue is released.
-const proposedFlexRates=Object.freeze({"tpl_biostudio_v1":15,"tpl_skillbridge_education_v1":19});
-const money=n=>"₹"+Number(n).toLocaleString("en-IN",{maximumFractionDigits:2});
-// General catalogue prices are displayed before any draft is created.
-// This is deliberately not a personalized payment quote or an entitlement check.
-export function TemplateStartReview({client,packageId,templateName,busy,error,onBack,onContinue}){
- const [rows,setRows]=useState([]),[loading,setLoading]=useState(true),[failed,setFailed]=useState(false),[refresh,setRefresh]=useState(0);
- const daily=proposedFlexRates[packageId];
+const money=minor=>(minor/100).toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2});
+
+// Both screens use the same selected-template catalogue. An owned draft also
+// permits the server to confirm the exact current account-specific price.
+function usePlanReview(client,packageId,draftId){
+ const [result,setResult]=useState({rows:[],quotes:{},loading:true,failed:false,quoteFailed:false});
+ const [refresh,setRefresh]=useState(0);
  useEffect(()=>{
-  let active=true;setRows([]);setLoading(true);setFailed(false);
+  let active=true;
+  setResult({rows:[],quotes:{},loading:true,failed:false,quoteFailed:false});
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
-  client.rpc("commercial_test_template_catalogue",{p_package:packageId}).abortSignal(controller.signal).then(({data,error})=>{
-   if(!active)return;
-   if(error||data?.review_only!==true||data.currency!=="INR"||data.package_id!==packageId||!Array.isArray(data.prices))throw Error("Invalid catalogue");
-   const terms=new Set();
-   for(const row of data.prices){
-    if(![90,365].includes(row.days)||terms.has(row.days)||!Number.isInteger(row.revision)||row.revision<1||!Number.isInteger(row.first_minor)||!Number.isInteger(row.standard_minor)||row.first_minor<50000||row.standard_minor<row.first_minor)throw Error("Invalid catalogue row");
-    terms.add(row.days);
-   }
-   setRows([...data.prices].sort((a,b)=>a.days-b.days));
-  }).catch(()=>{if(active)setFailed(true);}).finally(()=>{clearTimeout(timer);if(active)setLoading(false);});
+  const get=async()=>{
+   try{
+    const {data,error}=await client.rpc("commercial_test_template_catalogue",{p_package:packageId}).abortSignal(controller.signal);
+    if(error)throw Error("Catalogue unavailable");
+    const rows=validateCatalogue(data,packageId);
+    if(!active)return;
+    setResult({rows,quotes:{},loading:!!draftId,failed:false,quoteFailed:false});
+    if(!draftId)return;
+    const reviews=await Promise.allSettled(FIXED_TERMS.filter(term=>rows.some(row=>row.days===term)).map(async term=>{
+     const {data,error}=await client.rpc("commercial_test_review_my_price",{p_draft:draftId,p_days:term}).abortSignal(controller.signal);
+     if(error)throw Error("Price unavailable");
+     return [term,validateDraftReview(data,term)];
+    }));
+    if(active)setResult({rows,quotes:Object.fromEntries(reviews.filter(r=>r.status==="fulfilled").map(r=>r.value)),loading:false,failed:false,quoteFailed:reviews.some(r=>r.status==="rejected")});
+   }catch{if(active)setResult({rows:[],quotes:{},loading:false,failed:true,quoteFailed:false});}
+   finally{clearTimeout(timer);}
+  };
+  void get();
   return()=>{active=false;clearTimeout(timer);controller.abort();};
- },[client,packageId,refresh]);
- return <section className="bmw-template-start" aria-labelledby="bmw-template-start-heading">
-  <button className="studio-back" type="button" onClick={onBack} disabled={busy}>← Back to designs</button>
-  <header className="bmw-template-start-hero"><span className="bmw-commercial-tag">YOUR SELECTED DESIGN · {templateName}</span><h1 id="bmw-template-start-heading">Create freely. Publish when you're ready.</h1><p>Editing is completely free. Customize your website first, then choose publishing access when you're happy with it.</p><div className="bmw-template-start-steps"><span>01 · Review</span><span>02 · Free editor</span><span>03 · Publish</span></div></header>
-  <section className="bmw-template-start-free"><span className="bmw-commercial-tag">NO PAYMENT OR PLAN SELECTION REQUIRED</span><h2>Everything you can do for free</h2><ul><li>Customize your design, layouts and colours</li><li>Add your own content and images within available limits</li><li>Save your progress and preview your private website</li><li>Return to your editor whenever you want</li></ul><p>Your 24-hour trial, if eligible, starts only when trial publication succeeds. Editing does not start the trial.</p></section>
-  <section className="bmw-commercial-guide" aria-label="Publishing options before editing"><div><span className="bmw-commercial-tag">PUBLISHING OPTIONS · PREVIEW REVIEW</span><h2>When you're ready to go live</h2><p>These are informational prices for the selected design. No payment is collected here.</p></div>
-   <div className="bmw-commercial-guide-grid">
-    <article><h3>Free trial</h3><strong>₹0</strong><p>24 hours of publishing, subject to account eligibility.</p></article>
-    {rows.map(row=><article key={row.days}><h3>{row.days===365?"Annual access":"90-day access"}</h3><strong>{money(row.first_minor/100)}</strong><p>{row.days} days of hosting · one website</p>{row.first_minor<row.standard_minor&&<p>Eligible first purchase only</p>}<p>Current regular price: {money(row.standard_minor/100)}</p></article>)}
-    {daily&&<article><span className="bmw-commercial-tag">PROPOSED FLEX RATE</span><h3>Flex Publish</h3><strong>{money(daily)}<small> / day</small></strong><p>Choose 1–30 days when Flex is released.</p></article>}
-   </div>
-   {loading&&<p role="status">Checking the latest catalogue prices…</p>}
-   {!loading&&!failed&&rows.length===0&&<p role="status">No commercial prices are available for this design yet. You can still edit for free.</p>}
-   {failed&&<><p role="alert">The price catalogue is temporarily unavailable. You can still edit for free, and verify the prices later.</p><button className="studio-secondary" type="button" disabled={busy} onClick={()=>setRefresh(v=>v+1)}>Retry price check</button></>}
-   <p>Hosting and a BringMyWeb address are included during active access. No automatic renewal. Your final account-specific price, offers and trial eligibility will be verified on Publish. New commercial checkout is not yet released in this Preview.</p>
-  </section>
-  {error&&<div className="studio-alert" role="alert">{error}</div>}
-  <footer className="bmw-template-start-continue"><button className="studio-primary" type="button" disabled={busy} aria-busy={busy} onClick={onContinue}>{busy?"Preparing your private draft…":"Start editing for free →"}</button><p>No payment required now. No plan commitment.</p></footer>
+ },[client,packageId,draftId,refresh]);
+ return {...result,retry:()=>setRefresh(v=>v+1)};
+}
+function PlanValueStrip(){
+ return <div className="bmw-plan-value-strip">
+  <span><Globe2 size={17}/> Hosting & public link</span><span><Check size={17}/> Unlimited updates during access</span><span><ShieldCheck size={17}/> One-time payment · no auto-renewal</span>
+ </div>;
+}
+function FixedPlanCard({card,loading,publish}){
+ const price=card.displayMinor;
+ return <article className={"bmw-plan-card"+(card.bestDailyValue?" is-best-value":"")}>
+  <div className="bmw-plan-card-top"><span className="bmw-plan-kicker">{card.days===30?"MONTHLY FLEXIBILITY":card.days===90?"GROW YOUR BUSINESS":"LONG-TERM VALUE"}</span>
+   {card.bestDailyValue&&<span className="bmw-plan-value-label">Best daily value</span>}</div>
+  <h3>{card.title}</h3><p>{card.subtitle}</p>
+  {card.unavailable?<strong className="bmw-plan-amount">{loading?"Checking…":"Unavailable"}</strong>:<>
+   {card.discountMinor>0&&<div className="bmw-plan-offer"><span>{priceLabel(card.reason)}</span><span>Save {money(card.discountMinor)}</span></div>}
+   <div className="bmw-plan-price-row">{card.discountMinor>0&&<del>{money(card.standardMinor)}</del>}<strong className="bmw-plan-amount">{money(price)}</strong><small>/ {card.days} days</small></div>
+   <p className="bmw-plan-daily">About {money(Math.round(price/card.days))}/day · paid once</p>
+   {card.proposed?<p className="bmw-plan-note">Proposed monthly price · not available to purchase yet.</p>:<>
+    {!card.accountReviewed&&!card.verified&&card.firstMinor<card.standardMinor&&<p className="bmw-plan-first-offer">First eligible purchase: <b>{money(card.firstMinor)}</b> · eligibility confirmed before payment.</p>}
+    {card.discountMinor>0&&<p className="bmw-plan-note">For this eligible purchase only. Regular renewal: {money(card.standardMinor)} / {card.days} days.</p>}
+    {card.changed&&<p className="bmw-plan-note" role="status">Your verified price has changed. Review this updated amount before purchasing.</p>}
+    {publish&&card.verified&&<p className="bmw-plan-verified"><Check size={14}/> Account price checked</p>}
+    {publish&&!card.verified&&<p className="bmw-plan-note">{loading?"Checking your exact price…":"Reference price only · exact price not verified"}</p>}
+   </>}
+  </>}
+  <div className="bmw-plan-card-foot"><Check size={14}/> One website · all template tools</div>
+ </article>;
+}
+function FlexPlan({packageId}){
+ const [mode,setMode]=useState("days"),[days,setDays]=useState("7"),[budget,setBudget]=useState("100");
+ const result=flexReview(packageId,mode,mode==="days"?days:budget);
+ if(!result)return null;
+ return <article className="bmw-commercial-flex bmw-flex-card">
+  <div className="bmw-flex-heading"><div><span className="bmw-plan-kicker">SHORT CAMPAIGNS & SMALL BUDGETS</span><h3>Flex Publish</h3><p>Choose exactly how long you need to stay online.</p></div><div><strong>{money(result.dailyMinor)}</strong><small> / day</small></div></div>
+  <div className="bmw-commercial-toggle" role="group" aria-label="Calculate by days or budget"><button type="button" aria-pressed={mode==="days"} onClick={()=>setMode("days")}>Choose days</button><button type="button" aria-pressed={mode==="budget"} onClick={()=>setMode("budget")}>Set budget</button></div>
+  {mode==="days"?<label>Publishing duration <span className="bmw-flex-slider"><input type="range" min="1" max="30" value={days} onChange={e=>setDays(e.target.value)}/><b>{days} days</b></span></label>:<label>Your budget (₹)<input type="number" min="0" step="1" value={budget} onChange={e=>setBudget(e.target.value)}/></label>}
+  <div className="bmw-flex-total"><div><small>Estimated total</small><strong>{money(result.totalMinor)}</strong></div><div><b>{result.days} {result.days===1?"day":"days"}</b>{result.unspentMinor!==null&&<p>Unspent budget: {money(result.unspentMinor)}</p>}</div></div>
+  <p>1–30 consecutive days. This calculator is illustrative until Flex is released.</p>
+ </article>;
+}
+// Shared cards and pricing hierarchy: no separate plan arrays per screen.
+export function PublishingPlanReview({client,packageId,draftId,templateName,trialAction,publish=false}){
+ const {rows,quotes,loading,failed,quoteFailed,retry}=usePlanReview(client,packageId,draftId);
+ const cards=publishingCards(packageId,rows,quotes);
+ return <section className="bmw-commercial-guide bmw-plan-review" aria-label="Publishing options">
+  <header className="bmw-plan-review-heading"><span className="bmw-commercial-tag">PUBLISH ON YOUR TERMS</span><h2>Choose the time that works for you</h2><p>{templateName||"Your selected website"} · same design and editing features with every plan.</p></header>
+  <div className="bmw-plan-trial"><div className="bmw-plan-trial-copy"><span className="bmw-plan-kicker"><Sparkles size={15}/> TRY YOUR LIVE WEBSITE FIRST</span><h3>24-hour free trial</h3><p>One trial per eligible account. Editing does not start the trial.</p></div><div className="bmw-plan-trial-price"><strong>₹0</strong><small>for 24 hours</small></div>{trialAction}</div>
+  <div className="bmw-commercial-guide-grid bmw-fixed-plan-grid">{cards.map(card=><FixedPlanCard key={card.days} card={card} loading={loading} publish={publish}/>)}</div>
+  <FlexPlan packageId={packageId}/>
+  <PlanValueStrip/>
+  {loading&&<p role="status">Checking the current catalogue{publish?" and your account price":""}…</p>}
+  {(failed||quoteFailed)&&<div className="bmw-plan-status" role="alert"><p>{failed?"The price catalogue is temporarily unavailable.":"Some account-specific prices could not be verified."} {publish?"No new payment can be made until the exact price is verified.":"You can still start editing for free."}</p><button type="button" className="studio-secondary" disabled={loading} onClick={retry}>Retry price check</button></div>}
+  <details className="bmw-plan-terms"><summary>Price, access and offer details</summary><p>All amounts are for one website and its selected template. Introductory and personal offers apply only when eligible. Final account price and availability are verified before checkout. Editing and saving private drafts are free. A BringMyWeb address is included during active access; a personal domain is not included. Future renewal prices may change.</p></details>
+  <div className="bmw-plan-status bmw-plan-release-note"><Clock3 size={17}/><p>Preview review only. New commercial checkout is not yet released. Monthly and Flex are proposed options; existing payment recovery and paid access remain unchanged.</p></div>
  </section>;
 }
-export function CommercialPriceShowcase({client,draftId,packageId,templateName}){
- const daily=proposedFlexRates[packageId];
- const [quotes,setQuotes]=useState({}),[loading,setLoading]=useState(true),[failed,setFailed]=useState(false),[refresh,setRefresh]=useState(0);
- const [mode,setMode]=useState("days"),[days,setDays]=useState("6"),[budget,setBudget]=useState("100");
- useEffect(()=>{
-  let active=true;setQuotes({});setLoading(true);setFailed(false);
-  if(!packageId||!draftId){setLoading(false);return;}
-  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),12000);
-  Promise.all([90,365].map(async term=>{
-   const {data,error}=await client.rpc("commercial_test_review_my_price",{p_draft:draftId,p_days:term}).abortSignal(controller.signal);
-   if(error||data?.review_only!==true||data.currency!=="INR"||data.days!==term||!Number.isInteger(data.due_minor)||data.due_minor<50000||!Number.isInteger(data.renewal_minor)||data.renewal_minor<data.due_minor)throw Error("Invalid price review");
-   return [term,data];
-  })).then(rows=>{if(active)setQuotes(Object.fromEntries(rows));}).catch(()=>{if(active)setFailed(true);}).finally(()=>{clearTimeout(timer);if(active)setLoading(false);});
-  return()=>{active=false;clearTimeout(timer);controller.abort();};
- },[client,draftId,packageId,refresh]);
- const value=mode==="days"?Number(days):Math.floor(Number(budget)/daily);
- const count=Number.isFinite(value)?Math.max(0,Math.min(30,Math.floor(value))):0;
- return <section className="bmw-commercial-guide" aria-label="New publishing prices">
-  <div><span className="bmw-commercial-tag">COMMERCIAL PREVIEW · NO NEW PAYMENTS</span><h2>Go live with {templateName||"your website"}</h2><p>Compare your publishing options. The paid plans below are available for review, not checkout.</p></div>
-  <div className="bmw-commercial-guide-grid">{[90,365].map(term=>{
-   const q=quotes[term];return <article key={term}><span className="bmw-commercial-tag">{term===365?"LOWEST DAILY COST":"GET STARTED"}</span><h3>{term===365?"Annual access":"90-day access"}</h3>
-    <strong>{q?money(q.due_minor/100):loading?"Checking…":"Unavailable"}</strong>
-    <p>{term} days of hosting · one website</p>
-    {q&&<><p>{q.price_reason==="introductory"?"First-purchase price":["personal","personal_offer","exceptional"].includes(q.price_reason)?"Personal offer":"Your reviewed price"}</p><p>Current renewal: {money(q.renewal_minor/100)}</p></>}
-    <button className="studio-secondary" type="button" disabled>Checkout not released</button>
-   </article>;
-  })}</div>
-  {failed&&<p role="alert">Could not verify your exact prices. Retry; no payment can be made here.</p>}
-  <button className="studio-secondary" type="button" disabled={loading} onClick={()=>setRefresh(v=>v+1)}>Refresh verified prices</button>
-  {daily&&<article className="bmw-commercial-flex"><span className="bmw-commercial-tag">FLEX PUBLISH · PROPOSED RATE</span><h3>Pay for the days you need</h3><p>{money(daily)} per day · 1–30 consecutive days. This calculator is illustrative until Flex is released.</p>
-   <div className="bmw-commercial-toggle"><button type="button" aria-pressed={mode==="days"} onClick={()=>setMode("days")}>Choose days</button><button type="button" aria-pressed={mode==="budget"} onClick={()=>setMode("budget")}>Set budget</button></div>
-   {mode==="days"?<label>Number of days<input type="range" min="1" max="30" value={days} onChange={e=>setDays(e.target.value)}/><span>{days} days</span></label>:<label>Budget (₹)<input type="number" min="0" step="1" value={budget} onChange={e=>setBudget(e.target.value)}/></label>}
-   <p><strong>{money(count*daily)}</strong> for {count} {count===1?"day":"days"}</p>{mode==="budget"&&<p>Unspent budget: {money(Math.max(0,(Number(budget)||0)-count*daily))}</p>}
-   <button className="studio-secondary" type="button" disabled>Flex checkout not released</button>
-  </article>}
-  <p>Your existing paid access, saved website and payment recovery are unchanged. No new commercial charge can be made from this review.</p>
+export function TemplateStartReview({client,packageId,templateName,busy,error,onBack,onContinue}){
+ return <section className="bmw-template-start" aria-labelledby="bmw-template-start-heading">
+  <button className="studio-back" type="button" onClick={onBack} disabled={busy}>← Back to designs</button>
+  <header className="bmw-template-start-hero"><span className="bmw-commercial-tag">YOUR SELECTED DESIGN · {templateName}</span><h1 id="bmw-template-start-heading">Create for free.<br/>Go live when you're ready.</h1><p>Build your website first. Only choose publishing access when you're happy with your design.</p><div className="bmw-template-start-steps"><span>01 · Choose design</span><span>02 · Edit for free</span><span>03 · Publish</span></div></header>
+  <section className="bmw-template-start-free"><div><span className="bmw-commercial-tag">NO PAYMENT REQUIRED</span><h2>Start creating today</h2><p>No plan selection or payment is collected here.</p></div><ul><li><Check size={16}/> Customize layouts & colours</li><li><Check size={16}/> Add content & images within limits</li><li><Check size={16}/> Save and preview your private draft</li><li><Check size={16}/> Return to editing whenever you want</li></ul></section>
+  <PublishingPlanReview client={client} packageId={packageId} templateName={templateName}/>
+  {error&&<div className="studio-alert" role="alert">{error}</div>}
+  <footer className="bmw-template-start-continue"><button className="studio-primary" type="button" disabled={busy} aria-busy={busy} onClick={onContinue}>{busy?"Preparing your private draft…":<>Start editing for free <ArrowRight size={18}/></>}</button><p>No payment required now. No plan commitment.</p></footer>
  </section>;
+}
+export function CommercialPriceShowcase({client,draftId,packageId,templateName,trialAction}){
+ return <PublishingPlanReview client={client} draftId={draftId} packageId={packageId} templateName={templateName} trialAction={trialAction} publish/>;
 }
