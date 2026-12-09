@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
 import OwnerTemplateOffers from "./OwnerTemplateOffers.jsx";
+import OwnerMonthlyPrices from "./OwnerMonthlyPrices.jsx";
 import {OwnerFlexPrices} from "./FlexPublishReview.jsx";
 import {percentBps,durationHours,optionalExpiry,discountFinal,validateGrowthOverview} from "./growth-studio-client.js";
 const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
@@ -65,6 +66,7 @@ export default function GrowthStudio({client}){
    </form>
   </article>
   {(import.meta.env.VITE_FLEX_PUBLISH_REVIEW === "true" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co")&&<OwnerFlexPrices client={client}/>}
+  <OwnerMonthlyPrices client={client}/>
   <OwnerTemplateOffers client={client}/>
   <h2>Recent growth records</h2><p>Up to 100 of each type. Configured exceptional pricing is not evidence of a payment or payout. Access pass records do not prove a live public route.</p>
   {records.length===0&&overview&&<p>No records found.</p>}
