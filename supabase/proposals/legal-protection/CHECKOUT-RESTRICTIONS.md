@@ -1,0 +1,7 @@
+# Checkout restriction candidates (not installed)
+
+Two separate environment-specific packages cover 15 observed routines (new/resumed payable checkout, upgrade reservation, provider claims, manual publication and Production trial). They preserve paid idempotent returns and do not alter capture/fulfillment/reconciliation or the shared checkout-state classifier. Each exact original is fingerprinted; existing function owner and ACL are checked after replacement. Rollback is drift-guarded.
+
+A legal case and payment request are serialized with the existing owner/project locks. The old Testing001 provider claim had no project mutex; the candidate adds both locks and revalidates order association. Non-READ-COMMITTED transactions are rejected to avoid stale post-lock reads. Existing orders already created by Razorpay cannot be made unpayable by SQL; verify the provider's supported controls and route any later captures into reconciliation and manual refund review. A restriction is not a refund decision, and no already-captured evidence should be dropped.
+
+Important limitations: visibility candidates must also be installed; paid fulfillment may still update the internal publication pointer, but public delivery must remain denied. Verify captured payment behavior, provider order races, cache and legacy asset delivery, support messaging, old provider orders, direct grants, and trial trigger paths in a disposable environment. No changes to hosted databases or live payment provider. Do not activate before all acceptance checks and effective policies are approved.
