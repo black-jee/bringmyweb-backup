@@ -16,6 +16,8 @@ const checks=[
   ["two verified price reviews","commercial/CommercialPriceShowcase.jsx",/Promise\.all\(\[90,365\]\.map[\s\S]+commercial_test_review_my_price/],
   ["review never enables checkout","commercial/CommercialPriceShowcase.jsx",/<button className="studio-secondary" type="button" disabled>Checkout not released/],
   ["Flex is illustrative","commercial/CommercialPriceShowcase.jsx",/This calculator is illustrative until Flex is released/],
-  ["landing pricing linked","commercial/BusinessHome.jsx",/id="pricing" className="bh-pricing"/]
+  ["landing has brand content","commercial/BusinessHome.jsx",/id="why-us"[\s\S]+id="about"/]
 ];
 for(const [name,path,pattern] of checks)test(name,()=>assert.match(readFileSync(new URL("../../src/site-studio/"+path,import.meta.url),"utf8"),pattern));
+
+test("public landing has no template or price catalogue",()=>assert.doesNotMatch(readFileSync(new URL("../../src/site-studio/commercial/BusinessHome.jsx",import.meta.url),"utf8"),/CommercialPriceGuide|TemplateStartReview|BioStudio|SkillBridge|id="pricing"|₹/));
