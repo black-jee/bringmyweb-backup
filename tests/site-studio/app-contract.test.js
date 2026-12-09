@@ -23,22 +23,29 @@ test("workspace enforces Vercel environment and matching Supabase project", () =
   assert.ok(app.includes("Production Site Studio setup pending"));
   assert.match(authEntry, /if \(!canOpenSiteStudio\) return/);
   assert.match(authEntry, /if \(!canResolveAuth \|\| isPublicRoute \|\| isPublicHomeRoute\) return/);
-  assert.ok(authEntry.indexOf("if (!canOpenSiteStudio) return") < authEntry.indexOf("<LazySiteStudioWorkspace user={user}"));
+  const mount = authEntry.indexOf("<LazySiteStudioWorkspace key={user.id} user={user}");
+  assert.ok(mount > 0 && authEntry.indexOf("if (!canOpenSiteStudio) return") < mount);
   assert.doesNotMatch(authEntry, /void loadWorkspaceModule\(/);
   assert.ok(!app.includes('SUPABASE_URL.includes("vctyqqzedytovfsayqae")'));
 });
 
 test("initial session restoration has one bounded authoritative access-resolution path", () => {
-  const initialSessionRead = authEntry.indexOf("restoreAuthSession(() => supabase.auth.getSession()");
-  const listenerRegistration = authEntry.indexOf("subscribeToAuthChanges();", initialSessionRead);
-  assert.ok(initialSessionRead >= 0 && listenerRegistration > initialSessionRead);
-  assert.ok(authEntry.indexOf("supabase.auth.onAuthStateChange(") < initialSessionRead);
-  assert.match(authEntry, /timeoutMs: 12000/);
-  assert.match(authEntry, /if \(event === "PASSWORD_RECOVERY"\)/);
-  assert.match(authEntry, /\["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"\]\.includes\(event\)/);
-  assert.doesNotMatch(authEntry, /\["INITIAL_SESSION", "SIGNED_IN"/);
-  assert.match(authEntry, /AuthSessionTimeoutError/);
-  assert.ok(initialSessionRead >= 0 && listenerRegistration > initialSessionRead);
+  const read=authEntry.indexOf("const initialSession = Promise.resolve().then(() => supabase.auth.getSession())");
+  const finish=authEntry.indexOf("const finishInitial",read);
+  const listener=authEntry.indexOf("subscribeToAuthChanges();",finish);
+  const timeout=authEntry.indexOf("restoreAuthSession(() => initialSession, {timeoutMs:20000})",listener);
+  assert.ok(read>=0&&finish>read&&listener>finish&&timeout>listener);
+  assert.ok(authEntry.indexOf("supabase.auth.onAuthStateChange(")<read);
+  const recovery=authEntry.slice(timeout,authEntry.indexOf("\n    return () => {",timeout));
+  assert.match(recovery,/setAuthStatus\("restore-timeout"\)/);
+  assert.match(recovery,/initialSession\.then\(finishInitial, error => finishInitial\(\{error\}\)\)/);
+  assert.doesNotMatch(recovery,/subscribeToAuthChanges\(\)|setAuthStatus\("signed-out"\)/);
+  assert.match(authEntry,/if \(event === "PASSWORD_RECOVERY"\)/);
+  assert.match(authEntry,/\["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"\]\.includes\(event\)/);
+  assert.doesNotMatch(authEntry,/\["INITIAL_SESSION", "SIGNED_IN"/);
+  assert.match(authEntry,/AuthSessionTimeoutError/);
+  assert.match(authEntry,/eventVersion === authResolutionRef\.current/);
+  assert.match(authEntry,/!active \|\| completed \|\| signOutInFlight\.current \|\| initialVersion !== authResolutionRef\.current/);
 });
 
 test("independent workspace uses Supabase auth without legacy organizer lookup", () => {
@@ -195,7 +202,7 @@ test("advanced and professional visual editors are loaded only when their modes 
 
 test("the authentication entry defers the workspace and template registry until access is granted", () => {
   assert.match(authEntry, /import\("\.\/SiteStudioWorkspace\.jsx"\)/);
-  assert.match(authEntry, /<LazySiteStudioWorkspace user=\{user\}/);
+  assert.match(authEntry, /<LazySiteStudioWorkspace key=\{user\.id\} user=\{user\}/);
   assert.doesNotMatch(authEntry, /SITE_STUDIO_TEMPLATE_REGISTRY|createSupabaseDraftAdapter|AdvancedVisualEditor|ProfessionalEditorWorkspace/);
   assert.match(workspace, /SITE_STUDIO_TEMPLATE_REGISTRY\.list\(\)/);
   assert.match(workspace, /getSiteStudioTemplate/);
