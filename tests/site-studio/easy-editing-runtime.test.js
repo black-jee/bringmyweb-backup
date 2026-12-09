@@ -136,8 +136,8 @@ test("image uploads disclose that public-bucket assets are publicly accessible b
 
 test("Save and Publish stay unavailable while an image upload is still in progress", () => {
   const editor = readFileSync("src/site-studio/editor/EasyEditingTemplateEditor.jsx", "utf8");
-  assert.match(editor, /disabled=\{saving \|\| Boolean\(uploading\) \|\| issues\.length > 0\}>Save changes<\/button>/);
-  assert.match(editor, /disabled=\{saving \|\| Boolean\(uploading\) \|\| issues\.length > 0\}>Publish website<\/button>/);
+  assert.match(editor, /onClick=\{save\} disabled=\{saving \|\| Boolean\(uploading\) \|\| issues\.length > 0\}><Save size=\{16\} aria-hidden="true"\/>Save changes<\/button>/);
+  assert.match(editor, /onClick=\{publish\} disabled=\{saving \|\| Boolean\(uploading\) \|\| issues\.length > 0\}><Globe size=\{16\} aria-hidden="true"\/>Publish website<\/button>/);
 });
 
 test("document editing controls are locked while Save or Publish is in flight", () => {
