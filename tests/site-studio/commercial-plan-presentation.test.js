@@ -1,0 +1,61 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {validateCatalogue,validateDraftReview,publishingCards,flexReview,priceLabel} from "../../src/site-studio/commercial/commercial-plan-presentation.mjs";
+const bio="tpl_biostudio_v1",skill="tpl_skillbridge_education_v1";
+const catalogue=(packageId,prices)=>({review_only:true,currency:"INR",package_id:packageId,prices});
+const row=(days,first,regular,account)=>({days,revision:1,first_minor:first,standard_minor:regular,...(account?{account_price:account}:{})});
+const review=(days,due,regular,reason,revision=1)=>({review_only:true,currency:"INR",days,revision,due_minor:due,renewal_minor:regular,price_reason:reason});
+const base=[row(90,54900,69900,{due_minor:54900,price_reason:"introductory"}),row(365,199900,199900,{due_minor:199900,price_reason:"standard"})];
+test("same account price and card order before editing and at publish",()=>{
+ const rows=validateCatalogue(catalogue(bio,base),bio);
+ const before=publishingCards(bio,rows),after=publishingCards(bio,rows,{90:validateDraftReview(review(90,54900,69900,"introductory"),90),365:validateDraftReview(review(365,199900,199900,"standard"),365)});
+ const facts=cards=>cards.map(c=>[c.days,c.displayMinor,c.standardMinor,c.discountMinor,c.proposed,c.bestDailyValue]);
+ assert.deepEqual(facts(before),facts(after));assert.deepEqual(before.map(c=>c.days),[30,90,365]);
+ assert.equal(before[0].proposed,true);assert.equal(before[0].displayMinor,39900);
+ assert.equal(before[1].discountMinor,15000);assert.equal(before[2].bestDailyValue,true);
+});
+test("private offer and standard renewal match across surfaces",()=>{
+ for(const [due,reason] of [[51000,"personal"],[69900,"standard"]]){
+  const rows=validateCatalogue(catalogue(bio,[row(90,54900,69900,{due_minor:due,price_reason:reason})]),bio);
+  const before=publishingCards(bio,rows)[1],after=publishingCards(bio,rows,{90:validateDraftReview(review(90,due,69900,reason),90)})[1];
+  assert.equal(before.displayMinor,after.displayMinor);assert.equal(before.reason,after.reason);
+ }
+ assert.equal(priceLabel("exceptional"),"Private offer");
+});
+test("actual price revision change is highlighted rather than silently hidden",()=>{
+ const rows=validateCatalogue(catalogue(bio,base),bio);
+ const card=publishingCards(bio,rows,{90:validateDraftReview(review(90,79900,79900,"standard",2),90)})[1];
+ assert.equal(card.changed,true);assert.equal(card.displayMinor,79900);
+});
+test("legacy catalogue is an honest reference, not a fabricated eligible discount",()=>{
+ const rows=validateCatalogue(catalogue(bio,[row(90,54900,69900)]),bio);
+ const card=publishingCards(bio,rows)[1];
+ assert.equal(card.displayMinor,69900);assert.equal(card.firstMinor,54900);assert.equal(card.accountReviewed,false);assert.equal(card.discountMinor,0);
+});
+test("invalid package, duplicate terms, inconsistent offers and bogus currency fail closed",()=>{
+ assert.throws(()=>validateCatalogue(catalogue(skill,base),bio));
+ assert.throws(()=>validateCatalogue(catalogue(bio,[base[0],base[0]]),bio));
+ assert.throws(()=>validateCatalogue(catalogue(bio,[row(90,54900,69900,{due_minor:51000,price_reason:"standard"})]),bio));
+ assert.throws(()=>validateCatalogue(catalogue(bio,[row(90,54900,69900,{due_minor:53000,price_reason:"introductory"})]),bio));
+ assert.throws(()=>validateDraftReview({...review(90,54900,69900,"introductory"),currency:"USD"},90));
+ assert.throws(()=>validateDraftReview(review(90,54900,69900,"standard"),90));
+ assert.throws(()=>validateDraftReview(review(90,69900,69900,"personal"),90));
+});
+test("monthly preview is never a 30-day Flex quote and is cheaper than 30 days at the proposed daily rate",()=>{
+ for(const packageId of [bio,skill]){
+  const monthly=publishingCards(packageId,[])[0],flex=flexReview(packageId,"days","30");
+  assert.equal(monthly.kind,"monthly");assert.equal(monthly.proposed,true);assert.ok(monthly.displayMinor<flex.totalMinor);
+  assert.equal(flex.days,30);
+ }
+ assert.equal(publishingCards("unknown",[]).some(c=>c.kind==="monthly"),false);
+ assert.equal(flexReview("unknown","days",7),null);
+});
+test("Flex calculator never exceeds budget, caps at 30 days and preserves exact paise",()=>{
+ assert.deepEqual(flexReview(bio,"budget","15.15"),{days:1,dailyMinor:1500,totalMinor:1500,unspentMinor:15});
+ assert.equal(flexReview(bio,"budget","0.29").unspentMinor,29);
+ assert.equal(flexReview(skill,"budget","18.99").days,0);
+ assert.equal(flexReview(bio,"budget","14.999").unspentMinor,1499);
+ assert.equal(flexReview(bio,"budget","100000").days,30);
+ assert.equal(flexReview(bio,"days","-1").days,0);
+ assert.equal(flexReview(bio,"days","99").days,30);
+});
