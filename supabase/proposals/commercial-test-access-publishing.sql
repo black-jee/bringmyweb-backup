@@ -774,6 +774,7 @@ begin
     v_paused := v_paused + 1;
   end loop;
 
+  if v_paused<p_limit then v_paused:=v_paused+private.commercial_test_expire_access_publications_internal(p_limit-v_paused);end if;
   return v_paused;
 end;
 $function$;
@@ -875,12 +876,11 @@ grant execute on function public.commercial_test_claim_my_access_pass(uuid,uuid)
 
 -- Expired/revoked pass-only publications have no ordinary billing row. Public
 -- reads deny access immediately; this bounded service job only reconciles flags.
-create function public.commercial_test_expire_access_publications(p_limit integer default 100)
+create function private.commercial_test_expire_access_publications_internal(p_limit integer)
 returns integer language plpgsql security definer set search_path='' as $$
 declare c record; n integer:=0;
 begin
- if (auth.jwt()->>'role') is distinct from 'service_role' then raise exception 'service role required' using errcode='42501';end if;
- if p_limit is null or p_limit not between 1 and 500 then raise exception 'invalid_expiry_batch';end if;
+ if p_limit is null or p_limit not between 1 and 2000 then raise exception 'invalid_expiry_batch';end if;
  for c in select b.account_id,b.project_id from private.commercial_test_access_bindings b join public.site_projects p on p.id=b.project_id and p.owner_user_id=b.account_id
  join public.site_publications s on s.project_id=p.id and s.owner_user_id=p.owner_user_id and s.is_published
  where p.status='published' and not exists(select 1 from public.site_billing_accounts x where x.project_id=p.id)
@@ -895,6 +895,14 @@ begin
  if found then update public.site_projects p set status='draft',updated_at=clock_timestamp() where p.id=c.project_id and p.owner_user_id=c.account_id and p.status='published';n:=n+1;end if;
  end loop;
  return n;
+end $$;
+revoke all on function private.commercial_test_expire_access_publications_internal(integer) from public,anon,authenticated,service_role;
+create function public.commercial_test_expire_access_publications(p_limit integer default 100)
+returns integer language plpgsql security definer set search_path='' as $$
+begin
+ if (auth.jwt()->>'role') is distinct from 'service_role' then raise exception 'service role required' using errcode='42501';end if;
+ if p_limit is null or p_limit not between 1 and 500 then raise exception 'invalid_expiry_batch';end if;
+ return private.commercial_test_expire_access_publications_internal(p_limit);
 end $$;
 revoke all on function public.commercial_test_expire_access_publications(integer) from public,anon,authenticated,service_role;
 grant execute on function public.commercial_test_expire_access_publications(integer) to service_role;
