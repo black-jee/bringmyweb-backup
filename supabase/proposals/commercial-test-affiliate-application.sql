@@ -18,7 +18,7 @@ revoke all on private.bmw_test_affiliate_applications from public,anon,authentic
 
 create function public.bmw_test_affiliate_apply(p_name text,p_phone text,p_city text,p_method text,p_profile text,p_summary text,p_adult boolean,p_consent boolean,p_terms_version text)
 returns uuid language plpgsql security definer set search_path='' as $$
-declare actor uuid:=auth.uid(); a private.bmw_affiliates%rowtype;
+declare actor uuid:=auth.uid(); a private.bmw_affiliates%rowtype; registered uuid;
 begin
  if actor is null or not coalesce(private.is_active_account_for_write(),false) then raise insufficient_privilege;end if;
  if not exists(select 1 from auth.users u where u.id=actor and u.email_confirmed_at is not null and u.email is not null) then raise exception 'affiliate_verified_email_required';end if;
@@ -29,7 +29,8 @@ begin
  length(btrim(coalesce(p_summary,''))) not between 20 and 1000 then raise exception 'affiliate_application_invalid';end if;
  perform pg_advisory_xact_lock(hashtextextended('bmw-affiliate-apply:'||actor::text,0));
  -- Existing register function checks the program release and creates pending only.
- select * into strict a from private.bmw_affiliates where id=private.bmw_affiliate_register() for update;
+ registered:=private.bmw_affiliate_register();
+ select * into strict a from private.bmw_affiliates where id=registered for update;
  if a.owner_user_id is distinct from actor or a.status<>'pending' then raise exception 'affiliate_application_not_pending';end if;
  insert into private.bmw_test_affiliate_applications(affiliate_id,full_name,contact_phone,city,promotion_method,profile_url,promotion_summary,terms_version)
  values(a.id,btrim(p_name),p_phone,btrim(p_city),p_method,nullif(btrim(coalesce(p_profile,'')),''),btrim(p_summary),p_terms_version)
