@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "prebuild": "node scripts/check-vercel-env.mjs && npm run test:release && npm run test:problem-reports-runtime && npm run test:account-deletion-runtime && npm run test:billing-edge-runtime && npm run test:commercial-refund-runtime && npm run test:billing-sql-runtime && npm run test:site-studio && npm run test:r2-runtime",
+    "prebuild": "node scripts/check-vercel-env.mjs && npm run test:release && npm run test:problem-reports-runtime && npm run test:account-deletion-runtime && npm run test:billing-edge-runtime && npm run test:commercial-refund-runtime && npm run test:billing-sql-runtime && npm run test:commercial-sql-runtime && npm run test:legal-runtime && npm run test:site-studio && npm run test:r2-runtime",
     "build": "vite build",
     "preview": "vite preview",
     "test:release": "node scripts/check-vercel-routing.mjs && node scripts/check-render-routing.mjs && node scripts/check-site-studio-theme-isolation.mjs && node scripts/check-supabase-edge-contract.mjs && node scripts/check-bhavishya-auth-contract.mjs && node scripts/test-production-postgrest-schema-boundary.mock.mjs",
