@@ -15,7 +15,7 @@ export default function OwnerMonthlyPrices({client}){
   try{amount=rupeesToMinor(String(f.get("amount")||""));if(!Number.isSafeInteger(amount)||amount<1000||amount>10000000||reason.length<8||reason.length>500)throw Error();}catch{setError("Enter an exact amount between ₹10 and ₹1,00,000 and an internal reason (8–500 characters).");return;}
   lock.current=true;setBusy(true);setError("");setMessage("");
   try{const r=await client.rpc("commercial_test_owner_revise_monthly",{p_package:row.package_id,p_revision:row.revision,p_amount_minor:amount,p_reason:reason});
-   if(r.error||!Number.isSafeInteger(r.data)||![row.revision,row.revision+1].includes(r.data))throw Error(r.error?.message||"Unconfirmed");
+   if(r.error||!Number.isSafeInteger(r.data)||r.data<row.revision)throw Error(r.error?.message||"Unconfirmed");
    if(alive.current)setMessage(r.data===row.revision?"No price change was required.":"New monthly price revision saved. Submitted orders retain their original amounts.");
   }catch(e){if(alive.current)setError(/monthly_catalog_changed/.test(e.message)?"Another revision has been saved. Review the refreshed price before retrying.":"The revision could not be confirmed. Refresh before retrying.");}
   finally{lock.current=false;if(alive.current){setBusy(false);setRefresh(v=>v+1);}}
