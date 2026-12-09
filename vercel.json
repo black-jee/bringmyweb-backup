@@ -150,5 +150,10 @@
         }
       ]
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "internal-legal-validation-20261209": false
+    }
+  }
 }

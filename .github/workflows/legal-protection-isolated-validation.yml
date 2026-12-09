@@ -1,0 +1,28 @@
+name: Legal protection isolated validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [internal-legal-validation-20261209]
+    paths:
+      - '.github/qa/legal-validation-request.json'
+permissions:
+  contents: read
+concurrency:
+  group: legal-validation-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  legal-isolated:
+    if: github.ref_name == 'internal-legal-validation-20261209'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22.16.0'
+      - name: Legal focused source and JavaScript regression checks
+        run: node --test tests/site-studio/legal-*.test.js tests/site-studio/public-asset-final-access.test.js
+      - name: Isolated PGlite legal integration
+        run: npm run test:legal-runtime
