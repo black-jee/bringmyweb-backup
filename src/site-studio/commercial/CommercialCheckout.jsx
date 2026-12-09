@@ -54,7 +54,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
  }
  const budgetExceeded=quote?.price_reason==="flex"&&flexSelection.current?.unspent_budget_minor!=null&&quote.due_minor>flexSelection.current.due_minor+flexSelection.current.unspent_budget_minor;
  const reserve=()=>perform(async()=>{
-   if(budgetExceeded||action!=="reserve"||!quote||Date.parse(quote.expires_at)<=Date.now()||(quote.price_reason==="flex"&&(!FLEX_UI||state.flex_enabled!==true)))throw Error();
+   if((quote?.price_reason==="exceptional"&&state?.exception_enabled!==true)||budgetExceeded||action!=="reserve"||!quote||Date.parse(quote.expires_at)<=Date.now()||(quote.price_reason==="flex"&&(!FLEX_UI||state.flex_enabled!==true)))throw Error();
    if(request.current?.quote!==quote.quote_id)request.current={quote:quote.quote_id,id:crypto.randomUUID()};
    const result=await client.rpc("commercial_test_reserve_quote",{p_quote:quote.quote_id,p_request:request.current.id});
    if(result.error||result.data?.status!=="reserved")throw Error();
@@ -110,14 +110,16 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
    {!r&&state?.enabled&&<>
      <label>Publishing period <select disabled={locked} value={days} onChange={e=>{flexSelection.current=null;setState(null);setQuote(null);setDays(Number(e.target.value));}}>{days<=30&&<option value={days}>Flex · {days} {days===1?"day":"days"}</option>}<option value={90}>90 days</option><option value={365}>365 days</option></select></label>
      {quote&&<><p><strong>{money(quote.due_minor)}</strong> · {quote.price_reason} price · {quote.days} days</p>
+       {quote.price_reason==="exceptional"&&<p>Private {quote.exception_discount_bps/100}% discount for this purchase only. Renewal uses the current regular price shown below.</p>}
        {quote.price_reason==="flex"&&<p>{money(quote.flex_daily_minor)} per day. {flexSelection.current?.unspent_budget_minor!==null&&flexSelection.current?.unspent_budget_minor!==undefined&&<span>Selected budget: {money(flexSelection.current.due_minor+flexSelection.current.unspent_budget_minor)}. {quote.due_minor>flexSelection.current.due_minor+flexSelection.current.unspent_budget_minor?"New price exceeds your earlier budget.":"Unspent budget: "+money(flexSelection.current.due_minor+flexSelection.current.unspent_budget_minor-quote.due_minor)+"."}</span>}</p>}
        <p>Current renewal price: {money(quote.renewal_minor)} for {quote.days} days. Future prices may change.</p>
-       <button className="studio-primary" type="button" disabled={locked||budgetExceeded} onClick={reserve}>Reserve this price</button>
+       <button className="studio-primary" type="button" disabled={locked||budgetExceeded||(quote.price_reason==="exceptional"&&state.exception_enabled!==true)} onClick={reserve}>Reserve this price</button>
        {budgetExceeded&&<p role="alert">This price exceeds your selected budget. Review a new Flex duration or budget before reserving.</p>}</>}
    </>}
    {!r&&state&&FLEX_UI&&<FlexPublishReview key={projectId+":"+draftId} client={client} projectId={projectId} draftId={draftId} disabled={busy||disabled} onChoose={state.enabled&&state.flex_enabled===true?chooseFlex:null}/>}
    {sameSite&&<>
      <p><strong>{money(r.due_minor)}</strong> · {r.days} days · {r.price_reason} price</p>
+     {r.price_reason==="exceptional"&&<p>Private {r.exception_discount_bps/100}% one-time discount. {state.exception_enabled!==true?"New exceptional payments are disabled; use recovery or release the unstarted reservation.":""}</p>}
      {r.price_reason==="flex"&&<p>Frozen daily price: {money(r.flex_daily_minor)}. {state.flex_enabled!==true?"New Flex payments are disabled; use recovery or release the unstarted reservation.":""}</p>}
      <p>Current renewal price: {money(r.renewal_minor)}. No automatic renewal.</p>
      <p role="status">{r.status==="reserved"?"Reserved until "+new Date(r.expires_at).toLocaleString():"Saved payment order · "+r.order_status.replaceAll("_"," ")}</p>
