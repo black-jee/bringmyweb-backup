@@ -6,7 +6,7 @@ const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"})
 const messages={verified:"Payment verified. Refresh My Sites and Billing to check the current publishing access.",captured:"Payment received. Publication is still pending. Do not pay again.",unpaid:"The same order is not paid. Continue it only after checking its status.",unknown:"Payment status is uncertain. Do not start another payment. Check the same order."};
 
 export function CommercialCheckout({client,projectId,draftId,disabled,loadCheckout,reviewPolicies,confirmPayment,onBusy,onVerified}){
- const [days,setDays]=useState(90),[state,setState]=useState(null),[quote,setQuote]=useState(null);
+ const [term,setTerm]=useState("90"),monthly=term==="monthly",days=monthly?30:Number(term),[state,setState]=useState(null),[quote,setQuote]=useState(null);
  const [refresh,setRefresh]=useState(0),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const [loadError,setLoadError]=useState(false);
  const lock=useRef(false),alive=useRef(false),request=useRef(null),flexSelection=useRef(null);
@@ -20,18 +20,18 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
        if(result.error)throw Error();
        const next=validateCheckoutState(result.data);
        let nextQuote=null;
-       if(!next.reservation&&next.enabled&&days<=30&&(!FLEX_UI||next.flex_enabled!==true)){if(current){flexSelection.current=null;setDays(90);}return;}
+       if(!next.reservation&&next.enabled&&((monthly&&next.monthly_enabled!==true)||(!monthly&&days<=30&&(!FLEX_UI||next.flex_enabled!==true)))){if(current){flexSelection.current=null;setTerm("90");}return;}
        if(!next.reservation&&next.enabled){
-         const result=await client.rpc("commercial_test_prepare_quote",{p_draft:draftId,p_days:days});
+         const result=monthly?await client.rpc("commercial_test_prepare_monthly_quote",{p_draft:draftId}):await client.rpc("commercial_test_prepare_quote",{p_draft:draftId,p_days:days});
          if(result.error)throw Error();
-         nextQuote=validateQuote(result.data,days);
-         if(current&&flexSelection.current&&days<=30&&nextQuote.due_minor!==flexSelection.current.due_minor)setMessage("The daily price changed. Review the new exact amount before reserving; your earlier budget is not automatically charged.");
+         nextQuote=validateQuote(result.data,days,monthly?"monthly":days<=30?"flex":"fixed");
+         if(current&&!monthly&&flexSelection.current&&days<=30&&nextQuote.due_minor!==flexSelection.current.due_minor)setMessage("The daily price changed. Review the new exact amount before reserving; your earlier budget is not automatically charged.");
        }
        if(current){setState(next);setQuote(nextQuote);}
      }catch{if(current)setLoadError(true);}
    })();
    return()=>{current=false;};
- },[client,draftId,days,refresh]);
+ },[client,draftId,term,refresh]);
  const r=state?.reservation;
  const action=reservationAction(state,{projectId,draftId});
  const sameSite=r&&r.project_id===projectId&&r.draft_id===draftId;
@@ -54,7 +54,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
  }
  const budgetExceeded=quote?.price_reason==="flex"&&flexSelection.current?.unspent_budget_minor!=null&&quote.due_minor>flexSelection.current.due_minor+flexSelection.current.unspent_budget_minor;
  const reserve=()=>perform(async()=>{
-   if((quote?.price_reason==="exceptional"&&state?.exception_enabled!==true)||budgetExceeded||action!=="reserve"||!quote||Date.parse(quote.expires_at)<=Date.now()||(quote.price_reason==="flex"&&(!FLEX_UI||state.flex_enabled!==true)))throw Error();
+   if((quote?.price_reason==="monthly"&&state?.monthly_enabled!==true)||(quote?.price_reason==="exceptional"&&state?.exception_enabled!==true)||budgetExceeded||action!=="reserve"||!quote||Date.parse(quote.expires_at)<=Date.now()||(quote.price_reason==="flex"&&(!FLEX_UI||state.flex_enabled!==true)))throw Error();
    if(request.current?.quote!==quote.quote_id)request.current={quote:quote.quote_id,id:crypto.randomUUID()};
    const result=await client.rpc("commercial_test_reserve_quote",{p_quote:quote.quote_id,p_request:request.current.id});
    if(result.error||result.data?.status!=="reserved")throw Error();
@@ -100,7 +100,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
    instance.open();return true;
  });
  const locked=busy||disabled||!state;
- const chooseFlex=review=>{if(locked||r||!FLEX_UI||state?.flex_enabled!==true||!Number.isInteger(review?.days)||review.days<1||review.days>30)return;flexSelection.current=review;setState(null);setQuote(null);setDays(review.days);setMessage("Checking the current price for your selected Flex duration.");setRefresh(v=>v+1);};
+ const chooseFlex=review=>{if(locked||r||!FLEX_UI||state?.flex_enabled!==true||!Number.isInteger(review?.days)||review.days<1||review.days>30)return;flexSelection.current=review;setState(null);setQuote(null);setTerm(String(review.days));setMessage("Checking the current price for your selected Flex duration.");setRefresh(v=>v+1);};
  return <section className="bmw-billing-message" aria-label="Commercial publishing checkout">
    <strong>Publishing plans · Test Mode</strong>
    <p>One website and selected template. Hosting and updates included during active access. No automatic renewal or custom domain.</p>
@@ -108,18 +108,19 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
    {state&&!state.enabled&&<p role="status">New commercial checkout is not released. Existing payment recovery remains available.</p>}
    {r&&!sameSite&&<p role="status">A reservation or payment belongs to another saved website. Return to that website in My Sites to resolve it.</p>}
    {!r&&state?.enabled&&<>
-     <label>Publishing period <select disabled={locked} value={days} onChange={e=>{flexSelection.current=null;setState(null);setQuote(null);setDays(Number(e.target.value));}}>{days<=30&&<option value={days}>Flex · {days} {days===1?"day":"days"}</option>}<option value={90}>90 days</option><option value={365}>365 days</option></select></label>
+     <label>Publishing period <select disabled={locked} value={term} onChange={e=>{flexSelection.current=null;setState(null);setQuote(null);setTerm(e.target.value);}}>{!monthly&&days<=30&&<option value={term}>Flex · {days} {days===1?"day":"days"}</option>}{state.monthly_enabled===true&&<option value="monthly">Monthly · 30 days</option>}<option value="90">90 days</option><option value="365">365 days</option></select></label>
      {quote&&<><p><strong>{money(quote.due_minor)}</strong> · {quote.price_reason} price · {quote.days} days</p>
        {quote.price_reason==="exceptional"&&<p>Private {quote.exception_discount_bps/100}% discount for this purchase only. Renewal uses the current regular price shown below.</p>}
        {quote.price_reason==="flex"&&<p>{money(quote.flex_daily_minor)} per day. {flexSelection.current?.unspent_budget_minor!==null&&flexSelection.current?.unspent_budget_minor!==undefined&&<span>Selected budget: {money(flexSelection.current.due_minor+flexSelection.current.unspent_budget_minor)}. {quote.due_minor>flexSelection.current.due_minor+flexSelection.current.unspent_budget_minor?"New price exceeds your earlier budget.":"Unspent budget: "+money(flexSelection.current.due_minor+flexSelection.current.unspent_budget_minor-quote.due_minor)+"."}</span>}</p>}
        <p>Current renewal price: {money(quote.renewal_minor)} for {quote.days} days. Future prices may change.</p>
-       <button className="studio-primary" type="button" disabled={locked||budgetExceeded||(quote.price_reason==="exceptional"&&state.exception_enabled!==true)} onClick={reserve}>Reserve this price</button>
+       <button className="studio-primary" type="button" disabled={locked||budgetExceeded||(quote.price_reason==="monthly"&&state.monthly_enabled!==true)||(quote.price_reason==="exceptional"&&state.exception_enabled!==true)} onClick={reserve}>Reserve this price</button>
        {budgetExceeded&&<p role="alert">This price exceeds your selected budget. Review a new Flex duration or budget before reserving.</p>}</>}
    </>}
    {!r&&state&&FLEX_UI&&<FlexPublishReview key={projectId+":"+draftId} client={client} projectId={projectId} draftId={draftId} disabled={busy||disabled} onChoose={state.enabled&&state.flex_enabled===true?chooseFlex:null}/>}
    {sameSite&&<>
      <p><strong>{money(r.due_minor)}</strong> · {r.days} days · {r.price_reason} price</p>
      {r.price_reason==="exceptional"&&<p>Private {r.exception_discount_bps/100}% one-time discount. {state.exception_enabled!==true?"New exceptional payments are disabled; use recovery or release the unstarted reservation.":""}</p>}
+     {r.price_reason==="monthly"&&state.monthly_enabled!==true&&<p>New monthly payments are disabled. Resolve or release the existing order.</p>}
      {r.price_reason==="flex"&&<p>Frozen daily price: {money(r.flex_daily_minor)}. {state.flex_enabled!==true?"New Flex payments are disabled; use recovery or release the unstarted reservation.":""}</p>}
      <p>Current renewal price: {money(r.renewal_minor)}. No automatic renewal.</p>
      <p role="status">{r.status==="reserved"?"Reserved until "+new Date(r.expires_at).toLocaleString():"Saved payment order · "+r.order_status.replaceAll("_"," ")}</p>
