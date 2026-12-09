@@ -2,5 +2,5 @@
   "scope": "isolated_legal_runtime_and_frontend_regression",
   "target": "disposable_pglite_and_ci_bundle",
   "approved": "2026-12-09",
-  "request": 8
+  "request": 9
 }

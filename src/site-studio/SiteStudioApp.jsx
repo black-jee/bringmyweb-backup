@@ -14,6 +14,8 @@ import { getPublicSiteSlug } from "./public-site-route.js";
 import SiteStudioAuthExperience from "./auth/SiteStudioAuthExperience.jsx";
 import { canShowLegalDraft } from "./legal/legal-release.js";
 const LazyLegalDraftCentre = lazy(() => import("./legal/LegalDraftCentre.jsx"));
+import {isCommercialReviewRoute} from "./commercial/commercial-review.js";
+const LazyCommercialReview=lazy(()=>import("./commercial/CommercialReview.jsx"));
 const LazyLegalOperator = lazy(() => import("./legal/LegalOperator.jsx"));
 import { isLegalOperatorPreviewRoute } from "./legal/operator-client.js";
 import "./site-studio-design-system.css";
@@ -270,6 +272,7 @@ export default function SiteStudioApp() {
   }, [authStatus, passwordRecovery, isAuthRoute]);
 
   // Keep the public entry point login-first; authenticated workspace routes remain behind account and RLS checks.
+  if (isPublicHomeRoute && isCommercialReviewRoute({environment:deploymentEnvironment,supabaseUrl:SUPABASE_URL,allowed:deploymentAccess.allowed,search:window.location.search})) return <Suspense fallback={<SiteStudioLoading title="Opening pricing review"/>}><LazyCommercialReview/></Suspense>;
   if (isPublicHomeRoute && canShowLegalDraft(deploymentAccess, window.location.search)) return <Suspense fallback={<SiteStudioLoading title="Opening policy drafts"/>}><LazyLegalDraftCentre/></Suspense>;
   if (isPublicHomeRoute) return <SiteStudioAuthExperience mode="signup" notice={callbackNotice}/>;
   if (!canResolveAuth || isPublicRoute) {
