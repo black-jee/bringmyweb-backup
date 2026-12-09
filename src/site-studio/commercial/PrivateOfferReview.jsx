@@ -56,6 +56,10 @@ export function OwnerPrivateOffer({ client, row }) {
 
 export function CustomerPriceReview({ client,draftId }) {
   const [days,setDays] = useState(90);
+  const [reservation,setReservation] = useState(null);
+  const [pending,setPending] = useState(false);
+  const [ready,setReady] = useState(false);
+  const request = React.useRef(null);
   const [refresh,setRefresh] = useState(0);
   const [quote,setQuote] = useState(null);
   const [error,setError] = useState("");
@@ -63,19 +67,50 @@ export function CustomerPriceReview({ client,draftId }) {
     let active=true;
     setQuote(null);
     setError("");
-    client.rpc("commercial_test_prepare_quote",{p_draft:draftId,p_days:days}).then(result=>{
+    setReady(false);
+    Promise.all([
+      client.rpc("commercial_test_prepare_quote",{p_draft:draftId,p_days:days}),
+      client.rpc("commercial_test_my_reservation")
+    ]).then(([result,existing])=>{
       if (!active) return;
       if (result.error || result.data?.review_only!==true) setError("Commercial price review unavailable.");
-      else setQuote(result.data);
+      else if (existing.error) setError("Could not check your reserved quote.");
+      else {
+        setQuote(result.data);
+        setReservation(existing.data);
+        if (!existing.data) request.current=null;
+        setReady(true);
+      }
     }).catch(()=>{ if(active) setError("Could not load the review."); });
     return ()=>{ active=false; };
   },[client,draftId,days,refresh]);
+  async function changeReservation() {
+    setPending(true);
+    setError("");
+    try {
+      if (reservation) {
+        const result = await client.rpc("commercial_test_cancel_reservation",{p_id:reservation.id});
+        if (result.error || !result.data) throw new Error();
+        request.current=null;
+      } else {
+        if (request.current?.quote !== quote.quote_id) request.current={quote:quote.quote_id,id:crypto.randomUUID()};
+        const result = await client.rpc("commercial_test_reserve_quote",{p_quote:quote.quote_id,p_request:request.current.id});
+        if (result.error || result.data?.status !== "reserved") throw new Error();
+      }
+      setRefresh(value=>value+1);
+    } catch {
+      setError("Could not confirm the change. Refresh to check your reservation before retrying.");
+    } finally { setPending(false); }
+  }
   const money = value => (value/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
   return <section className="bmw-billing-message"><h2>Test price preview</h2>
-    <label>Publishing period <select value={days} onChange={e=>setDays(Number(e.target.value))}><option value={90}>90 days</option><option value={365}>365 days</option></select></label>
+    <label>Publishing period <select disabled={pending} value={days} onChange={e=>setDays(Number(e.target.value))}><option value={90}>90 days</option><option value={365}>365 days</option></select></label>
     {quote ? <p>{money(quote.due_minor)} · {quote.price_reason} price. Renewal for {quote.days} days at the current draft price is {money(quote.renewal_minor)}.</p> : <p role="status">{error || "Checking your account’s price…"}</p>}
+    {ready && reservation && <p role="status">Reserved for this account · {money(reservation.due_minor)} for {reservation.days} days, until {new Date(reservation.expires_at).toLocaleTimeString()}.</p>}
+    {ready && quote && <button type="button" className="studio-secondary" disabled={pending} onClick={changeReservation}>{reservation ? "Release reserved quote" : "Reserve test quote"}</button>}
+    {quote && error && <p role="alert">{error}</p>}
     {quote && <small>Quote expires {new Date(quote.expires_at).toLocaleString()}.</small>}
-    <button type="button" className="studio-secondary" onClick={()=>setRefresh(value=>value+1)}>Refresh quote</button>
+    <button type="button" className="studio-secondary" disabled={pending} onClick={()=>setRefresh(value=>value+1)}>Refresh quote</button>
     <p>For review only. The checkout below uses its existing test prices.</p>
   </section>;
 }

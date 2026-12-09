@@ -77,6 +77,10 @@ Deno.serve(async (req: Request) => {
   let clientRequestId = "";
   try {
     const body = decodeJson(bytes);
+    // Commercial pre-checkout quotes use a separate price contract.
+    if (Object.hasOwn(body, "quoteId") || Object.hasOwn(body, "reservationId")) {
+      return reply(origin, 409, { error: "commercial_quote_checkout_unavailable" });
+    }
     projectId = typeof body.projectId === "string" ? body.projectId.trim() : "";
     planId = typeof body.planId === "string" ? body.planId.trim() : "";
     clientRequestId = typeof body.clientRequestId === "string" ? body.clientRequestId.trim() : "";
