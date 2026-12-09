@@ -1,7 +1,7 @@
 import React from "react";
 import "./business-home.css";
 
-export default function BusinessHome() {
+export default function BusinessHome({legalPreview=false}) {
   return <main className="bh">
     <nav aria-label="Main navigation"><a className="bh-brand" href="/"><span aria-hidden="true" className="bh-brand-symbol">B</span> Bring My Web</a><div className="bh-nav-actions"><a href="#why-us">Why us</a><a href="#about">About us</a><a href="/login">Sign in</a><a className="bh-primary bh-nav-cta" href="/signup">Get started</a></div></nav>
     <header className="bh-hero">
@@ -32,6 +32,6 @@ export default function BusinessHome() {
       <details><summary>Is a personal domain included?</summary><p>The included address uses BringMyWeb. A personal .in or .com registration is separate and is not included.</p></details>
       <a className="bh-primary" href="/signup">Create your website for free →</a>
     </section>
-    <footer className="bh-footer"><a className="bh-brand" href="/">Bring My Web</a><span>Build. Publish. Share.</span><a href="/login">Sign in</a></footer>
+    <footer className="bh-footer"><a className="bh-brand" href="/">Bring My Web</a><span>Build. Publish. Share.</span><div className="bh-footer-links">{legalPreview&&<a href="/?legal-preview=1">Review policy drafts</a>}<a href="/login">Sign in</a></div></footer>
   </main>;
 }
