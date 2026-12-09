@@ -13,5 +13,5 @@ test("publish and payment history URLs retain their selected project and restore
 test("commercial review explains one publishing website and no-charge republishing",()=>{
  assert.ok(workspace.includes('One account is bound to one publishing website and its selected template.'));
  assert.ok(workspace.includes('Publish changes — ₹0'));
- assert.ok(prices.includes('["personal","personal_offer","exceptional"].includes(q.price_reason)'));
+ assert.ok(prices.includes("priceLabel(card.reason)"));
 });
