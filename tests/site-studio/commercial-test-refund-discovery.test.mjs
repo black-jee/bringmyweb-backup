@@ -21,3 +21,10 @@ test("internal request names exactly one provider identifier and cannot supply a
  assert.deepEqual(parseCommercialRefundReviewRequest({paymentId:"pay_fixture"}),{kind:"inventory",id:"pay_fixture"});
  for(const body of [null,[],{}, {paymentId:"pay_fixture",refundId:"rfnd_fixture"},{refundId:"rfnd_fixture",amount:5},{paymentId:"pay_fixture",maxPages:100},{paymentId:"pay_fixture",mode:"live"},{paymentId:"../../secret"},{refundId:"pay_fixture"}])assert.throws(()=>parseCommercialRefundReviewRequest(body));
 });
+
+test("refund inventory rejects coerced provider order identifiers on either read",async()=>{
+ for(const order_id of [["order_fixture"],{toString:()=>"order_fixture"},null,123]){
+  await assert.rejects(fixture([[refund(1)]],{before:{order_id}}).run(),/refund_inventory_payment_invalid/);
+  await assert.rejects(fixture([[refund(1)]],{after:{order_id}}).run(),/refund_inventory_payment_invalid/);
+ }
+});

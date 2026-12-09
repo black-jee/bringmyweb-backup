@@ -2,6 +2,7 @@
 const refundId=/^rfnd_[A-Za-z0-9_-]{1,120}$/;
 const paymentId=/^pay_[A-Za-z0-9_-]{1,120}$/;
 const orderId=/^order_[A-Za-z0-9_-]{1,120}$/;
+const localOrderId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const validAmount=n=>Number.isSafeInteger(n)&&n>=1&&n<=10000000;
 const record=v=>v!==null&&typeof v==="object"&&!Array.isArray(v);
 export async function reconcileCommercialTestRefund({refund,providerGet,recordRefund,now=Date.now()}){
@@ -15,8 +16,8 @@ export async function reconcileCommercialTestRefund({refund,providerGet,recordRe
  const p=await providerGet("payments/"+f.payment_id);
  if(!p?.ok||!record(p.body))throw Error("refund_payment_lookup_unavailable");
  const v=p.body;
- if(v.id!==f.payment_id||typeof v.order_id!=="string"||!orderId.test(v.order_id)||v.currency!=="INR"||!validAmount(v.amount)||v.amount<f.amount||v.captured!==true||!["captured","refunded"].includes(v.status)||!Number.isSafeInteger(v.amount_refunded)||v.amount_refunded<f.amount||v.amount_refunded>v.amount||!Number.isSafeInteger(v.created_at)||v.created_at<=0||v.created_at>f.created_at)throw Error("refund_payment_mismatch");
+ if(v.entity!=="payment"||v.id!==f.payment_id||typeof v.order_id!=="string"||!orderId.test(v.order_id)||v.currency!=="INR"||!validAmount(v.amount)||v.amount<f.amount||v.captured!==true||!["captured","refunded"].includes(v.status)||!Number.isSafeInteger(v.amount_refunded)||v.amount_refunded<f.amount||v.amount_refunded>v.amount||!Number.isSafeInteger(v.created_at)||v.created_at<=0||v.created_at>f.created_at)throw Error("refund_payment_mismatch");
  const result=await recordRefund({p_refund:f.id,p_payment:f.payment_id,p_provider_order:v.order_id,p_amount:f.amount,p_capture_amount:v.amount,p_currency:f.currency,p_created_at:new Date(f.created_at*1000).toISOString()});
- if(!result||result.recorded!==true||typeof result.duplicate!=="boolean"||typeof result.order_id!=="string")throw Error("refund_evidence_unconfirmed");
+ if(!record(result)||result.recorded!==true||typeof result.duplicate!=="boolean"||typeof result.order_id!=="string"||!localOrderId.test(result.order_id))throw Error("refund_evidence_unconfirmed");
  return {recorded:true,duplicate:result.duplicate,order_id:result.order_id,status:"processed"};
 }

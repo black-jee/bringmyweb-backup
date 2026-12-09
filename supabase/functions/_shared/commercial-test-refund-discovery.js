@@ -7,7 +7,7 @@ const refundId=/^rfnd_[A-Za-z0-9_-]{1,120}$/;
 const money=n=>Number.isSafeInteger(n)&&n>=0&&n<=10000000;
 function paymentFacts(result,id){
  const p=result?.body;
- if(!result?.ok||p?.id!==id||p.entity!=="payment"||!orderId.test(p.order_id||"")||p.currency!=="INR"||!money(p.amount)||p.amount===0||!money(p.amount_refunded)||p.amount_refunded>p.amount||p.captured!==true||!["captured","refunded"].includes(p.status))throw Error("refund_inventory_payment_invalid");
+ if(!result?.ok||p?.id!==id||p.entity!=="payment"||typeof p.order_id!=="string"||!orderId.test(p.order_id)||p.currency!=="INR"||!money(p.amount)||p.amount===0||!money(p.amount_refunded)||p.amount_refunded>p.amount||p.captured!==true||!["captured","refunded"].includes(p.status))throw Error("refund_inventory_payment_invalid");
  return {id,orderId:p.order_id,amountMinor:p.amount,refundedMinor:p.amount_refunded,status:p.status};
 }
 export async function discoverCommercialTestRefunds({payment,providerGet,maxPages=3}){
