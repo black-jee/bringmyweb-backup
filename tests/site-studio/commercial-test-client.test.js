@@ -34,3 +34,18 @@ test("submit sends only reserved identity, verification falls back to same order
  assert.equal(await verifyCheckout(client,o,{razorpay_payment_id:"pay_fixture",razorpay_signature:"a".repeat(64)}),"verified");
  assert.equal(calls[2].name,"reconcile-site-test-payment-order");
 });
+
+test("monthly quote and 30-day Flex quote are disjoint, and monthly has its own release gate",()=>{
+ const m={...r,days:30,due_minor:39900,renewal_minor:39900,price_reason:"monthly",review_only:true};
+ const flex={...m,due_minor:45000,renewal_minor:45000,price_reason:"flex",flex_daily_minor:1500};
+ assert.equal(validateQuote(m,30,"monthly").due_minor,39900);
+ assert.equal(validateQuote(flex,30,"flex").due_minor,45000);
+ assert.throws(()=>validateQuote(m,30));assert.throws(()=>validateQuote(flex,30,"monthly"));
+ assert.throws(()=>validateQuote({...m,flex_daily_minor:1330},30,"monthly"));
+ assert.throws(()=>validateQuote({...m,renewal_minor:45000},30,"monthly"));
+ assert.equal(reservationAction({enabled:true,monthly_enabled:true,reservation:m},scope),"checkout");
+ assert.equal(reservationAction({enabled:true,flex_enabled:true,reservation:m},scope),"disabled");
+ assert.equal(reservationAction({enabled:true,monthly_enabled:false,reservation:{...m,status:"submitted",order_status:"created",order_id:id(5)}},scope),"recover");
+ assert.equal(validateCheckoutOrder({...o,amount:39900,durationDays:30,planId:"commercial_test_monthly"},m).amount,39900);
+ assert.throws(()=>validateCheckoutOrder({...o,amount:39900,durationDays:30,planId:"commercial_test_flex"},m));
+});
