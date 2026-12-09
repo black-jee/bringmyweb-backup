@@ -13,7 +13,7 @@ export function priceLabel(reason){
  return personalReasons.has(reason)?"Private offer":reason==="introductory"?"First-purchase offer":"Regular price";
 }
 export function validateCatalogue(data,packageId){
- if(data?.review_only!==true||data.currency!=="INR"||data.package_id!==packageId||!Array.isArray(data.prices))throw Error("Invalid catalogue");
+ if(data?.review_only!==true||data.currency!=="INR"||data.package_id!==packageId||!Array.isArray(data.prices)||(data.payment_enabled!==undefined&&typeof data.payment_enabled!=="boolean"))throw Error("Invalid catalogue");
  const terms=new Set();
  return data.prices.map(row=>{
   if(!FIXED_TERMS.includes(row.days)||terms.has(row.days)||!Number.isSafeInteger(row.revision)||row.revision<1||!validMoney(row.first_minor)||!validMoney(row.standard_minor)||row.first_minor>row.standard_minor)throw Error("Invalid catalogue row");
@@ -37,18 +37,18 @@ export function shortPlanReview(data,packageId){
  const monthly=data?.monthly,flex=data?.flex;
  const hasMonthly=!!data&&Object.prototype.hasOwnProperty.call(data,"monthly");
  const hasFlex=!!data&&Object.prototype.hasOwnProperty.call(data,"flex");
- const reviewed=(v,kind)=>v?.kind===kind&&v.review_only===true&&v.payment_enabled===false&&Number.isSafeInteger(v.revision)&&v.revision>0;
+ const reviewed=(v,kind)=>v?.kind===kind&&v.review_only===true&&typeof v.payment_enabled==="boolean"&&(!v.payment_enabled||data.payment_enabled===true)&&Number.isSafeInteger(v.revision)&&v.revision>0;
  if(hasMonthly&&monthly!==null&&(!reviewed(monthly,"monthly")||monthly.sku!=="commercial_test_monthly"||monthly.days!==30||!validMoney(monthly.amount_minor,1000)))throw Error("Invalid monthly catalogue");
  if(hasFlex&&flex!==null&&(!reviewed(flex,"flex")||flex.sku!=="commercial_test_flex"||flex.max_days!==30||!validMoney(flex.daily_minor,1000)||flex.daily_minor>10000))throw Error("Invalid Flex catalogue");
  return {
-  monthly:hasMonthly?(monthly?{amountMinor:monthly.amount_minor,revision:monthly.revision,source:"catalogue"}:null):fallback?{amountMinor:fallback.monthlyMinor,source:"proposal"}:null,
-  flex:hasFlex?(flex?{dailyMinor:flex.daily_minor,revision:flex.revision,source:"catalogue"}:null):fallback?{dailyMinor:fallback.flexDailyMinor,source:"proposal"}:null
+  monthly:hasMonthly?(monthly?{amountMinor:monthly.amount_minor,revision:monthly.revision,source:"catalogue",paymentEnabled:monthly.payment_enabled}:null):fallback?{amountMinor:fallback.monthlyMinor,source:"proposal"}:null,
+  flex:hasFlex?(flex?{dailyMinor:flex.daily_minor,revision:flex.revision,source:"catalogue",paymentEnabled:flex.payment_enabled}:null):fallback?{dailyMinor:fallback.flexDailyMinor,source:"proposal"}:null
  };
 }
 export function publishingCards(packageId,rows=[],quotes={},shortPlans=shortPlanReview(null,packageId)){
  const monthly=shortPlans.monthly;
  const cards=REVIEW_TERMS.map(days=>{
-  if(days===30)return monthly?{kind:"monthly",days,title:"Monthly",subtitle:"Keep it simple for one month",proposed:true,standardMinor:monthly.amountMinor,displayMinor:monthly.amountMinor,source:monthly.source,revision:monthly.revision}:null;
+  if(days===30)return monthly?{kind:"monthly",days,title:"Monthly",subtitle:"Keep it simple for one month",proposed:monthly.paymentEnabled!==true,paymentEnabled:monthly.paymentEnabled===true,standardMinor:monthly.amountMinor,displayMinor:monthly.amountMinor,source:monthly.source,revision:monthly.revision}:null;
   const r=rows.find(row=>row.days===days);
   if(!r)return {kind:"fixed",days,title:days===90?"90-day access":"Annual",subtitle:days===90?"Build momentum for your business":"A full year of online presence",unavailable:true};
   const q=quotes[days];
@@ -71,4 +71,14 @@ export function flexReview(packageId,mode,value,shortPlans=shortPlanReview(null,
  const budgetMinor=match?Math.min(Number.MAX_SAFE_INTEGER,Number(match[1])*100+Number((match[2]||"").slice(0,2).padEnd(2,"0"))):0;
  const days=Math.max(0,Math.min(30,Math.floor(mode==="budget"?budgetMinor/rate:amount)));
  return {days,dailyMinor:rate,totalMinor:days*rate,unspentMinor:mode==="budget"?budgetMinor-days*rate:null};
+}
+
+// A customer action is a selection only. It cannot reserve or charge money.
+// The exact owned draft's checkout state and server quote must still be read.
+export function selectedPublishingTerm(choice,state){
+ if(!choice||state?.enabled!==true||state.reservation)return null;
+ if(choice.kind==="monthly"&&choice.days===30&&state.monthly_enabled===true)return {term:"monthly",flex:null};
+ if(choice.kind==="fixed"&&FIXED_TERMS.includes(choice.days))return {term:String(choice.days),flex:null};
+ if(choice.kind==="flex"&&state.flex_enabled===true&&Number.isInteger(choice.days)&&choice.days>=1&&choice.days<=30&&Number.isSafeInteger(choice.totalMinor)&&choice.totalMinor>=1000&&choice.totalMinor<=300000&&(choice.unspentMinor===null||Number.isSafeInteger(choice.unspentMinor)&&choice.unspentMinor>=0&&Number.isSafeInteger(choice.totalMinor+choice.unspentMinor)))return {term:String(choice.days),flex:{due_minor:choice.totalMinor,unspent_budget_minor:choice.unspentMinor}};
+ return null;
 }
