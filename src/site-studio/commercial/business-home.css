@@ -39,3 +39,38 @@ body:has(.bh) { margin:0; }
 .bh-service-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1rem}.bh-service-grid article{border:1px solid #e0deef;background:#fff;border-radius:1.1rem;padding:1.5rem}.bh-service-grid article>span{font-size:.75rem;font-weight:750;color:#6258a7}.bh-service-grid h3{margin:.65rem 0 .4rem;font-size:1.15rem}.bh-service-grid p{font-size:.9rem;color:#5e5c75;margin:0}.bh-about{padding:clamp(1.5rem,5vw,3.5rem);margin:3rem 0;background:linear-gradient(135deg,#e8e4fb,#f4f5ff);border:1px solid #ddd9f0;border-radius:1.4rem}.bh-about h2{font-size:clamp(1.65rem,4vw,2.5rem);letter-spacing:-.04em;line-height:1.15;margin:.65rem 0}.bh-about p{max-width:62ch;color:#53536c;margin:0}.bh-value,.bh-about,#how-it-works{scroll-margin:1rem}@media(max-width:760px){.bh-nav-actions>a[href="#why-us"],.bh-nav-actions>a[href="#about"]{display:none}}
 
 .bh-footer-links{display:flex;flex-wrap:wrap;gap:12px;align-items:center}.bh-footer-links a:focus-visible{outline:2px solid currentColor;outline-offset:4px}
+
+/* Public business discovery: independent sample themes and workspace-aligned UI. */
+.bh{background:radial-gradient(ellipse at 85% 10%,#EDE9FE,transparent 44%),#FAF9F6;color:#1E1B4B}
+.bh .bh-primary,.bh-brand-symbol{background:#4F46E5;color:#fff}
+.bh .bh-primary:hover{background:#3730A3}
+.bh .bh-hero h1 em,.bh-kicker{color:#4F46E5}
+.bh .bh-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.bh-goals{display:grid;gap:10px;margin:20px 0}
+.bh-goals button{display:grid;gap:5px;padding:15px 16px;border:1px solid #ECEAF3;border-radius:16px;background:#fff;text-align:left;font:inherit;color:#1E1B4B;cursor:pointer}
+.bh-goals button[aria-pressed=true]{border-color:#6366F1;background:#F3F0FF;box-shadow:0 0 0 1px #6366F1}
+.bh-goals button small{font-size:.78rem;color:#475569}
+.bh-interactive{min-width:0;border:1px solid #ECEAF3;border-radius:24px;background:#fff;box-shadow:0 24px 64px #312e811a;overflow:hidden}
+.bh-demo-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:14px 16px}
+.bh-demo-toolbar>div{display:flex;gap:6px}
+.bh-demo-toolbar button{min-height:44px;padding:8px 12px;border:1px solid #ECEAF3;background:#fff;color:#1E1B4B;border-radius:12px;font:600 .75rem Inter,system-ui,sans-serif;cursor:pointer}
+.bh-demo-toolbar button[aria-pressed=true]{border-color:#6366F1;background:#EDE9FE}
+.bh-demo-stage{padding:18px;background:linear-gradient(145deg,#EDE9FE,#F8FAFC);display:flex;justify-content:center;align-items:flex-start;min-height:350px}
+.bh-demo-site{box-sizing:border-box;width:100%;max-width:510px;background:white;border-radius:18px;border:1px solid #ECEAF3;overflow:hidden;transition:max-width .18s ease}
+.bh-demo-site.is-mobile{max-width:245px}
+.bh-demo-banner{padding:24px;background:var(--demo-accent);color:white}
+.bh-demo-banner small{font-size:.66rem;letter-spacing:.1em;font-weight:750}
+.bh-demo-banner h2{font-size:clamp(1.45rem,3vw,2.25rem);line-height:1.12;letter-spacing:-.04em;margin:12px 0}
+.bh-demo-banner p{font-size:.8rem;margin:0;color:inherit}
+.bh-demo-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:14px}
+.bh-demo-site.is-mobile .bh-demo-items{grid-template-columns:1fr}
+.bh-demo-items article{display:grid;gap:5px;min-width:0;padding:10px;border-radius:12px;background:#F8FAFC;font-size:.78rem;overflow-wrap:anywhere}
+.bh-demo-items article>span{min-height:60px;display:grid;place-items:center;border-radius:8px;background:#F3F0FF;color:var(--demo-accent);font-weight:750;font-size:1.5rem}
+.bh-demo-items small{font-size:.68rem;color:#475569}
+.bh button.bh-demo-action{width:calc(100% - 28px);min-height:44px;margin:0 14px 14px;padding:12px;border:0;border-radius:12px;background:var(--demo-accent);color:white;font-size:.78rem;cursor:pointer}
+.bh .bh-demo-feedback{font-size:.78rem;margin:0 14px 14px;color:#334155}
+.bh-demo-footer{font-size:.75rem;color:#475569}
+.bh-demo-footer button,.bh-demo-footer button[aria-pressed=true]{width:44px;height:44px;padding:0;border:3px solid white;box-shadow:0 0 0 1px #CBD5E1;border-radius:50%;color:white}
+.bh :is(button,a):focus-visible{outline:3px solid #4F46E5;outline-offset:3px}
+@media(max-width:760px){.bh .bh-hero{grid-template-columns:minmax(0,1fr)}.bh-demo-stage{min-height:0;padding:12px}.bh-demo-banner{padding:18px}}
+@media(prefers-reduced-motion:reduce){.bh-demo-site{transition:none}}
