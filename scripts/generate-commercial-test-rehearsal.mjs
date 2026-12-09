@@ -108,7 +108,7 @@ const modules=[
   },
   {
     "path": "supabase/proposals/commercial-test-upgrade-submission-guard.sql",
-    "sha": "94ecd9f3d15bc5c95945955023e15bc4747d3c97"
+    "sha": "e8791cb498fbf701470269d17b76567260e37e5a"
   },
   {
     "path": "supabase/proposals/commercial-test-upgrade-provider-evidence.sql",

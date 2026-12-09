@@ -114,3 +114,32 @@ begin
  end if;
 end $$;
 revoke all on function private.commercial_test_assert_new_intent(uuid,uuid,uuid) from public,anon,authenticated,service_role;
+
+-- A submitted reservation must remain discoverable even after review expiry.
+-- Submission quarantine is not a payment or an entitlement; no cancellation
+-- or new financial intent is authorized by this recovery representation.
+create or replace function private.commercial_test_upgrade_reservation_result(r private.commercial_test_upgrade_reservations)
+returns jsonb language sql stable set search_path='' as $$
+ select jsonb_build_object('reservation_id',r.id,'project_id',r.project_id,'request_id',r.request_id,'target_days',r.target_days,'target_revision',r.target_revision,'target_amount_minor',r.target_amount_minor,'unused_credit_minor',r.credit_minor,'amount_due_minor',r.amount_due_minor,'currency','INR','expires_at',r.expires_at,
+ 'status',case when exists(select 1 from private.commercial_test_upgrade_submission_intents i where i.reservation_id=r.id) then 'submission_pending'
+ when exists(select 1 from private.commercial_test_upgrade_reservation_cancels c where c.reservation_id=r.id) then 'cancelled'
+ when r.expires_at<=statement_timestamp() then 'expired' else 'reserved' end,
+ 'reconciliation_required',exists(select 1 from private.commercial_test_upgrade_submission_intents i where i.reservation_id=r.id),
+ 'payment_enabled',false,'review_only',true,'requires_verified_refund_check',true)
+$$;
+revoke all on function private.commercial_test_upgrade_reservation_result(private.commercial_test_upgrade_reservations) from public,anon,authenticated,service_role;
+
+create or replace function public.commercial_test_my_upgrade_review_reservation()
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid();r private.commercial_test_upgrade_reservations%rowtype;
+begin
+ if actor is null or not coalesce(private.is_active_account_for_write(),false) then raise insufficient_privilege;end if;
+ select * into r from private.commercial_test_upgrade_reservations x where x.account_id=actor
+ and (exists(select 1 from private.commercial_test_upgrade_submission_intents i where i.reservation_id=x.id)
+ or (x.expires_at>clock_timestamp() and not exists(select 1 from private.commercial_test_upgrade_reservation_cancels c where c.reservation_id=x.id)))
+ order by exists(select 1 from private.commercial_test_upgrade_submission_intents i where i.reservation_id=x.id) desc,x.created_at desc limit 1;
+ if not found then return null;end if;
+ return private.commercial_test_upgrade_reservation_result(r);
+end $$;
+revoke all on function public.commercial_test_my_upgrade_review_reservation() from public,anon,authenticated,service_role;
+grant execute on function public.commercial_test_my_upgrade_review_reservation() to authenticated;
