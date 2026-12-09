@@ -1,5 +1,5 @@
-import React from "react";
-import { ArrowRight, ArrowUpRight, Check, Layers3, MonitorSmartphone, MousePointer2, ShieldCheck, Sparkles, WandSparkles } from "lucide-react";
+import React, { useState } from "react";
+import { ArrowRight, ArrowUpRight, Check, Layers3, MonitorSmartphone, MousePointer2, ShieldCheck, Sparkles } from "lucide-react";
 import "./bringmyweb-landing.css";
 
 const features = [
@@ -30,6 +30,13 @@ const steps = [
 ];
 
 export default function BringMyWebLanding() {
+  const [goal, setGoal] = useState("seller");
+  const [palette, setPalette] = useState(0);
+  const [mobile, setMobile] = useState(false);
+  const [demoAction, setDemoAction] = useState(false);
+  const seller = goal === "seller";
+  const accents = ["#4338ca", "#235e51", "#315d9d"];
+  function chooseGoal(next) { setGoal(next); setDemoAction(false); }
   return (
     <main className="bmw-landing">
       <header className="bmw-header">
@@ -50,35 +57,38 @@ export default function BringMyWebLanding() {
       <section className="bmw-hero">
         <div className="bmw-hero-copy">
           <div className="bmw-eyebrow"><span className="bmw-eyebrow-dot"/> A clearer way to build your website</div>
-          <h1>Your next website<br/>starts <em>right here.</em></h1>
-          <p className="bmw-hero-description">Bring your ideas online with beautiful starting designs and a workspace that helps you make every detail your own.</p>
+          <h1>Your business.<br/><em>Your own website.</em></h1>
+          <p className="bmw-hero-description">What do you want your website to do? Pick your goal and experience a sample before creating an account.</p>
+          <div className="bmw-goals" role="group" aria-label="Choose your business goal">
+            <button type="button" aria-pressed={seller} onClick={() => chooseGoal("seller")}>Sell products <ArrowRight size={16}/><small>Show products and start WhatsApp conversations</small></button>
+            <button type="button" aria-pressed={!seller} onClick={() => chooseGoal("teacher")}>Grow my coaching business <ArrowRight size={16}/><small>Show courses and collect student enquiries</small></button>
+          </div>
           <div className="bmw-hero-actions">
-            <a className="bmw-primary-cta" href="/signup">Create your workspace <ArrowRight size={17}/></a>
+            <a className="bmw-primary-cta" href="/signup">Create my website <ArrowRight size={17}/></a>
             <a className="bmw-secondary-cta" href="#how-it-works">See how it works</a>
           </div>
-          <div className="bmw-hero-note"><ShieldCheck size={16}/> Your workspace. Your creative direction.</div>
+          <div className="bmw-hero-note"><ShieldCheck size={16}/> Explore the sample freely. Publishing terms are shown before purchase.</div>
         </div>
 
-        <div className="bmw-hero-art" aria-label="Illustration of a website being created">
-          <div className="bmw-art-glow"/>
-          <div className="bmw-art-orbit bmw-art-orbit-one"/>
-          <div className="bmw-art-orbit bmw-art-orbit-two"/>
-          <div className="bmw-browser-card">
-            <div className="bmw-browser-top"><span/><span/><span/><i>yourwebsite.com</i><b>↗</b></div>
-            <div className="bmw-browser-content">
-              <div className="bmw-mock-nav"><strong>YOUR BRAND</strong><span>ABOUT&nbsp;&nbsp; SERVICES&nbsp;&nbsp; CONTACT</span><b>LET'S TALK</b></div>
-              <div className="bmw-mock-hero">
-                <div className="bmw-mock-kicker">MADE FOR WHAT'S NEXT</div>
-                <div className="bmw-mock-heading">Make room<br/>for <i>great ideas.</i></div>
-                <div className="bmw-mock-line"/>
-                <div className="bmw-mock-button">DISCOVER MORE ↗</div>
-              </div>
-              <div className="bmw-mock-bottom"><span>01 / A NEW PERSPECTIVE</span><span>SCROLL TO EXPLORE ↓</span></div>
+        <div className="bmw-live-demo">
+          <div className="bmw-demo-toolbar">
+            <strong>{seller ? "BioStudio" : "My SkillBridge"}</strong>
+            <div role="group" aria-label="Preview size">
+              <button type="button" aria-pressed={!mobile} onClick={() => setMobile(false)}>Desktop</button>
+              <button type="button" aria-pressed={mobile} onClick={() => setMobile(true)}>Mobile</button>
             </div>
           </div>
-          <div className="bmw-float-card bmw-float-edit"><span className="bmw-float-icon"><WandSparkles size={16}/></span><span><strong>Make it yours</strong><small>Every detail, your way</small></span></div>
-          <div className="bmw-float-card bmw-float-ready"><span className="bmw-ready-check"><Check size={15}/></span><span><strong>Looking good</strong><small>Preview your progress</small></span></div>
-          <div className="bmw-art-caption">A little imagination. A website that feels like you.</div>
+          <div className="bmw-demo-stage">
+            <div className={"bmw-demo-site" + (mobile ? " bmw-demo-mobile" : "")} style={{"--demo-accent": accents[palette]}}>
+              <div className="bmw-demo-banner"><small>{seller ? "THE EVERYDAY STORE" : "THE LEARNING STUDIO"}</small><h2>{seller ? "Everyday favourites." : "Build a brighter future."}</h2><p>{seller ? "Discover our collection." : "Find a course that fits your goals."}</p></div>
+              <div className="bmw-demo-items">
+                {(seller ? ["Everyday collection", "Signature collection"] : ["Foundation batch", "Exam preparation"]).map((name, index) => <article key={name}><div className="bmw-demo-symbol" aria-hidden="true">{seller ? "0" + (index+1) : <Layers3 size={28}/>}</div><strong>{name}</strong><small>Sample {seller ? "product" : "course"}</small></article>)}
+              </div>
+              <button type="button" className="bmw-demo-action" onClick={() => setDemoAction(true)}>{seller ? "Try WhatsApp enquiry" : "Try course enquiry"} <ArrowRight size={16}/></button>
+              {demoAction && <p role="status" className="bmw-demo-feedback">{seller ? "A real product enquiry opens WhatsApp with product details." : "A real course enquiry appears in the website owner's enquiries."} This is a demonstration; nothing was sent.</p>}
+            </div>
+          </div>
+          <div className="bmw-demo-footer"><span>Try a colour</span><div role="group" aria-label="Sample website colours">{accents.map((color, index) => <button key={color} type="button" aria-label={"Colour " + (index+1)} aria-pressed={palette===index} style={{background:color}} onClick={() => setPalette(index)}>{palette===index && <Check size={15}/>}</button>)}</div><small>Illustrative sample</small></div>
         </div>
       </section>
 
