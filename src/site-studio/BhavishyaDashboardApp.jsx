@@ -1,4 +1,5 @@
 import OwnerDraftPrices from "./commercial/OwnerDraftPrices.jsx";
+import GrowthStudio from "./commercial/GrowthStudio.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { supabase } from "../services/supabase/client.js";
 import { restoreAuthSession } from "./auth/session-restore.js";
@@ -9,6 +10,7 @@ import { OwnerTemplateCatalogue, OwnerSecurityStatus, OwnerServiceStatus } from 
 import { summarizeSiteEntitlements } from "./bhavishya-dashboard-summary.js";
 
 const TEMPLATE_ON_DEMAND_ENABLED = import.meta.env.VITE_SITE_TEMPLATE_ON_DEMAND_ENABLED === "true";
+const GROWTH_STUDIO_ENABLED = import.meta.env.VITE_GROWTH_STUDIO_ENABLED === "true" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
 const CUSTOMER_SUPPORT_ENABLED = import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true";
 const AFFILIATE_OPERATOR_ENABLED = import.meta.env.VITE_SITE_AFFILIATE_ENABLED === "true" && import.meta.env.VITE_SITE_AFFILIATE_OPERATOR_ENABLED === "true";
 
@@ -545,6 +547,7 @@ export default function BhavishyaDashboardApp() {
       <button className={dashboardView === "overview" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "overview"} onClick={() => setDashboardView("overview")}>Overview</button>
       <button className={dashboardView === "reports" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "reports"} onClick={() => setDashboardView("reports")}>Reports</button>
       <button type="button" aria-pressed={dashboardView === "pricing"} onClick={() => setDashboardView("pricing")}>Draft prices</button>
+      {GROWTH_STUDIO_ENABLED && <button type="button" aria-pressed={dashboardView === "growth"} onClick={()=>setDashboardView("growth")}>Growth Studio</button>}
       <button className={dashboardView === "subscriptions" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "subscriptions"} onClick={() => setDashboardView("subscriptions")}>Subscriptions</button>
       <button className={dashboardView === "reviews" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "reviews"} onClick={() => { setDashboardView("reviews"); setSupportStatusFilter("all"); void loadCustomerReviews(); void loadSupportTickets("all"); }}>Reviews</button>
       {CUSTOMER_SUPPORT_ENABLED ? <button className={dashboardView === "support" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "support"} onClick={() => { setDashboardView("support"); void loadSupportTickets(); }}>Support inbox</button> : null}
@@ -587,6 +590,8 @@ export default function BhavishyaDashboardApp() {
 
     ) : ["templates", "health", "security"].includes(dashboardView) ? (
       <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button>{dashboardView === "templates" ? <OwnerTemplateCatalogue/> : dashboardView === "security" ? <OwnerSecurityStatus key={verifiedOwnerId} supabase={supabase} ownerId={verifiedOwnerId}/> : <OwnerServiceStatus summary={platformSummary} onRefresh={() => setSummaryRefresh(v => v+1)}/>}</section>
+    ) : dashboardView === "growth" && GROWTH_STUDIO_ENABLED ? (
+      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={()=>setDashboardView("overview")}>← Back to overview</button><GrowthStudio key={verifiedOwnerId} client={supabase}/></section>
     ) : dashboardView === "pricing" ? (
       <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><OwnerDraftPrices client={supabase}/></section>
     ) : dashboardView === "affiliates" && AFFILIATE_OPERATOR_ENABLED ? (
