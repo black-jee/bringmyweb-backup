@@ -120,3 +120,7 @@ verify_jwt = false
 # Dedicated scheduler secret checked inside the function; never a customer JWT.
 [functions.affiliate-reconciliation-worker]
 verify_jwt = false
+
+# Internal Test Mode review endpoint, service role + reconciliation token.
+[functions.reconcile-commercial-test-upgrade-review]
+verify_jwt = true
