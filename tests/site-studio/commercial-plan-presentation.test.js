@@ -84,3 +84,14 @@ test("exceptional discounts up to 90 percent are identical on both surfaces and 
  assert.throws(()=>validateDraftReview({...q,discount_bps:9001},90));
  assert.throws(()=>validateCatalogue(catalogue(bio,[row(90,54900,69900,{due_minor:6989,price_reason:"exceptional",discount_bps:9000})]),bio));
 });
+
+test("scheduled offer label is limited to matching eligible price and never shown for a renewal or private offer",()=>{
+ const campaign={title:"Launch offer",ends_at:"2099-01-01T00:00:00Z"};
+ const entry={...row(90,50000,69900,{due_minor:50000,price_reason:"introductory"}),campaign};
+ const rows=validateCatalogue(catalogue(bio,[entry]),bio);
+ assert.deepEqual(publishingCards(bio,rows)[1].campaign,campaign);
+ assert.equal(publishingCards(bio,rows,{90:validateDraftReview(review(90,54900,69900,"introductory"),90)})[1].campaign,null);
+ const renewal=validateCatalogue(catalogue(bio,[{...entry,account_price:{due_minor:69900,price_reason:"standard"}}]),bio);
+ assert.equal(publishingCards(bio,renewal)[1].campaign,null);
+ assert.throws(()=>validateCatalogue(catalogue(bio,[{...entry,campaign:{...campaign,ends_at:"bad"}}]),bio));
+});
