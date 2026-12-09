@@ -14,6 +14,8 @@ import { getPublicSiteSlug } from "./public-site-route.js";
 import SiteStudioAuthExperience from "./auth/SiteStudioAuthExperience.jsx";
 import { canShowLegalDraft } from "./legal/legal-release.js";
 const LazyLegalDraftCentre = lazy(() => import("./legal/LegalDraftCentre.jsx"));
+const LazyLegalOperator = lazy(() => import("./legal/LegalOperator.jsx"));
+import { isLegalOperatorPreviewRoute } from "./legal/operator-client.js";
 import "./site-studio-design-system.css";
 import "./site-studio-lavender-refresh.css";
 import "./familiar-flow-system.css";
@@ -293,6 +295,7 @@ export default function SiteStudioApp() {
   if (authStatus === "signed-out") return <SiteStudioAuthExperience mode={authMode} notice={accessMessage || callbackNotice} productionOwnerAuth={deploymentEnvironment === "production"}/>;
   if (!canOpenSiteStudio) return <main className="studio-state studio-status-page studio-deployment-status"><section className="studio-status-card" role="alert"><h1>Production Site Studio setup pending</h1><p>Owner identity verification is complete. Workspace data and public publishing remain paused until the Production readiness flag is explicitly enabled.</p></section></main>;
   if (!user) return <StudioLoadingState title="Opening your workspace" description="Your account is verified. Preparing your websites and tools…"/>;
+  if (isLegalOperatorPreviewRoute(pathname,deploymentEnvironment,SUPABASE_URL)) return <Suspense fallback={<SiteStudioLoading title="Checking legal operator access"/>}><LazyLegalOperator key={user.id} client={supabase} onSignOut={()=>supabase.auth.signOut()}/></Suspense>;
   return <Suspense fallback={<SiteStudioLoading title="Preparing your workspace" message="Preparing your workspace… Loading your websites and tools…" />}><LazySiteStudioWorkspace user={user} onSignOut={()=>supabase.auth.signOut()}/></Suspense>;
 }
 
