@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {validateCatalogue,validateDraftReview,publishingCards,flexReview,priceLabel,shortPlanReview} from "../../src/site-studio/commercial/commercial-plan-presentation.mjs";
+import {validateCatalogue,validateDraftReview,publishingCards,flexReview,priceLabel,shortPlanReview,selectedPublishingTerm} from "../../src/site-studio/commercial/commercial-plan-presentation.mjs";
 const bio="tpl_biostudio_v1",skill="tpl_skillbridge_education_v1";
 const catalogue=(packageId,prices)=>({review_only:true,currency:"INR",package_id:packageId,prices});
 const row=(days,first,regular,account)=>({days,revision:1,first_minor:first,standard_minor:regular,...(account?{account_price:account}:{})});
@@ -94,4 +94,27 @@ test("scheduled offer label is limited to matching eligible price and never show
  const renewal=validateCatalogue(catalogue(bio,[{...entry,account_price:{due_minor:69900,price_reason:"standard"}}]),bio);
  assert.equal(publishingCards(bio,renewal)[1].campaign,null);
  assert.throws(()=>validateCatalogue(catalogue(bio,[{...entry,campaign:{...campaign,ends_at:"bad"}}]),bio));
+});
+
+test("server release gates expose monthly and Flex independently without changing their prices",()=>{
+ const raw={...catalogue(bio,base),payment_enabled:true,monthly:{kind:"monthly",sku:"commercial_test_monthly",days:30,revision:1,amount_minor:39900,review_only:true,payment_enabled:true},flex:{kind:"flex",sku:"commercial_test_flex",max_days:30,revision:1,daily_minor:1500,review_only:true,payment_enabled:false}};
+ const plans=shortPlanReview(raw,bio);
+ assert.equal(publishingCards(bio,validateCatalogue(raw,bio),{},plans)[0].proposed,false);
+ assert.equal(plans.monthly.paymentEnabled,true);
+ assert.equal(plans.flex.paymentEnabled,false);
+ assert.equal(shortPlanReview({...raw,monthly:{...raw.monthly,payment_enabled:false},flex:{...raw.flex,payment_enabled:true}},bio).flex.paymentEnabled,true);
+ assert.throws(()=>shortPlanReview({...raw,payment_enabled:false},bio));
+ assert.throws(()=>validateCatalogue({...raw,payment_enabled:"true"},bio));
+});
+test("direct plan selection cannot override existing order or a closed independent gate",()=>{
+ const state={enabled:true,monthly_enabled:true,flex_enabled:true,reservation:null};
+ assert.deepEqual(selectedPublishingTerm({kind:"monthly",days:30},state),{term:"monthly",flex:null});
+ assert.deepEqual(selectedPublishingTerm({kind:"fixed",days:90},state),{term:"90",flex:null});
+ assert.deepEqual(selectedPublishingTerm({kind:"fixed",days:365},state),{term:"365",flex:null});
+ assert.deepEqual(selectedPublishingTerm({kind:"flex",days:30,totalMinor:45000,unspentMinor:0},state),{term:"30",flex:{due_minor:45000,unspent_budget_minor:0}});
+ for(const c of [{kind:"monthly",days:29},{kind:"fixed",days:30},{kind:"flex",days:0,totalMinor:0,unspentMinor:0},{kind:"flex",days:31,totalMinor:45000,unspentMinor:0},{kind:"flex",days:6,totalMinor:9000,unspentMinor:-1}])assert.equal(selectedPublishingTerm(c,state),null);
+ assert.equal(selectedPublishingTerm({kind:"monthly",days:30},{...state,monthly_enabled:false}),null);
+ assert.equal(selectedPublishingTerm({kind:"flex",days:6,totalMinor:9000,unspentMinor:null},{...state,flex_enabled:false}),null);
+ assert.equal(selectedPublishingTerm({kind:"fixed",days:90},{...state,reservation:{id:"existing"}}),null);
+ assert.equal(selectedPublishingTerm({kind:"fixed",days:90},{...state,enabled:false}),null);
 });
