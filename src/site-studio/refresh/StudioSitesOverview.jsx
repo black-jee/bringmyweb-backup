@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { ArrowRight, ChevronLeft, ChevronRight, Clock3, Globe2, Inbox, LayoutDashboard, Plus, Sparkles } from "lucide-react";
 import "../reconstruction/dashboard.css";
+import {publicationPresentation} from "../legal/publication-recovery.js";
 
 export function StudioSitesOverview({ totalSites, publishedSites, draftSites, totalEnquiries, siteFilter, onFilterChange, onBrowseTemplates, busy, sites = [], onEdit, onPreview, Preview, loadPreview, previewRevision, formatUpdatedAt }) {
   const strip = useRef(null);
@@ -10,7 +11,7 @@ export function StudioSitesOverview({ totalSites, publishedSites, draftSites, to
   const metrics = [
     {id:"all",label:"All websites",value:totalSites,note:"In your workspace",Icon:LayoutDashboard,tone:"library"},
     {id:"published",label:"Published",value:publishedSites,note:"Live and shareable",Icon:Globe2,tone:"published"},
-    {id:"draft",label:"Private drafts",value:draftSites,note:"In progress",Icon:Clock3,tone:"draft"},
+    {id:"draft",label:"Not public",value:draftSites,note:"Drafts or access review",Icon:Clock3,tone:"draft"},
     {id:"enquiries",label:"Total enquiries",value:totalEnquiries,note:"Across your websites",Icon:Inbox,tone:"enquiries",static:true}
   ];
   function scroll(direction){strip.current?.scrollBy({left:direction*280,behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});}
@@ -20,10 +21,10 @@ export function StudioSitesOverview({ totalSites, publishedSites, draftSites, to
       <button type="button" className="bmw-start-tile" onClick={onBrowseTemplates} disabled={busy}><span><Plus size={23}/></span><div><strong>Start new site</strong><small>Choose a template</small></div></button>
       {recent.map(site=><article key={site.id} className={"bmw-showcase-tile"+(selected?.id===site.id?" is-selected":"")}>
         <div className="bmw-showcase-art" inert aria-hidden="true">{Preview && selected?.id===site.id ? <Preview site={site} loadPreview={loadPreview} previewRevision={previewRevision}/> : <Globe2 size={30}/>}</div>
-        <button type="button" className="bmw-showcase-caption" aria-pressed={selected?.id===site.id} aria-label={"Select "+site.name} onClick={()=>setSelectedId(site.id)}><div><strong>{site.name}</strong><small>{formatUpdatedAt?.(site.updated_at)||"Saved website"}</small></div><span className={"bmw-site-state"+(site.status==="published"?" is-live":"")}>{site.status==="published"?"Live":"Draft"}</span></button>
+        <button type="button" className="bmw-showcase-caption" aria-pressed={selected?.id===site.id} aria-label={"Select "+site.name} onClick={()=>setSelectedId(site.id)}><div><strong>{site.name}</strong><small>{formatUpdatedAt?.(site.updated_at)||"Saved website"}</small></div><span className={"bmw-site-state"+(publicationPresentation(site).live?" is-live":"")}>{publicationPresentation(site).label}</span></button>
       </article>)}
     </div>
-    {selected && <div className="bmw-showcase-focus"><span className="bmw-showcase-icon"><Globe2 size={20}/></span><div className="bmw-showcase-detail"><strong>{selected.name}</strong><small>{selected.status==="published"?"Published website":"Private draft"} · {formatUpdatedAt?.(selected.updated_at)||"Saved"}</small></div><div className="bmw-showcase-actions"><button type="button" onClick={()=>onPreview?.(selected)} disabled={busy||!onPreview}>Quick preview</button><button type="button" className="bmw-action-primary" onClick={()=>onEdit?.(selected)} disabled={busy||!onEdit}>Resume editing <ArrowRight size={15}/></button></div></div>}
+    {selected && <div className="bmw-showcase-focus"><span className="bmw-showcase-icon"><Globe2 size={20}/></span><div className="bmw-showcase-detail"><strong>{selected.name}</strong><small>{publicationPresentation(selected).detail} · {formatUpdatedAt?.(selected.updated_at)||"Saved"}</small></div><div className="bmw-showcase-actions"><button type="button" onClick={()=>onPreview?.(selected)} disabled={busy||!onPreview}>Quick preview</button><button type="button" className="bmw-action-primary" onClick={()=>onEdit?.(selected)} disabled={busy||!onEdit}>Resume editing <ArrowRight size={15}/></button></div></div>}
     <div className="bmw-metrics">{metrics.map(({id,label,value,note,Icon,tone,static:isStatic})=>{
       const children=<><span className="bmw-metric-icon"><Icon size={20}/></span><strong>{value==null?"—":String(value)}</strong><span>{label}</span><small>{note}</small></>;
       return isStatic?<div key={id} className={"bmw-metric is-"+tone}>{children}</div>:<button key={id} type="button" className={"bmw-metric is-"+tone+(siteFilter===id?" is-selected":"")} aria-pressed={siteFilter===id} onClick={()=>onFilterChange(siteFilter===id&&id!=="all"?"all":id)}>{children}</button>;

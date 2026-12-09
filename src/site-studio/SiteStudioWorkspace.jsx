@@ -23,6 +23,7 @@ import { StudioRefreshShell } from "./refresh/StudioRefreshShell.jsx";
 import WebsiteActionDialog from "./reconstruction/WebsiteActionDialog.jsx";
 import PaymentConsentDialog from "./reconstruction/PaymentConsentDialog.jsx";
 import PolicyAcceptanceDialog from "./legal/PolicyAcceptanceDialog.jsx";
+import {readPublicationStatus,readPublicationStatuses,publicationPresentation,POLICY_HOLD_MESSAGE,PUBLICATION_CHECK_MESSAGE} from "./legal/publication-recovery.js";
 import { ensureLegalAcceptance, legalDraftScope } from "./legal/publishing-policy-review.js";
 import RefundReviewDialog from "./reconstruction/RefundReviewDialog.jsx";
 import { StudioSiteCard } from "./refresh/StudioSiteCard.jsx";
@@ -690,6 +691,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [templatePaletteSelections, setTemplatePaletteSelections] = useState({});
   const [screen, setScreenState] = useState(() => { const requested = new URLSearchParams(window.location.search).get("page"); const allowed = ["sites", "templates", "template-preview", "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return requested === "affiliate" ? (AFFILIATE_ENABLED ? "affiliate" : "sites") : IS_PRODUCTION_DEPLOYMENT && requested === "test-payments" ? "sites" : allowed.includes(requested) ? requested : "sites"; });
   const [activeDraft, setActiveDraft] = useState(null);
+  const [legalPublicationCheck,setLegalPublicationCheck]=useState(null);
   const [legalReview, setLegalReview] = useState(null);
   const legalReviewResolver = React.useRef(null);
   const legalReviewScopeRef = React.useRef(null);
@@ -856,14 +858,24 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [workspaceUpdatesOpen, setWorkspaceUpdatesOpen] = useState(false);
   const [workspaceProfileOpen, setWorkspaceProfileOpen] = useState(false);
 
-  const publishedSiteCount = sites.filter((site) => site.status === "published").length;
+  const publishedSiteCount = sites.filter(site=>publicationPresentation(site).live).length;
+  const legalPublicationStatus=legalPublicationCheck?.projectId===activeDraft?.projectId?legalPublicationCheck?.status:null;
+  useEffect(()=>{
+    if(!LEGAL_ACCEPTANCE_PREVIEW||screen!=="publish-plans"||!activeDraft?.projectId)return;
+    const projectId=activeDraft.projectId,controller=new AbortController();
+    let current=true;
+    setLegalPublicationCheck({projectId,status:"unknown"});
+    void readPublicationStatus(supabase,projectId,controller.signal).then(status=>{if(current)setLegalPublicationCheck({projectId,status});});
+    return ()=>{current=false;controller.abort();};
+  },[screen,activeDraft?.projectId,entitlementRefresh]);
   const draftSiteCount = sites.length - publishedSiteCount;
   const totalEnquiryCount = sites.length === 0 ? 0 : sites.every((site) => Number.isInteger(enquiryCounts[site.id])) ? sites.reduce((sum, site) => sum + enquiryCounts[site.id], 0) : null;
   const filteredSites = useMemo(() => {
     const query = siteSearch.trim().toLowerCase();
     return sites.filter((site) => {
       const matchesQuery = !query || [site.name, site.slug].some((value) => String(value || "").toLowerCase().includes(query));
-      const matchesStatus = siteFilter === "all" || (siteFilter === "published" && site.status === "published") || (siteFilter === "draft" && site.status !== "published");
+      const isPublic=publicationPresentation(site).live;
+      const matchesStatus = siteFilter === "all" || (siteFilter === "published" && isPublic) || (siteFilter === "draft" && !isPublic);
       return matchesQuery && matchesStatus;
     });
   }, [sites, siteSearch, siteFilter]);
@@ -889,7 +901,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         .abortSignal(controller.signal);
       if (queryError) throw queryError;
       const ownedSites = data || [];
-      setSites(ownedSites);
+      setSites(LEGAL_ACCEPTANCE_PREVIEW?ownedSites.map(site=>({...site,legalPublicationStatus:site.status==="published"?"unknown":"private"})):ownedSites);
+      const legalStatuses=LEGAL_ACCEPTANCE_PREVIEW?readPublicationStatuses(supabase,ownedSites,controller.signal):Promise.resolve(ownedSites);
       const siteIds = ownedSites.map((site) => site.id);
       const [{ data: draftRows, error: draftIndexError }, countResults] = await Promise.all([
         siteIds.length
@@ -920,6 +933,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       for (const cacheKey of thumbnailPreviewCacheRef.current.keys()) {
         if (!currentCacheKeys.has(cacheKey)) thumbnailPreviewCacheRef.current.delete(cacheKey);
       }
+      const checkedSites=await legalStatuses;
+      if(!controller.signal.aborted)setSites(checkedSites);
       setSiteDraftIndex(latestDraftBySite);
       setEnquiryCounts(Object.fromEntries(countResults));
       // Refresh saved-site covers after any My Sites reload so the latest draft revision is shown.
@@ -1128,9 +1143,12 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       });
       if (requestError) throw requestError;
       if (data?.payment === "verified" && data?.published === true) {
-        setNotice(data.duplicate
+        const status=LEGAL_ACCEPTANCE_PREVIEW?await readPublicationStatus(supabase,activeDraft?.projectId):"live";
+        setNotice(status==="held"?POLICY_HOLD_MESSAGE:status!=="live"?PUBLICATION_CHECK_MESSAGE:data.duplicate
           ? "This payment was already reconciled. Your existing publication and paid access are confirmed."
           : "Payment verified with Razorpay Test Mode. Your saved website's paid publishing access is now repaired.");
+        if(status!=="live")setPublishedUrl("");
+        setEntitlementRefresh(value=>value+1);
       } else if (data?.payment === "not_paid") {
         setNotice("Razorpay confirms this order is not paid. No publishing access was granted and no new payment was created.");
       } else if (data?.payment === "manual_review") {
@@ -1152,7 +1170,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     } finally {
       setReconcilingTransactionId("");
     }
-  }, [loadTestPaymentTransactions, loadSites, reconcilingTransactionId]);
+  }, [loadTestPaymentTransactions, loadSites, reconcilingTransactionId, activeDraft?.projectId]);
 
   useEffect(() => {
     // Rehydrate any open/paid order whenever the owner returns to plan selection.
@@ -1652,11 +1670,12 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         verified = normalizeEntitlement(refreshed.data, refreshed.error);
       } catch { /* Publication is confirmed; expiry is not. Never invent a date. */ }
       setTrialEntitlement({...verified, projectId: draft.projectId, ownerId: user.id});
-      setPublishedUrl(window.location.origin + "/site/" + row.slug);
+      const publicStatus=LEGAL_ACCEPTANCE_PREVIEW?await readPublicationStatus(supabase,draft.projectId):"live";
+      setPublishedUrl(publicStatus==="live"?window.location.origin + "/site/" + row.slug:"");
       setActiveDraft({...draft, siteStatus: "published"});
       await loadSites();
       setScreen("sites");
-      setNotice(activeEntitlement(verified)
+      setNotice(publicStatus==="held"?"Your saved website still needs policy review. No additional payment was made.":publicStatus!=="live"?PUBLICATION_CHECK_MESSAGE:activeEntitlement(verified)
         ? "Website published. Existing access ends at " + formatBillingDate(verified.expiresAt) + ". No additional payment was made."
         : "Publication confirmed. Check Billing for the server-confirmed access period before paying again.");
     } catch (reason) {
@@ -1966,8 +1985,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             try { window.localStorage.removeItem(requestStorageKey); } catch { /* Server keeps the receipt. */ }
             setEntitlementRefresh(value => value + 1);
             await loadSites();
-            setPublishedUrl(window.location.origin + "/site/" + confirmed.slug);
-            setNotice("Payment verified successfully. Your website is now published. Open it from My Sites.");
+            const publicStatus=LEGAL_ACCEPTANCE_PREVIEW?await readPublicationStatus(supabase,activeDraft.projectId):"live";
+            setPublishedUrl(publicStatus==="live"?window.location.origin + "/site/" + confirmed.slug:"");
+            setNotice(publicStatus==="held"?POLICY_HOLD_MESSAGE:publicStatus!=="live"?PUBLICATION_CHECK_MESSAGE:"Payment verified successfully. Your website is now published. Open it from My Sites.");
             setScreen("sites");
           } catch (reason) {
             if (productionCheckout) {
@@ -2552,7 +2572,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       <div className="bmw-billing-message" role="status"><strong>{trialEntitlement.status === "not_released" ? "Publishing not released yet" : trialEntitlement.status === "checking" ? "Checking trial eligibility" : trialEntitlement.status === "eligible" ? "Trial eligible" : trialEntitlement.status === "active" ? (trialEntitlement.type === "trial" ? "Trial active" : "Publishing access active") : trialEntitlement.status === "expired" ? "Publishing period expired" : trialEntitlement.error ? "Eligibility check unavailable" : "Trial unavailable"}</strong><span>{trialEntitlement.status === "not_released" ? "Publishing entitlement checks and activation are not enabled in this environment. Your saved draft remains private." : trialEntitlement.status === "checking" ? "Checking this website's eligibility with the server…" : trialEntitlement.status === "eligible" ? (SITE_TRIAL_ACTIVATION_ENABLED ? "This account can claim its one 24-hour trial for this website. Activation publishes the saved draft immediately." : "This account is eligible, but activation is held until public expiry protection and private asset delivery are released. Your draft remains private.") : trialEntitlement.status === "active" ? (trialEntitlement.expiresAt ? (trialEntitlement.type === "trial" ? "This website's trial is active until " : "This website's publishing access is active until ") + formatBillingDate(trialEntitlement.expiresAt) + "." : "This website has an active publishing entitlement.") : trialEntitlement.status === "expired" ? "This website's publishing period has ended. A verified paid plan is required to resume it; saved content remains private." : trialEntitlement.error ? "The server entitlement-status service is not installed or could not be reached. This is a system-check failure, not a decision that your account has already used its trial. Your draft remains private." : "This account or website is not eligible for the free trial. Your draft remains private."}</span></div>
       {IS_PRODUCTION_DEPLOYMENT ? <div className="bmw-billing-message" role="status"><strong>Production publishing checkout</strong><span>{SITE_PRODUCTION_PAYMENT_LANE_ENABLED ? "Razorpay Live Mode uses real payments. Publishing access is granted only after server verification. No automatic renewal." : "Production checkout is not released yet. Your saved website stays private until payment, entitlement and publishing checks are enabled."}</span></div> : <div className="bmw-billing-message" role="status"><strong>Razorpay Test Mode · Preview</strong><span>Preview uses Razorpay Test Mode only. A test payment cannot grant Production publishing access. Live Mode payments are disabled.</span></div>}
       {trialEntitlement.error && <button className="studio-secondary" type="button" onClick={() => setEntitlementRefresh(value => value + 1)}>Retry access check</button>}
-      {currentPaidAccess && !IS_PRODUCTION_DEPLOYMENT && <button className="studio-primary" type="button" onClick={() => void startTrialActivation()} disabled={trialActivationBusy || checkoutBusy || upgradeBusy || Boolean(upgradePendingOrder) || Boolean(blockedPlanOrder && blockedPlanOrder.order_status !== "paid")}>Republish with existing access</button>}
+      {LEGAL_ACCEPTANCE_PREVIEW && legalPublicationStatus==="held" && <div className="bmw-billing-message" role="status"><strong>Policy review required</strong><span>Your current publication is not public. If your paid access is active, review the policies and republish without paying again.</span></div>}
+      {currentPaidAccess && !IS_PRODUCTION_DEPLOYMENT && <button className="studio-primary" type="button" onClick={() => void startTrialActivation()} disabled={trialActivationBusy || checkoutBusy || upgradeBusy || Boolean(upgradePendingOrder) || Boolean(blockedPlanOrder && blockedPlanOrder.order_status !== "paid")}>{legalPublicationStatus==="held"?"Review policies & republish — no charge":"Republish with existing access"}</button>}
       <article className="bmw-billing-trial" aria-label="24-hour free trial">
         <div className="bmw-billing-trial__copy"><span className="bmw-billing-plan__eyebrow">NO PAYMENT DETAILS REQUIRED</span><h2>1-day free trial</h2><p>Only your first website can use this account's one free trial. It stays public for 24 hours, then pauses automatically. A second website or resuming after expiry requires a paid plan.</p><span className="bmw-billing-plan__detail">One website per account · 24 hours · ₹0</span></div>
         <div className="bmw-billing-trial__price"><strong>₹0</strong><span>for 24 hours</span></div>
@@ -2598,7 +2619,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     <section className="studio-dashboard bmw-billing-layout studio-test-payments">
       <button className="studio-back" type="button" onClick={() => { setTestPaymentLoading(true); setScreen("publish-plans"); }}><ArrowLeft size={16}/> Back to plans</button>
       <div className="bmw-page-heading"><span className="studio-kicker">RAZORPAY TEST MODE</span><h1>Test transactions</h1><p>Order and payment records for this website, including server verification and webhook delivery.</p></div>
-      <div className="bmw-billing-message" role="status"><strong>Test Mode payment records · Owner only</strong><span>Only the signed-in owner can view these records. A verified captured payment activates the selected plan and publishes the website.</span></div>
+      <div className="bmw-billing-message" role="status"><strong>Test Mode payment records · Owner only</strong><span>Only the signed-in owner can view these records. A verified captured payment activates the selected plan. Public access also depends on publishing and policy checks.</span></div>
       {testPaymentError && <div className="studio-alert" role="alert">{testPaymentError}<button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()}>Try again</button></div>}
       {testPaymentLoading || (!testHistoryReady && !testPaymentError) ? <StudioLoadingSkeleton variant="rows" count={2}/> : testPaymentTransactions.length ? <div className="studio-test-payment-list">
         {testPaymentTransactions.map((item) => {
@@ -3136,10 +3157,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           <StudioSitesOverview sites={sites} onEdit={openSite} onPreview={openPreview} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} formatUpdatedAt={formatSiteUpdatedAt} totalSites={sites.length} publishedSites={publishedSiteCount} draftSites={draftSiteCount} totalEnquiries={totalEnquiryCount} templateCount={availableTemplatePackages.length} featuredTemplate={availableTemplatePackages[0] || null} TemplatePreview={TemplateGalleryLivePreview} siteFilter={siteFilter} onFilterChange={setSiteFilter} onBrowseTemplates={()=>setScreen("templates")} busy={busy}/>
 
 
-          {publishedUrl && <section className="studio-published-link studio-reference-published-link" aria-label="Your published website link"><div><span className="studio-kicker">YOUR PUBLIC WEBSITE LINK</span><a href={publishedUrl} target="_blank" rel="noreferrer">{publishedUrl}</a></div><div className="studio-published-actions"><button className="studio-secondary" type="button" onClick={()=>copyPublicLink(publishedUrl.split("/site/").pop())}>Copy link</button><a className="studio-primary" href={publishedUrl} target="_blank" rel="noreferrer">Open website <ExternalLink size={16}/></a></div></section>}
+          {publishedUrl && (!LEGAL_ACCEPTANCE_PREVIEW || sites.some(site=>publicationPresentation(site).live&&publishedUrl===window.location.origin+"/site/"+site.slug)) && <section className="studio-published-link studio-reference-published-link" aria-label="Your published website link"><div><span className="studio-kicker">YOUR PUBLIC WEBSITE LINK</span><a href={publishedUrl} target="_blank" rel="noreferrer">{publishedUrl}</a></div><div className="studio-published-actions"><button className="studio-secondary" type="button" onClick={()=>copyPublicLink(publishedUrl.split("/site/").pop())}>Copy link</button><a className="studio-primary" href={publishedUrl} target="_blank" rel="noreferrer">Open website <ExternalLink size={16}/></a></div></section>}
 
           <div className="studio-reference-list-heading studio-my-sites-library-heading">
-            <div><span className="studio-reference-eyebrow">YOUR PROJECTS</span><h2>Your websites</h2><p>{sortedSites.length} of {sites.length} websites shown{siteFilter !== "all" ? " · " + (siteFilter === "published" ? "Published" : "Private drafts") : ""}</p></div>
+            <div><span className="studio-reference-eyebrow">YOUR PROJECTS</span><h2>Your websites</h2><p>{sortedSites.length} of {sites.length} websites shown{siteFilter !== "all" ? " · " + (siteFilter === "published" ? "Published" : "Not public") : ""}</p></div>
             <div className="studio-workspace-list-tools studio-reference-list-tools">
               <div className="bmw-library-view" role="group" aria-label="Website layout"><button type="button" aria-label="Grid view" aria-pressed={siteView==="grid"} onClick={()=>setSiteView("grid")}><LayoutGrid size={17}/></button><button type="button" aria-label="List view" aria-pressed={siteView==="list"} onClick={()=>setSiteView("list")}><List size={17}/></button></div>
               <label className="studio-workspace-sort studio-reference-sort"><span>Sort</span><select aria-label="Sort websites" value={siteSort} onChange={(event)=>setSiteSort(event.target.value)}><option value="recent">Recently updated</option><option value="oldest">Oldest updated</option><option value="name">Name A–Z</option></select></label>
