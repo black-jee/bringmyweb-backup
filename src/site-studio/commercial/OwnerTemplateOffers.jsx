@@ -49,7 +49,7 @@ export default function OwnerTemplateOffers({client}){
    <label>Internal reason<input name="reason" minLength="8" maxLength="500" required disabled={!data||busy}/></label>
    <button className="bhavishya-primary" disabled={busy||!amountOK}>{busy?"Saving…":"Schedule offer"}</button>
   </form>
-  <h3>Campaign history</h3><p>Stop an active or future campaign to replace it. Previously submitted orders are unchanged. Unsubmitted changed prices require review. Monthly and Flex campaigns are not yet supported.</p>
+  <h3>Campaign history</h3><p>Stop an active or future campaign to replace it. Previously submitted orders are unchanged. Unsubmitted changed prices require review. Monthly and Flex campaigns are managed in the short-plan offers section.</p>
   {data?.campaigns.length===0&&<p>No campaigns yet.</p>}
   {(data?.campaigns||[]).map(r=><article className="bhavishya-review-card" key={r.id}><strong>{r.title}</strong><p>{label(r.package_id)} · {r.days} days · {rupees(r.offer_minor)} · {r.status}</p><p>{date(r.starts_at)} → {date(r.ends_at)}</p>{["scheduled","active"].includes(r.status)&&<button className="bhavishya-secondary" type="button" disabled={busy} onClick={()=>setStop(r)}>Stop offer</button>}</article>)}
   {stop&&<form onSubmit={stopOffer}><h3>Stop {stop.title}?</h3><p>New quotes revert to the underlying catalogue. Existing paid access and submitted order records are preserved.</p><label>Reason<input name="reason" minLength="8" maxLength="500" required disabled={busy}/></label><button className="bhavishya-primary" disabled={busy}>Confirm stop</button><button type="button" className="bhavishya-secondary" disabled={busy} onClick={()=>setStop(null)}>Cancel</button></form>}
