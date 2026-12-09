@@ -41,7 +41,7 @@ test("template preview and selection create a Site Studio draft through the reus
   assert.ok(workspace.includes('onPreview={(id, paletteId) => { setSelectedTemplateId(id); setPreviewThemePreset(paletteId || ""); setShowTemplateSamples(true); setScreen("template-preview"); }}'));
   assert.match(workspace, /packageId === "tpl_imported_website_v1"[\s\S]*temporarily paused/);
   assert.doesNotMatch(workspace, /HtmlWebsiteImporter|html-importer|Import HTML website/);
-  assert.ok(workspace.includes("onUse={createSite}"));
+  assert.match(workspace,/onUse=\{\(id,document\)=>COMMERCIAL_PRICING_PREVIEW \? showTemplateStart\(id,selectedPaletteId,"templates"\) : createSite\(id,document\)\}/);
   assert.ok(templateCard.includes("onPreview(manifest.packageId, activePaletteId)"));
   assert.ok(templateCard.includes("onUse(manifest.packageId, previewDocument)"));
   assert.match(workspace, /create_site_draft/);
