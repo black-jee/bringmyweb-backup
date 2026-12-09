@@ -1,5 +1,6 @@
 import React, { useMemo } from "react";
 import "../reconstruction/templates.css";
+import "../reconstruction/collection-cards.css";
 import { ArrowRight, Check, ExternalLink } from "lucide-react";
 import { resolveTemplateCapabilityLabels } from "../packages/template-capabilities.js";
 import { resolveTemplateCover } from "../packages/template-cover-contract.js";
@@ -33,8 +34,8 @@ export function StudioTemplateCard({ templatePackage, Preview, onPreview, onUse,
         {Array.isArray(metadata.tags) && metadata.tags.length > 0 ? <div className="bmw-template-tags" aria-label="Template tags">{metadata.tags.slice(0, 4).map((tag) => <span key={tag}>{tag}</span>)}</div> : null}
         {featureLabels.length > 0 ? <div className="bmw-template-card-benefits" aria-label="Included template capabilities">{featureLabels.slice(0, 3).map((feature) => <span key={feature}><Check size={14}/>{feature}</span>)}</div> : null}
         <div className="bmw-template-card-actions">
-          <button type="button" className="bmw-template-preview" aria-label={"Open full preview of " + metadata.name} onClick={() => onPreview(manifest.packageId, activePaletteId)}>Full preview <ExternalLink size={14}/></button>
           <button type="button" className="bmw-template-use" aria-label={"Create a website with " + metadata.name} onClick={() => onUse(manifest.packageId, previewDocument)} disabled={busy} aria-busy={busy}>{busy ? "Preparing…" : "Use template"} <ArrowRight size={15}/></button>
+          <button type="button" className="bmw-template-preview" aria-label={"Open full preview of " + metadata.name} onClick={() => onPreview(manifest.packageId, activePaletteId)}>Full preview <ExternalLink size={14}/></button>
         </div>
       </div>
     </article>
