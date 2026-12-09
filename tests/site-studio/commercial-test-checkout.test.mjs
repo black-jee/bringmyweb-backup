@@ -28,3 +28,16 @@ test('unexpected provider identity on pending order is not retried',async()=>{co
 test('database release rejection and unknown errors stay safe',async()=>{for(const [error,expected,status] of [[{message:'commercial_quote_checkout_unavailable'},'commercial_quote_checkout_unavailable',503],[{message:'commercial_offer_changed'},'commercial_offer_changed',409],[{message:'private data',code:'42501'},'site_not_available',404],[{message:'private data'},'commercial_order_unavailable',503]]){const f=fixture({error});const r=await f.run();assert.equal(r.status,status);assert.equal(r.body.error,expected);assert.equal(f.posts,0);}});
 test('concurrent mock claims allow exactly one provider POST',async()=>{const f=fixture();const results=await Promise.all([f.run(),f.run()]);assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);assert.equal(f.posts,1);});
 for(const opts of [{throwPost:true},{provider:{amount:70000}},{provider:{receipt:'wrong'}}]) test('uncertain response requires recovery '+JSON.stringify(opts),async()=>{const f=fixture(opts);const r=await f.run();assert.equal(r.status,503);assert.equal(r.body.reconciliationRequired,true);assert.equal(f.state,'provider_unknown');assert.equal((await f.run()).status,409);assert.equal(f.posts,1);});
+
+test("monthly checkout uses frozen amount and distinct plan identifier",async()=>{
+ const f=fixture({order:{plan_id:"commercial_test_monthly",price_reason:"monthly",duration_days:30,amount_minor:39900,renewal_minor:39900}});
+ const r=await f.run();assert.equal(r.status,200);assert.equal(r.body.planId,"commercial_test_monthly");assert.equal(r.body.amount,39900);assert.equal(r.body.durationDays,30);assert.equal(f.posts,1);
+});
+test("monthly gate denial prevents provider claim and post",async()=>{
+ const f=fixture({error:{message:"monthly_checkout_unavailable"}});
+ const r=await f.run();assert.equal(r.status,503);assert.equal(r.body.error,"monthly_checkout_unavailable");assert.equal(f.claims,0);assert.equal(f.posts,0);
+});
+test("monthly cannot masquerade as a 30-day Flex order",async()=>{
+ const f=fixture({order:{plan_id:"commercial_test_flex",price_reason:"monthly",duration_days:30,amount_minor:39900,renewal_minor:39900}});
+ assert.equal((await f.run()).status,503);assert.equal(f.claims,0);assert.equal(f.posts,0);
+});
