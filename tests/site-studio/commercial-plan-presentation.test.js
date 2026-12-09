@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {validateCatalogue,validateDraftReview,publishingCards,flexReview,priceLabel} from "../../src/site-studio/commercial/commercial-plan-presentation.mjs";
+import {validateCatalogue,validateDraftReview,publishingCards,flexReview,priceLabel,shortPlanReview} from "../../src/site-studio/commercial/commercial-plan-presentation.mjs";
 const bio="tpl_biostudio_v1",skill="tpl_skillbridge_education_v1";
 const catalogue=(packageId,prices)=>({review_only:true,currency:"INR",package_id:packageId,prices});
 const row=(days,first,regular,account)=>({days,revision:1,first_minor:first,standard_minor:regular,...(account?{account_price:account}:{})});
@@ -58,4 +58,29 @@ test("Flex calculator never exceeds budget, caps at 30 days and preserves exact 
  assert.equal(flexReview(bio,"budget","100000").days,30);
  assert.equal(flexReview(bio,"days","-1").days,0);
  assert.equal(flexReview(bio,"days","99").days,30);
+});
+
+test("server catalogue uses a distinct monthly SKU and current Flex revision without making either payable",()=>{
+ const raw={...catalogue(bio,base),monthly:{kind:"monthly",sku:"commercial_test_monthly",days:30,revision:2,amount_minor:42900,review_only:true,payment_enabled:false},flex:{kind:"flex",sku:"commercial_test_flex",revision:3,daily_minor:1700,max_days:30,review_only:true,payment_enabled:false}};
+ const plans=shortPlanReview(raw,bio),rows=validateCatalogue(raw,bio);
+ assert.equal(publishingCards(bio,rows,{},plans)[0].displayMinor,42900);
+ assert.equal(publishingCards(bio,rows,{},plans)[0].proposed,true);
+ assert.equal(flexReview(bio,"days","30",plans).totalMinor,51000);
+ assert.throws(()=>shortPlanReview({...raw,monthly:{...raw.monthly,sku:"commercial_test_flex"}},bio));
+ assert.throws(()=>shortPlanReview({...raw,monthly:{...raw.monthly,payment_enabled:true}},bio));
+ assert.throws(()=>shortPlanReview({...raw,flex:{...raw.flex,daily_minor:999}},bio));
+ const absent=shortPlanReview({...raw,monthly:null,flex:null},bio);
+ assert.equal(publishingCards(bio,rows,{},absent).some(c=>c.kind==="monthly"),false);
+ assert.equal(flexReview(bio,"days","7",absent),null);
+});
+test("exceptional discounts up to 90 percent are identical on both surfaces and validated to the paise",()=>{
+ const raw=catalogue(bio,[row(90,54900,69900,{due_minor:6990,price_reason:"exceptional",discount_bps:9000})]);
+ const rows=validateCatalogue(raw,bio);
+ const q=validateDraftReview({...review(90,6990,69900,"exceptional"),discount_bps:9000},90);
+ assert.equal(publishingCards(bio,rows)[1].displayMinor,6990);
+ assert.equal(publishingCards(bio,rows,{90:q})[1].displayMinor,6990);
+ assert.equal(publishingCards(bio,rows,{90:q})[1].discountMinor,62910);
+ assert.throws(()=>validateDraftReview({...q,due_minor:6989},90));
+ assert.throws(()=>validateDraftReview({...q,discount_bps:9001},90));
+ assert.throws(()=>validateCatalogue(catalogue(bio,[row(90,54900,69900,{due_minor:6989,price_reason:"exceptional",discount_bps:9000})]),bio));
 });
