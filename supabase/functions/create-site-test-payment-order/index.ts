@@ -4,6 +4,7 @@ import { readBodyLimited } from "../_shared/request-body.ts";
 import { buildRazorpayOrderPayload, getPublishingPlan } from "../_shared/site-publishing-plans.js";
 import { requestRazorpayApi } from "../_shared/razorpay-provider-core.js";
 import { createClaimedBaseOrder } from "../_shared/claimed-base-order.ts";
+import { runCommercialTestCheckout } from "../_shared/commercial-test-checkout.js";
 import { getSitePublishingCorsHeaders, isAllowedSitePublishingOrigin } from "../_shared/site-publishing-cors.js";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -75,22 +76,24 @@ Deno.serve(async (req: Request) => {
   let projectId = "";
   let planId = "";
   let clientRequestId = "";
+  let commercialRequest: Record<string, unknown> | null = null;
   try {
     const body = decodeJson(bytes);
-    // Commercial pre-checkout quotes use a separate price contract.
+    // Do not fall back to legacy pricing for a malformed commercial request.
     if (Object.hasOwn(body, "quoteId") || Object.hasOwn(body, "reservationId")) {
-      return reply(origin, 409, { error: "commercial_quote_checkout_unavailable" });
+      commercialRequest = body;
+    } else {
+      projectId = typeof body.projectId === "string" ? body.projectId.trim() : "";
+      planId = typeof body.planId === "string" ? body.planId.trim() : "";
+      clientRequestId = typeof body.clientRequestId === "string" ? body.clientRequestId.trim() : "";
     }
-    projectId = typeof body.projectId === "string" ? body.projectId.trim() : "";
-    planId = typeof body.planId === "string" ? body.planId.trim() : "";
-    clientRequestId = typeof body.clientRequestId === "string" ? body.clientRequestId.trim() : "";
   } catch {
     return reply(origin, 400, { error: "invalid_request" });
   }
-  if (!UUID.test(projectId)) return reply(origin, 400, { error: "valid_project_id_required" });
-  if (!UUID.test(clientRequestId)) return reply(origin, 400, { error: "valid_client_request_id_required" });
+  if (!commercialRequest && !UUID.test(projectId)) return reply(origin, 400, { error: "valid_project_id_required" });
+  if (!commercialRequest && !UUID.test(clientRequestId)) return reply(origin, 400, { error: "valid_client_request_id_required" });
   const plan = getPublishingPlan(planId);
-  if (!plan) return reply(origin, 400, { error: "supported_publishing_plan_required" });
+  if (!commercialRequest && !plan) return reply(origin, 400, { error: "supported_publishing_plan_required" });
 
   const userClient = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
@@ -98,6 +101,29 @@ Deno.serve(async (req: Request) => {
   });
   const { data: userData, error: authError } = await userClient.auth.getUser(token);
   if (authError || !userData?.user) return reply(origin, 401, { error: "invalid_or_expired_session" });
+
+  if (commercialRequest) {
+    const admin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const outcome = await runCommercialTestCheckout({
+      request: commercialRequest,
+      config: {
+        url: supabaseUrl,
+        flag: Deno.env.get("BMW_COMMERCIAL_TEST_CHECKOUT_ENABLED"),
+        lane: Deno.env.get("DIMW_TEST_PAYMENT_LANE_ENABLED"),
+        mode: Deno.env.get("RAZORPAY_MODE"),
+        keyId,
+      },
+      userClient,
+      admin,
+      post: (payload: Record<string, unknown>) => requestRazorpayApi({
+        mode: "test", path: "orders", method: "POST", body: payload, keyId, keySecret,
+      }),
+    });
+    return reply(origin, outcome.status, outcome.body);
+  }
+  if (!plan) return reply(origin, 400, { error: "supported_publishing_plan_required" });
 
   // The database RPC independently checks ownership and derives price/duration.
   const { data: orderRows, error: createError } = await userClient.rpc("create_site_test_payment_order", {
