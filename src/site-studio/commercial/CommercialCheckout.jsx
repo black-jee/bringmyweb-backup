@@ -87,7 +87,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
    if(!sameSite||!["checkout","check_then_resume"].includes(action))throw Error();
    if(r.status==="reserved"&&Date.parse(r.expires_at)<=Date.now())throw Error();
    if(!await reviewPolicies()||!alive.current)return;
-   if(!await confirmPayment("Confirm Test Mode payment",money(r.due_minor)+" for "+r.days+" days of publishing on this website. No automatic renewal. The current renewal price is "+money(r.renewal_minor)+".")||!alive.current)return;
+   if(!await confirmPayment("Confirm Test Mode payment",money(r.due_minor)+" for "+r.days+" days of publishing on this website. No automatic renewal. "+(["monthly","flex"].includes(r.price_reason)?"Future purchases are quoted at the then-current rate.":"The current renewal price is "+money(r.renewal_minor)+"."))||!alive.current)return;
    // An existing created order must be checked with the provider before reopening.
    if(action==="check_then_resume"){
      const status=await reconcileCheckout(client,r.order_id);
@@ -128,7 +128,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
      {quote&&<><p><strong>{money(quote.due_minor)}</strong> · {quote.price_reason} price · {quote.days} days</p>
        {quote.price_reason==="exceptional"&&<p>Private {quote.exception_discount_bps/100}% discount for this purchase only. Renewal uses the current regular price shown below.</p>}
        {quote.price_reason==="flex"&&<p>{money(quote.flex_daily_minor)} per day. {flexSelection.current?.unspent_budget_minor!==null&&flexSelection.current?.unspent_budget_minor!==undefined&&<span>Selected budget: {money(flexSelection.current.due_minor+flexSelection.current.unspent_budget_minor)}. {quote.due_minor>flexSelection.current.due_minor+flexSelection.current.unspent_budget_minor?"New price exceeds your earlier budget.":"Unspent budget: "+money(flexSelection.current.due_minor+flexSelection.current.unspent_budget_minor-quote.due_minor)+"."}</span>}</p>}
-       <p>Current renewal price: {money(quote.renewal_minor)} for {quote.days} days. Future prices may change.</p>
+       <p>{["monthly","flex"].includes(quote.price_reason)?"This amount applies to this purchase only. Future purchases use the then-current rate.":<>Current renewal price: {money(quote.renewal_minor)} for {quote.days} days. Future prices may change.</>}</p>
        <button className="studio-primary" type="button" disabled={locked||budgetExceeded||(quote.price_reason==="monthly"&&state.monthly_enabled!==true)||(quote.price_reason==="exceptional"&&state.exception_enabled!==true)} onClick={reserve}>Reserve this price</button>
        {budgetExceeded&&<p role="alert">This price exceeds your selected budget. Review a new Flex duration or budget before reserving.</p>}</>}
    </>}
@@ -138,7 +138,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
      {r.price_reason==="exceptional"&&<p>Private {r.exception_discount_bps/100}% one-time discount. {state.exception_enabled!==true?"New exceptional payments are disabled; use recovery or release the unstarted reservation.":""}</p>}
      {r.price_reason==="monthly"&&state.monthly_enabled!==true&&<p>New monthly payments are disabled. Resolve or release the existing order.</p>}
      {r.price_reason==="flex"&&<p>Frozen daily price: {money(r.flex_daily_minor)}. {state.flex_enabled!==true?"New Flex payments are disabled; use recovery or release the unstarted reservation.":""}</p>}
-     <p>Current renewal price: {money(r.renewal_minor)}. No automatic renewal.</p>
+     <p>{["monthly","flex"].includes(r.price_reason)?"Future purchases use the then-current rate.":<>Current renewal price: {money(r.renewal_minor)}.</>} No automatic renewal.</p>
      <p role="status">{r.status==="reserved"?"Reserved until "+new Date(r.expires_at).toLocaleString():"Saved payment order · "+r.order_status.replaceAll("_"," ")}</p>
      {["checkout","check_then_resume"].includes(action)&&<button type="button" className="studio-primary" disabled={locked} onClick={checkout}>{action==="check_then_resume"?"Check and continue same order":"Continue to Test Mode checkout"}</button>}
      {r.order_id&&r.order_status!=="pending"&&<button type="button" className="studio-secondary" disabled={locked} onClick={check}>Check payment status</button>}
