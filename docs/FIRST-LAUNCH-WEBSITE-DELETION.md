@@ -1,0 +1,7 @@
+# First-launch website deletion (Testing001)
+- Server classifies exact owner/project, not display status. A site marked draft can have historical publications.
+- Only unused, asset-free drafts with no payment/order/trial/agreement, publication, support, legal or other protected project history can be deleted; exact name + current revision required. Authenticated active owner, owner mutex, project payment mutex, row locks; recheck in transaction. No direct browser DELETE grant.
+- Native Storage and R2 metadata/references block deletion until verified cleanup exists. No physical asset deletion is attempted. Cancelled payment history remains protected.
+- Previously published or paid websites remain protected even after expiry. Existing unpublish RPC preserves original billing validity, content and records; do not introduce plan transfer, automatic refunds, archive or seven-day retention. After expiry, permanent single-site deletion remains a separate release gate requiring identity confirmation and verified financial/legal/storage retention. Account deletion remains an independent flow.
+- The candidate is Testing001-specific; do not install on Production until schema/locks, all dependencies, policy and acceptance are independently verified.
+- Runtime verification uses rollback-only synthetic draft and an owner-scoped read of a real protected project. No real customer project is deleted.
