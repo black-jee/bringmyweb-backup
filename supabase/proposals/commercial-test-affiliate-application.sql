@@ -5,7 +5,7 @@
 create table private.bmw_test_affiliate_applications(
  affiliate_id uuid primary key references private.bmw_affiliates(id) on delete cascade,
  full_name text not null check(length(full_name) between 2 and 100),
- contact_phone text not null check(contact_phone ~ '^\\+?[0-9]{10,15}$'),
+ contact_phone text not null check(contact_phone ~ '^[+]?[0-9]{10,15}$'),
  city text not null check(length(city) between 2 and 100),
  promotion_method text not null check(promotion_method in ('social','personal','local','marketing','education','other')),
  profile_url text check(profile_url is null or (length(profile_url)<=500 and profile_url ~ '^https://[^[:space:]]+$')),
@@ -23,7 +23,7 @@ begin
  if actor is null or not coalesce(private.is_active_account_for_write(),false) then raise insufficient_privilege;end if;
  if not exists(select 1 from auth.users u where u.id=actor and u.email_confirmed_at is not null and u.email is not null) then raise exception 'affiliate_verified_email_required';end if;
  if p_adult is distinct from true or p_consent is distinct from true or p_terms_version is distinct from 'partner-application-test-v1' or
- length(btrim(coalesce(p_name,''))) not between 2 and 100 or coalesce(p_phone,'') !~ '^\\+?[0-9]{10,15}$' or
+ length(btrim(coalesce(p_name,''))) not between 2 and 100 or coalesce(p_phone,'') !~ '^[+]?[0-9]{10,15}$' or
  length(btrim(coalesce(p_city,''))) not between 2 and 100 or p_method is null or p_method not in ('social','personal','local','marketing','education','other') or
  (nullif(btrim(coalesce(p_profile,'')),'') is not null and (length(btrim(p_profile))>500 or btrim(p_profile) !~ '^https://[^[:space:]]+$')) or
  length(btrim(coalesce(p_summary,''))) not between 20 and 1000 then raise exception 'affiliate_application_invalid';end if;
