@@ -11,7 +11,7 @@ try {
  create table public.site_projects(id uuid primary key,owner_user_id uuid);
  create table public.site_drafts(id uuid primary key,project_id uuid,owner_user_id uuid,package_id text);
  create table private.commercial_test_acquisitions(account_id uuid primary key);`);
- for (const path of ['supabase/migrations/20261209083728_commercial_owner_draft_prices.sql','supabase/proposals/commercial-test-private-offers.sql']) await db.exec(await Deno.readTextFile(new URL('../../'+path,import.meta.url)));
+ for (const path of ['supabase/migrations/20261209083728_commercial_owner_draft_prices.sql','supabase/proposals/commercial-test-private-offers.sql','supabase/proposals/commercial-test-quote-snapshots.sql']) await db.exec(await Deno.readTextFile(new URL('../../'+path,import.meta.url)));
  const uid=(n:number)=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
  await db.query("select set_config('actor.id',$1,false),set_config('actor.owner','yes',false)",[uid(1)]);
  await db.query("insert into auth.users values($1,'customer@example.invalid',now())",[uid(2)]);
@@ -23,11 +23,19 @@ try {
  await assert.rejects(issue(49999));
  const offer=(await issue(51000)).rows[0].id;
  await actor(2,'no');assert.equal((await read()).due_minor,51000);await assert.rejects(issue(52000));
- await actor(3,'no');await assert.rejects(read());
+ const prepare = async () => (await db.query<{q:{quote_id:string,due_minor:number}}>("select commercial_test_prepare_quote($1,90) q",[uid(5)])).rows[0].q;
+ const personal = await prepare();
+ assert.equal(personal.due_minor,51000);
+ assert.equal((await prepare()).quote_id, personal.quote_id);
+ await actor(3,'no');await assert.rejects(read());await assert.rejects(prepare());
  await actor(1,'yes');await db.query("select commercial_test_revoke_offer($1)",[offer]);
  await assert.rejects(db.query("select public.commercial_test_offer_to_customer('customer@example.invalid','tpl_biostudio_v1',90,1,51000,now()-interval '1 day')"));
  await actor(2,'no');assert.equal((await read()).due_minor,54900);
  await db.query("insert into private.commercial_test_acquisitions values($1)",[uid(2)]);
  assert.equal((await read()).due_minor,69900);
+ const returning = await prepare();
+ assert.equal(returning.due_minor,69900);
+ assert.notEqual(returning.quote_id,personal.quote_id);
+ assert.equal((await db.query<{due_minor:number}>("select due_minor from private.commercial_test_quotes where id=$1",[personal.quote_id])).rows[0].due_minor,51000);
 } finally {await db.close();}
 });

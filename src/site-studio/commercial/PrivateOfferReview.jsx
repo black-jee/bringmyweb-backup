@@ -56,23 +56,26 @@ export function OwnerPrivateOffer({ client, row }) {
 
 export function CustomerPriceReview({ client,draftId }) {
   const [days,setDays] = useState(90);
+  const [refresh,setRefresh] = useState(0);
   const [quote,setQuote] = useState(null);
   const [error,setError] = useState("");
   useEffect(() => {
     let active=true;
     setQuote(null);
     setError("");
-    client.rpc("commercial_test_review_my_price",{p_draft:draftId,p_days:days}).then(result=>{
+    client.rpc("commercial_test_prepare_quote",{p_draft:draftId,p_days:days}).then(result=>{
       if (!active) return;
       if (result.error || result.data?.review_only!==true) setError("Commercial price review unavailable.");
       else setQuote(result.data);
     }).catch(()=>{ if(active) setError("Could not load the review."); });
     return ()=>{ active=false; };
-  },[client,draftId,days]);
+  },[client,draftId,days,refresh]);
   const money = value => (value/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
   return <section className="bmw-billing-message"><h2>Test price preview</h2>
     <label>Publishing period <select value={days} onChange={e=>setDays(Number(e.target.value))}><option value={90}>90 days</option><option value={365}>365 days</option></select></label>
     {quote ? <p>{money(quote.due_minor)} · {quote.price_reason} price. Renewal for {quote.days} days at the current draft price is {money(quote.renewal_minor)}.</p> : <p role="status">{error || "Checking your account’s price…"}</p>}
+    {quote && <small>Quote expires {new Date(quote.expires_at).toLocaleString()}.</small>}
+    <button type="button" className="studio-secondary" onClick={()=>setRefresh(value=>value+1)}>Refresh quote</button>
     <p>For review only. The checkout below uses its existing test prices.</p>
   </section>;
 }
