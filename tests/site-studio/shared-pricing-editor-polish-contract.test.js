@@ -8,7 +8,8 @@ test("both selected-template and publish surfaces render the same plan component
  assert.match(s,/<PublishingPlanReview client=\{client\} draftId=\{draftId\} packageId=\{packageId\}/);
  assert.match(s,/trialStatus==="eligible"/);
  assert.match(s,/is-trial-unavailable/);
- assert.match(s,/Proposed monthly price · not available to purchase yet/);
+ assert.match(s,/card.source==="proposal"\?"Reference price only\."/);
+ assert.match(s,/card.paymentEnabled\?"30 days of access\. Exact price confirmed at checkout\.":"Catalogue price · checkout not yet available for this account\."/);
  assert.doesNotMatch(s,/commercial_test_prepare_quote|commercial_test_reserve_quote/);
 });
 test("Creative Studio canvas has no injected outline or hover outline and keyboard focus remains",()=>{
