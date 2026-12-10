@@ -2,6 +2,7 @@ import { TemplateStartReview, CommercialPriceShowcase } from "./commercial/Comme
 import { CommercialCheckout } from "./commercial/CommercialCheckout.jsx";
 import { CommercialBillingHistory } from "./commercial/CommercialBillingHistory.jsx";
 import FinancePublish from "./finance-v2/FinancePublish.jsx";
+import FinanceTemplateStart from "./finance-v2/FinanceTemplateStart.jsx";
 import {CREATIVE_PACKAGES} from "./packages/business-creative-presets.js";
 import {canOpenSiteEnquiries} from "./refresh/site-enquiry-access.js";
 import {SKILL_PACKAGE} from "./packages/skillbridge-education/design-presets.js";
@@ -2930,7 +2931,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   if(screen==="template-start"&&COMMERCIAL_PRICING_PREVIEW){
     const chosen=availableTemplatePackages.find(p=>p.manifest.packageId===selectedTemplateId&&p.metadata.status==="active");
     if(!chosen)return <main className="studio-app"><section className="studio-empty"><h1>Design unavailable</h1><button type="button" className="studio-primary" onClick={()=>setScreen("templates")}>Return to templates</button></section></main>;
-    return <main className="studio-app"><TemplateStartReview key={user.id+":"+selectedTemplateId} client={supabase} packageId={selectedTemplateId} templateName={chosen.metadata.name} checkoutUi={COMMERCIAL_CHECKOUT_UI} flexUi={import.meta.env.VITE_FLEX_PUBLISH_REVIEW !== "false"} busy={busy} error={error} onBack={()=>{setError("");setScreen(templateStartSource);}} onContinue={async()=>{
+    return <main className="studio-app"><FinanceTemplateStart key={user.id+":"+selectedTemplateId} client={supabase} packageId={selectedTemplateId} templateName={chosen.metadata.name} checkoutUi={COMMERCIAL_CHECKOUT_UI} flexUi={import.meta.env.VITE_FLEX_PUBLISH_REVIEW !== "false"} busy={busy} error={error} onBack={()=>{setError("");setScreen(templateStartSource);}} onContinue={async()=>{
       if(busy||templateStartLock.current||screenRef.current!=="template-start")return;
       templateStartLock.current=true;
       try{const selectedDocument=applyTemplatePreviewPalette(selectedTemplateId,chosen.defaultDocument,previewThemePreset);await createSite(selectedTemplateId,selectedDocument);}finally{templateStartLock.current=false;}
