@@ -37,3 +37,24 @@
 .fv2-history-record p,.fv2-history header p{margin:0;color:#53627b;line-height:1.5;font-size:.89rem}
 .fv2-legacy-history summary{cursor:pointer;font-weight:700;color:#25344e}
 .fv2-legacy-history[open]>section{margin-top:14px;min-width:0}
+
+/* Compact, high-contrast checkout. Keep the real price and the action together. */
+.fv2-publish{gap:14px;--fv2-accent:#5751bb;--fv2-ink:#25344e}
+.fv2-benefits{display:flex;gap:6px 12px;flex-wrap:wrap;color:#53627b;font-size:.76rem;line-height:1.4;margin-top:5px}
+.fv2-benefits span{display:inline-flex;align-items:center;gap:5px}
+.fv2-benefits span:before{content:"✓";font-weight:800;color:#18624c}
+.fv2-plan{min-height:66px;box-sizing:border-box;transition:border-color .15s,background-color .15s}
+.fv2-plan.is-selected{border:1px solid var(--fv2-accent);padding:14px;box-shadow:0 0 0 1px var(--fv2-accent);background:#f3f2ff}
+.fv2-plan .fv2-plan-price{text-align:right;gap:1px}
+.fv2-plan-price del{font-size:.75rem;color:#69758a;font-weight:500}
+.fv2-plan-description b{font-weight:750}
+.fv2-plan-price strong{font-variant-numeric:tabular-nums}
+.fv2-checkout-summary{display:grid;gap:8px;min-width:0;padding:12px 0 0;background:#fff;border-top:1px solid #e0e5ef}
+.fv2-checkout-summary .fv2-total{border:0;padding:0}
+.fv2-total span{display:grid;gap:3px;min-width:0}
+.fv2-total span small{font-size:.76rem;color:#53627b}
+.fv2-savings{font-weight:650;color:#18624c!important;font-size:.8rem!important}
+.fv2-checkout-summary .fv2-pay:not(:disabled){background:var(--fv2-accent);color:#fff;border-color:var(--fv2-accent);font-size:1rem}
+.fv2-checkout-summary .fv2-pay:disabled{opacity:.64}
+@media(max-width:520px){.fv2-card{gap:10px}.fv2-plan{padding:10px;min-height:58px}.fv2-plan.is-selected{padding:10px}.fv2-benefits{font-size:.72rem}.fv2-checkout-summary{padding-top:10px}.fv2-checkout-summary .fv2-pay{min-height:48px!important}}
+@media(prefers-reduced-motion:reduce){.fv2-plan{transition:none}}
