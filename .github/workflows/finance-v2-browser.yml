@@ -6,6 +6,7 @@ on:
       - "src/site-studio/finance-v2/**"
       - "tests/finance-v2-browser/**"
       - "src/site-studio/SiteStudioWorkspace.jsx"
+      - "tests/site-studio/finance-v2-publish-route.test.js"
       - ".github/workflows/finance-v2-browser.yml"
   workflow_dispatch:
 permissions:
