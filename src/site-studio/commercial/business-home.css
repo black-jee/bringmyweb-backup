@@ -153,3 +153,51 @@ body:has(.bh){margin:0}
 .bh-connect>a>svg{color:var(--accent)}
 @media(max-width:620px){.bh-nav{flex-wrap:wrap}.bh-nav-actions{flex:1 1 auto;justify-content:flex-end;flex-wrap:wrap;gap:4px 12px}.bh-nav-link{font-size:.8rem}.bh-connect{grid-template-columns:1fr}.bh-demo-banner{min-height:175px}}
 @media(max-width:380px){.bh-nav-actions{justify-content:space-between;flex-basis:100%}.bh-nav-cta{display:inline-flex!important}.bh-photo-credit{padding-inline:12px}}
+
+/* Final landing hierarchy: one primary action, comfortable touch targets and compact mobile header. */
+.bh .bh-nav{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:16px;align-items:center}
+.bh .bh-nav-actions{justify-self:end;justify-content:flex-end;flex-wrap:nowrap}
+.bh .bh-signin{display:inline-flex;align-items:center;min-height:44px;white-space:nowrap}
+.bh .bh-nav-links{justify-content:center;gap:clamp(14px,2vw,26px)}
+.bh .bh-nav-links a{white-space:nowrap}
+.bh .bh-primary{transition:box-shadow .18s ease,transform .18s ease,background-color .18s ease}
+.bh .bh-main-cta{box-shadow:0 12px 28px #4169c936}
+.bh .bh-main-cta:active{transform:translateY(1px)}
+.bh .bh-goal-label{color:var(--ink);font-size:.9rem;font-weight:700;letter-spacing:-.01em}
+.bh .bh-goals button{min-height:74px}
+.bh .bh-goals button:hover{border-color:var(--accent);background:#f4f7ff}
+.bh .bh-fineprint{font-size:.79rem;line-height:1.55}
+.bh .bh-device-switch button{min-height:44px}
+.bh .bh-demo-action{min-height:44px}
+.bh .bh-demo-footer button{min-width:44px;min-height:44px}
+.bh .bh-demo-site.is-mobile .bh-demo-banner{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;gap:6px;padding:14px}
+.bh .bh-demo-site.is-mobile .bh-sample-photo{position:relative;inset:auto;aspect-ratio:16/10;width:100%;min-height:90px}
+.bh .bh-demo-site.is-mobile .bh-demo-banner h2{font-size:1.25rem;line-height:1.15}
+.bh .bh-connect>a{transition:background-color .18s ease,border-color .18s ease,box-shadow .18s ease}
+.bh .bh-connect>a:hover{box-shadow:0 8px 24px #26334d0b}
+.bh .bh-connect strong{font-size:1.02rem}
+.bh .bh-connect small{line-height:1.45}
+.bh .bh-footer-links{column-gap:18px;row-gap:0}
+@media(max-width:900px){
+ .bh .bh-nav{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}
+ .bh .bh-nav-links{grid-column:1/-1;grid-row:2;justify-content:flex-start;gap:22px;padding-top:3px}
+ .bh .bh-nav-actions{grid-column:2;grid-row:1;margin:0;flex-basis:auto}
+}
+@media(max-width:420px){
+ .bh .bh-nav{gap:5px 8px;padding:12px 0 3px}
+ .bh .bh-brand{font-size:1.02rem;letter-spacing:-.04em}
+ .bh .bh-nav-actions{gap:8px}
+ .bh .bh-nav-cta{min-height:44px;padding-inline:11px!important;white-space:nowrap;font-size:.76rem}
+ .bh .bh-nav-links{justify-content:space-between;gap:9px;flex-wrap:wrap}
+ .bh .bh-hero{padding-top:28px}
+ .bh .bh-main-cta{min-height:56px}
+ .bh .bh-demo-toolbar{gap:7px}
+ .bh .bh-device-switch button{padding-inline:7px}
+ .bh .bh-connect>a{padding:12px;gap:10px}
+}
+@media(max-width:340px){
+ .bh .bh-nav{grid-template-columns:1fr}
+ .bh .bh-nav-actions{grid-column:1;grid-row:2;justify-self:stretch;justify-content:space-between}
+ .bh .bh-nav-links{grid-row:3}
+}
+@media(prefers-reduced-motion:reduce){.bh .bh-primary,.bh .bh-connect>a{transition:none;transform:none}}
