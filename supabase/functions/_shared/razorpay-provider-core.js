@@ -37,7 +37,8 @@ export async function requestRazorpayApi({
   const validOrderReadRequest = typeof path === "string" && method === "GET" && body === undefined && (
     /^orders\/order_[A-Za-z0-9_-]{1,120}(?:\/payments)?$/.test(path) ||
     /^orders\?count=100$/.test(path) ||
-    /^orders\?count=100&receipt=upg_[0-9a-f]{32}$/.test(path)
+    /^orders\?count=100&receipt=upg_[0-9a-f]{32}$/.test(path) ||
+    (mode === "test" && /^orders\?count=100&receipt=fv2_[0-9a-f]{32}$/.test(path))
   );
   const validRefundReadRequest = typeof path === "string" && /^refunds\/rfnd_[A-Za-z0-9_-]{1,120}$/.test(path) && method === "GET" && body === undefined;
   // Bounded Test Mode discovery only. No mutation, arbitrary query or Live list.
