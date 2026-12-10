@@ -68,3 +68,52 @@
 .bmw-commercial-flex input{accent-color:var(--bmw-primary-hover,#4F46E5)}
 .bmw-plan-card-foot{border-color:var(--bmw-border,#ECEAF3)}
 @media(max-width:600px){.bmw-template-start-continue{padding-bottom:max(12px,env(safe-area-inset-bottom))}.bmw-commercial-guide{gap:14px}.bmw-commercial-guide article{padding:16px}}
+
+/* Financial experience: shared visual hierarchy, responsive review and accessible controls. */
+#commercial-publishing-options,#commercial-publishing-checkout{scroll-margin-top:88px}
+.bmw-money-steps{display:flex;flex-wrap:wrap;list-style:none;gap:8px;margin:8px 0 0;padding:0;color:#53617b;font-size:.875rem}
+.bmw-money-steps li{padding:8px 10px;background:#fff;border:1px solid var(--bmw-border,#e1e5f0);border-radius:10px}
+.bmw-money-steps li[aria-current=step]{color:#4338ca;font-weight:700;border-color:#a5a7ef}
+.bmw-commercial-guide .bmw-plan-card.is-selected,.bmw-commercial-guide .bmw-flex-card.is-selected{border:2px solid var(--bmw-primary,#6366f1);box-shadow:0 0 0 3px #6366f11c}
+.bmw-commercial-guide .bmw-plan-card .bmw-plan-select{margin-top:auto;min-height:48px;width:100%}
+.bmw-commercial-guide .bmw-plan-select[aria-pressed=true]{background:#4338ca;color:white}
+.bmw-money-checkout{display:grid;gap:14px;padding:clamp(18px,3vw,30px);background:#fff;border:1px solid #dce1f0;border-radius:20px;color:#202b49;box-shadow:0 5px 22px #24365c0a}
+.bmw-money-heading{display:grid;gap:5px}
+.bmw-money-heading h2{font-size:clamp(1.3rem,2.5vw,1.65rem);letter-spacing:-.035em;margin:0;color:#202b49}
+.bmw-money-heading p,.bmw-money-checkout p{margin:0;line-height:1.55;font-size:.92rem;color:#46536b}
+.bmw-money-eyebrow{font-size:.75rem;letter-spacing:.07em;font-weight:750;color:#5145b5}
+.bmw-money-total{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:18px;border:1px solid #d9def4;background:#f2f3ff;border-radius:14px;flex-wrap:wrap}
+.bmw-money-total>div{display:grid;gap:5px;min-width:0}.bmw-money-total span{font-size:1rem;font-weight:700;color:#293657}.bmw-money-total small{font-size:.82rem;color:#52617b}
+.bmw-money-total>strong{font-size:clamp(1.65rem,4vw,2.25rem);font-variant-numeric:tabular-nums;letter-spacing:-.045em;color:#262453;overflow-wrap:anywhere}
+.bmw-money-checkout .bmw-money-primary{min-height:50px;font-size:1rem;justify-content:center;width:100%}
+.bmw-money-checkout button,.bmw-money-owner button,.bmw-money-history button{min-height:44px;white-space:normal}
+.bmw-money-info{padding:12px 14px;background:#f1f4fa;border:1px solid #dde4ef;border-radius:10px;color:#37455f!important;line-height:1.5;overflow-wrap:anywhere}
+.bmw-money-benefits,.bmw-money-record-details{border:1px solid #dfe3ef;background:#fff;padding:12px 15px;border-radius:12px;color:#34415f}
+.bmw-money-benefits summary,.bmw-money-record-details summary{cursor:pointer;font-weight:650;padding:6px 0;min-height:32px}
+.bmw-money-record-details p{margin:8px 0;overflow-wrap:anywhere}
+.bmw-money-history-total{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px;margin:8px 0}
+.bmw-money-history-total strong{font-size:1.5rem;letter-spacing:-.035em;font-variant-numeric:tabular-nums;color:#202b49}
+.bmw-money-history-total span{font-size:.85rem;color:#52617b}
+.bmw-money-owner{display:grid;gap:18px;min-width:0}
+.bmw-money-owner-nav{display:flex;flex-wrap:wrap;gap:8px;padding:7px;background:#eff2fa;border:1px solid #dce2ef;border-radius:14px}
+.bmw-money-owner-nav button{flex:1 1 125px;padding:12px 14px;border:1px solid transparent;border-radius:10px;background:transparent;color:#394760;font-size:.9rem;font-weight:650;cursor:pointer}
+.bmw-money-owner-nav button[aria-pressed=true]{background:#fff;color:#4338ca;border-color:#b9c2f0;box-shadow:0 2px 6px #233c7b12}
+.bmw-money-owner-content{display:grid;gap:16px;min-width:0}
+.bmw-money-owner-content>section{padding:clamp(14px,2vw,22px);border:1px solid #dfe4ef;background:#fff;border-radius:16px;display:grid;gap:12px;min-width:0}
+.bmw-money-owner label{display:grid;gap:6px;color:#35445f;font-weight:600;font-size:.9rem}
+.bmw-money-owner :is(input,select){max-width:100%;min-height:44px;box-sizing:border-box}
+.bmw-money-owner :is(button,input,select):focus-visible,.bmw-money-checkout :is(button,select):focus-visible,.bmw-money-record-details summary:focus-visible{outline:3px solid #6366f1;outline-offset:3px}
+@media(max-width:760px){
+ .bmw-commercial-guide-grid{grid-template-columns:minmax(0,1fr)}
+ .bmw-commercial-guide p,.bmw-plan-card .bmw-plan-note,.bmw-money-checkout p{font-size:.94rem}
+ .bmw-plan-kicker,.bmw-plan-card .bmw-plan-kicker{font-size:.74rem}
+ .bmw-plan-card-foot,.bmw-plan-verified,.bmw-plan-card .bmw-plan-daily{font-size:.85rem!important}
+ .bmw-commercial-guide article strong{font-size:1.9rem}
+ .bmw-plan-trial-price{text-align:left}
+ .bmw-money-owner-nav button{flex:1 1 130px}
+ .bmw-money-checkout{padding:16px}
+ .bmw-money-total{padding:15px}
+ .bmw-money-history .bmw-billing-record{min-width:0;flex-wrap:wrap}
+ .bmw-money-history .bmw-billing-record__main{min-width:0;flex-basis:100%}
+}
+@media(prefers-reduced-motion:reduce){#commercial-publishing-options,#commercial-publishing-checkout{scroll-behavior:auto}}
