@@ -17,24 +17,27 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;if(lock.current)onBusy(false);};},[]);
  useEffect(()=>{
    let current=true;
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
    setState(null);setQuote(null);setLoadError(false);
    (async()=>{
      try{
-       const result=await client.rpc("commercial_test_my_checkout_state");
-       if(result.error)throw Error();
+       const result=await client.rpc("commercial_test_my_checkout_state").abortSignal(controller.signal);
+       if(result.error)throw result.error;
        const next=validateCheckoutState(result.data);
+       if(current)setState(next);
        let nextQuote=null;
        if(term!==null&&!next.reservation&&next.enabled&&((monthly&&next.monthly_enabled!==true)||(!monthly&&days<=30&&(!FLEX_UI||next.flex_enabled!==true)))){if(current){flexSelection.current=null;setTerm(sharedPlanSelection?null:"90");setRefresh(v=>v+1);}return;}
        if(term!==null&&!next.reservation&&next.enabled){
-         const result=monthly?await client.rpc("commercial_test_prepare_monthly_quote",{p_draft:draftId}):await client.rpc("commercial_test_prepare_quote",{p_draft:draftId,p_days:days});
-         if(result.error)throw Error();
+         const result=monthly?await client.rpc("commercial_test_prepare_monthly_quote",{p_draft:draftId}).abortSignal(controller.signal):await client.rpc("commercial_test_prepare_quote",{p_draft:draftId,p_days:days}).abortSignal(controller.signal);
+         if(result.error)throw result.error;
          nextQuote=validateQuote(result.data,days,monthly?"monthly":days<=30?"flex":"fixed");
          if(current&&!monthly&&flexSelection.current&&days<=30&&nextQuote.due_minor!==flexSelection.current.due_minor)setMessage("The daily price changed. Review the new exact amount before reserving; your earlier budget is not automatically charged.");
        }
        if(current){setState(next);setQuote(nextQuote);}
-     }catch{if(current)setLoadError(true);}
+     }catch(error){if(current){setLoadError(true);setMessage(checkoutCustomerMessage(error));}}
+   finally{clearTimeout(timer);}
    })();
-   return()=>{current=false;};
+   return()=>{current=false;clearTimeout(timer);controller.abort();};
  },[client,draftId,term,refresh]);
  // A card selection only changes the reviewed term. Saved orders always win.
  const pendingSelection=!!requestedSelection&&requestedSelection!==handledSelection;
@@ -128,7 +131,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
  const chooseFlex=review=>{if(locked||r||!FLEX_UI||state?.flex_enabled!==true||!Number.isInteger(review?.days)||review.days<1||review.days>30)return;flexSelection.current=review;setState(null);setQuote(null);setTerm(String(review.days));setMessage("Checking the current price for your selected Flex duration.");setRefresh(v=>v+1);};
  return <section id="commercial-publishing-checkout" className="bmw-billing-message bmw-money-checkout" aria-label="Commercial publishing checkout" aria-busy={busy||!state&&!loadError}>
    <header className="bmw-money-heading"><span className="bmw-money-eyebrow">SECURE CHECKOUT · TEST MODE</span><h2>{r?"Your saved order":quote?"Review your payment":"Order & payment"}</h2><p>One website. One-time payment. No automatic renewal.</p></header>
-   {loadError?<p role="alert">Unable to check your saved order. No new checkout is available until this check succeeds.</p>:!state?<p role="status">Checking your account’s current quote and payment…</p>:null}
+   {loadError?<p role="alert">Unable to confirm the current order or quote. Refresh before starting a new payment.</p>:!state?<p role="status">Checking your account’s current quote and payment…</p>:null}
    {state&&!state.enabled&&<p role="status">New commercial checkout is not released. Existing payment recovery remains available.</p>}
    {r&&!sameSite&&<p role="status">A reservation or payment belongs to another saved website. Return to that website in My Sites to resolve it.</p>}
    {!r&&state?.enabled&&term===null&&<p className="bmw-money-info">Choose a plan above to review its exact price. No payment has been initiated.</p>}
