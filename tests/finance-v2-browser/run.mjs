@@ -6,6 +6,8 @@ try{
  for(const width of [390,1280]){
   const page=await browser.newPage({viewport:{width,height:844}});const errors=[];page.on("pageerror",e=>{errors.push(e.message);console.error(e.message);});
   await page.goto(base);await page.getByRole("heading",{name:"Choose a plan",exact:true}).waitFor();
+  assert.equal(await page.getByRole("radio",{name:/Monthly/}).isChecked(),true);
+  await page.getByRole("button",{name:/^Pay .*& Publish$/}).waitFor();
   assert.equal(await page.getByRole("region",{name:"Finance V2 publishing"}).count(),1);
   assert.equal(await page.getByRole("heading",{name:"Choose a plan",exact:true}).count(),1);
   assert.equal(await page.getByRole("radio").count(),3);
@@ -275,10 +277,12 @@ try{
   console.log("PASS: "+width+"px one Publish page, exact payment CTA, saved-order recovery and synthetic fulfillment");
  }
  const page=await browser.newPage({viewport:{width:390,height:844}});
- await page.goto(base+"?closed");await page.getByRole("heading",{name:"Test checkout is not active",exact:true}).waitFor();
- assert.equal(await page.getByRole("radio").count(),0);
+ await page.goto(base+"?closed");await page.getByRole("heading",{name:"Choose a plan",exact:true}).waitFor();
+ assert.ok(await page.getByRole("radio").count()>0);
+ assert.equal(await page.getByRole("button",{name:"Checkout unavailable",exact:true}).isDisabled(),true);
  await page.getByRole("button",{name:"Check checkout availability",exact:true}).click();
- await page.getByRole("heading",{name:"Test checkout is not active",exact:true}).waitFor();
+ await page.getByRole("heading",{name:"Choose a plan",exact:true}).waitFor();
+ assert.equal(await page.getByRole("button",{name:"Checkout unavailable",exact:true}).isDisabled(),true);
  assert.equal(await page.evaluate(()=>window.fixture.reserves),0);
  await page.close();console.log("PASS: closed release cannot initiate checkout");
  for(const width of [390,1280]){
