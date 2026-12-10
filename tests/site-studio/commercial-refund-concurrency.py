@@ -272,3 +272,32 @@ assert facts["review_only"] and not facts["authorization_changed"]
 assert sql("select is_published from public.fixture_publication;").stdout.strip()=="t"
 assert sql("select expires_at::date from public.fixture_complimentary_access;").stdout.strip()=="2030-01-01"
 print("PASS: locked entitlement inventory, refund versus snapshot race, independent renewal intervals, consumed credit review, dispute precedence and ownership restrictions")
+
+# Exact evidence-bound immutable acknowledgements. A late dispute with the
+# same aggregate status must still invalidate an earlier unrecorded decision.
+def review(n, facts, disposition="preserve_access_pending_review", reason="review only"):
+    payload=json.dumps(facts).replace("'","''")
+    return f"select private.commercial_test_record_entitlement_review('{uid(n)}','{account}','{project}','{disposition}','{reason}','{payload}'::jsonb);"
+old=json.loads(sql(snapshot()).stdout)
+race(review(60,old),review(60,old))
+assert sql("select count(*) from private.commercial_test_entitlement_review_records;").stdout.strip()=="1"
+reject(review(60,old,reason="changed reason"),"entitlement_review_identity_conflict")
+reject(review(61,old,disposition="revoke_access"),"entitlement_review_invalid")
+# The existing dispute already holds upgrade 50; new evidence doesn't change
+# its classification. The exact evidence set must nonetheless change.
+sql(dispute("evt_reconciliation_source_late",dispute_id="disp_fund43",lane="fund43",kind="action_required"))
+assert segment(50)=="dispute_review:1000:100"
+reject(review(61,old),"entitlement_review_stale_snapshot")
+assert json.loads(sql(review(60,old)).stdout)["snapshot_current"] is False
+new=json.loads(sql(snapshot()).stdout)
+race(fund_refund(44),review(62,new),"entitlement_review_stale_snapshot")
+current=json.loads(sql(snapshot()).stdout)
+assert json.loads(sql(review(62,current,"escalate_financial_review")).stdout)["duplicate"] is False
+for role in ["anon","authenticated","service_role"]:
+    reject("set role "+role+";"+review(63,current),"permission denied")
+reject("update private.commercial_test_entitlement_review_records set reason='overwrite';","immutable")
+reject("delete from private.commercial_test_entitlement_review_records;","immutable")
+assert sql("select count(*) from private.commercial_test_entitlement_review_records;").stdout.strip()=="2"
+assert sql("select is_published from public.fixture_publication;").stdout.strip()=="t"
+assert sql("select expires_at::date from public.fixture_complimentary_access;").stdout.strip()=="2030-01-01"
+print("PASS: immutable review acknowledgements, exact event binding, concurrent replay and late-refund stale decision rejection")
