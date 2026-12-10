@@ -683,6 +683,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [entitlementResult, setTrialEntitlement] = useState(null);
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [commercialSelection,setCommercialSelection]=useState(null);
+  const [financeRecoveryRequested,setFinanceRecoveryRequested]=useState(false);
   const [commercialCheckoutSnapshot,setCommercialCheckoutSnapshot]=useState(null);
   const checkoutRecoveryRef = React.useRef(null);
   const checkoutPageRef = React.useRef(null);
@@ -719,6 +720,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [templatePaletteSelections, setTemplatePaletteSelections] = useState({});
   const [screen, setScreenState] = useState(() => { const params = new URLSearchParams(window.location.search); const requested = params.get("page"); if (["publish-plans","test-payments"].includes(requested) && !params.get("project")) return "sites"; const allowed = ["sites", "templates", "template-preview", ...(COMMERCIAL_PRICING_PREVIEW ? ["template-start"] : []), "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return requested === "affiliate" ? (AFFILIATE_ENABLED ? "affiliate" : "sites") : IS_PRODUCTION_DEPLOYMENT && requested === "test-payments" ? "sites" : allowed.includes(requested) ? requested : "sites"; });
   const [activeDraft, setActiveDraft] = useState(null);
+  useEffect(()=>{if(screen!=="billing")setFinanceRecoveryRequested(false);},[screen]);
   useEffect(()=>{if(screen!=="publish-plans")setCommercialSelection(null);
     if(screen!=="publish-plans")setCommercialCheckoutSnapshot(null);},[screen]);
   const [legalPublicationCheck,setLegalPublicationCheck]=useState(null);
@@ -1164,8 +1166,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     }
   }, [activeDraft?.projectId, activeHistoryScope]);
 
-  const reconcileTestPaymentTransaction = useCallback(async (transactionId) => {
-    if (!transactionId || reconcilingTransactionId) return;
+  const reconcileTestPaymentTransaction = useCallback(async (transactionId, targetProjectId=activeDraft?.projectId) => {
+    if (!transactionId || reconcilingTransactionId) return {ok:false};
     setReconcilingTransactionId(transactionId);
     setTestPaymentError("");
     try {
@@ -1174,11 +1176,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       });
       if (requestError) throw requestError;
       if (data?.payment === "verified" && data?.published === true) {
-        const status=LEGAL_ACCEPTANCE_PREVIEW?await readPublicationStatus(supabase,activeDraft?.projectId):"live";
+        const status=LEGAL_ACCEPTANCE_PREVIEW?await readPublicationStatus(supabase,targetProjectId):"live";
         setNotice(status==="held"?POLICY_HOLD_MESSAGE:status!=="live"?PUBLICATION_CHECK_MESSAGE:data.duplicate
           ? "This payment was already reconciled. Your existing publication and paid access are confirmed."
           : "Payment verified with Razorpay Test Mode. Your saved website's paid publishing access is now repaired.");
-        if(status!=="live")setPublishedUrl("");
+        if(status!=="live"&&targetProjectId===activeDraft?.projectId)setPublishedUrl("");
         setEntitlementRefresh(value=>value+1);
       } else if (data?.payment === "not_paid") {
         setNotice("Razorpay confirms this order is not paid. No publishing access was granted and no new payment was created.");
@@ -1191,13 +1193,15 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       } else {
         setNotice("The provider order was checked, but its payment state is not yet confirmed. No new payment was created; retry reconciliation later.");
       }
-      await loadTestPaymentTransactions();
+      if(targetProjectId===activeDraft?.projectId)await loadTestPaymentTransactions();
       await loadSites();
+      return {ok:true,payment:data?.payment};
     } catch (reason) {
       const detail = typeof reason?.message === "string" && /manual review|conflicting payment records/i.test(reason.message)
         ? reason.message
         : "Payment reconciliation could not be completed. The existing order is preserved; do not pay again. Retry reconciliation later.";
       setTestPaymentError(detail);
+      return {ok:false};
     } finally {
       setReconcilingTransactionId("");
     }
@@ -2618,7 +2622,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     <section className="studio-dashboard" ref={checkoutPageRef} tabIndex={-1}>
       <button type="button" className="studio-back" onClick={()=>setScreen("site-preview")}><ArrowLeft size={16}/> Back to website</button>
       {error&&<p role="alert" className="studio-alert">{error}</p>}
-      <FinancePublish key={user.id+":"+activeDraft.draftId} client={supabase} projectId={activeDraft.projectId} draftId={activeDraft.draftId} packageId={activeDraft.packageId} templateName={getSiteStudioTemplate(activeDraft.packageId)?.metadata.name} disabled={trialActivationBusy||upgradeBusy} trialAction={currentTrialAction||currentComplimentaryAction} activeAccess={currentPaidAccess||currentComplimentaryAction==="republish"} onTrial={()=>void startTrialActivation()} onBilling={()=>setScreen("test-payments")} loadCheckout={loadRazorpayCheckout} reviewPolicies={()=>reviewPublishingPolicies(activeDraft)} confirmPayment={requestPaymentConsent} onBusy={setCheckoutBusy} onVerified={async()=>{setEntitlementRefresh(v=>v+1);await loadSites();await loadTestPaymentTransactions();}}/>
+      <FinancePublish key={user.id+":"+activeDraft.draftId} client={supabase} projectId={activeDraft.projectId} draftId={activeDraft.draftId} packageId={activeDraft.packageId} templateName={getSiteStudioTemplate(activeDraft.packageId)?.metadata.name} disabled={trialActivationBusy||upgradeBusy} trialAction={currentTrialAction||currentComplimentaryAction} activeAccess={currentPaidAccess||currentComplimentaryAction==="republish"} onTrial={()=>void startTrialActivation()} onBilling={()=>setScreen("test-payments")} onAccountBilling={()=>{setFinanceRecoveryRequested(true);setScreen("billing");}} loadCheckout={loadRazorpayCheckout} reviewPolicies={()=>reviewPublishingPolicies(activeDraft)} confirmPayment={requestPaymentConsent} onBusy={setCheckoutBusy} onVerified={async()=>{setEntitlementRefresh(v=>v+1);await loadSites();await loadTestPaymentTransactions();}}/>
     </section>
   </StudioRefreshShell>;
 
@@ -2840,7 +2844,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         </article>)}
       </div>}
       {COMMERCIAL_PRICING_PREVIEW && <FinanceHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site)}/>}
-      {(COMMERCIAL_PRICING_PREVIEW || COMMERCIAL_CHECKOUT_UI) ? <LegacyHistoryArchive archive={COMMERCIAL_PRICING_PREVIEW}><CommercialBillingHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site)} onRefreshAccess={()=>void loadBillingStatuses()}/></LegacyHistoryArchive> : BILLING_HISTORY_AVAILABLE ? <section className="bmw-billing-payment-history" aria-labelledby="studio-billing-payment-history-title">
+      {(COMMERCIAL_PRICING_PREVIEW || COMMERCIAL_CHECKOUT_UI) ? <LegacyHistoryArchive archive={COMMERCIAL_PRICING_PREVIEW} needsRecovery={financeRecoveryRequested}><CommercialBillingHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy||Boolean(reconcilingTransactionId)} onManage={site=>void openSite(site)} onReconcile={COMMERCIAL_PRICING_PREVIEW?reconcileTestPaymentTransaction:undefined} onRefreshAccess={()=>void loadBillingStatuses()}/></LegacyHistoryArchive> : BILLING_HISTORY_AVAILABLE ? <section className="bmw-billing-payment-history" aria-labelledby="studio-billing-payment-history-title">
         <div className="bmw-billing-section-title"><h2 id="studio-billing-payment-history-title">Payment history</h2><p>Recent one-time orders across your websites. References are masked for safety.</p></div>
         {paymentHistoryError ? <div className="studio-alert" role="alert">{paymentHistoryError}<button className="studio-secondary" type="button" onClick={() => void loadPaymentHistory()} disabled={paymentHistoryLoading}>Try again</button></div> : null}
         {paymentHistoryLoading ? <StudioLoadingSkeleton variant="rows" count={2}/> : paymentHistory.length ? <div className="bmw-billing-list">
