@@ -108,3 +108,57 @@ assert sql("select lane||':'||review_status from private.commercial_test_dispute
 reject("delete from private.commercial_test_dispute_events;","immutable")
 assert sql("select count(*) from private.commercial_test_dispute_events;").stdout.strip()=="5"
 print("PASS: dispute replay race, exact identity, Test Mode, role restrictions, late events, conflicting terminal outcomes and immutable evidence")
+
+# Real triggers over a reduced schema. Full activation/entitlement ledger replay
+# remains a separate acceptance requirement.
+sql("""
+alter table private.commercial_test_upgrade_reservations add column source_order_id uuid;
+alter table private.commercial_test_upgrade_reservations add column review jsonb;
+create table private.commercial_test_upgrade_submission_intents(reservation_id uuid primary key);
+""")
+def uid(n):
+    return f"00000000-0000-0000-0000-{n:012d}"
+account, project = uid(2), uid(3)
+def funding(n):
+    order=uid(n)
+    sql(f"""
+    insert into private.site_test_payment_orders values ('{order}','{account}','{project}','{order}','pay_fund{n}','order_fund{n}','paid','verified',1000,'INR','2020-01-01Z');
+    insert into private.commercial_test_order_terms values ('{order}','test',1000,'INR');
+    insert into private.commercial_test_settlements values ('{order}','pay_fund{n}','order_fund{n}','2020-01-01Z');
+    """)
+def reserve(n, source, segments=None, owner=account):
+    segments = segments or [source]
+    import json
+    review=json.dumps({"credit_segments":[{"order_id":uid(x)} for x in segments]})
+    return f"insert into private.commercial_test_upgrade_reservations(id,account_id,project_id,source_order_id,review) values ('{uid(n)}','{owner}','{project}','{uid(source)}','{review}'::jsonb);"
+def submit(n):
+    return f"insert into private.commercial_test_upgrade_submission_intents values ('{uid(n)}');"
+def activate(n):
+    return f"insert into private.commercial_test_upgrade_activations values ('{uid(n)}');"
+def fund_refund(n):
+    return f"select public.commercial_test_record_verified_refund('rfnd_fund{n}','pay_fund{n}','order_fund{n}',100,1000,'INR','2020-01-01Z');"
+def capture(n):
+    sql(f"insert into private.commercial_test_upgrade_captures values ('{uid(n)}','pay_cap{n}',1000,'INR'); insert into private.commercial_test_upgrade_provider_orders values ('{uid(n)}','order_cap{n}',1000,'INR');")
+for n in range(10,16): funding(n)
+sql((root/"supabase/proposals/commercial-test-upgrade-financial-holds.sql").read_text())
+sql(reserve(20,10)+submit(20)+activate(20))
+reject(reserve(21,1),"commercial_upgrade_source_financial_review_required")
+reject(reserve(22,10,[10,1]),"commercial_upgrade_source_financial_review_required")
+reject(reserve(23,10,owner=uid(99)),"commercial_upgrade_credit_identity_invalid")
+sql(reserve(24,11))
+race(fund_refund(11),submit(24),"commercial_upgrade_source_financial_review_required")
+sql(reserve(25,12)+submit(25))
+race(fund_refund(12),activate(25),"commercial_upgrade_source_financial_review_required")
+sql(reserve(26,13)+submit(26))
+capture(26)
+race(dispute("evt_capture_hold",dispute_id="disp_cap26",lane="cap26"),activate(26),"commercial_upgrade_capture_financial_review_required")
+sql(reserve(27,14)+submit(27))
+race(dispute("evt_source_hold",dispute_id="disp_fund14",lane="fund14"),activate(27),"commercial_upgrade_source_financial_review_required")
+sql(reserve(28,15)+submit(28))
+capture(28)
+sql("select private.commercial_test_record_upgrade_verified_refund('rfnd_cap28','pay_cap28','order_cap28',100,1000,'INR','2020-01-01Z');")
+# Both refund guards may reject; trigger order is alphabetical.
+reject(activate(28),"commercial_upgrade_capture_financial_review_required")
+assert sql("select count(*) from private.commercial_test_upgrade_activations;").stdout.strip()=="1"
+assert sql("select count(*) from private.commercial_test_upgrade_submission_intents where reservation_id='"+uid(24)+"';").stdout.strip()=="0"
+print("PASS: clean upgrade guard path, all funding segments checked, wrong owner denied, four observed refund/dispute versus submission/activation races")
