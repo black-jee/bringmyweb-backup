@@ -58,7 +58,7 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
          </div>
        </div>
        <div className="bh-demo-toolbar bh-demo-footer"><span><Palette size={16}/> Try a colour</span><div className="bh-swatches" role="group" aria-label="Sample colours">{colours.map((c,i)=><button key={c.name} type="button" aria-label={c.name} title={c.name} aria-pressed={theme===i} style={{backgroundColor:c.value}} onClick={()=>setTheme(i)}>{theme===i&&<Check size={15}/>}</button>)}</div></div>
-       <p className="bh-photo-credit">Sample photographs: {[business.hero,...business.items.map(x=>x.photo)].map((p,i)=><React.Fragment key={p.id}>{i>0&&" · "}<a href={p.credit} target="_blank" rel="noopener noreferrer">Pexels {i+1}</a></React.Fragment>)}</p>
+       <p className="bh-photo-credit">Sample photographs: {[business.hero,...business.items.map(x=>x.photo)].map((p,i)=><span key={p.id}>{i>0&&" · "}<a href={p.credit} target="_blank" rel="noopener noreferrer">Pexels {i+1}</a></span>)}</p>
      </section>
     </header>
     <section id="why-us" className="bh-simple" aria-label="How it works"><div className="bh-section-heading"><span className="bh-kicker">THREE SIMPLE STEPS</span><h2>From an idea to your own link.</h2></div>
