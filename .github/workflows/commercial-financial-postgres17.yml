@@ -12,6 +12,8 @@ on:
       - "supabase/proposals/commercial-test-verified-refunds.sql"
       - "supabase/proposals/commercial-test-refund-lock-order.sql"
       - "tests/site-studio/commercial-refund-concurrency.py"
+      - "supabase/proposals/commercial-test-dispute-evidence.sql"
+      - "supabase/proposals/commercial-test-upgrade-financial-holds.sql"
 permissions:
   contents: read
 concurrency:
