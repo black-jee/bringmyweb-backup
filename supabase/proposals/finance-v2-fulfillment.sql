@@ -150,7 +150,7 @@ begin
  then raise exception 'finance_v2_site_not_payable' using errcode='55000';end if;
  select * into pub from public.site_publications x where x.project_id=project for update;
  select * into b from public.site_billing_accounts x where x.project_id=project for update;
- at_time:=clock_timestamp();state:=private.test_checkout_state(project,actor,at_time);
+ at_time:=statement_timestamp();state:=private.test_checkout_state(project,actor,at_time);
  -- Legacy paid and complimentary conversion require separate reconciliation.
  -- Do not silently overwrite their billing proof or outstanding rights.
  if state not in ('new','trial','active','renewal') or (state in ('active','renewal') and b.pricing_version is distinct from 'bmw-finance-v2-test') then raise exception 'finance_v2_legacy_conversion_review_required' using errcode='55000';end if;
@@ -185,7 +185,7 @@ begin
  end if;
  update public.site_projects x set status='published',updated_at=at_time where x.id=project and x.owner_user_id=actor;
  update private.finance_v2_orders set status='fulfilled' where id=o.id;
- if not private.site_project_has_preview_entitlement(project) then raise exception 'finance_v2_publication_not_verified' using errcode='55000';end if;
+ if not coalesce(private.site_project_has_preview_entitlement(project),false) then raise exception 'finance_v2_publication_not_verified' using errcode='55000';end if;
  return jsonb_build_object('applied',true,'order_id',o.id,'project_id',project,'expires_at',end_at);
 end $$;
 revoke all on function public.finance_v2_fulfill(uuid) from public,anon,authenticated,service_role;
