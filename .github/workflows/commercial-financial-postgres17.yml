@@ -64,3 +64,15 @@ jobs:
           node tests/site-studio/commercial-test-upgrade-recovery-renewal-fixture.mjs > "$RUNNER_TEMP/recovery.sql"
           test -s "$RUNNER_TEMP/recovery.sql"
           docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 < "$RUNNER_TEMP/recovery.sql"
+      - name: Validate verified refunds and affiliate accounting
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          for suite in verified-refunds verified-commission-review flex-exception-payout integrated-commission-refund; do
+            echo "::group::commercial financial fixture: $suite"
+            node "tests/site-studio/commercial-test-$suite-fixture.mjs" > "$RUNNER_TEMP/$suite.sql"
+            test -s "$RUNNER_TEMP/$suite.sql"
+            docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 < "$RUNNER_TEMP/$suite.sql"
+            echo "::endgroup::"
+          done
