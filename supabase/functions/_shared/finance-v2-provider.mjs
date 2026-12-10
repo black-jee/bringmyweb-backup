@@ -67,7 +67,7 @@ export async function runFinanceV2Provider({body,actor,config,userClient,admin,r
   if(order.status!=="paid"||order.amount_paid!==o.amount_minor||order.amount_due!==0){
    if(["check","resume"].includes(input.action)&&o.status==="created"&&["created","attempted"].includes(order.status)&&order.amount_paid===0&&order.amount_due===o.amount_minor){
     const attempts=await request("orders/"+o.provider_order_id+"/payments","GET");
-    if(!good(attempts)||!Array.isArray(attempts.body.items)||attempts.body.count!==attempts.body.items.length||attempts.body.items.some(p=>!p||p.order_id!==o.provider_order_id||p.status!=="failed"))return pending(id);
+    if(!good(attempts)||!Array.isArray(attempts.body.items)||attempts.body.count!==attempts.body.items.length||!Number.isSafeInteger(order.attempts)||order.attempts!==attempts.body.items.length||attempts.body.items.some(p=>!p||p.order_id!==o.provider_order_id||p.status!=="failed"))return pending(id);
     if(input.action==="resume")return reply(200,{orderRecordId:id,orderId:o.provider_order_id,amount:o.amount_minor,currency:"INR",keyId:config.keyId,mode:"test"});
     return reply(200,{orderRecordId:id,status:"not_paid",sameOrder:true,resumeAllowed:o.resume_allowed===true&&config.submitFlag==="true"});
    }
@@ -83,6 +83,8 @@ export async function runFinanceV2Provider({body,actor,config,userClient,admin,r
   // The evidence RPC has already committed. Failure to fulfill must never
   // erase a capture or invite the customer to pay again.
   const capturedPending=()=>reply(202,{orderRecordId:id,status:"captured_publication_pending",evidenceRecorded:true});
+  // Refunded or unconfirmed refund status requires reconciliation, not new access.
+  if(payment.amount_refunded!==0||payment.refund_status!=null)return capturedPending();
   try{
    const fulfillment=await admin.rpc("finance_v2_fulfill",{p_order:id});
    const settled=fulfillment.data;
