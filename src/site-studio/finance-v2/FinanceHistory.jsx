@@ -36,3 +36,8 @@ export default function FinanceHistory({client,projectId=null,sites=[],disabled=
  <p className="fv2-footnote">These are Test Mode order records, not tax invoices or confirmation of refunds.</p>
  </section>;
 }
+
+export function LegacyHistoryArchive({archive,needsRecovery=false,children,action}){
+ if(!archive)return children;
+ return <details className="fv2-card fv2-legacy-history" open={needsRecovery||undefined}><summary>{needsRecovery?"Earlier payment records & recovery":"Earlier payment records"}</summary>{action}{children}</details>;
+}
