@@ -2,7 +2,7 @@ import React, {useEffect,useRef,useState} from "react";
 import {selectedPublishingTerm} from "./commercial-plan-presentation.mjs";
 import {FlexPublishReview} from "./FlexPublishReview.jsx";
 import {validateQuote,validateCheckoutState,reservationAction,submitCheckout,reconcileCheckout,verifyCheckout} from "./commercial-test-client.js";
-const FLEX_UI = import.meta.env.VITE_FLEX_PUBLISH_REVIEW === "true" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
+const FLEX_UI = import.meta.env.VITE_FLEX_PUBLISH_REVIEW !== "false" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
 const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const messages={verified:"Payment verified. Refresh My Sites and Billing to check the current publishing access.",captured:"Payment received. Publication is still pending. Do not pay again.",unpaid:"The same order is not paid. Continue it only after checking its status.",unknown:"Payment status is uncertain. Do not start another payment. Check the same order."};
 
