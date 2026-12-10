@@ -13,13 +13,16 @@ on:
       - "supabase/proposals/commercial-test-refund-lock-order.sql"
       - "tests/site-studio/commercial-refund-concurrency.py"
       - "supabase/proposals/commercial-test-dispute-evidence.sql"
+      - "supabase/proposals/commercial-test-dispute-ingestion.sql"
+      - "supabase/config.toml"
+      - "supabase/functions/razorpay-commercial-test-dispute-webhook/**"
       - "supabase/proposals/commercial-test-upgrade-financial-holds.sql"
       - "supabase/proposals/commercial-test-affiliate-financial-holds.sql"
       - "supabase/proposals/commercial-test-entitlement-reconciliation.sql"
       - "supabase/proposals/commercial-test-entitlement-coverage-assessment.sql"
       - "supabase/proposals/commercial-test-refund-entitlement-*.sql"
-      - "supabase/functions/_shared/commercial-test-dispute-verifier.mjs"
-      - "tests/site-studio/commercial-test-dispute-verifier.test.mjs"
+      - "supabase/functions/_shared/commercial-test-dispute-*.mjs"
+      - "tests/site-studio/commercial-test-dispute-*.test.mjs"
       - "tests/site-studio/commercial-test-entitlement-reconciliation-fixture.mjs"
 permissions:
   contents: read
@@ -56,7 +59,7 @@ jobs:
       - name: Native payment review regressions
         run: |
           npm run test:commercial-refund-runtime
-          node --test tests/site-studio/commercial-test-dispute-verifier.test.mjs
+          node --test tests/site-studio/commercial-test-dispute-verifier.test.mjs tests/site-studio/commercial-test-dispute-handler.test.mjs
       - name: Initialize catalog-derived disposable schema
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
