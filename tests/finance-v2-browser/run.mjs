@@ -45,6 +45,14 @@ try{
   const owner=await browser.newPage({viewport:{width,height:844}});
   await owner.goto(base+"?owner");
   await owner.getByText("No plans yet. Create your first plan when ready.").waitFor();
+  await owner.getByRole("button",{name:"Check Test Mode connection",exact:true}).click();
+  await owner.getByText("Razorpay connection: Verified",{exact:true}).waitFor();
+  await owner.getByText("Provider submission switch: Closed",{exact:true}).waitFor();
+  await owner.getByText("Provider not ready for checkout.",{exact:true}).waitFor();
+  assert.equal(await owner.evaluate(()=>window.fixture.readinessChecks),1);
+  assert.equal(await owner.evaluate(()=>window.fixture.reserves),0);
+  assert.equal(await owner.evaluate(()=>window.fixture.submits),0);
+
   await owner.getByRole("button",{name:"Create plan",exact:true}).click();
   const save=owner.getByRole("button",{name:"Save plan revision"});
   assert.equal(await save.isDisabled(),true);
