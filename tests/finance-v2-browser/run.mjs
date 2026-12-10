@@ -50,6 +50,12 @@ try{
   await owner.getByText("Provider submission switch: Closed",{exact:true}).waitFor();
   await owner.getByText("Provider not ready for checkout.",{exact:true}).waitFor();
   assert.equal(await owner.evaluate(()=>window.fixture.readinessChecks),1);
+  await owner.getByLabel("Existing customer email",{exact:true}).fill("pilot@example.invalid");
+  await owner.getByRole("button",{name:"Verify existing subscription",exact:true}).click();
+  await owner.getByText("Original payment verified",{exact:true}).waitFor();
+  await owner.getByText("Create and enable a plan for this template before testing renewal.",{exact:true}).waitFor();
+  assert.equal(await owner.evaluate(()=>window.fixture.legacyDiagnostics),1);
+
   assert.equal(await owner.evaluate(()=>window.fixture.reserves),0);
   assert.equal(await owner.evaluate(()=>window.fixture.submits),0);
 
