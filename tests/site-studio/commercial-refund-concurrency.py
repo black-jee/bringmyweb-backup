@@ -81,3 +81,30 @@ race(upgrade("rfnd_up_limit",800),upgrade("rfnd_up_excess",1),"refund_exceeds_ca
 assert sql("select count(*)||':'||sum(amount_minor) from private.commercial_test_verified_refunds;").stdout.strip()=="3:900"
 assert sql("select count(*)||':'||sum(amount_minor) from private.commercial_test_upgrade_verified_refunds;").stdout.strip()=="2:1000"
 print("PASS: five observed independent-session refund races; customer ACL and service raw-table denial")
+
+# Dispute evidence candidate uses the same real non-remapped capture ledgers.
+sql((root/"supabase/proposals/commercial-test-dispute-evidence.sql").read_text())
+def dispute(event, dispute_id="disp_base", lane="base", kind="created", status="open", amount=100, deducted=0, mode="test", stamp="2020-01-02Z", digest="a"*64):
+    return f"select private.commercial_test_record_dispute_event('{mode}','{event}','{dispute_id}','pay_{lane}','order_{lane}',1000,{amount},{deducted},'INR','{kind}','{status}','{stamp}','{digest}');"
+def reject(statement, expected):
+    p=sql(statement,check=False)
+    assert p.returncode and expected in p.stderr,p.stderr
+race(dispute("evt_dispute_replay"),dispute("evt_dispute_replay"))
+reject(dispute("evt_dispute_replay",amount=200),"dispute_event_conflict")
+reject(dispute("evt_identity",lane="upgrade"),"dispute_identity_conflict")
+reject(dispute("evt_live",mode="live"),"dispute_evidence_invalid")
+reject(dispute("evt_over",amount=1001),"dispute_evidence_invalid")
+reject(dispute("evt_bad_status",kind="won",status="open"),"dispute_evidence_invalid")
+reject(dispute("evt_unknown",lane="unknown"),"query returned no rows")
+for role in ["anon","authenticated","service_role"]:
+    reject("set role "+role+";"+dispute("evt_denied"),"permission denied")
+sql(dispute("evt_won",kind="won",status="won",stamp="2020-01-04Z"))
+sql(dispute("evt_delayed",kind="under_review",status="under_review",stamp="2020-01-03Z"))
+assert sql("select review_status||':'||financial_hold_required from private.commercial_test_dispute_review where dispute_id='disp_base';").stdout.strip()=="win_review:true"
+sql(dispute("evt_conflicting_terminal",kind="lost",status="lost",deducted=100,stamp="2020-01-05Z"))
+assert sql("select review_status from private.commercial_test_dispute_review where dispute_id='disp_base';").stdout.strip()=="conflicting_terminal_review"
+sql(dispute("evt_upgrade",dispute_id="disp_upgrade",lane="upgrade",kind="closed",status="closed"))
+assert sql("select lane||':'||review_status from private.commercial_test_dispute_review where dispute_id='disp_upgrade';").stdout.strip()=="upgrade:closure_review"
+reject("delete from private.commercial_test_dispute_events;","immutable")
+assert sql("select count(*) from private.commercial_test_dispute_events;").stdout.strip()=="5"
+print("PASS: dispute replay race, exact identity, Test Mode, role restrictions, late events, conflicting terminal outcomes and immutable evidence")
