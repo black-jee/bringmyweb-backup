@@ -28,3 +28,21 @@
 .bmw-finance-workspace .bmw-finance-main-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 .bmw-finance-workspace .bmw-finance-main-nav button{text-align:center;min-height:48px}
 @media(max-width:640px){.bmw-finance-workspace>header{padding:16px}.bmw-money-owner form.bhavishya-review-card{grid-template-columns:minmax(0,1fr)}.bmw-money-owner form button{width:100%}.bmw-finance-workspace .bmw-finance-main-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.bmw-money-owner-nav button{flex:1 1 auto}.bmw-money-owner p{font-size:14px}}
+
+.bmw-catalogue-group{display:grid;gap:10px;min-width:0}
+.bmw-catalogue-group>header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:8px 2px}
+.bmw-catalogue-group>header h2{font-size:1.1rem}
+.bmw-catalogue-group>header p{font-size:.78rem;color:#625f78}
+.bmw-catalogue-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:10px;min-width:0}
+.bmw-money-owner .bmw-catalogue-plan{gap:8px;padding:14px;border-radius:14px;align-content:start;background:#fff;min-width:0}
+.bmw-plan-heading{display:flex;gap:8px;justify-content:space-between;align-items:flex-start;min-width:0}
+.bmw-plan-heading h3{font-size:.88rem;flex:1;font-weight:700}
+.bmw-plan-state{font-size:.7rem;border:1px solid #dddce4;background:#f5f4f8;border-radius:20px;padding:3px 7px;color:#625f78;white-space:nowrap}
+.bmw-plan-state.is-active{background:#f0faf5;color:#18624c;border-color:#cfe8d9}
+.bmw-money-owner .bmw-plan-price{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 10px}
+.bmw-plan-price strong{font-size:1.45rem;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.bmw-plan-price span,.bmw-plan-meta{color:#625f78;font-size:.8rem}
+.bmw-plan-offer{color:#18624c;font-size:.84rem;font-weight:600}
+.bmw-catalogue-plan button{width:100%;margin-top:2px}
+@media(max-width:640px){.bmw-catalogue-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bmw-money-owner .bmw-catalogue-plan{padding:11px}.bmw-plan-heading{flex-wrap:wrap}.bmw-plan-heading h3{flex-basis:100%;font-size:.83rem}.bmw-plan-price strong{font-size:1.3rem}.bmw-catalogue-plan button{font-size:.82rem;padding:8px}.bmw-money-owner .bmw-plan-meta{font-size:.76rem}}
+@media(max-width:360px){.bmw-catalogue-grid{grid-template-columns:1fr}}
