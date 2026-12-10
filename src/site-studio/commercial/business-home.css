@@ -104,3 +104,12 @@ body:has(.bh){margin:0}
 @media(max-width:420px){.bh{padding-inline:16px}.bh-nav{padding:15px 0}.bh-brand{font-size:1.06rem;gap:6px}.bh-brand-symbol{width:30px;height:30px;border-radius:9px}.bh-nav-actions{gap:10px}.bh-nav-cta{font-size:.79rem;padding:9px 11px!important}.bh-signin{font-size:.78rem}.bh-demo-toolbar{padding:12px}.bh-demo-stage{padding:13px}.bh-demo-banner{min-height:151px}.bh-demo-footer button{width:42px;height:42px}.bh-demo-tag{font-size:.64rem}.bh-goal-copy small{font-size:.74rem}}
 @media(max-width:345px){.bh-nav-cta{display:none!important}.bh-demo-tag{display:none}.bh-goals button{grid-template-columns:36px minmax(0,1fr) 22px;gap:7px}.bh-goal-icon{width:36px;height:36px}}
 @media(prefers-reduced-motion:reduce){.bh *{transition:none!important;scroll-behavior:auto!important}}
+
+.bh-device-switch{display:flex;gap:3px;background:#f4f2fa;padding:3px;border-radius:10px}
+.bh-device-switch button{min-height:38px;padding:6px 10px;background:transparent;border:1px solid transparent;border-radius:7px;color:#625f76;font-size:.72rem;font-weight:650}
+.bh-device-switch button[aria-pressed=true]{background:#fff;color:var(--accent);border-color:#e4deef}
+.bh-demo-site{transition:max-width .18s ease}
+.bh-demo-site.is-mobile{max-width:260px}
+.bh-demo-site.is-mobile .bh-demo-banner{padding:14px 35% 14px 12px}
+.bh-demo-site.is-mobile .bh-demo-banner h2{font-size:1.3rem}
+@media(max-width:420px){.bh-device-switch button{padding:5px 7px;min-height:36px}.bh-demo-heading strong{font-size:.85rem}}
