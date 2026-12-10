@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import {chromium} from "playwright";
+const browser=await chromium.launch({headless:true});
+const base="http://127.0.0.1:4178/tests/financial-browser/index.html";
+try{
+ for(const width of [390,1280]){
+  const page=await browser.newPage({viewport:{width,height:844}});
+  const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.goto(base);
+  await page.getByRole("button",{name:"Choose Monthly",exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>window.fixture.quotes),0,"no implicit quote");
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"no horizontal overflow");
+  await page.getByRole("button",{name:"Choose Monthly",exact:true}).click();
+  await page.getByRole("button",{name:/Continue with.*399/}).click();
+  await page.getByRole("button",{name:/Pay.*399.*Test Mode/}).waitFor();
+  assert.equal(await page.evaluate(()=>window.fixture.reserves),1);
+  await page.getByRole("button",{name:"Release unstarted reservation"}).click();
+  await page.getByRole("button",{name:"Choose 90-day access",exact:true}).click();
+  await page.getByRole("button",{name:/Continue with.*549/}).click();
+  await page.getByRole("button",{name:/Pay.*549.*Test Mode/}).click();
+  await page.waitForFunction(()=>window.fixture.opened===1);
+  await page.evaluate(()=>window.fixtureDismiss());
+  await page.getByRole("button",{name:"Check and continue same order"}).click();
+  await page.waitForFunction(()=>window.fixture.opened===2);
+  await page.evaluate(()=>window.fixturePay());
+  await page.waitForFunction(()=>window.fixture.verified===1);
+  await page.getByText("Choose a plan above to review its exact price.",{exact:false}).waitFor();
+  assert.equal(await page.evaluate(()=>window.fixture.verifies),1);
+  assert.equal(await page.evaluate(()=>window.fixture.reserves),2);
+  assert.deepEqual(errors,[]);
+  await page.close();
+  console.log("PASS: "+width+"px select, price review, release, reopen same order and verified callback (synthetic provider)");
+ }
+ const page=await browser.newPage({viewport:{width:390,height:844}});
+ await page.goto(base+"?closed");
+ await page.getByText("New commercial checkout is not released.",{exact:false}).first().waitFor();
+ assert.equal(await page.getByRole("button",{name:"Choose Monthly",exact:true}).count(),0);
+ assert.equal(await page.evaluate(()=>window.fixture.quotes),0);
+ await page.close();
+ console.log("PASS: closed gate hides payment actions without generating quotes");
+}finally{await browser.close();}
