@@ -1,0 +1,66 @@
+create temp table fv2_state_checks(label text,ok boolean);
+do $$declare owner_id uuid; d record; actor uuid; other uuid; plan uuid; s jsonb; q jsonb; o jsonb; h jsonb; claim jsonb; cancelled uuid;
+begin
+ select id into strict owner_id from public.profiles where platform_role='owner';
+ for d in select sd.* from public.site_drafts sd join public.site_projects p on p.id=sd.project_id and p.owner_user_id=sd.owner_user_id join auth.users u on u.id=sd.owner_user_id join public.site_package_releases pr on (pr.package_id,pr.package_version,pr.schema_version)=(sd.package_id,sd.package_version,sd.schema_version) where sd.package_id='tpl_biostudio_v1' and pr.is_active and p.status='draft' and (u.banned_until is null or u.banned_until<=now()) and coalesce(u.raw_app_meta_data->>'account_suspended','false')<>'true' and not exists(select 1 from private.account_deletion_jobs j where j.user_id=u.id) and private.test_checkout_state(p.id,u.id,clock_timestamp())='new' and private.site_legal_public_access_allowed(p.id) and private.site_legal_action_allowed(u.id,p.id,sd.id,sd.revision) order by sd.id loop
+ begin perform private.commercial_test_assert_new_intent(d.owner_user_id,d.project_id,null);actor:=d.owner_user_id;exit;exception when sqlstate '55000' then null;end;
+ end loop;
+ if actor is null then raise exception 'no eligible fixture';end if;
+ select id into strict other from auth.users where id<>actor and (banned_until is null or banned_until<=now()) and coalesce(raw_app_meta_data->>'account_suspended','false')<>'true' and not exists(select 1 from private.account_deletion_jobs j where j.user_id=id) limit 1;
+ perform set_config('request.jwt.claim.sub',owner_id::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',owner_id,'role','authenticated','aal','aal2')::text,true);
+ plan:=(public.finance_v2_owner_save_plan(null,0,'tpl_biostudio_v1','Test 45 days',45,30000,25000,1500,true,'Rollback test only')->>'id')::uuid;
+ perform set_config('request.jwt.claim.sub',actor::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',actor,'role','authenticated','aal','aal1')::text,true);
+ s:=public.finance_v2_publish_state(d.id);
+ if s->>'payment_enabled'<>'false' or s->>'block'<>'checkout_closed' or jsonb_array_length(s->'plans')<>1 or s#>>'{plans,0,amount_minor}'<>'25000' then raise exception 'closed state mismatch %',s;end if;
+ insert into fv2_state_checks values('single exact price list, checkout closed',true);
+ update private.finance_v2_checkout_release set enabled=true,pilot_account_id=actor,pilot_until=clock_timestamp()+interval '1 hour',provider_ready=true,fulfillment_ready=true;
+ if public.finance_v2_publish_state(d.id)->>'payment_enabled'<>'false' then raise exception 'cutover bypass';end if;
+ insert into fv2_state_checks values('cutover required before payment',true);
+ update private.finance_v2_checkout_release set cutover_ready=true;
+ s:=public.finance_v2_publish_state(d.id);
+ if s->>'payment_enabled'<>'true' then raise exception 'pilot mismatch';end if;
+ insert into fv2_state_checks values('eligible pilot sees actionable plan',true);
+
+ h:=public.finance_v2_my_history(d.project_id);
+ if jsonb_array_length(h->'rows')<>0 or h->>'has_more'<>'false' then raise exception 'empty history mismatch';end if;
+ insert into fv2_state_checks values('empty customer ledger',true);
+ o:=public.finance_v2_reserve_order(d.id,plan,1,25000,d.revision,gen_random_uuid());
+ h:=public.finance_v2_my_history(d.project_id);
+ if h#>>'{rows,0,status}'<>'reserved' or h#>>'{rows,0,amount_minor}'<>'25000' or h#>>'{rows,0,id}'<>o->>'id' then raise exception 'reserved ledger mismatch';end if;
+ insert into fv2_state_checks values('exact reserved order displayed',true);
+ cancelled:=(o->>'id')::uuid;
+ perform public.finance_v2_cancel_unstarted(cancelled);
+ if public.finance_v2_my_history(d.project_id)#>>'{rows,0,status}'<>'cancelled' then raise exception 'cancelled history missing';end if;
+ insert into fv2_state_checks values('cancelled order remains in ledger',true);
+ o:=public.finance_v2_reserve_order(d.id,plan,1,25000,d.revision,gen_random_uuid());
+ claim:=public.finance_v2_claim_provider((o->>'id')::uuid,actor);
+ perform public.finance_v2_provider_unknown((o->>'id')::uuid);
+ if public.finance_v2_my_history(d.project_id)#>>'{rows,0,status}'<>'reconciliation_required' then raise exception 'unknown provider not shown';end if;
+ insert into fv2_state_checks values('uncertain submission shown without claiming paid',true);
+ perform public.finance_v2_attach_provider((o->>'id')::uuid,'order_fixture_fv2_hist',claim->>'receipt',25000,'INR');
+ if public.finance_v2_my_history(d.project_id)#>>'{rows,0,status}'<>'payment_pending' then raise exception 'pending provider not shown';end if;
+ perform public.finance_v2_record_capture((o->>'id')::uuid,'order_fixture_fv2_hist','pay_fixture_fv2_hist',25000,'INR',clock_timestamp(),repeat('a',64));
+ update private.finance_v2_captures set recorded_at=statement_timestamp() where order_id=(o->>'id')::uuid;
+ h:=public.finance_v2_my_history(d.project_id);
+ if h#>>'{rows,0,status}'<>'captured_pending' or h#>>'{rows,0,expires_at}' is not null then raise exception 'capture incorrectly marked fulfilled';end if;
+ insert into fv2_state_checks values('capture and fulfillment remain distinct',true);
+ perform set_config('request.jwt.claims',jsonb_build_object('role','service_role')::text,true);
+ perform public.finance_v2_fulfill((o->>'id')::uuid);
+ perform set_config('request.jwt.claim.sub',actor::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',actor,'role','authenticated','aal','aal1')::text,true);
+ h:=public.finance_v2_my_history(null);
+ if h#>>'{rows,0,status}'<>'fulfilled' or h#>>'{rows,0,expires_at}' is null or h#>'{rows,0,account_id}' is not null or h#>'{rows,0,evidence_sha256}' is not null then raise exception 'fulfilled ledger mismatch';end if;
+ insert into fv2_state_checks values('fulfilled order shows exact validity without internal evidence',true);
+ insert into private.finance_v2_orders(account_id,project_id,draft_id,draft_revision,package_id,plan_id,plan_revision,request_id,plan_label,duration_days,amount_minor,regular_minor,price_reason,affiliate_bps,status,cancelled_at)
+ select o0.account_id,o0.project_id,o0.draft_id,o0.draft_revision,o0.package_id,o0.plan_id,o0.plan_revision,gen_random_uuid(),o0.plan_label,o0.duration_days,o0.amount_minor,o0.regular_minor,o0.price_reason,o0.affiliate_bps,'cancelled',clock_timestamp()
+ from private.finance_v2_orders o0 cross join generate_series(1,51) where o0.id=cancelled;
+ h:=public.finance_v2_my_history(null);
+ if jsonb_array_length(h->'rows')<>50 or h->>'has_more'<>'true' then raise exception 'history bound mismatch';end if;
+ insert into fv2_state_checks values('ledger bounded to 50 latest records',true);
+ perform set_config('request.jwt.claim.sub',other::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',other,'role','authenticated','aal','aal1')::text,true);
+ begin perform public.finance_v2_my_history(d.project_id);raise exception 'foreign project history exposed';exception when insufficient_privilege then null;end;
+ if jsonb_array_length(public.finance_v2_my_history(null)->'rows')<>0 then raise exception 'foreign account history exposed';end if;
+ insert into fv2_state_checks values('foreign account history inaccessible',true);
+ if has_function_privilege('anon','public.finance_v2_my_history(uuid)','EXECUTE') then raise exception 'anon history access';end if;
+ insert into fv2_state_checks values('anonymous ledger access denied',true);
+end $$;
+select * from fv2_state_checks order by label;
