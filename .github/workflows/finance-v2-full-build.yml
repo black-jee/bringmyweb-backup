@@ -13,7 +13,7 @@ on:
       - "package.json"
       - "package-lock.json"
       - "vite.config.js"
-      - ".github/workflows/commercial-financial-browser.yml"
+      - ".github/workflows/finance-v2-browser.yml"
 permissions:
   contents: read
 concurrency:
