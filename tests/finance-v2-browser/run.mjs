@@ -20,7 +20,11 @@ try{
   assert.equal(await page.getByRole("button",{name:"Check payment status"}).count(),1);
   await page.getByRole("button",{name:"Check payment status"}).click();
   await page.waitForFunction(()=>window.fixture.checks===1);
-  await page.getByRole("button",{name:"Check payment status"}).waitFor();
+  await page.getByRole("button",{name:"Continue same payment"}).click();
+  await page.waitForFunction(()=>window.fixture.opened===2);
+  assert.equal(await page.evaluate(()=>window.fixture.resumes),1);
+  await page.evaluate(()=>window.payFixture());
+  await page.waitForFunction(()=>window.fixture.fulfilled===1);
   assert.equal(await page.evaluate(()=>window.fixture.submits),1);
   assert.deepEqual(errors,[]);
   await page.close();
