@@ -1,0 +1,65 @@
+import {razorpayPaymentEvidenceHash,verifyRazorpayCheckoutSignature} from "./razorpay-webhook-core.js";
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const ORDER=/^order_[A-Za-z0-9_-]{1,120}$/;
+const PAYMENT=/^pay_[A-Za-z0-9_-]{1,120}$/;
+const RECEIPT=/^fv2_[0-9a-f]{32}$/;
+const reply=(status,body)=>({status,body});
+const good=(r)=>r&&r.ok===true&&r.body&&typeof r.body==="object"&&!Array.isArray(r.body);
+const validOrder=(o,id)=>o&&o.order_id===id&&o.payment_mode==="test"&&o.currency==="INR"&&Number.isSafeInteger(o.amount_minor)&&o.amount_minor>=1000&&o.amount_minor<=10000000&&RECEIPT.test(o.receipt||"")&&o.receipt==="fv2_"+id.replaceAll("-","").toLowerCase();
+const pending=id=>reply(409,{error:"finance_v2_reconciliation_required",orderRecordId:id});
+const unavailable=()=>reply(503,{error:"finance_v2_provider_unavailable"});
+export function parseFinanceV2Request(body){
+ if(!body||typeof body!=="object"||Array.isArray(body)||typeof body.orderRecordId!=="string"||!UUID.test(body.orderRecordId))throw Error("invalid_request");
+ const keys=Object.keys(body).sort().join(",");
+ if((body.action==="submit"||body.action==="check")&&keys==="action,orderRecordId")return body;
+ if(body.action==="verify"&&keys==="action,orderRecordId,paymentId,signature"&&typeof body.paymentId==="string"&&PAYMENT.test(body.paymentId)&&typeof body.signature==="string"&&/^[a-f0-9]{64}$/i.test(body.signature))return body;
+ throw Error("invalid_request");
+}
+export async function runFinanceV2Provider({body,actor,config,userClient,admin,request}){
+ if(config.url!=="https://vctyqqzedytovfsayqae.supabase.co"||config.mode!=="test"||config.lane!=="true"||!/^rzp_test_[A-Za-z0-9]+$/.test(config.keyId||"")||!config.keySecret||!UUID.test(actor||""))return unavailable();
+ let input;try{input=parseFinanceV2Request(body);}catch{return reply(400,{error:"finance_v2_invalid_request"});}
+ const id=input.orderRecordId;
+ try{
+  if(input.action==="submit"){
+   if(config.submitFlag!=="true")return reply(503,{error:"finance_v2_checkout_closed"});
+   const r=await admin.rpc("finance_v2_claim_provider",{p_order:id,p_actor:actor});
+   if(r.error){if(r.error.code==="42501")return reply(404,{error:"finance_v2_order_unavailable"});if(r.error.message==="finance_v2_provider_closed")return reply(503,{error:"finance_v2_checkout_closed"});return pending(id);}
+   const o=r.data;
+   if(!validOrder(o,id)||typeof o.claimed!=="boolean")return pending(id);
+   const checkout=provider=>reply(200,{orderRecordId:id,orderId:provider,amount:o.amount_minor,currency:"INR",keyId:config.keyId,mode:"test"});
+   // Existing provider references are returned only after explicit check;
+   // never present an already captured order as a fresh Pay button.
+   if(!o.claimed)return pending(id);
+   if(o.status!=="requesting"||o.provider_order_id!==null)return pending(id);
+   const uncertain=async()=>{try{await admin.rpc("finance_v2_provider_unknown",{p_order:id});}catch{}return pending(id);};
+   try{
+    const response=await request("orders","POST",{amount:o.amount_minor,currency:"INR",receipt:o.receipt,partial_payment:false});
+    const p=response.body;
+    if(!good(response)||!ORDER.test(p.id||"")||p.status!=="created"||p.receipt!==o.receipt||p.amount!==o.amount_minor||p.currency!=="INR")return await uncertain();
+    const attached=await admin.rpc("finance_v2_attach_provider",{p_order:id,p_provider:p.id,p_receipt:p.receipt,p_amount:p.amount,p_currency:p.currency});
+    if(attached.error||attached.data!==true)return await uncertain();
+    return checkout(p.id);
+   }catch{return await uncertain();}
+  }
+  const r=await userClient.rpc("finance_v2_payment_context",{p_order:id});
+  if(r.error||!r.data)return reply(404,{error:"finance_v2_order_unavailable"});
+  const o=r.data;
+  if(!validOrder(o,id)||!ORDER.test(o.provider_order_id||"")||!["created","captured"].includes(o.status))return pending(id);
+  if(input.action==="verify"&&!await verifyRazorpayCheckoutSignature(o.provider_order_id,input.paymentId,input.signature,config.keySecret))return reply(401,{error:"finance_v2_invalid_signature"});
+  const orderResult=await request("orders/"+o.provider_order_id,"GET");
+  const order=orderResult.body;
+  if(!good(orderResult)||order.id!==o.provider_order_id||order.receipt!==o.receipt||order.amount!==o.amount_minor||order.currency!=="INR")return pending(id);
+  if(order.status!=="paid"||order.amount_paid!==o.amount_minor||order.amount_due!==0){
+   if(input.action==="check"&&o.status==="created"&&["created","attempted"].includes(order.status)&&order.amount_paid===0&&order.amount_due===o.amount_minor)return reply(200,{orderRecordId:id,status:"not_paid",sameOrder:true});
+   return pending(id);
+  }
+  let payment;
+  if(input.action==="verify"){const result=await request("payments/"+input.paymentId,"GET");if(!good(result))return pending(id);payment=result.body;if(payment.id!==input.paymentId)return pending(id);}
+  else{const result=await request("orders/"+o.provider_order_id+"/payments","GET");if(!good(result)||!Array.isArray(result.body.items)||result.body.count!==result.body.items.length)return pending(id);const matches=result.body.items.filter(p=>p?.status==="captured"&&p.captured===true);if(matches.length!==1)return pending(id);payment=matches[0];}
+  if(!payment||!PAYMENT.test(payment.id||"")||payment.order_id!==o.provider_order_id||payment.amount!==o.amount_minor||payment.currency!=="INR"||payment.status!=="captured"||payment.captured!==true)return pending(id);
+  const hash=await razorpayPaymentEvidenceHash(payment);
+  const captured=await admin.rpc("finance_v2_record_capture",{p_order:id,p_provider:o.provider_order_id,p_payment:payment.id,p_amount:payment.amount,p_currency:payment.currency,p_created:new Date(payment.created_at*1000).toISOString(),p_hash:hash});
+  if(captured.error||captured.data?.recorded!==true||captured.data?.publication_pending!==true)return pending(id);
+  return reply(202,{orderRecordId:id,status:"captured_publication_pending",evidenceRecorded:true});
+ }catch{return pending(id);}
+}
