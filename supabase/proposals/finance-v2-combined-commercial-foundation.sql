@@ -1,7 +1,7 @@
 -- Combined Finance V2 commercial foundation, guarded Testing001 installation candidate.
 -- All gates must be closed; no prior V2 orders. No payment, payout or entitlement
--- activation. No legacy data changes. Provider capture and affiliate attribution
--- are atomic. Personal offers supersede the reserve portion of the review fence.
+-- activation. No legacy data changes. Provider capture survives an affiliate bookkeeping failure; settlement
+-- is held until the first acquisition record exists. Personal offers supersede the reserve portion of the review fence.
 do $$begin
  if exists(select 1 from private.finance_v2_checkout_release where enabled or provider_ready or fulfillment_ready or cutover_ready or legacy_new_orders_retired or pilot_account_id is not null)
  or exists(select 1 from private.finance_v2_orders) then raise exception 'finance_v2_install_requires_closed_empty_lane';end if;
@@ -568,6 +568,7 @@ begin
  if not exists(select 1 from private.finance_v2_checkout_release where singleton and fulfillment_ready for share) then raise exception 'finance_v2_fulfillment_closed' using errcode='55000';end if;
  select * into c from private.finance_v2_captures where order_id=p_order;
  if not found or o.status<>'reserved' or not exists(select 1 from private.finance_v2_provider_orders z where z.order_id=o.id and z.status='captured' and z.provider_order_id=c.provider_order_id) or c.amount_minor<>o.amount_minor or c.currency<>o.currency then raise exception 'finance_v2_verified_capture_required' using errcode='55000';end if;
+ if not exists(select 1 from private.finance_v2_first_acquisitions a where a.account_id=actor) then raise exception 'finance_v2_affiliate_review_required' using errcode='55000';end if;
  if not exists(select 1 from auth.users u where u.id=actor and (u.banned_until is null or u.banned_until<=now()) and coalesce(u.raw_app_meta_data->>'account_suspended','false')<>'true' and not exists(select 1 from private.account_deletion_jobs j where j.user_id=u.id)) then raise exception 'finance_v2_account_unavailable' using errcode='42501';end if;
  perform private.commercial_test_assert_new_intent(actor,project,null);
  select * into p from public.site_projects x where x.id=project and x.owner_user_id=actor for update;
@@ -698,7 +699,7 @@ CREATE OR REPLACE FUNCTION public.finance_v2_record_capture(p_order uuid, p_prov
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-declare s private.finance_v2_provider_orders%rowtype; o private.finance_v2_orders%rowtype; c private.finance_v2_captures%rowtype;
+declare s private.finance_v2_provider_orders%rowtype; o private.finance_v2_orders%rowtype; c private.finance_v2_captures%rowtype; affiliate_review boolean:=false;
 begin
  if (auth.jwt()->>'role') is distinct from 'service_role' then raise exception 'finance_v2_service_required' using errcode='42501';end if;
  select * into strict o from private.finance_v2_orders where id=p_order;
@@ -711,8 +712,8 @@ begin
  select * into c from private.finance_v2_captures where order_id=p_order;
  if found then
   if (c.provider_order_id,c.provider_payment_id,c.amount_minor,c.currency,c.provider_created_at,c.evidence_sha256) is distinct from (p_provider,p_payment,p_amount,p_currency,p_created,p_hash) then raise exception 'finance_v2_capture_conflict' using errcode='23505';end if;
-  perform private.finance_v2_record_first_acquisition(o.id);
-  return jsonb_build_object('recorded',true,'duplicate',true,'publication_pending',true);
+  begin perform private.finance_v2_record_first_acquisition(o.id);exception when others then affiliate_review:=true;end;
+  return jsonb_build_object('recorded',true,'duplicate',true,'publication_pending',true,'affiliate_review_required',affiliate_review);
  end if;
  if exists(select 1 from private.site_test_payment_orders l where l.provider_order_id=p_provider or l.provider_payment_id=p_payment)
  or exists(select 1 from private.site_test_payment_upgrade_orders l where l.provider_order_id=p_provider or l.provider_payment_id=p_payment)
@@ -720,6 +721,6 @@ begin
  then raise exception 'finance_v2_legacy_capture_collision' using errcode='23505';end if;
  insert into private.finance_v2_captures(order_id,provider_order_id,provider_payment_id,amount_minor,currency,provider_created_at,evidence_sha256) values(p_order,p_provider,p_payment,p_amount,p_currency,p_created,p_hash);
  update private.finance_v2_provider_orders set status='captured' where order_id=p_order;
- perform private.finance_v2_record_first_acquisition(o.id);
- return jsonb_build_object('recorded',true,'duplicate',false,'publication_pending',true);
+ begin perform private.finance_v2_record_first_acquisition(o.id);exception when others then affiliate_review:=true;end;
+ return jsonb_build_object('recorded',true,'duplicate',false,'publication_pending',true,'affiliate_review_required',affiliate_review);
 end $function$;
