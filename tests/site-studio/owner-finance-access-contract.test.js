@@ -5,7 +5,7 @@ const source=p=>readFileSync(new URL("../../src/site-studio/"+p,import.meta.url)
 test("financial owner sections require separate elevated session verification",()=>{
  const app=source("BhavishyaDashboardApp.jsx"),gate=source("commercial/OwnerFinanceAccess.jsx");
  assert.match(app,/<OwnerFinanceAccess key=\{verifiedOwnerId\} client=\{supabase\}><GrowthStudio client=\{supabase\}\/><\/OwnerFinanceAccess>/);
- assert.match(app,/<OwnerFinanceAccess key=\{verifiedOwnerId\} client=\{supabase\}><OwnerDraftPrices client=\{supabase\}\/><\/OwnerFinanceAccess>/);
+ assert.match(app,/<OwnerFinanceAccess key=\{verifiedOwnerId\} client=\{supabase\}><FinancePlanManager client=\{supabase\}\/><\/OwnerFinanceAccess>/);
  assert.match(gate,/getAuthenticatorAssuranceLevel\(\)/);
  assert.match(gate,/currentLevel==="aal2"\)\{setStatus\("verified"\)/);
  assert.match(gate,/if\(status==="verified"\)return children/);
@@ -18,4 +18,14 @@ test("financial owner sections require separate elevated session verification",(
 test("fixed and daily price editors explain new quotes and existing order protection",()=>{
  assert.match(source("commercial/OwnerDraftPrices.jsx"),/new catalogue revision for new quotes\. Previously submitted orders and purchased publishing time remain unchanged/);
  assert.match(source("commercial/FlexPublishReview.jsx"),/Owner-controlled rates for new quotes\. Changing a rate does not enable payments/);
+});
+
+test("Finance V2 owner manager uses only the new catalogue for plan edits",()=>{
+ const s=source("finance-v2/FinancePlanManager.jsx");
+ assert.match(s,/client\.rpc\("finance_v2_owner_catalogue"\)/);
+ assert.match(s,/client\.rpc\("finance_v2_owner_save_plan"/);
+ assert.match(s,/p_expected_revision:form\.revision/);
+ assert.match(s,/p_enabled:form\.enabled/);
+ assert.doesNotMatch(s,/commercial_owner_revise_price|commercial_test_owner_revise_monthly|commercial_test_owner_revise_flex/);
+ assert.match(s,/Payments are not enabled by this action/);
 });
