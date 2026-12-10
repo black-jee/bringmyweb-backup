@@ -12,7 +12,7 @@ function fixture(overrides={}){
  const calls=[],requests=[];
  const admin={async rpc(name,args){calls.push({name,args});if(name==="finance_v2_claim_provider")return {data:{...base,...overrides.claim}};if(name==="finance_v2_record_capture")return {data:{recorded:true,publication_pending:true}};if(name==="finance_v2_fulfill")return overrides.fulfillment||{error:{message:"finance_v2_fulfillment_closed"}};return {data:true};}};
  const userClient={async rpc(name,args){calls.push({name,args});return {data:{...base,status:"created",provider_order_id:provider.id,...overrides.context}};}};
- const request=async(path,method,body)=>{requests.push({path,method,body});if(overrides.request)return overrides.request(path,method,body);if(method==="POST")return {ok:true,body:provider};if(path.endsWith("/payments"))return {ok:true,body:{count:1,items:[payment]}};if(path.startsWith("payments/"))return {ok:true,body:payment};return {ok:true,body:{...provider,status:"paid",amount_paid:25000,amount_due:0}};};
+ const request=async(path,method,body)=>{requests.push({path,method,body});if(overrides.request)return overrides.request(path,method,body);if(method==="POST")return {ok:true,body:provider};if(path.endsWith("/payments"))return {ok:true,body:{count:1,items:[payment]}};if(path.startsWith("payments/"))return {ok:true,body:payment};return {ok:true,body:{...provider,status:"paid",amount_paid:25000,amount_due:0,attempts:1}};};
  return {calls,requests,run:(body={action:"submit",orderRecordId:id},cfg=config)=>runFinanceV2Provider({body,actor,config:cfg,userClient,admin,request})};
 }
 test("request rejects browser-supplied prices and unknown fields",()=>{assert.throws(()=>parseFinanceV2Request({action:"submit",orderRecordId:id,amount:1}));});
@@ -23,7 +23,7 @@ test("provider timeout and mismatched amount are retained as uncertainty",async(
 test("invalid signature does not read provider or persist evidence",async()=>{const f=fixture();assert.equal((await f.run({action:"verify",orderRecordId:id,paymentId:payment.id,signature:"a".repeat(64)})).status,401);assert.equal(f.requests.length,0);});
 test("signed exact captured payment records evidence without publication claim",async()=>{const f=fixture();const signature=createHmac("sha256",keySecret).update(provider.id+"|"+payment.id).digest("hex");const r=await f.run({action:"verify",orderRecordId:id,paymentId:payment.id,signature});assert.equal(r.status,202);assert.equal(r.body.status,"captured_publication_pending");assert.equal(f.calls.at(-2).name,"finance_v2_record_capture");assert.equal(f.calls.at(-2).args.p_amount,25000);assert.equal(f.calls.at(-1).name,"finance_v2_fulfill");assert.equal(r.body.published,undefined);});
 test("check recovers exact capture without callback or duplicate provider POST",async()=>{const f=fixture();assert.equal((await f.run({action:"check",orderRecordId:id})).status,202);assert.ok(f.requests.every(r=>r.method==="GET"));});
-test("incorrect amount, partial payment, duplicate captures or unknown order do not record evidence",async()=>{for(const request of [(path)=>({ok:true,body:{...provider,status:"paid",amount_paid:1,amount_due:24999}}),(path)=>path.endsWith("/payments")?{ok:true,body:{count:2,items:[payment,{...payment,id:"pay_other"}]}}:{ok:true,body:{...provider,status:"paid",amount_paid:25000,amount_due:0}},(path)=>path.endsWith("/payments")?{ok:true,body:{count:1,items:[{...payment,amount:1}]}}:{ok:true,body:{...provider,status:"paid",amount_paid:25000,amount_due:0}}]){const f=fixture({request});assert.equal((await f.run({action:"check",orderRecordId:id})).status,409);assert.ok(!f.calls.some(c=>c.name==="finance_v2_record_capture"));}});
+test("incorrect amount, partial payment, duplicate captures or unknown order do not record evidence",async()=>{for(const request of [(path)=>({ok:true,body:{...provider,status:"paid",amount_paid:1,amount_due:24999}}),(path)=>path.endsWith("/payments")?{ok:true,body:{count:2,items:[payment,{...payment,id:"pay_other"}]}}:{ok:true,body:{...provider,status:"paid",amount_paid:25000,amount_due:0,attempts:1}},(path)=>path.endsWith("/payments")?{ok:true,body:{count:1,items:[{...payment,amount:1}]}}:{ok:true,body:{...provider,status:"paid",amount_paid:25000,amount_due:0,attempts:1}}]){const f=fixture({request});assert.equal((await f.run({action:"check",orderRecordId:id})).status,409);assert.ok(!f.calls.some(c=>c.name==="finance_v2_record_capture"));}});
 test("unpaid order is identified without initiating another provider order",async()=>{const f=fixture({request:path=>({ok:true,body:path.endsWith("/payments")?{count:0,items:[]}:provider})});const result=await f.run({action:"check",orderRecordId:id});assert.equal(result.body.status,"not_paid");assert.equal(result.body.sameOrder,true);assert.ok(f.requests.every(r=>r.method==="GET"));});
 
 test("verified capture is committed before exact fulfillment response",async()=>{
@@ -42,7 +42,7 @@ test("closed resume cannot access provider",async()=>{const f=fixture({context:{
 test("authorized or incomplete attempt list blocks resumption",async()=>{for(const items of [[{...payment,status:"authorized",captured:false}],[]]){const f=fixture({context:{resume_allowed:true},request:path=>({ok:true,body:path.endsWith("/payments")?{count:items.length,items}:{...provider,attempts:1}})});assert.equal((await f.run({action:"resume",orderRecordId:id})).status,409);assert.ok(f.requests.every(x=>x.method==="GET"));}});
 test("unknown order can be located by exact receipt without another POST",async()=>{const f=fixture({context:{status:"provider_unknown",provider_order_id:null,resume_allowed:true},request:path=>({ok:true,body:path.includes("receipt=")?{count:1,items:[provider]}:path.endsWith("/payments")?{count:0,items:[]}:provider})});const r=await f.run({action:"check",orderRecordId:id});assert.equal(r.body.resumeAllowed,true);assert.equal(f.calls.filter(x=>x.name==="finance_v2_attach_provider").length,1);assert.ok(f.requests.every(x=>x.method==="GET"));});
 test("absent, duplicate or mismatched receipt match never creates or attaches a new provider order",async()=>{for(const items of [[],[provider,provider],[{...provider,amount:1}],[{...provider,receipt:"wrong"}]]){const f=fixture({context:{status:"provider_unknown",provider_order_id:null},request:()=>({ok:true,body:{count:items.length,items}})});assert.equal((await f.run({action:"check",orderRecordId:id})).status,409);assert.equal(f.requests.length,1);assert.ok(!f.calls.some(x=>x.name==="finance_v2_attach_provider"));}});
-test("refund evidence prevents automatic fulfillment while capture evidence is retained",async()=>{const f=fixture({request:path=>({ok:true,body:path.endsWith("/payments")?{count:1,items:[{...payment,amount_refunded:100,refund_status:"partial"}]}:{...provider,status:"paid",amount_paid:25000,amount_due:0}})});assert.equal((await f.run({action:"check",orderRecordId:id})).status,202);assert.ok(f.calls.some(x=>x.name==="finance_v2_record_capture"));assert.ok(!f.calls.some(x=>x.name==="finance_v2_fulfill"));});
+test("refund evidence prevents automatic fulfillment while capture evidence is retained",async()=>{const f=fixture({request:path=>({ok:true,body:path.endsWith("/payments")?{count:1,items:[{...payment,amount_refunded:100,refund_status:"partial"}]}:{...provider,status:"paid",amount_paid:25000,amount_due:0,attempts:1}})});assert.equal((await f.run({action:"check",orderRecordId:id})).status,202);assert.ok(f.calls.some(x=>x.name==="finance_v2_record_capture"));assert.ok(!f.calls.some(x=>x.name==="finance_v2_fulfill"));});
 
 const legacyProject=base.project_id;
 const legacyAnchor={account_id:actor,project_id:legacyProject,source_order_id:id,first_purchase_order_id:id,source_kind:"fixed_purchase",pricing_version:"dimw-test-one-time-v1",package_id:"tpl_biostudio_v1",currency:"INR",amount_minor:30000,provider_amount_minor:30000,provider_order_id:"order_legacy",provider_payment_id:"pay_legacy",provider_receipt:"legacy_receipt",source_paid_at:"2026-12-01T00:00:00Z",starts_at:"2026-12-01T00:00:00Z",expires_at:"2026-12-31T00:00:00Z"};
@@ -79,4 +79,25 @@ test("legacy verification rejects incomplete or competing payment attempts",asyn
 });
 test("legacy verification converts provider errors to review, never a successful entitlement",async()=>{
  const f=legacyFixture({alter:()=>{throw Error("provider timeout");}});assert.deepEqual(await f.run(),{status:"review_required"});
+});
+
+test("paid order requires complete matching collection even for a valid callback",async()=>{
+ const signature=createHmac("sha256",keySecret).update(provider.id+"|"+payment.id).digest("hex");
+ for(const items of [[],[{...payment,id:"pay_other"}],[payment,{...payment,id:"pay_duplicate"}]]){
+  const f=fixture({request:path=>({ok:true,body:path.endsWith("/payments")?{count:items.length,items}:path.startsWith("payments/")?payment:{...provider,status:"paid",amount_paid:25000,amount_due:0,attempts:1}})});
+  assert.equal((await f.run({action:"verify",orderRecordId:id,paymentId:payment.id,signature})).status,409);
+  assert.ok(!f.calls.some(c=>c.name==="finance_v2_record_capture"));
+ }
+});
+test("missing refund status or inconsistent attempts cannot grant publishing",async()=>{
+ for(const capture of [{...payment,refund_status:undefined},{...payment,amount_refunded:100}]){
+  const f=fixture({request:path=>({ok:true,body:path.endsWith("/payments")?{count:1,items:[capture]}:path.startsWith("payments/")?payment:{...provider,status:"paid",amount_paid:25000,amount_due:0,attempts:1}})});
+  assert.equal((await f.run({action:"check",orderRecordId:id})).status,202);
+  assert.ok(f.calls.some(c=>c.name==="finance_v2_record_capture"));assert.ok(!f.calls.some(c=>c.name==="finance_v2_fulfill"));
+ }
+});
+test("inconsistent individual payment GET does not record capture",async()=>{
+ const f=fixture({request:path=>({ok:true,body:path.endsWith("/payments")?{count:1,items:[payment]}:path.startsWith("payments/")?{...payment,created_at:payment.created_at+1}:{...provider,status:"paid",amount_paid:25000,amount_due:0,attempts:1}})});
+ assert.equal((await f.run({action:"check",orderRecordId:id})).status,409);
+ assert.ok(!f.calls.some(c=>c.name==="finance_v2_record_capture"));
 });
