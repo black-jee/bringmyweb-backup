@@ -32,7 +32,22 @@ try{
   await success.goto(base);await success.getByRole("radio",{name:/Monthly/}).check();await success.getByRole("button",{name:/^Pay .*399.*& Publish$/}).click();
   await success.waitForFunction(()=>window.fixture.opened===1);await success.evaluate(()=>window.payFixture());await success.waitForFunction(()=>window.fixture.fulfilled===1);
   assert.equal(await success.evaluate(()=>window.fixture.verifies),1);
-  await success.close();console.log("PASS: "+width+"px one Publish page, exact payment CTA, saved-order recovery and synthetic fulfillment");
+  await success.close();
+  const history=await browser.newPage({viewport:{width,height:844}});
+  await history.goto(base+"?history");
+  await history.getByRole("heading",{name:"Payment history",exact:true}).waitFor();
+  await history.getByText("Payment received · publishing pending",{exact:true}).waitFor();
+  await history.getByText("Verified · validity granted",{exact:true}).waitFor();
+  assert.equal(await history.getByRole("button",{name:"Manage existing order"}).count(),1);
+  assert.equal(await history.getByText("Historical record fixture",{exact:true}).isVisible(),false);
+  await history.getByText("Earlier payment records",{exact:true}).click();
+  assert.equal(await history.getByText("Historical record fixture",{exact:true}).isVisible(),true);
+  assert.equal(await history.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+  await history.getByRole("button",{name:"Manage existing order"}).click();
+  assert.equal(await history.evaluate(()=>window.fixture.recovered),true);
+  await history.close();
+  console.log("PASS: "+width+"px exact payment history, pending recovery and archived legacy records");
+  console.log("PASS: "+width+"px one Publish page, exact payment CTA, saved-order recovery and synthetic fulfillment");
  }
  const page=await browser.newPage({viewport:{width:390,height:844}});
  await page.goto(base+"?closed");await page.getByRole("button",{name:"Checkout unavailable"}).waitFor();
