@@ -58,7 +58,7 @@ returns jsonb language sql stable set search_path='' as $$
  and not exists(select 1 from private.commercial_test_refund_simulations r
   join private.site_test_payment_orders o on o.id=r.order_id where o.owner_user_id=p_actor))
  select case when count(*)=1 then (jsonb_agg(anchor)->0) else null end from candidates;
-$;
+$$;
 revoke all on function private.finance_v2_legacy_anchor(uuid,uuid,timestamptz) from public,anon,authenticated,service_role;
 -- A non-null anchor establishes local historical identity ONLY.
 -- Provider re-verification, immutable order binding, atomic carryover settlement
