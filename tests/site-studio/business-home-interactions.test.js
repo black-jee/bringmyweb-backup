@@ -40,8 +40,8 @@ test("sample device and colour controls change local presentation only",()=>{
 test("public landing exposes only informational and authentication links, no purchase or submission form",()=>{
   for(const legalPreview of [false,true]){
     const render=harness(legalPreview);const tree=render();const all=nodes(tree);
-    const allowed=new Set(["/","#free-access","/login",...(legalPreview?["/?legal-preview=1"]:[])]);
-    const checkLinks=(tree,packageId)=>{const links=nodes(tree).filter(x=>x.type==="a");let starts=0;for(const link of links){const href=link.props.href;if(allowed.has(href))continue;if(href==="https://www.pexels.com/photo/set-of-skincare-products-placed-on-white-table-6621462/"||href==="https://www.pexels.com/photo/a-person-writing-on-the-notebook-on-the-work-desk-6931032/"){assert.equal(link.props.target,"_blank");assert.equal(link.props.rel,"noopener noreferrer");continue;}const u=new URL(href,"https://example.invalid");assert.equal(u.origin,"https://example.invalid");assert.equal(u.pathname,"/signup");assert.equal(u.searchParams.get("next"),"/studio?page=template-preview&template="+packageId);assert.equal([...u.searchParams.keys()].length,1);starts++;}assert.equal(starts,3);};
+    const allowed=new Set(["/","#why-us","#free-access","/login",...(legalPreview?["/?legal-preview=1"]:[])]);
+    const checkLinks=(tree,packageId)=>{const links=nodes(tree).filter(x=>x.type==="a");let starts=0;for(const link of links){const href=link.props.href;if(allowed.has(href))continue;if(new Set(["https://www.pexels.com/photo/close-up-of-a-necklace-20858950/","https://www.pexels.com/photo/close-up-photo-of-an-elegant-necklace-8100401/","https://www.pexels.com/photo/close-up-of-a-bracelet-11121558/","https://www.pexels.com/photo/teacher-and-students-in-classroom-8419196/","https://www.pexels.com/photo/photo-of-a-notebook-near-laptop-7510780/","https://www.pexels.com/photo/photo-of-teacher-teaching-his-student-6325982/"]).has(href)){assert.equal(link.props.target,"_blank");assert.equal(link.props.rel,"noopener noreferrer");continue;}const u=new URL(href,"https://example.invalid");assert.equal(u.origin,"https://example.invalid");assert.equal(u.pathname,"/signup");assert.equal(u.searchParams.get("next"),"/studio?page=template-preview&template="+packageId);assert.equal([...u.searchParams.keys()].length,1);starts++;}assert.equal(starts,3);};
     checkLinks(tree,"tpl_biostudio_v1");
     checkLinks(click(render,"I teach or coach"),"tpl_skillbridge_education_v1");
     assert.ok(!all.some(x=>x.type==="form"||x.props.onSubmit));
@@ -66,11 +66,24 @@ test("released affiliate and support links preserve the authenticated destinatio
   assert.equal(hrefs.filter(h=>h===routes.help).length,support?3:0);
  }
 });
-test("licensed sample photos switch with the goal and failed images have a functional fallback",()=>{
+test("complete sample sites contain a photographed hero, two pictured cards, about and footer; images have independent local fallbacks",()=>{
  const render=harness();
- const photo=tree=>nodes(tree).find(x=>x.type==="img");
- let img=photo(render());assert.match(img.props.src,/^https:\/\/images\.pexels\.com\/photos\/6621462\//);
- assert.ok(img.props.alt);assert.equal(img.props.referrerPolicy,"no-referrer");
- img.props.onError();assert.ok(!photo(render()));assert.ok(nodes(render()).some(x=>x.props.className==="bh-photo-fallback"));
- img=photo(click(render,"I teach or coach"));assert.match(img.props.src,/^https:\/\/images\.pexels\.com\/photos\/6931032\//);assert.ok(img.props.alt);
+ const photos=tree=>nodes(tree).filter(x=>x.type==="img");
+ const verify=(tree,ids)=>{
+  const imgs=photos(tree);assert.equal(imgs.length,3);
+  for(let i=0;i<3;i++){assert.match(imgs[i].props.src,new RegExp("^https://images\\.pexels\\.com/photos/"+ids[i]+"/"));assert.ok(imgs[i].props.alt);assert.equal(imgs[i].props.referrerPolicy,"no-referrer");}
+  for(const cls of ["bh-demo-banner","bh-collection-head","bh-mini-about","bh-mini-footer"])assert.ok(nodes(tree).some(x=>x.props.className===cls),cls);
+ };
+ verify(render(),["20858950","8100401","11121558"]);
+ photos(render())[0].props.onError();
+ assert.equal(photos(render())[0].props.src,"/sample-content/shop-service.svg");
+ assert.match(photos(render())[1].props.src,/8100401/);
+ photos(render())[0].props.onError();
+ assert.equal(photos(render()).length,2);
+ assert.ok(nodes(render()).some(x=>x.props.className==="bh-photo-fallback"));
+ verify(click(render,"I teach or coach"),["8419196","7510780","6325982"]);
+ photos(render())[1].props.onError();
+ assert.equal(photos(render())[1].props.src,"/sample-content/study.svg");
+ assert.match(photos(render())[2].props.src,/6325982/);
+ assert.match(words(render()),/Explore our courses/);
 });
