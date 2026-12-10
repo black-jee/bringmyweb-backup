@@ -3,7 +3,7 @@ import {createClient} from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import {readBodyLimited} from "../_shared/request-body.ts";
 import {requestRazorpayApi} from "../_shared/razorpay-provider-core.js";
 import {getSitePublishingCorsHeaders,isAllowedSitePublishingOrigin} from "../_shared/site-publishing-cors.js";
-import {runFinanceV2Provider,checkFinanceV2LegacyReadiness} from "../_shared/finance-v2-provider.mjs";
+import {runFinanceV2Provider,checkFinanceV2LegacyReadiness,enableFinanceV2GlobalCheckout} from "../_shared/finance-v2-provider.mjs";
 
 Deno.serve(async(req:Request)=>{
  const origin=req.headers.get("origin")??"";
@@ -43,6 +43,11 @@ Deno.serve(async(req:Request)=>{
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   if(body&&typeof body==="object"&&!Array.isArray(body)&&Object.keys(body).sort().join(",")==="action,email"&&(body as {action?:unknown}).action==="legacy-readiness"){
    const result=await checkFinanceV2LegacyReadiness({email:(body as {email?:unknown}).email,config:{url,mode:"test",lane:"true",keyId,keySecret,submitFlag:Deno.env.get("BMW_FINANCE_V2_CHECKOUT_ENABLED")},userClient,admin,request:(path:string,method:string,body?:unknown)=>requestRazorpayApi({mode:"test",path,method,body,keyId,keySecret})});
+   return reply(result.status,result.body);
+  }
+  if(body&&typeof body==="object"&&!Array.isArray(body)&&Object.keys(body).sort().join(",")==="action,reason,revision"&&(body as {action?:unknown}).action==="enable-global-checkout"){
+   const input=body as {revision?:unknown,reason?:unknown};
+   const result=await enableFinanceV2GlobalCheckout({actor:data.user.id,revision:input.revision,reason:input.reason,config:{url,mode:"test",lane:"true",keyId,keySecret,submitFlag:Deno.env.get("BMW_FINANCE_V2_CHECKOUT_ENABLED")},userClient,admin,request:(path:string,method:string,body?:unknown)=>requestRazorpayApi({mode:"test",path,method,body,keyId,keySecret})});
    return reply(result.status,result.body);
   }
   const result=await runFinanceV2Provider({body,actor:data.user.id,config:{url,mode:"test",lane:"true",keyId,keySecret,submitFlag:Deno.env.get("BMW_FINANCE_V2_CHECKOUT_ENABLED")},userClient,admin,request:(path:string,method:string,body?:unknown)=>requestRazorpayApi({mode:"test",path,method,body,keyId,keySecret})});
