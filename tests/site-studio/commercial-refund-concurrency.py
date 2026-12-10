@@ -162,3 +162,56 @@ reject(activate(28),"commercial_upgrade_capture_financial_review_required")
 assert sql("select count(*) from private.commercial_test_upgrade_activations;").stdout.strip()=="1"
 assert sql("select count(*) from private.commercial_test_upgrade_submission_intents where reservation_id='"+uid(24)+"';").stdout.strip()=="0"
 print("PASS: clean upgrade guard path, all funding segments checked, wrong owner denied, four observed refund/dispute versus submission/activation races")
+
+# Payout SQL itself is real; synthetic candidate/snapshot rows isolate its
+# financial transaction contract from upstream acquisition fixture generation.
+sql("""
+create table private.commercial_test_affiliate_snapshots(order_id uuid primary key,affiliate_id uuid);
+create table private.commercial_test_affiliate_candidates(order_id uuid primary key,affiliate_id uuid,amount_minor int,rate_bps int,payable boolean,gross_simulated_commission_minor int,candidate_status text);
+""")
+sql((root/"supabase/proposals/commercial-test-payout-simulation.sql").read_text())
+sql((root/"supabase/proposals/commercial-test-affiliate-financial-holds.sql").read_text())
+def partner_funding(n):
+    order, partner = uid(n),uid(n+100)
+    sql(f"""
+    insert into private.site_test_payment_orders values ('{order}','{account}','{project}','{order}','pay_fund{n}','order_fund{n}','paid','verified',200000,'INR','2020-01-01Z');
+    insert into private.commercial_test_order_terms values ('{order}','test',200000,'INR');
+    insert into private.commercial_test_settlements values ('{order}','pay_fund{n}','order_fund{n}','2020-01-01Z');
+    insert into private.commercial_test_affiliate_snapshots values ('{order}','{partner}');
+    insert into private.commercial_test_affiliate_candidates values ('{order}','{partner}',200000,5000,false,100000,'basis_and_refund_validation_required');
+    select private.commercial_test_simulation_add_commission('{order}');
+    """)
+def request(n):
+    return f"select private.commercial_test_simulation_request_payout('{uid(n+100)}','{uid(n+200)}');"
+def transition(n,status,ref=None):
+    ref_sql="null" if ref is None else "'"+ref+"'"
+    return f"select private.commercial_test_simulation_transition_payout((select id from private.commercial_test_payout_simulations where affiliate_id='{uid(n+100)}'),'{status}',{ref_sql});"
+def verified(n,amount=20000):
+    return f"select public.commercial_test_record_verified_refund('rfnd_payout{n}','pay_fund{n}','order_fund{n}',{amount},200000,'INR','2020-01-02Z');"
+def payout_dispute(n):
+    return dispute(f"evt_payout{n}",dispute_id=f"disp_payout{n}",lane=f"fund{n}").replace(",1000,100,0,",",200000,100,0,")
+def balance(n):
+    return sql(f"select net_minor||':'||recorded_minor||':'||available_minor||':'||recovery_debt_minor||':'||review_required from private.commercial_test_simulation_balance('{uid(n+100)}');").stdout.strip()
+for n in range(30,36): partner_funding(n)
+assert balance(30)=="100000:0:100000:0:false"
+race(verified(30),request(30),"simulation_payout_review_required")
+assert balance(30)=="90000:0:0:0:true"
+# Exact correspondence clears the refund-only review; amount counted once.
+sql(f"select private.commercial_test_simulation_record_refund('rfnd_payout30','{uid(30)}','pay_fund30',20000,'2020-01-02Z');")
+assert balance(30)=="90000:0:90000:0:false"
+sql(request(30)+transition(30,"reviewing")+transition(30,"recorded_simulated","SIM-TEST0030"))
+assert balance(30)=="90000:90000:0:0:false"
+race(payout_dispute(31),request(31),"simulation_payout_review_required")
+sql(request(32)+transition(32,"reviewing"))
+race(verified(32),transition(32,"recorded_simulated","SIM-TEST0032"),"simulation_payout_balance_changed")
+sql(request(33)+transition(33,"reviewing"))
+race(payout_dispute(33),transition(33,"recorded_simulated","SIM-TEST0033"),"simulation_payout_balance_changed")
+sql(transition(33,"rejected"))
+sql(request(34)+transition(34,"reviewing")+transition(34,"recorded_simulated","SIM-TEST0034"))
+sql(verified(34))
+assert balance(34)=="90000:100000:0:10000:true"
+sql(f"select private.commercial_test_simulation_record_refund('rfnd_payout35','{uid(35)}','pay_fund35',20000,'2020-01-02Z');")
+assert balance(35)=="100000:0:0:0:true"
+reject(request(35),"simulation_payout_review_required")
+assert sql("select count(*) from private.commercial_test_payout_simulations where status='recorded_simulated';").stdout.strip()=="2"
+print("PASS: four observed payout/evidence races, exact refund correspondence, late-refund recovery debt, unmatched adjustment hold and historical payout retention")
