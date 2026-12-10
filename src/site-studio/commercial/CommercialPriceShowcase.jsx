@@ -58,9 +58,9 @@ function PlanValueStrip(){
   <span><Globe2 size={17}/> Hosting & public link</span><span><Check size={17}/> Unlimited updates during access</span><span><ShieldCheck size={17}/> One-time payment · no auto-renewal</span>
  </div>;
 }
-function FixedPlanCard({card,loading,publish,onSelect,canSelect=false,selectionDisabled=false}){
+function FixedPlanCard({card,loading,publish,onSelect,canSelect=false,selectionDisabled=false,selected=false}){
  const price=card.displayMinor;
- return <article className={"bmw-plan-card"+(card.bestDailyValue?" is-best-value":"")}>
+ return <article className={"bmw-plan-card"+(card.bestDailyValue?" is-best-value":"")+(selected?" is-selected":"")}>
   <div className="bmw-plan-card-top"><span className="bmw-plan-kicker">{card.days===30?"MONTHLY FLEXIBILITY":card.days===90?"GROW YOUR BUSINESS":"LONG-TERM VALUE"}</span>
    {card.bestDailyValue&&<span className="bmw-plan-value-label">Best daily value</span>}</div>
   <h3>{card.title}</h3><p>{card.subtitle}</p>
@@ -68,7 +68,7 @@ function FixedPlanCard({card,loading,publish,onSelect,canSelect=false,selectionD
    {card.discountMinor>0&&<div className="bmw-plan-offer"><span>{card.campaign?.title||priceLabel(card.reason)}</span><span>Save {money(card.discountMinor)}</span></div>}
    <div className="bmw-plan-price-row">{card.discountMinor>0&&<del>{money(card.standardMinor)}</del>}<strong className="bmw-plan-amount">{money(price)}</strong><small>/ {card.days} days</small></div>
    <p className="bmw-plan-daily">About {money(Math.round(price/card.days))}/day · paid once</p>
-   {card.kind==="monthly"?<>{card.campaign&&<p className="bmw-plan-note">First eligible purchase only · offer ends {new Date(card.campaign.ends_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})} IST. Current regular price {money(card.standardMinor)}.</p>}<p className="bmw-plan-note">{card.proposed?"Proposed monthly price · not available to purchase yet.":"Monthly access is a separate 30-day plan. The current exact price is checked again before purchase."}</p></>:<>
+   {card.kind==="monthly"?<>{card.campaign&&<p className="bmw-plan-note">First eligible purchase only · offer ends {new Date(card.campaign.ends_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})} IST. Current regular price {money(card.standardMinor)}.</p>}<p className="bmw-plan-note">{card.source==="proposal"?"Reference price only.":card.paymentEnabled?"30 days of access. Exact price confirmed at checkout.":"Catalogue price · checkout not yet available for this account."}</p></>:<>
     {!card.accountReviewed&&!card.verified&&card.firstMinor<card.standardMinor&&<p className="bmw-plan-first-offer">First eligible purchase: <b>{money(card.firstMinor)}</b> · eligibility confirmed before payment.</p>}
     {card.campaign&&<p className="bmw-plan-note">Offer ends {new Date(card.campaign.ends_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})} IST. Subject to eligibility at checkout.</p>}
     {card.discountMinor>0&&<p className="bmw-plan-note">For this eligible purchase only. Regular renewal: {money(card.standardMinor)} / {card.days} days.</p>}
@@ -78,25 +78,25 @@ function FixedPlanCard({card,loading,publish,onSelect,canSelect=false,selectionD
    </>}
   </>}
   <div className="bmw-plan-card-foot"><Check size={14}/> One website · all template tools</div>
-  {canSelect&&<button type="button" className="studio-primary bmw-plan-select" disabled={selectionDisabled} onClick={()=>onSelect({kind:card.kind,days:card.days})}>Choose {card.title}</button>}
+  {canSelect&&<button type="button" className="studio-primary bmw-plan-select" disabled={selectionDisabled} onClick={()=>onSelect({kind:card.kind,days:card.days})} aria-pressed={selected}>{selected?"Selected":"Choose "+card.title}</button>}
  </article>;
 }
-function FlexPlan({packageId,shortPlans,onSelect,canSelect=false,selectionDisabled=false}){
+function FlexPlan({packageId,shortPlans,onSelect,canSelect=false,selectionDisabled=false,selection}){
  const [mode,setMode]=useState("days"),[days,setDays]=useState("7"),[budget,setBudget]=useState("100");
  const result=flexReview(packageId,mode,mode==="days"?days:budget,shortPlans);
  if(!result)return null;
- return <article className="bmw-commercial-flex bmw-flex-card">
+ return <article className={"bmw-commercial-flex bmw-flex-card"+(selection?.kind==="flex"&&selection.days===result.days?" is-selected":"")}>
   <div className="bmw-flex-heading"><div><span className="bmw-plan-kicker">SHORT CAMPAIGNS & SMALL BUDGETS</span><h3>Flex Publish</h3><p>Choose exactly how long you need to stay online.</p></div><div><strong>{money(result.dailyMinor)}</strong><small> / day</small></div></div>
   {shortPlans.flex?.campaign&&<><div className="bmw-plan-offer"><span>{shortPlans.flex.campaign.title}</span><span>Save {money(shortPlans.flex.regularMinor-result.dailyMinor)}/day</span></div><p className="bmw-plan-note">First eligible purchase only · regular {money(shortPlans.flex.regularMinor)}/day · ends {new Date(shortPlans.flex.campaign.ends_at).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Kolkata"})} IST.</p></>}
   <div className="bmw-commercial-toggle" role="group" aria-label="Calculate by days or budget"><button type="button" aria-pressed={mode==="days"} onClick={()=>setMode("days")}>Choose days</button><button type="button" aria-pressed={mode==="budget"} onClick={()=>setMode("budget")}>Set budget</button></div>
-  {mode==="days"?<label>Publishing duration <span className="bmw-flex-slider"><input type="range" min="1" max="30" value={days} onChange={e=>setDays(e.target.value)}/><b>{days} days</b></span></label>:<label>Your budget (₹)<input type="number" min="0" step="1" value={budget} onChange={e=>setBudget(e.target.value)}/></label>}
+  {mode==="days"?<label>Publishing duration <span className="bmw-flex-slider"><input type="range" min="1" max="30" value={days} onChange={e=>setDays(e.target.value)}/><b>{days} days</b></span></label>:<label>Your budget (₹)<input type="number" min="0" step=".01" value={budget} onChange={e=>setBudget(e.target.value)}/></label>}
   <div className="bmw-flex-total"><div><small>Estimated total</small><strong>{money(result.totalMinor)}</strong></div><div><b>{result.days} {result.days===1?"day":"days"}</b>{result.unspentMinor!==null&&<p>Unspent budget: {money(result.unspentMinor)}</p>}</div></div>
   <p>1–30 consecutive days. {shortPlans.flex?.paymentEnabled?"Review the exact quote before reserving. Unspent budget is never charged.":"This calculator is illustrative until Flex is released."}</p>
-  {canSelect&&<button type="button" className="studio-primary bmw-plan-select" disabled={selectionDisabled||result.days<1} onClick={()=>onSelect({kind:"flex",days:result.days,totalMinor:result.totalMinor,unspentMinor:result.unspentMinor})}>Choose {result.days} {result.days===1?"day":"days"}</button>}
+  {canSelect&&<button type="button" className="studio-primary bmw-plan-select" disabled={selectionDisabled||result.days<1} onClick={()=>onSelect({kind:"flex",days:result.days,totalMinor:result.totalMinor,unspentMinor:result.unspentMinor})} aria-pressed={selection?.kind==="flex"&&selection.days===result.days}>{selection?.kind==="flex"&&selection.days===result.days?"Selected":"Choose "+result.days+(result.days===1?" day":" days")}</button>}
  </article>;
 }
 // Shared cards and pricing hierarchy: no separate plan arrays per screen.
-export function PublishingPlanReview({client,packageId,draftId,templateName,trialAction,trialStatus,paidAccess=false,checkoutUi=false,publish=false,onSelectPlan,selectionDisabled=false,flexUi=false}){
+export function PublishingPlanReview({client,packageId,draftId,templateName,trialAction,trialStatus,paidAccess=false,checkoutUi=false,publish=false,onSelectPlan,selectionDisabled=false,flexUi=false,selection=null}){
  const {rows,quotes,shortPlans,paymentEnabled,loading,failed,quoteFailed,retry}=usePlanReview(client,packageId,draftId);
  const released=checkoutUi&&paymentEnabled;
  const visibleShort={monthly:shortPlans.monthly?{...shortPlans.monthly,paymentEnabled:released&&shortPlans.monthly.paymentEnabled}:null,flex:shortPlans.flex?{...shortPlans.flex,paymentEnabled:released&&flexUi&&shortPlans.flex.paymentEnabled}:null};
@@ -104,11 +104,11 @@ export function PublishingPlanReview({client,packageId,draftId,templateName,tria
  const selectionReady=publish&&released&&typeof onSelectPlan==="function"&&!loading&&!failed;
  const trialAvailable=!publish||(!paidAccess&&trialStatus==="eligible");
  const trialActive=publish&&!paidAccess&&trialStatus==="active";
- return <section className="bmw-commercial-guide bmw-plan-review" aria-label="Publishing options">
-  <header className="bmw-plan-review-heading"><span className="bmw-commercial-tag">PUBLISH ON YOUR TERMS</span><h2>Choose the time that works for you</h2><p>{templateName||"Your selected website"} · same design and editing features with every plan.</p></header>
+ return <section id="commercial-publishing-options" className="bmw-commercial-guide bmw-plan-review" aria-label="Publishing options">
+  <header className="bmw-plan-review-heading"><span className="bmw-commercial-tag">PUBLISH ON YOUR TERMS</span><h2>{publish?"Choose your publishing period":"Publishing options"}</h2><p>{templateName||"Your selected website"} · all plans include hosting and the same editing tools.</p>{publish&&<ol className="bmw-money-steps" aria-label="Checkout steps"><li aria-current="step">1. Select plan</li><li>2. Review total</li><li>3. Secure payment</li></ol>}</header>
   <div className={"bmw-plan-trial"+(!trialAvailable&&!trialActive?" is-trial-unavailable":"")}><div className="bmw-plan-trial-copy"><span className="bmw-plan-kicker"><Sparkles size={15}/> {trialActive?"YOUR CURRENT TRIAL":trialAvailable?"TRY YOUR LIVE WEBSITE FIRST":"TRIAL INFORMATION"}</span><h3>24-hour free trial</h3><p>{paidAccess?"You already have publishing access. Use Publish changes to update your live website.":trialActive?"Your trial is already active. Editing does not restart it.":publish&&trialStatus==="expired"?"Your previous publishing period has ended. Check the paid options below.":publish&&trialStatus==="checking"?"Checking your trial eligibility.":publish&&!trialAvailable?"Trial eligibility is not currently confirmed for this website.": "One trial per eligible account. Editing does not start the trial."}</p></div><div className="bmw-plan-trial-price"><strong>₹0</strong><small>for 24 hours</small></div>{trialAction}</div>
-  <div className="bmw-commercial-guide-grid bmw-fixed-plan-grid">{cards.map(card=><FixedPlanCard key={card.days} card={card} loading={loading} publish={publish} onSelect={onSelectPlan} canSelect={selectionReady&&!card.unavailable&&(card.kind==="monthly"?card.paymentEnabled===true:card.verified)} selectionDisabled={selectionDisabled}/>)}</div>
-  <FlexPlan packageId={packageId} shortPlans={visibleShort} onSelect={onSelectPlan} canSelect={selectionReady&&visibleShort.flex?.paymentEnabled===true} selectionDisabled={selectionDisabled}/>
+  <div className="bmw-commercial-guide-grid bmw-fixed-plan-grid">{cards.map(card=><FixedPlanCard key={card.days} card={card} loading={loading} publish={publish} onSelect={onSelectPlan} canSelect={selectionReady&&!card.unavailable&&(card.kind==="monthly"?card.paymentEnabled===true:card.verified)} selectionDisabled={selectionDisabled} selected={selection?.kind===card.kind&&selection.days===card.days}/>)}</div>
+  <FlexPlan packageId={packageId} shortPlans={visibleShort} onSelect={onSelectPlan} canSelect={selectionReady&&visibleShort.flex?.paymentEnabled===true} selectionDisabled={selectionDisabled} selection={selection}/>
   <PlanValueStrip/>
   {loading&&<p role="status">Checking the current catalogue{publish?" and your account price":""}…</p>}
   {(failed||quoteFailed)&&<div className="bmw-plan-status" role="alert"><p>{failed?"The price catalogue is temporarily unavailable.":"Some account-specific prices could not be verified."} {publish?"No new payment can be made until the exact price is verified.":"You can still start editing for free."}</p><button type="button" className="studio-secondary" disabled={loading} onClick={retry}>Retry price check</button></div>}
@@ -126,6 +126,6 @@ export function TemplateStartReview({client,packageId,templateName,busy,error,on
   <footer className="bmw-template-start-continue"><button className="studio-primary" type="button" disabled={busy} aria-busy={busy} onClick={onContinue}>{busy?"Preparing your private draft…":<>Start editing for free <ArrowRight size={18}/></>}</button><p>No payment required now. No plan commitment.</p></footer>
  </section>;
 }
-export function CommercialPriceShowcase({client,draftId,packageId,templateName,trialAction,trialStatus,paidAccess,checkoutUi,onSelectPlan,selectionDisabled,flexUi}){
- return <PublishingPlanReview client={client} draftId={draftId} packageId={packageId} templateName={templateName} trialAction={trialAction} trialStatus={trialStatus} paidAccess={paidAccess} checkoutUi={checkoutUi} flexUi={flexUi} onSelectPlan={onSelectPlan} selectionDisabled={selectionDisabled} publish/>;
+export function CommercialPriceShowcase({client,draftId,packageId,templateName,trialAction,trialStatus,paidAccess,checkoutUi,onSelectPlan,selectionDisabled,flexUi,selection}){
+ return <PublishingPlanReview client={client} draftId={draftId} packageId={packageId} templateName={templateName} trialAction={trialAction} trialStatus={trialStatus} paidAccess={paidAccess} checkoutUi={checkoutUi} flexUi={flexUi} onSelectPlan={onSelectPlan} selectionDisabled={selectionDisabled} selection={selection} publish/>;
 }
