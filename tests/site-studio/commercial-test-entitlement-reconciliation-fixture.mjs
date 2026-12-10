@@ -141,13 +141,14 @@ begin
  or (select to_jsonb(x) from pg_temp.site_publications x where project_id=p) is distinct from before_pub then raise exception 'complimentary fallback changed billing or publication';end if;
 end $fixture$;
 select 'PASS: actual access-pass validator preserves independent complimentary coverage and rejects revoked grant' result;
-`+remap(readFileSync(new URL("../../supabase/proposals/commercial-test-refund-entitlement-publication.sql",import.meta.url),"utf8"))+`
+
 -- The financial fixture mocks legal policy; test its visibility and publishing
 -- integration contract here, not the legal policy implementation itself.
 create or replace function pg_temp.site_legal_version_access_allowed(uuid,uuid) returns boolean language sql as $$select true$$;
 create or replace function pg_temp.site_legal_action_allowed(uuid,uuid,uuid,bigint) returns boolean language sql as $$select true$$;
 create temp table if not exists site_billing_enforcement_settings(singleton boolean primary key,public_enforcement_enabled boolean not null);
 insert into pg_temp.site_billing_enforcement_settings values(true,false) on conflict(singleton) do update set public_enforcement_enabled=false;
+`+remap(readFileSync(new URL("../../supabase/proposals/commercial-test-refund-entitlement-publication.sql",import.meta.url),"utf8"))+`
 do $fixture$
 declare u uuid; p uuid; d pg_temp.site_drafts%rowtype; before_versions bigint; before_pub jsonb; before_b jsonb; pass uuid;
 begin
