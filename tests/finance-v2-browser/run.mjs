@@ -251,9 +251,23 @@ try{
   console.log("PASS: "+width+"px one Publish page, exact payment CTA, saved-order recovery and synthetic fulfillment");
  }
  const page=await browser.newPage({viewport:{width:390,height:844}});
- await page.goto(base+"?closed");await page.getByRole("button",{name:"Checkout unavailable"}).waitFor();
- assert.equal(await page.getByRole("button",{name:"Checkout unavailable"}).isDisabled(),true);
- assert.equal(await page.getByRole("radio").count(),3);
+ await page.goto(base+"?closed");await page.getByRole("heading",{name:"Test checkout is not active",exact:true}).waitFor();
+ assert.equal(await page.getByRole("radio").count(),0);
+ await page.getByRole("button",{name:"Check checkout availability",exact:true}).click();
+ await page.getByRole("heading",{name:"Test checkout is not active",exact:true}).waitFor();
  assert.equal(await page.evaluate(()=>window.fixture.reserves),0);
  await page.close();console.log("PASS: closed release cannot initiate checkout");
+ for(const width of [390,1280]){
+  const bound=await browser.newPage({viewport:{width,height:844}});
+  await bound.goto(base+"?boundElsewhere");
+  await bound.getByRole("heading",{name:"Use your existing website",exact:true}).waitFor();
+  assert.equal(await bound.getByRole("radio").count(),0);
+  assert.equal(await bound.getByRole("button",{name:/Pay .*Publish|Checkout unavailable/}).count(),0);
+  await bound.getByRole("button",{name:"Open My Sites",exact:true}).click();
+  assert.equal(await bound.evaluate(()=>window.fixture.mySitesOpened),true);
+  assert.equal(await bound.evaluate(()=>window.fixture.reserves),0);
+  assert.equal(await bound.evaluate(()=>window.fixture.submits),0);
+  await bound.close();
+  console.log("PASS: "+width+"px existing account routes to My Sites without misleading pricing or payment");
+ }
 }finally{await browser.close();}
