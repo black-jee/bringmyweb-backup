@@ -48,3 +48,11 @@ jobs:
           smoke razorpay-commercial-test-dispute-webhook GET '405'
           smoke razorpay-commercial-test-dispute-webhook POST '503|401'
           echo 'PASS: unauthenticated checkout/review/refund rejected; dispute handler rejects method and unsigned delivery'
+          readiness_body="$(mktemp)"
+          readiness_status="$(curl --silent --show-error --connect-timeout 10 --max-time 25 --output "$readiness_body" --write-out '%{http_code}' "$base/commercial-test-checkout-readiness")"
+          case "$readiness_status" in
+            200) jq -e '.=={"ready":true}' "$readiness_body" >/dev/null; echo 'CHECKOUT CONFIG: READY' ;;
+            503) jq -e '.=={"ready":false}' "$readiness_body" >/dev/null; echo 'CHECKOUT CONFIG: NOT READY' ;;
+            *) echo 'Unexpected checkout configuration probe status'; exit 1 ;;
+          esac
+          rm -f "$readiness_body"
