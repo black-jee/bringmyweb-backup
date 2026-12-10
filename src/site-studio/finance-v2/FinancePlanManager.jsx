@@ -26,7 +26,7 @@ export default function FinancePlanManager({client}){
  {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
  {rows===null&&!error&&<p role="status">Loading catalogue…</p>}
  {form?<form className="bhavishya-review-card" onSubmit={save}><h2>{form.id?"Edit plan":"New plan"}</h2>
- <label>Template<select disabled={busy||!!form.id} value={form.package_id} onChange={e=>set("package_id",e.target.value)}>{packages.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+ <label>Template<select aria-label="Template" disabled={busy||!!form.id} value={form.package_id} onChange={e=>set("package_id",e.target.value)}>{packages.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
  <label>Plan name<input required maxLength={60} value={form.label} onChange={e=>set("label",e.target.value)} disabled={busy}/></label>
  <label>Validity in days<input required type="number" min="1" max="3650" value={form.days} onChange={e=>set("days",e.target.value)} disabled={busy}/></label>
  <label>Regular price (₹)<input required type="number" min="10" max="100000" step=".01" value={form.price} onChange={e=>set("price",e.target.value)} disabled={busy}/></label>
