@@ -60,6 +60,14 @@ export async function runFinanceV2Provider({body,actor,config,userClient,admin,r
   const hash=await razorpayPaymentEvidenceHash(payment);
   const captured=await admin.rpc("finance_v2_record_capture",{p_order:id,p_provider:o.provider_order_id,p_payment:payment.id,p_amount:payment.amount,p_currency:payment.currency,p_created:new Date(payment.created_at*1000).toISOString(),p_hash:hash});
   if(captured.error||captured.data?.recorded!==true||captured.data?.publication_pending!==true)return pending(id);
-  return reply(202,{orderRecordId:id,status:"captured_publication_pending",evidenceRecorded:true});
+  // The evidence RPC has already committed. Failure to fulfill must never
+  // erase a capture or invite the customer to pay again.
+  const capturedPending=()=>reply(202,{orderRecordId:id,status:"captured_publication_pending",evidenceRecorded:true});
+  try{
+   const fulfillment=await admin.rpc("finance_v2_fulfill",{p_order:id});
+   const settled=fulfillment.data;
+   if(fulfillment.error||!settled||settled.order_id!==id||settled.project_id!==o.project_id||typeof settled.applied!=="boolean"||typeof settled.expires_at!=="string"||!Number.isFinite(Date.parse(settled.expires_at)))return capturedPending();
+   return reply(200,{orderRecordId:id,status:"fulfilled",evidenceRecorded:true,alreadyFinalized:!settled.applied,projectId:settled.project_id,expiresAt:settled.expires_at});
+  }catch{return capturedPending();}
  }catch{return pending(id);}
 }
