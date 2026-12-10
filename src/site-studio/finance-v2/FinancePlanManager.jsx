@@ -1,0 +1,42 @@
+import React,{useEffect,useRef,useState} from "react";
+const packages=[["tpl_biostudio_v1","BioStudio"],["tpl_skillbridge_education_v1","My SkillBridge"]];
+const money=n=>(n/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
+const fresh=()=>({id:null,revision:0,package_id:packages[0][0],label:"",days:"30",price:"",intro:"",commission:"0",enabled:false,reason:""});
+const decimal=value=>{const m=String(value).trim().match(/^(\d+)(?:\.(\d{1,2}))?$/);if(!m)return null;const n=Number(m[1])*100+Number((m[2]||"").padEnd(2,"0"));return Number.isSafeInteger(n)?n:null;};
+function validRows(data){if(!Array.isArray(data)||data.some(r=>!r||typeof r.id!=="string"||!packages.some(p=>p[0]===r.package_id)||!Number.isInteger(r.revision)||r.revision<1||typeof r.label!=="string"||!Number.isInteger(r.days)||r.days<1||r.days>3650||!Number.isInteger(r.amount_minor)||r.amount_minor<1000||r.amount_minor>10000000||(r.first_amount_minor!==null&&(!Number.isInteger(r.first_amount_minor)||r.first_amount_minor<1000||r.first_amount_minor>r.amount_minor))||!Number.isInteger(r.affiliate_bps)||r.affiliate_bps<0||r.affiliate_bps>5000||typeof r.enabled!=="boolean"))throw Error("Invalid catalogue");return data;}
+export default function FinancePlanManager({client}){
+ const [rows,setRows]=useState(null),[form,setForm]=useState(null),[version,setVersion]=useState(0),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
+ const lock=useRef(false),alive=useRef(false);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+ useEffect(()=>{let active=true;setRows(null);
+ client.rpc("finance_v2_owner_catalogue").then(({data,error})=>{if(error)throw Error();const result=validRows(data);if(active)setRows(result);}).catch(()=>{if(active)setError("Unable to load plans. Verify your owner session and refresh.");});return()=>{active=false;};},[client,version]);
+ const set=(k,v)=>setForm(old=>({...old,[k]:v}));
+ function start(row){setError("");setNotice("");setForm(row?{...row,days:String(row.days),price:String(row.amount_minor/100),intro:row.first_amount_minor===null?"":String(row.first_amount_minor/100),commission:String(row.affiliate_bps/100),reason:""}:fresh());}
+ const price=form?decimal(form.price):null,intro=form?.intro?decimal(form.intro):null,commission=form?decimal(form.commission):null,days=Number(form?.days);
+ const valid=!!form&&form.label.trim().length>=2&&form.label.trim().length<=60&&Number.isInteger(days)&&days>=1&&days<=3650&&price!==null&&price>=1000&&price<=10000000&&(!form.intro||intro!==null&&intro>=1000&&intro<=price)&&commission!==null&&commission>=0&&commission<=5000&&form.reason.trim().length>=8&&form.reason.trim().length<=500;
+ async function save(e){e.preventDefault();if(lock.current||!valid||!rows)return;lock.current=true;setBusy(true);setError("");setNotice("");
+ try{const {data,error}=await client.rpc("finance_v2_owner_save_plan",{p_id:form.id,p_expected_revision:form.revision,p_package:form.package_id,p_label:form.label.trim(),p_days:days,p_amount_minor:price,p_first_amount_minor:intro,p_affiliate_bps:commission,p_enabled:form.enabled,p_reason:form.reason.trim()});if(error||!data?.id||data.revision!==form.revision+1||(form.id&&data.id!==form.id))throw error||Error();if(alive.current){setForm(null);setNotice("Plan revision saved. Payments are not enabled by this action.");}}
+ catch(error){if(alive.current)setError(error?.message==="finance_v2_duplicate_active_duration"?"Another enabled plan already uses that duration for this template.":error?.message==="finance_v2_revision_conflict"?"This plan changed. Close the form and refresh before editing again.":"Save was not confirmed. Refresh the catalogue before retrying.");}
+ finally{lock.current=false;if(alive.current){setBusy(false);setVersion(v=>v+1);}}
+ }
+ return <section aria-label="Finance V2 plan management" className="bmw-money-owner">
+ <header><p className="bhavishya-kicker">FINANCE V2 · TESTING001</p><h1>Publishing plans</h1><p>Create, revise or retire plans without a deployment. This catalogue cannot initiate payments until the new checkout is installed and released.</p></header>
+ <div className="bmw-money-owner-nav"><button type="button" disabled={busy||!rows||!!form} onClick={()=>start(null)}>Create plan</button><button type="button" disabled={busy} onClick={()=>{setForm(null);setError("");setVersion(v=>v+1);}}>Refresh</button></div>
+ {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
+ {rows===null&&!error&&<p role="status">Loading catalogue…</p>}
+ {form?<form className="bhavishya-review-card" onSubmit={save}><h2>{form.id?"Edit plan":"New plan"}</h2>
+ <label>Template<select disabled={busy||!!form.id} value={form.package_id} onChange={e=>set("package_id",e.target.value)}>{packages.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>
+ <label>Plan name<input required maxLength={60} value={form.label} onChange={e=>set("label",e.target.value)} disabled={busy}/></label>
+ <label>Validity in days<input required type="number" min="1" max="3650" value={form.days} onChange={e=>set("days",e.target.value)} disabled={busy}/></label>
+ <label>Regular price (₹)<input required type="number" min="10" max="100000" step=".01" value={form.price} onChange={e=>set("price",e.target.value)} disabled={busy}/></label>
+ <label>Optional first-purchase price (₹)<input type="number" min="10" max={form.price||undefined} step=".01" value={form.intro} onChange={e=>set("intro",e.target.value)} disabled={busy}/></label>
+ <label>Affiliate commission (%) — policy configuration only<input required type="number" min="0" max="50" step=".01" value={form.commission} onChange={e=>set("commission",e.target.value)} disabled={busy}/></label>
+ <label><input type="checkbox" checked={form.enabled} onChange={e=>set("enabled",e.target.checked)} disabled={busy}/> Show this plan in the new catalogue</label>
+ <label>Reason for change<input required minLength={8} maxLength={500} value={form.reason} onChange={e=>set("reason",e.target.value)} disabled={busy}/></label>
+ <p>Existing purchased time and previous revisions remain unchanged.</p>
+ <button className="bhavishya-primary" disabled={busy||!valid||!rows}>{busy?"Saving…":"Save plan revision"}</button><button type="button" className="bhavishya-secondary" onClick={()=>setForm(null)} disabled={busy}>Cancel</button></form>:<>
+ {rows?.length===0&&<p>No plans yet. Create your first plan when ready.</p>}
+ {rows?.map(row=><article className="bhavishya-review-card" key={row.id}><h3>{row.label} · {packages.find(p=>p[0]===row.package_id)?.[1]}</h3><p><strong>{money(row.amount_minor)}</strong> · {row.days} days · {row.enabled?"Enabled":"Disabled"}</p>{row.first_amount_minor!==null&&<p>First purchase: {money(row.first_amount_minor)}</p>}<p>Commission setting: {row.affiliate_bps/100}% · Revision {row.revision}</p><button type="button" className="bhavishya-secondary" disabled={busy} onClick={()=>start(row)}>Edit or disable</button></article>)}
+ </>}
+ </section>;
+}
