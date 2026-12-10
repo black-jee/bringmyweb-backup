@@ -122,7 +122,7 @@ create function public.finance_v2_fulfill(p_order uuid) returns jsonb
 language plpgsql security definer set search_path='' as $$
 declare o private.finance_v2_orders%rowtype; c private.finance_v2_captures%rowtype; s private.finance_v2_settlements%rowtype; prior private.finance_v2_settlements%rowtype;
  p public.site_projects%rowtype; d public.site_drafts%rowtype; pub public.site_publications%rowtype; b public.site_billing_accounts%rowtype;
- actor uuid; project uuid; at_time timestamptz; start_at timestamptz; end_at timestamptz; coverage_at timestamptz; version_id uuid; version_number integer; state text;
+ actor uuid; project uuid; at_time timestamptz; start_at timestamptz; end_at timestamptz; coverage_at timestamptz; v_version_id uuid; v_version_number integer; state text;
 begin
  if (auth.jwt()->>'role') is distinct from 'service_role' then raise exception 'finance_v2_service_required' using errcode='42501';end if;
  select account_id,project_id into actor,project from private.finance_v2_orders where id=p_order;
@@ -164,23 +164,23 @@ begin
  end if;
  end_at:=start_at+make_interval(hours=>o.duration_days*24);
  if state='new' then
-  select coalesce(max(x.version_number),0)+1 into version_number from public.site_versions x where x.project_id=project;
+  select coalesce(max(x.version_number),0)+1 into v_version_number from public.site_versions x where x.project_id=project;
   insert into public.site_versions(project_id,owner_user_id,version_number,package_id,package_version,schema_version,document)
-  values(project,actor,version_number,d.package_id,d.package_version,d.schema_version,d.document) returning id into version_id;
+  values(project,actor,v_version_number,d.package_id,d.package_version,d.schema_version,d.document) returning id into v_version_id;
  else
   if pub.version_id is null or not exists(select 1 from public.site_versions v where v.id=pub.version_id and v.project_id=project and v.owner_user_id=actor and v.package_id=d.package_id and v.package_version=d.package_version and v.schema_version=d.schema_version) or not private.site_legal_version_access_allowed(project,pub.version_id) then raise exception 'finance_v2_publication_version_mismatch' using errcode='55000';end if;
-  version_id:=pub.version_id;
+  v_version_id:=pub.version_id;
  end if;
  insert into private.finance_v2_settlements(order_id,account_id,project_id,package_id,version_id,starts_at,expires_at,coverage_starts_at,fulfilled_at,prior_order_id)
- values(o.id,actor,project,o.package_id,version_id,start_at,end_at,coverage_at,at_time,prior.order_id);
+ values(o.id,actor,project,o.package_id,v_version_id,start_at,end_at,coverage_at,at_time,prior.order_id);
  if state='new' then
   insert into public.site_billing_accounts(project_id,owner_user_id,billing_status,amount_minor,currency,pricing_version,billing_plan_id,razorpay_order_id,razorpay_payment_id,billing_period_start,billing_period_end,last_payment_at)
   values(project,actor,'active',o.amount_minor,'INR','bmw-finance-v2-test','fv2_'||replace(o.plan_id::text,'-',''),c.provider_order_id,c.provider_payment_id,start_at,end_at,at_time);
-  insert into public.site_publications(project_id,owner_user_id,version_id,is_published,published_at,updated_at) values(project,actor,version_id,true,at_time,at_time);
+  insert into public.site_publications(project_id,owner_user_id,version_id,is_published,published_at,updated_at) values(project,actor,v_version_id,true,at_time,at_time);
  else
   update public.site_billing_accounts x set billing_status='active',amount_minor=o.amount_minor,currency='INR',pricing_version='bmw-finance-v2-test',billing_plan_id='fv2_'||replace(o.plan_id::text,'-',''),razorpay_order_id=c.provider_order_id,razorpay_payment_id=c.provider_payment_id,razorpay_subscription_id=null,razorpay_plan_id=null,razorpay_subscription_status=null,billing_period_start=start_at,billing_period_end=end_at,grace_ends_at=null,cancel_at_period_end=false,cancellation_requested_at=null,cancelled_at=null,last_payment_at=at_time,updated_at=at_time where x.project_id=project and x.owner_user_id=actor;
   if not found then raise exception 'finance_v2_billing_restore_failed';end if;
-  update public.site_publications x set is_published=true,updated_at=at_time where x.project_id=project and x.owner_user_id=actor and x.version_id=version_id;
+  update public.site_publications x set is_published=true,updated_at=at_time where x.project_id=project and x.owner_user_id=actor and x.version_id=v_version_id;
   if not found then raise exception 'finance_v2_publication_restore_failed';end if;
  end if;
  update public.site_projects x set status='published',updated_at=at_time where x.id=project and x.owner_user_id=actor;
