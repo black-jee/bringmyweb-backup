@@ -168,3 +168,21 @@ export async function checkFinanceV2LegacyReadiness({email,config,userClient,adm
   return reply(200,{...base,status:proof.status==="capture_matched"?"verified":"provider_review_required",template:a.package_id,enabledPlans:plans,expiresAt:a.expires_at,checkoutSwitch:config.submitFlag==="true"});
  }catch{return fail(503,"diagnostic_unavailable");}
 }
+
+/** Start only a previously staged global Test Mode release, with fresh provider proof. */
+export async function enableFinanceV2GlobalCheckout({actor,revision,reason,config,userClient,admin,request}){
+ const deny=(status,error)=>reply(status,{error});
+ if(!Number.isSafeInteger(revision)||revision<0||typeof reason!=="string"||reason.trim().length<8||reason.trim().length>500||!UUID.test(actor||""))return deny(400,"finance_v2_switch_invalid");
+ if(config?.url!=="https://vctyqqzedytovfsayqae.supabase.co"||config.mode!=="test"||config.lane!=="true"||config.submitFlag!=="true"||!/^rzp_test_[A-Za-z0-9]+$/.test(config.keyId||"")||!config.keySecret)return deny(503,"finance_v2_provider_closed");
+ try{
+  const r=await userClient.rpc("finance_v2_owner_release_status");
+  if(r.error)return deny(403,"finance_v2_owner_mfa_required");
+  const s=r.data;
+  if(!s||s.target!=="Testing001"||s.release_revision!==revision||s.global_customer_checkout!==true||s.provider_ready!==true||s.fulfillment_ready!==true||s.cutover_ready!==true||s.legacy_new_orders_retired!==true||s.pilot_selected!==false)return deny(409,"finance_v2_global_release_not_ready");
+  const probe=await request("orders?count=1","GET");
+  if(!good(probe)||!Array.isArray(probe.body.items)||probe.body.items.length>1||probe.body.count!==probe.body.items.length)return deny(503,"finance_v2_provider_unavailable");
+  const saved=await admin.rpc("finance_v2_service_enable_global_checkout",{p_actor:actor,p_expected_revision:revision,p_reason:reason.trim()});
+  if(saved.error||saved.data?.target!=="Testing001"||saved.data.enabled!==true||saved.data.global_customer_checkout!==true||![revision,revision+1].includes(saved.data.revision))return deny(409,"finance_v2_switch_not_confirmed");
+  return reply(200,saved.data);
+ }catch{return deny(503,"finance_v2_switch_not_confirmed");}
+}
