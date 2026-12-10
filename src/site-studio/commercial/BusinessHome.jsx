@@ -27,19 +27,19 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
    </nav>
    <header className="bh-hero">
      <div className="bh-hero-copy">
-       <span className="bh-kicker"><Sparkles size={14}/> A LITTLE IDEA. A REAL WEBSITE.</span>
+       <span className="bh-kicker"><Sparkles size={14}/> YOUR IDEAS. YOUR OWN WEBSITE.</span>
        <h1>Your business.<br/><em>Now online.</em></h1>
-       <p className="bh-lead">Create a beautiful website for your business. Make it yours, share your link and get discovered.</p>
-       <div className="bh-goal-label">What do you do?</div>
+       <p className="bh-lead">Turn your products or classes into a website you can proudly share. No coding needed.</p>
+       <div className="bh-goal-label">Choose what you want to build</div>
        <div className="bh-goals" role="group" aria-label="Your business goal">
          {Object.entries(businesses).map(([key,item])=>{const Icon=key==="sell"?ShoppingBag:GraduationCap;return <button key={key} type="button" aria-pressed={goal===key} onClick={()=>chooseGoal(key)}><span className="bh-goal-icon"><Icon size={21}/></span><span className="bh-goal-copy"><strong>{item.choice}</strong><small>{item.detail}</small></span><span className="bh-goal-check" aria-hidden="true">{goal===key?<Check size={16}/>:<ArrowRight size={16}/>}</span></button>;})}
        </div>
        <a className="bh-primary bh-main-cta" href={startHref(goal)}>Create my free website <ArrowRight size={20}/></a>
        <div className="bh-trust"><span><Check size={14}/> No coding</span><span><Check size={14}/> No card to start</span><span><Check size={14}/> Free editing</span></div>
-       <p className="bh-fineprint">Create and save a private website free. Eligible accounts get a 24-hour free publishing trial; continued public hosting requires a paid plan. <a href="#free-access">How free access works</a></p>
+       <p className="bh-fineprint">Free to create, edit and save. Eligible accounts get 24 hours of free public hosting. Paid access keeps your website online after the trial. <a href="#free-access">How free access works</a></p>
      </div>
      <section className="bh-interactive" aria-label="Try a sample website">
-       <div className="bh-demo-toolbar"><div className="bh-demo-heading"><span className="bh-demo-live"><i/> Illustrative sample</span><strong>{business.name}</strong></div><div className="bh-device-switch" role="group" aria-label="Preview size"><button type="button" aria-pressed={!mobile} onClick={()=>setMobile(false)}>Desktop</button><button type="button" aria-pressed={mobile} onClick={()=>setMobile(true)}>Mobile</button></div></div>
+       <div className="bh-demo-toolbar"><div className="bh-demo-heading" aria-live="polite"><span className="bh-demo-live"><i/> Illustrative sample</span><strong>{business.name}</strong></div><div className="bh-device-switch" role="group" aria-label="Preview size"><button type="button" aria-pressed={!mobile} onClick={()=>setMobile(false)}>Desktop</button><button type="button" aria-pressed={mobile} onClick={()=>setMobile(true)}>Mobile</button></div></div>
        <div className="bh-demo-stage" style={{"--demo-accent":colour.value,"--demo-soft":colour.soft}}>
          <div className="bh-stage-orb bh-stage-orb-one"/><div className="bh-stage-orb bh-stage-orb-two"/>
          <div className={"bh-demo-site"+(mobile?" is-mobile":"")}>
@@ -64,7 +64,7 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
      </div>
    </section>
    <section className="bh-free" id="free-access"><div><span className="bh-kicker">START WITHOUT COMMITMENT</span><h2>Make something you're proud to share.</h2><p>Build and preview your private website for free. No payment details required to start.</p><details><summary>How free publishing and paid access work</summary><p>One 24-hour free publishing trial per eligible account. After it ends, your public website pauses unless you purchase publishing access. Your saved draft remains available. Paid publishing includes a BringMyWeb address and hosting during the purchased period; no automatic renewal. A personal domain is not included. Content and upload limits may apply. Current plans and prices are shown in your workspace before payment.</p></details></div><a className="bh-primary" href={startHref(goal)}>Start creating for free <ArrowRight size={18}/></a></section>
-   {(affiliateEnabled||supportEnabled)&&<section className="bh-connect" aria-label="Partner and support">{affiliateEnabled&&<a href={affiliateHref}><span className="bh-connect-icon"><Handshake size={23}/></span><span><strong>Become an affiliate</strong><small>Explore the referral programme in your account.</small></span><ArrowRight size={18}/></a>}{supportEnabled&&<a href={helpHref}><span className="bh-connect-icon"><Headphones size={23}/></span><span><strong>Need a hand?</strong><small>Sign in to open your support workspace.</small></span><ArrowRight size={18}/></a>}</section>}
+   {(affiliateEnabled||supportEnabled)&&<section className="bh-connect" aria-label="Partner and support">{affiliateEnabled&&<a href={affiliateHref}><span className="bh-connect-icon"><Handshake size={23}/></span><span><strong>Become an affiliate</strong><small>Apply to become a referral partner and track your referrals.</small></span><ArrowRight size={18}/></a>}{supportEnabled&&<a href={helpHref}><span className="bh-connect-icon"><Headphones size={23}/></span><span><strong>Need a hand?</strong><small>Get help with your website, account or payments.</small></span><ArrowRight size={18}/></a>}</section>}
    <footer className="bh-footer" id="about"><a className="bh-brand" href="/">BringMyWeb<span className="bh-brand-dot">.</span></a><span>Helping small businesses build, publish and share.</span><div className="bh-footer-links">{legalPreview&&<a href="/?legal-preview=1">Review policy drafts</a>}{affiliateEnabled&&<a href={affiliateHref}>Affiliate Program</a>}{supportEnabled&&<a href={helpHref}>Support</a>}<a href="/login">Sign in</a><a href="#free-access">Free access terms</a></div></footer>
  </main>;
 }
