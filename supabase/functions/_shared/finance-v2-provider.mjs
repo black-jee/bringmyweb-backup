@@ -1,5 +1,7 @@
 import {assessTestOrderAttempts} from "./test-reconciliation-transport.mjs";
-import {razorpayPaymentEvidenceHash,verifyRazorpayCheckoutSignature} from "./razorpay-webhook-core.js";
+import {razorpayPaymentEvidenceHash,verifyRazorpayCheckoutSignature,sha256Hex} from "./razorpay-webhook-core.js";
+import {discoverCommercialTestRefunds} from "./commercial-test-refund-discovery.js";
+import {reconcileCommercialTestRefund} from "./commercial-test-refund-reconciliation.js";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ORDER=/^order_[A-Za-z0-9_-]{1,120}$/;
 const PAYMENT=/^pay_[A-Za-z0-9_-]{1,120}$/;
@@ -90,7 +92,33 @@ export async function runFinanceV2Provider({body,actor,config,userClient,admin,r
   // erase a capture or invite the customer to pay again.
   const capturedPending=()=>reply(202,{orderRecordId:id,status:"captured_publication_pending",evidenceRecorded:true});
   // Refunded or unconfirmed refund status requires reconciliation, not new access.
-  if(!assessment.fulfillmentAllowed||payment.amount_refunded!==0||payment.refund_status!==null)return capturedPending();
+  if(!assessment.fulfillmentAllowed||payment.amount_refunded!==0||payment.refund_status!==null){
+   // Keep the captured order on durable review even if a later read looks clean.
+   // Hash only a small canonical observation, never raw provider/customer data.
+   const amountRefunded=Number.isSafeInteger(payment.amount_refunded)?payment.amount_refunded:null;
+   const reason=(amountRefunded>0||["partial","full"].includes(payment.refund_status))?"refund_reported":(amountRefunded!==0||payment.refund_status!==null)?"refund_status_unconfirmed":"competing_attempt";
+   const evidence=await sha256Hex(new TextEncoder().encode(JSON.stringify({payment:payment.id,order:o.provider_order_id,reason,amountRefunded,refundStatus:typeof payment.refund_status==="string"?payment.refund_status.slice(0,40):null,attempts:order.attempts})));
+   try{
+    const held=await admin.rpc("finance_v2_record_provider_review",{p_order:id,p_payment:payment.id,p_reason:reason,p_hash:evidence});
+    if(held.error||held.data!==true)return capturedPending();
+    if(reason==="refund_reported"){
+     const providerGet=path=>request(path,"GET");
+     const inventory=await discoverCommercialTestRefunds({payment:payment.id,providerGet,maxPages:3});
+     if(inventory.providerOrder!==o.provider_order_id||inventory.capturedMinor!==o.amount_minor)return capturedPending();
+     for(const refund of inventory.processedIds){
+      await reconcileCommercialTestRefund({refund,providerGet,recordRefund:async args=>{
+       if(args.p_payment!==payment.id||args.p_provider_order!==o.provider_order_id||args.p_capture_amount!==o.amount_minor)throw Error("refund scope");
+       const p_hash=await sha256Hex(new TextEncoder().encode(JSON.stringify(args)));
+       const recorded=await admin.rpc("finance_v2_ingest_processed_refund",{p_order:id,p_refund:args.p_refund,p_payment:args.p_payment,p_provider_order:args.p_provider_order,p_amount:args.p_amount,p_capture_amount:args.p_capture_amount,p_currency:args.p_currency,p_created:args.p_created_at,p_hash});
+       if(recorded.error)throw Error("refund ledger");
+       return recorded.data;
+      }});
+     }
+    }
+   }catch{/* Capture and any previously recorded hold/evidence survive. */}
+   return capturedPending();
+  }
+  if(captured.data.affiliate_review_required===true)return capturedPending();
   try{
    const fulfillment=await admin.rpc("finance_v2_fulfill",{p_order:id});
    const settled=fulfillment.data;
