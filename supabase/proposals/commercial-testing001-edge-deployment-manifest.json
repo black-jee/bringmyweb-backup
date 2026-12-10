@@ -1,0 +1,92 @@
+{
+  "target": "vctyqqzedytovfsayqae",
+  "release_flags": "all disabled; not a deployment authorization",
+  "functions": [
+    {
+      "slug": "create-site-test-payment-order",
+      "verify_jwt": true,
+      "files": [
+        {
+          "path": "supabase/functions/create-site-test-payment-order/index.ts",
+          "blob": "4aa98d0bbb0cd242a5a78784ce099906b275ea0e"
+        },
+        {
+          "path": "supabase/functions/_shared/request-body.ts",
+          "blob": "4862b00c0026e4031589e7eef62107e2305bb718"
+        },
+        {
+          "path": "supabase/functions/_shared/site-publishing-plans.js",
+          "blob": "d08784cdcf1508b26147552c04b021c6152001c4"
+        },
+        {
+          "path": "supabase/functions/_shared/razorpay-provider-core.js",
+          "blob": "b51eda58ef91fa5aa893748b89e60442c506f997"
+        },
+        {
+          "path": "supabase/functions/_shared/claimed-base-order.ts",
+          "blob": "da5bb1a405165e4df2ccd1125d6f097c407c0f92"
+        },
+        {
+          "path": "supabase/functions/_shared/commercial-test-checkout.js",
+          "blob": "fb7518fd18c18f102ff211ed6d133821d6b4fd06"
+        },
+        {
+          "path": "supabase/functions/_shared/site-publishing-cors.js",
+          "blob": "08b01f398e2a4cdd85a80cc65b74190e07328813"
+        },
+        {
+          "path": "supabase/functions/_shared/commercial-test-order-payload.js",
+          "blob": "cf2494808212b7d6bfe7eefe28662638308807f6"
+        }
+      ]
+    },
+    {
+      "slug": "reconcile-commercial-test-upgrade-review",
+      "verify_jwt": true,
+      "files": [
+        {
+          "path": "supabase/functions/reconcile-commercial-test-upgrade-review/index.ts",
+          "blob": "fedb56c130172cadd5cafb3c7920cae0e60d9081"
+        },
+        {
+          "path": "supabase/functions/_shared/request-body.ts",
+          "blob": "4862b00c0026e4031589e7eef62107e2305bb718"
+        },
+        {
+          "path": "supabase/functions/_shared/razorpay-provider-core.js",
+          "blob": "b51eda58ef91fa5aa893748b89e60442c506f997"
+        },
+        {
+          "path": "supabase/functions/_shared/commercial-test-upgrade-review-bridge.js",
+          "blob": "607d0ed7b72d0b476c524553801edaa9c2d5dbc8"
+        },
+        {
+          "path": "supabase/functions/_shared/commercial-test-upgrade-clearance.js",
+          "blob": "85f19d1e1b55d003fe27e09623ab232e4546bf04"
+        },
+        {
+          "path": "supabase/functions/_shared/commercial-test-refund-discovery.js",
+          "blob": "10ff21f7786bbdc0bf4176d06e9e82174278a5ed"
+        }
+      ]
+    },
+    {
+      "slug": "razorpay-commercial-test-dispute-webhook",
+      "verify_jwt": false,
+      "files": [
+        {
+          "path": "supabase/functions/razorpay-commercial-test-dispute-webhook/index.ts",
+          "blob": "ca2151b0ade6e444ff394710a41bad125f2839eb"
+        },
+        {
+          "path": "supabase/functions/_shared/commercial-test-dispute-handler.mjs",
+          "blob": "3d2b6ca0302162b5f1567c51688126484ff0adf3"
+        },
+        {
+          "path": "supabase/functions/_shared/commercial-test-dispute-verifier.mjs",
+          "blob": "2d3fa5d571ef86e5c9544a66afbcd979c8a89527"
+        }
+      ]
+    }
+  ]
+}
