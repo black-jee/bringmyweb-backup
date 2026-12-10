@@ -39,6 +39,13 @@ jobs:
           docker exec "$PG_CONTAINER" psql -U postgres -XAt -v ON_ERROR_STOP=1 -c 'show server_version_num' | awk '{if ($1 < 170000 || $1 >= 180000) exit 1; print}'
       - name: Native payment review regressions
         run: npm run test:commercial-refund-runtime
+      - name: Initialize catalog-derived disposable schema
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 < tests/site-studio/testing001-renewal-schema.fixture.sql
+          docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 < tests/site-studio/commercial-financial-schema.fixture.sql
       - name: Execute synthetic review and archive binding in PostgreSQL
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
