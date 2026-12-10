@@ -9,6 +9,9 @@ on:
       - "supabase/proposals/commercial-test-upgrade-archive-binding.sql"
       - "tests/site-studio/commercial-test-upgrade-verified-refunds-fixture.mjs"
       - "supabase/proposals/commercial-test-upgrade-verified-refunds.sql"
+      - "supabase/proposals/commercial-test-verified-refunds.sql"
+      - "supabase/proposals/commercial-test-refund-lock-order.sql"
+      - "tests/site-studio/commercial-refund-concurrency.py"
 permissions:
   contents: read
 concurrency:
@@ -85,3 +88,7 @@ jobs:
           set -euo pipefail
           node tests/site-studio/commercial-test-upgrade-verified-refunds-fixture.mjs > "$RUNNER_TEMP/upgrade-refunds.sql"
           docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 < "$RUNNER_TEMP/upgrade-refunds.sql"
+      - name: Validate concurrent refund writers and actual role restrictions
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: python3 tests/site-studio/commercial-refund-concurrency.py
