@@ -338,3 +338,25 @@ reject(assess("infinity"),"entitlement_assessment_invalid_time")
 for role in ["anon","authenticated","service_role"]:
     reject("set role "+role+";"+assess("2020-01-05Z"),"permission denied")
 print("PASS: coverage half-open interval boundaries, unfunded gaps, partial and full refunds, concurrent refund assessment and private ACL")
+
+# Service-only ingestion bridge; signature/provider verification tested in JS.
+sql((root/"supabase/proposals/commercial-test-dispute-ingestion.sql").read_text())
+def ingest(key="a",mode="test",event=None,amount=200):
+    digest=key*64
+    event=event or "sha256:"+digest
+    return f"select public.commercial_test_ingest_verified_dispute('{mode}','{event}','disp_iso910','pay_iso910','order_iso910',1000,{amount},0,'INR','created','open','2020-01-03Z','{digest}');"
+reject("set role service_role;"+ingest(),"dispute_ingestion_disabled")
+for role in ["anon","authenticated"]:
+    reject("set role "+role+";"+ingest(),"permission denied")
+reject("set role service_role;"+ingest(mode="live"),"dispute_test_mode_required")
+reject("set role service_role;"+ingest(event="evt_forged"),"dispute_signed_digest_required")
+sql("update private.commercial_test_dispute_ingestion_release set enabled=true;")
+race("set role service_role;"+ingest(),"set role service_role;"+ingest())
+assert sql("select count(*) from private.commercial_test_dispute_events where dispute_id='disp_iso910';").stdout.strip()=="1"
+reject("set role service_role;"+ingest(amount=201),"dispute_event_conflict")
+for role in ["anon","authenticated","service_role"]:
+    reject("set role "+role+"; update private.commercial_test_dispute_ingestion_release set enabled=false;","permission denied")
+    reject("set role "+role+"; select * from private.commercial_test_dispute_events;","permission denied")
+sql("update private.commercial_test_dispute_ingestion_release set enabled=false;")
+reject("set role service_role;"+ingest("b"),"dispute_ingestion_disabled")
+print("PASS: service-only signed-digest ingestion gate, duplicate delivery race and raw ledger denial")
