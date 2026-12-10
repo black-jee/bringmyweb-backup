@@ -2611,7 +2611,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
 
   // Finance V2 Preview owns the complete Publish route. Legacy components below
   // remain exclusively for non-V2 environments and historical recovery.
-  if (screen === "publish-plans" && activeDraft && COMMERCIAL_PRICING_PREVIEW) return <StudioRefreshShell className="studio-billing-page studio-publish-choice-page" activeScreen="billing" breadcrumb="Publish" onNavigate={setScreen} onSignOut={onSignOut}>
+  if (screen === "publish-plans" && activeDraft && COMMERCIAL_PRICING_PREVIEW) return <StudioRefreshShell className="studio-billing-page studio-publish-choice-page" activeScreen="billing" breadcrumb="Publish" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen(value=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen(value=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     {paymentConsent && <PaymentConsentDialog key={paymentConsent.id} request={paymentConsent} onResolve={resolvePaymentConsent}/>}
     {legalReview && legalReview.scope===currentLegalScope && <PolicyAcceptanceDialog key={legalReview.scope+":"+legalReview.state.version} client={supabase} state={legalReview.state} onResolve={resolveLegalReview}/>}
     <section className="studio-dashboard" ref={checkoutPageRef} tabIndex={-1}>
