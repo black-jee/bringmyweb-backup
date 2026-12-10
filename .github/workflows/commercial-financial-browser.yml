@@ -35,11 +35,12 @@ jobs:
           VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
         run: |
           set -euo pipefail
-          ./node_modules/.bin/vite --host 127.0.0.1 --port 4178 --strictPort > /tmp/finance-vite.log 2>&1 &
+          ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort > /tmp/finance-vite.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:4178/tests/financial-browser/index.html >/dev/null; then break; fi
             sleep 1
           done
-          node tests/financial-browser/run.mjs
+          curl --fail --silent http://127.0.0.1:4178/tests/financial-browser/index.html | grep -q 'Financial UI isolated fixture'
+          node tests/financial-browser/run.mjs || { cat /tmp/finance-vite.log; exit 1; }
