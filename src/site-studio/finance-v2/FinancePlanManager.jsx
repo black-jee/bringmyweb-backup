@@ -33,11 +33,8 @@ export default function FinancePlanManager({client}){
  finally{lock.current=false;if(alive.current){setBusy(false);setVersion(v=>v+1);}}
  }
  return <section aria-label="Finance V2 plan management" className="bmw-money-owner">
- <header><p className="bhavishya-kicker">FINANCE V2 · TESTING001</p><h1>Publishing plans</h1><p>Create, revise or retire plans without a deployment. This catalogue cannot initiate payments until the new checkout is installed and released.</p></header>
- <article className="bhavishya-review-card"><h2>Test Mode connection</h2><p>Check Razorpay credentials and the provider release switch. This does not activate checkout or create a payment.</p>
- <button type="button" className="bhavishya-secondary" onClick={()=>void checkProvider()} disabled={checkingProvider}>{checkingProvider?"Checking connection…":"Check Test Mode connection"}</button>
- {readinessError&&<p role="alert">{readinessError}</p>}{readiness&&<div role="status"><p>Test Mode: {readiness.testLane?"Confirmed":"Not enabled"}</p><p>Test credentials: {readiness.testCredentials?"Configured":"Missing or incorrect mode"}</p><p>Razorpay connection: {readiness.providerReachable?"Verified":"Not verified"}</p><p>Provider submission switch: {readiness.submitEnabled?"Enabled":"Closed"}</p><p>{readiness.ready?"Provider checks passed. Database pilot approval is still required.":"Provider not ready for checkout."}</p></div>}</article>
- <div className="bmw-money-owner-nav"><button type="button" disabled={busy||!rows||!!form} onClick={()=>start(null)}>Create plan</button><button type="button" disabled={busy} onClick={()=>{setForm(null);setError("");setVersion(v=>v+1);}}>Refresh</button></div>
+ <header><p className="bhavishya-kicker">FINANCE V2 · TESTING001</p><h1>Publishing plans</h1><p>Create, revise or retire plans without a deployment. Plan edits take effect for new quotes. Test checkout remains separately controlled.</p></header>
+ <div className="bmw-money-owner-nav"><button className="bhavishya-primary" type="button" disabled={busy||!rows||!!form} onClick={()=>start(null)}>Create plan</button><button type="button" disabled={busy} onClick={()=>{setForm(null);setError("");setVersion(v=>v+1);}}>Refresh</button></div>
  {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
  {rows===null&&!error&&<p role="status">Loading catalogue…</p>}
  {form?<form className="bhavishya-review-card" onSubmit={save}><h2>{form.id?"Edit plan":"New plan"}</h2>
@@ -54,5 +51,9 @@ export default function FinancePlanManager({client}){
  {rows?.length===0&&<p>No plans yet. Create your first plan when ready.</p>}
  {rows?.map(row=><article className="bhavishya-review-card" key={row.id}><h3>{row.label} · {packages.find(p=>p[0]===row.package_id)?.[1]}</h3><p><strong>{money(row.amount_minor)}</strong> · {row.days} days · {row.enabled?"Enabled":"Disabled"}</p>{row.first_amount_minor!==null&&<p>First purchase: {money(row.first_amount_minor)}</p>}<p>Commission setting: {row.affiliate_bps/100}% · Revision {row.revision}</p><button type="button" className="bhavishya-secondary" disabled={busy} onClick={()=>start(row)}>Edit or disable</button></article>)}
  </>}
+ <article className="bhavishya-review-card"><h2>Test Mode connection</h2><p>Check Razorpay credentials and the provider release switch. This does not activate checkout or create a payment.</p>
+ <button type="button" className="bhavishya-secondary" onClick={()=>void checkProvider()} disabled={checkingProvider}>{checkingProvider?"Checking connection…":"Check Test Mode connection"}</button>
+ {readinessError&&<p role="alert">{readinessError}</p>}{readiness&&<div role="status"><p>Test Mode: {readiness.testLane?"Confirmed":"Not enabled"}</p><p>Test credentials: {readiness.testCredentials?"Configured":"Missing or incorrect mode"}</p><p>Razorpay connection: {readiness.providerReachable?"Verified":"Not verified"}</p><p>Provider submission switch: {readiness.submitEnabled?"Enabled":"Closed"}</p><p>{readiness.ready?"Provider checks passed. Database pilot approval is still required.":"Provider not ready for checkout."}</p></div>}</article>
+
  </section>;
 }
