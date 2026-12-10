@@ -18,7 +18,7 @@ function PriceForm({ row, client, reload }) {
         p_standard_minor: Math.round(Number(standard) * 100)
       });
       if (result.error) throw result.error;
-      await reload("Draft price saved.");
+      await reload("Price revision saved.");
     } catch (reason) {
       setError(reason.code === "40001" ? "Another update was saved. Refresh prices before editing again." : "Could not save these prices. Check both amounts and your owner session.");
     } finally { setBusy(false); }
@@ -26,7 +26,7 @@ function PriceForm({ row, client, reload }) {
   return <section><form onSubmit={save}><h3>{row.package_id === "tpl_biostudio_v1" ? "BioStudio" : "SkillBridge"} · {row.days} days</h3>
     <label>First purchase (₹) <input required type="number" min="500" max={standard} step=".01" value={intro} onChange={e => setIntro(e.target.value)}/></label>
     <label>Renewal (₹) <input required type="number" min="500" max="100000" step=".01" value={standard} onChange={e => setStandard(e.target.value)}/></label>
-    <button className="bhavishya-secondary" disabled={busy}>{busy ? "Saving…" : "Save draft price"}</button>
+    <button className="bhavishya-secondary" disabled={busy}>{busy ? "Saving…" : "Save price revision"}</button>
     {error && <p role="alert">{error}</p>}
   </form><OwnerPrivateOffer client={client} row={row}/></section>;
 }
@@ -46,7 +46,7 @@ export default function OwnerDraftPrices({ client }) {
     }
   }, [client]);
   useEffect(() => { void reload(); }, [reload]);
-  return <section><h2>Draft publishing prices</h2><p>Each save records a new revision. Existing and new checkout orders continue using the current checkout catalogue.</p>
+  return <section><h2>Fixed publishing prices</h2><p>Each save creates a new catalogue revision for new quotes. Previously submitted orders and purchased publishing time remain unchanged. Pricing changes do not enable payments.</p>
     <button className="bhavishya-secondary" onClick={() => reload()}>Refresh prices</button><p role="status">{notice}</p>
     {rows.map(row => <PriceForm key={[row.package_id,row.days,row.revision].join("-")} row={row} client={client} reload={reload}/>)}
   </section>;
