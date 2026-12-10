@@ -5,6 +5,7 @@ on:
     paths:
       - "src/site-studio/commercial/**"
       - "tests/financial-browser/**"
+      - "tests/site-studio/commercial-compact-publish-contract.test.js"
       - ".github/workflows/commercial-financial-browser.yml"
   workflow_dispatch:
 permissions:
