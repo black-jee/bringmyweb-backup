@@ -11,7 +11,7 @@ import { OwnerTemplateCatalogue, OwnerSecurityStatus, OwnerServiceStatus } from 
 import { summarizeSiteEntitlements } from "./bhavishya-dashboard-summary.js";
 
 const TEMPLATE_ON_DEMAND_ENABLED = import.meta.env.VITE_SITE_TEMPLATE_ON_DEMAND_ENABLED === "true";
-const GROWTH_STUDIO_ENABLED = import.meta.env.VITE_GROWTH_STUDIO_ENABLED === "true" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
+const GROWTH_STUDIO_ENABLED = import.meta.env.VITE_GROWTH_STUDIO_ENABLED !== "false" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
 const CUSTOMER_SUPPORT_ENABLED = import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true";
 const AFFILIATE_OPERATOR_ENABLED = import.meta.env.VITE_SITE_AFFILIATE_ENABLED === "true" && import.meta.env.VITE_SITE_AFFILIATE_OPERATOR_ENABLED === "true";
 
