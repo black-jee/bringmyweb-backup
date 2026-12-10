@@ -21,14 +21,14 @@ export default function FinanceHistory({client,projectId=null,sites=[],disabled=
  useEffect(()=>{let active=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);setState(null);setError(false);
  (async()=>{try{const r=await client.rpc("finance_v2_my_history",{p_project:projectId}).abortSignal(controller.signal);if(r.error)throw r.error;const data=validateFinanceHistory(r.data,projectId);if(active)setState(data);}catch{if(active)setError(true);}finally{clearTimeout(timer);}})();
  return()=>{active=false;clearTimeout(timer);controller.abort();};},[client,projectId,revision]);
- return <section className="fv2-card fv2-history" aria-label="Finance V2 payment history"><header><h2>Payment history</h2><p>Test Mode orders and confirmed publishing validity.</p></header>
- {error?<p role="alert">Payment history unavailable. Refresh before relying on this information.</p>:state===null?<p role="status">Checking payment history…</p>:state.rows.length===0?<p>No new payment records yet.</p>:state.rows.map(row=>{
+ return <section className="fv2-card fv2-history" aria-label="Finance V2 payment history"><header className="fv2-section-heading"><h2>Payment history</h2><p>View each website’s orders, payment status and purchased publishing period.</p></header>
+ {error?<p role="alert">Payment history unavailable. Refresh before relying on this information.</p>:state===null?<p role="status">Checking payment history…</p>:state.rows.length===0?<div className="fv2-empty"><strong>No orders yet</strong><p>Your publishing purchases will appear here.</p></div>:state.rows.map(row=>{
   const site=sites.find(s=>s.id===row.project_id),recover=!["fulfilled","cancelled"].includes(row.status);
-  return <article className="fv2-history-record" key={row.id}><div className="fv2-total"><span><b>{row.label}</b><br/><small>{row.days} days · {site?.name||"Saved website"}</small></span><strong>{money(row.amount_minor)}</strong></div>
-  <p><b>{labels[row.status]}</b> · {date(row.created_at)}</p>{row.status==="fulfilled"&&<p>Purchased period: {date(row.starts_at)} – {date(row.expires_at)}</p>}
+  return <article className="fv2-history-record" key={row.id}><div className="fv2-total"><span><b>{row.label}</b><small>{row.days} days · {site?.name||"Saved website"}</small></span><strong>{money(row.amount_minor)}</strong></div>
+  <div className="fv2-history-meta"><span className={"fv2-history-status status-"+row.status}>{labels[row.status]}</span><time dateTime={row.created_at}>{date(row.created_at)}</time></div>{row.status==="fulfilled"&&<div className="fv2-period"><span>Purchased publishing period</span><strong>{date(row.starts_at)} – {date(row.expires_at)}</strong></div>}
   {row.status==="captured_pending"&&<p>Do not pay again. Check the existing order.</p>}
-  {recover&&projectId&&onRecover&&<button className="studio-primary" type="button" disabled={disabled} onClick={onRecover}>Manage existing order</button>}
-  {recover&&!projectId&&site&&onManage&&<button className="studio-secondary" type="button" disabled={disabled} onClick={()=>onManage(site)}>Manage website</button>}
+  {recover&&projectId&&onRecover&&<button className="studio-primary" type="button" disabled={disabled} onClick={onRecover}>Check existing order</button>}
+  {recover&&!projectId&&site&&onManage&&<button className="studio-secondary" type="button" disabled={disabled} onClick={()=>onManage(site)}>Open website &amp; payment status</button>}
   </article>;
  })}
  {state?.has_more&&<p>Showing the latest 50 orders. Contact support for older records.</p>}
