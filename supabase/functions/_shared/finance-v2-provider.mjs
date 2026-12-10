@@ -11,7 +11,7 @@ const unavailable=()=>reply(503,{error:"finance_v2_provider_unavailable"});
 export function parseFinanceV2Request(body){
  if(!body||typeof body!=="object"||Array.isArray(body)||typeof body.orderRecordId!=="string"||!UUID.test(body.orderRecordId))throw Error("invalid_request");
  const keys=Object.keys(body).sort().join(",");
- if((body.action==="submit"||body.action==="check")&&keys==="action,orderRecordId")return body;
+ if((["submit","check","resume"].includes(body.action))&&keys==="action,orderRecordId")return body;
  if(body.action==="verify"&&keys==="action,orderRecordId,paymentId,signature"&&typeof body.paymentId==="string"&&PAYMENT.test(body.paymentId)&&typeof body.signature==="string"&&/^[a-f0-9]{64}$/i.test(body.signature))return body;
  throw Error("invalid_request");
 }
@@ -43,14 +43,34 @@ export async function runFinanceV2Provider({body,actor,config,userClient,admin,r
   }
   const r=await userClient.rpc("finance_v2_payment_context",{p_order:id});
   if(r.error||!r.data)return reply(404,{error:"finance_v2_order_unavailable"});
-  const o=r.data;
-  if(!validOrder(o,id)||!ORDER.test(o.provider_order_id||"")||!["created","captured"].includes(o.status))return pending(id);
+  let o=r.data;
+  if(!validOrder(o,id))return pending(id);
+  if(input.action==="resume"&&(config.submitFlag!=="true"||o.resume_allowed!==true))return reply(503,{error:"finance_v2_checkout_closed"});
+  // Unknown POST: search by deterministic receipt, accept exactly one match.
+  // Absence, duplicates or mismatched amount never permit a second POST.
+  if(["requesting","provider_unknown"].includes(o.status)&&o.provider_order_id===null&&input.action==="check"){
+   const found=await request("orders?count=100&receipt="+o.receipt,"GET");
+   if(!good(found)||!Array.isArray(found.body.items)||found.body.count!==1||found.body.items.length!==1)return pending(id);
+   const match=found.body.items[0];
+   if(!match||!ORDER.test(match.id||"")||match.receipt!==o.receipt||match.amount!==o.amount_minor||match.currency!=="INR"||!["created","attempted","paid"].includes(match.status))return pending(id);
+   const confirmed=await request("orders/"+match.id,"GET");
+   if(!good(confirmed)||confirmed.body.id!==match.id||confirmed.body.receipt!==o.receipt||confirmed.body.amount!==o.amount_minor||confirmed.body.currency!=="INR")return pending(id);
+   const attached=await admin.rpc("finance_v2_attach_provider",{p_order:id,p_provider:match.id,p_receipt:o.receipt,p_amount:o.amount_minor,p_currency:"INR"});
+   if(attached.error||attached.data!==true)return pending(id);
+   o={...o,status:"created",provider_order_id:match.id};
+  }
+  if(!ORDER.test(o.provider_order_id||"")||!["created","captured"].includes(o.status))return pending(id);
   if(input.action==="verify"&&!await verifyRazorpayCheckoutSignature(o.provider_order_id,input.paymentId,input.signature,config.keySecret))return reply(401,{error:"finance_v2_invalid_signature"});
   const orderResult=await request("orders/"+o.provider_order_id,"GET");
   const order=orderResult.body;
   if(!good(orderResult)||order.id!==o.provider_order_id||order.receipt!==o.receipt||order.amount!==o.amount_minor||order.currency!=="INR")return pending(id);
   if(order.status!=="paid"||order.amount_paid!==o.amount_minor||order.amount_due!==0){
-   if(input.action==="check"&&o.status==="created"&&["created","attempted"].includes(order.status)&&order.amount_paid===0&&order.amount_due===o.amount_minor)return reply(200,{orderRecordId:id,status:"not_paid",sameOrder:true});
+   if(["check","resume"].includes(input.action)&&o.status==="created"&&["created","attempted"].includes(order.status)&&order.amount_paid===0&&order.amount_due===o.amount_minor){
+    const attempts=await request("orders/"+o.provider_order_id+"/payments","GET");
+    if(!good(attempts)||!Array.isArray(attempts.body.items)||attempts.body.count!==attempts.body.items.length||attempts.body.items.some(p=>!p||p.order_id!==o.provider_order_id||p.status!=="failed"))return pending(id);
+    if(input.action==="resume")return reply(200,{orderRecordId:id,orderId:o.provider_order_id,amount:o.amount_minor,currency:"INR",keyId:config.keyId,mode:"test"});
+    return reply(200,{orderRecordId:id,status:"not_paid",sameOrder:true,resumeAllowed:o.resume_allowed===true&&config.submitFlag==="true"});
+   }
    return pending(id);
   }
   let payment;
