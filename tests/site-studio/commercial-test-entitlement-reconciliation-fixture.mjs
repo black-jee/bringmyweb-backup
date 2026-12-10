@@ -177,5 +177,49 @@ begin
  update pg_temp.commercial_test_refund_entitlement_release set enabled=false;
 end $fixture$;
 select 'PASS: refund visibility and publishing write guard, release off compatibility and complimentary fallback' result;
+`+remap(readFileSync(new URL("../../supabase/proposals/commercial-test-refund-entitlement-renewal-chain.sql",import.meta.url),"utf8"))+`
+-- Create an independent ordinary renewal chain without complimentary grants.
+set constraints all deferred;
+do $fixture$
+declare u uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); d uuid:=gen_random_uuid(); q uuid; rr uuid; o uuid;
+begin
+ insert into pg_temp.users(id,banned_until,raw_app_meta_data) values(u,null,'{}');
+ insert into pg_temp.site_projects(id,owner_user_id,name,slug,status) values(p,u,'Synthetic chain','refund-renewal-chain-fixture','draft');
+ insert into pg_temp.site_drafts(id,project_id,owner_user_id,package_id,package_version,schema_version,document) values(d,p,u,'tpl_biostudio_v1','1.0.0',1,'{}');
+ perform set_config('bmwfixture.actor',u::text,true);
+ q:=(pg_temp.commercial_test_prepare_monthly_quote(d)->>'quote_id')::uuid;
+ rr:=(pg_temp.commercial_test_reserve_quote(q,gen_random_uuid())->>'id')::uuid;
+ o:=(pg_temp.commercial_test_submit_reservation(q,rr)->>'order_id')::uuid;
+ perform pg_temp.fixture_affiliate_capture(o,'refund_chain_first');
+ q:=(pg_temp.commercial_test_prepare_monthly_quote(d)->>'quote_id')::uuid;
+ rr:=(pg_temp.commercial_test_reserve_quote(q,gen_random_uuid())->>'id')::uuid;
+ o:=(pg_temp.commercial_test_submit_reservation(q,rr)->>'order_id')::uuid;
+ perform pg_temp.fixture_affiliate_capture(o,'refund_chain_second');
+end $fixture$;
+set constraints all immediate;
+do $fixture$
+declare u uuid; p uuid; o pg_temp.site_test_payment_orders%rowtype; s pg_temp.commercial_test_settlements%rowtype; n pg_temp.commercial_test_settlements%rowtype; e record;
+begin
+ select id,owner_user_id into strict p,u from pg_temp.site_projects where slug='refund-renewal-chain-fixture';
+ perform set_config('bmwfixture.actor',u::text,true);
+ select * into strict o from pg_temp.site_test_payment_orders where project_id=p and provider_payment_id='pay_aff_refund_chain_first';
+ select * into strict s from pg_temp.commercial_test_settlements where order_id=o.id;
+ select * into strict n from pg_temp.commercial_test_settlements where prior_provider_order_id=s.provider_order_id;
+ if n.starts_at is distinct from s.expires_at then raise exception 'chain fixture missing contiguous renewal';end if;
+ perform pg_temp.commercial_test_record_verified_refund('rfnd_fixture_chain_first',o.provider_payment_id,o.provider_order_id,o.amount_minor,o.amount_minor,'INR',clock_timestamp());
+ if pg_temp.commercial_test_full_refund_read_hold(u,p,s.starts_at) then raise exception 'disabled chain hold active';end if;
+ update pg_temp.commercial_test_refund_entitlement_release set enabled=true;
+ if not pg_temp.commercial_test_full_refund_read_hold(u,p,s.starts_at)
+ or not pg_temp.commercial_test_full_refund_read_hold(u,p,s.expires_at-interval '1 microsecond')
+ or pg_temp.commercial_test_full_refund_read_hold(u,p,n.starts_at)
+ or pg_temp.commercial_test_full_refund_read_hold(u,p,n.expires_at-interval '1 microsecond')
+ or pg_temp.commercial_test_full_refund_read_hold(u,p,n.expires_at)
+ or pg_temp.commercial_test_full_refund_read_hold(gen_random_uuid(),p,s.starts_at)
+ then raise exception 'linked refund chain boundary incorrect';end if;
+ select * into strict e from pg_temp.get_my_site_publishing_entitlement(p);
+ if e.entitlement_status is distinct from 'unavailable' or pg_temp.site_project_has_public_entitlement(p) then raise exception 'future renewal concealed refunded current period';end if;
+ update pg_temp.commercial_test_refund_entitlement_release set enabled=false;
+end $fixture$;
+select 'PASS: linked renewal chain restricts only refunded interval and preserves separately paid future renewal' result;
 rollback;
 `);
