@@ -1,5 +1,6 @@
 import OwnerDraftPrices from "./commercial/OwnerDraftPrices.jsx";
 import GrowthStudio from "./commercial/GrowthStudio.jsx";
+import OwnerFinanceAccess from "./commercial/OwnerFinanceAccess.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { supabase } from "../services/supabase/client.js";
 import { restoreAuthSession } from "./auth/session-restore.js";
@@ -546,7 +547,7 @@ export default function BhavishyaDashboardApp() {
     <nav className="bhavishya-nav" aria-label="Main dashboard navigation">
       <button className={dashboardView === "overview" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "overview"} onClick={() => setDashboardView("overview")}>Overview</button>
       <button className={dashboardView === "reports" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "reports"} onClick={() => setDashboardView("reports")}>Reports</button>
-      <button type="button" aria-pressed={dashboardView === "pricing"} onClick={() => setDashboardView("pricing")}>Draft prices</button>
+      <button type="button" aria-pressed={dashboardView === "pricing"} onClick={() => setDashboardView("pricing")}>Pricing</button>
       {GROWTH_STUDIO_ENABLED && <button type="button" aria-pressed={dashboardView === "growth"} onClick={()=>setDashboardView("growth")}>Growth Studio</button>}
       <button className={dashboardView === "subscriptions" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "subscriptions"} onClick={() => setDashboardView("subscriptions")}>Subscriptions</button>
       <button className={dashboardView === "reviews" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "reviews"} onClick={() => { setDashboardView("reviews"); setSupportStatusFilter("all"); void loadCustomerReviews(); void loadSupportTickets("all"); }}>Reviews</button>
@@ -591,9 +592,9 @@ export default function BhavishyaDashboardApp() {
     ) : ["templates", "health", "security"].includes(dashboardView) ? (
       <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button>{dashboardView === "templates" ? <OwnerTemplateCatalogue/> : dashboardView === "security" ? <OwnerSecurityStatus key={verifiedOwnerId} supabase={supabase} ownerId={verifiedOwnerId}/> : <OwnerServiceStatus summary={platformSummary} onRefresh={() => setSummaryRefresh(v => v+1)}/>}</section>
     ) : dashboardView === "growth" && GROWTH_STUDIO_ENABLED ? (
-      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={()=>setDashboardView("overview")}>← Back to overview</button><GrowthStudio key={verifiedOwnerId} client={supabase}/></section>
+      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={()=>setDashboardView("overview")}>← Back to overview</button><OwnerFinanceAccess key={verifiedOwnerId} client={supabase}><GrowthStudio client={supabase}/></OwnerFinanceAccess></section>
     ) : dashboardView === "pricing" ? (
-      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><OwnerDraftPrices client={supabase}/></section>
+      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><OwnerFinanceAccess key={verifiedOwnerId} client={supabase}><OwnerDraftPrices client={supabase}/></OwnerFinanceAccess></section>
     ) : dashboardView === "affiliates" && AFFILIATE_OPERATOR_ENABLED ? (
       <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><AffiliateOperatorPanel key={verifiedOwnerId} supabase={supabase} userId={verifiedOwnerId} enabled={status === "owner" && Boolean(verifiedOwnerId)}/></section>
     ) : ["subscriptions", "websites", "customers", "billing"].includes(dashboardView) ? (
