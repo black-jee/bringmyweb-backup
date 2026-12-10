@@ -39,6 +39,10 @@ jobs:
         run: node --test tests/site-studio/commercial-test-dispute-verifier.test.mjs tests/site-studio/commercial-test-dispute-handler.test.mjs
       - name: Type check deployed dispute Edge entrypoint
         run: npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/razorpay-commercial-test-dispute-webhook/index.ts
+      - name: Finance V2 provider transport tests
+        run: node --test tests/site-studio/finance-v2-provider.test.mjs
+      - name: Type check Finance V2 provider endpoint
+        run: npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/finance-v2-provider/index.ts
       - name: Verify built artifacts exist
         run: |
           test -s dist/index.html
