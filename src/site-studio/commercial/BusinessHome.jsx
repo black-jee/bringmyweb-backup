@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowRight, ArrowUpRight, Check, Globe2, GraduationCap, ShoppingBag, MessageCircle, BookOpen, Sparkles, Link2, Palette, MonitorSmartphone, Menu, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Globe2, GraduationCap, ShoppingBag, MessageCircle, BookOpen, Sparkles, Link2, Palette, Headphones, Handshake, X } from "lucide-react";
 import "./business-home.css";
 
 const businesses = {
@@ -7,6 +7,9 @@ const businesses = {
   teach: { packageId:"tpl_skillbridge_education_v1", name:"My SkillBridge", choice:"I teach or coach", detail:"Show your courses and receive student enquiries.", brand:"The Learning Room", heading:"Make your next step count.", description:"Find a course that fits your goals.", action:"Try a course enquiry", response:"On your published SkillBridge website, course enquiries can appear in your website management area. Nothing was sent in this sample.", items:["Foundation course","Exam preparation"] }
 };
 const colours=[{name:"Lavender",value:"#6750a4",soft:"#ede7fa"},{name:"Ocean blue",value:"#2f5ca6",soft:"#e3ecfb"},{name:"Forest green",value:"#286653",soft:"#e4f1e9"}];
+const helpHref="/login?next="+encodeURIComponent("/studio?page=help");
+const affiliateHref="/login?next="+encodeURIComponent("/studio?page=affiliate");
+const photos={sell:{src:"https://images.pexels.com/photos/6621462/pexels-photo-6621462.jpeg?auto=compress&cs=tinysrgb&w=640",alt:"Amber skincare bottles on a light surface",credit:"https://www.pexels.com/photo/set-of-skincare-products-placed-on-white-table-6621462/",author:"Monstera Production"},teach:{src:"https://images.pexels.com/photos/6931032/pexels-photo-6931032.jpeg?auto=compress&cs=tinysrgb&w=640",alt:"Notebook and laptop on a study desk",credit:"https://www.pexels.com/photo/a-person-writing-on-the-notebook-on-the-work-desk-6931032/",author:"Mikhail Nilov"}};
 const startHref=goal=>"/signup?next="+encodeURIComponent("/studio?page=template-preview&template="+businesses[goal].packageId);
 
 export default function BusinessHome({legalPreview=false,affiliateEnabled=false,supportEnabled=false}) {
@@ -14,12 +17,13 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
  const [theme,setTheme]=useState(0);
  const [mobile,setMobile]=useState(false);
  const [enquiry,setEnquiry]=useState(false);
- const seller=goal==="sell", business=businesses[goal], colour=colours[theme];
+ const [failedPhoto,setFailedPhoto]=useState("");
+ const seller=goal==="sell", business=businesses[goal], colour=colours[theme], photo=photos[goal];
  function chooseGoal(next){setGoal(next);setEnquiry(false);}
  return <main className="bh">
    <nav className="bh-nav" aria-label="Main navigation">
      <a className="bh-brand" href="/"><span className="bh-brand-symbol" aria-hidden="true"><Globe2 size={21}/></span><span>BringMyWeb<span className="bh-brand-dot">.</span></span></a>
-     <div className="bh-nav-links"><a href="/">Home</a>{affiliateEnabled&&<a href="/studio?page=affiliate">Affiliate Program</a>}{supportEnabled&&<a href="/studio?page=help">Support</a>}</div><div className="bh-nav-actions"><a className="bh-signin" href="/login">Sign in</a><a className="bh-primary bh-nav-cta" href={startHref(goal)}>Start free <ArrowUpRight size={15}/></a></div>
+     <div className="bh-nav-links"><a href="/">Home</a>{affiliateEnabled&&<a href="/studio?page=affiliate">Affiliate Program</a>}{supportEnabled&&<a href="/studio?page=help">Support</a>}</div><div className="bh-nav-actions">{affiliateEnabled&&<a className="bh-nav-link" href={affiliateHref}>Affiliates</a>}{supportEnabled&&<a className="bh-nav-link" href={helpHref}>Support</a>}<a className="bh-signin" href="/login">Sign in</a><a className="bh-primary bh-nav-cta" href={startHref(goal)}>Start free <ArrowUpRight size={15}/></a></div>
    </nav>
    <header className="bh-hero">
      <div className="bh-hero-copy">
@@ -40,14 +44,15 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
          <div className="bh-stage-orb bh-stage-orb-one"/><div className="bh-stage-orb bh-stage-orb-two"/>
          <div className={"bh-demo-site"+(mobile?" is-mobile":"")}>
            <div className="bh-demo-browser" aria-hidden="true"><i/><i/><i/><span><Link2 size={11}/> Your business link</span></div>
-           <div className="bh-sample-nav"><span><span className="bh-sample-mark">{seller?"S":"L"}</span>{business.brand}</span><Menu size={17} aria-hidden="true"/></div>
-           <div className="bh-demo-banner"><small>{seller?"THOUGHTFULLY CURATED":"LEARN WITH CONFIDENCE"}</small><h2>{business.heading}</h2><p>{business.description}</p><div className={"bh-sample-art "+(seller?"is-shop":"is-learn")} aria-hidden="true">{seller?<><div className="bh-art-sun"/><div className="bh-art-bottle bottle-one"/><div className="bh-art-bottle bottle-two"/><div className="bh-art-stand"/></>:<><div className="bh-art-sun"/><div className="bh-art-book book-one"/><div className="bh-art-book book-two"/><div className="bh-art-cap"><GraduationCap size={36}/></div></>}</div></div>
+           <div className="bh-sample-nav"><span><span className="bh-sample-mark">{seller?"S":"L"}</span>{business.brand}</span><span className="bh-sample-mark" aria-hidden="true"><Link2 size={13}/></span></div>
+           <div className="bh-demo-banner"><small>{seller?"THOUGHTFULLY CURATED":"LEARN WITH CONFIDENCE"}</small><h2>{business.heading}</h2><p>{business.description}</p><div className="bh-sample-photo">{failedPhoto!==goal?<img key={goal} src={photo.src} alt={photo.alt} width={320} height={240} decoding="async" referrerPolicy="no-referrer" onError={()=>setFailedPhoto(goal)}/>:<div className="bh-photo-fallback" aria-label={photo.alt}>{seller?<ShoppingBag size={38}/>:<GraduationCap size={38}/>}</div>}</div></div>
            <div className="bh-demo-items">{business.items.map((title,index)=><article key={title}><span className={"bh-item-art item-"+index} aria-hidden="true">{seller?<ShoppingBag size={22}/>:<BookOpen size={22}/>}</span><strong>{title}</strong><small>Sample {seller?"product":"course"}</small></article>)}</div>
            <button type="button" className="bh-demo-action" aria-expanded={enquiry} onClick={()=>enquiry?setEnquiry(false):setEnquiry(true)}>{seller?<MessageCircle size={16}/>:<BookOpen size={16}/>} {business.action} {enquiry?<X size={14}/>:<ArrowUpRight size={14}/>}</button>
            {enquiry&&<p className="bh-demo-feedback" role="status">{business.response}</p>}
          </div>
        </div>
        <div className="bh-demo-toolbar bh-demo-footer"><span><Palette size={16}/> Try a colour</span><div role="group" aria-label="Sample colours">{colours.map((c,i)=><button key={c.name} type="button" aria-label={c.name} title={c.name} aria-pressed={theme===i} style={{backgroundColor:c.value}} onClick={()=>setTheme(i)}>{theme===i&&<Check size={17}/>}</button>)}</div></div>
+       <p className="bh-photo-credit">Sample photo by <a href={photo.credit} target="_blank" rel="noopener noreferrer">{photo.author} / Pexels</a></p>
      </section>
    </header>
    <section id="why-us" className="bh-simple" aria-label="How it works">
@@ -59,6 +64,7 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
      </div>
    </section>
    <section className="bh-free" id="free-access"><div><span className="bh-kicker">START WITHOUT COMMITMENT</span><h2>Make something you're proud to share.</h2><p>Build and preview your private website for free. No payment details required to start.</p><details><summary>How free publishing and paid access work</summary><p>One 24-hour free publishing trial per eligible account. After it ends, your public website pauses unless you purchase publishing access. Your saved draft remains available. Paid publishing includes a BringMyWeb address and hosting during the purchased period; no automatic renewal. A personal domain is not included. Content and upload limits may apply. Current plans and prices are shown in your workspace before payment.</p></details></div><a className="bh-primary" href={startHref(goal)}>Start creating for free <ArrowRight size={18}/></a></section>
-   <footer className="bh-footer" id="about"><a className="bh-brand" href="/">BringMyWeb<span className="bh-brand-dot">.</span></a><span>Helping small businesses build, publish and share.</span><div className="bh-footer-links">{affiliateEnabled&&<a href="/studio?page=affiliate">Affiliate Program</a>}{supportEnabled&&<a href="/studio?page=help">Support</a>}{legalPreview&&<a href="/?legal-preview=1">Review policy drafts</a>}<a href="/login">Sign in</a><a href="#free-access">Free access terms</a></div></footer>
+   {(affiliateEnabled||supportEnabled)&&<section className="bh-connect" aria-label="Partner and support">{affiliateEnabled&&<a href={affiliateHref}><span className="bh-connect-icon"><Handshake size={23}/></span><span><strong>Become an affiliate</strong><small>Explore the referral programme in your account.</small></span><ArrowRight size={18}/></a>}{supportEnabled&&<a href={helpHref}><span className="bh-connect-icon"><Headphones size={23}/></span><span><strong>Need a hand?</strong><small>Sign in to open your support workspace.</small></span><ArrowRight size={18}/></a>}</section>}
+   <footer className="bh-footer" id="about"><a className="bh-brand" href="/">BringMyWeb<span className="bh-brand-dot">.</span></a><span>Helping small businesses build, publish and share.</span><div className="bh-footer-links">{affiliateEnabled&&<a href="/studio?page=affiliate">Affiliate Program</a>}{supportEnabled&&<a href="/studio?page=help">Support</a>}{legalPreview&&<a href="/?legal-preview=1">Review policy drafts</a>}{affiliateEnabled&&<a href={affiliateHref}>Affiliates</a>}{supportEnabled&&<a href={helpHref}>Support</a>}<a href="/login">Sign in</a><a href="#free-access">Free access terms</a></div></footer>
  </main>;
 }
