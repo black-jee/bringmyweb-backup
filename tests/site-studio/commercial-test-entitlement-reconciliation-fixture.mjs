@@ -221,5 +221,33 @@ begin
  update pg_temp.commercial_test_refund_entitlement_release set enabled=false;
 end $fixture$;
 select 'PASS: linked renewal chain restricts only refunded interval and preserves separately paid future renewal' result;
+`+(()=>{
+ const src=readFileSync(new URL("../../supabase/proposals/commercial-test-access-publishing.sql",import.meta.url),"utf8");
+ const extract=name=>{const start=src.indexOf(name);if(start<0)throw Error("expiry function missing");const end=src.indexOf("$function$;",start);if(end<0)throw Error("expiry function boundary missing");return src.slice(start,end+"$function$;".length)};
+ const h=src.indexOf("create function private.commercial_test_expire_access_publications_internal(");
+ const e=src.indexOf("revoke all on function private.commercial_test_expire_access_publications_internal",h);
+ if(h<0||e<0)throw Error("access expiry helper missing");
+ return remap(src.slice(h,e)+extract("CREATE OR REPLACE FUNCTION public.expire_site_publication_entitlements("));
+})()+`
+-- Refund visibility is reversible at the next independent paid boundary.
+-- Do not convert a temporary refund hold into persistent draft/paused flags.
+do $fixture$
+declare u uuid; p uuid; n pg_temp.commercial_test_settlements%rowtype; b0 jsonb; pub0 jsonb; project0 jsonb;
+begin
+ select id,owner_user_id into strict p,u from pg_temp.site_projects where slug='refund-renewal-chain-fixture';
+ select s.* into strict n from pg_temp.commercial_test_settlements s join pg_temp.site_test_payment_orders o on o.id=s.order_id where o.project_id=p and o.provider_payment_id='pay_aff_refund_chain_second';
+ select to_jsonb(b) into strict b0 from pg_temp.site_billing_accounts b where project_id=p;
+ select to_jsonb(s) into strict pub0 from pg_temp.site_publications s where project_id=p;
+ select to_jsonb(s) into strict project0 from pg_temp.site_projects s where id=p;
+ update pg_temp.commercial_test_refund_entitlement_release set enabled=true;
+ if not pg_temp.commercial_test_full_refund_read_hold(u,p,clock_timestamp()) then raise exception 'expected current refund hold before expiry sweep';end if;
+ perform pg_temp.expire_site_publication_entitlements(clock_timestamp(),2000);
+ if (select to_jsonb(b) from pg_temp.site_billing_accounts b where project_id=p) is distinct from b0
+ or (select to_jsonb(s) from pg_temp.site_publications s where project_id=p) is distinct from pub0
+ or (select to_jsonb(s) from pg_temp.site_projects s where id=p) is distinct from project0 then raise exception 'expiry sweep destroyed future paid coverage';end if;
+ if pg_temp.commercial_test_full_refund_read_hold(u,p,n.starts_at) then raise exception 'future paid coverage remains held';end if;
+ update pg_temp.commercial_test_refund_entitlement_release set enabled=false;
+end $fixture$;
+select 'PASS: actual expiry worker preserves stored publication and future renewal during temporary refund hold' result;
 rollback;
 `);
