@@ -113,3 +113,16 @@ body:has(.bh){margin:0}
 .bh-demo-site.is-mobile .bh-demo-banner{padding:14px 35% 14px 12px}
 .bh-demo-site.is-mobile .bh-demo-banner h2{font-size:1.3rem}
 @media(max-width:420px){.bh-device-switch button{padding:5px 7px;min-height:36px}.bh-demo-heading strong{font-size:.85rem}}
+
+/* Titanium blue and lavender: crisp editorial hierarchy, responsive navigation. */
+.bh{--ink:#25344e;--muted:#52617a;--accent:#5146a8;--line:#dce4ef;background:radial-gradient(ellipse at 88% 12%,#e4e2fc 0,transparent 42%),radial-gradient(ellipse at 10% 55%,#e4edf8 0,transparent 40%),#f8faff}
+.bh-nav-links{display:flex;align-items:center;gap:clamp(12px,2vw,25px);font-size:.86rem;font-weight:650}
+.bh-nav-links a{display:flex;align-items:center;min-height:44px;color:var(--muted)}
+.bh-nav-links a:hover,.bh-footer-links a:hover{color:var(--accent);text-decoration:underline;text-underline-offset:4px}
+.bh-goals button{box-shadow:0 3px 10px #25344e08}
+.bh-interactive{border-color:#d5dbea;box-shadow:0 24px 60px #25344e1a}
+.bh .bh-primary{background:linear-gradient(115deg,#5146a8,#4169c9)}
+.bh .bh-primary:hover{background:#423b91}
+.bh-footer-links a{display:inline-flex;align-items:center;min-height:44px}
+@media(max-width:800px){.bh-nav{flex-wrap:wrap}.bh-nav-links{order:3;flex-basis:100%;gap:22px;border-top:1px solid var(--line);padding-top:4px}.bh-nav-links a{min-height:40px}.bh-nav-actions{margin-left:auto}}
+@media(max-width:420px){.bh-nav-links{gap:16px;font-size:.8rem}.bh-nav-links a{min-height:44px}.bh-nav{gap:7px}}
