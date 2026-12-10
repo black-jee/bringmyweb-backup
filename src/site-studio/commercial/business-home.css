@@ -152,3 +152,21 @@ body:has(.bh){margin:0;background:#f8fafc;background-image:radial-gradient(at 88
 /* Keep miniature heading sizing independent of the landing's section titles. */
 .bh .bh-demo-banner h2{font-size:clamp(1.35rem,2.5vw,1.95rem);color:white;line-height:1.1}
 .bh .bh-demo-site.is-mobile .bh-demo-banner h2{font-size:1.4rem}
+
+/* Luxury sample palettes only: leave the public landing's indigo/blue identity intact. */
+.bh-demo-stage{background:radial-gradient(circle at 85% 15%,var(--demo-detail),transparent 57%),linear-gradient(155deg,#f8fafc,var(--demo-soft))}
+.bh-demo-site{background:var(--demo-soft);border-color:var(--demo-detail)}
+.bh-demo-browser,.bh-mini-footer{background:var(--demo-soft);border-color:var(--demo-detail)}
+.bh-sample-nav{color:var(--demo-accent);background:var(--demo-soft)}
+.bh-sample-mark{box-shadow:0 0 0 1px var(--demo-metal)}
+.bh-sample-share{background:var(--demo-detail)}
+.bh-demo-banner::after{background:linear-gradient(90deg,color-mix(in srgb,var(--demo-accent) 92%,#000) 0%,color-mix(in srgb,var(--demo-accent) 65%,transparent) 57%,transparent 100%)}
+.bh-sample-caption{border-left:2px solid var(--demo-metal);padding-left:8px}
+.bh-collection-head h3,.bh-demo-items strong,.bh-mini-footer strong{color:var(--demo-accent)}
+.bh-demo-items article{background:#fff;border-color:var(--demo-detail)}
+.bh-mini-about{background:var(--demo-detail);border-left:2px solid var(--demo-metal)}
+.bh .bh-demo-action{box-shadow:0 6px 16px -5px var(--demo-accent);border:1px solid var(--demo-metal)}
+.bh .bh-palette-label>span{display:grid;gap:2px}
+.bh .bh-palette-label strong{color:var(--ink);font-size:.77rem;font-weight:700}
+.bh-swatches button{position:relative}
+.bh-swatches button svg{background:#0f172a99;border-radius:50%;padding:2px;width:21px;height:21px}
