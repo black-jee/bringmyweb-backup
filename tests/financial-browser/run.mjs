@@ -5,9 +5,11 @@ const base="http://127.0.0.1:4178/tests/financial-browser/index.html";
 try{
  for(const width of [390,1280]){
   const page=await browser.newPage({viewport:{width,height:844}});
-  const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  const errors=[];page.on("pageerror",e=>{errors.push(e.message);console.error("Browser exception:",e.message);});
+  page.on("console",m=>{if(m.type()==="error")console.error("Browser console:",m.text());});
+  page.on("response",r=>{if(r.status()>=400)console.error("HTTP",r.status(),r.url());});
   await page.goto(base);
-  await page.getByRole("button",{name:"Choose Monthly",exact:true}).waitFor();
+  try{await page.getByRole("button",{name:"Choose Monthly",exact:true}).waitFor({timeout:10000});}catch(e){console.error("Fixture page:",page.url(),await page.title(),(await page.locator("body").innerText()).slice(0,3000));throw e;}
   assert.equal(await page.evaluate(()=>window.fixture.quotes),0,"no implicit quote");
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"no horizontal overflow");
   await page.getByRole("button",{name:"Choose Monthly",exact:true}).click();
