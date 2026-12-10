@@ -1,6 +1,7 @@
 import { TemplateStartReview, CommercialPriceShowcase } from "./commercial/CommercialPriceShowcase.jsx";
 import { CommercialCheckout } from "./commercial/CommercialCheckout.jsx";
 import { CommercialBillingHistory } from "./commercial/CommercialBillingHistory.jsx";
+import FinancePublish from "./finance-v2/FinancePublish.jsx";
 import {CREATIVE_PACKAGES} from "./packages/business-creative-presets.js";
 import {canOpenSiteEnquiries} from "./refresh/site-enquiry-access.js";
 import {SKILL_PACKAGE} from "./packages/skillbridge-education/design-presets.js";
@@ -2606,6 +2607,18 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   };
 
   if (routeRestoring && !activeDraft && !inboxSite) return <StudioLoadingState title="Restoring your page" description="Reopening your website and saved work…" variant="rows" count={3}/>;
+
+  // Finance V2 Preview owns the complete Publish route. Legacy components below
+  // remain exclusively for non-V2 environments and historical recovery.
+  if (screen === "publish-plans" && activeDraft && COMMERCIAL_PRICING_PREVIEW) return <StudioRefreshShell className="studio-billing-page studio-publish-choice-page" activeScreen="billing" breadcrumb="Publish" onNavigate={setScreen} onSignOut={onSignOut}>
+    {paymentConsent && <PaymentConsentDialog key={paymentConsent.id} request={paymentConsent} onResolve={resolvePaymentConsent}/>}
+    {legalReview && legalReview.scope===currentLegalScope && <PolicyAcceptanceDialog key={legalReview.scope+":"+legalReview.state.version} client={supabase} state={legalReview.state} onResolve={resolveLegalReview}/>}
+    <section className="studio-dashboard" ref={checkoutPageRef} tabIndex={-1}>
+      <button type="button" className="studio-back" onClick={()=>setScreen("site-preview")}><ArrowLeft size={16}/> Back to website</button>
+      {error&&<p role="alert" className="studio-alert">{error}</p>}
+      <FinancePublish key={user.id+":"+activeDraft.draftId} client={supabase} projectId={activeDraft.projectId} draftId={activeDraft.draftId} packageId={activeDraft.packageId} templateName={getSiteStudioTemplate(activeDraft.packageId)?.metadata.name} disabled={trialActivationBusy||upgradeBusy} trialAction={currentTrialAction||currentComplimentaryAction} activeAccess={currentPaidAccess||currentComplimentaryAction==="republish"} onTrial={()=>void startTrialActivation()} onBilling={()=>setScreen("test-payments")} loadCheckout={loadRazorpayCheckout} reviewPolicies={()=>reviewPublishingPolicies(activeDraft)} confirmPayment={requestPaymentConsent} onBusy={setCheckoutBusy} onVerified={async()=>{setEntitlementRefresh(v=>v+1);await loadSites();await loadTestPaymentTransactions();}}/>
+    </section>
+  </StudioRefreshShell>;
 
   if (screen === "publish-plans" && activeDraft) return <StudioRefreshShell className="studio-billing-page studio-publish-choice-page" activeScreen="billing" breadcrumb="Choose a publishing plan" onNavigate={(next) => { if (next === "sites") { setScreen("sites"); return; } setScreen(next); }} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     {paymentConsent && <PaymentConsentDialog key={paymentConsent.id} request={paymentConsent} onResolve={resolvePaymentConsent}/>}
