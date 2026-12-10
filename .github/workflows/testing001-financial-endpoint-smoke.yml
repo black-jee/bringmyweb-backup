@@ -44,6 +44,7 @@ jobs:
           }
           smoke create-site-test-payment-order POST '401'
           smoke reconcile-commercial-test-upgrade-review POST '401'
+          smoke reconcile-commercial-test-refund POST '401'
           smoke razorpay-commercial-test-dispute-webhook GET '405'
           smoke razorpay-commercial-test-dispute-webhook POST '503|401'
-          echo 'PASS: unauthenticated checkout/review rejected; dispute handler rejects method and unsigned delivery'
+          echo 'PASS: unauthenticated checkout/review/refund rejected; dispute handler rejects method and unsigned delivery'
