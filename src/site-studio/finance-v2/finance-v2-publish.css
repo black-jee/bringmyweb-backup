@@ -27,3 +27,13 @@
 .fv2-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .fv2-plan:focus-within,.fv2-publish button:focus-visible{outline:3px solid #aaa6ee;outline-offset:3px}
 @media(max-width:520px){.fv2-publish{padding:12px 0 20px}.fv2-card,.fv2-access{padding:13px;border-radius:14px}.fv2-access{grid-template-columns:1fr}.fv2-plan{gap:9px;padding:12px}.fv2-plan.is-selected{padding:11px}.fv2-plan strong{font-size:1.05rem}}
+
+.fv2-history,.fv2-legacy-history{width:100%;max-width:760px;margin-inline:auto;box-sizing:border-box;min-width:0}
+.fv2-history header,.fv2-history-record{display:grid;gap:8px}
+.fv2-history-record{padding:0 0 14px;border-bottom:1px solid #e0e5ef;min-width:0}
+.fv2-history-record .fv2-total{border-top:0;padding-top:4px;align-items:flex-start}
+.fv2-history-record .fv2-total span{min-width:0;overflow-wrap:anywhere}
+.fv2-history-record .fv2-total strong{white-space:nowrap;font-size:1.2rem}
+.fv2-history-record p,.fv2-history header p{margin:0;color:#53627b;line-height:1.5;font-size:.89rem}
+.fv2-legacy-history summary{cursor:pointer;font-weight:700;color:#25344e}
+.fv2-legacy-history[open]>section{margin-top:14px;min-width:0}
