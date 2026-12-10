@@ -124,3 +124,7 @@ verify_jwt = false
 # Internal Test Mode review endpoint, service role + reconciliation token.
 [functions.reconcile-commercial-test-upgrade-review]
 verify_jwt = true
+
+# Test-only provider webhook; raw HMAC and provider identity verified inside.
+[functions.razorpay-commercial-test-dispute-webhook]
+verify_jwt = false
