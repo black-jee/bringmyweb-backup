@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
-import { isTesting001, getTestReconciliationJSON } from "../_shared/test-reconciliation-transport.mjs";
+import { isTesting001, getTestReconciliationJSON, assessTestOrderAttempts } from "../_shared/test-reconciliation-transport.mjs";
 import { razorpayPaymentEvidenceHash } from "../_shared/razorpay-webhook-core.js";
 const SITE_PUBLISHING_ALLOWED_ORIGINS = Object.freeze([
   "https://bringmyweb-backup.vercel.app",
@@ -53,7 +53,7 @@ function isRecord(value: unknown): value is Record<string, any> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 function parseRazorpayReceiptOrderCollection(payload: unknown, expected: Record<string, any>) {
-  if (!isRecord(payload) || !Array.isArray(payload.items)) throw new TypeError("invalid_reconciliation_order_collection");
+  if (!isRecord(payload) || !Array.isArray(payload.items) || payload.count !== payload.items.length || payload.items.length >= 100) throw new TypeError("invalid_reconciliation_order_collection");
   const matches = payload.items.filter((item: unknown) => isRecord(item) && item.receipt === expected.receipt);
   if (matches.length === 0) throw new TypeError("reconciliation_order_not_found");
   if (matches.length !== 1) throw new TypeError("reconciliation_multiple_receipt_matches");
@@ -61,24 +61,12 @@ function parseRazorpayReceiptOrderCollection(payload: unknown, expected: Record<
   if (typeof order.id !== "string" || !/^order_[A-Za-z0-9_-]{1,120}$/.test(order.id)) throw new TypeError("invalid_reconciliation_order_id");
   if (order.amount !== expected.amountPaise || order.currency !== expected.currency || order.receipt !== expected.receipt) throw new TypeError("reconciliation_order_mismatch");
   if (!["created", "attempted", "paid"].includes(order.status)) throw new TypeError("reconciliation_order_state_unsupported");
-  const amountPaid = order.amount_paid === null ? 0 : order.amount_paid;
+  const amountPaid = order.amount_paid;
   if (!Number.isSafeInteger(amountPaid) || amountPaid < 0 || amountPaid > order.amount) throw new TypeError("reconciliation_order_paid_amount_invalid");
+  if (order.amount_due !== order.amount - amountPaid || !Number.isSafeInteger(order.attempts) || order.attempts < 0) throw new TypeError("reconciliation_order_balance_invalid");
   if (order.status === "paid" && amountPaid !== order.amount) throw new TypeError("reconciliation_order_not_fully_paid");
-  return { orderId: order.id, receipt: order.receipt, amountPaise: order.amount, currency: order.currency, status: order.status, amountPaid };
+  return { orderId: order.id, receipt: order.receipt, amountPaise: order.amount, currency: order.currency, status: order.status, amountPaid, amountDue: order.amount_due, attempts: order.attempts };
 }
-function parseRazorpayCapturedPaymentCollection(payload: unknown, expected: Record<string, any>) {
-  if (!isRecord(payload) || !Array.isArray(payload.items)) throw new TypeError("invalid_reconciliation_payment_collection");
-  const captured = payload.items.filter((item: unknown) => isRecord(item) && item.order_id === expected.orderId && item.status === "captured" && item.captured === true);
-  if (captured.length === 0) throw new TypeError("reconciliation_captured_payment_not_found");
-  if (captured.length !== 1) throw new TypeError("reconciliation_multiple_captured_payments");
-  const payment = captured[0];
-  if (typeof payment.id !== "string" || !/^pay_[A-Za-z0-9_-]{1,120}$/.test(payment.id)) throw new TypeError("invalid_reconciliation_payment_id");
-  if (payment.amount !== expected.amountPaise || payment.currency !== expected.currency) throw new TypeError("reconciliation_payment_amount_or_currency_mismatch");
-  if (!Number.isSafeInteger(payment.created_at) || payment.created_at <= 0) throw new TypeError("reconciliation_payment_created_at_invalid");
-  if (!Number.isFinite(new Date(payment.created_at * 1000).getTime())) throw new TypeError("reconciliation_payment_created_at_invalid");
-  return { paymentId: payment.id, orderId: expected.orderId, amountPaise: payment.amount, currency: payment.currency, createdAt: payment.created_at };
-}
-
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function json(status: number, body: Record<string, unknown>, origin = "") {
@@ -210,7 +198,7 @@ Deno.serve(async (req: Request) => {
         keyId,
         keySecret,
       );
-      collection = { items: [knownOrder] };
+      collection = { count: 1, items: [knownOrder] };
     } else {
       const query = new URLSearchParams({ receipt: context.receipt, count: "100" });
       collection = await providerGet(
@@ -254,57 +242,29 @@ Deno.serve(async (req: Request) => {
     return respond(503, { error: "provider_order_attach_unavailable" });
   }
 
-  if (providerOrder.status !== "paid") {
-    // "attempted" is not proof that the customer has no in-flight or
-    // authorized payment. Keep the existing intent blocked until webhook or
-    // a later provider lookup resolves it. Only a never-attempted order with
-    // zero paid amount can be safely described as not paid.
-    if (providerOrder.status === "created" && providerOrder.amountPaid === 0) {
-      return respond(200, { ok: true, reconciled: true, payment: "not_paid" });
-    }
-    return respond(202, {
-      ok: true,
-      reconciled: true,
-      payment: "awaiting_verified_webhook",
-    });
-  }
-
-  // A paid provider order must have exactly one matching captured payment.
-  // Provider lookup failures remain retryable; no entitlement is granted here.
-  let payment: ReturnType<typeof parseRazorpayCapturedPaymentCollection>;
+  // Fetch all attempts even for apparently unpaid orders. A created status
+  // alone does not establish a complete, consistent absence of payment.
+  let assessment: ReturnType<typeof assessTestOrderAttempts>;
   try {
-    const paymentCollection = await providerGet(
+    const collection = await providerGet(
       `https://api.razorpay.com/v1/orders/${encodeURIComponent(providerOrder.orderId)}/payments`,
       keyId,
       keySecret,
     );
-    payment = parseRazorpayCapturedPaymentCollection(paymentCollection, {
-      orderId: providerOrder.orderId,
-      amountPaise: providerOrder.amountPaise,
-      currency: providerOrder.currency,
-    });
-  } catch (error) {
-    const code = error instanceof Error ? error.message : "payment_lookup_unavailable";
-    const conflict = code === "reconciliation_multiple_captured_payments" ||
-      code === "reconciliation_payment_amount_or_currency_mismatch";
-    if (conflict) {
-      return respond(409, {
-        ok: true,
-        reconciled: true,
-        payment: "manual_review",
-      });
-    }
-    if (code === "reconciliation_captured_payment_not_found") {
-      return respond(202, {
-        ok: true,
-        reconciled: true,
-        payment: "awaiting_verified_webhook",
-      });
-    }
-    // A timeout, malformed provider response, or invalid provider record is
-    // not evidence that no payment exists. Keep this retryable and fail closed.
+    assessment = assessTestOrderAttempts(providerOrder, collection);
+  } catch {
     return respond(503, { error: "provider_payment_lookup_unavailable" });
   }
+  if (assessment.kind === "not_paid") {
+    return respond(200, { ok: true, reconciled: true, payment: "not_paid" });
+  }
+  if (assessment.kind === "pending") {
+    return respond(202, { ok: true, reconciled: true, payment: "awaiting_verified_webhook" });
+  }
+  if (assessment.kind !== "capture" || !assessment.capture) {
+    return respond(409, { ok: true, reconciled: true, payment: "manual_review" });
+  }
+  const payment = assessment.capture;
 
   // Persist provider-API-confirmed capture evidence independently from
   // entitlement fulfillment. A deletion barrier may withhold fulfillment,
@@ -338,6 +298,19 @@ Deno.serve(async (req: Request) => {
       code: typeof evidenceError?.code === "string" ? evidenceError.code.slice(0, 16) : "unknown",
     });
     return respond(503, { error: "provider_payment_evidence_unavailable" });
+  }
+
+  // Preserve the exact capture but do not activate publishing from a
+  // refunded payment, missing refund fields or competing unresolved attempt.
+  if (!assessment.fulfillmentAllowed) {
+    return respond(202, {
+      ok: true,
+      reconciled: true,
+      payment: "captured_publication_pending",
+      evidenceRecorded: true,
+      published: false,
+      retryable: true,
+    });
   }
 
   const { data: finalRows, error: finalError } = await admin.rpc(
