@@ -76,3 +76,10 @@ jobs:
             docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 < "$RUNNER_TEMP/$suite.sql"
             echo "::endgroup::"
           done
+      - name: Validate upgrade capture refund evidence
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          node tests/site-studio/commercial-test-upgrade-verified-refunds-fixture.mjs > "$RUNNER_TEMP/upgrade-refunds.sql"
+          docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 < "$RUNNER_TEMP/upgrade-refunds.sql"
