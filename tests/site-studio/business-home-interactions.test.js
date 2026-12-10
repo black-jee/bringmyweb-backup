@@ -8,13 +8,13 @@ import ts from "typescript";
 // This is component-logic coverage, not a DOM/browser or backend integration test.
 const source=readFileSync(new URL("../../src/site-studio/commercial/BusinessHome.jsx",import.meta.url),"utf8");
 const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText;
-function harness(legalPreview=false){
+function harness(legalPreview=false,affiliateEnabled=false,supportEnabled=false){
   const state=[];let cursor=0;
   const react={createElement:(type,props,...children)=>({type,props:props||{},children}),useState(initial){const index=cursor++;if(!(index in state))state[index]=initial;return [state[index],value=>{state[index]=typeof value==="function"?value(state[index]):value;}];}};
   const exports={};
   const denied=()=>{throw new Error("Public sample attempted an external side effect");};
   runInNewContext(compiled,{exports,URL,encodeURIComponent,require:id=>{if(id==="react")return react;if(id==="./business-home.css")return {};if(id==="lucide-react")return new Proxy({},{get:(_,name)=>String(name)});return denied();},fetch:denied,XMLHttpRequest:denied,navigator:{sendBeacon:denied},window:{open:denied,location:{assign:denied,replace:denied}},localStorage:{setItem:denied},sessionStorage:{setItem:denied}});
-  return ()=>{cursor=0;return exports.default({legalPreview});};
+  return ()=>{cursor=0;return exports.default({legalPreview,affiliateEnabled,supportEnabled});};
 }
 function nodes(x){return Array.isArray(x)?x.flatMap(nodes):x&&typeof x==="object"&&x.type?[x,...nodes(x.children)]:[];}
 function words(x){return Array.isArray(x)?x.map(words).join(""):x&&typeof x==="object"?words(x.children):typeof x==="string"?x:"";}
@@ -47,4 +47,12 @@ test("public landing exposes only informational and authentication links, no pur
     assert.ok(!all.some(x=>x.type==="form"||x.props.onSubmit));
     for(const button of all.filter(x=>x.type==="button"))assert.equal(button.props.type,"button");
   }
+});
+
+test("affiliate and support navigation follows enabled workspace features",()=>{
+ for(const affiliate of [false,true])for(const support of [false,true]){
+  const links=nodes(harness(false,affiliate,support)()).filter(x=>x.type==="a").map(x=>x.props.href);
+  assert.equal(links.filter(x=>x==="/studio?page=affiliate").length,affiliate?2:0);
+  assert.equal(links.filter(x=>x==="/studio?page=help").length,support?2:0);
+ }
 });
