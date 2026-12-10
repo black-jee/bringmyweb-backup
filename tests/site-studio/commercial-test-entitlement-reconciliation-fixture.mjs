@@ -14,7 +14,7 @@ const remap=s=>s.replace(/^\s*(?:begin|commit);\s*$/gim,"")
  .replace(/\b(?:private|public|auth)\.(?=[a-z_])/g,"pg_temp.")
  .replace(/revoke all on (?:function )?pg_temp\.[^;]+;/g,"")
  .replace(/grant execute on function pg_temp\.[^;]+;/g,"");
-const modules=["commercial-test-upgrade-verified-refunds","commercial-test-refund-lock-order","commercial-test-dispute-evidence","commercial-test-entitlement-reconciliation"];
+const modules=["commercial-test-upgrade-verified-refunds","commercial-test-refund-lock-order","commercial-test-dispute-evidence","commercial-test-entitlement-reconciliation","commercial-test-entitlement-coverage-assessment"];
 process.stdout.write(base.stdout.slice(0,cut)+modules.map(n=>remap(readFileSync(new URL("../../supabase/proposals/"+n+".sql",import.meta.url),"utf8"))).join("\n")+`
 do $fixture$
 declare r pg_temp.commercial_test_upgrade_reservations%rowtype;
@@ -37,6 +37,17 @@ begin
  perform pg_temp.commercial_test_record_verified_refund('rfnd_fixture_entitlement_source',o.provider_payment_id,o.provider_order_id,o.amount_minor,o.amount_minor,'INR',stamp);
  if not exists(select 1 from pg_temp.commercial_test_entitlement_reconciliation_segments where purchase_id=r.id and review_status='consumed_source_refund_review' and source_refunded_minor=o.amount_minor) then raise exception 'actual source refund not propagated';end if;
  if not exists(select 1 from pg_temp.commercial_test_entitlement_reconciliation_segments where purchase_id=n.order_id and review_status='independent_paid_segment' and refunded_minor=0 and starts_at=u.expires_at and expires_at=n.expires_at) then raise exception 'independent renewal changed';end if;
+ -- Check actual paid intervals at both edges: no early renewal or extra day.
+ result:=pg_temp.commercial_test_assess_paid_coverage(r.account_id,r.project_id,u.starts_at);
+ if result->>'paid_coverage_status' is distinct from 'financial_review_required' then raise exception 'refunded upgrade incorrectly assessed %',result;end if;
+ result:=pg_temp.commercial_test_assess_paid_coverage(r.account_id,r.project_id,u.expires_at-interval '1 microsecond');
+ if result->>'paid_coverage_status' is distinct from 'financial_review_required' or (result->>'next_independent_segment_start')::timestamptz is distinct from n.starts_at then raise exception 'future renewal applied early %',result;end if;
+ result:=pg_temp.commercial_test_assess_paid_coverage(r.account_id,r.project_id,n.starts_at);
+ if result->>'paid_coverage_status' is distinct from 'independent_segment_present' or result->>'authorization_changed' is distinct from 'false' then raise exception 'renewal start not preserved %',result;end if;
+ result:=pg_temp.commercial_test_assess_paid_coverage(r.account_id,r.project_id,n.expires_at-interval '1 microsecond');
+ if result->>'paid_coverage_status' is distinct from 'independent_segment_present' then raise exception 'paid renewal ends early %',result;end if;
+ result:=pg_temp.commercial_test_assess_paid_coverage(r.account_id,r.project_id,n.expires_at);
+ if result->>'paid_coverage_status' is distinct from 'no_current_paid_segment_observed' then raise exception 'expired renewal incorrectly counted %',result;end if;
  facts:=pg_temp.commercial_test_entitlement_reconciliation_snapshot(r.account_id,r.project_id);
  result:=pg_temp.commercial_test_record_entitlement_review(gen_random_uuid(),r.account_id,r.project_id,'escalate_financial_review','Synthetic integrated reconciliation',facts);
  if result->>'authorization_changed' is distinct from 'false' or result->>'snapshot_current' is distinct from 'true' then raise exception 'integrated review result invalid';end if;
