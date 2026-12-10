@@ -15,13 +15,31 @@ Deno.serve(async(req:Request)=>{
  const token=(req.headers.get("authorization")??"").match(/^Bearer\s+(.+)$/i)?.[1];
  if(!token)return reply(401,{error:"authentication_required"});
  const url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),keyId=Deno.env.get("RAZORPAY_KEY_ID"),keySecret=Deno.env.get("RAZORPAY_KEY_SECRET");
- if(url!=="https://vctyqqzedytovfsayqae.supabase.co"||!anon||!service||!keyId||!keySecret||Deno.env.get("RAZORPAY_MODE")!=="test"||Deno.env.get("DIMW_TEST_PAYMENT_LANE_ENABLED")!=="true"||!/^rzp_test_[A-Za-z0-9]+$/.test(keyId))return reply(503,{error:"finance_v2_provider_unavailable"});
+ if(url!=="https://vctyqqzedytovfsayqae.supabase.co"||!anon)return reply(503,{error:"finance_v2_provider_unavailable"});
+ const testLane=Deno.env.get("RAZORPAY_MODE")==="test"&&Deno.env.get("DIMW_TEST_PAYMENT_LANE_ENABLED")==="true";
+ const testCredentials=Boolean(keyId&&/^rzp_test_[A-Za-z0-9]+$/.test(keyId)&&keySecret);
+ const submitEnabled=Deno.env.get("BMW_FINANCE_V2_CHECKOUT_ENABLED")==="true";
  let body:unknown;
  try{const bytes=await readBodyLimited(req,2048);if(!bytes)return reply(413,{error:"request_too_large"});body=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));}catch{return reply(400,{error:"finance_v2_invalid_request"});}
  try{
   const userClient=createClient(url,anon,{global:{headers:{Authorization:"Bearer "+token}},auth:{persistSession:false,autoRefreshToken:false}});
   const {data,error}=await userClient.auth.getUser(token);
   if(error||!data.user)return reply(401,{error:"invalid_or_expired_session"});
+  // Owner-only, read-only readiness; no order creation, financial mutation,
+  // key values, provider order payloads or customer records in the response.
+  if(body&&typeof body==="object"&&!Array.isArray(body)&&Object.keys(body).length===1&&(body as {action?:unknown}).action==="readiness"){
+   const owner=await userClient.rpc("finance_v2_owner_catalogue");
+   if(owner.error)return reply(403,{error:"finance_v2_owner_mfa_required"});
+   let providerReachable=false;
+   if(testLane&&testCredentials&&keyId&&keySecret){
+    try{
+     const check=await requestRazorpayApi({mode:"test",path:"orders?count=1",method:"GET",keyId,keySecret});
+     providerReachable=check.ok===true&&check.body!==null&&typeof check.body==="object"&&Array.isArray(check.body.items)&&check.body.items.length<=1&&check.body.count===check.body.items.length;
+    }catch{/* No provider details exposed. */}
+   }
+   return reply(200,{target:"Testing001",testLane,testCredentials,serviceCredentialPresent:Boolean(service),submitEnabled,providerReachable,ready:Boolean(testLane&&testCredentials&&service&&submitEnabled&&providerReachable)});
+  }
+  if(!service||!keyId||!keySecret||!testLane||!testCredentials)return reply(503,{error:"finance_v2_provider_unavailable"});
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   const result=await runFinanceV2Provider({body,actor:data.user.id,config:{url,mode:"test",lane:"true",keyId,keySecret,submitFlag:Deno.env.get("BMW_FINANCE_V2_CHECKOUT_ENABLED")},userClient,admin,request:(path:string,method:string,body?:unknown)=>requestRazorpayApi({mode:"test",path,method,body,keyId,keySecret})});
   return reply(result.status,result.body);
