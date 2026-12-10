@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHmac} from "node:crypto";
 import {verifyLegacyFixedPayment} from "../../supabase/functions/_shared/finance-v2-legacy-verifier.mjs";
-import {runFinanceV2Provider,parseFinanceV2Request,checkFinanceV2LegacyReadiness} from "../../supabase/functions/_shared/finance-v2-provider.mjs";
+import {runFinanceV2Provider,parseFinanceV2Request,checkFinanceV2LegacyReadiness,enableFinanceV2GlobalCheckout} from "../../supabase/functions/_shared/finance-v2-provider.mjs";
 const id="00000000-0000-4000-8000-000000000001",actor="00000000-0000-4000-8000-000000000002",receipt="fv2_"+id.replaceAll("-",""),keySecret="fixture_only";
 const config={url:"https://vctyqqzedytovfsayqae.supabase.co",mode:"test",lane:"true",keyId:"rzp_test_fixture",keySecret,submitFlag:"true"};
 const base={order_id:id,payment_mode:"test",currency:"INR",amount_minor:25000,receipt,status:"requesting",provider_order_id:null,claimed:true,project_id:"00000000-0000-4000-8000-000000000003"};
@@ -178,4 +178,18 @@ test("owner diagnostic denies missing owner assurance before privileged lookup",
 test("owner historical diagnostic reports missing provider evidence without claiming verified",async()=>{
  const r=await checkFinanceV2LegacyReadiness({email:"test@example.invalid",config,userClient:{async rpc(){return {data:{account_id:actor}};}},admin:{async rpc(){return {data:{status:"local_match",anchor:legacyAnchor,enabled_plans:1}};}},request:async()=>({ok:false,body:null})});
  assert.equal(r.status,200);assert.equal(r.body.status,"provider_review_required");assert.equal(r.body.enabledPlans,1);
+});
+
+function globalSwitchFixture({cfg=config,status={},ownerError=false,probeOK=true}={}){
+ const calls=[],requests=[];
+ const staged={target:"Testing001",release_revision:4,global_customer_checkout:true,provider_ready:true,fulfillment_ready:true,cutover_ready:true,legacy_new_orders_retired:true,pilot_selected:false};
+ return {calls,requests,run:()=>enableFinanceV2GlobalCheckout({actor,revision:4,reason:"Enable customer testing",config:cfg,userClient:{async rpc(name){calls.push(name);return ownerError?{error:{code:"42501"}}:{data:{...staged,...status}};}},admin:{async rpc(name,args){calls.push(name);assert.equal(args.p_actor,actor);assert.equal(args.p_expected_revision,4);return {data:{target:"Testing001",enabled:true,revision:5,global_customer_checkout:true}};}},request:async(path,method)=>{requests.push({path,method});return {ok:probeOK,body:{count:0,items:[]}};}})};
+}
+test("global activation requires owner, staged release and fresh Test Mode provider probe",async()=>{
+ const f=globalSwitchFixture();const r=await f.run();assert.equal(r.status,200);assert.equal(r.body.enabled,true);assert.deepEqual(f.calls,["finance_v2_owner_release_status","finance_v2_service_enable_global_checkout"]);assert.deepEqual(f.requests,[{path:"orders?count=1",method:"GET"}]);
+});
+test("global activation cannot bypass disabled secret, Live Mode, MFA, stale release or failed provider probe",async()=>{
+ for(const opts of [{cfg:{...config,submitFlag:"false"}},{cfg:{...config,mode:"live"}},{ownerError:true},{status:{release_revision:3}},{status:{global_customer_checkout:false}},{status:{fulfillment_ready:false}},{status:{pilot_selected:true}},{probeOK:false}]){
+  const f=globalSwitchFixture(opts);assert.notEqual((await f.run()).status,200);assert.ok(!f.calls.includes("finance_v2_service_enable_global_checkout"));assert.ok(f.requests.every(x=>x.method==="GET"));
+ }
 });
