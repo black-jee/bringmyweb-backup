@@ -117,3 +117,32 @@
  .bmw-money-history .bmw-billing-record__main{min-width:0;flex-basis:100%}
 }
 @media(prefers-reduced-motion:reduce){#commercial-publishing-options,#commercial-publishing-checkout{scroll-behavior:auto}}
+
+/* Compact Publish page: one amount per option, one active order stage. */
+.bmw-compact-publish{gap:14px;padding:clamp(14px,2.5vw,24px);background:#fff}
+.bmw-compact-publish h2{font-size:1.45rem}
+.bmw-compact-plan-list{display:grid;gap:10px}
+.bmw-compact-publish .bmw-compact-plan{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:14px 16px;border-radius:14px;box-shadow:none;background:#fafaff}
+.bmw-compact-plan-name{display:grid;gap:4px;min-width:0}.bmw-compact-plan-name h3{font-size:1rem;font-weight:750}
+.bmw-compact-plan-name p{font-size:.82rem}
+.bmw-compact-plan-price{display:grid;gap:4px;text-align:right;min-width:0}
+.bmw-compact-publish .bmw-compact-plan-price strong{font-size:1.45rem;white-space:nowrap}
+.bmw-compact-plan-price small{font-size:.75rem;line-height:1.4}
+.bmw-compact-plan .bmw-plan-select{min-height:44px;white-space:normal;font-weight:700}
+.bmw-compact-offer{color:#047857;font-size:.76rem;font-weight:700}
+.bmw-compact-flex{padding:12px 14px;border:1px solid #dce1ef;border-radius:12px;background:#f8f9ff}
+.bmw-compact-flex summary{cursor:pointer;font-weight:700;color:#2e3a59;line-height:1.5}
+.bmw-compact-flex summary span{font-size:.8rem;font-weight:500;margin-left:8px;color:#52617b}
+.bmw-compact-flex[open]>.bmw-flex-card{margin-top:8px;box-shadow:none}
+.bmw-compact-trial{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid #c8e8db;border-radius:12px;background:#effbf6;padding:13px}
+.bmw-compact-trial strong{font-size:1rem;color:#155b42}
+.bmw-compact-mode{margin:0;font-size:.8rem;color:#4f5d76;padding:8px 0}
+.bmw-compact-access-status{padding:10px 14px!important;gap:4px!important;border-radius:12px!important}
+.bmw-compact-access-status>span{font-size:.85rem;line-height:1.4}
+@media(max-width:600px){
+ .bmw-compact-publish .bmw-compact-plan{grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:12px}
+ .bmw-compact-plan .bmw-plan-select{grid-column:1/-1;width:100%}
+ .bmw-compact-publish .bmw-compact-plan-price strong{font-size:1.3rem}
+ .bmw-compact-plan-name h3{font-size:1rem}
+ .bmw-compact-trial button{width:100%}
+}
