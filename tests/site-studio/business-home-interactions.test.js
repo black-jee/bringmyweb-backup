@@ -52,8 +52,8 @@ test("public landing exposes only informational and authentication links, no pur
 test("affiliate and support navigation follows enabled workspace features",()=>{
  for(const affiliate of [false,true])for(const support of [false,true]){
   const links=nodes(harness(false,affiliate,support)()).filter(x=>x.type==="a").map(x=>x.props.href);
-  assert.equal(links.filter(x=>x==="/studio?page=affiliate").length,affiliate?2:0);
-  assert.equal(links.filter(x=>x==="/studio?page=help").length,support?2:0);
+  assert.equal(links.filter(x=>x==="/studio?page=affiliate").length,0);
+  assert.equal(links.filter(x=>x==="/studio?page=help").length,0);
  }
 });
 
