@@ -1,3 +1,4 @@
+import {assessTestOrderAttempts} from "./test-reconciliation-transport.mjs";
 import {razorpayPaymentEvidenceHash,verifyRazorpayCheckoutSignature} from "./razorpay-webhook-core.js";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ORDER=/^order_[A-Za-z0-9_-]{1,120}$/;
@@ -64,19 +65,24 @@ export async function runFinanceV2Provider({body,actor,config,userClient,admin,r
   const orderResult=await request("orders/"+o.provider_order_id,"GET");
   const order=orderResult.body;
   if(!good(orderResult)||order.id!==o.provider_order_id||order.receipt!==o.receipt||order.amount!==o.amount_minor||order.currency!=="INR")return pending(id);
-  if(order.status!=="paid"||order.amount_paid!==o.amount_minor||order.amount_due!==0){
-   if(["check","resume"].includes(input.action)&&o.status==="created"&&["created","attempted"].includes(order.status)&&order.amount_paid===0&&order.amount_due===o.amount_minor){
-    const attempts=await request("orders/"+o.provider_order_id+"/payments","GET");
-    if(!good(attempts)||!Array.isArray(attempts.body.items)||attempts.body.count!==attempts.body.items.length||!Number.isSafeInteger(order.attempts)||order.attempts!==attempts.body.items.length||attempts.body.items.some(p=>!p||p.order_id!==o.provider_order_id||p.status!=="failed"))return pending(id);
+  const attempts=await request("orders/"+o.provider_order_id+"/payments","GET");
+  if(!good(attempts))return pending(id);
+  const assessment=assessTestOrderAttempts({orderId:o.provider_order_id,amountPaise:o.amount_minor,currency:"INR",status:order.status,amountPaid:order.amount_paid,amountDue:order.amount_due,attempts:order.attempts},attempts.body);
+  if(order.status!=="paid"){
+   if(["check","resume"].includes(input.action)&&o.status==="created"&&["created","attempted"].includes(order.status)&&order.amount_paid===0&&order.amount_due===o.amount_minor&&["not_paid","pending"].includes(assessment.kind)&&attempts.body.items.every(p=>p.status==="failed"&&p.captured===false)){
     if(input.action==="resume")return reply(200,{orderRecordId:id,orderId:o.provider_order_id,amount:o.amount_minor,currency:"INR",keyId:config.keyId,mode:"test"});
     return reply(200,{orderRecordId:id,status:"not_paid",sameOrder:true,resumeAllowed:o.resume_allowed===true&&config.submitFlag==="true"});
    }
    return pending(id);
   }
-  let payment;
-  if(input.action==="verify"){const result=await request("payments/"+input.paymentId,"GET");if(!good(result))return pending(id);payment=result.body;if(payment.id!==input.paymentId)return pending(id);}
-  else{const result=await request("orders/"+o.provider_order_id+"/payments","GET");if(!good(result)||!Array.isArray(result.body.items)||result.body.count!==result.body.items.length)return pending(id);const matches=result.body.items.filter(p=>p?.status==="captured"&&p.captured===true);if(matches.length!==1)return pending(id);payment=matches[0];}
-  if(!payment||!PAYMENT.test(payment.id||"")||payment.order_id!==o.provider_order_id||payment.amount!==o.amount_minor||payment.currency!=="INR"||payment.status!=="captured"||payment.captured!==true)return pending(id);
+  if(assessment.kind!=="capture"||!assessment.capture)return pending(id);
+  const selected=attempts.body.items.find(p=>p.id===assessment.capture.paymentId);
+  if(!selected)return pending(id);
+  if(input.action==="verify"&&selected.id!==input.paymentId)return pending(id);
+  const result=await request("payments/"+selected.id,"GET");
+  if(!good(result))return pending(id);
+  const payment=result.body;
+  if(!payment||payment.id!==selected.id||payment.order_id!==o.provider_order_id||payment.amount!==o.amount_minor||payment.currency!=="INR"||payment.status!=="captured"||payment.captured!==true||payment.created_at!==selected.created_at)return pending(id);
   const hash=await razorpayPaymentEvidenceHash(payment);
   const captured=await admin.rpc("finance_v2_record_capture",{p_order:id,p_provider:o.provider_order_id,p_payment:payment.id,p_amount:payment.amount,p_currency:payment.currency,p_created:new Date(payment.created_at*1000).toISOString(),p_hash:hash});
   if(captured.error||captured.data?.recorded!==true||captured.data?.publication_pending!==true)return pending(id);
@@ -84,7 +90,7 @@ export async function runFinanceV2Provider({body,actor,config,userClient,admin,r
   // erase a capture or invite the customer to pay again.
   const capturedPending=()=>reply(202,{orderRecordId:id,status:"captured_publication_pending",evidenceRecorded:true});
   // Refunded or unconfirmed refund status requires reconciliation, not new access.
-  if(payment.amount_refunded!==0||payment.refund_status!=null)return capturedPending();
+  if(!assessment.fulfillmentAllowed||payment.amount_refunded!==0||payment.refund_status!==null)return capturedPending();
   try{
    const fulfillment=await admin.rpc("finance_v2_fulfill",{p_order:id});
    const settled=fulfillment.data;
