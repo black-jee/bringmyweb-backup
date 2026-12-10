@@ -5,6 +5,8 @@ on:
     branches: ["work/commercial-launch-20261209"]
     paths:
       - ".github/workflows/commercial-financial-postgres17.yml"
+      - "tests/site-studio/commercial-test-upgrade-archive-binding-fixture.mjs"
+      - "supabase/proposals/commercial-test-upgrade-archive-binding.sql"
 permissions:
   contents: read
 concurrency:
