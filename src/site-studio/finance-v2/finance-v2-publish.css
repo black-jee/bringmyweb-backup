@@ -58,3 +58,25 @@
 .fv2-checkout-summary .fv2-pay:disabled{opacity:.64}
 @media(max-width:520px){.fv2-card{gap:10px}.fv2-plan{padding:10px;min-height:58px}.fv2-plan.is-selected{padding:10px}.fv2-benefits{font-size:.72rem}.fv2-checkout-summary{padding-top:10px}.fv2-checkout-summary .fv2-pay{min-height:48px!important}}
 @media(prefers-reduced-motion:reduce){.fv2-plan{transition:none}}
+
+/* Shared start, checkout and payment history hierarchy. */
+.fv2-start-card{border-color:#cfccef;background:linear-gradient(145deg,#fff,#f7f6ff)}
+.fv2-start-card .studio-primary{font-size:1rem;font-weight:750;min-height:48px;background:#5751bb;color:white}
+.fv2-section-heading{display:grid;gap:5px}
+.fv2-start-rates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fv2-start-rate{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid #e0e5ef;border-radius:11px;background:#fafbff;min-width:0}
+.fv2-start-rate span{display:grid;gap:3px;font-size:.84rem;font-weight:650;min-width:0}
+.fv2-start-rate small{font-size:.73rem;color:#53627b;font-weight:400}
+.fv2-start-rate strong{font-size:1.08rem;font-variant-numeric:tabular-nums}
+.fv2-empty{display:grid;gap:5px;border:1px dashed #dce4ef;background:#f8f9fd;border-radius:12px;padding:14px}
+.fv2-history-record{display:grid;gap:10px;padding:12px;border:1px solid #e0e5ef;border-radius:12px;background:#fafbff}
+.fv2-history-meta{display:flex;align-items:center;flex-wrap:wrap;gap:8px;justify-content:space-between}
+.fv2-history-meta time{font-size:.75rem;color:#53627b}
+.fv2-history-status{display:inline-flex;width:fit-content;max-width:100%;overflow-wrap:anywhere;font-size:.75rem;font-weight:650;padding:5px 9px;border-radius:7px;background:#eeedf8;color:#474279}
+.fv2-history-status.status-fulfilled{background:#e8f5ee;color:#18624c}
+.fv2-history-status.status-captured_pending,.fv2-history-status.status-reconciliation_required,.fv2-history-status.status-payment_pending{background:#fff2d9;color:#79500b}
+.fv2-history-status.status-cancelled{background:#eceef2;color:#53627b}
+.fv2-period{display:grid;gap:4px;padding:10px;border:1px solid #dce4ef;background:white;border-radius:8px;font-size:.84rem}
+.fv2-period span{font-size:.74rem;color:#53627b}
+.fv2-history-record button{width:100%}
+@media(max-width:520px){.fv2-start-rates{grid-template-columns:minmax(0,1fr)}.fv2-start-rate{padding:10px 12px}.fv2-history-record{padding:10px}.fv2-history-meta{gap:6px}}
