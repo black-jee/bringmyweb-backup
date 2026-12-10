@@ -141,5 +141,40 @@ begin
  or (select to_jsonb(x) from pg_temp.site_publications x where project_id=p) is distinct from before_pub then raise exception 'complimentary fallback changed billing or publication';end if;
 end $fixture$;
 select 'PASS: actual access-pass validator preserves independent complimentary coverage and rejects revoked grant' result;
+`+remap(readFileSync(new URL("../../supabase/proposals/commercial-test-refund-entitlement-publication.sql",import.meta.url),"utf8"))+`
+-- The financial fixture mocks legal policy; test its visibility and publishing
+-- integration contract here, not the legal policy implementation itself.
+create or replace function pg_temp.site_legal_version_access_allowed(uuid,uuid) returns boolean language sql as $$select true$$;
+create or replace function pg_temp.site_legal_action_allowed(uuid,uuid,uuid,bigint) returns boolean language sql as $$select true$$;
+create temp table if not exists site_billing_enforcement_settings(singleton boolean primary key,public_enforcement_enabled boolean not null);
+insert into pg_temp.site_billing_enforcement_settings values(true,false) on conflict(singleton) do update set public_enforcement_enabled=false;
+do $fixture$
+declare u uuid; p uuid; d pg_temp.site_drafts%rowtype; before_versions bigint; before_pub jsonb; before_b jsonb; pass uuid;
+begin
+ select id,owner_user_id into strict p,u from pg_temp.site_projects where slug='refund-owner-reader-fixture';
+ perform set_config('bmwfixture.actor',u::text,true);
+ select * into strict d from pg_temp.site_drafts where project_id=p;
+ select count(*) into before_versions from pg_temp.site_versions where project_id=p;
+ select to_jsonb(x) into strict before_pub from pg_temp.site_publications x where project_id=p;
+ select to_jsonb(b) into strict before_b from pg_temp.site_billing_accounts b where project_id=p;
+ if not pg_temp.site_project_has_preview_entitlement(p) or not pg_temp.site_project_has_public_entitlement(p) then raise exception 'disabled refund release changed existing visibility';end if;
+ update pg_temp.commercial_test_refund_entitlement_release set enabled=true;
+ if pg_temp.site_project_has_preview_entitlement(p) or pg_temp.site_project_has_public_entitlement(p) then raise exception 'refunded site still publicly accessible';end if;
+ perform pg_temp.fixture_blocked(format('select pg_temp.publish_site_version_internal(%L,%s)',d.id,d.revision),'commercial_full_refund_publishing_restricted');
+ if (select count(*) from pg_temp.site_versions where project_id=p)<>before_versions then raise exception 'blocked publish created version';end if;
+ -- A separate active pass is sufficient; the revoked pass remains immutable.
+ pass:=gen_random_uuid();
+ insert into pg_temp.commercial_test_access_passes(id,recipient_email,allowed_package,duration_hours,reason,created_by,created_at)
+ values(pass,'refund-fixture@example.invalid',d.package_id,24,'Second synthetic grant',u,clock_timestamp());
+ insert into pg_temp.commercial_test_access_claims values(pass,u,p,d.package_id,clock_timestamp());
+ insert into pg_temp.commercial_test_access_periods(pass_id,request_id,kind,starts_at,expires_at,duration_hours,recorded_by,recorded_at,reason)
+ values(pass,gen_random_uuid(),'activation',statement_timestamp()-interval '1 hour',statement_timestamp()+interval '23 hours',24,u,clock_timestamp(),'Second synthetic grant');
+ if not pg_temp.site_project_has_preview_entitlement(p) or not pg_temp.site_project_has_public_entitlement(p) then raise exception 'independent grant lost public visibility';end if;
+ -- The prior revoked grant must not be revived; this is a new pass.
+ if (select to_jsonb(b) from pg_temp.site_billing_accounts b where project_id=p) is distinct from before_b
+ or (select to_jsonb(x) from pg_temp.site_publications x where project_id=p) is distinct from before_pub then raise exception 'refund guard changed stored records';end if;
+ update pg_temp.commercial_test_refund_entitlement_release set enabled=false;
+end $fixture$;
+select 'PASS: refund visibility and publishing write guard, release off compatibility and complimentary fallback' result;
 rollback;
 `);
