@@ -1,3 +1,4 @@
+import {verifyLegacyFixedPayment} from "./finance-v2-legacy-verifier.mjs";
 import {assessTestOrderAttempts} from "./test-reconciliation-transport.mjs";
 import {razorpayPaymentEvidenceHash,verifyRazorpayCheckoutSignature,sha256Hex} from "./razorpay-webhook-core.js";
 import {discoverCommercialTestRefunds} from "./commercial-test-refund-discovery.js";
@@ -22,9 +23,25 @@ export async function runFinanceV2Provider({body,actor,config,userClient,admin,r
  if(config.url!=="https://vctyqqzedytovfsayqae.supabase.co"||config.mode!=="test"||config.lane!=="true"||!/^rzp_test_[A-Za-z0-9]+$/.test(config.keyId||"")||!config.keySecret||!UUID.test(actor||""))return unavailable();
  let input;try{input=parseFinanceV2Request(body);}catch{return reply(400,{error:"finance_v2_invalid_request"});}
  const id=input.orderRecordId;
+ // The database chooses whether this exact order carries historical validity.
+ // Never accept historical identities or proof from the browser.
+ const verifyHistorical=async(project)=>{
+  try{
+   const r=await admin.rpc("finance_v2_legacy_provider_anchor",{p_order:id,p_actor:actor});
+   if(r.error||!r.data||typeof r.data.required!=="boolean")return false;
+   if(r.data.required===false)return r.data.anchor===undefined;
+   const anchor=r.data.anchor;
+   if(anchor?.source_kind!=="fixed_purchase"||(project&&anchor.project_id!==project))return false;
+   const proof=await verifyLegacyFixedPayment({anchor,actor,project:anchor.project_id,config,request});
+   if(proof.status!=="capture_matched"||proof.sourceKind!=="fixed_purchase")return false;
+   const observed=await admin.rpc("finance_v2_legacy_provider_observe",{p_order:id,p_actor:actor,p_source:proof.sourceOrderId,p_provider_order:proof.providerOrderId,p_provider_payment:proof.providerPaymentId,p_amount:proof.capturedMinor,p_currency:proof.currency,p_hash:proof.evidenceHash});
+   return !observed.error&&UUID.test(observed.data||"");
+  }catch{return false;}
+ };
  try{
   if(input.action==="submit"){
    if(config.submitFlag!=="true")return reply(503,{error:"finance_v2_checkout_closed"});
+   if(!await verifyHistorical())return pending(id);
    const r=await admin.rpc("finance_v2_claim_provider",{p_order:id,p_actor:actor});
    if(r.error){if(r.error.code==="42501")return reply(404,{error:"finance_v2_order_unavailable"});if(r.error.message==="finance_v2_provider_closed")return reply(503,{error:"finance_v2_checkout_closed"});return pending(id);}
    const o=r.data;
@@ -72,8 +89,9 @@ export async function runFinanceV2Provider({body,actor,config,userClient,admin,r
   const assessment=assessTestOrderAttempts({orderId:o.provider_order_id,amountPaise:o.amount_minor,currency:"INR",status:order.status,amountPaid:order.amount_paid,amountDue:order.amount_due,attempts:order.attempts},attempts.body);
   if(order.status!=="paid"){
    if(["check","resume"].includes(input.action)&&o.status==="created"&&["created","attempted"].includes(order.status)&&order.amount_paid===0&&order.amount_due===o.amount_minor&&["not_paid","pending"].includes(assessment.kind)&&attempts.body.items.every(p=>p.status==="failed"&&p.captured===false)){
-    if(input.action==="resume")return reply(200,{orderRecordId:id,orderId:o.provider_order_id,amount:o.amount_minor,currency:"INR",keyId:config.keyId,mode:"test"});
-    return reply(200,{orderRecordId:id,status:"not_paid",sameOrder:true,resumeAllowed:o.resume_allowed===true&&config.submitFlag==="true"});
+    const canResume=o.resume_allowed===true&&config.submitFlag==="true"&&await verifyHistorical(o.project_id);
+    if(input.action==="resume")return canResume?reply(200,{orderRecordId:id,orderId:o.provider_order_id,amount:o.amount_minor,currency:"INR",keyId:config.keyId,mode:"test"}):pending(id);
+    return reply(200,{orderRecordId:id,status:"not_paid",sameOrder:true,resumeAllowed:canResume});
    }
    return pending(id);
   }
@@ -120,6 +138,7 @@ export async function runFinanceV2Provider({body,actor,config,userClient,admin,r
   }
   if(captured.data.affiliate_review_required===true)return capturedPending();
   try{
+   if(!await verifyHistorical(o.project_id))return capturedPending();
    const fulfillment=await admin.rpc("finance_v2_fulfill",{p_order:id});
    const settled=fulfillment.data;
    if(fulfillment.error||!settled||settled.order_id!==id||settled.project_id!==o.project_id||typeof settled.applied!=="boolean"||typeof settled.expires_at!=="string"||!Number.isFinite(Date.parse(settled.expires_at)))return capturedPending();
