@@ -7,6 +7,7 @@ on:
       - "tests/finance-v2-browser/**"
       - "src/site-studio/SiteStudioWorkspace.jsx"
       - "tests/site-studio/finance-v2-publish-route.test.js"
+      - "tests/site-studio/finance-v2-history-route.test.js"
       - "supabase/functions/_shared/finance-v2-provider.mjs"
       - ".github/workflows/finance-v2-browser.yml"
   workflow_dispatch:
