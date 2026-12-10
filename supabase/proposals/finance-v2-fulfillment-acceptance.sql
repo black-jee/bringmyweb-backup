@@ -22,7 +22,7 @@ begin
  insert into finance_v2_order_checks values('different template plan rejected',true);
  begin perform public.finance_v2_reserve_order(d.id,plan,1,amount,d.revision,req);raise exception 'closed gate bypass';exception when sqlstate '55000' then if sqlerrm<>'finance_v2_checkout_closed' then raise;end if;end;
  insert into finance_v2_order_checks values('closed payment gate denies new order',true);
- update private.finance_v2_checkout_release set enabled=true,pilot_account_id=actor,pilot_until=clock_timestamp()+interval '1 hour';
+ update private.finance_v2_checkout_release set enabled=true,provider_ready=true,fulfillment_ready=true,cutover_ready=true,pilot_account_id=actor,pilot_until=clock_timestamp()+interval '1 hour';
  begin perform public.finance_v2_reserve_order(d.id,plan,1,1,d.revision,req);raise exception 'tampered amount accepted';exception when serialization_failure then null;end;
  insert into finance_v2_order_checks values('client supplied amount cannot lower price',true);
  begin perform public.finance_v2_reserve_order(d.id,plan,1,amount,d.revision+1,req);raise exception 'stale draft accepted';exception when serialization_failure then null;when sqlstate '55000' then if sqlerrm<>'finance_v2_site_not_payable' then raise;end if;end;
@@ -34,6 +34,7 @@ begin
 
  update private.finance_v2_checkout_release set provider_ready=true;
  claim:=public.finance_v2_claim_provider((o->>'id')::uuid,actor);
+ update private.finance_v2_checkout_release set fulfillment_ready=false;
  if not public.finance_v2_attach_provider((o->>'id')::uuid,'order_fixture_fv2_1',claim->>'receipt',amount,'INR') then raise exception 'attach failed';end if;
  insert into finance_v2_fixture values(actor,d.project_id,d.id,d.revision,plan,second_plan,(o->>'id')::uuid,null);
  perform set_config('request.jwt.claims',jsonb_build_object('role','service_role')::text,true);
