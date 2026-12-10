@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import {assessTestOrderAttempts} from "../../supabase/functions/_shared/test-reconciliation-transport.mjs";
 import { readFile } from "node:fs/promises";
 
 const orderFunction = await readFile(new URL("../../supabase/functions/create-site-publishing-order/index.ts", import.meta.url), "utf8");
@@ -227,36 +228,39 @@ test("order creation and checkout verification share the injectable Test Mode pr
 });
 
 
-test("Test Mode reconciliation treats only a confirmed empty captured-payment list as awaiting webhook", () => {
-  const start = testModeReconciliationFunction.indexOf("const paymentCollection = await providerGet(");
-  const end = testModeReconciliationFunction.indexOf("const { data: finalRows", start);
-  const paymentLookup = testModeReconciliationFunction.slice(start, end);
-  assert.ok(start >= 0 && end > start);
-  assert.match(paymentLookup, /reconciliation_multiple_captured_payments/);
-  assert.match(paymentLookup, /reconciliation_payment_amount_or_currency_mismatch/);
-  assert.match(paymentLookup, /if \(conflict\)[\s\S]*?respond\(409[\s\S]*?manual_review/);
-  assert.match(paymentLookup, /code === "reconciliation_captured_payment_not_found"[\s\S]*?respond\(202[\s\S]*?awaiting_verified_webhook/);
-  assert.match(paymentLookup, /respond\(503, \{ error: "provider_payment_lookup_unavailable" \}\)/);
-  assert.doesNotMatch(paymentLookup, /return respond\(conflict \? 409 : 202/);
+const historicalOrder={orderId:"order_fixture",amountPaise:30000,currency:"INR",status:"created",amountPaid:0,amountDue:30000,attempts:0};
+const historicalAttempt={id:"pay_fixture",order_id:"order_fixture",amount:30000,currency:"INR",status:"failed",captured:false};
+test("Test Mode reconciliation routes complete evidence to distinct unpaid, pending and review responses", () => {
+  const start=testModeReconciliationFunction.indexOf("let assessment: ReturnType<typeof assessTestOrderAttempts>");
+  const end=testModeReconciliationFunction.indexOf("const payment = assessment.capture;",start);
+  assert.ok(start>=0&&end>start);
+  const lookup=testModeReconciliationFunction.slice(start,end);
+  assert.match(lookup,/assessment = assessTestOrderAttempts\(providerOrder, collection\)/);
+  assert.match(lookup,/assessment.kind === "not_paid"[\s\S]*?respond\(200,[\s\S]*?payment: "not_paid"/);
+  assert.match(lookup,/assessment.kind === "pending"[\s\S]*?respond\(202,[\s\S]*?awaiting_verified_webhook/);
+  assert.match(lookup,/assessment.kind !== "capture" \|\| !assessment.capture[\s\S]*?respond\(409,[\s\S]*?manual_review/);
+  assert.equal(assessTestOrderAttempts(historicalOrder,{count:0,items:[]}).kind,"not_paid");
+  assert.equal(assessTestOrderAttempts({...historicalOrder,status:"attempted",attempts:1},{count:1,items:[historicalAttempt]}).kind,"pending");
+  assert.equal(assessTestOrderAttempts({...historicalOrder,status:"paid",amountPaid:30000,amountDue:0},{count:0,items:[]}).kind,"review");
 });
-
 test("Test Mode reconciliation never treats provider transport or malformed-response errors as proof of no payment", () => {
-  const start = testModeReconciliationFunction.indexOf("const paymentCollection = await providerGet(");
-  const end = testModeReconciliationFunction.indexOf("const { data: finalRows", start);
-  const paymentLookup = testModeReconciliationFunction.slice(start, end);
-  assert.match(paymentLookup, /provider_payment_lookup_unavailable/);
-  assert.match(paymentLookup, /reconciliation_captured_payment_not_found/);
-  assert.match(paymentLookup, /not evidence that no payment exists/);
+  assert.match(testModeReconciliationFunction,/assessment = assessTestOrderAttempts\(providerOrder, collection\);\s*} catch \{\s*return respond\(503, \{ error: "provider_payment_lookup_unavailable" \}\)/);
+  for(const collection of [null,{}, {count:1,items:[]},{count:1,items:[historicalAttempt]},{count:0,items:[historicalAttempt]}]){
+    assert.equal(assessTestOrderAttempts(historicalOrder,collection).kind,"review");
+  }
 });
-
-
 test("Test Mode reconciliation never calls an attempted order definitively unpaid", () => {
-  const orderStatusBranch = testModeReconciliationFunction.slice(
-    testModeReconciliationFunction.indexOf("if (providerOrder.status !== \"paid\")"),
-    testModeReconciliationFunction.indexOf("// A paid provider order must have exactly one matching captured payment"),
-  );
-  assert.match(orderStatusBranch, /providerOrder\.status === "created" && providerOrder\.amountPaid === 0/);
-  assert.match(orderStatusBranch, /payment: "not_paid"/);
-  assert.match(orderStatusBranch, /payment: "awaiting_verified_webhook"/);
-  assert.match(orderStatusBranch, /"attempted" is not proof/);
+  for(const status of ["failed","authorized","created"]){
+    const result=assessTestOrderAttempts({...historicalOrder,status:"attempted",attempts:1},{count:1,items:[{...historicalAttempt,status}]});
+    assert.equal(result.kind,"pending");
+    assert.equal(result.fulfillmentAllowed,false);
+  }
+  assert.equal(assessTestOrderAttempts({...historicalOrder,status:"attempted",attempts:1},{count:0,items:[]}).kind,"review");
+});
+test("Test Mode reconciliation persists capture evidence before a separate refund-safe fulfillment decision", () => {
+  const record=testModeReconciliationFunction.indexOf('"record_site_test_payment_webhook_evidence"');
+  const guard=testModeReconciliationFunction.indexOf("if (!assessment.fulfillmentAllowed)");
+  const fulfill=testModeReconciliationFunction.indexOf('"fulfill_site_test_payment_webhook_evidence"');
+  assert.ok(record>=0&&guard>record&&fulfill>guard);
+  assert.match(testModeReconciliationFunction.slice(guard,fulfill),/payment: "captured_publication_pending"[\s\S]*?evidenceRecorded: true[\s\S]*?published: false/);
 });
