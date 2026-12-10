@@ -19,11 +19,11 @@ do $$declare a pg_temp.commercial_test_upgrade_review_archives%rowtype;j pg_temp
  perform pg_temp.fixture_blocked(format('select pg_temp.commercial_test_require_archived_upgrade_review(%L,%L)',j.reservation_id,orphan),'commercial_upgrade_archived_review_required');
  perform pg_temp.fixture_blocked(format('select pg_temp.commercial_test_require_archived_upgrade_review(%L,%L)',gen_random_uuid(),c.id),'commercial_upgrade_archived_review_required');
  if exists(select 1 from pg_temp.commercial_test_upgrade_activations) then raise exception 'archive check activated entitlement';end if;
-end $;
+end $$;
 set constraints all immediate;
 select 'archive binding helper passed' result;
 set constraints all deferred;
-do $declare a pg_temp.commercial_test_upgrade_review_archives%rowtype;j pg_temp.commercial_test_upgrade_review_jobs%rowtype;c pg_temp.commercial_test_upgrade_clearances%rowtype;r pg_temp.commercial_test_upgrade_reservations%rowtype;orphan uuid;prior jsonb;result jsonb;replay jsonb;oldpub jsonb;oldacq bigint;begin
+do $$declare a pg_temp.commercial_test_upgrade_review_archives%rowtype;j pg_temp.commercial_test_upgrade_review_jobs%rowtype;c pg_temp.commercial_test_upgrade_clearances%rowtype;r pg_temp.commercial_test_upgrade_reservations%rowtype;orphan uuid;prior jsonb;result jsonb;replay jsonb;oldpub jsonb;oldacq bigint;begin
  select * into strict a from pg_temp.commercial_test_upgrade_review_archives;
  select * into strict j from pg_temp.commercial_test_upgrade_review_jobs where id=a.job_id;
  select * into strict c from pg_temp.commercial_test_upgrade_clearances where id=a.clearance_id;
@@ -53,7 +53,7 @@ do $declare a pg_temp.commercial_test_upgrade_review_archives%rowtype;j pg_temp.
  if replay->>'duplicate' is distinct from 'true' or (replay-'duplicate') is distinct from (result-'duplicate') then raise exception 'archived activation replay invalid';end if;
  perform pg_temp.fixture_blocked(format('select pg_temp.commercial_test_activate_upgrade(%L,%L)',r.id,orphan),'commercial_upgrade_activation_replay_conflict');
  if (select count(*) from pg_temp.commercial_test_upgrade_activations)<>1 or (select count(*) from pg_temp.commercial_test_acquisitions)<>oldacq or (select to_jsonb(p) from pg_temp.site_publications p where project_id=r.project_id) is distinct from oldpub then raise exception 'archived activation modified unrelated evidence';end if;
-end $;
+end $$;
 set constraints all immediate;
 select 'archived upgrade activation and atomic rollback passed' result;
 rollback;
