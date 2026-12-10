@@ -8,8 +8,9 @@ export default function FinancePlanManager({client}){
  const [rows,setRows]=useState(null),[form,setForm]=useState(null),[version,setVersion]=useState(0),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
  const lock=useRef(false),alive=useRef(false);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
- useEffect(()=>{let active=true;setRows(null);
- client.rpc("finance_v2_owner_catalogue").then(({data,error})=>{if(error)throw Error();const result=validRows(data);if(active)setRows(result);}).catch(()=>{if(active)setError("Unable to load plans. Verify your owner session and refresh.");});return()=>{active=false;};},[client,version]);
+ useEffect(()=>{let active=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);setRows(null);
+ (async()=>{try{const {data,error}=await client.rpc("finance_v2_owner_catalogue").abortSignal(controller.signal);if(error)throw Error();const result=validRows(data);if(active)setRows(result);}catch{if(active)setError("Unable to load plans. Verify your owner session and refresh.");}finally{clearTimeout(timer);}})();
+ return()=>{active=false;clearTimeout(timer);controller.abort();};},[client,version]);
  const set=(k,v)=>setForm(old=>({...old,[k]:v}));
  function start(row){setError("");setNotice("");setForm(row?{...row,days:String(row.days),price:String(row.amount_minor/100),intro:row.first_amount_minor===null?"":String(row.first_amount_minor/100),commission:String(row.affiliate_bps/100),reason:""}:fresh());}
  const price=form?decimal(form.price):null,intro=form?.intro?decimal(form.intro):null,commission=form?decimal(form.commission):null,days=Number(form?.days);
