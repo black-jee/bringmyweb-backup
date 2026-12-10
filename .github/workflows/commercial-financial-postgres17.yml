@@ -16,6 +16,7 @@ on:
       - "supabase/proposals/commercial-test-upgrade-financial-holds.sql"
       - "supabase/proposals/commercial-test-affiliate-financial-holds.sql"
       - "supabase/proposals/commercial-test-entitlement-reconciliation.sql"
+      - "supabase/proposals/commercial-test-entitlement-coverage-assessment.sql"
       - "tests/site-studio/commercial-test-entitlement-reconciliation-fixture.mjs"
 permissions:
   contents: read
