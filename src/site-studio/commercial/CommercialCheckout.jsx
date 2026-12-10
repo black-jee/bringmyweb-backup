@@ -1,7 +1,7 @@
 import React, {useEffect,useRef,useState} from "react";
 import {selectedPublishingTerm} from "./commercial-plan-presentation.mjs";
 import {FlexPublishReview} from "./FlexPublishReview.jsx";
-import {validateQuote,validateCheckoutState,reservationAction,submitCheckout,reconcileCheckout,verifyCheckout} from "./commercial-test-client.js";
+import {validateQuote,validateCheckoutState,reservationAction,submitCheckout,reconcileCheckout,verifyCheckout,checkoutCustomerMessage} from "./commercial-test-client.js";
 const FLEX_UI = import.meta.env.VITE_FLEX_PUBLISH_REVIEW !== "false" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
 const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const messages={verified:"Payment verified. Refresh My Sites and Billing to check the current publishing access.",captured:"Payment received. Publication is still pending. Do not pay again.",unpaid:"The same order is not paid. Continue it only after checking its status.",unknown:"Payment status is uncertain. Do not start another payment. Check the same order."};
@@ -43,6 +43,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
   setHandledSelection(requestedSelection);
   const next=selectedPublishingTerm(requestedSelection,state);
   if(!next||(next.flex&&!FLEX_UI)){
+   onClearSelection?.();
    setMessage(state.reservation?"Resolve your existing saved order before choosing another plan.":"This publishing option is not currently available. Refresh the price and order status.");
    return;
   }
@@ -67,7 +68,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
    lock.current=true;setBusy(true);onBusy(true);setMessage("");
    let modalOpened=false;
    try{modalOpened=await task()===true;}
-   catch{if(alive.current)setMessage("Could not confirm this action. Refreshing the saved order; do not create another payment.");}
+   catch(error){if(alive.current)setMessage(checkoutCustomerMessage(error));}
    finally{if(!modalOpened)finish();}
  }
  const budgetExceeded=quote?.price_reason==="flex"&&flexSelection.current?.unspent_budget_minor!=null&&quote.due_minor>flexSelection.current.due_minor+flexSelection.current.unspent_budget_minor;
@@ -75,13 +76,15 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
    if((quote?.price_reason==="monthly"&&state?.monthly_enabled!==true)||(quote?.price_reason==="exceptional"&&state?.exception_enabled!==true)||budgetExceeded||action!=="reserve"||!quote||Date.parse(quote.expires_at)<=Date.now()||(quote.price_reason==="flex"&&(!FLEX_UI||state.flex_enabled!==true)))throw Error();
    if(request.current?.quote!==quote.quote_id)request.current={quote:quote.quote_id,id:crypto.randomUUID()};
    const result=await client.rpc("commercial_test_reserve_quote",{p_quote:quote.quote_id,p_request:request.current.id});
-   if(result.error||result.data?.status!=="reserved")throw Error();
+   if(result.error)throw result.error;
+   if(result.data?.status!=="reserved")throw Error();
    setMessage("Price reserved. Review the exact amount before opening Test Mode checkout.");
  });
  const cancel=()=>perform(async()=>{
    if(!sameSite||!r.can_cancel)throw Error();
    const result=await client.rpc("commercial_test_cancel_reservation",{p_id:r.id});
-   if(result.error||result.data!==true)throw Error();
+   if(result.error)throw result.error;
+   if(result.data!==true)throw Error();
    request.current=null;if(sharedPlanSelection){setTerm(null);onClearSelection?.();flexSelection.current=null;}setMessage("Reservation released. Choose another plan when ready.");
  });
  const check=()=>perform(async()=>{if(!sameSite||!r.order_id)throw Error();await report(await reconcileCheckout(client,r.order_id));});
@@ -147,7 +150,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
      {r.price_reason==="monthly"&&state.monthly_enabled!==true&&<p>New monthly payments are disabled. Resolve or release the existing order.</p>}
      {r.price_reason==="flex"&&<p>Frozen daily price: {money(r.flex_daily_minor)}. {state.flex_enabled!==true?"New Flex payments are disabled; use recovery or release the unstarted reservation.":""}</p>}
      <p>{["monthly","flex"].includes(r.price_reason)?"Future purchases use the then-current rate.":<>Current renewal price: {money(r.renewal_minor)}.</>} No automatic renewal.</p>
-     <p role="status">{r.status==="reserved"?"Reserved until "+new Date(r.expires_at).toLocaleString():"Saved payment order · "+r.order_status.replaceAll("_"," ")}</p>
+     <p className="bmw-money-info" role="status">{r.status==="reserved"?"Price held until "+new Date(r.expires_at).toLocaleString()+". Payment has not started.":r.order_status==="captured_pending_fulfillment"?"Payment received. Publishing is pending. Do not pay again.":r.order_status==="created"?"A payment order already exists. Check the same order before continuing.":r.order_status==="provider_unknown"||r.order_status==="requesting"?"Payment status is not confirmed. Check this order; do not create another.":"Your order is saved. Payment is not confirmed."}</p>
      {["checkout","check_then_resume"].includes(action)&&<button type="button" className="studio-primary bmw-money-primary" disabled={locked} onClick={checkout}>{action==="check_then_resume"?"Check and continue same order":"Pay "+money(r.due_minor)+" · Test Mode"}</button>}
      {r.order_id&&r.order_status!=="pending"&&<button type="button" className="studio-secondary" disabled={locked} onClick={check}>Check payment status</button>}
      {r.can_cancel&&<button type="button" className="studio-secondary" disabled={locked} onClick={cancel}>Release unstarted reservation</button>}
