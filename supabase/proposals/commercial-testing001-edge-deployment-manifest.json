@@ -87,6 +87,32 @@
           "blob": "2d3fa5d571ef86e5c9544a66afbcd979c8a89527"
         }
       ]
+    },
+    {
+      "slug": "reconcile-commercial-test-refund",
+      "verify_jwt": true,
+      "files": [
+        {
+          "path": "supabase/functions/reconcile-commercial-test-refund/index.ts",
+          "blob": "bb7f0bd3368f8e24e88af893b8a58450fe6091f0"
+        },
+        {
+          "path": "supabase/functions/_shared/request-body.ts",
+          "blob": "4862b00c0026e4031589e7eef62107e2305bb718"
+        },
+        {
+          "path": "supabase/functions/_shared/razorpay-provider-core.js",
+          "blob": "b51eda58ef91fa5aa893748b89e60442c506f997"
+        },
+        {
+          "path": "supabase/functions/_shared/commercial-test-refund-reconciliation.js",
+          "blob": "e316b90612e472cbfb5f66f19a43dbefae0a37a4"
+        },
+        {
+          "path": "supabase/functions/_shared/commercial-test-refund-discovery.js",
+          "blob": "10ff21f7786bbdc0bf4176d06e9e82174278a5ed"
+        }
+      ]
     }
   ]
 }
