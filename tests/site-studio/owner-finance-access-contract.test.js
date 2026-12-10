@@ -5,7 +5,7 @@ const source=p=>readFileSync(new URL("../../src/site-studio/"+p,import.meta.url)
 test("financial owner sections require separate elevated session verification",()=>{
  const app=source("BhavishyaDashboardApp.jsx"),gate=source("commercial/OwnerFinanceAccess.jsx");
  assert.match(app,/<OwnerFinanceAccess key=\{verifiedOwnerId\} client=\{supabase\}><GrowthStudio client=\{supabase\}\/><\/OwnerFinanceAccess>/);
- assert.match(app,/<OwnerFinanceAccess key=\{verifiedOwnerId\} client=\{supabase\}><FinancePlanManager client=\{supabase\}\/><FinanceAffiliateRateManager client=\{supabase\}\/><FinancePersonalOfferManager client=\{supabase\}\/><\/OwnerFinanceAccess>/);
+ assert.match(app,/<OwnerFinanceAccess key=\{verifiedOwnerId\} client=\{supabase\}><FinancePlanManager client=\{supabase\}\/><section className="bhavishya-review-card"><h2>Advanced offers and commissions<\/h2>[\s\S]*?<\/section><\/OwnerFinanceAccess>/);
  assert.match(gate,/getAuthenticatorAssuranceLevel\(\)/);
  assert.match(gate,/currentLevel==="aal2"\)\{setStatus\("verified"\)/);
  assert.match(gate,/if\(status==="verified"\)return children/);
@@ -28,4 +28,12 @@ test("Finance V2 owner manager uses only the new catalogue for plan edits",()=>{
  assert.match(s,/p_enabled:form\.enabled/);
  assert.doesNotMatch(s,/commercial_owner_revise_price|commercial_test_owner_revise_monthly|commercial_test_owner_revise_flex/);
  assert.match(s,/Payments are not enabled by this action/);
+});
+
+test("pricing is prominently available and uninstalled controls remain hidden",()=>{
+ const app=source("BhavishyaDashboardApp.jsx");
+ assert.match(app,/className="bhavishya-module-grid">\s*<button[^>]*[\s\S]*?setDashboardView\("pricing"\)[\s\S]*?Pricing &amp; publishing plans/);
+ assert.match(app,/dashboardView === "pricing" \? "is-active" : ""/);
+ assert.doesNotMatch(app,/<FinanceAffiliateRateManager|<FinancePersonalOfferManager/);
+ assert.match(app,/awaiting backend integration/);
 });
