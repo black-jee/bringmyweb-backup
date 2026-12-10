@@ -13,7 +13,7 @@ function harness(legalPreview=false){
   const react={createElement:(type,props,...children)=>({type,props:props||{},children}),useState(initial){const index=cursor++;if(!(index in state))state[index]=initial;return [state[index],value=>{state[index]=typeof value==="function"?value(state[index]):value;}];}};
   const exports={};
   const denied=()=>{throw new Error("Public sample attempted an external side effect");};
-  runInNewContext(compiled,{exports,require:id=>{if(id==="react")return react;if(id==="./business-home.css")return {};return denied();},fetch:denied,XMLHttpRequest:denied,navigator:{sendBeacon:denied},window:{open:denied,location:{assign:denied,replace:denied}},localStorage:{setItem:denied},sessionStorage:{setItem:denied}});
+  runInNewContext(compiled,{exports,URL,encodeURIComponent,require:id=>{if(id==="react")return react;if(id==="./business-home.css")return {};if(id==="lucide-react")return new Proxy({},{get:(_,name)=>String(name)});return denied();},fetch:denied,XMLHttpRequest:denied,navigator:{sendBeacon:denied},window:{open:denied,location:{assign:denied,replace:denied}},localStorage:{setItem:denied},sessionStorage:{setItem:denied}});
   return ()=>{cursor=0;return exports.default({legalPreview});};
 }
 function nodes(x){return Array.isArray(x)?x.flatMap(nodes):x&&typeof x==="object"&&x.type?[x,...nodes(x.children)]:[];}
@@ -24,23 +24,26 @@ function status(tree){return nodes(tree).find(x=>x.props.role==="status");}
 test("seller and tutor sample enquiries stay local and reset when goals change",()=>{
   const render=harness();assert.match(words(render()),/BioStudio/);assert.ok(!status(render()));
   assert.match(words(status(click(render,"Try a WhatsApp enquiry"))),/Nothing was sent in this sample\./);
-  const tutor=click(render,"Grow my coaching business");assert.match(words(tutor),/My SkillBridge/);assert.ok(!status(tutor));
+  const tutor=click(render,"I teach or coach");assert.match(words(tutor),/My SkillBridge/);assert.ok(!status(tutor));
   assert.match(words(status(click(render,"Try a course enquiry"))),/Nothing was sent in this sample\./);
-  assert.ok(!status(click(render,"Sell my products")));
+  assert.ok(!status(click(render,"I sell products")));
 });
 test("sample device and colour controls change local presentation only",()=>{
   const render=harness();const sample=tree=>nodes(tree).find(x=>x.props.className?.startsWith("bh-demo-site"));
   assert.match(sample(click(render,"Mobile")).props.className,/is-mobile/);
-  assert.equal(sample(click(render,"Colour 2")).props.style["--demo-accent"],"#235E51");
-  assert.equal(sample(click(render,"Colour 3")).props.style["--demo-accent"],"#315D9D");
-  assert.equal(sample(click(render,"Colour 1")).props.style["--demo-accent"],"#4338CA");
+  const stage=tree=>nodes(tree).find(x=>x.props.className==="bh-demo-stage");
+  assert.equal(stage(click(render,"Ocean blue")).props.style["--demo-accent"],"#2f5ca6");
+  assert.equal(stage(click(render,"Forest green")).props.style["--demo-accent"],"#286653");
+  assert.equal(stage(click(render,"Lavender")).props.style["--demo-accent"],"#6750a4");
   assert.doesNotMatch(sample(click(render,"Desktop")).props.className,/is-mobile/);
 });
 test("public landing exposes only informational and authentication links, no purchase or submission form",()=>{
   for(const legalPreview of [false,true]){
     const render=harness(legalPreview);const tree=render();const all=nodes(tree);
-    const allowed=new Set(["/","#why-us","#about","/login","/signup",...(legalPreview?["/?legal-preview=1"]:[])]);
-    for(const link of all.filter(x=>x.type==="a"))assert.ok(allowed.has(link.props.href),link.props.href);
+    const allowed=new Set(["/","#free-access","/login",...(legalPreview?["/?legal-preview=1"]:[])]);
+    const checkLinks=(tree,packageId)=>{const links=nodes(tree).filter(x=>x.type==="a");let starts=0;for(const link of links){const href=link.props.href;if(allowed.has(href))continue;const u=new URL(href,"https://example.invalid");assert.equal(u.origin,"https://example.invalid");assert.equal(u.pathname,"/signup");assert.equal(u.searchParams.get("next"),"/studio?page=template-preview&template="+packageId);assert.equal([...u.searchParams.keys()].length,1);starts++;}assert.equal(starts,3);};
+    checkLinks(tree,"tpl_biostudio_v1");
+    checkLinks(click(render,"I teach or coach"),"tpl_skillbridge_education_v1");
     assert.ok(!all.some(x=>x.type==="form"||x.props.onSubmit));
     for(const button of all.filter(x=>x.type==="button"))assert.equal(button.props.type,"button");
   }
