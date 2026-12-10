@@ -14,7 +14,7 @@ const remap=s=>s.replace(/^\s*(?:begin|commit);\s*$/gim,"")
  .replace(/\b(?:private|public|auth)\.(?=[a-z_])/g,"pg_temp.")
  .replace(/revoke all on (?:function )?pg_temp\.[^;]+;/g,"")
  .replace(/grant execute on function pg_temp\.[^;]+;/g,"");
-const modules=["commercial-test-upgrade-verified-refunds","commercial-test-refund-lock-order","commercial-test-dispute-evidence","commercial-test-entitlement-reconciliation","commercial-test-entitlement-coverage-assessment"];
+const modules=["commercial-test-upgrade-verified-refunds","commercial-test-refund-lock-order","commercial-test-dispute-evidence","commercial-test-entitlement-reconciliation","commercial-test-entitlement-coverage-assessment","commercial-test-refund-entitlement-owner-read"];
 process.stdout.write(base.stdout.slice(0,cut)+modules.map(n=>remap(readFileSync(new URL("../../supabase/proposals/"+n+".sql",import.meta.url),"utf8"))).join("\n")+`
 do $fixture$
 declare r pg_temp.commercial_test_upgrade_reservations%rowtype;
@@ -55,5 +55,51 @@ begin
  or (select to_jsonb(p) from pg_temp.site_publications p where project_id=r.project_id) is distinct from before_pub then raise exception 'review mutated actual billing or publication';end if;
 end $fixture$;
 select 'PASS: catalog-derived upgrade refund, source refund, independent renewal and immutable review integration' result;
+-- Fresh ordinary purchase, not an upgrade or a cumulative renewal interval.
+set constraints all deferred;
+do $fixture$
+declare u uuid:=gen_random_uuid(); p uuid:=gen_random_uuid(); d uuid:=gen_random_uuid(); q uuid; rr uuid; o uuid;
+begin
+ insert into pg_temp.users(id,banned_until,raw_app_meta_data) values(u,null,'{}');
+ insert into pg_temp.site_projects(id,owner_user_id,name,slug,status) values(p,u,'Synthetic refund reader','refund-owner-reader-fixture','draft');
+ insert into pg_temp.site_drafts(id,project_id,owner_user_id,package_id,package_version,schema_version,document) values(d,p,u,'tpl_biostudio_v1','1.0.0',1,'{}');
+ perform set_config('bmwfixture.actor',u::text,true);
+ update pg_temp.commercial_test_checkout_release set enabled=true;
+ update pg_temp.commercial_test_monthly_release set enabled=true;
+ q:=(pg_temp.commercial_test_prepare_monthly_quote(d)->>'quote_id')::uuid;
+ rr:=(pg_temp.commercial_test_reserve_quote(q,gen_random_uuid())->>'id')::uuid;
+ o:=(pg_temp.commercial_test_submit_reservation(q,rr)->>'order_id')::uuid;
+ perform pg_temp.fixture_affiliate_capture(o,'refund_owner_reader');
+end $fixture$;
+set constraints all immediate;
+do $fixture$
+declare u uuid; p uuid; o pg_temp.site_test_payment_orders%rowtype; s pg_temp.commercial_test_settlements%rowtype; e record; before_b jsonb; before_pub jsonb; stamp timestamptz:=clock_timestamp();
+begin
+ select id,owner_user_id into strict p,u from pg_temp.site_projects where slug='refund-owner-reader-fixture';
+ perform set_config('bmwfixture.actor',u::text,true);
+ select * into strict o from pg_temp.site_test_payment_orders where project_id=p;
+ select * into strict s from pg_temp.commercial_test_settlements where order_id=o.id;
+ select to_jsonb(b) into strict before_b from pg_temp.site_billing_accounts b where project_id=p;
+ select to_jsonb(x) into strict before_pub from pg_temp.site_publications x where project_id=p;
+ if exists(select 1 from pg_temp.commercial_test_refund_entitlement_release where enabled) then raise exception 'refund release enabled by default';end if;
+ select * into strict e from pg_temp.get_my_site_publishing_entitlement(p);
+ if e.entitlement_status is distinct from 'active' or e.entitlement_type is distinct from 'paid' then raise exception 'ordinary owner reader baseline failed %',row_to_json(e);end if;
+ perform pg_temp.commercial_test_record_verified_refund('rfnd_fixture_reader_partial',o.provider_payment_id,o.provider_order_id,1,o.amount_minor,'INR',stamp);
+ update pg_temp.commercial_test_refund_entitlement_release set enabled=true;
+ if pg_temp.commercial_test_full_refund_read_hold(u,p,s.starts_at) then raise exception 'partial refund blocked reader';end if;
+ perform pg_temp.commercial_test_record_verified_refund('rfnd_fixture_reader_remaining',o.provider_payment_id,o.provider_order_id,o.amount_minor-1,o.amount_minor,'INR',stamp);
+ if not pg_temp.commercial_test_full_refund_read_hold(u,p,s.starts_at)
+ or not pg_temp.commercial_test_full_refund_read_hold(u,p,s.expires_at-interval '1 microsecond')
+ or pg_temp.commercial_test_full_refund_read_hold(u,p,s.expires_at)
+ or pg_temp.commercial_test_full_refund_read_hold(gen_random_uuid(),p,s.starts_at) then raise exception 'full refund hold identity or interval incorrect';end if;
+ select * into strict e from pg_temp.get_my_site_publishing_entitlement(p);
+ if e.entitlement_status is distinct from 'unavailable' or e.entitlement_type is distinct from 'paid' then raise exception 'owner reader did not recognize full refund %',row_to_json(e);end if;
+ update pg_temp.commercial_test_refund_entitlement_release set enabled=false;
+ select * into strict e from pg_temp.get_my_site_publishing_entitlement(p);
+ if e.entitlement_status is distinct from 'active' then raise exception 'disabled release did not preserve baseline';end if;
+ if (select to_jsonb(b) from pg_temp.site_billing_accounts b where project_id=p) is distinct from before_b
+ or (select to_jsonb(x) from pg_temp.site_publications x where project_id=p) is distinct from before_pub then raise exception 'reader changed billing or publication';end if;
+end $fixture$;
+select 'PASS: owner entitlement reader default-off release, ordinary full-refund hold, partial refund preservation and rollback' result;
 rollback;
 `);
