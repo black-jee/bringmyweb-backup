@@ -66,7 +66,7 @@ export default function GrowthStudio({client}){
     <button className="bhavishya-primary" disabled={disabled||kind==="offer"&&estimate===null}>{busy?"Saving…":"Save "+(kind==="pass"?"access pass":kind==="offer"?"personal offer":"special commission")}</button>
    </form>
   </article>
-  {(import.meta.env.VITE_FLEX_PUBLISH_REVIEW === "true" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co")&&<OwnerFlexPrices client={client}/>}
+  {(import.meta.env.VITE_FLEX_PUBLISH_REVIEW !== "false" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co")&&<OwnerFlexPrices client={client}/>}
   <OwnerMonthlyPrices client={client}/>
   <OwnerTemplateOffers client={client}/>
   <OwnerShortOffers client={client}/>
