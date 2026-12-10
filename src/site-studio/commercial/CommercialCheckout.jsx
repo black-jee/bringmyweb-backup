@@ -6,7 +6,7 @@ const FLEX_UI = import.meta.env.VITE_FLEX_PUBLISH_REVIEW !== "false" && import.m
 const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const messages={verified:"Payment verified. Refresh My Sites and Billing to check the current publishing access.",captured:"Payment received. Publication is still pending. Do not pay again.",unpaid:"The same order is not paid. Continue it only after checking its status.",unknown:"Payment status is uncertain. Do not start another payment. Check the same order."};
 
-export function CommercialCheckout({client,projectId,draftId,disabled,loadCheckout,reviewPolicies,confirmPayment,onBusy,onVerified,requestedSelection,sharedPlanSelection=false}){
+export function CommercialCheckout({client,projectId,draftId,disabled,loadCheckout,reviewPolicies,confirmPayment,onBusy,onVerified,requestedSelection,onClearSelection,sharedPlanSelection=false}){
  const [term,setTerm]=useState(sharedPlanSelection?null:"90"),monthly=term==="monthly",days=monthly?30:Number(term),[state,setState]=useState(null),[quote,setQuote]=useState(null);
  const [refresh,setRefresh]=useState(0),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const [loadError,setLoadError]=useState(false);
@@ -60,7 +60,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
  const report=async status=>{
    if(!alive.current)return;
    setMessage(messages[status]||messages.unknown);
-   if(status==="verified")await onVerified();
+   if(status==="verified"){if(sharedPlanSelection){setTerm(null);onClearSelection?.();flexSelection.current=null;request.current=null;}await onVerified();}
  };
  async function perform(task){
    if(lock.current||disabled||pendingSelection)return;
@@ -82,7 +82,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
    if(!sameSite||!r.can_cancel)throw Error();
    const result=await client.rpc("commercial_test_cancel_reservation",{p_id:r.id});
    if(result.error||result.data!==true)throw Error();
-   request.current=null;setMessage("Reservation released.");
+   request.current=null;if(sharedPlanSelection){setTerm(null);onClearSelection?.();flexSelection.current=null;}setMessage("Reservation released. Choose another plan when ready.");
  });
  const check=()=>perform(async()=>{if(!sameSite||!r.order_id)throw Error();await report(await reconcileCheckout(client,r.order_id));});
  const checkout=()=>perform(async()=>{
@@ -121,7 +121,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
  const quoteExpired=Boolean(quote&&Date.parse(quote.expires_at)<=clock);
  const remaining=quote&&!quoteExpired?Math.max(0,Math.ceil((Date.parse(quote.expires_at)-clock)/60000)):0;
  const label=entry=>entry.price_reason==="monthly"?"Monthly access":entry.price_reason==="flex"?"Flex Publish":entry.days===365?"Annual access":"90-day access";
- const returnToPlans=()=>{if(locked)return;setTerm(null);setQuote(null);setMessage("");flexSelection.current=null;request.current=null;document.getElementById("commercial-publishing-options")?.scrollIntoView({block:"start"});};
+ const returnToPlans=()=>{if(locked)return;setTerm(null);setQuote(null);setMessage("");onClearSelection?.();flexSelection.current=null;request.current=null;document.getElementById("commercial-publishing-options")?.scrollIntoView({block:"start"});};
  const chooseFlex=review=>{if(locked||r||!FLEX_UI||state?.flex_enabled!==true||!Number.isInteger(review?.days)||review.days<1||review.days>30)return;flexSelection.current=review;setState(null);setQuote(null);setTerm(String(review.days));setMessage("Checking the current price for your selected Flex duration.");setRefresh(v=>v+1);};
  return <section id="commercial-publishing-checkout" className="bmw-billing-message bmw-money-checkout" aria-label="Commercial publishing checkout" aria-busy={busy||!state&&!loadError}>
    <header className="bmw-money-heading"><span className="bmw-money-eyebrow">SECURE CHECKOUT · TEST MODE</span><h2>{r?"Your saved order":quote?"Review your payment":"Order & payment"}</h2><p>One website. One-time payment. No automatic renewal.</p></header>
