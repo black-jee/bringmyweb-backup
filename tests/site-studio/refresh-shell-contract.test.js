@@ -10,7 +10,8 @@ const workspacePath = new URL("../../src/site-studio/SiteStudioWorkspace.jsx", i
 test("My Sites and Template Gallery use the separate refresh shell", async () => {
   const workspace = await readFile(workspacePath, "utf8");
   assert.match(workspace, /import \{ StudioRefreshShell \} from "\.\/refresh\/StudioRefreshShell\.jsx"/);
-  assert.equal((workspace.match(/<StudioRefreshShell/g) || []).length, 10);
+  assert.equal((workspace.match(/<StudioRefreshShell/g) || []).length, 11);
+  assert.match(workspace,/if \(screen === "publish-plans" && activeDraft && COMMERCIAL_PRICING_PREVIEW\) return <StudioRefreshShell[^>]*breadcrumb="Publish"/);
   assert.match(workspace, /activeScreen="affiliate"/);
   assert.match(workspace, /activeScreen="sites"/);
   assert.match(workspace, /activeScreen="templates"/);
@@ -125,7 +126,9 @@ test("My Sites and Template Gallery share one account and updates menu", async (
   const workspace = await readFile(workspacePath, "utf8");
   const menu = await readFile(accountMenuPath, "utf8");
   assert.match(workspace, /import \{ StudioWorkspaceAccountMenu \} from "\.\/refresh\/StudioWorkspaceAccountMenu\.jsx"/);
-  assert.equal((workspace.match(/<StudioWorkspaceAccountMenu/g) || []).length, 8);
+  assert.equal((workspace.match(/<StudioWorkspaceAccountMenu/g) || []).length, 9);
+  const financeRoute=workspace.slice(workspace.indexOf('if (screen === "publish-plans" && activeDraft && COMMERCIAL_PRICING_PREVIEW)'),workspace.indexOf('if (screen === "publish-plans" && activeDraft) return'));
+  assert.match(financeRoute,/<StudioWorkspaceAccountMenu/);
   const affiliate=workspace.slice(workspace.indexOf('if (screen === "affiliate" && AFFILIATE_ENABLED)'),workspace.indexOf('if (screen === "templates")'));
   assert.match(affiliate, /<StudioWorkspaceAccountMenu/);
   for (const token of ["Workspace updates", "Account profile", "Profile &amp; security", "Sign out", "onToggleUpdates", "onToggleProfile", "onOpenProfile", "onSignOut", "aria-expanded"]) {
