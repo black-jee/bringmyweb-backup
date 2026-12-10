@@ -5,7 +5,7 @@ const source=p=>readFileSync(new URL("../../src/site-studio/"+p,import.meta.url)
 test("financial owner sections require separate elevated session verification",()=>{
  const app=source("BhavishyaDashboardApp.jsx"),gate=source("commercial/OwnerFinanceAccess.jsx");
  assert.match(app,/<OwnerFinanceAccess key=\{verifiedOwnerId\} client=\{supabase\}><GrowthStudio client=\{supabase\}\/><\/OwnerFinanceAccess>/);
- assert.match(app,/<OwnerFinanceAccess key=\{verifiedOwnerId\} client=\{supabase\}><FinancePlanManager client=\{supabase\}\/><\/OwnerFinanceAccess>/);
+ assert.match(app,/<OwnerFinanceAccess key=\{verifiedOwnerId\} client=\{supabase\}><FinancePlanManager client=\{supabase\}\/><FinanceAffiliateRateManager client=\{supabase\}\/><\/OwnerFinanceAccess>/);
  assert.match(gate,/getAuthenticatorAssuranceLevel\(\)/);
  assert.match(gate,/currentLevel==="aal2"\)\{setStatus\("verified"\)/);
  assert.match(gate,/if\(status==="verified"\)return children/);
