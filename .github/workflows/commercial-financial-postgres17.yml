@@ -16,6 +16,7 @@ on:
       - "supabase/proposals/commercial-test-upgrade-financial-holds.sql"
       - "supabase/proposals/commercial-test-affiliate-financial-holds.sql"
       - "supabase/proposals/commercial-test-entitlement-reconciliation.sql"
+      - "tests/site-studio/commercial-test-entitlement-reconciliation-fixture.mjs"
 permissions:
   contents: read
 concurrency:
@@ -96,3 +97,11 @@ jobs:
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: python3 tests/site-studio/commercial-refund-concurrency.py
+      - name: Validate catalog-derived entitlement reconciliation
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          node tests/site-studio/commercial-test-entitlement-reconciliation-fixture.mjs > "$RUNNER_TEMP/entitlement.sql"
+          test -s "$RUNNER_TEMP/entitlement.sql"
+          docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 < "$RUNNER_TEMP/entitlement.sql"
