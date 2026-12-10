@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {createHmac} from "node:crypto";
+import {verifyLegacyFixedPayment} from "../../supabase/functions/_shared/finance-v2-legacy-verifier.mjs";
 import {runFinanceV2Provider,parseFinanceV2Request} from "../../supabase/functions/_shared/finance-v2-provider.mjs";
 const id="00000000-0000-4000-8000-000000000001",actor="00000000-0000-4000-8000-000000000002",receipt="fv2_"+id.replaceAll("-",""),keySecret="fixture_only";
 const config={url:"https://vctyqqzedytovfsayqae.supabase.co",mode:"test",lane:"true",keyId:"rzp_test_fixture",keySecret,submitFlag:"true"};
@@ -42,3 +43,40 @@ test("authorized or incomplete attempt list blocks resumption",async()=>{for(con
 test("unknown order can be located by exact receipt without another POST",async()=>{const f=fixture({context:{status:"provider_unknown",provider_order_id:null,resume_allowed:true},request:path=>({ok:true,body:path.includes("receipt=")?{count:1,items:[provider]}:path.endsWith("/payments")?{count:0,items:[]}:provider})});const r=await f.run({action:"check",orderRecordId:id});assert.equal(r.body.resumeAllowed,true);assert.equal(f.calls.filter(x=>x.name==="finance_v2_attach_provider").length,1);assert.ok(f.requests.every(x=>x.method==="GET"));});
 test("absent, duplicate or mismatched receipt match never creates or attaches a new provider order",async()=>{for(const items of [[],[provider,provider],[{...provider,amount:1}],[{...provider,receipt:"wrong"}]]){const f=fixture({context:{status:"provider_unknown",provider_order_id:null},request:()=>({ok:true,body:{count:items.length,items}})});assert.equal((await f.run({action:"check",orderRecordId:id})).status,409);assert.equal(f.requests.length,1);assert.ok(!f.calls.some(x=>x.name==="finance_v2_attach_provider"));}});
 test("refund evidence prevents automatic fulfillment while capture evidence is retained",async()=>{const f=fixture({request:path=>({ok:true,body:path.endsWith("/payments")?{count:1,items:[{...payment,amount_refunded:100,refund_status:"partial"}]}:{...provider,status:"paid",amount_paid:25000,amount_due:0}})});assert.equal((await f.run({action:"check",orderRecordId:id})).status,202);assert.ok(f.calls.some(x=>x.name==="finance_v2_record_capture"));assert.ok(!f.calls.some(x=>x.name==="finance_v2_fulfill"));});
+
+const legacyProject=base.project_id;
+const legacyAnchor={account_id:actor,project_id:legacyProject,source_order_id:id,first_purchase_order_id:id,source_kind:"fixed_purchase",pricing_version:"dimw-test-one-time-v1",package_id:"tpl_biostudio_v1",currency:"INR",amount_minor:30000,provider_amount_minor:30000,provider_order_id:"order_legacy",provider_payment_id:"pay_legacy",provider_receipt:"legacy_receipt",source_paid_at:"2026-12-01T00:00:00Z",starts_at:"2026-12-01T00:00:00Z",expires_at:"2026-12-31T00:00:00Z"};
+function legacyFixture({anchor=legacyAnchor,configOverride={},actorOverride=actor,projectOverride=legacyProject,alter=(path,body)=>body}={}){
+ const calls=[];
+ const order={id:anchor.provider_order_id,receipt:anchor.provider_receipt,currency:"INR",amount:anchor.provider_amount_minor,amount_paid:anchor.provider_amount_minor,amount_due:0,status:"paid",attempts:2};
+ const paid={id:anchor.provider_payment_id,order_id:order.id,currency:"INR",amount:anchor.provider_amount_minor,status:"captured",captured:true,created_at:Math.floor(Date.parse(anchor.source_paid_at)/1000),amount_refunded:0,refund_status:null};
+ const failed={id:"pay_failed",order_id:order.id,status:"failed",captured:false};
+ return {calls,run:()=>verifyLegacyFixedPayment({anchor,actor:actorOverride,project:projectOverride,config:{...config,...configOverride},request:async(path,method)=>{calls.push({path,method});const value=path.endsWith("/payments")?{count:2,items:[paid,failed]}:path.startsWith("payments/")?paid:order;return {ok:true,body:alter(path,structuredClone(value))};}})};
+}
+test("legacy verification matches exact capture without payment mutation",async()=>{
+ const f=legacyFixture(),r=await f.run();
+ assert.equal(r.status,"capture_matched");assert.equal(r.capturedMinor,30000);assert.match(r.evidenceHash,/^[0-9a-f]{64}$/);
+ assert.equal(f.calls.length,3);assert.ok(f.calls.every(c=>c.method==="GET"));assert.equal(r.published,undefined);
+});
+test("legacy upgrade verifies captured difference not advertised plan amount",async()=>{
+ const f=legacyFixture({anchor:{...legacyAnchor,source_kind:"fixed_upgrade",amount_minor:70000,provider_amount_minor:45000}});
+ const r=await f.run();assert.equal(r.status,"capture_matched");assert.equal(r.capturedMinor,45000);
+});
+test("legacy verification denies wrong identity, environment and inconsistent source amount before provider calls",async()=>{
+ for(const opts of [{actorOverride:id},{projectOverride:id},{configOverride:{mode:"live"}},{configOverride:{url:"https://production.supabase.co"}},{configOverride:{lane:"false"}},{anchor:{...legacyAnchor,provider_order_id:"../payments"}},{anchor:{...legacyAnchor,provider_amount_minor:1}},{anchor:{...legacyAnchor,source_kind:"fixed_upgrade",provider_amount_minor:40000}},{anchor:{...legacyAnchor,expires_at:"2026-11-30T00:00:00Z"}}]){
+  const f=legacyFixture(opts);assert.equal((await f.run()).status,"review_required");assert.equal(f.calls.length,0);
+ }
+});
+test("legacy verification rejects order mismatch, unpaid balances and refunds",async()=>{
+ for(const alter of [(p,b)=>p==="orders/order_legacy"?{...b,receipt:"wrong"}:b,(p,b)=>p==="orders/order_legacy"?{...b,amount_due:1}:b,(p,b)=>p==="orders/order_legacy"?{...b,amount_paid:1}:b,(p,b)=>p==="payments/pay_legacy"?{...b,amount_refunded:100}:b,(p,b)=>p==="payments/pay_legacy"?{...b,refund_status:"partial"}:b,(p,b)=>p==="payments/pay_legacy"?{...b,amount_refunded:undefined}:b,(p,b)=>p==="payments/pay_legacy"?{...b,created_at:b.created_at+1}:b]){
+  const f=legacyFixture({alter});assert.equal((await f.run()).status,"review_required");
+ }
+});
+test("legacy verification rejects incomplete or competing payment attempts",async()=>{
+ for(const alter of [(p,b)=>p.endsWith("/payments")?{...b,count:1}:b,(p,b)=>p.endsWith("/payments")?{count:1,items:[b.items[0]]}:b,(p,b)=>p.endsWith("/payments")?{...b,items:[b.items[0],b.items[0]]}:b,(p,b)=>p.endsWith("/payments")?{...b,items:[b.items[0],{...b.items[1],status:"authorized"}]}:b,(p,b)=>p.endsWith("/payments")?{...b,items:[{...b.items[0],amount_refunded:100},b.items[1]]}:b]){
+  const f=legacyFixture({alter});assert.equal((await f.run()).status,"review_required");
+ }
+});
+test("legacy verification converts provider errors to review, never a successful entitlement",async()=>{
+ const f=legacyFixture({alter:()=>{throw Error("provider timeout");}});assert.deepEqual(await f.run(),{status:"review_required"});
+});
