@@ -146,3 +146,25 @@ export async function runFinanceV2Provider({body,actor,config,userClient,admin,r
   }catch{return capturedPending();}
  }catch{return pending(id);}
 }
+
+/** Owner-only read-only check with the same installed Test Mode credentials as checkout. */
+export async function checkFinanceV2LegacyReadiness({email,config,userClient,admin,request}){
+ const base={target:"Testing001",readOnly:true};
+ const fail=(status,reason)=>reply(status,{...base,status:reason});
+ if(config?.url!=="https://vctyqqzedytovfsayqae.supabase.co"||config.mode!=="test"||config.lane!=="true"||!/^rzp_test_[A-Za-z0-9]+$/.test(config.keyId||"")||!config.keySecret)return fail(503,"provider_unavailable");
+ if(typeof email!=="string"||email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return fail(400,"invalid_email");
+ try{
+  const owner=await userClient.rpc("finance_v2_owner_offer_recipient",{p_email:email.trim().toLowerCase()});
+  if(owner.error)return fail(403,"owner_verification_required");
+  if(!owner.data||!UUID.test(owner.data.account_id||""))return fail(200,"account_unavailable");
+  const local=await admin.rpc("finance_v2_legacy_readiness_anchor",{p_account:owner.data.account_id});
+  if(local.error||!local.data)return fail(503,"diagnostic_unavailable");
+  const status=local.data.status;
+  if(status!=="local_match")return fail(200,["account_unavailable","financial_review","existing_order_review","ambiguous_site","historical_review"].includes(status)?status:"diagnostic_unavailable");
+  const a=local.data.anchor;
+  const plans=local.data.enabled_plans;
+  if(a?.source_kind!=="fixed_purchase"||a.account_id!==owner.data.account_id||!UUID.test(a.project_id||"")||!["tpl_biostudio_v1","tpl_skillbridge_education_v1"].includes(a.package_id)||!Number.isSafeInteger(plans)||plans<0||!Number.isFinite(Date.parse(a.expires_at)))return fail(503,"diagnostic_unavailable");
+  const proof=await verifyLegacyFixedPayment({anchor:a,actor:owner.data.account_id,project:a.project_id,config,request});
+  return reply(200,{...base,status:proof.status==="capture_matched"?"verified":"provider_review_required",template:a.package_id,enabledPlans:plans,expiresAt:a.expires_at,checkoutSwitch:config.submitFlag==="true"});
+ }catch{return fail(503,"diagnostic_unavailable");}
+}
