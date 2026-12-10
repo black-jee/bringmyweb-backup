@@ -20,11 +20,11 @@ export function CommercialBillingHistory({client,projectId=null,sites=[],onManag
   setCursors([null]);setRevision(v=>v+1);setResult(null);
  }
  async function reconcile(row){
-  if(lock.current||disabled||!onReconcile||projectId!==row.project_id||!historyPresentation(row).recovery)return;
+  if(lock.current||disabled||!onReconcile||(projectId!==null&&projectId!==row.project_id)||!historyPresentation(row).recovery)return;
   lock.current=true;setChecking(historyKey(row));setActionMessage("");
   try{
-   await onReconcile(row.order_id);
-   if(mounted.current)setActionMessage("Order status check completed. Review the refreshed records and any status message above before making another payment.");
+   const result=await onReconcile(row.order_id,row.project_id);
+   if(mounted.current)setActionMessage(result?.ok===false?"Payment status could not be confirmed. The earlier order is protected; do not pay again.":result?.payment==="not_paid"?"The provider reports this order unpaid. It remains protected until recovery is complete.":result?.payment==="captured_publication_pending"?"Payment captured; publishing confirmation is pending. Do not pay again.":"Order status check completed. Review the refreshed records before making another payment.");
   }catch{if(mounted.current)setActionMessage("Status could not be confirmed. Do not pay again; retry the same order check.");}
   finally{
    lock.current=false;
@@ -60,8 +60,8 @@ export function CommercialBillingHistory({client,projectId=null,sites=[],onManag
       {row.provider_order_reference_masked&&<p>Order: {row.provider_order_reference_masked}</p>}
       {row.provider_payment_reference_masked&&<p>Payment: {row.provider_payment_reference_masked}</p>}
       </details>
-      {projectId&&p.recovery&&onReconcile&&<button className="studio-secondary" type="button" disabled={locked} onClick={()=>void reconcile(row)}>{checking===historyKey(row)?"Checking same order…":"Check same payment order"}</button>}
-      {!projectId&&site&&onManage&&<button className="studio-secondary" type="button" disabled={locked} onClick={()=>onManage(site)}>Manage website and payment</button>}
+      {p.recovery&&onReconcile&&<button className="studio-secondary" type="button" disabled={locked} onClick={()=>void reconcile(row)}>{checking===historyKey(row)?"Checking same order…":"Check same payment order"}</button>}
+      {!projectId&&site&&onManage&&!(p.recovery&&onReconcile)&&<button className="studio-secondary" type="button" disabled={locked} onClick={()=>onManage(site)}>Manage website and payment</button>}
      </div>
      <span className={"bmw-billing-status is-"+(row.payment_status==="paid"?"paid":"processing")}>{p.status}</span>
     </article>;
