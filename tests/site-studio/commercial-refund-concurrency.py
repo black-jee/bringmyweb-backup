@@ -1,0 +1,83 @@
+"""Disposable PG17 only: real concurrent sessions, actual refund SQL and ACLs."""
+import os, subprocess, time
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor
+
+container = os.environ["PG_CONTAINER"]
+root = Path(__file__).resolve().parents[2]
+db = "commercial_refund_race"
+def sql(statement, database=db, check=True):
+    p = subprocess.run(["docker","exec","-i",container,"psql","-XAt","-U","postgres","-d",database,"-v","ON_ERROR_STOP=1"],input=statement,text=True,capture_output=True,timeout=25)
+    if check and p.returncode:
+        raise AssertionError(p.stderr)
+    return p
+sql("create database "+db, "postgres")
+sql("""
+create schema private;
+-- API roles already exist in the workflow's primary fixture database; roles are cluster-wide.
+create table private.site_test_payment_orders(id uuid primary key, owner_user_id uuid not null, project_id uuid not null, commercial_terms_id uuid, provider_payment_id text,provider_order_id text,status text,verification_status text,amount_minor int,currency text,paid_at timestamptz);
+create table private.commercial_test_order_terms(order_id uuid primary key,payment_mode text,amount_minor int,currency text);
+create table private.commercial_test_settlements(order_id uuid primary key,provider_payment_id text,provider_order_id text,paid_at timestamptz);
+create table private.commercial_test_upgrade_reservations(id uuid primary key,account_id uuid not null,project_id uuid not null);
+create table private.commercial_test_upgrade_captures(reservation_id uuid primary key,provider_payment_id text,amount_minor int,currency text);
+create table private.commercial_test_upgrade_provider_orders(reservation_id uuid primary key,provider_order_id text,amount_minor int,currency text);
+create table private.commercial_test_upgrade_activations(reservation_id uuid primary key);
+create function private.commercial_test_immutable_evidence() returns trigger language plpgsql as $$begin raise exception 'immutable';end$$;
+insert into private.site_test_payment_orders values ('00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000001','pay_base','order_base','paid','verified',1000,'INR','2020-01-01Z');
+insert into private.commercial_test_order_terms values ('00000000-0000-0000-0000-000000000001','test',1000,'INR');
+insert into private.commercial_test_settlements values ('00000000-0000-0000-0000-000000000001','pay_base','order_base','2020-01-01Z');
+insert into private.commercial_test_upgrade_reservations values ('00000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000003');
+insert into private.commercial_test_upgrade_captures values ('00000000-0000-0000-0000-000000000004','pay_upgrade',1000,'INR');
+insert into private.commercial_test_upgrade_provider_orders values ('00000000-0000-0000-0000-000000000004','order_upgrade',1000,'INR');
+""")
+for name in ["commercial-test-verified-refunds","commercial-test-upgrade-verified-refunds","commercial-test-refund-lock-order"]:
+    sql((root/"supabase/proposals"/(name+".sql")).read_text())
+def base(key, amount):
+    return f"select public.commercial_test_record_verified_refund('{key}','pay_base','order_base',{amount},1000,'INR','2020-01-01Z');"
+def upgrade(key, amount):
+    return f"select private.commercial_test_record_upgrade_verified_refund('{key}','pay_upgrade','order_upgrade',{amount},1000,'INR','2020-01-01Z');"
+def race(first, second, expected_error=None):
+    # The first writer holds its transaction until the observer sees the second
+    # session waiting on an advisory lock; then commit the first writer.
+    holder = subprocess.Popen(["docker","exec","-i",container,"psql","-XAt","-U","postgres","-d",db,"-v","ON_ERROR_STOP=1"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,bufsize=1)
+    try:
+        holder.stdin.write("begin; set local statement_timeout='15s'; set local lock_timeout='10s';"+first+"\n")
+        holder.stdin.flush()
+        # The marker is emitted only after the first SQL statement completes.
+        holder.stdin.write("select 'ready';\n");holder.stdin.flush()
+        while True:
+            line=holder.stdout.readline()
+            if not line: raise AssertionError("first writer exited: "+holder.stderr.read())
+            if line.strip()=="ready": break
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future=pool.submit(sql,"set application_name='refund_race_waiter'; set statement_timeout='15s'; set lock_timeout='10s';"+second,db,False)
+            try:
+                deadline=time.monotonic()+5
+                while time.monotonic()<deadline:
+                    if sql("select count(*) from pg_stat_activity where datname=current_database() and application_name='refund_race_waiter' and wait_event_type='Lock' and wait_event='advisory';").stdout.strip()=="1": break
+                    if future.done(): raise AssertionError("second writer did not wait: "+future.result().stderr)
+                    time.sleep(.05)
+                else: raise AssertionError("second writer never reached advisory lock")
+            finally:
+                holder.stdin.write("commit;\n\\q\n");holder.stdin.flush()
+            result=future.result(timeout=20)
+            if expected_error:
+                assert result.returncode and expected_error in result.stderr,result.stderr
+            else:
+                assert result.returncode==0 and '"duplicate": true' in result.stdout,result.stdout+result.stderr
+        assert holder.wait(timeout=5)==0,holder.stderr.read()
+    finally:
+        if holder.poll() is None: holder.kill();holder.wait()
+for role in ["anon","authenticated"]:
+    p=sql("set role "+role+";"+base("rfnd_denied",1),check=False)
+    assert p.returncode and "permission denied" in p.stderr,p.stderr
+p=sql("set role service_role; select * from private.commercial_test_verified_refunds;",check=False)
+assert p.returncode and "permission denied" in p.stderr,p.stderr
+race("set local role service_role;"+base("rfnd_duplicate",100),"set role service_role;"+base("rfnd_duplicate",100))
+race(base("rfnd_cross",100),upgrade("rfnd_cross",100),"refund_identity_conflict")
+race(base("rfnd_limit",700),base("rfnd_excess",101),"refund_exceeds_capture")
+race(upgrade("rfnd_up_duplicate",200),upgrade("rfnd_up_duplicate",200))
+race(upgrade("rfnd_up_limit",800),upgrade("rfnd_up_excess",1),"refund_exceeds_capture")
+assert sql("select count(*)||':'||sum(amount_minor) from private.commercial_test_verified_refunds;").stdout.strip()=="3:900"
+assert sql("select count(*)||':'||sum(amount_minor) from private.commercial_test_upgrade_verified_refunds;").stdout.strip()=="2:1000"
+print("PASS: five observed independent-session refund races; customer ACL and service raw-table denial")
