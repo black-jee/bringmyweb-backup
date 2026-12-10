@@ -716,7 +716,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [templatePaletteSelections, setTemplatePaletteSelections] = useState({});
   const [screen, setScreenState] = useState(() => { const params = new URLSearchParams(window.location.search); const requested = params.get("page"); if (["publish-plans","test-payments"].includes(requested) && !params.get("project")) return "sites"; const allowed = ["sites", "templates", "template-preview", ...(COMMERCIAL_PRICING_PREVIEW ? ["template-start"] : []), "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return requested === "affiliate" ? (AFFILIATE_ENABLED ? "affiliate" : "sites") : IS_PRODUCTION_DEPLOYMENT && requested === "test-payments" ? "sites" : allowed.includes(requested) ? requested : "sites"; });
   const [activeDraft, setActiveDraft] = useState(null);
-  useEffect(()=>{if(screen!=="publish-plans"){setCommercialSelection(null);setCommercialCheckoutSnapshot(null);}},[screen]);
+  useEffect(()=>{if(screen!=="publish-plans")setCommercialSelection(null);
+    if(screen!=="publish-plans")setCommercialCheckoutSnapshot(null);},[screen]);
   const [legalPublicationCheck,setLegalPublicationCheck]=useState(null);
   const [legalReview, setLegalReview] = useState(null);
   const legalReviewResolver = React.useRef(null);
