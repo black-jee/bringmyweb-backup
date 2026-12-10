@@ -265,12 +265,12 @@ try{
   await history.getByRole("heading",{name:"Payment history",exact:true}).waitFor();
   await history.getByText("Payment received · publishing pending",{exact:true}).waitFor();
   await history.getByText("Verified · validity granted",{exact:true}).waitFor();
-  assert.equal(await history.getByRole("button",{name:"Manage existing order"}).count(),1);
+  assert.equal(await history.getByRole("button",{name:"Check existing order"}).count(),1);
   assert.equal(await history.getByText("Historical record fixture",{exact:true}).isVisible(),false);
   await history.getByText("Earlier payment records",{exact:true}).click();
   assert.equal(await history.getByText("Historical record fixture",{exact:true}).isVisible(),true);
   assert.equal(await history.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
-  await history.getByRole("button",{name:"Manage existing order"}).click();
+  await history.getByRole("button",{name:"Check existing order"}).click();
   assert.equal(await history.evaluate(()=>window.fixture.recovered),true);
   await history.close();
   console.log("PASS: "+width+"px exact payment history, pending recovery and archived legacy records");
