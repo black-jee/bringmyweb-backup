@@ -17,7 +17,7 @@ try {
  await db.query("insert into auth.users values($1,'customer@example.invalid',now())",[uid(2)]);
  await db.query("insert into site_projects values($1,$2)",[uid(4),uid(2)]);
  await db.query("insert into site_drafts values($1,$2,$3,'tpl_biostudio_v1')",[uid(5),uid(4),uid(2)]);
- const issue=(price:number)=>db.query("select public.commercial_test_offer_to_customer('customer@example.invalid','tpl_biostudio_v1',90,1,$1,now()+interval '2 days') id",[price]);
+ const issue=(price:number)=>db.query<{id:string}>("select public.commercial_test_offer_to_customer('customer@example.invalid','tpl_biostudio_v1',90,1,$1,now()+interval '2 days') id",[price]);
  const read=async()=>(await db.query<{q:{due_minor:number}}>("select commercial_test_review_my_price($1,90) q",[uid(5)])).rows[0].q;
  const actor=(n:number,owner:string)=>db.query("select set_config('actor.id',$1,false),set_config('actor.owner',$2,false)",[uid(n),owner]);
  await assert.rejects(issue(49999));
