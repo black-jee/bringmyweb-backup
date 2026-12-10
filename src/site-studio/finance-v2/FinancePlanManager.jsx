@@ -9,6 +9,18 @@ export default function FinancePlanManager({client}){
  const [templateFilter,setTemplateFilter]=useState("all");
  const [rows,setRows]=useState(null),[form,setForm]=useState(null),[version,setVersion]=useState(0),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
  const [readiness,setReadiness]=useState(null),[checkingProvider,setCheckingProvider]=useState(false),[readinessError,setReadinessError]=useState("");
+ const [legacyEmail,setLegacyEmail]=useState(""),[legacyChecking,setLegacyChecking]=useState(false),[legacyResult,setLegacyResult]=useState(null),[legacyError,setLegacyError]=useState("");
+ const legacyLock=useRef(false);
+ async function checkLegacy(e){
+  e.preventDefault();if(legacyLock.current)return;legacyLock.current=true;setLegacyChecking(true);setLegacyResult(null);setLegacyError("");
+  try{
+   const {data,error}=await client.functions.invoke("finance-v2-provider",{body:{action:"legacy-readiness",email:legacyEmail.trim().toLowerCase()}});
+   if(error||data?.target!=="Testing001"||data.readOnly!==true||!["verified","provider_review_required","account_unavailable","financial_review","existing_order_review","ambiguous_site","historical_review","diagnostic_unavailable"].includes(data.status))throw Error();
+   if(["verified","provider_review_required"].includes(data.status)&&(!packages.some(p=>p[0]===data.template)||!Number.isInteger(data.enabledPlans)||data.enabledPlans<0||!Number.isFinite(Date.parse(data.expiresAt))||typeof data.checkoutSwitch!=="boolean"))throw Error();
+   if(alive.current)setLegacyResult(data);
+  }catch{if(alive.current)setLegacyError("Historical verification could not be completed. Check your secure owner session and the Test Mode connection.");}
+  finally{legacyLock.current=false;if(alive.current)setLegacyChecking(false);}
+ }
  const probeLock=useRef(false);
  const lock=useRef(false),alive=useRef(false);
  async function checkProvider(){
@@ -60,5 +72,14 @@ export default function FinancePlanManager({client}){
  <button type="button" className="bhavishya-secondary" onClick={()=>void checkProvider()} disabled={checkingProvider}>{checkingProvider?"Checking connection…":"Check Test Mode connection"}</button>
  {readinessError&&<p role="alert">{readinessError}</p>}{readiness&&<div role="status"><p>Test Mode: {readiness.testLane?"Confirmed":"Not enabled"}</p><p>Test credentials: {readiness.testCredentials?"Configured":"Missing or incorrect mode"}</p><p>Razorpay connection: {readiness.providerReachable?"Verified":"Not verified"}</p><p>Provider submission switch: {readiness.submitEnabled?"Enabled":"Closed"}</p><p>{readiness.ready?"Provider checks passed. Database pilot approval is still required.":"Provider not ready for checkout."}</p></div>}</article>
 
+ <form className="bhavishya-review-card" onSubmit={checkLegacy}>
+ <h2>Verify existing subscription</h2><p>Check the original payment using the installed Test Mode credentials. This does not create an order or change validity.</p>
+ <label>Existing customer email<input type="email" required maxLength={254} value={legacyEmail} disabled={legacyChecking} onChange={e=>{setLegacyEmail(e.target.value);setLegacyResult(null);setLegacyError("");}}/></label>
+ <button type="submit" className="bhavishya-primary" disabled={legacyChecking||!legacyEmail.trim()}>{legacyChecking?"Verifying historical payment…":"Verify existing subscription"}</button>
+ {legacyError&&<p role="alert">{legacyError}</p>}
+ {legacyResult&&<div role="status" style={{gridColumn:"1/-1"}}><p><strong>{{verified:"Original payment verified",provider_review_required:"Original payment could not be verified with installed Razorpay credentials",account_unavailable:"No verified active customer found",financial_review:"Financial review required",existing_order_review:"Existing order or legal review required",ambiguous_site:"Multiple historical websites require review",historical_review:"No supported historical subscription found",diagnostic_unavailable:"Diagnostic unavailable"}[legacyResult.status]}</strong></p>
+ {legacyResult.template&&<><p>Template: {templateLabel(legacyResult.template)} · Current expiry: {new Date(legacyResult.expiresAt).toLocaleString("en-IN")}</p><p>Enabled plans: {legacyResult.enabledPlans} · Provider switch: {legacyResult.checkoutSwitch?"Enabled":"Closed"}</p>{legacyResult.enabledPlans===0&&<p>Create and enable a plan for this template before testing renewal.</p>}</>}
+ <p>No order or payment was created.</p></div>}
+ </form>
  </section>;
 }
