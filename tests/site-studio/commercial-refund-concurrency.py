@@ -36,7 +36,7 @@ def base(key, amount):
     return f"select public.commercial_test_record_verified_refund('{key}','pay_base','order_base',{amount},1000,'INR','2020-01-01Z');"
 def upgrade(key, amount):
     return f"select private.commercial_test_record_upgrade_verified_refund('{key}','pay_upgrade','order_upgrade',{amount},1000,'INR','2020-01-01Z');"
-def race(first, second, expected_error=None):
+def race(first, second, expected_error=None, expected_output='"duplicate": true'):
     # The first writer holds its transaction until the observer sees the second
     # session waiting on an advisory lock; then commit the first writer.
     holder = subprocess.Popen(["docker","exec","-i",container,"psql","-XAt","-U","postgres","-d",db,"-v","ON_ERROR_STOP=1"],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,bufsize=1)
@@ -64,7 +64,7 @@ def race(first, second, expected_error=None):
             if expected_error:
                 assert result.returncode and expected_error in result.stderr,result.stderr
             else:
-                assert result.returncode==0 and '"duplicate": true' in result.stdout,result.stdout+result.stderr
+                assert result.returncode==0 and expected_output in result.stdout,result.stdout+result.stderr
         assert holder.wait(timeout=5)==0,holder.stderr.read()
     finally:
         if holder.poll() is None: holder.kill();holder.wait()
@@ -215,3 +215,60 @@ assert balance(35)=="100000:0:0:0:true"
 reject(request(35),"simulation_payout_review_required")
 assert sql("select count(*) from private.commercial_test_payout_simulations where status='recorded_simulated';").stdout.strip()=="2"
 print("PASS: four observed payout/evidence races, exact refund correspondence, late-refund recovery debt, unmatched adjustment hold and historical payout retention")
+
+# Payment-segment reconciliation, exact intervals and retired upgrade sources.
+# The runner uses reduced schema definitions, not a hosted entitlement writer.
+sql("""
+create table public.site_projects(id uuid primary key,owner_user_id uuid not null);
+alter table private.commercial_test_settlements add column starts_at timestamptz not null default '2020-01-01Z';
+alter table private.commercial_test_settlements add column expires_at timestamptz not null default '2020-01-31Z';
+create table private.commercial_test_upgrade_settlements(reservation_id uuid primary key,account_id uuid,project_id uuid,provider_payment_id text,provider_order_id text,starts_at timestamptz,expires_at timestamptz,captured_minor int,currency text);
+create table private.commercial_test_upgrade_credit_consumptions(source_order_id uuid primary key,reservation_id uuid);
+create table public.fixture_publication(project_id uuid primary key, is_published boolean, document jsonb);
+create table public.fixture_complimentary_access(project_id uuid primary key, expires_at timestamptz);
+""")
+sql(f"insert into public.site_projects values ('{project}','{account}'); insert into public.fixture_publication values ('{project}',true,'{{}}'); insert into public.fixture_complimentary_access values ('{project}','2030-01-01Z');")
+for n in range(40,46): funding(n)
+sql(f"""
+update private.commercial_test_settlements set starts_at='2020-01-31Z',expires_at='2020-03-01Z' where order_id='{uid(41)}';
+update private.commercial_test_settlements set starts_at='2020-03-01Z',expires_at='2020-03-31Z' where order_id='{uid(42)}';
+""")
+sql(reserve(50,43)+submit(50))
+capture(50)
+sql(activate(50))
+sql(f"""
+insert into private.commercial_test_upgrade_settlements values ('{uid(50)}','{account}','{project}','pay_cap50','order_cap50','2020-02-01Z','2020-05-01Z',1000,'INR');
+insert into private.commercial_test_upgrade_credit_consumptions values ('{uid(43)}','{uid(50)}');
+""")
+sql((root/"supabase/proposals/commercial-test-entitlement-reconciliation.sql").read_text())
+def segment(n):
+    return sql(f"select review_status||':'||refunded_minor||':'||source_refunded_minor from private.commercial_test_entitlement_reconciliation_segments where purchase_id='{uid(n)}';").stdout.strip()
+def snapshot():
+    return f"select private.commercial_test_entitlement_reconciliation_snapshot('{account}','{project}');"
+def full(n):
+    return fund_refund(n).replace(",100,1000,",",1000,1000,")
+assert segment(40)=="independent_paid_segment:0:0"
+assert segment(43)=="replaced_by_upgrade:0:0"
+assert segment(50)=="independent_paid_segment:0:0"
+race(full(40),snapshot(),expected_output='"review_status": "fully_refunded_review"')
+assert segment(40)=="fully_refunded_review:1000:0"
+assert segment(41)=="independent_paid_segment:0:0"
+assert sql(f"select starts_at::date||':'||expires_at::date from private.commercial_test_entitlement_reconciliation_segments where purchase_id='{uid(41)}';").stdout.strip()=="2020-01-31:2020-03-01"
+sql(fund_refund(42))
+assert segment(42)=="partial_refund_review:100:0"
+sql(fund_refund(43))
+assert segment(43)=="replaced_by_upgrade:100:0"
+assert segment(50)=="consumed_source_refund_review:0:100"
+sql(dispute("evt_reconciliation_source",dispute_id="disp_fund43",lane="fund43"))
+assert segment(50)=="dispute_review:0:100"
+sql("select private.commercial_test_record_upgrade_verified_refund('rfnd_cap50','pay_cap50','order_cap50',1000,1000,'INR','2020-01-01Z');")
+assert segment(50)=="dispute_review:1000:100"
+reject(f"select private.commercial_test_entitlement_reconciliation_snapshot('{uid(99)}','{project}');","entitlement_reconciliation_not_owned")
+for role in ["anon","authenticated","service_role"]:
+    reject("set role "+role+";"+snapshot(),"permission denied")
+import json
+facts=json.loads(sql(snapshot()).stdout)
+assert facts["review_only"] and not facts["authorization_changed"]
+assert sql("select is_published from public.fixture_publication;").stdout.strip()=="t"
+assert sql("select expires_at::date from public.fixture_complimentary_access;").stdout.strip()=="2030-01-01"
+print("PASS: locked entitlement inventory, refund versus snapshot race, independent renewal intervals, consumed credit review, dispute precedence and ownership restrictions")
