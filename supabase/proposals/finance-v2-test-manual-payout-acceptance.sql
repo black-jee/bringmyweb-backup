@@ -152,6 +152,18 @@ do $$declare x record; own uuid; partner uuid; r jsonb; row_data jsonb;begin
  if r->>'simulation'<>'true' or r->>'payable'<>'false' or r->>'amount_minor'<>'5849' then raise exception 'approval mismatch';end if;
  if public.finance_v2_owner_approve_test_payout(x.order1,2,5849) is distinct from r then raise exception 'approval replay mismatch';end if;
  insert into finance_v2_order_checks values('exact cost revision approved once for simulation only',true);
+ begin perform public.finance_v2_owner_review_commission_cost(x.order1,2,3000,600,'fixture invoice 005','Rollback locked cost');raise exception 'approved cost changed';exception when sqlstate '55000' then null;end;
+ insert into finance_v2_order_checks values('active approval locks cost basis',true);
+ if not public.finance_v2_owner_cancel_test_payout(x.order1,1,'Rollback owner cancellation') or not public.finance_v2_owner_cancel_test_payout(x.order1,1,'Rollback owner cancellation') then raise exception 'cancellation failed';end if;
+ begin perform public.finance_v2_owner_record_test_payout(x.order1,5849,'SIM-REHEARSAL-001');raise exception 'cancelled approval recorded';exception when sqlstate '55000' then null;end;
+ insert into finance_v2_order_checks values('cancellation prevents recording and is idempotent',true);
+ r:=public.finance_v2_owner_review_commission_cost(x.order1,2,3001,600,'fixture invoice 006','Rollback corrected approval');
+ if r->>'revision'<>'3' or r->>'commission_minor'<>'5849' then raise exception 'cost revision failed';end if;
+ r:=public.finance_v2_owner_approve_test_payout(x.order1,3,5849);
+ if r->>'approval_revision'<>'2' then raise exception 'approval revision missing';end if;
+ begin perform public.finance_v2_owner_cancel_test_payout(x.order1,1,'Rollback stale cancellation');raise exception 'stale cancellation accepted';exception when serialization_failure then null;end;
+ insert into finance_v2_order_checks values('cancelled approval permits corrected cost and new approval revision',true);
+
  begin perform public.finance_v2_owner_record_test_payout(x.order1,5849,'real-reference');raise exception 'real reference accepted';exception when invalid_parameter_value then null;end;
  begin perform public.finance_v2_owner_record_test_payout(x.order1,5848,'SIM-REHEARSAL-001');raise exception 'incorrect amount accepted';exception when check_violation then null;end;
  insert into finance_v2_order_checks values('wrong amount and real payment reference denied',true);
@@ -164,6 +176,10 @@ do $$declare x record; own uuid; partner uuid; r jsonb; row_data jsonb;begin
  if public.finance_v2_owner_record_test_payout(x.order1,5849,'SIM-REHEARSAL-001')->>'duplicate'<>'true' then raise exception 'receipt replay mismatch';end if;
  begin perform public.finance_v2_owner_record_test_payout(x.order1,5849,'SIM-REHEARSAL-002');raise exception 'second receipt accepted';exception when unique_violation then null;end;
  insert into finance_v2_order_checks values('single immutable simulated payout receipt and replay',true);
+ begin perform public.finance_v2_owner_cancel_test_payout(x.order1,2,'Rollback paid cancellation');raise exception 'recorded payout cancelled';exception when sqlstate '55000' then null;end;
+ begin perform public.finance_v2_owner_review_commission_cost(x.order1,3,3000,600,'fixture invoice 007','Rollback paid correction');raise exception 'recorded payout cost changed';exception when sqlstate '55000' then null;end;
+ insert into finance_v2_order_checks values('recorded simulation cannot be cancelled or repriced',true);
+
  begin update private.finance_v2_test_payout_receipts set amount_minor=1 where order_id=x.order1;raise exception 'receipt mutable';exception when check_violation then null;end;
  if has_table_privilege('authenticated','private.finance_v2_test_payout_receipts','SELECT') or has_function_privilege('anon','public.finance_v2_owner_record_test_payout(uuid,bigint,text)','EXECUTE') then raise exception 'payout data exposed';end if;
  insert into finance_v2_order_checks values('receipt immutable and private',true);
