@@ -47,3 +47,34 @@ export async function verifyCheckout(client,o,payment){
  try{const {data,error}=await client.functions.invoke("verify-site-test-payment",{body:{orderRecordId:o.orderRecordId,paymentId:payment.razorpay_payment_id,signature:payment.razorpay_signature}});if(!error&&data?.ok===true&&data.published===true)return "verified";if(!error&&data?.payment==="captured_publication_pending")return "captured"}catch{}
  return reconcileCheckout(client,o.orderRecordId);
 }
+
+// Translate only known, server-authored business outcomes. Never display
+// arbitrary provider/SQL/transport errors or suggest a second payment.
+export function checkoutCustomerMessage(error){
+ const code=typeof error?.message==="string"?error.message:"";
+ switch(code){
+  case "commercial_account_already_bound_to_site":
+  case "access_account_already_bound":
+    return "Your account already has a website linked to publishing access. Open that website in My Sites to renew or manage it.";
+  case "commercial_existing_order_requires_resolution":
+  case "commercial_existing_reservation_requires_resolution":
+  case "commercial_upgrade_submission_requires_resolution":
+  case "commercial_existing_upgrade_reservation_requires_resolution":
+    return "You have an unfinished order. Resolve the saved payment or reservation before starting another.";
+  case "commercial_quote_changed":
+  case "commercial_offer_changed":
+  case "Refresh the changed quote":
+  case "Refresh the expired quote":
+  case "commercial_reservation_expired_or_released":
+    return "The price or reservation has changed. Refresh and review the current amount before paying.";
+  case "commercial_quote_checkout_unavailable":
+  case "monthly_checkout_unavailable":
+  case "flex_checkout_unavailable":
+  case "exception_checkout_unavailable":
+    return "This payment option is not available for your account right now. Existing payment recovery remains available.";
+  case "commercial_site_not_payable":
+    return "This website is not ready for a new payment. Check your saved website, publishing access and required policy steps.";
+  default:
+    return "Could not confirm this action. Refreshing the saved order; do not create another payment.";
+ }
+}
