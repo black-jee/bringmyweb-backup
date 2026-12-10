@@ -9,7 +9,7 @@ const businesses = {
 const colours=[{name:"Lavender",value:"#6750a4",soft:"#ede7fa"},{name:"Ocean blue",value:"#2f5ca6",soft:"#e3ecfb"},{name:"Forest green",value:"#286653",soft:"#e4f1e9"}];
 const startHref=goal=>"/signup?next="+encodeURIComponent("/studio?page=template-preview&template="+businesses[goal].packageId);
 
-export default function BusinessHome({legalPreview=false}) {
+export default function BusinessHome({legalPreview=false,affiliateEnabled=false,supportEnabled=false}) {
  const [goal,setGoal]=useState("sell");
  const [theme,setTheme]=useState(0);
  const [mobile,setMobile]=useState(false);
@@ -19,7 +19,7 @@ export default function BusinessHome({legalPreview=false}) {
  return <main className="bh">
    <nav className="bh-nav" aria-label="Main navigation">
      <a className="bh-brand" href="/"><span className="bh-brand-symbol" aria-hidden="true"><Globe2 size={21}/></span><span>BringMyWeb<span className="bh-brand-dot">.</span></span></a>
-     <div className="bh-nav-actions"><a className="bh-signin" href="/login">Sign in</a><a className="bh-primary bh-nav-cta" href={startHref(goal)}>Start free <ArrowUpRight size={15}/></a></div>
+     <div className="bh-nav-links"><a href="/">Home</a>{affiliateEnabled&&<a href="/studio?page=affiliate">Affiliate Program</a>}{supportEnabled&&<a href="/studio?page=help">Support</a>}</div><div className="bh-nav-actions"><a className="bh-signin" href="/login">Sign in</a><a className="bh-primary bh-nav-cta" href={startHref(goal)}>Start free <ArrowUpRight size={15}/></a></div>
    </nav>
    <header className="bh-hero">
      <div className="bh-hero-copy">
@@ -59,6 +59,6 @@ export default function BusinessHome({legalPreview=false}) {
      </div>
    </section>
    <section className="bh-free" id="free-access"><div><span className="bh-kicker">START WITHOUT COMMITMENT</span><h2>Make something you're proud to share.</h2><p>Build and preview your private website for free. No payment details required to start.</p><details><summary>How free publishing and paid access work</summary><p>One 24-hour free publishing trial per eligible account. After it ends, your public website pauses unless you purchase publishing access. Your saved draft remains available. Paid publishing includes a BringMyWeb address and hosting during the purchased period; no automatic renewal. A personal domain is not included. Content and upload limits may apply. Current plans and prices are shown in your workspace before payment.</p></details></div><a className="bh-primary" href={startHref(goal)}>Start creating for free <ArrowRight size={18}/></a></section>
-   <footer className="bh-footer" id="about"><a className="bh-brand" href="/">BringMyWeb<span className="bh-brand-dot">.</span></a><span>Helping small businesses build, publish and share.</span><div className="bh-footer-links">{legalPreview&&<a href="/?legal-preview=1">Review policy drafts</a>}<a href="/login">Sign in</a><a href="#free-access">Free access terms</a></div></footer>
+   <footer className="bh-footer" id="about"><a className="bh-brand" href="/">BringMyWeb<span className="bh-brand-dot">.</span></a><span>Helping small businesses build, publish and share.</span><div className="bh-footer-links">{affiliateEnabled&&<a href="/studio?page=affiliate">Affiliate Program</a>}{supportEnabled&&<a href="/studio?page=help">Support</a>}{legalPreview&&<a href="/?legal-preview=1">Review policy drafts</a>}<a href="/login">Sign in</a><a href="#free-access">Free access terms</a></div></footer>
  </main>;
 }
