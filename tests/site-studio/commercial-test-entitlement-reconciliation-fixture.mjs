@@ -15,6 +15,15 @@ const remap=s=>s.replace(/^\s*(?:begin|commit);\s*$/gim,"")
  .replace(/revoke all on (?:function )?pg_temp\.[^;]+;/g,"")
  .replace(/grant execute on function pg_temp\.[^;]+;/g,"");
 const modules=["commercial-test-upgrade-verified-refunds","commercial-test-refund-lock-order","commercial-test-dispute-evidence","commercial-test-entitlement-reconciliation","commercial-test-entitlement-coverage-assessment","commercial-test-refund-entitlement-owner-read"];
+// The historical renewal fixture uses a minimal binding table. Add the remaining
+// actual access-pass schema and validator only after the checkout assertions.
+const access=readFileSync(new URL("../../supabase/proposals/commercial-test-access-passes.sql",import.meta.url),"utf8");
+const accessDDL=access.slice(access.indexOf("create table private.commercial_test_access_passes("),access.indexOf("alter table private.commercial_test_access_passes enable row level security;"));
+const binding= /create table private\.commercial_test_access_bindings\([\s\S]*?\n\);/;
+if(!binding.test(accessDDL)||!access.includes("create function private.commercial_test_has_access_pass("))throw Error("Access schema anchor changed");
+const accessSupport=remap(accessDDL.replace(binding,()=>`alter table private.commercial_test_access_bindings add column bound_at timestamptz not null default clock_timestamp();
+alter table private.commercial_test_access_bindings add unique(account_id,project_id,package_id);`))
++remap(access.slice(access.indexOf("create function private.commercial_test_has_access_pass("))).replace("create function pg_temp.commercial_test_has_access_pass(","create or replace function pg_temp.commercial_test_has_access_pass(");
 process.stdout.write(base.stdout.slice(0,cut)+modules.map(n=>remap(readFileSync(new URL("../../supabase/proposals/"+n+".sql",import.meta.url),"utf8"))).join("\n")+`
 do $fixture$
 declare r pg_temp.commercial_test_upgrade_reservations%rowtype;
@@ -101,5 +110,36 @@ begin
  or (select to_jsonb(x) from pg_temp.site_publications x where project_id=p) is distinct from before_pub then raise exception 'reader changed billing or publication';end if;
 end $fixture$;
 select 'PASS: owner entitlement reader default-off release, ordinary full-refund hold, partial refund preservation and rollback' result;
+`+accessSupport+`
+create temp table if not exists commercial_test_access_publish_release(singleton boolean primary key,enabled boolean not null);
+-- Direct synthetic grant rows model independently established complimentary
+-- access; this test is not a claim/issuance/activation API test.
+do $fixture$
+declare u uuid; p uuid; pass uuid:=gen_random_uuid(); e record; at_time timestamptz:=statement_timestamp(); before_b jsonb; before_pub jsonb;
+begin
+ select id,owner_user_id into strict p,u from pg_temp.site_projects where slug='refund-owner-reader-fixture';
+ perform set_config('bmwfixture.actor',u::text,true);
+ select to_jsonb(b) into strict before_b from pg_temp.site_billing_accounts b where project_id=p;
+ select to_jsonb(x) into strict before_pub from pg_temp.site_publications x where project_id=p;
+ update pg_temp.commercial_test_refund_entitlement_release set enabled=true;
+ insert into pg_temp.commercial_test_access_passes(id,recipient_email,allowed_package,duration_hours,reason,created_by,created_at)
+ values(pass,'refund-fixture@example.invalid','tpl_biostudio_v1',24,'Synthetic independent grant',u,at_time-interval '2 hours');
+ insert into pg_temp.commercial_test_access_bindings(account_id,project_id,package_id,bound_at)
+ values(u,p,'tpl_biostudio_v1',at_time-interval '1 hour');
+ insert into pg_temp.commercial_test_access_claims values(pass,u,p,'tpl_biostudio_v1',at_time-interval '1 hour');
+ insert into pg_temp.commercial_test_access_periods(pass_id,request_id,kind,starts_at,expires_at,duration_hours,recorded_by,recorded_at,reason)
+ values(pass,gen_random_uuid(),'activation',at_time-interval '1 hour',at_time+interval '23 hours',24,u,at_time-interval '1 hour','Synthetic independent grant');
+ if not pg_temp.commercial_test_has_access_pass(u,p,'tpl_biostudio_v1',at_time)
+ or pg_temp.commercial_test_has_access_pass(u,p,'tpl_skillbridge_education_v1',at_time) then raise exception 'complimentary grant binding failed';end if;
+ select * into strict e from pg_temp.get_my_site_publishing_entitlement(p);
+ if e.entitlement_status is distinct from 'active' or e.entitlement_type is distinct from 'complimentary' then raise exception 'full refund overrode independent grant %',row_to_json(e);end if;
+ insert into pg_temp.commercial_test_access_revocations values(pass,u,at_time,'Synthetic grant revocation');
+ select * into strict e from pg_temp.get_my_site_publishing_entitlement(p);
+ if e.entitlement_status is distinct from 'unavailable' or e.entitlement_type is distinct from 'paid' then raise exception 'revoked grant bypassed refund restriction %',row_to_json(e);end if;
+ update pg_temp.commercial_test_refund_entitlement_release set enabled=false;
+ if (select to_jsonb(b) from pg_temp.site_billing_accounts b where project_id=p) is distinct from before_b
+ or (select to_jsonb(x) from pg_temp.site_publications x where project_id=p) is distinct from before_pub then raise exception 'complimentary fallback changed billing or publication';end if;
+end $fixture$;
+select 'PASS: actual access-pass validator preserves independent complimentary coverage and rejects revoked grant' result;
 rollback;
 `);
