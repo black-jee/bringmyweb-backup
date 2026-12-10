@@ -101,7 +101,7 @@ create trigger commercial_entitlement_review_immutable before update or delete
 
 create function private.commercial_test_record_entitlement_review(
  p_request uuid,p_account uuid,p_project uuid,p_disposition text,p_reason text,p_expected jsonb)
-returns jsonb language plpgsql security definer set search_path='' as $
+returns jsonb language plpgsql security definer set search_path='' as $$
 declare fresh jsonb; prior private.commercial_test_entitlement_review_records%rowtype;
 begin
  if p_request is null or p_disposition is null or p_disposition not in ('preserve_access_pending_review','escalate_financial_review')
@@ -120,7 +120,7 @@ begin
  insert into private.commercial_test_entitlement_review_records(request_id,account_id,project_id,disposition,reason,evidence)
  values(p_request,p_account,p_project,p_disposition,btrim(p_reason),fresh);
  return jsonb_build_object('request_id',p_request,'duplicate',false,'snapshot_current',true,'authorization_changed',false);
-end $;
+end $$;
 revoke all on function private.commercial_test_record_entitlement_review(uuid,uuid,uuid,text,text,jsonb) from public,anon,authenticated,service_role;
 
 commit;
