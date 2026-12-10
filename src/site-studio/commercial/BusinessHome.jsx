@@ -1,54 +1,63 @@
 import React, { useState } from "react";
+import { ArrowRight, ArrowUpRight, Check, Globe2, GraduationCap, ShoppingBag, MessageCircle, BookOpen, Sparkles, Link2, Palette, MonitorSmartphone, Menu, X } from "lucide-react";
 import "./business-home.css";
 
+const businesses = {
+  sell: { packageId:"tpl_biostudio_v1", name:"BioStudio", choice:"I sell products", detail:"Turn your products into a shareable catalogue.", brand:"Sunday Studio", heading:"Good things, made with care.", description:"Discover our everyday favourites.", action:"Try a WhatsApp enquiry", response:"On your published BioStudio website, this opens WhatsApp with product details. No message was sent in this sample.", items:["Everyday essentials","Signature collection"] },
+  teach: { packageId:"tpl_skillbridge_education_v1", name:"My SkillBridge", choice:"I teach or coach", detail:"Show your courses and receive student enquiries.", brand:"The Learning Room", heading:"Make your next step count.", description:"Find a course that fits your goals.", action:"Try a course enquiry", response:"On your published SkillBridge website, course enquiries can appear in your website management area. Nothing was submitted in this sample.", items:["Foundation course","Exam preparation"] }
+};
+const colours=[{name:"Lavender",value:"#6750a4",soft:"#ede7fa"},{name:"Ocean blue",value:"#2f5ca6",soft:"#e3ecfb"},{name:"Forest green",value:"#286653",soft:"#e4f1e9"}];
+const startHref=goal=>"/signup?next="+encodeURIComponent("/studio?page=template-preview&template="+businesses[goal].packageId);
+
 export default function BusinessHome({legalPreview=false}) {
-  const [goal,setGoal]=useState("sell");
-  const [theme,setTheme]=useState(0);
-  const [mobile,setMobile]=useState(false);
-  const [enquiry,setEnquiry]=useState(false);
-  const seller=goal==="sell";
-  const palettes=["#4338CA","#235E51","#315D9D"];
-  const chooseGoal=next=>{setGoal(next);setEnquiry(false);};
-  return <main className="bh">
-    <nav aria-label="Main navigation"><a className="bh-brand" href="/"><span aria-hidden="true" className="bh-brand-symbol">B</span> Bring My Web</a><div className="bh-nav-actions"><a href="#why-us">Why us</a><a href="#about">About us</a><a href="/login">Sign in</a><a className="bh-primary bh-nav-cta" href="/signup">Get started</a></div></nav>
-    <header className="bh-hero">
-      <div className="bh-hero-copy"><span className="bh-kicker">YOUR IDEAS. YOUR DIGITAL PRESENCE.</span>
-      <h1>Your business deserves <em>its own website.</em></h1>
-      <p>What would you like your website to do? Choose a goal and try the sample — no account needed.</p>
-      <div className="bh-goals" role="group" aria-label="Your business goal"><button type="button" aria-pressed={seller} onClick={()=>chooseGoal("sell")}><strong>Sell my products</strong><small>Give shoppers a catalogue and a WhatsApp enquiry path.</small></button><button type="button" aria-pressed={!seller} onClick={()=>chooseGoal("teach")}><strong>Grow my coaching business</strong><small>Show courses and receive student enquiries.</small></button></div>
-      <div className="bh-actions"><a className="bh-primary" href="/signup">Start creating for free →</a><a className="bh-outline" href="#why-us">Why BringMyWeb?</a></div>
-      <div className="bh-trust"><span>✓ No coding required</span><span>✓ Free editing and saving</span><span>✓ Publish when you're ready</span></div></div>
-      <section className="bh-interactive" aria-label="Try a sample website">
-        <div className="bh-demo-toolbar"><strong>{seller?"BioStudio":"My SkillBridge"}</strong><div role="group" aria-label="Preview size"><button type="button" aria-pressed={!mobile} onClick={()=>setMobile(false)}>Desktop</button><button type="button" aria-pressed={mobile} onClick={()=>setMobile(true)}>Mobile</button></div></div>
-        <div className="bh-demo-stage"><div className={"bh-demo-site"+(mobile?" is-mobile":"")} style={{"--demo-accent":palettes[theme]}}>
-          <div className="bh-demo-banner"><small>{seller?"THE EVERYDAY STORE":"THE LEARNING STUDIO"}</small><h2>{seller?"Find your everyday favourites.":"Build a brighter future."}</h2><p>{seller?"Explore our collection.":"Find the right course for you."}</p></div>
-          <div className="bh-demo-items">{(seller?[["01","Everyday collection"],["02","Signature collection"]]:[["01","Foundation batch"],["02","Exam preparation"]]).map(([number,title])=><article key={title}><span aria-hidden="true">{number}</span><strong>{title}</strong><small>Sample {seller?"product":"course"}</small></article>)}</div>
-          <button type="button" className="bh-demo-action" onClick={()=>setEnquiry(true)}>{seller?"Try a WhatsApp enquiry":"Try a course enquiry"} →</button>
-          {enquiry&&<p className="bh-demo-feedback" role="status">{seller?"On your published BioStudio website, a product enquiry can open WhatsApp with product details.":"On your published SkillBridge website, course enquiries can appear in your website management area."} Nothing was sent in this sample.</p>}
-        </div></div>
-        <div className="bh-demo-toolbar bh-demo-footer"><span>Try a colour</span><div role="group" aria-label="Sample colours">{palettes.map((color,index)=><button type="button" key={color} aria-label={"Colour "+(index+1)} aria-pressed={theme===index} style={{background:color}} onClick={()=>setTheme(index)}>{theme===index?"✓":""}</button>)}</div><small>Illustrative sample</small></div>
-      </section>
-    </header>
-    <section id="why-us" className="bh-value" aria-label="Why Bring My Web"><div><span>01 / SIMPLICITY</span><strong>No technical barriers</strong><p>Start from a ready-to-customize design without coding or configuring a hosting server.</p></div><div><span>02 / FREEDOM</span><strong>Create at your own pace</strong><p>Edit, save and preview your private website for free before you decide to make it public.</p></div><div><span>03 / CONTROL</span><strong>Your website, your time</strong><p>Choose when to publish, update or renew your website. No automatic renewal.</p></div></section>
-    <div className="bh-section-heading"><span className="bh-kicker">WHAT WE PROVIDE</span><h2>Everything you need to build your online presence.</h2><p>One workspace for creating, publishing and managing your website.</p></div>
-    <section className="bh-service-grid" aria-label="Platform capabilities">
-      <article><span>01</span><h3>Website builder</h3><p>Personalize layouts, content and colours with visual editing tools.</p></article>
-      <article><span>02</span><h3>Hosting & shareable link</h3><p>Bring your website online with included hosting during active publishing access.</p></article>
-      <article><span>03</span><h3>Business tools</h3><p>Connect with visitors through contact and enquiry features available in your selected design.</p></article>
-      <article><span>04</span><h3>Easy management</h3><p>Manage saved websites, publishing status and billing from one account.</p></article>
-    </section>
-    <section className="bh-details" id="how-it-works"><span className="bh-kicker">HOW IT WORKS</span><h2>From idea to online presence.</h2>
-      <ol><li><strong>Create your account.</strong> Open your private workspace.</li><li><strong>Choose and customize a design.</strong> Edit, save and preview for free.</li><li><strong>Publish when ready.</strong> Review the available publishing options and share your website link.</li></ol>
-    </section>
-    <section id="about" className="bh-about"><span className="bh-kicker">ABOUT US</span><h2>Built to make the web more accessible.</h2><p>BringMyWeb's mission is to make it easier for individuals and small businesses to create a digital presence without needing technical expertise. We believe creating a website should be approachable, flexible and within your control.</p></section>
-    <section className="bh-details"><h2>Frequently asked questions</h2>
-      <details><summary>Do I need coding experience?</summary><p>No. The visual editor lets you customize your website without writing code.</p></details>
-      <details><summary>Can I edit my website for free?</summary><p>Yes. Create, customize, save and preview a private draft without purchasing publishing access. Content and upload limits may apply.</p></details>
-      <details><summary>When do I need to pay?</summary><p>You review publishing options when you choose a design. You only select paid access when you are ready to publish, unless you qualify for free publishing access.</p></details>
-      <details><summary>What does publishing include?</summary><p>Hosting and a BringMyWeb address for the active period. You can edit and republish the same website during that period.</p></details>
-      <details><summary>Is a personal domain included?</summary><p>The included address uses BringMyWeb. A personal .in or .com registration is separate and is not included.</p></details>
-      <a className="bh-primary" href="/signup">Create your website for free →</a>
-    </section>
-    <footer className="bh-footer"><a className="bh-brand" href="/">Bring My Web</a><span>Build. Publish. Share.</span><div className="bh-footer-links">{legalPreview&&<a href="/?legal-preview=1">Review policy drafts</a>}<a href="/login">Sign in</a></div></footer>
-  </main>;
+ const [goal,setGoal]=useState("sell");
+ const [theme,setTheme]=useState(0);
+ const [enquiry,setEnquiry]=useState(false);
+ const seller=goal==="sell", business=businesses[goal], colour=colours[theme];
+ function chooseGoal(next){setGoal(next);setEnquiry(false);}
+ return <main className="bh">
+   <nav className="bh-nav" aria-label="Main navigation">
+     <a className="bh-brand" href="/"><span className="bh-brand-symbol" aria-hidden="true"><Globe2 size={21}/></span><span>BringMyWeb<span className="bh-brand-dot">.</span></span></a>
+     <div className="bh-nav-actions"><a className="bh-signin" href="/login">Sign in</a><a className="bh-primary bh-nav-cta" href={startHref(goal)}>Start free <ArrowUpRight size={15}/></a></div>
+   </nav>
+   <header className="bh-hero">
+     <div className="bh-hero-copy">
+       <span className="bh-kicker"><Sparkles size={14}/> A LITTLE IDEA. A REAL WEBSITE.</span>
+       <h1>Your business.<br/><em>Now online.</em></h1>
+       <p className="bh-lead">Create a beautiful website for your business. Make it yours, share your link and get discovered.</p>
+       <div className="bh-goal-label">What do you do?</div>
+       <div className="bh-goals" role="group" aria-label="Your business goal">
+         {Object.entries(businesses).map(([key,item])=>{const Icon=key==="sell"?ShoppingBag:GraduationCap;return <button key={key} type="button" aria-pressed={goal===key} onClick={()=>chooseGoal(key)}><span className="bh-goal-icon"><Icon size={21}/></span><span className="bh-goal-copy"><strong>{item.choice}</strong><small>{item.detail}</small></span><span className="bh-goal-check" aria-hidden="true">{goal===key?<Check size={16}/>:<ArrowRight size={16}/>}</span></button>;})}
+       </div>
+       <a className="bh-primary bh-main-cta" href={startHref(goal)}>Create my free website <ArrowRight size={20}/></a>
+       <div className="bh-trust"><span><Check size={14}/> No coding</span><span><Check size={14}/> No card to start</span><span><Check size={14}/> Free editing</span></div>
+       <p className="bh-fineprint">Create and save a private website free. Eligible accounts get a 24-hour free publishing trial; continued public hosting requires a paid plan. <a href="#free-access">How free access works</a></p>
+     </div>
+     <section className="bh-interactive" aria-label="Try a sample website">
+       <div className="bh-demo-toolbar"><div className="bh-demo-heading"><span className="bh-demo-live"><i/> Interactive sample</span><strong>{business.name}</strong></div><span className="bh-demo-tag"><MonitorSmartphone size={16}/> Website preview</span></div>
+       <div className="bh-demo-stage" style={{"--demo-accent":colour.value,"--demo-soft":colour.soft}}>
+         <div className="bh-stage-orb bh-stage-orb-one"/><div className="bh-stage-orb bh-stage-orb-two"/>
+         <div className="bh-demo-site">
+           <div className="bh-demo-browser" aria-hidden="true"><i/><i/><i/><span><Link2 size={11}/> Your business link</span></div>
+           <div className="bh-sample-nav"><span><span className="bh-sample-mark">{seller?"S":"L"}</span>{business.brand}</span><Menu size={17} aria-hidden="true"/></div>
+           <div className="bh-demo-banner"><small>{seller?"THOUGHTFULLY CURATED":"LEARN WITH CONFIDENCE"}</small><h2>{business.heading}</h2><p>{business.description}</p><div className={"bh-sample-art "+(seller?"is-shop":"is-learn")} aria-hidden="true">{seller?<><div className="bh-art-sun"/><div className="bh-art-bottle bottle-one"/><div className="bh-art-bottle bottle-two"/><div className="bh-art-stand"/></>:<><div className="bh-art-sun"/><div className="bh-art-book book-one"/><div className="bh-art-book book-two"/><div className="bh-art-cap"><GraduationCap size={36}/></div></>}</div></div>
+           <div className="bh-demo-items">{business.items.map((title,index)=><article key={title}><span className={"bh-item-art item-"+index} aria-hidden="true">{seller?<ShoppingBag size={22}/>:<BookOpen size={22}/>}</span><strong>{title}</strong><small>Sample {seller?"product":"course"}</small></article>)}</div>
+           <button type="button" className="bh-demo-action" aria-expanded={enquiry} onClick={()=>setEnquiry(v=>!v)}>{seller?<MessageCircle size={16}/>:<BookOpen size={16}/>} {business.action} {enquiry?<X size={14}/>:<ArrowUpRight size={14}/>}</button>
+           {enquiry&&<p className="bh-demo-feedback" role="status">{business.response}</p>}
+         </div>
+       </div>
+       <div className="bh-demo-toolbar bh-demo-footer"><span><Palette size={16}/> Try a colour</span><div role="group" aria-label="Sample colours">{colours.map((c,i)=><button key={c.name} type="button" aria-label={c.name} title={c.name} aria-pressed={theme===i} style={{backgroundColor:c.value}} onClick={()=>setTheme(i)}>{theme===i&&<Check size={17}/>}</button>)}</div></div>
+     </section>
+   </header>
+   <section id="why-us" className="bh-simple" aria-label="How it works">
+     <div className="bh-section-heading"><span className="bh-kicker">THREE SIMPLE STEPS</span><h2>From an idea to your own link.</h2></div>
+     <div className="bh-steps">
+       <article><span className="bh-step-icon"><Palette size={23}/></span><div><h3>Make it yours.</h3><p>Choose a design and add your content. Edit and save free.</p></div></article>
+       <article><span className="bh-step-icon"><Globe2 size={23}/></span><div><h3>Go online.</h3><p>Try free publishing if eligible, or choose your publishing period.</p></div></article>
+       <article><span className="bh-step-icon"><Link2 size={23}/></span><div><h3>Share one link.</h3><p>Put your website in your bio, send it to customers or students.</p></div></article>
+     </div>
+   </section>
+   <section className="bh-free" id="free-access"><div><span className="bh-kicker">START WITHOUT COMMITMENT</span><h2>Make something you're proud to share.</h2><p>Build and preview your private website for free. No payment details required to start.</p><details><summary>How free publishing and paid access work</summary><p>One 24-hour free publishing trial per eligible account. After it ends, your public website pauses unless you purchase publishing access. Your saved draft remains available. Paid publishing includes a BringMyWeb address and hosting during the purchased period; no automatic renewal. A personal domain is not included. Content and upload limits may apply. Current plans and prices are shown in your workspace before payment.</p></details></div><a className="bh-primary" href={startHref(goal)}>Start creating for free <ArrowRight size={18}/></a></section>
+   <footer className="bh-footer"><a className="bh-brand" href="/">BringMyWeb<span className="bh-brand-dot">.</span></a><span>Build. Publish. Share.</span><div className="bh-footer-links">{legalPreview&&<a href="/?legal-preview=1">Review policy drafts</a>}<a href="/login">Sign in</a><a href="#free-access">Free access terms</a></div></footer>
+ </main>;
 }
