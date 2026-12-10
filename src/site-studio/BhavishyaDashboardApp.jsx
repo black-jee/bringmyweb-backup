@@ -1,4 +1,5 @@
 import FinancePlanManager from "./finance-v2/FinancePlanManager.jsx";
+import FinanceAdvancedControls from "./finance-v2/FinanceAdvancedControls.jsx";
 import GrowthStudio from "./commercial/GrowthStudio.jsx";
 import OwnerFinanceAccess from "./commercial/OwnerFinanceAccess.jsx";
 import React, { useEffect, useRef, useState } from "react";
@@ -595,7 +596,7 @@ export default function BhavishyaDashboardApp() {
     ) : dashboardView === "growth" && GROWTH_STUDIO_ENABLED ? (
       <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={()=>setDashboardView("overview")}>← Back to overview</button><OwnerFinanceAccess key={verifiedOwnerId} client={supabase}><GrowthStudio client={supabase}/></OwnerFinanceAccess></section>
     ) : dashboardView === "pricing" ? (
-      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><OwnerFinanceAccess key={verifiedOwnerId} client={supabase}><FinancePlanManager client={supabase}/><section className="bhavishya-review-card"><h2>Advanced offers and commissions</h2><p>Not yet available. Personal discounts and personal commission rates are awaiting backend integration. Existing payment records are unchanged.</p></section></OwnerFinanceAccess></section>
+      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><OwnerFinanceAccess key={verifiedOwnerId} client={supabase}><FinancePlanManager client={supabase}/><FinanceAdvancedControls client={supabase}/></OwnerFinanceAccess></section>
     ) : dashboardView === "affiliates" && AFFILIATE_OPERATOR_ENABLED ? (
       <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><AffiliateOperatorPanel key={verifiedOwnerId} supabase={supabase} userId={verifiedOwnerId} enabled={status === "owner" && Boolean(verifiedOwnerId)}/></section>
     ) : ["subscriptions", "websites", "customers", "billing"].includes(dashboardView) ? (
