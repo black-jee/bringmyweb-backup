@@ -3,8 +3,8 @@ import { ArrowRight, ArrowUpRight, Check, Globe2, GraduationCap, ShoppingBag, Me
 import "./business-home.css";
 
 const businesses = {
-  sell: { packageId:"tpl_biostudio_v1", name:"BioStudio", choice:"I sell products", detail:"Turn your products into a shareable catalogue.", brand:"Sunday Studio", heading:"Good things, made with care.", description:"Discover our everyday favourites.", action:"Try a WhatsApp enquiry", response:"On your published BioStudio website, this opens WhatsApp with product details. No message was sent in this sample.", items:["Everyday essentials","Signature collection"] },
-  teach: { packageId:"tpl_skillbridge_education_v1", name:"My SkillBridge", choice:"I teach or coach", detail:"Show your courses and receive student enquiries.", brand:"The Learning Room", heading:"Make your next step count.", description:"Find a course that fits your goals.", action:"Try a course enquiry", response:"On your published SkillBridge website, course enquiries can appear in your website management area. Nothing was submitted in this sample.", items:["Foundation course","Exam preparation"] }
+  sell: { packageId:"tpl_biostudio_v1", name:"BioStudio", choice:"I sell products", detail:"Turn your products into a shareable catalogue.", brand:"Sunday Studio", heading:"Good things, made with care.", description:"Discover our everyday favourites.", action:"Try a WhatsApp enquiry", response:"On your published BioStudio website, this opens WhatsApp with product details. Nothing was sent in this sample.", items:["Everyday essentials","Signature collection"] },
+  teach: { packageId:"tpl_skillbridge_education_v1", name:"My SkillBridge", choice:"I teach or coach", detail:"Show your courses and receive student enquiries.", brand:"The Learning Room", heading:"Make your next step count.", description:"Find a course that fits your goals.", action:"Try a course enquiry", response:"On your published SkillBridge website, course enquiries can appear in your website management area. Nothing was sent in this sample.", items:["Foundation course","Exam preparation"] }
 };
 const colours=[{name:"Lavender",value:"#6750a4",soft:"#ede7fa"},{name:"Ocean blue",value:"#2f5ca6",soft:"#e3ecfb"},{name:"Forest green",value:"#286653",soft:"#e4f1e9"}];
 const startHref=goal=>"/signup?next="+encodeURIComponent("/studio?page=template-preview&template="+businesses[goal].packageId);
@@ -34,7 +34,7 @@ export default function BusinessHome({legalPreview=false}) {
        <p className="bh-fineprint">Create and save a private website free. Eligible accounts get a 24-hour free publishing trial; continued public hosting requires a paid plan. <a href="#free-access">How free access works</a></p>
      </div>
      <section className="bh-interactive" aria-label="Try a sample website">
-       <div className="bh-demo-toolbar"><div className="bh-demo-heading"><span className="bh-demo-live"><i/> Interactive sample</span><strong>{business.name}</strong></div><span className="bh-demo-tag"><MonitorSmartphone size={16}/> Website preview</span></div>
+       <div className="bh-demo-toolbar"><div className="bh-demo-heading"><span className="bh-demo-live"><i/> Illustrative sample</span><strong>{business.name}</strong></div><span className="bh-demo-tag"><MonitorSmartphone size={16}/> Website preview</span></div>
        <div className="bh-demo-stage" style={{"--demo-accent":colour.value,"--demo-soft":colour.soft}}>
          <div className="bh-stage-orb bh-stage-orb-one"/><div className="bh-stage-orb bh-stage-orb-two"/>
          <div className="bh-demo-site">
