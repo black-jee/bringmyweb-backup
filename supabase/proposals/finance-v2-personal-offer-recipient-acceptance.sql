@@ -1,0 +1,21 @@
+create temp table fv2_recipient_checks(label text,passed boolean);
+do $$declare own uuid; customer uuid; email_key text; result jsonb;begin
+ select id into strict own from public.profiles where platform_role='owner';
+ select u.id,lower(btrim(u.email)) into strict customer,email_key from auth.users u where u.id<>own and u.email_confirmed_at is not null and u.email is not null and (u.banned_until is null or u.banned_until<=clock_timestamp()) and coalesce(u.raw_app_meta_data->>'account_suspended','false')<>'true' and not exists(select 1 from private.account_deletion_jobs j where j.user_id=u.id) and (select count(*) from auth.users z where lower(btrim(z.email))=lower(btrim(u.email)))=1 order by u.id limit 1;
+ perform set_config('request.jwt.claim.sub',own::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',own,'role','authenticated','aal','aal2')::text,true);
+ result:=public.finance_v2_owner_offer_recipient('  '||upper(email_key)||'  ');
+ if result->>'account_id' is distinct from customer::text or result->>'email' is distinct from email_key or result->'offers'<>'[]'::jsonb then raise exception 'lookup mismatch';end if;
+ insert into fv2_recipient_checks values('exact normalized confirmed email resolves one account',true);
+ if public.finance_v2_owner_offer_recipient(gen_random_uuid()::text||'@example.invalid') is not null then raise exception 'unknown email matched';end if;
+ insert into fv2_recipient_checks values('unknown email does not disclose another account',true);
+ begin perform public.finance_v2_owner_offer_recipient('%');raise exception 'partial search accepted';exception when invalid_parameter_value then null;end;
+ insert into fv2_recipient_checks values('partial search rejected',true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',own,'role','authenticated','aal','aal1')::text,true);
+ begin perform public.finance_v2_owner_offer_recipient(email_key);raise exception 'MFA bypass';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',customer::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',customer,'role','authenticated','aal','aal2')::text,true);
+ begin perform public.finance_v2_owner_offer_recipient(email_key);raise exception 'nonowner lookup';exception when insufficient_privilege then null;end;
+ insert into fv2_recipient_checks values('MFA and owner identity required',true);
+ if has_function_privilege('anon','public.finance_v2_owner_offer_recipient(text)','EXECUTE') or has_function_privilege('service_role','public.finance_v2_owner_offer_recipient(text)','EXECUTE') then raise exception 'unexpected ACL';end if;
+ insert into fv2_recipient_checks values('unauthorized API roles denied',true);
+end $$;
+select * from fv2_recipient_checks;
