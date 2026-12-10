@@ -17,6 +17,9 @@ on:
       - "supabase/proposals/commercial-test-affiliate-financial-holds.sql"
       - "supabase/proposals/commercial-test-entitlement-reconciliation.sql"
       - "supabase/proposals/commercial-test-entitlement-coverage-assessment.sql"
+      - "supabase/proposals/commercial-test-refund-entitlement-*.sql"
+      - "supabase/functions/_shared/commercial-test-dispute-verifier.mjs"
+      - "tests/site-studio/commercial-test-dispute-verifier.test.mjs"
       - "tests/site-studio/commercial-test-entitlement-reconciliation-fixture.mjs"
 permissions:
   contents: read
@@ -51,7 +54,9 @@ jobs:
           git rev-parse HEAD
           docker exec "$PG_CONTAINER" psql -U postgres -XAt -v ON_ERROR_STOP=1 -c 'show server_version_num' | awk '{if ($1 < 170000 || $1 >= 180000) exit 1; print}'
       - name: Native payment review regressions
-        run: npm run test:commercial-refund-runtime
+        run: |
+          npm run test:commercial-refund-runtime
+          node --test tests/site-studio/commercial-test-dispute-verifier.test.mjs
       - name: Initialize catalog-derived disposable schema
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
