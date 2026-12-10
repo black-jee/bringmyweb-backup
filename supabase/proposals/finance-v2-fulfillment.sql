@@ -190,3 +190,73 @@ begin
 end $$;
 revoke all on function public.finance_v2_fulfill(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.finance_v2_fulfill(uuid) to service_role;
+
+-- Fail before charging when legacy paid/complimentary conversion is not supported.
+do $$begin if md5(pg_get_functiondef('public.finance_v2_claim_provider(uuid,uuid)'::regprocedure)) is distinct from '5d70e329dea36409f9660252d1f707ca' then raise exception 'finance_v2_baseline_changed_finance_v2_claim_provider';end if;end $$;
+CREATE OR REPLACE FUNCTION public.finance_v2_claim_provider(p_order uuid, p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare o private.finance_v2_orders%rowtype; s private.finance_v2_provider_orders%rowtype; claimed boolean:=false;
+begin
+ if p_actor is null then raise exception 'finance_v2_actor_required' using errcode='42501';end if;
+ perform pg_advisory_xact_lock(hashtextextended(p_actor::text,0));
+ select * into o from private.finance_v2_orders where id=p_order and account_id=p_actor for update;
+ if not found or o.status<>'reserved' then raise exception 'finance_v2_order_not_available' using errcode='42501';end if;
+ select * into s from private.finance_v2_provider_orders where order_id=p_order;
+ if not found then
+  if not exists(select 1 from auth.users u where u.id=p_actor and (u.banned_until is null or u.banned_until<=now()) and coalesce(u.raw_app_meta_data->>'account_suspended','false')<>'true' and not exists(select 1 from private.account_deletion_jobs j where j.user_id=u.id)) then raise exception 'finance_v2_account_unavailable' using errcode='42501';end if;
+  perform 1 from private.finance_v2_checkout_release where singleton for share;
+  if not private.finance_v2_pilot_allowed(p_actor) or not exists(select 1 from private.finance_v2_checkout_release where singleton and provider_ready) then raise exception 'finance_v2_provider_closed' using errcode='55000';end if;
+  perform pg_advisory_xact_lock(hashtextextended(o.project_id::text,0));
+  perform private.commercial_test_assert_new_intent(p_actor,o.project_id,null);
+  if not private.site_preview_publishing_release_ready() or not private.site_studio_schema_installation_ready() or not private.site_legal_public_access_allowed(o.project_id)
+  or not exists(select 1 from public.site_drafts d join public.site_package_releases r on (r.package_id,r.package_version,r.schema_version)=(d.package_id,d.package_version,d.schema_version) where d.id=o.draft_id and d.project_id=o.project_id and d.owner_user_id=p_actor and d.package_id=o.package_id and d.revision=o.draft_revision and r.is_active)
+  or not private.site_legal_action_allowed(p_actor,o.project_id,o.draft_id,o.draft_revision)
+  or (private.test_checkout_state(o.project_id,p_actor,clock_timestamp()) not in ('new','trial','active','renewal') or (private.test_checkout_state(o.project_id,p_actor,clock_timestamp()) in ('active','renewal') and not exists(select 1 from public.site_billing_accounts b0 where b0.project_id=o.project_id and b0.owner_user_id=p_actor and b0.pricing_version='bmw-finance-v2-test'))) then raise exception 'finance_v2_site_not_payable' using errcode='55000';end if;
+  insert into private.finance_v2_provider_orders(order_id,receipt,status) values(o.id,'fv2_'||replace(o.id::text,'-',''),'requesting') returning * into s;
+  claimed:=true;
+ end if;
+ return jsonb_build_object('claimed',claimed,'order_id',o.id,'receipt',s.receipt,'status',s.status,'provider_order_id',s.provider_order_id,'amount_minor',o.amount_minor,'currency',o.currency,'payment_mode',o.payment_mode,'project_id',o.project_id,'duration_days',o.duration_days);
+end $function$;
+do $$begin if md5(pg_get_functiondef('public.finance_v2_reserve_order(uuid,uuid,integer,integer,bigint,uuid)'::regprocedure)) is distinct from 'c9aa0a9e05dafa8a610f87079f86b5db' then raise exception 'finance_v2_baseline_changed_finance_v2_reserve_order';end if;end $$;
+CREATE OR REPLACE FUNCTION public.finance_v2_reserve_order(p_draft uuid, p_plan uuid, p_revision integer, p_expected_amount_minor integer, p_expected_draft_revision bigint, p_request uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare actor uuid:=auth.uid(); q jsonb; o private.finance_v2_orders%rowtype; d public.site_drafts%rowtype; rate integer;
+begin
+ if actor is null or not coalesce(private.is_active_account(),false) then raise exception 'finance_v2_sign_in_required' using errcode='42501';end if;
+ if p_request is null or p_expected_amount_minor is null or p_expected_draft_revision is null then raise exception 'finance_v2_order_identity_required' using errcode='22023';end if;
+ perform pg_advisory_xact_lock(hashtextextended(actor::text,0));
+ -- Exact replay stays available even if catalogue price or pilot changes.
+ select * into o from private.finance_v2_orders where account_id=actor and request_id=p_request;
+ if found then
+  if (o.draft_id,o.plan_id,o.plan_revision,o.amount_minor,o.draft_revision) is distinct from (p_draft,p_plan,p_revision,p_expected_amount_minor,p_expected_draft_revision) then raise exception 'finance_v2_request_conflict' using errcode='23505';end if;
+  return private.finance_v2_order_view(o);
+ end if;
+ perform 1 from private.finance_v2_checkout_release where singleton for share;
+ if not private.finance_v2_pilot_allowed(actor) then raise exception 'finance_v2_checkout_closed' using errcode='55000';end if;
+ if exists(select 1 from private.finance_v2_orders where account_id=actor and status='reserved') then raise exception 'finance_v2_existing_order' using errcode='55000';end if;
+ select * into d from public.site_drafts where id=p_draft and owner_user_id=actor;
+ if not found then raise exception 'finance_v2_draft_not_owned_or_available' using errcode='42501';end if;
+ perform pg_advisory_xact_lock(hashtextextended(d.project_id::text,0));
+ -- Temporary compatibility guard for outstanding old orders and site bindings.
+ -- Must be consolidated into one cross-generation guard before pilot release.
+ perform private.commercial_test_assert_new_intent(actor,d.project_id,null);
+ if not private.site_preview_publishing_release_ready() or not private.site_studio_schema_installation_ready() or not private.site_legal_public_access_allowed(d.project_id)
+ or not private.site_legal_action_allowed(actor,d.project_id,p_draft,p_expected_draft_revision)
+ or (private.test_checkout_state(d.project_id,actor,clock_timestamp()) not in ('new','trial','active','renewal') or (private.test_checkout_state(d.project_id,actor,clock_timestamp()) in ('active','renewal') and not exists(select 1 from public.site_billing_accounts b0 where b0.project_id=d.project_id and b0.owner_user_id=actor and b0.pricing_version='bmw-finance-v2-test')))
+ then raise exception 'finance_v2_site_not_payable' using errcode='55000';end if;
+ perform pg_advisory_xact_lock(hashtextextended('finance_v2_catalogue:'||d.package_id,0));
+ q:=private.finance_v2_price(actor,p_draft,p_plan,p_revision);
+ if (q->>'amount_minor')::integer is distinct from p_expected_amount_minor or (q->>'draft_revision')::bigint is distinct from p_expected_draft_revision then raise exception 'finance_v2_price_or_draft_changed' using errcode='40001';end if;
+ select affiliate_bps into strict rate from private.finance_v2_plan_revisions where plan_id=p_plan and revision=p_revision;
+ insert into private.finance_v2_orders(account_id,project_id,draft_id,draft_revision,package_id,plan_id,plan_revision,request_id,plan_label,duration_days,amount_minor,regular_minor,price_reason,affiliate_bps)
+ values(actor,d.project_id,p_draft,p_expected_draft_revision,d.package_id,p_plan,p_revision,p_request,q->>'label',(q->>'days')::integer,p_expected_amount_minor,(q->>'regular_minor')::integer,q->>'price_reason',rate) returning * into o;
+ return private.finance_v2_order_view(o);
+end $function$;
