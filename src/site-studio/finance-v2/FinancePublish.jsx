@@ -1,0 +1,69 @@
+// New customer financial page; only one catalogue and one payment action.
+import React,{useEffect,useRef,useState} from "react";
+import "./finance-v2-publish.css";
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const id=v=>typeof v==="string"&&UUID.test(v);
+const money=n=>(n/100).toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2});
+const amount=n=>Number.isSafeInteger(n)&&n>=1000&&n<=10000000;
+const term=x=>x&&id(x.plan_id)&&Number.isSafeInteger(x.revision)&&x.revision>0&&Number.isSafeInteger(x.days)&&x.days>=1&&x.days<=3650&&amount(x.amount_minor)&&amount(x.regular_minor)&&x.regular_minor>=x.amount_minor&&x.currency==="INR"&&typeof x.label==="string"&&["first_purchase","regular"].includes(x.price_reason);
+const same=(o,p)=>o?.project_id===p.project_id&&o.draft_id===p.draft_id;
+const blocks={bound_elsewhere:"Your account already has a publishing website. Open it in My Sites.",legacy_order_review:"Resolve your earlier payment in Billing before starting another.",legacy_access_review:"Your existing publishing access is protected. Renewal through the new system is not yet available.",site_review:"This website needs an access review before payment.",checkout_closed:"Secure checkout is not available for this account yet."};
+export function validatePublishState(s,scope){
+ if(!s||s.draft_id!==scope.draftId||s.project_id!==scope.projectId||s.package_id!==scope.packageId||s.currency!=="INR"||!Number.isSafeInteger(s.draft_revision)||s.draft_revision<1||typeof s.payment_enabled!=="boolean"||!(s.block===null||Object.hasOwn(blocks,s.block))||!Array.isArray(s.plans)||!("order" in s))throw Error("state");
+ if(s.plans.some(p=>!term(p)||!same(p,s)||p.package_id!==s.package_id||p.draft_revision!==s.draft_revision)||new Set(s.plans.map(p=>p.plan_id)).size!==s.plans.length)throw Error("plans");
+ if(s.order!==null&&(!term(s.order)||!id(s.order.id)||!id(s.order.project_id)||!id(s.order.draft_id)||s.order.status!=="reserved"||s.order.payment_mode!=="test"||!Number.isSafeInteger(s.order.draft_revision)||typeof s.order.can_cancel!=="boolean"||![null,"requesting","provider_unknown","created","captured"].includes(s.order.provider_status)||s.order.can_cancel!==(s.order.provider_status===null)||s.plans.length!==0))throw Error("order");
+ return s;
+}
+export default function FinancePublish({client,projectId,draftId,packageId,templateName,disabled=false,trialAction,activeAccess,onTrial,onBilling,loadCheckout,reviewPolicies,confirmPayment,onBusy,onVerified}){
+ const [state,setState]=useState(null),[selection,setSelection]=useState(null),[refresh,setRefresh]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState("");
+ const lock=useRef(false),alive=useRef(false),request=useRef(null);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;if(lock.current)onBusy?.(false);};},[]);
+ useEffect(()=>{let current=true;const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);setState(null);setSelection(null);setError("");
+ (async()=>{try{const r=await client.rpc("finance_v2_publish_state",{p_draft:draftId}).abortSignal(controller.signal);if(r.error)throw r.error;const s=validatePublishState(r.data,{projectId,draftId,packageId});if(current)setState(s);}catch{if(current)setError("Unable to confirm pricing and payment status. Refresh before paying.");}finally{clearTimeout(timeout);}})();
+ return()=>{current=false;clearTimeout(timeout);controller.abort();};},[client,projectId,draftId,packageId,refresh]);
+ const finish=()=>{lock.current=false;if(alive.current){setBusy(false);onBusy?.(false);setState(null);setRefresh(v=>v+1);}};
+ async function run(task){if(lock.current||disabled)return;lock.current=true;setBusy(true);onBusy?.(true);setMessage("");let open=false;try{open=await task()===true;}catch{if(alive.current)setMessage("Action not confirmed. Check your saved order before trying again.");}finally{if(!open)finish();}}
+ async function endpoint(action,orderId,fields={}){const r=await client.functions.invoke("finance-v2-provider",{body:{action,orderRecordId:orderId,...fields}});if(r.error||!r.data||r.data.orderRecordId!==orderId)throw Error("provider");return r.data;}
+ async function report(r){if(!alive.current)return;if(r.status==="fulfilled"&&r.evidenceRecorded===true&&r.projectId===projectId&&typeof r.expiresAt==="string"&&Number.isFinite(Date.parse(r.expiresAt))){setMessage("Payment verified. Publishing validity confirmed.");await onVerified?.();}else if(r.status==="captured_publication_pending"&&r.evidenceRecorded===true)setMessage("Payment received. Publishing is pending. Do not pay again.");else if(r.status==="not_paid"&&r.sameOrder===true)setMessage("This order is not paid. Do not create another order.");else setMessage("Payment status is uncertain. Check the same order.");}
+ const chosen=state?.plans.find(p=>p.plan_id===selection),order=state?.order,matching=order&&same(order,{project_id:projectId,draft_id:draftId}),locked=busy||disabled||!state;
+ async function openPayment(saved){const result=await endpoint("submit",saved.id);
+ if(!alive.current)return false;
+ if(result.mode!=="test"||typeof result.keyId!=="string"||!/^rzp_test_[A-Za-z0-9]+$/.test(result.keyId)||typeof result.orderId!=="string"||!/^order_[A-Za-z0-9_-]{1,120}$/.test(result.orderId)||result.amount!==saved.amount_minor||result.currency!=="INR")throw Error("identity");
+ const Razorpay=await loadCheckout();if(!alive.current)return false;
+ let closed=false,finalizing=false;
+ const done=()=>{if(!closed){closed=true;finish();}};
+ const checkout=new Razorpay({key:result.keyId,order_id:result.orderId,amount:result.amount,currency:"INR",name:"BringMyWeb",description:saved.days+" days of publishing (Test Mode)",theme:{color:"#5751bb"},modal:{ondismiss:()=>{if(finalizing)return;if(alive.current)setMessage("Checkout closed. Check the same order before paying again.");done();}},handler:async payment=>{if(closed||finalizing)return;finalizing=true;try{if(payment?.razorpay_order_id!==result.orderId)throw Error("payment identity");await report(await endpoint("verify",saved.id,{paymentId:payment.razorpay_payment_id,signature:payment.razorpay_signature}));}catch{if(alive.current)setMessage("Payment status uncertain. Check the same order; do not pay again.");}finally{done();}}});
+ checkout.on("payment.failed",()=>{if(alive.current)setMessage("Payment not confirmed. Check the same order.");});checkout.open();return true;
+ }
+ const pay=()=>run(async()=>{if(!chosen||!state.payment_enabled||order)throw Error("not payable");
+ if(!await reviewPolicies()||!alive.current)return false;
+ if(!await confirmPayment("Confirm Test Mode payment",money(chosen.amount_minor)+" for "+chosen.days+" days of publishing. No automatic renewal.")||!alive.current)return false;
+ const identity=[draftId,state.draft_revision,chosen.plan_id,chosen.revision,chosen.amount_minor].join(":");
+ if(request.current?.identity!==identity)request.current={identity,id:crypto.randomUUID()};
+ const r=await client.rpc("finance_v2_reserve_order",{p_draft:draftId,p_plan:chosen.plan_id,p_revision:chosen.revision,p_expected_amount_minor:chosen.amount_minor,p_expected_draft_revision:state.draft_revision,p_request:request.current.id});
+ const saved=r.data;
+ if(r.error||!term(saved)||!id(saved.id)||!same(saved,{project_id:projectId,draft_id:draftId})||saved.plan_id!==chosen.plan_id||saved.revision!==chosen.revision||saved.amount_minor!==chosen.amount_minor||saved.days!==chosen.days||saved.status!=="reserved"||saved.payment_mode!=="test")throw Error("reservation");
+ if(!alive.current)return false;return await openPayment(saved);
+ });
+ const resume=()=>run(async()=>{if(!matching||!order.can_cancel||!state.payment_enabled)throw Error("resume");if(!await reviewPolicies()||!alive.current)return false;if(!await confirmPayment("Confirm Test Mode payment",money(order.amount_minor)+" for "+order.days+" days. No automatic renewal.")||!alive.current)return false;return await openPayment(order);});
+ const cancel=()=>run(async()=>{if(!matching||!order.can_cancel)throw Error("cancel");const r=await client.rpc("finance_v2_cancel_unstarted",{p_order:order.id});if(r.error||r.data!==true)throw Error("cancel");request.current=null;setMessage("Unstarted order cancelled. Choose another plan.");});
+ const check=()=>run(async()=>{if(!matching||order.can_cancel)throw Error("check");await report(await endpoint("check",order.id));});
+ return <section className="fv2-publish" aria-label="Finance V2 publishing" aria-busy={busy||(!state&&!error)}>
+ <header><p className="fv2-kicker">PUBLISHING</p><h1>Publish your website</h1><p>{templateName} · Secure one-time payment</p></header>
+ {message&&<p role="status" className="fv2-info">{message}</p>}
+ {error?<div role="alert" className="fv2-info">{error}<button type="button" className="studio-secondary" onClick={()=>setRefresh(v=>v+1)} disabled={busy||disabled}>Retry</button></div>:!state?<p role="status">Checking publishing access…</p>:order?<div className="fv2-card"><h2>Existing order</h2>{!matching?<p>Open the original website in My Sites to resolve its order.</p>:<>
+ <p>{order.label} · {order.days} days</p><strong className="fv2-amount">{money(order.amount_minor)}</strong>
+ <p>{order.can_cancel?"Payment has not started.":order.provider_status==="captured"?"Payment received; publishing may still be pending. Do not pay again.":"Check your existing payment before continuing."}</p>
+ {order.can_cancel?<><button type="button" className="studio-primary" disabled={locked||!state.payment_enabled} onClick={resume}>Pay {money(order.amount_minor)} &amp; Publish</button><button type="button" className="studio-secondary" disabled={locked} onClick={cancel}>Cancel unstarted order</button></>:<button type="button" className="studio-primary" disabled={locked} onClick={check}>Check payment status</button>}
+ </>}</div>:<>
+ {(activeAccess||trialAction)&&<div className="fv2-access"><div><strong>{activeAccess?"Your publishing access is active":trialAction==="republish"?"Your trial is active":"Free 24-hour trial"}</strong><p>{activeAccess||trialAction==="republish"?"Publish changes at no extra charge.":"Try your website online before buying."}</p></div><button type="button" className="studio-primary" disabled={locked} onClick={onTrial}>{activeAccess||trialAction==="republish"?"Publish changes":"Start free trial"}</button></div>}
+ <div className="fv2-card"><h2>{activeAccess?"Extend publishing validity":"Choose a plan"}</h2>
+ {state.block&&<p role="status" className="fv2-info">{blocks[state.block]}</p>}
+ {state.plans.length===0?<p>No publishing plans are available right now.</p>:<fieldset className="fv2-plans"><legend className="fv2-sr">Publishing period</legend>{state.plans.map(p=><label className={"fv2-plan"+(selection===p.plan_id?" is-selected":"")} key={p.plan_id}><input type="radio" name="finance-v2-plan" checked={selection===p.plan_id} onChange={()=>setSelection(p.plan_id)} disabled={locked||!state.payment_enabled}/><span><b>{p.label}</b><small>{p.days} days{p.price_reason==="first_purchase"?" · First purchase":""}</small></span><strong>{money(p.amount_minor)}</strong></label>)}</fieldset>}
+ {chosen&&<div className="fv2-total"><span>Total payable</span><strong>{money(chosen.amount_minor)}</strong></div>}
+ <button type="button" className="studio-primary fv2-pay" disabled={locked||!state.payment_enabled||!chosen} onClick={pay}>{!state.payment_enabled?"Checkout unavailable":!chosen?"Select a plan":busy?"Checking payment…":"Pay "+money(chosen.amount_minor)+" & Publish"}</button>
+ <p className="fv2-footnote">Hosting included · No automatic renewal · Test Mode, no real charges</p></div>
+ </>}
+ <button type="button" className="studio-secondary fv2-billing" disabled={busy||disabled} onClick={onBilling}>View payment history</button>
+ </section>;
+}
