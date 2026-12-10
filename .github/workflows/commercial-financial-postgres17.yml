@@ -14,6 +14,8 @@ on:
       - "tests/site-studio/commercial-refund-concurrency.py"
       - "supabase/proposals/commercial-test-dispute-evidence.sql"
       - "supabase/proposals/commercial-test-upgrade-financial-holds.sql"
+      - "supabase/proposals/commercial-test-affiliate-financial-holds.sql"
+      - "supabase/proposals/commercial-test-entitlement-reconciliation.sql"
 permissions:
   contents: read
 concurrency:
