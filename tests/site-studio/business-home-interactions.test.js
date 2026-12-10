@@ -41,7 +41,7 @@ test("public landing exposes only informational and authentication links, no pur
   for(const legalPreview of [false,true]){
     const render=harness(legalPreview);const tree=render();const all=nodes(tree);
     const allowed=new Set(["/","#free-access","/login",...(legalPreview?["/?legal-preview=1"]:[])]);
-    const checkLinks=(tree,packageId)=>{const links=nodes(tree).filter(x=>x.type==="a");let starts=0;for(const link of links){const href=link.props.href;if(allowed.has(href))continue;const u=new URL(href,"https://example.invalid");assert.equal(u.origin,"https://example.invalid");assert.equal(u.pathname,"/signup");assert.equal(u.searchParams.get("next"),"/studio?page=template-preview&template="+packageId);assert.equal([...u.searchParams.keys()].length,1);starts++;}assert.equal(starts,3);};
+    const checkLinks=(tree,packageId)=>{const links=nodes(tree).filter(x=>x.type==="a");let starts=0;for(const link of links){const href=link.props.href;if(allowed.has(href))continue;if(href==="https://www.pexels.com/photo/set-of-skincare-products-placed-on-white-table-6621462/"||href==="https://www.pexels.com/photo/a-person-writing-on-the-notebook-on-the-work-desk-6931032/"){assert.equal(link.props.target,"_blank");assert.equal(link.props.rel,"noopener noreferrer");continue;}const u=new URL(href,"https://example.invalid");assert.equal(u.origin,"https://example.invalid");assert.equal(u.pathname,"/signup");assert.equal(u.searchParams.get("next"),"/studio?page=template-preview&template="+packageId);assert.equal([...u.searchParams.keys()].length,1);starts++;}assert.equal(starts,3);};
     checkLinks(tree,"tpl_biostudio_v1");
     checkLinks(click(render,"I teach or coach"),"tpl_skillbridge_education_v1");
     assert.ok(!all.some(x=>x.type==="form"||x.props.onSubmit));
@@ -55,4 +55,22 @@ test("affiliate and support navigation follows enabled workspace features",()=>{
   assert.equal(links.filter(x=>x==="/studio?page=affiliate").length,affiliate?2:0);
   assert.equal(links.filter(x=>x==="/studio?page=help").length,support?2:0);
  }
+});
+
+test("released affiliate and support links preserve the authenticated destination; closed modules are hidden",()=>{
+ const routes={affiliate:"/login?next="+encodeURIComponent("/studio?page=affiliate"),help:"/login?next="+encodeURIComponent("/studio?page=help")};
+ const links=tree=>nodes(tree).filter(x=>x.type==="a").map(x=>x.props.href);
+ for(const affiliate of [false,true])for(const support of [false,true]){
+  const tree=harness(false,affiliate,support)(),hrefs=links(tree);
+  assert.equal(hrefs.filter(h=>h===routes.affiliate).length,affiliate?3:0);
+  assert.equal(hrefs.filter(h=>h===routes.help).length,support?3:0);
+ }
+});
+test("licensed sample photos switch with the goal and failed images have a functional fallback",()=>{
+ const render=harness();
+ const photo=tree=>nodes(tree).find(x=>x.type==="img");
+ let img=photo(render());assert.match(img.props.src,/^https:\/\/images\.pexels\.com\/photos\/6621462\//);
+ assert.ok(img.props.alt);assert.equal(img.props.referrerPolicy,"no-referrer");
+ img.props.onError();assert.ok(!photo(render()));assert.ok(nodes(render()).some(x=>x.props.className==="bh-photo-fallback"));
+ img=photo(click(render,"I teach or coach"));assert.match(img.props.src,/^https:\/\/images\.pexels\.com\/photos\/6931032\//);assert.ok(img.props.alt);
 });
