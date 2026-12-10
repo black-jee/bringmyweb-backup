@@ -301,3 +301,40 @@ assert sql("select count(*) from private.commercial_test_entitlement_review_reco
 assert sql("select is_published from public.fixture_publication;").stdout.strip()=="t"
 assert sql("select expires_at::date from public.fixture_complimentary_access;").stdout.strip()=="2030-01-01"
 print("PASS: immutable review acknowledgements, exact event binding, concurrent replay and late-refund stale decision rejection")
+
+# Isolated account/project prevents unrelated synthetic overlapping periods
+# from masking a full refund or making an unfunded gap appear paid.
+sql((root/"supabase/proposals/commercial-test-entitlement-coverage-assessment.sql").read_text())
+a2,p2=uid(901),uid(902)
+sql(f"insert into public.site_projects values ('{p2}','{a2}');")
+def isolated(n,start,end):
+    sql(f"""
+    insert into private.site_test_payment_orders values ('{uid(n)}','{a2}','{p2}','{uid(n)}','pay_iso{n}','order_iso{n}','paid','verified',1000,'INR','2020-01-01Z');
+    insert into private.commercial_test_order_terms values ('{uid(n)}','test',1000,'INR');
+    insert into private.commercial_test_settlements(order_id,provider_payment_id,provider_order_id,paid_at,starts_at,expires_at)
+    values ('{uid(n)}','pay_iso{n}','order_iso{n}','2020-01-01Z','{start}','{end}');
+    """)
+isolated(910,"2020-01-01Z","2020-01-11Z")
+isolated(911,"2020-01-21Z","2020-01-31Z")
+def assess(at):
+    return f"select private.commercial_test_assess_paid_coverage('{a2}','{p2}','{at}');"
+def status(at):
+    return json.loads(sql(assess(at)).stdout)["paid_coverage_status"]
+assert status("2020-01-01Z")=="independent_segment_present"
+assert status("2020-01-11Z")=="no_current_paid_segment_observed"
+assert status("2020-01-20Z")=="no_current_paid_segment_observed"
+assert status("2020-01-21Z")=="independent_segment_present"
+assert status("2020-01-31Z")=="no_current_paid_segment_observed"
+def iso_refund(n,amount,key):
+    return f"select public.commercial_test_record_verified_refund('rfnd_iso{key}','pay_iso{n}','order_iso{n}',{amount},1000,'INR','2020-01-02Z');"
+sql(iso_refund(910,300,1))
+assert status("2020-01-05Z")=="financial_review_required"
+race(iso_refund(910,700,2),assess("2020-01-05Z"),expected_output='"paid_coverage_status": "fully_refunded_ordinary_only"')
+assert status("2020-01-05Z")=="fully_refunded_ordinary_only"
+assert status("2020-01-11Z")=="no_current_paid_segment_observed"
+assert status("2020-01-21Z")=="independent_segment_present"
+assert json.loads(sql(assess("2020-01-05Z")).stdout)["authorization_changed"] is False
+reject(assess("infinity"),"entitlement_assessment_invalid_time")
+for role in ["anon","authenticated","service_role"]:
+    reject("set role "+role+";"+assess("2020-01-05Z"),"permission denied")
+print("PASS: coverage half-open interval boundaries, unfunded gaps, partial and full refunds, concurrent refund assessment and private ACL")
