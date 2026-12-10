@@ -1,4 +1,4 @@
-import OwnerDraftPrices from "./commercial/OwnerDraftPrices.jsx";
+import FinancePlanManager from "./finance-v2/FinancePlanManager.jsx";
 import GrowthStudio from "./commercial/GrowthStudio.jsx";
 import OwnerFinanceAccess from "./commercial/OwnerFinanceAccess.jsx";
 import React, { useEffect, useRef, useState } from "react";
@@ -594,7 +594,7 @@ export default function BhavishyaDashboardApp() {
     ) : dashboardView === "growth" && GROWTH_STUDIO_ENABLED ? (
       <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={()=>setDashboardView("overview")}>← Back to overview</button><OwnerFinanceAccess key={verifiedOwnerId} client={supabase}><GrowthStudio client={supabase}/></OwnerFinanceAccess></section>
     ) : dashboardView === "pricing" ? (
-      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><OwnerFinanceAccess key={verifiedOwnerId} client={supabase}><OwnerDraftPrices client={supabase}/></OwnerFinanceAccess></section>
+      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><OwnerFinanceAccess key={verifiedOwnerId} client={supabase}><FinancePlanManager client={supabase}/></OwnerFinanceAccess></section>
     ) : dashboardView === "affiliates" && AFFILIATE_OPERATOR_ENABLED ? (
       <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><AffiliateOperatorPanel key={verifiedOwnerId} supabase={supabase} userId={verifiedOwnerId} enabled={status === "owner" && Boolean(verifiedOwnerId)}/></section>
     ) : ["subscriptions", "websites", "customers", "billing"].includes(dashboardView) ? (
