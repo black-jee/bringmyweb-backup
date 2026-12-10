@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {createHmac} from "node:crypto";
 import {verifyLegacyFixedPayment} from "../../supabase/functions/_shared/finance-v2-legacy-verifier.mjs";
-import {runFinanceV2Provider,parseFinanceV2Request} from "../../supabase/functions/_shared/finance-v2-provider.mjs";
+import {runFinanceV2Provider,parseFinanceV2Request,checkFinanceV2LegacyReadiness} from "../../supabase/functions/_shared/finance-v2-provider.mjs";
 const id="00000000-0000-4000-8000-000000000001",actor="00000000-0000-4000-8000-000000000002",receipt="fv2_"+id.replaceAll("-",""),keySecret="fixture_only";
 const config={url:"https://vctyqqzedytovfsayqae.supabase.co",mode:"test",lane:"true",keyId:"rzp_test_fixture",keySecret,submitFlag:"true"};
 const base={order_id:id,payment_mode:"test",currency:"INR",amount_minor:25000,receipt,status:"requesting",provider_order_id:null,claimed:true,project_id:"00000000-0000-4000-8000-000000000003"};
@@ -161,4 +161,21 @@ test("historical proof refreshed after new capture before settlement",async()=>{
  const f=renewalFixture({fulfillment:{data:{applied:true,order_id:id,project_id:legacyProject,expires_at:"2027-01-24T00:00:00.000Z"}}});
  const r=await f.run({action:"check",orderRecordId:id});assert.equal(r.status,200);
  assert.deepEqual(f.calls.slice(-4).map(x=>x.name),["finance_v2_record_capture","finance_v2_legacy_provider_anchor","finance_v2_legacy_provider_observe","finance_v2_fulfill"]);
+});
+
+test("owner historical diagnostic uses exact installed Test Mode transport without returning payment identifiers",async()=>{
+ const calls=[],requests=[];
+ const oldPayment={id:legacyAnchor.provider_payment_id,order_id:legacyAnchor.provider_order_id,currency:"INR",amount:30000,status:"captured",captured:true,created_at:Math.floor(Date.parse(legacyAnchor.source_paid_at)/1000),amount_refunded:0,refund_status:null};
+ const oldOrder={id:legacyAnchor.provider_order_id,receipt:legacyAnchor.provider_receipt,currency:"INR",amount:30000,amount_paid:30000,amount_due:0,status:"paid",attempts:1};
+ const r=await checkFinanceV2LegacyReadiness({email:"TEST@example.invalid",config:{...config,submitFlag:"false"},userClient:{async rpc(name,args){calls.push({name,args});return {data:{account_id:actor}};}},admin:{async rpc(name,args){calls.push({name,args});return {data:{status:"local_match",anchor:legacyAnchor,enabled_plans:0}};}},request:async(path,method)=>{requests.push({path,method});return {ok:true,body:path.endsWith("/payments")?{count:1,items:[oldPayment]}:path.startsWith("payments/")?oldPayment:oldOrder};}});
+ assert.equal(r.status,200);assert.equal(r.body.status,"verified");assert.equal(r.body.enabledPlans,0);assert.equal(r.body.checkoutSwitch,false);assert.equal(r.body.readOnly,true);
+ assert.deepEqual(calls.map(c=>c.name),["finance_v2_owner_offer_recipient","finance_v2_legacy_readiness_anchor"]);assert.equal(calls[0].args.p_email,"test@example.invalid");assert.ok(requests.every(x=>x.method==="GET"));assert.equal(requests.length,3);assert.doesNotMatch(JSON.stringify(r.body),/pay_legacy|order_legacy|legacy_receipt/);
+});
+test("owner diagnostic denies missing owner assurance before privileged lookup",async()=>{
+ const r=await checkFinanceV2LegacyReadiness({email:"test@example.invalid",config,userClient:{async rpc(){return {error:{code:"42501"}};}},admin:{rpc(){throw Error("must not call");}},request(){throw Error("must not call");}});
+ assert.equal(r.status,403);assert.equal(r.body.status,"owner_verification_required");
+});
+test("owner historical diagnostic reports missing provider evidence without claiming verified",async()=>{
+ const r=await checkFinanceV2LegacyReadiness({email:"test@example.invalid",config,userClient:{async rpc(){return {data:{account_id:actor}};}},admin:{async rpc(){return {data:{status:"local_match",anchor:legacyAnchor,enabled_plans:1}};}},request:async()=>({ok:false,body:null})});
+ assert.equal(r.status,200);assert.equal(r.body.status,"provider_review_required");assert.equal(r.body.enabledPlans,1);
 });
