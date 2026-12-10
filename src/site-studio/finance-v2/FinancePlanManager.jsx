@@ -6,7 +6,19 @@ const decimal=value=>{const m=String(value).trim().match(/^(\d+)(?:\.(\d{1,2}))?
 function validRows(data){if(!Array.isArray(data)||data.some(r=>!r||typeof r.id!=="string"||!packages.some(p=>p[0]===r.package_id)||!Number.isInteger(r.revision)||r.revision<1||typeof r.label!=="string"||!Number.isInteger(r.days)||r.days<1||r.days>3650||!Number.isInteger(r.amount_minor)||r.amount_minor<1000||r.amount_minor>10000000||(r.first_amount_minor!==null&&(!Number.isInteger(r.first_amount_minor)||r.first_amount_minor<1000||r.first_amount_minor>r.amount_minor))||!Number.isInteger(r.affiliate_bps)||r.affiliate_bps<0||r.affiliate_bps>5000||typeof r.enabled!=="boolean"))throw Error("Invalid catalogue");return data;}
 export default function FinancePlanManager({client}){
  const [rows,setRows]=useState(null),[form,setForm]=useState(null),[version,setVersion]=useState(0),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
+ const [readiness,setReadiness]=useState(null),[checkingProvider,setCheckingProvider]=useState(false),[readinessError,setReadinessError]=useState("");
+ const probeLock=useRef(false);
  const lock=useRef(false),alive=useRef(false);
+ async function checkProvider(){
+  if(probeLock.current)return;probeLock.current=true;setCheckingProvider(true);setReadiness(null);setReadinessError("");
+  try{
+   const {data,error}=await client.functions.invoke("finance-v2-provider",{body:{action:"readiness"}});
+   const keys=["testLane","testCredentials","serviceCredentialPresent","submitEnabled","providerReachable","ready"];
+   if(error||data?.target!=="Testing001"||keys.some(k=>typeof data[k]!=="boolean")||data.ready!==keys.slice(0,-1).every(k=>data[k]))throw Error();
+   if(alive.current)setReadiness(data);
+  }catch{if(alive.current)setReadinessError("Provider readiness could not be confirmed. No payment was initiated.");}
+  finally{probeLock.current=false;if(alive.current)setCheckingProvider(false);}
+ }
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  useEffect(()=>{let active=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);setRows(null);
  (async()=>{try{const {data,error}=await client.rpc("finance_v2_owner_catalogue").abortSignal(controller.signal);if(error)throw Error();const result=validRows(data);if(active)setRows(result);}catch{if(active)setError("Unable to load plans. Verify your owner session and refresh.");}finally{clearTimeout(timer);}})();
@@ -22,6 +34,9 @@ export default function FinancePlanManager({client}){
  }
  return <section aria-label="Finance V2 plan management" className="bmw-money-owner">
  <header><p className="bhavishya-kicker">FINANCE V2 · TESTING001</p><h1>Publishing plans</h1><p>Create, revise or retire plans without a deployment. This catalogue cannot initiate payments until the new checkout is installed and released.</p></header>
+ <article className="bhavishya-review-card"><h2>Test Mode connection</h2><p>Check Razorpay credentials and the provider release switch. This does not activate checkout or create a payment.</p>
+ <button type="button" className="bhavishya-secondary" onClick={()=>void checkProvider()} disabled={checkingProvider}>{checkingProvider?"Checking connection…":"Check Test Mode connection"}</button>
+ {readinessError&&<p role="alert">{readinessError}</p>}{readiness&&<div role="status"><p>Test Mode: {readiness.testLane?"Confirmed":"Not enabled"}</p><p>Test credentials: {readiness.testCredentials?"Configured":"Missing or incorrect mode"}</p><p>Razorpay connection: {readiness.providerReachable?"Verified":"Not verified"}</p><p>Provider submission switch: {readiness.submitEnabled?"Enabled":"Closed"}</p><p>{readiness.ready?"Provider checks passed. Database pilot approval is still required.":"Provider not ready for checkout."}</p></div>}</article>
  <div className="bmw-money-owner-nav"><button type="button" disabled={busy||!rows||!!form} onClick={()=>start(null)}>Create plan</button><button type="button" disabled={busy} onClick={()=>{setForm(null);setError("");setVersion(v=>v+1);}}>Refresh</button></div>
  {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
  {rows===null&&!error&&<p role="status">Loading catalogue…</p>}
