@@ -1,0 +1,30 @@
+/* Finance workspace: same palette as the private owner dashboard. */
+.bmw-finance-workspace{display:grid;gap:16px;min-width:0;width:100%;color:var(--bh-ink,#252343)}
+.bmw-finance-workspace>header{display:grid;gap:6px;padding:20px 22px;border:1px solid #e5e2f2;background:#fff;border-radius:18px}
+.bmw-finance-workspace h1,.bmw-money-owner h1,.bmw-money-owner h2,.bmw-money-owner h3{margin:0;line-height:1.3;overflow-wrap:anywhere}
+.bmw-finance-workspace>header h1{font-size:clamp(22px,3vw,30px)}
+.bmw-money-owner{min-width:0;width:100%;display:grid;gap:14px;align-content:start;box-sizing:border-box}
+.bmw-money-owner>header{display:grid;gap:6px}
+.bmw-money-owner p,.bmw-finance-workspace p{margin:0;line-height:1.55;overflow-wrap:anywhere}
+.bmw-money-owner>header>p,.bmw-finance-workspace>header>p{color:var(--bh-muted,#625f78)}
+.bmw-money-owner-nav{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0}
+.bmw-finance-workspace .bmw-money-owner-nav button,.bmw-money-owner .bmw-money-owner-nav button{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:10px 14px;border:1px solid #dcd8ec;border-radius:10px;background:#fff;color:#393254;font:inherit;font-weight:600;cursor:pointer}
+.bmw-money-owner-nav button[aria-pressed="true"],.bmw-finance-workspace .bmw-money-owner-nav button[aria-pressed="true"]{background:#5b50a4;color:#fff;border-color:#5b50a4}
+.bmw-money-owner-nav button:hover:not(:disabled):not([aria-pressed="true"]){background:#f4f1ff}
+.bmw-money-owner button:disabled,.bmw-finance-workspace button:disabled{opacity:.48;cursor:not-allowed}
+.bmw-money-owner .bhavishya-review-card{display:grid;gap:12px;min-width:0;box-sizing:border-box}
+.bmw-money-owner form.bhavishya-review-card{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:16px}
+.bmw-money-owner form>h2,.bmw-money-owner form>h3,.bmw-money-owner form>p{grid-column:1/-1}
+.bmw-money-owner form label{display:grid;gap:7px;color:#34304e;font-size:14px;font-weight:600;min-width:0}
+.bmw-money-owner form label:has(input[type="checkbox"]){display:flex;align-items:center;gap:10px;grid-column:1/-1;font-weight:500}
+.bmw-money-owner form label input:not([type="checkbox"]),.bmw-money-owner form select,.bmw-money-owner form textarea{box-sizing:border-box;display:block;width:100%;min-width:0;min-height:44px;border:1px solid #d4d0e4;border-radius:10px;background:#fbfaff;color:#24213e;padding:10px 12px;font:inherit;font-weight:400}
+.bmw-money-owner form textarea{min-height:96px;resize:vertical}
+.bmw-money-owner form label input[type="checkbox"]{width:20px;height:20px;flex-shrink:0;accent-color:#5b50a4}
+.bmw-money-owner form button,.bmw-money-owner article button{min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere;justify-content:center}
+.bmw-money-owner [role="alert"]{padding:12px 14px;background:#fff4f2;border:1px solid #edc7c0;color:#852a21;border-radius:10px}
+.bmw-money-owner [role="status"]{overflow-wrap:anywhere}
+.bmw-money-owner button:focus-visible,.bmw-money-owner input:focus-visible,.bmw-money-owner select:focus-visible,.bmw-money-owner textarea:focus-visible,.bmw-finance-workspace button:focus-visible{outline:3px solid #8b83d9;outline-offset:2px}
+.bmw-finance-empty{padding:16px;border:1px dashed #d9d4ea;border-radius:12px;background:#faf9ff}
+.bmw-finance-workspace .bmw-finance-main-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.bmw-finance-workspace .bmw-finance-main-nav button{text-align:center;min-height:48px}
+@media(max-width:640px){.bmw-finance-workspace>header{padding:16px}.bmw-money-owner form.bhavishya-review-card{grid-template-columns:minmax(0,1fr)}.bmw-money-owner form button{width:100%}.bmw-finance-workspace .bmw-finance-main-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.bmw-money-owner-nav button{flex:1 1 auto}.bmw-money-owner p{font-size:14px}}
