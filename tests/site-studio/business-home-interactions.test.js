@@ -32,9 +32,17 @@ test("sample device and colour controls change local presentation only",()=>{
   const render=harness();const sample=tree=>nodes(tree).find(x=>x.props.className?.startsWith("bh-demo-site"));
   assert.match(sample(click(render,"Mobile")).props.className,/is-mobile/);
   const stage=tree=>nodes(tree).find(x=>x.props.className==="bh-demo-stage");
-  assert.equal(stage(click(render,"Ocean blue")).props.style["--demo-accent"],"#2f5ca6");
-  assert.equal(stage(click(render,"Forest green")).props.style["--demo-accent"],"#286653");
-  assert.equal(stage(click(render,"Lavender")).props.style["--demo-accent"],"#6750a4");
+  const themes=[["Champagne & Obsidian","#252321","#F5F0E8","#B69B72","#E4D6C3"],["Petrol & Platinum","#153F46","#F0F5F5","#8AABB0","#D5E3E4"],["Midnight & Silver","#202C46","#F0F2F7","#9BA8BF","#D8DFEB"]];
+  for(const [name,accent,soft,metal,detail] of themes){
+    const tree=click(render,name),style=stage(tree).props.style;
+    assert.equal(style["--demo-accent"],accent);
+    assert.equal(style["--demo-soft"],soft);
+    assert.equal(style["--demo-metal"],metal);
+    assert.equal(style["--demo-detail"],detail);
+    const swatches=nodes(tree).filter(x=>x.type==="button"&&themes.some(t=>t[0]===x.props["aria-label"]));
+    assert.equal(swatches.filter(x=>x.props["aria-pressed"]).length,1);
+    assert.equal(swatches.find(x=>x.props["aria-pressed"]).props["aria-label"],name);
+  }
   assert.doesNotMatch(sample(click(render,"Desktop")).props.className,/is-mobile/);
 });
 test("public landing exposes only informational and authentication links, no purchase or submission form",()=>{
