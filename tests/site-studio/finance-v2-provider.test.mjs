@@ -10,7 +10,7 @@ const provider={id:"order_fixture",receipt,amount:25000,currency:"INR",status:"c
 const payment={id:"pay_fixture",order_id:provider.id,amount:25000,currency:"INR",status:"captured",captured:true,created_at:1796889600,amount_refunded:0,refund_status:null};
 function fixture(overrides={}){
  const calls=[],requests=[];
- const admin={async rpc(name,args){calls.push({name,args});if(name==="finance_v2_claim_provider")return {data:{...base,...overrides.claim}};if(name==="finance_v2_record_capture")return {data:{recorded:true,publication_pending:true}};if(name==="finance_v2_fulfill")return overrides.fulfillment||{error:{message:"finance_v2_fulfillment_closed"}};return {data:true};}};
+ const admin={async rpc(name,args){calls.push({name,args});if(name==="finance_v2_claim_provider")return {data:{...base,...overrides.claim}};if(name==="finance_v2_record_capture")return {data:{recorded:true,publication_pending:true}};if(name==="finance_v2_ingest_processed_refund")return {data:{recorded:true,duplicate:false,order_id:id}};if(name==="finance_v2_fulfill")return overrides.fulfillment||{error:{message:"finance_v2_fulfillment_closed"}};return {data:true};}};
  const userClient={async rpc(name,args){calls.push({name,args});return {data:{...base,status:"created",provider_order_id:provider.id,...overrides.context}};}};
  const request=async(path,method,body)=>{requests.push({path,method,body});if(overrides.request)return overrides.request(path,method,body);if(method==="POST")return {ok:true,body:provider};if(path.endsWith("/payments"))return {ok:true,body:{count:1,items:[payment]}};if(path.startsWith("payments/"))return {ok:true,body:payment};return {ok:true,body:{...provider,status:"paid",amount_paid:25000,amount_due:0,attempts:1}};};
  return {calls,requests,run:(body={action:"submit",orderRecordId:id},cfg=config)=>runFinanceV2Provider({body,actor,config:cfg,userClient,admin,request})};
@@ -100,4 +100,25 @@ test("inconsistent individual payment GET does not record capture",async()=>{
  const f=fixture({request:path=>({ok:true,body:path.endsWith("/payments")?{count:1,items:[payment]}:path.startsWith("payments/")?{...payment,created_at:payment.created_at+1}:{...provider,status:"paid",amount_paid:25000,amount_due:0,attempts:1}})});
  assert.equal((await f.run({action:"check",orderRecordId:id})).status,409);
  assert.ok(!f.calls.some(c=>c.name==="finance_v2_record_capture"));
+});
+
+test("reported partial refund persists review before independent refund inventory and ledger write",async()=>{
+ const refunded={...payment,entity:"payment",amount_refunded:100,refund_status:"partial"};
+ const refund={id:"rfnd_fixture",entity:"refund",payment_id:payment.id,currency:"INR",amount:100,status:"processed",created_at:1796889601};
+ const f=fixture({request:path=>({ok:true,body:path.startsWith("refunds/")?refund:path.includes("/refunds?")?{entity:"collection",count:1,items:[refund]}:path.endsWith("/payments")?{count:1,items:[refunded]}:path.startsWith("payments/")?refunded:{...provider,status:"paid",amount_paid:25000,amount_due:0,attempts:1}})});
+ const r=await f.run({action:"check",orderRecordId:id});
+ assert.equal(r.status,202);
+ const names=f.calls.map(c=>c.name);
+ assert.ok(names.indexOf("finance_v2_record_capture")<names.indexOf("finance_v2_record_provider_review"));
+ assert.ok(names.indexOf("finance_v2_record_provider_review")<names.indexOf("finance_v2_ingest_processed_refund"));
+ const evidence=f.calls.find(c=>c.name==="finance_v2_ingest_processed_refund").args;
+ assert.equal(evidence.p_amount,100);assert.equal(evidence.p_order,id);assert.equal(evidence.p_payment,payment.id);assert.match(evidence.p_hash,/^[0-9a-f]{64}$/);
+ assert.ok(!names.includes("finance_v2_fulfill"));assert.ok(f.requests.every(r=>r.method==="GET"));
+});
+test("missing refund fields create a persistent review even without refund inventory",async()=>{
+ const unknown={...payment,refund_status:undefined};
+ const f=fixture({request:path=>({ok:true,body:path.endsWith("/payments")?{count:1,items:[unknown]}:path.startsWith("payments/")?unknown:{...provider,status:"paid",amount_paid:25000,amount_due:0,attempts:1}})});
+ const r=await f.run({action:"check",orderRecordId:id});assert.equal(r.status,202);
+ assert.equal(f.calls.find(c=>c.name==="finance_v2_record_provider_review").args.p_reason,"refund_status_unconfirmed");
+ assert.ok(!f.calls.some(c=>c.name==="finance_v2_fulfill"));
 });
