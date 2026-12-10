@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from "react";
+import "./commercial-price-showcase.css";
 import {fetchHistoryPage,historyKey,historyPresentation} from "./commercial-test-history.js";
 const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const date=v=>new Date(v).toLocaleString("en-IN");
@@ -31,7 +32,7 @@ export function CommercialBillingHistory({client,projectId=null,sites=[],onManag
   }
  }
  const locked=disabled||Boolean(checking);
- return <section className="bmw-billing-payment-history" aria-label="Commercial payment history">
+ return <section className="bmw-billing-payment-history bmw-money-history" aria-label="Commercial payment history">
   <div className="bmw-billing-section-title"><h2>Payment history</h2><p>{projectId?"Orders for this website.":"Orders across your saved websites."} Prices, capture evidence and purchased periods are recorded separately. References are masked.</p></div>
   <button type="button" className="studio-secondary" disabled={locked} onClick={()=>{setActionMessage("");refresh();onRefreshAccess?.();}}>Refresh payment history</button>
   {actionMessage&&<p role="status">{actionMessage}</p>}
@@ -41,20 +42,24 @@ export function CommercialBillingHistory({client,projectId=null,sites=[],onManag
     return <article className="bmw-billing-record" key={historyKey(row)}>
      <div className="bmw-billing-record__main">
       <span className="bmw-billing-record__site">{site?.name||"Saved website"}</span>
-      <strong>{p.term} · {p.status}</strong>
+      <strong>{p.term}</strong>
+      <div className="bmw-money-history-total"><strong>{money(row.quoted_amount_minor)}</strong><span>Order amount · {p.status}</span></div>
       <p>{p.mode} · Ordered {date(row.order_created_at)}</p>
-      <p>Quoted order amount: {money(row.quoted_amount_minor)}{row.price_reason?" · "+row.price_reason+" price":""}</p>
+      {row.payment_status==="captured_pending_fulfillment"&&<p className="bmw-money-info" role="status">Payment evidence recorded. Do not pay again while publishing is confirmed.</p>}
+      {row.payment_status==="payment_review"&&<p className="bmw-money-info" role="status">Payment evidence needs review. Do not create another order.</p>}
+      {p.refundLabel&&<p className="bmw-money-info">{p.refundLabel}</p>}
+      {p.showPeriod&&<p>Access period: {date(row.purchased_starts_at)} – {date(row.purchased_expires_at)}</p>}
+      <details className="bmw-money-record-details"><summary>Order and verification details</summary>
+      <p>Quoted amount: {money(row.quoted_amount_minor)}{row.price_reason?" · "+row.price_reason+" price":""}</p>
       {row.captured_amount_minor!==null&&<p>Amount with capture evidence: {money(row.captured_amount_minor)}</p>}
       {p.paidLabel&&<p>{p.paidLabel}: {money(row.recorded_paid_amount_minor)}</p>}
       {row.fulfilled_at&&<p>Fulfillment recorded: {date(row.fulfilled_at)}</p>}
       {p.showPeriod?<><p>Purchased period starts: {date(row.purchased_starts_at)}</p><p>Purchased period ends: {date(row.purchased_expires_at)}</p></>:<p>Purchased dates not confirmed for this record.</p>}
       {row.is_current_billing_order&&<p>Order linked to current billing record. Check website access for current publication status.</p>}
-      {p.refundLabel&&<p>{p.refundLabel}</p>}
-      {row.payment_status==="captured_pending_fulfillment"&&<p role="status">Payment evidence recorded; do not pay again while publication is being confirmed.</p>}
-      {row.payment_status==="payment_review"&&<p role="status">Payment evidence needs review. Do not create another order.</p>}
       {row.receipt_reference&&<p>Receipt: {row.receipt_reference}</p>}
       {row.provider_order_reference_masked&&<p>Order: {row.provider_order_reference_masked}</p>}
       {row.provider_payment_reference_masked&&<p>Payment: {row.provider_payment_reference_masked}</p>}
+      </details>
       {projectId&&p.recovery&&onReconcile&&<button className="studio-secondary" type="button" disabled={locked} onClick={()=>void reconcile(row)}>{checking===historyKey(row)?"Checking same order…":"Check same payment order"}</button>}
       {!projectId&&site&&onManage&&<button className="studio-secondary" type="button" disabled={locked} onClick={()=>onManage(site)}>Manage website and payment</button>}
      </div>
