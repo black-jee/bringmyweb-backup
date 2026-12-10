@@ -6,7 +6,7 @@ const FLEX_UI = import.meta.env.VITE_FLEX_PUBLISH_REVIEW !== "false" && import.m
 const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const messages={verified:"Payment verified. Refresh My Sites and Billing to check the current publishing access.",captured:"Payment received. Publication is still pending. Do not pay again.",unpaid:"The same order is not paid. Continue it only after checking its status.",unknown:"Payment status is uncertain. Do not start another payment. Check the same order."};
 
-export function CommercialCheckout({client,projectId,draftId,disabled,loadCheckout,reviewPolicies,confirmPayment,onBusy,onVerified,requestedSelection,onClearSelection,sharedPlanSelection=false}){
+export function CommercialCheckout({client,projectId,draftId,disabled,loadCheckout,reviewPolicies,confirmPayment,onBusy,onVerified,requestedSelection,onClearSelection,onCheckoutState,sharedPlanSelection=false}){
  const [term,setTerm]=useState(sharedPlanSelection?null:"90"),monthly=term==="monthly",days=monthly?30:Number(term),[state,setState]=useState(null),[quote,setQuote]=useState(null);
  const [refresh,setRefresh]=useState(0),[busy,setBusy]=useState(false),[message,setMessage]=useState("");
  const [loadError,setLoadError]=useState(false);
@@ -24,7 +24,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
        const result=await client.rpc("commercial_test_my_checkout_state").abortSignal(controller.signal);
        if(result.error)throw result.error;
        const next=validateCheckoutState(result.data);
-       if(current)setState(next);
+       if(current){setState(next);onCheckoutState?.(next);}
        let nextQuote=null;
        if(term!==null&&!next.reservation&&next.enabled&&((monthly&&next.monthly_enabled!==true)||(!monthly&&days<=30&&(!FLEX_UI||next.flex_enabled!==true)))){if(current){flexSelection.current=null;setTerm(sharedPlanSelection?null:"90");setRefresh(v=>v+1);}return;}
        if(term!==null&&!next.reservation&&next.enabled){
@@ -53,6 +53,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
   flexSelection.current=next.flex;
   setQuote(null);setState(null);setTerm(next.term);setRefresh(v=>v+1);
   setMessage("Checking the exact current price for your selection.");
+  requestAnimationFrame(()=>document.getElementById("commercial-publishing-checkout")?.scrollIntoView({block:"start"}));
  },[requestedSelection,pendingSelection,state,busy,disabled]);
  const r=state?.reservation;
  const action=reservationAction(state,{projectId,draftId},clock);
@@ -127,8 +128,9 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
  const quoteExpired=Boolean(quote&&Date.parse(quote.expires_at)<=clock);
  const remaining=quote&&!quoteExpired?Math.max(0,Math.ceil((Date.parse(quote.expires_at)-clock)/60000)):0;
  const label=entry=>entry.price_reason==="monthly"?"Monthly access":entry.price_reason==="flex"?"Flex Publish":entry.days===365?"Annual access":"90-day access";
- const returnToPlans=()=>{if(locked)return;setTerm(null);setQuote(null);setMessage("");onClearSelection?.();flexSelection.current=null;request.current=null;document.getElementById("commercial-publishing-options")?.scrollIntoView({block:"start"});};
+ const returnToPlans=()=>{if(busy||disabled||r)return;setTerm(null);setQuote(null);setMessage("");onClearSelection?.();flexSelection.current=null;request.current=null;requestAnimationFrame(()=>document.getElementById("commercial-publishing-options")?.scrollIntoView({block:"start"}));};
  const chooseFlex=review=>{if(locked||r||!FLEX_UI||state?.flex_enabled!==true||!Number.isInteger(review?.days)||review.days<1||review.days>30)return;flexSelection.current=review;setState(null);setQuote(null);setTerm(String(review.days));setMessage("Checking the current price for your selected Flex duration.");setRefresh(v=>v+1);};
+ if(sharedPlanSelection&&term===null&&!r&&state&&!loadError&&!message&&!pendingSelection)return null;
  return <section id="commercial-publishing-checkout" className="bmw-billing-message bmw-money-checkout" aria-label="Commercial publishing checkout" aria-busy={busy||!state&&!loadError}>
    <header className="bmw-money-heading"><span className="bmw-money-eyebrow">SECURE CHECKOUT · TEST MODE</span><h2>{r?"Your saved order":quote?"Review your payment":"Order & payment"}</h2><p>One website. One-time payment. No automatic renewal.</p></header>
    {loadError?<p role="alert">Unable to confirm the current order or quote. Refresh before starting a new payment.</p>:!state?<p role="status">Checking your account’s current quote and payment…</p>:null}
@@ -143,7 +145,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
        <p>{["monthly","flex"].includes(quote.price_reason)?"This amount applies to this purchase only. Future purchases use the then-current rate.":<>Current renewal price: {money(quote.renewal_minor)} for {quote.days} days. Future prices may change.</>}</p>
        <p className="bmw-money-info" role="status">{quoteExpired?"Price review expired. Refresh to get the latest price.":"Price review expires in about "+remaining+" min. No payment yet."}</p>
        <button className="studio-primary bmw-money-primary" type="button" disabled={locked||quoteExpired||budgetExceeded||(quote.price_reason==="monthly"&&state.monthly_enabled!==true)||(quote.price_reason==="exceptional"&&state.exception_enabled!==true)} onClick={reserve}>{busy?"Checking…":"Continue with "+money(quote.due_minor)}</button>
-       {sharedPlanSelection&&<button type="button" className="studio-secondary" disabled={locked} onClick={returnToPlans}>Choose a different plan</button>}
+       
        {budgetExceeded&&<p role="alert">This price exceeds your selected budget. Review a new Flex duration or budget before reserving.</p>}</>}
    </>}
    {!sharedPlanSelection&&!r&&state&&FLEX_UI&&<FlexPublishReview key={projectId+":"+draftId} client={client} projectId={projectId} draftId={draftId} disabled={busy||disabled} onChoose={state.enabled&&state.flex_enabled===true?chooseFlex:null}/>}
@@ -159,6 +161,7 @@ export function CommercialCheckout({client,projectId,draftId,disabled,loadChecko
      {r.can_cancel&&<button type="button" className="studio-secondary" disabled={locked} onClick={cancel}>Release unstarted reservation</button>}
      {action==="expired"&&<p>Quote expired. Refresh before reserving again.</p>}
    </>}
+   {sharedPlanSelection&&!r&&term!==null&&<button type="button" className="studio-secondary" disabled={busy||disabled} onClick={returnToPlans}>Choose a different plan</button>}
    {message&&<p className="bmw-money-info" role="status">{message}</p>}
    <button type="button" className="studio-secondary" disabled={busy||disabled} onClick={()=>setRefresh(v=>v+1)}>Refresh order and price</button>
  </section>;
