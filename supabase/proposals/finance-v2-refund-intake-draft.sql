@@ -2,6 +2,11 @@
 -- NOT FOR INSTALLATION until withdrawal holds, execution, entitlement reconciliation,
 -- policy disclosure and rollback have passed integrated acceptance.
 begin;
+create table private.finance_v2_refund_policy_acceptances(
+ account_id uuid not null, request_key uuid not null, draft_id uuid not null, plan_id uuid not null, plan_revision integer not null, draft_revision bigint not null, amount_minor integer not null check(amount_minor>0), policy_version text not null check(policy_version='refund-v1-72h'), accepted_at timestamptz not null default clock_timestamp(), primary key(account_id,request_key)
+);
+alter table private.finance_v2_refund_policy_acceptances enable row level security;
+revoke all on private.finance_v2_refund_policy_acceptances from public,anon,authenticated,service_role;
 create table private.finance_v2_refund_requests(
  id uuid primary key default gen_random_uuid(),
  order_id uuid not null references private.finance_v2_orders(id),
@@ -9,7 +14,7 @@ create table private.finance_v2_refund_requests(
  request_key uuid not null,
  reason text not null check(reason in ('changed_mind','accidental_purchase','duplicate_charge','incorrect_charge','service_not_delivered','technical_failure','legal_exception','other')),
  details text not null check(char_length(details) between 5 and 2000),
- policy_version text not null check(policy_version='refund-v1-72h'),
+ policy_version text not null check(policy_version in ('refund-v1-72h','legacy-manual-review')),
  capture_recorded_at timestamptz not null,
  standard_deadline timestamptz not null,
  requested_at timestamptz not null,
@@ -40,7 +45,7 @@ revoke all on private.finance_v2_refund_requests,private.finance_v2_refund_decis
 -- must not shorten the customer's window. Future rollout requires policy disclosure.
 create function private.finance_v2_request_refund(p_order uuid,p_key uuid,p_reason text,p_details text)
 returns jsonb language plpgsql security definer set search_path='' as $f$
-declare actor uuid:=auth.uid(); o private.finance_v2_orders%rowtype; c private.finance_v2_captures%rowtype; r private.finance_v2_refund_requests%rowtype; ts timestamptz; refunded bigint; detail text:=btrim(coalesce(p_details,''));
+declare actor uuid:=auth.uid(); o private.finance_v2_orders%rowtype; c private.finance_v2_captures%rowtype; r private.finance_v2_refund_requests%rowtype; ts timestamptz; refunded bigint; v_policy text; detail text:=btrim(coalesce(p_details,''));
 begin
  if actor is null or not coalesce(private.is_active_account_for_write(),false) then raise exception 'refund_sign_in_required' using errcode='42501';end if;
  if p_order is null or p_key is null or p_reason is null or p_reason not in ('changed_mind','accidental_purchase','duplicate_charge','incorrect_charge','service_not_delivered','technical_failure','legal_exception','other') or char_length(detail) not between 5 and 2000 then raise exception 'refund_request_invalid' using errcode='22023';end if;
@@ -58,11 +63,14 @@ begin
  select coalesce(sum(amount_minor),0) into refunded from private.finance_v2_refunds where order_id=o.id;
  if refunded>=c.amount_minor then raise exception 'refund_no_remaining_amount';end if;
  if exists(select 1 from private.finance_v2_refund_requests where order_id=o.id and status in ('requested','approved')) then raise exception 'refund_request_already_open';end if;
+ select a.policy_version into v_policy from private.finance_v2_refund_policy_acceptances a where a.account_id=o.account_id and a.request_key=o.request_id and (a.draft_id,a.plan_id,a.plan_revision,a.draft_revision,a.amount_minor)=(o.draft_id,o.plan_id,o.plan_revision,o.draft_revision,o.amount_minor);
+ v_policy:=coalesce(v_policy,'legacy-manual-review');
  ts:=clock_timestamp();
- if ts>c.recorded_at+interval '72 hours' and p_reason in ('changed_mind','accidental_purchase') then raise exception 'refund_standard_window_closed';end if;
+ if v_policy='refund-v1-72h' and ts>c.recorded_at+interval '72 hours' and p_reason in ('changed_mind','accidental_purchase') then raise exception 'refund_standard_window_closed';end if;
+ if p_reason not in ('duplicate_charge','incorrect_charge','service_not_delivered','technical_failure','legal_exception') and (select count(*) from private.finance_v2_refund_requests x where x.account_id=actor and x.requested_at>ts-interval '1 hour')>=5 then raise exception 'refund_request_rate_limit';end if;
  -- All exception claims remain subject to owner review. Customer reason is not proof.
  insert into private.finance_v2_refund_requests(order_id,account_id,request_key,reason,details,policy_version,capture_recorded_at,standard_deadline,requested_at,within_window,captured_minor,remaining_at_request_minor)
- values(o.id,actor,p_key,p_reason,detail,'refund-v1-72h',c.recorded_at,c.recorded_at+interval '72 hours',ts,ts<=c.recorded_at+interval '72 hours',c.amount_minor,c.amount_minor-refunded) returning * into r;
+ values(o.id,actor,p_key,p_reason,detail,v_policy,c.recorded_at,c.recorded_at+interval '72 hours',ts,ts<=c.recorded_at+interval '72 hours',c.amount_minor,c.amount_minor-refunded) returning * into r;
  return jsonb_build_object('request_id',r.id,'status',r.status,'within_window',r.within_window,'deadline',r.standard_deadline);
 end $f$;
 
@@ -85,7 +93,7 @@ begin
  select * into strict c from private.finance_v2_captures where order_id=o.id for update;
  select coalesce(sum(amount_minor),0) into refunded from private.finance_v2_refunds where order_id=o.id;
  if p_decision='approved' and (c.currency is distinct from 'INR' or c.amount_minor is distinct from r.captured_minor or p_amount>least(c.amount_minor-refunded,r.remaining_at_request_minor)) then raise exception 'refund_amount_exceeds_remaining';end if;
- if p_decision='approved' and not r.within_window and r.reason in ('changed_mind','accidental_purchase','other') then raise exception 'refund_exception_required';end if;
+ if p_decision='approved' and r.policy_version='refund-v1-72h' and not r.within_window and r.reason in ('changed_mind','accidental_purchase','other') then raise exception 'refund_exception_required';end if;
  insert into private.finance_v2_refund_decisions(request_id,actor,decision,approved_minor,reason) values(r.id,actor,p_decision,p_amount,why);
  update private.finance_v2_refund_requests set status=p_decision where id=r.id;
  return jsonb_build_object('request_id',r.id,'status',p_decision,'approved_minor',p_amount,'money_moved',false);
