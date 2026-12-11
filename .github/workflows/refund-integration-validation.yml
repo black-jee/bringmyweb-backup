@@ -33,6 +33,8 @@ on:
       - "tests/site-studio/billing-retention-model.test.js"
       - "src/site-studio/legal/legal-drafts.js"
       - "tests/site-studio/legal-draft-release.test.js"
+      - "src/site-studio/SiteStudioWorkspace.jsx"
+      - "tests/site-studio/customer-billing-deletion-notice.test.js"
 permissions:
   contents: read
 concurrency:
@@ -53,7 +55,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Focused refund and customer billing contracts
-        run: node --test tests/site-studio/billing-retention-model.test.js tests/site-studio/legal-draft-release.test.js tests/site-studio/customer-identity-model.test.js tests/site-studio/payment-document-model.test.js tests/site-studio/customer-discovery-model.test.js tests/site-studio/finance-v2-publish-route.test.js tests/site-studio/finance-v2-refund-*.test.js tests/site-studio/finance-v2-simple-refund-orchestration.test.mjs
+        run: node --test tests/site-studio/customer-billing-deletion-notice.test.js tests/site-studio/billing-retention-model.test.js tests/site-studio/legal-draft-release.test.js tests/site-studio/customer-identity-model.test.js tests/site-studio/payment-document-model.test.js tests/site-studio/customer-discovery-model.test.js tests/site-studio/finance-v2-publish-route.test.js tests/site-studio/finance-v2-refund-*.test.js tests/site-studio/finance-v2-simple-refund-orchestration.test.mjs
       - name: Build with existing complete prebuild suite
         run: npm run build
       - name: Install pinned browser test runner
