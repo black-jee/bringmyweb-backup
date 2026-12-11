@@ -3,6 +3,7 @@ import {validateRefundPaymentHistory} from "./refund-payment-history-model.js";
 import RefundNotifications from "./RefundNotifications.jsx";
 import {useRefundApi} from "./useRefundApi.js";
 import {CustomerRefundPanel} from "./RefundPanels.jsx";
+import PaymentDocuments from "./PaymentDocuments.jsx";
 import React,{useEffect,useRef,useState} from "react";
 import "./finance-v2-publish.css";
 const refundHistorySelected=import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT==="preview"&&import.meta.env.VITE_SUPABASE_URL==="https://vctyqqzedytovfsayqae.supabase.co"&&import.meta.env.VITE_FINANCE_V2_REFUNDS_ENABLED==="true";
@@ -80,6 +81,7 @@ export default function FinanceHistory({client,projectId=null,sites=[],disabled=
   {row.status==="reserved"&&<button className="studio-secondary" type="button" disabled={disabled||Boolean(cancelling)} onClick={()=>void cancelUnstarted(row)}>{cancelling===row.id?"Cancelling…":"Cancel unstarted checkout"}</button>}
   {!refundOnly&&recover&&projectId&&onRecover&&<button className="studio-primary" type="button" disabled={disabled||Boolean(cancelling)} onClick={onRecover}>{row.status==="reserved"?"Continue checkout":"Check payment status"}</button>}
   {!refundOnly&&recover&&!projectId&&site&&onManage&&<button className="studio-secondary" type="button" disabled={disabled||Boolean(cancelling)} onClick={()=>onManage(site)}>{row.status==="reserved"?"Continue checkout":"Open website & payment status"}</button>}
+  {!refundOnly&&import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT==="preview"&&import.meta.env.VITE_SUPABASE_URL==="https://vctyqqzedytovfsayqae.supabase.co"&&["fulfilled","captured_pending","late_payment_review","refunded_abandoned"].includes(row.status)&&<PaymentDocuments client={client} order={row} disabled={disabled||Boolean(cancelling)}/>}
   {activeRefundApi?.released===true&&["fulfilled","captured_pending","late_payment_review"].includes(row.status)&&<CustomerRefundPanel order={row} api={activeRefundApi} disabled={disabled||Boolean(cancelling)}/>}
   </div>
   </article>;
