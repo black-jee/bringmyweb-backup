@@ -1,5 +1,5 @@
 # Refund reconstruction — pre-deployment acceptance checkpoint (Testing001)
-Date: 2026-12-11. Source under validation: fb38b654d3ed03c7c95433617d6ffb63803d013b. Do not deploy automatically; obtain explicit owner approval for the exact Preview and Testing001 Edge Function deployment. Production is out of scope.
+Date: 2026-12-11. Validated application and SQL source: 99394a1773e564434a81c3b16a59c4e481f2c5bf. Do not deploy automatically; obtain explicit owner approval for the exact Preview and Testing001 Edge Function deployment. Production is out of scope.
 
 ## Verified installed state
 Target vctyqqzedytovfsayqae; 5 Finance V2 orders (3 fulfilled, 2 reserved), 3 captures, 0 refunds, 0 requests, 0 net receipts, 0 open old withdrawals, 0 legacy carryovers. All six release booleans false (enabled and 5 readiness flags).
@@ -10,10 +10,11 @@ Migration history:
 - 20261211174033 finance_v2_refund_payment_history_testing001 (CI 48838656921).
 - 20261211174634 finance_v2_refund_entitlement_status_testing001 (CI 48839630325).
 - 20261211175911 finance_v2_refund_unsettled_capture_testing001 (CI 48840429990; fulfillment fingerprint 6da2f5b60e18485b5712357d447b5ab1).
-The original SQL builder generates the initial 19 modules; apply follow-ups in the above recorded order on a matching fresh Testing001 baseline, not over an already installed schema. Each proposal is target-specific, not a Production migration.
+- 20261211181533 finance_v2_refund_withdrawal_capability_testing001 (CI 48844972982).
+The consolidated SQL builder now generates all 25 modules in one rollback-only candidate by default. Rehearse on a matching fresh baseline, never reapply the package over installed Testing001. Each proposal is target-specific, not a Production migration.
 
 ## Pre-deployment validation
-The broader workflow [48842484601](https://github.com/black-jee/bringmyweb-backup/actions/runs/48842484601) is pinned to the source above. It adds full frontend regression, existing release contract checks, commercial refund regression, provider entrypoint Deno type check, and a development-mode Vite bundle to the existing targeted SQL and transport tests. It does not deploy or use real credentials. Verify its conclusion and exact source before requesting deployment approval.
+The latest comprehensive workflow [48844972982](https://github.com/black-jee/bringmyweb-backup/actions/runs/48844972982) passed: 38 targeted Node tests, 7 targeted SQL suites, 1,959 frontend tests, 35 commercial refund tests, 27 historical billing SQL suites, existing release contracts, actual provider entrypoint Deno type check and development-mode frontend bundle. Previous broader run 48842903107 also passed before the withdrawal-mode change. No actual browser/provider acceptance is implied.
 
 ## Actual acceptance (not yet passed)
 1. Review exact candidate diff and dependency inventory; ensure auto-deploy remains disabled. Explicit approval for only the Testing001 provider function and exact Preview commit. Keep checkout and original functions intact; preserve verify_jwt=true. Verify deployment env points at Testing001, not Production. Do not expose secrets. No real transfers.
@@ -25,3 +26,6 @@ The broader workflow [48842484601](https://github.com/black-jee/bringmyweb-backu
 
 ## Stop conditions
 No Production changes, no Live Mode secrets, no real refund/payout/email, no automatic deployment. Rollback any synthetic SQL fixture; never treat a database rollback as a reversal of provider money. Any ambiguity in capture, refund, destination, authorization or readiness remains held for review.
+
+## Latest deployment preflight
+Read-only check confirmed the deployed Testing001 finance-v2-provider is still version 7, ACTIVE, verify_jwt=true. Refund route changes are not deployed. Vercel project environment metadata includes Preview deployment environment and Supabase URL entries; no VITE_FINANCE_V2_REFUNDS_ENABLED entry was returned. No branch-specific override for the refund reconstruction branch was returned. Values of encrypted credentials were not inspected. Before any approved deployment, verify exact effective Preview URL and all deployment build contracts. Do not change global or Production environment variables. Scope the refund frontend flag to the approved Preview branch, and keep execution/recovery/email flags disabled until an explicitly bounded acceptance setup is authorized. The capability endpoint is installed but all six global release booleans remain false. No data changes, deploys or activation in this documentation step.
