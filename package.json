@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "test:release": "node scripts/check-vercel-routing.mjs && node scripts/check-render-routing.mjs && node scripts/check-site-studio-theme-isolation.mjs && node scripts/check-supabase-edge-contract.mjs && node scripts/check-bhavishya-auth-contract.mjs && node scripts/test-production-postgrest-schema-boundary.mock.mjs",
-    "test:site-studio": "node --test tests/site-studio/*.test.js tests/site-studio/claimed-base-order.test.mjs tests/site-studio/commercial-test-checkout.test.mjs tests/site-studio/commercial-test-exception-checkout.test.mjs tests/site-studio/commercial-test-flex-checkout.test.mjs tests/site-studio/commercial-test-order-payload.test.mjs tests/site-studio/test-upgrade-provider-claim.test.mjs",
+    "test:site-studio": "node --test tests/site-studio/*.test.js tests/site-studio/claimed-base-order.test.mjs tests/site-studio/commercial-test-checkout.test.mjs tests/site-studio/commercial-test-exception-checkout.test.mjs tests/site-studio/commercial-test-flex-checkout.test.mjs tests/site-studio/commercial-test-order-payload.test.mjs tests/site-studio/test-upgrade-provider-claim.test.mjs tests/site-studio/finance-v2-simple-refund-orchestration.test.mjs",
     "build:preview": "npm run test:release && npm run test:problem-reports-runtime && npm run test:site-studio && npm run build",
     "postbuild": "node scripts/prepare-render-static-routes.mjs",
     "test:problem-reports-runtime": "npx --yes deno@2.9.6 test --node-modules-dir=auto --allow-env --allow-net supabase/functions/submit-website-problem-report/index_test.ts supabase/functions/site-public-asset/index_test.ts",
