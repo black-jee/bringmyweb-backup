@@ -3,7 +3,7 @@ const labels={unstarted_candidate:"Not submitted — check before closing",unpai
 const uuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 const integer=x=>Number.isSafeInteger(x)&&x>=0;
 export function validLegacyDiagnostic(d,offset){
- return d?.target==="Testing001"&&d.readOnly===true&&d.offset===offset&&integer(d.total)&&typeof d.hasMore==="boolean"&&Array.isArray(d.rows)&&d.rows.length===Math.max(0,Math.min(4,d.total-offset))&&d.hasMore===(offset+d.rows.length<d.total)&&new Set(d.rows.map(r=>r?.orderId)).size===d.rows.length&&d.rows.every(r=>r&&uuid(r.orderId)&&uuid(r.projectId)&&["pending","requesting","provider_unknown","created"].includes(r.localStatus)&&integer(r.amountMinor)&&r.amountMinor>0&&typeof r.createdAt==="string"&&Number.isFinite(Date.parse(r.createdAt))&&Object.hasOwn(labels,r.observation));
+ return d?.target==="Testing001"&&d.readOnly===true&&d.offset===offset&&integer(d.total)&&typeof d.hasMore==="boolean"&&Array.isArray(d.rows)&&d.rows.length===Math.max(0,Math.min(4,d.total-offset))&&d.hasMore===(offset+d.rows.length<d.total)&&new Set(d.rows.map(r=>r?.generation+":"+r?.orderId)).size===d.rows.length&&d.rows.every(r=>r&&["legacy","finance_v2"].includes(r.generation)&&uuid(r.orderId)&&uuid(r.projectId)&&["pending","requesting","provider_unknown","created","captured"].includes(r.localStatus)&&(r.generation!=="legacy"||r.localStatus!=="captured")&&integer(r.amountMinor)&&r.amountMinor>0&&typeof r.createdAt==="string"&&Number.isFinite(Date.parse(r.createdAt))&&Object.hasOwn(labels,r.observation));
 }
 export default function FinanceLegacyOrderDiagnostic({client}){
  const [page,setPage]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(false);
@@ -18,13 +18,13 @@ export default function FinanceLegacyOrderDiagnostic({client}){
   }catch{setError(true);}
   finally{lock.current=false;setBusy(false);}
  }
- return <section className="bhavishya-review-card" aria-label="Earlier checkout diagnostic">
-  <h3>Earlier checkout diagnostic</h3>
-  <p>Check unresolved Test Mode orders using the configured Razorpay account. This does not close orders, take payments, issue refunds or grant publishing access.</p>
+ return <section className="bhavishya-review-card" aria-label="Outstanding checkout diagnostic">
+  <h3>Outstanding checkout diagnostic</h3>
+  <p>Check unresolved current and earlier Test Mode orders using the configured Razorpay account. This does not close orders, take payments, issue refunds or grant publishing access.</p>
   <button type="button" className="bhavishya-secondary" disabled={busy} onClick={()=>void scan()}>{busy?"Checking earlier orders…":"Check earlier orders"}</button>
   {error&&<p role="alert">Diagnostic unavailable. Confirm the Test Mode connection and installed financial modules before retrying.</p>}
-  {page&&<><p role="status">{page.total} unresolved base payment order{page.total===1?"":"s"} in the database at the time of this check.</p>
-  {page.rows.map(r=><article key={r.orderId} className="fv2-history-record"><strong>{labels[r.observation]}</strong><p>{(r.amountMinor/100).toLocaleString("en-IN",{style:"currency",currency:"INR"})} · {new Date(r.createdAt).toLocaleDateString("en-IN")}</p><p>Database state: {r.localStatus}</p><small>Order reference: {r.orderId}</small><small>Website reference: {r.projectId}</small></article>)}
+  {page&&<><p role="status">{page.total} unresolved payment order{page.total===1?"":"s"} in the database at the time of this check.</p>
+  {page.rows.map(r=><article key={r.generation+":"+r.orderId} className="fv2-history-record"><strong>{labels[r.observation]}</strong><p>{(r.amountMinor/100).toLocaleString("en-IN",{style:"currency",currency:"INR"})} · {new Date(r.createdAt).toLocaleDateString("en-IN")}</p><p>{r.generation==="finance_v2"?"Current checkout":"Earlier checkout"} · {r.localStatus}</p><small>Order reference: {r.orderId}</small><small>Website reference: {r.projectId}</small></article>)}
   {page.hasMore&&<button type="button" className="bhavishya-secondary" disabled={busy} onClick={()=>void scan(page.offset+page.rows.length)}>Check next orders</button>}
   {page.offset>0&&<button type="button" className="bhavishya-secondary" disabled={busy} onClick={()=>void scan(Math.max(0,page.offset-4))}>Previous orders</button>}
   <p>Results are observations only. An unpaid order is not necessarily permanently closed.</p></>}
