@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 8be61a183790e534cc4dffa3feab8ea92ca69371
+          ref: 81fc0eee00d742303ee4954f4eeb2fd2af1c7ffa
           persist-credentials: false
       - name: Exercise withdrawal ownership, combined balance, cancellation, disputes and recording
         run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-affiliate-batch-withdrawal-pglite.test.ts
