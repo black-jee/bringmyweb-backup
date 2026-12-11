@@ -345,7 +345,8 @@ try{
   await raceHistory.goto(base+"?historyCancelRace");
   await raceHistory.getByRole("button",{name:"Cancel unstarted checkout",exact:true}).click();
   await raceHistory.getByText("Cancellation could not be confirmed. Check the original order before making another payment.",{exact:true}).waitFor();
-  await raceHistory.getByText("Not started",{exact:true}).waitFor();
+  await raceHistory.getByText("Payment pending",{exact:true}).waitFor();
+  assert.equal(await raceHistory.getByRole("button",{name:"Cancel unstarted checkout",exact:true}).count(),0);
   assert.equal(await raceHistory.evaluate(()=>window.fixture.historyCancels),1);
   assert.equal(await raceHistory.evaluate(()=>window.fixture.submits),0);
   await raceHistory.close();
