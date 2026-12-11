@@ -4,7 +4,7 @@ import {readFileSync} from "node:fs";
 const source=p=>readFileSync(new URL("../../src/site-studio/"+p,import.meta.url),"utf8");
 test("financial owner sections require separate elevated session verification",()=>{
  const app=source("BhavishyaDashboardApp.jsx"),gate=source("commercial/OwnerFinanceAccess.jsx");
- assert.match(app,/<OwnerFinanceAccess key=\{verifiedOwnerId\} client=\{supabase\}><GrowthStudio client=\{supabase\}\/><\/OwnerFinanceAccess>/);
+ assert.match(app,/<OwnerFinanceAccess key=\{verifiedOwnerId\} client=\{supabase\}><GrowthStudio client=\{supabase\} onManageCurrentPricing=\{FINANCE_V2_PREVIEW\?\(\)=>setDashboardView\("pricing"\):undefined\} onManageCurrentAffiliates=\{FINANCE_V2_PREVIEW&&AFFILIATE_OPERATOR_ENABLED\?\(\)=>setDashboardView\("affiliates"\):undefined\}\/><\/OwnerFinanceAccess>/);
  assert.match(app,/<OwnerFinanceAccess key=\{verifiedOwnerId\} client=\{supabase\}><FinanceAdvancedControls client=\{supabase\} includePlans includeAffiliateTools=\{!FINANCE_V2_PREVIEW\}\/><\/OwnerFinanceAccess>/);
  assert.match(source("finance-v2/FinanceAdvancedControls.jsx"),/includePlans&&tab==="plans"\?<FinancePlanManager client=\{client\}\/>/);
  assert.doesNotMatch(app,/<FinancePlanManager/);
