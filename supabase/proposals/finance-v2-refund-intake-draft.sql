@@ -16,7 +16,7 @@ create table private.finance_v2_refund_requests(
  within_window boolean not null,
  captured_minor integer not null check(captured_minor>0),
  remaining_at_request_minor integer not null check(remaining_at_request_minor between 1 and captured_minor),
- status text not null default 'requested' check(status in ('requested','approved','rejected')),
+ status text not null default 'requested' check(status in ('requested','approved','rejected','processed')),
  unique(account_id,request_key),
  check(standard_deadline=capture_recorded_at+interval '72 hours'),
  check(within_window=(requested_at<=standard_deadline))
