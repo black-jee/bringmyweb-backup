@@ -33,3 +33,19 @@ test("missing, denied or inconsistent committed permit prevents provider POST",a
  const f=fixture();assert.equal((await submitFinanceV2RefundDraft({intent,config,...f,claimSubmission})).status,"review_required");assert.equal(f.requests.length,0);
  }
 });
+
+import {runFinanceV2RefundSubmission} from "../../supabase/functions/_shared/finance-v2-refund-submission-handler-draft.mjs";
+test("provider handler accepts only request identity and requires owner-authorized RPCs",async()=>{
+ const f=fixture();const calls=[];
+ const userClient={rpc:async(name,args)=>{calls.push(name);assert.equal(args.p_request,intent.request_id);return {data:name==="finance_v2_prepare_refund_submission"?intent:await f.claimSubmission(args.p_request)};}};
+ const input={body:{action:"submit-refund",requestId:intent.request_id},config:{...config,lane:"true"},userClient,...f};
+ assert.equal((await runFinanceV2RefundSubmission({...input,body:{...input.body,amount:100}})).status,400);
+ assert.equal((await runFinanceV2RefundSubmission({...input,config:{...input.config,executionFlag:"false"}})).status,503);
+ assert.equal(calls.length,0);
+ assert.equal((await runFinanceV2RefundSubmission({...input,userClient:{rpc:async()=>({error:{message:"denied"}})}})).status,403);
+ assert.equal(f.requests.length,0);
+ assert.deepEqual((await runFinanceV2RefundSubmission(input)).body,{requestId:intent.request_id,status:"provider_observed",moneyConfirmed:false});
+ assert.deepEqual(calls,["finance_v2_prepare_refund_submission","finance_v2_claim_refund_submission"]);
+ assert.equal((await runFinanceV2RefundSubmission(input)).body.status,"review_required");
+ assert.equal(f.requests.length,1);
+});
