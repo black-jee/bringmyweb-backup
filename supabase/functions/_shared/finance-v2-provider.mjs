@@ -10,6 +10,8 @@ const RECEIPT=/^fv2_[0-9a-f]{32}$/;
 const reply=(status,body)=>({status,body});
 const good=(r)=>r&&r.ok===true&&r.body&&typeof r.body==="object"&&!Array.isArray(r.body);
 const validOrder=(o,id)=>o&&o.order_id===id&&o.payment_mode==="test"&&o.currency==="INR"&&Number.isSafeInteger(o.amount_minor)&&o.amount_minor>=1000&&o.amount_minor<=10000000&&RECEIPT.test(o.receipt||"")&&o.receipt==="fv2_"+id.replaceAll("-","").toLowerCase();
+// A fully refunded payment can still be historical capture evidence. Normalize only for the immutable capture hash, never for fulfillment.
+const fullyRefunded=p=>p?.status==="refunded"&&p.captured===true&&Number.isSafeInteger(p.amount)&&p.amount>0&&p.amount_refunded===p.amount&&p.refund_status==="full";
 const pending=id=>reply(409,{error:"finance_v2_reconciliation_required",orderRecordId:id});
 const unavailable=()=>reply(503,{error:"finance_v2_provider_unavailable"});
 export function parseFinanceV2Request(body){
@@ -89,7 +91,8 @@ export async function runFinanceV2Provider({body,actor,config,userClient,admin,r
   if(!good(orderResult)||order.id!==o.provider_order_id||order.receipt!==o.receipt||order.amount!==o.amount_minor||order.currency!=="INR")return pending(id);
   const attempts=await request("orders/"+o.provider_order_id+"/payments","GET");
   if(!good(attempts))return pending(id);
-  const assessment=assessTestOrderAttempts({orderId:o.provider_order_id,amountPaise:o.amount_minor,currency:"INR",status:order.status,amountPaid:order.amount_paid,amountDue:order.amount_due,attempts:order.attempts},attempts.body);
+  const collection=Array.isArray(attempts.body.items)?{...attempts.body,items:attempts.body.items.map(p=>fullyRefunded(p)?{...p,status:"captured"}:p)}:attempts.body;
+  const assessment=assessTestOrderAttempts({orderId:o.provider_order_id,amountPaise:o.amount_minor,currency:"INR",status:order.status,amountPaid:order.amount_paid,amountDue:order.amount_due,attempts:order.attempts},collection);
   if(order.status!=="paid"){
    if(["check","resume"].includes(input.action)&&o.status==="created"&&["created","attempted"].includes(order.status)&&order.amount_paid===0&&order.amount_due===o.amount_minor&&["not_paid","pending"].includes(assessment.kind)&&attempts.body.items.every(p=>p.status==="failed"&&p.captured===false)){
     const canResume=o.resume_allowed===true&&config.submitFlag==="true"&&await verifyHistorical(o.project_id);
@@ -105,8 +108,8 @@ export async function runFinanceV2Provider({body,actor,config,userClient,admin,r
   const result=await request("payments/"+selected.id,"GET");
   if(!good(result))return pending(id);
   const payment=result.body;
-  if(!payment||payment.id!==selected.id||payment.order_id!==o.provider_order_id||payment.amount!==o.amount_minor||payment.currency!=="INR"||payment.status!=="captured"||payment.captured!==true||payment.created_at!==selected.created_at)return pending(id);
-  const hash=await razorpayPaymentEvidenceHash(payment);
+  if(!payment||payment.id!==selected.id||payment.order_id!==o.provider_order_id||payment.amount!==o.amount_minor||payment.currency!=="INR"||(payment.status!=="captured"&&!fullyRefunded(payment))||payment.captured!==true||payment.created_at!==selected.created_at||(selected.status==="refunded"&&!fullyRefunded(payment)))return pending(id);
+  const hash=await razorpayPaymentEvidenceHash(fullyRefunded(payment)?{...payment,status:"captured"}:payment);
   const captured=await admin.rpc("finance_v2_record_capture",{p_order:id,p_provider:o.provider_order_id,p_payment:payment.id,p_amount:payment.amount,p_currency:payment.currency,p_created:new Date(payment.created_at*1000).toISOString(),p_hash:hash});
   if(captured.error||captured.data?.recorded!==true||captured.data?.publication_pending!==true)return pending(id);
   // The evidence RPC has already committed. Failure to fulfill must never
@@ -120,6 +123,12 @@ export async function runFinanceV2Provider({body,actor,config,userClient,admin,r
    const reason=(amountRefunded>0||["partial","full"].includes(payment.refund_status))?"refund_reported":(amountRefunded!==0||payment.refund_status!==null)?"refund_status_unconfirmed":"competing_attempt";
    const evidence=await sha256Hex(new TextEncoder().encode(JSON.stringify({payment:payment.id,order:o.provider_order_id,reason,amountRefunded,refundStatus:typeof payment.refund_status==="string"?payment.refund_status.slice(0,40):null,attempts:order.attempts})));
    try{
+    // A refund does not erase a competing authorized or otherwise unresolved attempt.
+    if(reason==="refund_reported"&&attempts.body.items.some(p=>p.id!==payment.id&&(p.status!=="failed"||p.captured!==false))){
+     const competingHash=await sha256Hex(new TextEncoder().encode(JSON.stringify({payment:payment.id,order:o.provider_order_id,reason:"competing_attempt",attempts:order.attempts})));
+     const competing=await admin.rpc("finance_v2_record_provider_review",{p_order:id,p_payment:payment.id,p_reason:"competing_attempt",p_hash:competingHash});
+     if(competing.error||competing.data!==true)return capturedPending();
+    }
     const held=await admin.rpc("finance_v2_record_provider_review",{p_order:id,p_payment:payment.id,p_reason:reason,p_hash:evidence});
     if(held.error||held.data!==true)return capturedPending();
     if(reason==="refund_reported"){
