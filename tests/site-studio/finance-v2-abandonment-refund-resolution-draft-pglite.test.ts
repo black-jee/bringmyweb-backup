@@ -62,6 +62,22 @@ Deno.test("fully refunded abandoned checkout may be resolved without releasing u
  assert.equal(await token(),null);
  await q("insert into private.finance_v2_refunds values($1,'rfnd_final',1900,'pay_fixture1','INR',repeat('d',64))",[id(1)]);
  await q("insert into private.finance_v2_provider_review_observations(order_id,reason,evidence_sha256) values($1,'refund_reported',repeat('e',64))",[id(1)]);
+ // Isolate the two integration dependencies in this historical fixture; actual
+ // Testing001 rehearsal uses the installed refund foundation and real owner check.
+ await db.exec(`
+ create table private.finance_v2_refund_requests(order_id uuid,status text);
+ create function private.finance_v2_refund_request_hold(p_order uuid) returns boolean language sql stable as $$select exists(select 1 from private.finance_v2_refund_requests where order_id=p_order and status in ('requested','approved'))$$;
+ create function private.finance_v2_refund_release_ready() returns boolean language sql stable as $$select false$$;
+ create function private.finance_v2_refund_commission_immutable() returns trigger language plpgsql as $$begin raise exception 'immutable evidence';end$$;
+ `);
+ await db.exec(await read("../../supabase/proposals/finance-v2-abandonment-refund-integration-followup.sql"));
+ await q("insert into private.finance_v2_refund_requests values($1,'approved')",[id(1)]);
+ assert.equal(await token(),null);assert.equal(await held(),true);
+ await q("update private.finance_v2_refund_requests set status='processed'");
+ await assert.rejects(()=>q("update private.finance_v2_checkout_abandonments set evidence_sha256=repeat('f',64) where order_id=$1",[id(1)]),/immutable evidence/);
+ await db.exec(await read("../../supabase/proposals/finance-v2-owner-abandonment-target-draft.sql"));
+ assert.equal(await call("select has_function_privilege('anon','public.finance_v2_owner_abandonment_target(uuid)','execute') v"),false);
+ await assert.rejects(()=>call("select public.finance_v2_owner_abandonment_target($1) v",[id(3)]),/owner_required/);
  const t=await token();assert.match(t,/^[a-f0-9]{32}$/);
  const reviewData=async()=>call("select private.finance_v2_review_case($1) v",[id(1)]);
  const initial=(await reviewData()).abandonment_resolution;
@@ -71,6 +87,7 @@ Deno.test("fully refunded abandoned checkout may be resolved without releasing u
  await assert.rejects(()=>resolve(0,"a".repeat(32)),/evidence_changed/);
  const cleared=await resolve(0,t);assert.equal(cleared.resolved,true);assert.equal(cleared.account_hold,false);assert.equal(await held(),false);
  assert.deepEqual((await reviewData()).abandonment_resolution,{resolved:true,revision:1,token:t});
+ await assert.rejects(()=>q("delete from private.finance_v2_abandonment_resolutions where order_id=$1",[id(1)]),/immutable evidence/);
  await q("select set_config('fixture.actor',$1,false)",[id(10)]);
  assert.equal((await history()).rows.find((x:any)=>x.id===id(1)).status,"refunded_abandoned");
  await q("select set_config('fixture.actor',$1,false)",[id(99)]);
