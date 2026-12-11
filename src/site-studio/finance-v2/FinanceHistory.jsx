@@ -1,6 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
 import "./finance-v2-publish.css";
-const labels={reserved:"Not started",cancelled:"Cancelled",reconciliation_required:"Check payment status",payment_pending:"Payment pending",captured_pending:"Payment received · publishing pending",fulfilled:"Payment verified"};
+const labels={reserved:"Not started",cancelled:"Cancelled",abandoned:"Checkout abandoned",late_payment_review:"Late payment received · review required",refunded_abandoned:"Abandoned payment · refund verified",reconciliation_required:"Check payment status",payment_pending:"Payment pending",captured_pending:"Payment received · publishing pending",fulfilled:"Payment verified"};
 const money=n=>(n/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const time=v=>typeof v==="string"&&Number.isFinite(Date.parse(v));
 const date=v=>new Date(v).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});
@@ -11,7 +11,7 @@ export function validateFinanceHistory(data,projectId){
  for(const r of data.rows){
   if(!r||!uuid(r.id)||ids.has(r.id)||!uuid(r.project_id)||(projectId&&r.project_id!==projectId)||!Object.hasOwn(labels,r.status)||typeof r.label!=="string"||!Number.isSafeInteger(r.days)||r.days<1||r.days>3650||!Number.isSafeInteger(r.amount_minor)||r.amount_minor<1000||r.amount_minor>10000000||r.currency!=="INR"||r.payment_mode!=="test"||!time(r.created_at))throw Error("record");
   if(r.status==="fulfilled"?(!time(r.starts_at)||!time(r.expires_at)||!time(r.capture_recorded_at)||Date.parse(r.expires_at)-Date.parse(r.starts_at)!==r.days*86400000):(r.starts_at!==null||r.expires_at!==null))throw Error("period");
-  if(r.status==="captured_pending"&&!time(r.capture_recorded_at))throw Error("capture");
+  if(["captured_pending","late_payment_review","refunded_abandoned"].includes(r.status)&&!time(r.capture_recorded_at))throw Error("capture");
   ids.add(r.id);
  }
  return data;
@@ -38,10 +38,13 @@ export default function FinanceHistory({client,projectId=null,sites=[],disabled=
  return <section className="fv2-card fv2-history" aria-label="Finance V2 payment history"><header className="fv2-section-heading"><h2>Payment history</h2><p>{projectId?"Payments and publishing periods for this website.":"Payments and publishing periods across your websites."}</p></header>
  {notice&&<p role="status" className="fv2-info">{notice}</p>}
  {error?<p role="alert">Payment history unavailable. Refresh before relying on this information.</p>:state===null?<p role="status">Checking payment history…</p>:state.rows.length===0?<div className="fv2-empty"><strong>No orders yet</strong><p>Your publishing purchases will appear here.</p></div>:state.rows.map(row=>{
-  const site=sites.find(s=>s.id===row.project_id),recover=!["fulfilled","cancelled"].includes(row.status);
+  const site=sites.find(s=>s.id===row.project_id),recover=["reserved","reconciliation_required","payment_pending","captured_pending"].includes(row.status);
   return <article className="fv2-history-record" key={row.id}><div className="fv2-total"><span><b>{row.label}</b><small>{row.days} days · {site?.name||"Saved website"}</small></span><strong>{money(row.amount_minor)}</strong></div>
   <div className="fv2-history-meta"><span className={"fv2-history-status status-"+row.status}>{labels[row.status]}</span><time dateTime={row.created_at}>{date(row.created_at)}</time></div>{row.status==="fulfilled"&&<div className="fv2-period"><span>Purchased publishing period</span><strong>{date(row.starts_at)} – {date(row.expires_at)}</strong></div>}
   {row.status==="captured_pending"&&<p>Do not pay again. Check the existing order.</p>}
+  {row.status==="abandoned"&&<p>This checkout was abandoned, not cancelled at Razorpay. Do not use its old payment window.</p>}
+  {row.status==="late_payment_review"&&<p>Payment arrived after abandonment. Contact support about this exact order. Do not pay again for this order.</p>}
+  {row.status==="refunded_abandoned"&&<p>The full refund has been verified. This payment grants no publishing validity.</p>}
   {row.status==="reserved"&&<button className="studio-secondary" type="button" disabled={disabled||Boolean(cancelling)} onClick={()=>void cancelUnstarted(row)}>{cancelling===row.id?"Cancelling…":"Cancel unstarted checkout"}</button>}
   {recover&&projectId&&onRecover&&<button className="studio-primary" type="button" disabled={disabled||Boolean(cancelling)} onClick={onRecover}>{row.status==="reserved"?"Continue checkout":"Check payment status"}</button>}
   {recover&&!projectId&&site&&onManage&&<button className="studio-secondary" type="button" disabled={disabled||Boolean(cancelling)} onClick={()=>onManage(site)}>{row.status==="reserved"?"Continue checkout":"Open website & payment status"}</button>}
