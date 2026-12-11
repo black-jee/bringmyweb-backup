@@ -54,7 +54,17 @@ try{
    await page.getByText("Processed",{exact:true}).waitFor();
    assert.deepEqual(await page.evaluate(()=>window.refundFixture),{requests:1,decisions:1,submissions:1,recoveries:1,finalizations:1});
    await check();
-   console.log("PASS",width,"synthetic customer request, owner review, submission, recovery, financial reconciliation and customer tracking");
+   await button("Request refund review").waitFor();
+   for(const [scenario,message] of [["full","This payment has already been fully refunded. No further refundable balance remains."],["review","Refund balance requires verification. Contact support about this payment before submitting another request."]]){
+    await page.goto(base+"/tests/finance-v2-browser/refund.html?"+scenario);
+    await button("Refund options & status").click();
+    await page.getByText(message,{exact:true}).waitFor();
+    assert.equal(await button("Request refund review").count(),0);
+    if(scenario==="full")await page.getByText("Processed",{exact:true}).waitFor();
+    assert.equal(await page.evaluate(()=>window.refundFixture.requests),0);
+    await check();
+   }
+   console.log("PASS",width,"synthetic refund lifecycle, full refund tracking and inconsistent balance protection");
   }finally{await context.close();}
  }
 }finally{await browser.close();}
