@@ -54,4 +54,35 @@ begin
  return jsonb_build_object('recorded',true,'duplicate',false);
 end $f$;
 revoke all on function private.finance_v2_reserve_refund_email(uuid,text),private.finance_v2_record_refund_email(uuid,text,text) from public,anon,authenticated,service_role;
+
+-- Owner-authorized single-event test worker; no recipient input or raw addresses.
+create function public.finance_v2_owner_refund_email_target()
+returns jsonb language plpgsql security definer set search_path='' as $f$
+declare v_actor uuid:=private.finance_v2_require_owner(); v_target jsonb;
+begin
+ perform private.finance_v2_require_refund_release();
+ select jsonb_build_object('request_id',n.request_id,'event',n.event) into v_target
+ from private.finance_v2_refund_notifications n
+ join private.finance_v2_refund_requests r on r.id=n.request_id and r.account_id=n.account_id
+ join private.finance_v2_orders o on o.id=r.order_id and o.account_id=r.account_id and o.payment_mode='test'
+ where not exists(select 1 from private.finance_v2_refund_email_attempts a where a.request_id=n.request_id and a.event=n.event)
+ order by n.occurred_at,n.request_id,n.event limit 1;
+ return v_target;
+end $f$;
+create function public.finance_v2_claim_refund_email(p_request uuid,p_event text)
+returns jsonb language plpgsql security definer set search_path='' as $f$
+begin
+ if (auth.jwt()->>'role') is distinct from 'service_role' then raise exception 'refund_email_service_required' using errcode='42501';end if;
+ return private.finance_v2_reserve_refund_email(p_request,p_event);
+end $f$;
+create function public.finance_v2_finish_refund_email(p_attempt uuid,p_outcome text,p_message text)
+returns jsonb language plpgsql security definer set search_path='' as $f$
+begin
+ if (auth.jwt()->>'role') is distinct from 'service_role' then raise exception 'refund_email_service_required' using errcode='42501';end if;
+ return private.finance_v2_record_refund_email(p_attempt,p_outcome,p_message);
+end $f$;
+revoke all on function public.finance_v2_owner_refund_email_target(),public.finance_v2_claim_refund_email(uuid,text),public.finance_v2_finish_refund_email(uuid,text,text) from public,anon,authenticated,service_role;
+grant execute on function public.finance_v2_owner_refund_email_target() to authenticated;
+grant execute on function public.finance_v2_claim_refund_email(uuid,text),public.finance_v2_finish_refund_email(uuid,text,text) to service_role;
+
 commit;
