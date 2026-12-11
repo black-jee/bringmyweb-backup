@@ -60,6 +60,7 @@ begin
  select a.order_id,b.referral_code,a.capture_at,a.captured_minor,
  coalesce(r.revision,0) revision,r.decision,r.reason,
  private.finance_v2_affiliate_risk_required(a.order_id) review_required,
+ md5(private.finance_v2_affiliate_risk_evidence(a.order_id)::text) evidence_token,
  (select coalesce(jsonb_agg(distinct s.value->>'kind'),'[]'::jsonb) from jsonb_array_elements(private.finance_v2_affiliate_risk_evidence(a.order_id))s) signals,
  exists(select 1 from private.finance_v2_test_payout_receipts p where p.order_id=a.order_id) recorded
  from private.finance_v2_first_acquisitions a join private.bmw_affiliates b on b.id=a.affiliate_id
@@ -69,7 +70,7 @@ begin
  )x;
  return result;
 end $queue$;
-create function public.finance_v2_owner_review_affiliate_risk(p_order uuid,p_expected_revision integer,p_decision text,p_reason text)
+create function public.finance_v2_owner_review_affiliate_risk(p_order uuid,p_expected_revision integer,p_decision text,p_reason text,p_expected_evidence_token text)
 returns jsonb language plpgsql security definer set search_path='' as $decision$
 declare actor uuid:=private.finance_v2_require_owner(); a private.finance_v2_first_acquisitions%rowtype; current_revision integer; evidence jsonb; next_revision integer;
 begin
@@ -82,12 +83,13 @@ begin
  select coalesce(max(revision),0) into current_revision from private.finance_v2_affiliate_risk_reviews where order_id=p_order;
  if current_revision<>p_expected_revision then raise exception 'finance_v2_affiliate_review_revision_changed' using errcode='40001';end if;
  evidence:=private.finance_v2_affiliate_risk_evidence(p_order);
+ if p_expected_evidence_token is distinct from md5(evidence::text) then raise exception 'finance_v2_affiliate_review_evidence_changed' using errcode='40001';end if;
  next_revision:=current_revision+1;
  insert into private.finance_v2_affiliate_risk_reviews(order_id,revision,decision,evidence,reason,reviewed_by) values(p_order,next_revision,p_decision,evidence,btrim(p_reason),actor);
  return jsonb_build_object('order_id',p_order,'revision',next_revision,'decision',p_decision,'review_required',private.finance_v2_affiliate_risk_required(p_order));
 end $decision$;
-revoke all on function public.finance_v2_owner_affiliate_risk_queue(integer,integer),public.finance_v2_owner_review_affiliate_risk(uuid,integer,text,text) from public,anon,authenticated,service_role;
-grant execute on function public.finance_v2_owner_affiliate_risk_queue(integer,integer),public.finance_v2_owner_review_affiliate_risk(uuid,integer,text,text) to authenticated;
+revoke all on function public.finance_v2_owner_affiliate_risk_queue(integer,integer),public.finance_v2_owner_review_affiliate_risk(uuid,integer,text,text,text) from public,anon,authenticated,service_role;
+grant execute on function public.finance_v2_owner_affiliate_risk_queue(integer,integer),public.finance_v2_owner_review_affiliate_risk(uuid,integer,text,text,text) to authenticated;
 
 CREATE OR REPLACE FUNCTION public.finance_v2_my_affiliate_earnings()
  RETURNS jsonb
