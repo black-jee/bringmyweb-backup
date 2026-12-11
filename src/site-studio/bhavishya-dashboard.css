@@ -803,3 +803,5 @@ button.bhavishya-module-tile:hover{
 .bhavishya-notification-count.is-unverified{background:#7c5831}
 .bhavishya-refund-summary{margin-bottom:16px}
 @media(max-width:420px){.bhavishya-refund-priority{padding:12px;gap:10px}.bhavishya-refund-priority>div:last-child{min-width:72px}.bhavishya-priority-links{grid-template-columns:1fr}}
+
+.bhavishya-problem-inbox{display:grid;gap:12px;min-width:0}.bhavishya-report-path{overflow-wrap:anywhere}.bhavishya-problem-inbox .bhavishya-support-message{white-space:pre-wrap;overflow-wrap:anywhere}

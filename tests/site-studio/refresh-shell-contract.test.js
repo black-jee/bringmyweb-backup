@@ -126,7 +126,8 @@ test("My Sites and Template Gallery share one account and updates menu", async (
   const workspace = await readFile(workspacePath, "utf8");
   const menu = await readFile(accountMenuPath, "utf8");
   assert.match(workspace, /import \{ StudioWorkspaceAccountMenu \} from "\.\/refresh\/StudioWorkspaceAccountMenu\.jsx"/);
-  assert.equal((workspace.match(/<StudioWorkspaceAccountMenu/g) || []).length, 10);
+  assert.equal((workspace.match(/<StudioWorkspaceAccountMenu/g) || []).length, 11);
+  assert.match(workspace,/SiteCustomerSupportPage[^\n]*actions=\{<StudioWorkspaceAccountMenu/);
   const financeRoute=workspace.slice(workspace.indexOf('if (screen === "publish-plans" && activeDraft && COMMERCIAL_PRICING_PREVIEW)'),workspace.indexOf('if (screen === "publish-plans" && activeDraft) return'));
   assert.match(financeRoute,/<StudioWorkspaceAccountMenu/);
   const affiliate=workspace.slice(workspace.indexOf('if (screen === "affiliate" && AFFILIATE_ENABLED)'),workspace.indexOf('if (screen === "templates")'));

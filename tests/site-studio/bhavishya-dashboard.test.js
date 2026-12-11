@@ -82,6 +82,7 @@ test("BHAVISHYA problem reports inbox is an explicit non-persistent preview", as
   assert.match(app, /bhavishya-module-ready/);
   assert.match(app, /setDashboardView\("reports"\)/);
   assert.match(app, /This screen is a design preview only/);
+  assert.match(app, /FINANCE_V2_PREVIEW\?<OwnerProblemReports key=\{verifiedOwnerId\} client=\{supabase\}/);
   assert.match(app, /there is no submission or storage behind it/);
   assert.match(app, /Website not loading/);
   assert.match(app, /Broken link or button/);

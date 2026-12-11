@@ -1,6 +1,7 @@
 import FinanceLegacyOrderDiagnostic from "./finance-v2/FinanceLegacyOrderDiagnostic.jsx";
 import FinanceAdvancedControls from "./finance-v2/FinanceAdvancedControls.jsx";
 import FinanceReviewCentre from "./finance-v2/FinanceReviewCentre.jsx";
+import OwnerProblemReports from "./OwnerProblemReports.jsx";
 import OwnerRefundWorkspace from "./finance-v2/OwnerRefundWorkspace.jsx";
 import OwnerBillingRetention from "./finance-v2/OwnerBillingRetention.jsx";
 import {OwnerDiscoverySummary} from "./finance-v2/CustomerDiscovery.jsx";
@@ -64,8 +65,18 @@ export default function BhavishyaDashboardApp() {
   const refundAttention=useOwnerRefundAttention(supabase,FINANCE_V2_PREVIEW&&status==="owner"?verifiedOwnerId:null,refundRefresh);
   const refundOpenCount=refundAttention?.data?.total??null;
   const notificationTotal=notificationCounts.feedback + notificationCounts.reviews + notificationCounts.templateRequests + (refundOpenCount??0);
-  const openRefunds=()=>{setNotificationOpen(false);setDashboardView("refunds");};
+  const openRefunds=()=>{setNotificationOpen(false);setRefundAttentionMessage("");setDashboardView("refunds");};
   const refreshRefundAttention=()=>setRefundRefresh(v=>v+1);
+  const lastRefundCount=useRef(null);
+  const [refundAttentionMessage,setRefundAttentionMessage]=useState("");
+  useEffect(()=>{
+    if(status!=="owner"||!verifiedOwnerId){lastRefundCount.current=null;setRefundAttentionMessage("");return;}
+    const count=refundAttention?.data?.awaitingReview;
+    if(!Number.isSafeInteger(count))return;
+    const last=lastRefundCount.current;
+    if(last?.owner===verifiedOwnerId&&count>last.count)setRefundAttentionMessage("Refund requests awaiting review increased to "+count+".");
+    lastRefundCount.current={owner:verifiedOwnerId,count};
+  },[status,verifiedOwnerId,refundAttention]);
   const [notificationMessage, setNotificationMessage] = useState("");
   const notificationIdsRef = useRef(null);
   const [supportStatusFilter, setSupportStatusFilter] = useState("new");
@@ -543,6 +554,7 @@ export default function BhavishyaDashboardApp() {
       </div>
     </header>
     {notificationMessage ? <p className="bhavishya-notification-toast" role="status">{notificationMessage}</p> : null}
+    {refundAttentionMessage&&<div className="bhavishya-notification-toast" role="status">{refundAttentionMessage} <button type="button" className="bhavishya-secondary" onClick={openRefunds}>Review refunds</button></div>}
     {notificationOpen ? <section className="bhavishya-notification-panel" aria-label="Dashboard notifications"><div className="bhavishya-notification-heading"><div><span className="bhavishya-kicker">LIVE WORKSPACE ACTIVITY</span><strong>Notifications</strong><small>New submissions are checked automatically every 30 seconds.</small></div><div className="bhavishya-notification-heading-actions"><button type="button" className="bhavishya-secondary" onClick={() => {setNotificationRefresh(value => value + 1);refreshRefundAttention();}} disabled={notificationLoading}>{notificationLoading ? "Checking…" : "Refresh"}</button><button type="button" className="bhavishya-notification-close" aria-label="Close notifications" onClick={() => setNotificationOpen(false)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div></div><div className="bhavishya-notification-summary">{FINANCE_V2_PREVIEW&&<button className={"bhavishya-refund-notification"+(refundOpenCount>0?" has-attention":"")} type="button" onClick={openRefunds}><strong>{refundOpenCount??"—"}</strong><small>Refund requests · outstanding</small><small>{refundAttention?.error?"Verify owner MFA to check":refundAttention?.data?refundAttention.data.awaitingReview+" awaiting review · "+refundAttention.data.awaitingCompletion+" approved, not completed":"Checking refund status…"}</small><b>Open refunds →</b></button>}<span><strong>{notificationCounts.feedback}</strong><small>Open Help feedback</small></span><span><strong>{notificationCounts.reviews}</strong><small>Pending site reviews</small></span>{TEMPLATE_ON_DEMAND_ENABLED ? <span><strong>{notificationCounts.templateRequests}</strong><small>New template requests</small></span> : null}</div>{notificationError ? <p className="bhavishya-notification-error" role="alert">{notificationError}</p> : null}{notificationLoading && !notificationItems.length ? <p className="bhavishya-notification-empty">Checking for recent activity…</p> : notificationItems.length ? <ul className="bhavishya-notification-list">{notificationItems.map(item => <li key={item.id}><button type="button" className="bhavishya-notification-item" onClick={() => openNotification(item)}><span className={"bhavishya-notification-kind is-" + item.kind}>{item.kind === "feedback" ? "Help" : item.kind === "template" ? "Template" : "Review"}</span><div><strong>{item.title}</strong><small>{item.detail} · {String(item.status || "unknown").replaceAll("_", " ")}</small><time dateTime={item.createdAt}>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Recently received"}</time></div></button></li>)}</ul> : <p className="bhavishya-notification-empty">No recent submissions yet. New customer activity will appear here.</p>}<div className="bhavishya-notification-actions">{FINANCE_V2_PREVIEW&&<button type="button" className="bhavishya-primary" onClick={openRefunds}>Open refund requests</button>}<button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setSupportStatusFilter("all"); setDashboardView("reviews"); void loadSupportTickets("all"); void loadCustomerReviews(); }}>Open reviews</button>{CUSTOMER_SUPPORT_ENABLED ? <button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setSupportStatusFilter("new"); setSupportTicket(null); setDashboardView("support"); void loadSupportTickets("new"); }}>Open support inbox</button> : null}{TEMPLATE_ON_DEMAND_ENABLED ? <button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setDashboardView("template-requests"); }}>Open template requests</button> : null}</div></section> : null}
     {passwordSetupNotice ? <p className="bhavishya-success" role="status">{passwordSetupNotice}</p> : null}
     {passwordSetupOpen ? <section className="bhavishya-password-setup" aria-labelledby="bhavishya-password-setup-title">
@@ -654,13 +666,13 @@ export default function BhavishyaDashboardApp() {
     ) : dashboardView === "reports" ? (
       <section className="bhavishya-reports" aria-labelledby="bhavishya-reports-title">
         <button className="bhavishya-back" type="button" onClick={() => setDashboardView("overview")}>← Back to overview</button>
-        <div className="bhavishya-reports-heading"><div><p className="bhavishya-kicker">SUPPORT</p><h1 id="bhavishya-reports-title">Website problem reports</h1><p>Reports from visitors will appear here once secure submission is connected.</p></div><span className="bhavishya-preview-label">PREVIEW</span></div>
-        <div className="bhavishya-report-empty">
+        <div className="bhavishya-reports-heading"><div><p className="bhavishya-kicker">SUPPORT</p><h1 id="bhavishya-reports-title">Website problem reports</h1><p>Review privately stored website problem reports. Public submission is a separate release.</p></div><span className="bhavishya-preview-label">OWNER ONLY</span></div>
+        {FINANCE_V2_PREVIEW?<OwnerProblemReports key={verifiedOwnerId} client={supabase}/>:<div className="bhavishya-report-empty">
           <span className="bhavishya-empty-icon" aria-hidden="true">✧</span>
           <h2>Your report inbox is being prepared</h2>
           <p>No reports are being collected yet. This screen is a design preview only; there is no submission or storage behind it.</p>
           <ul><li>Website not loading</li><li>Broken link or button</li><li>Display or layout issue</li><li>Form or enquiry issue</li><li>Something else</li></ul>
-        </div>
+        </div>}
       </section>
     ) : (
       CUSTOMER_SUPPORT_ENABLED ? <section className="bhavishya-reports bhavishya-support-inbox" aria-labelledby="bhavishya-support-title">
