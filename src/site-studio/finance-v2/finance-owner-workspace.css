@@ -69,3 +69,17 @@
 .bmw-diagnostic-refs summary{cursor:pointer;font-weight:600}
 .bmw-diagnostic-refs small{display:block;overflow-wrap:anywhere;margin-top:7px}
 @media(max-width:520px){.bmw-finance-workspace .bmw-payment-diagnostic{padding:14px}.bmw-payment-diagnostic .bhavishya-secondary{width:100%}}
+
+/* Task-oriented owner navigation; technical actions are visually separate. */
+.bmw-finance-summary{display:flex;flex-wrap:wrap;gap:8px 18px;padding-top:12px;border-top:1px solid #eeebf5;margin-top:8px;font-size:.82rem;color:#625f78}
+.bmw-finance-summary span{min-width:0;overflow-wrap:anywhere}
+.bmw-finance-summary strong{color:#292641;font-weight:650}
+.bmw-finance-task-nav{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px;min-width:0}
+.bmw-finance-task-group{display:grid;align-content:start;gap:9px;padding:14px;border:1px solid #e5e2f2;background:#fff;border-radius:14px;min-width:0}
+.bmw-finance-task-group h2{margin:0;font-size:.84rem;font-weight:700;color:#625f78}
+.bmw-finance-task-group .bmw-money-owner-nav{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.bmw-finance-task-group .bmw-money-owner-nav button{justify-content:flex-start;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.bmw-finance-technical{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 2px;color:#625f78;font-size:.82rem}
+.bmw-finance-technical .bmw-money-owner-nav button{min-height:40px;font-size:.82rem}
+@media(max-width:640px){.bmw-finance-task-nav{grid-template-columns:minmax(0,1fr)}.bmw-finance-task-group{padding:12px}.bmw-finance-task-group .bmw-money-owner-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.bmw-finance-task-group .bmw-money-owner-nav button{font-size:.82rem;padding:9px;justify-content:center;text-align:center}.bmw-finance-summary{display:grid;gap:6px}.bmw-finance-technical .bmw-money-owner-nav{width:100%}}
+@media(max-width:350px){.bmw-finance-task-group .bmw-money-owner-nav{grid-template-columns:minmax(0,1fr)}}
