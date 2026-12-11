@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
 import "./commercial-price-showcase.css";
+import {groupHistory} from "../finance-v2/billing-history-presentation.js";
 import {fetchHistoryPage,historyKey,historyPresentation} from "./commercial-test-history.js";
 const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const date=v=>new Date(v).toLocaleString("en-IN");
@@ -32,18 +33,19 @@ export function CommercialBillingHistory({client,projectId=null,sites=[],onManag
   }
  }
  const locked=disabled||Boolean(checking);
+ const grouped=groupHistory(page?.rows??[],{legacy:true});
  return <section className="bmw-billing-payment-history bmw-money-history" aria-label="Commercial payment history">
-  <div className="bmw-billing-section-title"><h2>Payment history</h2><p>{projectId?"Orders for this website.":"Orders across your saved websites."} Prices, capture evidence and purchased periods are recorded separately. References are masked.</p></div>
+  <div className="bmw-billing-section-title"><h2>Earlier payment records</h2><p>{projectId?"Earlier orders for this website.":"Earlier orders across your saved websites."} Records are grouped by status, newest first within this page. References are masked; historical payments are not automatically verified.</p></div>
   <button type="button" className="studio-secondary" disabled={locked} onClick={()=>{setActionMessage("");refresh();onRefreshAccess?.();}}>Refresh payment history</button>
   {actionMessage&&<p role="status">{actionMessage}</p>}
   {!page?<p role="status">Checking payment records…</p>:page.error?<div role="alert" className="studio-alert">Payment history could not be confirmed. Refresh before relying on these records.</div>:page.rows.length===0?<div className="bmw-billing-message"><strong>{cursors.length===1?"No payment orders yet":"No older records"}</strong><span>Verified payments and saved order attempts appear here.</span></div>:<div className="bmw-billing-list">
-   {page.rows.map(row=>{
+   {grouped.visible.map(group=><section className="fv2-billing-group" key={group.id} aria-label={group.label}><header className="fv2-billing-group-heading"><h3>{group.id==="paid"?"Recorded payments":group.label} <span>{group.rows.length}</span></h3></header>{group.rows.map(row=>{
     const p=historyPresentation(row),site=sites.find(s=>s.id===row.project_id);
     return <article className="bmw-billing-record" key={historyKey(row)}>
      <div className="bmw-billing-record__main">
       <span className="bmw-billing-record__site">{site?.name||"Saved website"}</span>
       <strong>{p.term}</strong>
-      <div className="bmw-money-history-total"><strong>{money(row.quoted_amount_minor)}</strong><span>Order amount · {p.status}</span></div>
+      <div className="bmw-money-history-total"><strong>{money(row.quoted_amount_minor)}</strong><span>{row.payment_status==="paid"?"Verified payment amount":row.payment_status==="historical_recorded_paid"?"Historical recorded amount":"Order amount · "+p.status}</span></div>
       <p>{p.mode} · Ordered {date(row.order_created_at)}</p>
       {row.payment_status==="captured_pending_fulfillment"&&<p className="bmw-money-info" role="status">Payment evidence recorded. Do not pay again while publishing is confirmed.</p>}
       {row.payment_status==="payment_review"&&<p className="bmw-money-info" role="status">Payment evidence needs review. Do not create another order.</p>}
@@ -65,7 +67,7 @@ export function CommercialBillingHistory({client,projectId=null,sites=[],onManag
      </div>
      <span className={"bmw-billing-status is-"+(row.payment_status==="paid"?"paid":"processing")}>{p.status}</span>
     </article>;
-   })}
+   })}</section>)}
   </div>}
   <div className="bmw-checkout-recovery-actions">
    <button type="button" className="studio-secondary" disabled={locked||cursors.length===1||!page} onClick={()=>setCursors(v=>v.slice(0,-1))}>Newer records</button>

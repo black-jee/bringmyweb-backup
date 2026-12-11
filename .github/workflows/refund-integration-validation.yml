@@ -9,6 +9,10 @@ on:
       - "src/site-studio/finance-v2/RefundPanels.jsx"
       - "src/site-studio/finance-v2/FinanceHistory.jsx"
       - "vercel.json"
+      - "src/site-studio/finance-v2/billing-history-presentation.js"
+      - "src/site-studio/finance-v2/finance-v2-publish.css"
+      - "src/site-studio/commercial/CommercialBillingHistory.jsx"
+      - "tests/site-studio/finance-v2-refund-billing-presentation.test.js"
 permissions:
   contents: read
 concurrency:

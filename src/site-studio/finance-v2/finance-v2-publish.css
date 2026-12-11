@@ -118,3 +118,44 @@
 .fv2-history-meta{padding-bottom:4px}
 .fv2-period{background:#f9f8fc;border-color:#e5dfed;border-radius:10px}
 @media(max-width:520px){.fv2-publish{gap:13px;padding:8px 0 22px}.fv2-publish .fv2-hero{padding:18px;border-radius:17px}.fv2-publish .fv2-card,.fv2-publish .fv2-access{padding:15px;gap:13px;border-radius:16px}.fv2-hero .fv2-benefits{gap:7px 12px;font-size:.74rem}.fv2-publish .fv2-plan,.fv2-publish .fv2-plan.is-selected{padding:12px;gap:10px;min-height:66px}.fv2-publish .fv2-total strong{font-size:1.5rem}.fv2-publish .fv2-checkout-summary{padding-top:14px;gap:10px}.fv2-history-record{padding:13px}.fv2-access .studio-primary{width:100%}}
+
+/* Billing history only: clear transaction hierarchy, accessible filters, responsive actions. */
+.fv2-history .fv2-billing-controls{display:grid;gap:12px;padding:13px;border:1px solid #e5dfed;border-radius:14px;background:#f9f8fc;min-width:0}
+.fv2-billing-filters{display:flex;flex-wrap:wrap;gap:7px;min-width:0}
+.fv2-billing-filter{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:8px 10px;border:1px solid #ded9ea;border-radius:10px;background:white;color:#514663;font-size:.79rem;font-weight:650;cursor:pointer}
+.fv2-billing-filter span{font-variant-numeric:tabular-nums;color:#655e77;font-size:.73rem}
+.fv2-billing-filter.is-active{background:#51449b;border-color:#51449b;color:white}
+.fv2-billing-filter.is-active span{color:#fff}
+.fv2-billing-filter:focus-visible,.fv2-billing-selects select:focus-visible{outline:3px solid #aaa6ee;outline-offset:2px}
+.fv2-billing-selects{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:9px;min-width:0}
+.fv2-billing-selects label{display:grid;gap:5px;min-width:0;font-size:.75rem;font-weight:650;color:#514663}
+.fv2-billing-selects select{width:100%;min-width:0;min-height:44px;padding:9px 10px;border:1px solid #d9d3e5;border-radius:9px;background:#fff;color:#28233f;font:inherit;font-size:.86rem}
+.fv2-billing-results{margin:0;font-size:.75rem;color:#655e77}
+.fv2-billing-group{display:grid;gap:9px;min-width:0}
+.fv2-billing-group-heading{display:grid;gap:4px;padding:6px 0 2px}
+.fv2-billing-group-heading h3{margin:0;color:#28233f;font-size:1rem;display:flex;align-items:center;gap:8px}
+.fv2-billing-group-heading h3 span{font-size:.74rem;color:#655e77;font-weight:500}
+.fv2-billing-group-heading p{margin:0;font-size:.78rem;color:#655e77}
+.fv2-history .fv2-billing-transaction{border:1px solid #e4e0ec;background:white;padding:16px;gap:12px}
+.fv2-history .fv2-billing-transaction.group-attention{border-left:3px solid #b88a35}
+.fv2-billing-transaction-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto);align-items:start;gap:12px}
+.fv2-billing-identity,.fv2-billing-amount{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
+.fv2-billing-site{font-size:.76rem;color:#655e77;font-weight:600}
+.fv2-billing-identity b{font-size:1rem;color:#28233f}
+.fv2-billing-identity small,.fv2-billing-amount small,.fv2-history-meta small{font-size:.75rem;color:#655e77;line-height:1.4}
+.fv2-billing-amount{text-align:right;max-width:180px}
+.fv2-billing-amount strong{font-size:1.35rem;color:#28233f;letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+.fv2-history-status.status-full,.fv2-history-status.status-refunded_abandoned{color:#29546f;background:#eaf2fa}
+.fv2-history-status.status-partial{color:#29546f;background:#eaf2fa}
+.fv2-history-status.status-review_required,.fv2-history-status.status-late_payment_review,.fv2-history-status.status-reserved{color:#79500b;background:#fff2d9}
+.fv2-history-status.status-abandoned,.fv2-history-status.status-cancelled{color:#53627b;background:#eceef2}
+.fv2-billing-period{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.fv2-billing-period div{display:grid;gap:4px;min-width:0}
+.fv2-billing-period strong{font-size:.82rem;overflow-wrap:anywhere}
+.fv2-billing-period small{grid-column:1/-1;color:#655e77;font-size:.72rem}
+.fv2-billing-actions{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;min-width:0}
+.fv2-billing-actions:empty{display:none}
+.fv2-billing-actions>button{flex:1 1 170px;width:auto;min-height:44px;white-space:normal}
+.fv2-billing-actions>.fv2-refund-panel{flex:1 1 100%;min-width:0}
+.bmw-money-history .fv2-billing-group{margin-bottom:12px}
+@media(max-width:520px){.fv2-history .fv2-billing-controls{padding:10px}.fv2-billing-filter{min-height:44px}.fv2-history .fv2-billing-transaction{padding:12px}.fv2-billing-transaction-head{grid-template-columns:minmax(0,1fr) minmax(0,110px);gap:8px}.fv2-billing-amount strong{font-size:1.13rem}.fv2-billing-amount small{font-size:.69rem}.fv2-billing-period{grid-template-columns:1fr}.fv2-billing-actions>button{flex:1 1 100%}}

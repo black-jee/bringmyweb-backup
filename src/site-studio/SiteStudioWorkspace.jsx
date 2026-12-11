@@ -2777,8 +2777,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     <section className="studio-dashboard bmw-billing-layout">
       <div className="bmw-page-heading"><span className="studio-kicker">BILLING</span><h1>{financeRecoveryRequested?"Payment recovery":"Billing & publishing"}</h1><p>{financeRecoveryRequested?"Check the original payment before starting another checkout.":"Manage your websites and review your payments in one place."}</p></div>
       {financeRecoveryRequested?<button type="button" className="studio-secondary" disabled={Boolean(reconcilingTransactionId)} onClick={()=>setFinanceRecoveryRequested(false)}>Back to billing overview</button>:<>
-        <FinanceWebsiteAccess key={user.id} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")} onCreate={()=>setScreen("templates")}/>
         <FinanceHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")}/>
+        <FinanceWebsiteAccess key={user.id} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")} onCreate={()=>setScreen("templates")}/>
       </>}
       <LegacyHistoryArchive archive needsRecovery={financeRecoveryRequested}><CommercialBillingHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy||Boolean(reconcilingTransactionId)} onManage={site=>void openSite(site,"publish-plans")} onReconcile={reconcileTestPaymentTransaction} onRefreshAccess={()=>void loadBillingStatuses()}/></LegacyHistoryArchive>
       <p className="bmw-billing-footnote">Test Mode only. Test payments never activate Production access.</p>
