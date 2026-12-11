@@ -80,3 +80,41 @@
 .fv2-period span{font-size:.74rem;color:#53627b}
 .fv2-history-record button{width:100%}
 @media(max-width:520px){.fv2-start-rates{grid-template-columns:minmax(0,1fr)}.fv2-start-rate{padding:10px 12px}.fv2-history-record{padding:10px}.fv2-history-meta{gap:6px}}
+
+/* Publishing: restrained lavender, readable hierarchy, consistent action sizing. */
+.fv2-publish{max-width:720px;gap:18px;--fv2-accent:#51449b;--fv2-ink:#28233f;--fv2-muted:#655e77;color:var(--fv2-ink);box-sizing:border-box}
+.fv2-publish .fv2-hero{display:grid;gap:10px;padding:24px 26px;border:1px solid #e3dff1;border-radius:22px;background:linear-gradient(125deg,#fff 10%,#f3effb 100%);box-shadow:0 8px 24px rgba(55,38,100,.045)}
+.fv2-hero-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.fv2-hero-top .fv2-kicker{display:inline-flex;align-items:center;gap:7px;letter-spacing:.09em;text-transform:uppercase;color:#51449b!important;margin:0!important}
+.fv2-mode{font-size:.73rem;font-weight:650;color:#625777;background:#fff;border:1px solid #e4deee;border-radius:20px;padding:5px 10px;line-height:1.2}
+.fv2-hero .fv2-site-name{font-size:1rem;font-weight:550;color:#655e77}
+.fv2-hero .fv2-benefits{gap:10px 16px;padding-top:13px;margin-top:4px;border-top:1px solid #e5e0ef;font-size:.8rem}
+.fv2-hero .fv2-benefits span{gap:6px;align-items:center}
+.fv2-hero .fv2-benefits span:before{content:none}
+.fv2-hero .fv2-benefits svg{flex:none;color:#51449b}
+.fv2-publish .fv2-card,.fv2-publish .fv2-access{padding:22px;border-radius:20px;gap:16px;box-shadow:0 5px 20px rgba(45,32,75,.035);border-color:#e2dfec}
+.fv2-publish .fv2-access{background:#f6faf8;border-color:#d4e7dc}
+.fv2-access>div{display:grid;gap:6px;min-width:0}
+.fv2-access-label{display:flex;align-items:center;gap:6px;color:#24634e;font-size:.75rem;font-weight:700}
+.fv2-access>div>strong{font-size:1.02rem}
+.fv2-publish .fv2-plan{padding:16px;border:1px solid #e0dce9;border-radius:14px;background:#fff;min-height:74px}
+.fv2-publish .fv2-plan.is-selected{padding:16px;background:#f4f0fb;border-color:#51449b;box-shadow:0 0 0 1px #51449b}
+.fv2-plan:hover:not(.is-selected){border-color:#b8aed4}
+.fv2-plan input{accent-color:#51449b}
+.fv2-publish .fv2-plan-price strong{color:var(--fv2-ink)}
+.fv2-publish .fv2-info{background:#f8f7fb;border-color:#e5dfed;padding:13px 15px}
+.fv2-publish .fv2-checkout-summary{gap:12px;padding-top:18px}
+.fv2-publish .fv2-total strong{font-size:1.8rem;font-variant-numeric:tabular-nums}
+.fv2-publish .studio-primary{border-radius:12px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:700}
+.fv2-publish .studio-primary:not(:disabled){background:#51449b;border-color:#51449b;color:#fff}
+.fv2-publish .studio-primary:not(:disabled):hover{background:#44367f;border-color:#44367f}
+.fv2-publish .studio-secondary{border-radius:11px;min-height:44px}
+.fv2-publish .fv2-billing{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:.84rem}
+.fv2-publish .fv2-secure{display:flex;align-items:center;justify-content:center;gap:6px;color:#655e77}
+.fv2-publish .fv2-start-card{background:#fff}
+.fv2-publish .fv2-start-rate{background:#faf9fc;border-color:#e4e0ed;border-radius:12px}
+.fv2-history{border-radius:20px;gap:16px}
+.fv2-history-record{background:#fff;border-color:#e4e0ec;border-radius:14px;padding:16px;gap:12px}
+.fv2-history-meta{padding-bottom:4px}
+.fv2-period{background:#f9f8fc;border-color:#e5dfed;border-radius:10px}
+@media(max-width:520px){.fv2-publish{gap:13px;padding:8px 0 22px}.fv2-publish .fv2-hero{padding:18px;border-radius:17px}.fv2-publish .fv2-card,.fv2-publish .fv2-access{padding:15px;gap:13px;border-radius:16px}.fv2-hero .fv2-benefits{gap:7px 12px;font-size:.74rem}.fv2-publish .fv2-plan,.fv2-publish .fv2-plan.is-selected{padding:12px;gap:10px;min-height:66px}.fv2-publish .fv2-total strong{font-size:1.5rem}.fv2-publish .fv2-checkout-summary{padding-top:14px;gap:10px}.fv2-history-record{padding:13px}.fv2-access .studio-primary{width:100%}}
