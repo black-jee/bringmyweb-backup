@@ -22,5 +22,30 @@ Deno.test("complete refund candidate installs atomically on schema-only Testing0
   assert.equal(await q("select has_table_privilege('authenticated','private.finance_v2_refund_requests','select') v"),false);
   assert.equal(await q("select has_table_privilege('service_role','private.finance_v2_refund_email_attempts','insert') v"),false);
   await assert.rejects(()=>db.exec("select private.finance_v2_require_refund_release()"),/finance_v2_refund_release_closed/);
+  // Isolated fixture only: exercise the real policy trigger/wrapper with a minimal
+  // reservation implementation, without pretending to test the complete checkout.
+  await db.exec("create or replace function auth.uid() returns uuid language sql stable as 'select ''00000000-0000-4000-8000-000000000002''::uuid'; create or replace function private.is_active_account_for_write() returns boolean language sql as 'select true';");
+  await db.exec(`create or replace function public.finance_v2_reserve_order(p_draft uuid,p_plan uuid,p_revision integer,p_expected_amount_minor integer,p_expected_draft_revision bigint,p_request uuid) returns jsonb language plpgsql as $fixture$
+  begin
+   if p_expected_amount_minor=999 then raise exception 'fixture_price_changed';end if;
+   if not exists(select 1 from private.finance_v2_orders where request_id=p_request) then
+    insert into private.finance_v2_orders(id,account_id,project_id,draft_id,plan_id,plan_revision,draft_revision,amount_minor,request_id,payment_mode)
+    values(p_request,auth.uid(),p_draft,p_draft,p_plan,p_revision,p_expected_draft_revision,p_expected_amount_minor,p_request,'test');
+   end if;
+   return jsonb_build_object('id',p_request);
+  end $fixture$;`);
+  const args="'00000000-0000-4000-8000-000000000100','00000000-0000-4000-8000-000000000101',1,10000,1,";
+  const key=n=>"'00000000-0000-4000-8000-"+String(n).padStart(12,"0")+"'";
+  const old=n=>"select public.finance_v2_reserve_order("+args+key(n)+") v";
+  const accepted=n=>"select public.finance_v2_reserve_order_with_refund_policy("+args+key(n)+",'refund-v1-72h') v";
+  await q(old(200));
+  await db.exec("update private.finance_v2_refund_release set policy_ready=true");
+  await assert.rejects(()=>q(old(201)),/refund_policy_acceptance_required/);
+  await assert.rejects(()=>q(accepted(200)),/refund_policy_historical_order/);
+  assert.deepEqual(await q(accepted(201)),await q(accepted(201)));
+  assert.equal(await q("select count(*)::int v from private.finance_v2_refund_policy_acceptances"),1);
+  await assert.rejects(()=>q(accepted(202).replace("10000,1,","999,1,")),/fixture_price_changed/);
+  assert.equal(await q("select count(*)::int v from private.finance_v2_refund_policy_acceptances"),1);
+  assert.equal(await q("select private.finance_v2_refund_release_ready() v"),false);
  }finally{await db.close();}
 });
