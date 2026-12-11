@@ -67,3 +67,13 @@ test("Unrelated legacy order does not mask same-site recovery or legal restricti
  assert.match(sql,/finance_v2_account_payment_review\(actor\) or not private\.site_legal_public_access_allowed\(d\.project_id\) then block:='site_review'/);
  assert.match(sql,/o\.status='pending' and o\.provider_order_id is null and o\.provider_payment_id is null and o\.paid_at is null and not exists/);
 });
+
+test("Legacy verification is automatic once per website and does not unlock a new payment",()=>{
+ const publish=read("finance-v2/FinancePublish.jsx");
+ assert.match(publish,/autoRecoveryScope=useRef\(null\)/);
+ assert.match(publish,/const scope=projectId\+":"\+draftId/);
+ assert.match(publish,/state\.order\|\|state\.block!=="legacy_order_review"\|\|state\.project_id!==projectId\|\|state\.draft_id!==draftId\|\|autoRecoveryScope\.current===scope/);
+ assert.match(publish,/autoRecoveryScope\.current=scope;\s*void checkLegacy\(\)/);
+ assert.match(publish,/if\(!chosen\|\|!state\.payment_enabled\|\|order\)throw Error\("not payable"\)/);
+ assert.match(publish,/onClick=\{checkLegacy\}/);
+});
