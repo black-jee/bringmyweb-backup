@@ -65,7 +65,7 @@ test("Unrelated legacy order does not mask same-site recovery or legal restricti
  }
  assert.match(sql,/else block:='legacy_order_review';end if/);
  assert.match(sql,/finance_v2_account_payment_review\(actor\) or not private\.site_legal_public_access_allowed\(d\.project_id\) then block:='site_review'/);
- assert.match(sql,/o\.status='pending' and o\.provider_order_id is null and o\.provider_payment_id is null and o\.paid_at is null and not exists/);
+ assert.match(sql,/o\.status='pending' and o\.provider_order_id is null and o\.provider_payment_id is null and o\.paid_at is null and o\.checkout_verified_at is null and o\.verification_status='pending' and o\.replaced_by is null and not exists/);
 });
 
 test("Legacy verification is automatic once per website and does not unlock a new payment",()=>{
