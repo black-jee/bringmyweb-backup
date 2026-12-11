@@ -4,6 +4,8 @@ import React,{useEffect,useRef,useState} from "react";
 import {CheckCircle2,Globe2,ShieldCheck,ArrowRight} from "lucide-react";
 import "./finance-v2-publish.css";
 import {checkSiteLegacyPayments} from "./site-payment-recovery.mjs";
+import CustomerIdentityPanel,{customerIdentityPreview} from "./CustomerIdentityPanel.jsx";
+import {validateBillingCapability,billingPurchaseRevision} from "./customer-identity-model.js";
 const policySelected=import.meta.env.VITE_FINANCE_V2_REFUNDS_ENABLED==="true"&&import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT==="preview"&&import.meta.env.VITE_SUPABASE_URL==="https://vctyqqzedytovfsayqae.supabase.co";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const id=v=>typeof v==="string"&&UUID.test(v);
@@ -22,6 +24,13 @@ export function validatePublishState(s,scope){
 export default function FinancePublish({client,projectId,draftId,packageId,templateName,disabled=false,trialAction,activeAccess,accessExpiresAt,entitlementStatus,entitlementType,onTrial,onBilling,onAccountBilling,onMySites,loadCheckout,reviewPolicies,confirmPayment,onBusy,onVerified}){
  const [state,setState]=useState(null),[selection,setSelection]=useState(null),[refresh,setRefresh]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[resumeOrder,setResumeOrder]=useState(null),[recoveryHelp,setRecoveryHelp]=useState(false),[extendOpen,setExtendOpen]=useState(false);
  const lock=useRef(false),alive=useRef(false),request=useRef(null),autoRecoveryScope=useRef(null);
+ const [billingCapability,setBillingCapability]=useState(customerIdentityPreview?null:false),[billingRevision,setBillingRevision]=useState(null),[billingError,setBillingError]=useState(false);
+ useEffect(()=>{if(!customerIdentityPreview)return;let live=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+  setBillingCapability(null);setBillingRevision(null);setBillingError(false);
+  (async()=>{try{const r=await client.rpc("finance_v2_billing_checkout_capability").abortSignal(controller.signal);if(r.error)throw r.error;const required=validateBillingCapability(r.data);if(live)setBillingCapability(required);}catch{if(live)setBillingError(true);}finally{clearTimeout(timer);}})();
+  return()=>{live=false;clearTimeout(timer);controller.abort();};
+ },[client,projectId,draftId,refresh]);
+ const billingReady=billingCapability===false||billingCapability===true&&Number.isSafeInteger(billingRevision)&&billingRevision>0;
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;if(lock.current)onBusy?.(false);};},[]);
  useEffect(()=>{let current=true;const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);setState(null);setSelection(null);setError("");
  (async()=>{try{const r=await client.rpc("finance_v2_publish_state",{p_draft:draftId}).abortSignal(controller.signal);if(r.error)throw r.error;const s=validatePublishState(r.data,{projectId,draftId,packageId});if(current){setState(s);if(!s.order&&[null,"checkout_closed","legacy_order_review","other_checkout"].includes(s.block)){const defaultPlan=s.plans.find(p=>p.days===30)||s.plans[0];setSelection(defaultPlan?.plan_id||null);}}}catch{if(current)setError("Unable to confirm pricing and payment status. Refresh before paying.");}finally{clearTimeout(timeout);}})();
@@ -45,12 +54,13 @@ export default function FinancePublish({client,projectId,draftId,packageId,templ
  let policy=null;
  if(policySelected){const result=await client.rpc("finance_v2_refund_checkout_policy");if(result.error)throw result.error;policy=validateCheckoutRefundPolicy(result.data);}
  if(!alive.current)return false;
+ const confirmedBilling=billingPurchaseRevision(billingCapability,billingRevision);
  if(!await reviewPolicies()||!alive.current)return false;
  if(!await confirmPayment("Confirm Test Mode payment",money(chosen.amount_minor)+" for "+chosen.days+" days of publishing. No automatic renewal."+(policy?.required?" "+REFUND_POLICY_COPY:""))||!alive.current)return false;
- const identity=[draftId,state.draft_revision,chosen.plan_id,chosen.revision,chosen.amount_minor,policy?.required?REFUND_POLICY_VERSION:"legacy"].join(":");
+ const identity=[draftId,state.draft_revision,chosen.plan_id,chosen.revision,chosen.amount_minor,policy?.required?REFUND_POLICY_VERSION:"legacy",confirmedBilling??"no-billing-snapshot"].join(":");
  if(request.current?.identity!==identity)request.current={identity,id:crypto.randomUUID()};
  const reservation={p_draft:draftId,p_plan:chosen.plan_id,p_revision:chosen.revision,p_expected_amount_minor:chosen.amount_minor,p_expected_draft_revision:state.draft_revision,p_request:request.current.id};
- const r=policy?.required?await client.rpc("finance_v2_reserve_order_with_refund_policy",{...reservation,p_policy:REFUND_POLICY_VERSION}):await client.rpc("finance_v2_reserve_order",reservation);
+ const r=confirmedBilling!==null?await client.rpc("finance_v2_reserve_order_with_billing_identity",{...reservation,p_billing_revision:confirmedBilling,p_policy:policy?.required?REFUND_POLICY_VERSION:null}):policy?.required?await client.rpc("finance_v2_reserve_order_with_refund_policy",{...reservation,p_policy:REFUND_POLICY_VERSION}):await client.rpc("finance_v2_reserve_order",reservation);
  const saved=r.data;
  if(r.error||!term(saved)||!id(saved.id)||!same(saved,{project_id:projectId,draft_id:draftId})||saved.plan_id!==chosen.plan_id||saved.revision!==chosen.revision||saved.amount_minor!==chosen.amount_minor||saved.days!==chosen.days||saved.status!=="reserved"||saved.payment_mode!=="test")throw Error("reservation");
  if(!alive.current)return false;return await openPayment(saved);
@@ -115,7 +125,9 @@ export default function FinancePublish({client,projectId,draftId,packageId,templ
  {state.plans.length===0?<p>No publishing plans are available right now.</p>:<fieldset className="fv2-plans"><legend className="fv2-sr">Publishing period</legend>{state.plans.map(p=><label className={"fv2-plan"+(selection===p.plan_id?" is-selected":"")} key={p.plan_id}><input type="radio" name="finance-v2-plan" checked={selection===p.plan_id} onChange={()=>setSelection(p.plan_id)} disabled={locked}/><span className="fv2-plan-description"><b>{p.label}</b><small>{p.days} days of publishing{p.price_reason==="first_purchase"?" · First purchase":p.price_reason==="personal_offer"?" · Personal offer":""}</small></span><span className="fv2-plan-price">{p.regular_minor>p.amount_minor&&<del>{money(p.regular_minor)}</del>}<strong>{money(p.amount_minor)}</strong></span></label>)}</fieldset>}
  <div className="fv2-checkout-summary" aria-label="Order summary">
  {chosen&&<><div className="fv2-total"><span><b>{state.payment_enabled?"Total payable":"Selected plan price"}</b><small>{chosen.days} days · One-time payment</small></span><strong>{money(chosen.amount_minor)}</strong></div>{chosen.regular_minor>chosen.amount_minor&&<p className="fv2-savings">You save {money(chosen.regular_minor-chosen.amount_minor)} on this purchase.</p>}</>}
- <button type="button" className="studio-primary fv2-pay" disabled={locked||!state.payment_enabled||!chosen} onClick={pay}>{busy?"Checking payment…":!state.payment_enabled?state.block==="legacy_order_review"?"Payment verification required":state.block==="other_checkout"?"Finish open checkout first":"Checkout unavailable":!chosen?"Select a plan":"Pay "+money(chosen.amount_minor)+purchaseAction}</button>
+ {customerIdentityPreview&&state.payment_enabled&&chosen&&billingCapability===true&&<CustomerIdentityPanel key={projectId+":"+draftId+":"+refresh} mode="checkout" client={client} disabled={locked} onConfirmed={setBillingRevision}/>}
+ {customerIdentityPreview&&state.payment_enabled&&billingCapability===null&&<p role={billingError?"alert":"status"} className="fv2-info">{billingError?<>Billing readiness could not be verified. No new payment will be started. <button type="button" className="studio-secondary" disabled={locked} onClick={()=>setRefresh(v=>v+1)}>Retry billing check</button></>:"Checking billing requirements…"}</p>}
+ <button type="button" className="studio-primary fv2-pay" disabled={locked||!state.payment_enabled||!chosen||!billingReady} onClick={pay}>{busy?"Checking payment…":!state.payment_enabled?state.block==="legacy_order_review"?"Payment verification required":state.block==="other_checkout"?"Finish open checkout first":"Checkout unavailable":!chosen?"Select a plan":"Pay "+money(chosen.amount_minor)+purchaseAction}</button>
  {state.block==="legacy_order_review"&&<button type="button" className="studio-secondary" disabled={locked} onClick={checkLegacy}>{busy?"Checking payment…":"Check payment status"}</button>}
  {state.block==="legacy_order_review"&&recoveryHelp&&<div className="fv2-info"><p>Need to check an earlier checkout? Open your saved websites or review the affected website’s payment history.</p><button type="button" className="studio-secondary" disabled={locked} onClick={onBilling}>This website’s payments</button>{onMySites&&<button type="button" className="studio-secondary" disabled={locked} onClick={onMySites}>My Sites</button>}{onAccountBilling&&<button type="button" className="studio-secondary" disabled={locked} onClick={onAccountBilling}>Account payment help</button>}</div>}
  {state.block==="other_checkout"&&onMySites&&<button type="button" className="studio-secondary" disabled={locked} onClick={onMySites}>Open My Sites</button>}

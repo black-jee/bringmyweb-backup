@@ -36,7 +36,7 @@ test("Legacy payment verification retains the current plan catalogue without byp
  assert.match(publish,/\[null,"checkout_closed","legacy_order_review","other_checkout"\]\.includes\(s\.block\)/);
  assert.doesNotMatch(publish,/<h2>Check your earlier payment<\/h2>/);
  assert.match(publish,/\{state\.block==="legacy_order_review"&&<button[^>]*onClick=\{checkLegacy\}/);
- assert.match(publish,/disabled=\{locked\|\|!state\.payment_enabled\|\|!chosen\}/);
+ assert.match(publish,/disabled=\{locked\|\|!state\.payment_enabled\|\|!chosen\|\|!billingReady\}/);
  assert.match(publish,/if\(!chosen\|\|!state\.payment_enabled\|\|order\)throw Error\("not payable"\)/);
 });
 

@@ -4,6 +4,7 @@ import { CommercialBillingHistory } from "./commercial/CommercialBillingHistory.
 import FinancePublish from "./finance-v2/FinancePublish.jsx";
 import FinanceHistory,{LegacyHistoryArchive} from "./finance-v2/FinanceHistory.jsx";
 import FinanceWebsiteAccess from "./finance-v2/FinanceWebsiteAccess.jsx";
+import CustomerIdentityPanel,{customerIdentityPreview} from "./finance-v2/CustomerIdentityPanel.jsx";
 import FinanceTemplateStart from "./finance-v2/FinanceTemplateStart.jsx";
 import {CREATIVE_PACKAGES} from "./packages/business-creative-presets.js";
 import {canOpenSiteEnquiries} from "./refresh/site-enquiry-access.js";
@@ -2779,6 +2780,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       {financeRecoveryRequested?<button type="button" className="studio-secondary" disabled={Boolean(reconcilingTransactionId)} onClick={()=>setFinanceRecoveryRequested(false)}>Back to billing overview</button>:<>
         <FinanceHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")}/>
         <FinanceWebsiteAccess key={user.id} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")} onCreate={()=>setScreen("templates")}/>
+        {customerIdentityPreview&&<CustomerIdentityPanel key={user.id+":billing-identity"} client={supabase} disabled={busy}/> }
       </>}
       <LegacyHistoryArchive archive needsRecovery={financeRecoveryRequested}><CommercialBillingHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy||Boolean(reconcilingTransactionId)} onManage={site=>void openSite(site,"publish-plans")} onReconcile={reconcileTestPaymentTransaction} onRefreshAccess={()=>void loadBillingStatuses()}/></LegacyHistoryArchive>
       <p className="bmw-billing-footnote">Test Mode only. Test payments never activate Production access.</p>
@@ -3014,6 +3016,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     <section className="studio-dashboard bmw-account-layout">
       <div className="bmw-page-heading"><span className="studio-kicker">YOUR ACCOUNT</span><h1>Profile &amp; security</h1><p>Manage your password and account access.</p></div>
       <div className="bmw-account-identity"><span><ShieldCheck size={22}/></span><div><small>Signed in as</small><strong>{user.email}</strong></div></div>
+      {customerIdentityPreview&&<CustomerIdentityPanel key={user.id+":account-identity"} mode="account" client={supabase} disabled={profileSaving||deletionBusy}/> }
       <form className="bmw-account-card" onSubmit={updatePassword}>
         <h2>Change password</h2>
         <label htmlFor="studio-profile-new-password">New password<input id="studio-profile-new-password" type="password" autoComplete="new-password" aria-describedby="studio-profile-password-hint" minLength="8" required value={profilePassword} onChange={e=>setProfilePassword(e.target.value)} /></label>

@@ -159,3 +159,20 @@
 .fv2-billing-actions>.fv2-refund-panel{flex:1 1 100%;min-width:0}
 .bmw-money-history .fv2-billing-group{margin-bottom:12px}
 @media(max-width:520px){.fv2-history .fv2-billing-controls{padding:10px}.fv2-billing-filter{min-height:44px}.fv2-history .fv2-billing-transaction{padding:12px}.fv2-billing-transaction-head{grid-template-columns:minmax(0,1fr) minmax(0,110px);gap:8px}.fv2-billing-amount strong{font-size:1.13rem}.fv2-billing-amount small{font-size:.69rem}.fv2-billing-period{grid-template-columns:1fr}.fv2-billing-actions>button{flex:1 1 100%}}
+
+/* Private identity and billing details, aligned with the existing lavender design. */
+.fv2-identity-panel{min-width:0;display:grid;gap:12px}
+.fv2-identity-checkout{border:1px solid #e4dfee;border-radius:12px;padding:14px;background:#faf9fd}
+.fv2-identity-panel h2{font-size:1.03rem;margin:0}
+.fv2-identity-panel p{margin:0;font-size:.84rem;line-height:1.5;color:#655e77}
+.fv2-identity-email,.fv2-identity-country,.fv2-identity-summary{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere;color:#28233f}
+.fv2-identity-email small,.fv2-identity-country small{font-size:.75rem;color:#655e77}
+.fv2-identity-email strong,.fv2-identity-country strong,.fv2-identity-summary strong{font-size:.91rem}
+.fv2-identity-form{display:grid;gap:8px;min-width:0}
+.fv2-identity-form label{font-size:.82rem;font-weight:650;color:#514663}
+.fv2-identity-form input,.fv2-identity-form select{box-sizing:border-box;width:100%;min-width:0;min-height:44px;padding:10px 12px;border:1px solid #d9d3e5;border-radius:9px;background:#fff;color:#28233f;font:inherit;font-size:.9rem}
+.fv2-identity-form input:focus-visible,.fv2-identity-form select:focus-visible{outline:3px solid #aaa6ee;outline-offset:2px}
+.fv2-identity-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.fv2-identity-summary span{font-size:.84rem}
+.fv2-identity-actions>button,.fv2-identity-form button{min-height:44px}
+@media(max-width:520px){.fv2-identity-actions>button{width:100%}.fv2-identity-checkout{padding:11px}}

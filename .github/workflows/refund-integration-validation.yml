@@ -13,6 +13,10 @@ on:
       - "src/site-studio/finance-v2/finance-v2-publish.css"
       - "src/site-studio/commercial/CommercialBillingHistory.jsx"
       - "tests/site-studio/finance-v2-refund-billing-presentation.test.js"
+      - "src/site-studio/finance-v2/CustomerIdentityPanel.jsx"
+      - "src/site-studio/finance-v2/customer-identity-model.js"
+      - "src/site-studio/finance-v2/FinancePublish.jsx"
+      - "tests/site-studio/customer-identity-model.test.js"
 permissions:
   contents: read
 concurrency:
@@ -32,8 +36,8 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: Focused refund contracts and orchestration
-        run: node --test tests/site-studio/finance-v2-refund-*.test.js tests/site-studio/finance-v2-simple-refund-orchestration.test.mjs
+      - name: Focused refund and customer billing contracts
+        run: node --test tests/site-studio/customer-identity-model.test.js tests/site-studio/finance-v2-publish-route.test.js tests/site-studio/finance-v2-refund-*.test.js tests/site-studio/finance-v2-simple-refund-orchestration.test.mjs
       - name: Build with existing complete prebuild suite
         run: npm run build
       - name: Install pinned browser test runner
