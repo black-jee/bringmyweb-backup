@@ -71,7 +71,7 @@ end $function$;`);
  const start="2026-12-01T00:00:00Z",end="2026-12-31T00:00:00Z";
  await q("insert into private.finance_v2_orders(id,account_id,project_id,package_id,amount_minor,currency,payment_mode,duration_days,status) values($1,$2,$3,'tpl_biostudio_v1',30000,'INR','test',30,'fulfilled')",[id(10),id(2),id(100)]);
  await q("insert into private.finance_v2_captures(order_id,amount_minor,currency,recorded_at,provider_order_id,provider_payment_id) values($1,30000,'INR',clock_timestamp(),'order_fixture','pay_fixture')",[id(10)]);
- await q("insert into private.finance_v2_settlements(order_id,account_id,project_id,package_id,starts_at,expires_at,coverage_starts_at) values($1,$2,$3,'tpl_biostudio_v1',$4,$5,$4)",[id(10),id(2),id(100),start,end]);
+ await q("insert into private.finance_v2_settlements(order_id,account_id,project_id,package_id,starts_at,expires_at,coverage_starts_at,fulfilled_at) values($1,$2,$3,'tpl_biostudio_v1',$4,$5,$4,$4)",[id(10),id(2),id(100),start,end]);
  await q("insert into private.finance_v2_first_acquisitions(order_id,account_id,affiliate_id,eligibility,rate_bps,captured_minor) values($1,$2,$3,'referred',1500,30000)",[id(10),id(2),id(20)]);
  await q("insert into private.finance_v2_commission_cost_reviews values($1,1,30000,1500,4500)",[id(10)]);
  const list=()=>call("select private.finance_v2_my_refund_requests($1) v",[id(10)]);
