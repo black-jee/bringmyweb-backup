@@ -112,9 +112,11 @@ test("opening an existing draft resolves its saved package before selecting edit
  
 test("opening an existing website has bounded waits for both draft lookup and saved-draft loading", () => {
   assert.match(workspace, /function withWorkspaceRequestTimeout\(request, label, timeoutMs = 15000\)/);
-  const openSiteStart = workspace.indexOf("const openSite = async (site)");
+  const openSiteStart = workspace.indexOf('const openSite = async (site, destination = "editor-mode")');
   const openSiteEnd = workspace.indexOf("const openEnquiries = async (site)", openSiteStart);
+  assert.ok(openSiteStart>=0&&openSiteEnd>openSiteStart);
   const openSiteHandler = workspace.slice(openSiteStart, openSiteEnd);
+  assert.match(openSiteHandler,/destination === "publish-plans"/);
   assert.match(openSiteHandler, /withWorkspaceRequestTimeout\([\s\S]*?maybeSingle\(\)[\s\S]*?Finding your website draft/);
   assert.match(openSiteHandler, /withWorkspaceRequestTimeout\([\s\S]*?loadRegisteredTemplateDraft\(adapter, draft\.id\)[\s\S]*?Loading your saved website/);
   assert.match(openSiteHandler, /const request = beginWebsiteLoad\(\);/);
