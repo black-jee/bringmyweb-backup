@@ -16,7 +16,7 @@ Deno.test("refund validity projection retains independent payments and rejects s
  const call=async(s:string,p:unknown[]=[]) => (await db.query<{v:any}>(s,p)).rows[0].v;
  const actor=(n:number,mfa="yes")=>q("select set_config('fixture.actor',$1,false),set_config('fixture.mfa',$2,false)",[id(n),mfa]);
  const start="2026-12-01T00:00:00Z",end="2026-12-31T00:00:00Z",next="2027-01-30T00:00:00Z";
- for(const [n,project,from,to] of [[10,100,start,end],[11,100,end,next],[12,101,start,end]] as const){
+ for(const [n,project,from,to] of [[10,100,start,end],[11,100,end,next],[12,101,start,end],[13,102,start,end],[14,102,end,next]] as const){
   await q("insert into private.finance_v2_orders(id,account_id,project_id,package_id,amount_minor,currency,payment_mode,duration_days,status) values($1,$2,$3,'tpl_biostudio_v1',30000,'INR','test',30,'fulfilled')",[id(n),id(2),id(project)]);
   await q("insert into private.finance_v2_captures(order_id,amount_minor,currency,provider_order_id,recorded_at) values($1,30000,'INR','order_'||$1::uuid::text,'2026-12-01T00:00:00Z')",[id(n)]);
   await q("insert into private.finance_v2_provider_orders(order_id,provider_order_id,status) values($1,'order_'||$1::uuid::text,'captured')",[id(n)]);
@@ -31,6 +31,9 @@ Deno.test("refund validity projection retains independent payments and rejects s
  const before=await intervals();assert.equal(before.length,2);
  assert.deepEqual(await intervals(100,3),[]);
  assert.equal(asIso(await renewal("2026-12-20T00:00:00Z")),asIso(next));
+ await add(13,30000);
+ await assert.rejects(()=>renewal("2026-12-20T00:00:00Z",102),/refund_renewal_future_gap_review/);
+ assert.equal(await access("2027-01-10T00:00:00Z",102),true);
  await add(11,30000);
  assert.equal(asIso(await renewal("2026-12-20T00:00:00Z")),asIso(end));
  assert.equal(asIso(await renewal("2027-01-10T00:00:00Z")),asIso("2027-01-10T00:00:00Z"));
