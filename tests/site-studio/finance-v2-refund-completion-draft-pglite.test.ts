@@ -17,7 +17,7 @@ Deno.test("verified completion is atomic, idempotent and supports subsequent par
  create table private.bmw_affiliate_payouts(bank_reference text);
  create function private.finance_v2_withdrawable_test_items(p_affiliate uuid) returns table(order_id uuid,account_id uuid,cost_revision integer,amount_minor bigint) language sql stable as $fixture$ select null::uuid,null::uuid,null::integer,null::bigint where false $fixture$;
  create or replace function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('role',current_setting('fixture.role',true)) $$;`);
- for(const file of ["intake","commission","access","execution","completion","owner-queue","net-withdrawal","release-api","notifications"])await db.exec(await read("../../supabase/proposals/finance-v2-refund-"+file+"-draft.sql"));
+ for(const file of ["intake","commission","access","execution","completion","owner-queue","net-withdrawal","release-api","notifications","email"])await db.exec(await read("../../supabase/proposals/finance-v2-refund-"+file+"-draft.sql"));
  const q=(s:string,p:unknown[]=[])=>db.query(s,p);
  const call=async(s:string,p:unknown[]=[]) => (await db.query<{v:any}>(s,p)).rows[0].v;
  const actor=(n:number,mfa="yes")=>q("select set_config('fixture.actor',$1,false),set_config('fixture.mfa',$2,false)",[id(n),mfa]);
@@ -71,6 +71,17 @@ Deno.test("verified completion is atomic, idempotent and supports subsequent par
  assert.equal((await call("select public.finance_v2_list_refund_requests($1) v",[id(10)])).length,2);
  const notices=await call("select public.finance_v2_my_refund_notifications(30) v");
  assert.equal(notices.length,6);
+ const reserve=()=>call("select private.finance_v2_reserve_refund_email($1,'processed') v",[second.request_id]);
+ await q("select set_config('fixture.role','authenticated',false)");
+ await assert.rejects(reserve,/refund_email_service_required/);
+ await q("select set_config('fixture.role','service_role',false)");
+ const reservation=await reserve();assert.equal(reservation.claimed,true);assert.equal(reservation.amount_minor,20000);assert.equal(reservation.account_id,undefined);
+ assert.deepEqual(await reserve(),{claimed:false});
+ const result=()=>call("select private.finance_v2_record_refund_email($1,'accepted','fixture-message') v",[reservation.attempt_id]);
+ assert.equal((await result()).duplicate,false);assert.equal((await result()).duplicate,true);
+ await assert.rejects(()=>call("select private.finance_v2_record_refund_email($1,'uncertain',null) v",[reservation.attempt_id]),/refund_email_result_conflict/);
+ assert.equal(await call("select count(*)::int v from private.finance_v2_refund_email_attempts"),1);
+ await q("select set_config('fixture.role','authenticated',false)");
  assert.equal(notices.filter((n:any)=>n.event==="processed").length,2);
  assert.equal(notices.filter((n:any)=>n.event==="processed").reduce((sum:number,n:any)=>sum+n.amount_minor,0),30000);
  assert.equal(notices.every((n:any)=>n.order_id===id(10)&&n.account_id===undefined&&n.details===undefined),true);
