@@ -4,7 +4,7 @@ import {diagnoseLegacyOrders} from "../../supabase/functions/_shared/finance-v2-
 import {getTestReconciliationJSON} from "../../supabase/functions/_shared/test-reconciliation-transport.mjs";
 const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
 const config={url:"https://vctyqqzedytovfsayqae.supabase.co",mode:"test",lane:"true",keyId:"rzp_test_fixture",keySecret:"fixture"};
-const target={order_id:id(1),project_id:id(2),status:"created",receipt:"old_receipt",provider_order_id:"order_fixture",amount_minor:30000,currency:"INR",created_at:"2026-12-01T00:00:00Z"};
+const target={generation:"legacy",order_id:id(1),project_id:id(2),status:"created",receipt:"old_receipt",provider_order_id:"order_fixture",amount_minor:30000,currency:"INR",created_at:"2026-12-01T00:00:00Z"};
 const order={id:target.provider_order_id,receipt:target.receipt,amount:30000,currency:"INR",status:"created",amount_paid:0,amount_due:30000,attempts:0};
 const paid={...order,status:"paid",amount_paid:30000,amount_due:0,attempts:1};
 const capture={id:"pay_fixture",order_id:order.id,amount:30000,currency:"INR",status:"captured",captured:true,created_at:1796083200,amount_refunded:0,refund_status:null};
@@ -26,3 +26,20 @@ test("Unstarted local order is only a candidate and invokes no provider call",as
 test("Invalid records or duplicate IDs reject the entire page before provider IO",async()=>{for(const records of [[target,target],[{...target,provider_order_id:"../../other"}],[{...target,project_id:null}]]){const f=fixture({records});assert.equal((await f.run()).status,503);assert.equal(f.calls.length,1);}});
 test("Pagination is bounded and does not claim full inventory",async()=>{const f=fixture({records:Array.from({length:4},(_,i)=>({...target,order_id:id(i+10),status:"pending",provider_order_id:null})),total:5});const r=await f.run();assert.equal(r.body.rows.length,4);assert.equal(r.body.hasMore,true);const invalid=fixture({offset:10001});assert.equal((await invalid.run()).status,400);});
 test("Real shared transport is GET-only and rejects non-provider URLs",async()=>{const calls=[];const fetcher=async(url,init)=>{calls.push([url,init.method]);return new Response(JSON.stringify(order));};await getTestReconciliationJSON({url:"https://api.razorpay.com/v1/orders/order_fixture",keyId:config.keyId,keySecret:config.keySecret,fetcher});await assert.rejects(getTestReconciliationJSON({url:"https://example.invalid/v1/orders/order_fixture",keyId:config.keyId,keySecret:config.keySecret,fetcher}));assert.deepEqual(calls,[["https://api.razorpay.com/v1/orders/order_fixture","GET"]]);});
+
+test("Current V2 order uses its deterministic receipt and is diagnosed without writes",async()=>{
+ const current={...target,generation:"finance_v2",receipt:"fv2_"+target.order_id.replaceAll("-","")};
+ const f=fixture({records:[current],responses:[{...order,receipt:current.receipt},collection()]});
+ const r=await f.run();assert.equal(r.status,200);assert.equal(r.body.rows[0].generation,"finance_v2");assert.equal(r.body.rows[0].observation,"unpaid_observed");
+ const bad=fixture({records:[{...current,receipt:target.receipt}]});assert.equal((await bad.run()).status,503);assert.equal(bad.calls.length,1);
+});
+test("A V2 capture on file cannot be classified as unpaid",async()=>{
+ const current={...target,generation:"finance_v2",status:"captured",receipt:"fv2_"+target.order_id.replaceAll("-","")};
+ const f=fixture({records:[current],responses:[{...order,receipt:current.receipt},collection()]});
+ assert.equal((await f.run()).body.rows[0].observation,"identity_review");
+});
+test("Unknown generation or legacy captured state is rejected before provider IO",async()=>{
+ for(const t of [{...target,generation:"unknown"},{...target,status:"captured"}]){
+  const f=fixture({records:[t]});assert.equal((await f.run()).status,503);assert.equal(f.calls.length,1);
+ }
+});
