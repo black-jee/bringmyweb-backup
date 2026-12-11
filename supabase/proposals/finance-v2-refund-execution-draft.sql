@@ -45,7 +45,7 @@ begin
  if found then return to_jsonb(i)-'actor'-'created_at';end if;
  select coalesce(sum(amount_minor),0) into total from private.finance_v2_refunds where order_id=o.id;
  if d.approved_minor<100 or d.approved_minor>c.amount_minor-total then raise exception 'refund_execution_amount_invalid';end if;
- if exists(select 1 from private.finance_v2_refund_execution_intents x where x.order_id=o.id) then raise exception 'refund_execution_prior_intent_review';end if;
+ if exists(select 1 from private.finance_v2_refund_execution_intents x join private.finance_v2_refund_requests z on z.id=x.request_id where x.order_id=o.id and z.status<>'processed') then raise exception 'refund_execution_prior_intent_review';end if;
  insert into private.finance_v2_refund_execution_intents(request_id,order_id,provider_order,provider_payment,amount_minor,captured_minor,baseline_refunded_minor,receipt,actor)
  values(r.id,o.id,c.provider_order_id,c.provider_payment_id,d.approved_minor,c.amount_minor,total,'fvr_'||replace(r.id::text,'-',''),actor) returning * into i;
  return to_jsonb(i)-'actor'-'created_at';
