@@ -79,6 +79,26 @@ try{
   await active.getByRole("button",{name:"Hide extension plans",exact:true}).click();
   assert.equal(await active.getByRole("radio").count(),0);
   await active.close();
+  const extend=await browser.newPage({viewport:{width,height:844}});
+  await extend.goto(base+"?activeAccess");
+  await extend.getByRole("button",{name:"Extend publishing validity",exact:true}).click();
+  await extend.getByText("Your remaining publishing time is kept.",{exact:false}).waitFor();
+  for(let n=1;n<=2;n++){
+   await extend.getByRole("button",{name:/^Pay .*399.*& Extend$/}).click();
+   await extend.waitForFunction(n=>window.fixture.opened===n,n);
+   await extend.evaluate(()=>window.payFixture());
+   await extend.waitForFunction(n=>window.fixture.fulfilled===n,n);
+   await extend.getByRole("button",{name:/^Pay .*399.*& Extend$/}).waitFor();
+  }
+  assert.equal(await extend.evaluate(()=>new Set(window.fixture.requestIds).size),2);
+  await extend.close();
+  const expired=await browser.newPage({viewport:{width,height:844}});
+  await expired.goto(base+"?expiredAccess");
+  await expired.getByRole("heading",{name:"Renew publishing",exact:true}).waitFor();
+  await expired.getByRole("heading",{name:"Choose a renewal plan",exact:true}).waitFor();
+  assert.equal(await expired.getByRole("button",{name:/^Pay .*& Renew$/}).isEnabled(),true);
+  assert.equal(await expired.getByRole("button",{name:"Publish changes",exact:true}).count(),0);
+  await expired.close();
   const activeOther=await browser.newPage({viewport:{width,height:844}});
   await activeOther.goto(base+"?activeAccess&otherCheckout");
   await activeOther.getByRole("button",{name:"Publish changes",exact:true}).click();
