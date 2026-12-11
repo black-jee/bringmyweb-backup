@@ -1,6 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import { readBodyLimited } from "../_shared/request-body.ts";
+import { routeFinanceV2PaidEvent } from "../_shared/finance-v2-paid-webhook-router.mjs";
+import { requestRazorpayApi } from "../_shared/razorpay-provider-core.js";
 import {
   parseRazorpayOrderPaidEnvelope,
   sha256Hex,
@@ -61,6 +63,17 @@ Deno.serve(async (req: Request) => {
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false },
   });
+  // Finance V2 routing is limited to Testing001 and occurs only after HMAC verification.
+  if (supabaseUrl === "https://vctyqqzedytovfsayqae.supabase.co") {
+    const receiptValue = JSON.parse(rawText)?.payload?.order?.entity?.receipt;
+    const receipt = typeof receiptValue === "string" ? receiptValue : null;
+    const keyId = Deno.env.get("RAZORPAY_KEY_ID") ?? "";
+    const keySecret = Deno.env.get("RAZORPAY_KEY_SECRET") ?? "";
+    const routed = await routeFinanceV2PaidEvent({event,receipt,admin,
+      config:{url:supabaseUrl,mode:"test",lane:"true",keyId,keySecret,submitFlag:"false"},
+      request:(path:string,method:string,body?:unknown)=>requestRazorpayApi({mode:"test",path,method,body,keyId,keySecret})});
+    if (routed !== null) return json(routed.status,routed.body);
+  }
   // Route authenticated provider events by the exact attached order ID.
   // Lookup failures must never fall through to the original purchase ledger.
   const { data: upgradeRows, error: upgradeLookupError } = await admin.rpc(
