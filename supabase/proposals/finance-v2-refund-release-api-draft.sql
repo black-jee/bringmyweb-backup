@@ -133,7 +133,51 @@ begin
  if not exists(select 1 from private.finance_v2_refund_submission_permits where request_id=p_request)
  or not exists(select 1 from private.finance_v2_refund_requests r where r.id=p_request and r.order_id=o.id and r.account_id=o.account_id and r.status in ('approved','processed'))
  or (i.provider_payment,i.provider_order,i.amount_minor,i.captured_minor,'INR'::text,i.receipt) is distinct from (p_payment,p_provider_order,p_amount,p_capture_amount,p_currency,p_receipt)
- or p_refund is null or p_refund!~'^rfnd_[A-Za-z0-9_-]{1,120} or p_hash is null or p_hash!~'^[a-f0-9]{64} or p_created is null or not isfinite(p_created) or p_created>clock_timestamp()
+ or p_refund is null or p_refund!~'^rfnd_[A-Za-z0-9_-]{1,120} p_hash is null or p_hash!~'^[a-f0-9]{64} p_created is null or not isfinite(p_created) or p_created>clock_timestamp()
+ then raise exception 'refund_recovery_identity_mismatch';end if;
+ v_ledger:=public.finance_v2_ingest_processed_refund(o.id,p_refund,p_payment,p_provider_order,p_amount,p_capture_amount,p_currency,p_created,p_hash);
+ if (v_ledger->>'recorded')::boolean is distinct from true or v_ledger->>'order_id' is distinct from o.id::text then raise exception 'refund_recovery_ledger_unconfirmed';end if;
+ v_observation:=private.finance_v2_observe_refund_execution(p_request,p_refund,'processed',p_hash);
+ return jsonb_build_object('recorded',true,'duplicate',(v_observation->>'duplicate')::boolean,'order_id',o.id,'status','reconciling');
+end $f$;
+revoke all on function public.finance_v2_record_refund_recovery(uuid,text,text,text,integer,integer,text,text,timestamptz,text) from public,anon,authenticated,service_role;
+grant execute on function public.finance_v2_record_refund_recovery(uuid,text,text,text,integer,integer,text,text,timestamptz,text) to service_role;
+
+commit;
+ or p_hash is null or p_hash!~'^[a-f0-9]{64} or p_created is null or not isfinite(p_created) or p_created>clock_timestamp()
+ then raise exception 'refund_recovery_identity_mismatch';end if;
+ v_ledger:=public.finance_v2_ingest_processed_refund(o.id,p_refund,p_payment,p_provider_order,p_amount,p_capture_amount,p_currency,p_created,p_hash);
+ if (v_ledger->>'recorded')::boolean is distinct from true or v_ledger->>'order_id' is distinct from o.id::text then raise exception 'refund_recovery_ledger_unconfirmed';end if;
+ v_observation:=private.finance_v2_observe_refund_execution(p_request,p_refund,'processed',p_hash);
+ return jsonb_build_object('recorded',true,'duplicate',(v_observation->>'duplicate')::boolean,'order_id',o.id,'status','reconciling');
+end $f$;
+revoke all on function public.finance_v2_record_refund_recovery(uuid,text,text,text,integer,integer,text,text,timestamptz,text) from public,anon,authenticated,service_role;
+grant execute on function public.finance_v2_record_refund_recovery(uuid,text,text,text,integer,integer,text,text,timestamptz,text) to service_role;
+
+commit;
+ or p_created is null or not isfinite(p_created) or p_created>clock_timestamp()
+ then raise exception 'refund_recovery_identity_mismatch';end if;
+ v_ledger:=public.finance_v2_ingest_processed_refund(o.id,p_refund,p_payment,p_provider_order,p_amount,p_capture_amount,p_currency,p_created,p_hash);
+ if (v_ledger->>'recorded')::boolean is distinct from true or v_ledger->>'order_id' is distinct from o.id::text then raise exception 'refund_recovery_ledger_unconfirmed';end if;
+ v_observation:=private.finance_v2_observe_refund_execution(p_request,p_refund,'processed',p_hash);
+ return jsonb_build_object('recorded',true,'duplicate',(v_observation->>'duplicate')::boolean,'order_id',o.id,'status','reconciling');
+end $f$;
+revoke all on function public.finance_v2_record_refund_recovery(uuid,text,text,text,integer,integer,text,text,timestamptz,text) from public,anon,authenticated,service_role;
+grant execute on function public.finance_v2_record_refund_recovery(uuid,text,text,text,integer,integer,text,text,timestamptz,text) to service_role;
+
+commit;
+ or p_hash is null or p_hash!~'^[a-f0-9]{64} p_created is null or not isfinite(p_created) or p_created>clock_timestamp()
+ then raise exception 'refund_recovery_identity_mismatch';end if;
+ v_ledger:=public.finance_v2_ingest_processed_refund(o.id,p_refund,p_payment,p_provider_order,p_amount,p_capture_amount,p_currency,p_created,p_hash);
+ if (v_ledger->>'recorded')::boolean is distinct from true or v_ledger->>'order_id' is distinct from o.id::text then raise exception 'refund_recovery_ledger_unconfirmed';end if;
+ v_observation:=private.finance_v2_observe_refund_execution(p_request,p_refund,'processed',p_hash);
+ return jsonb_build_object('recorded',true,'duplicate',(v_observation->>'duplicate')::boolean,'order_id',o.id,'status','reconciling');
+end $f$;
+revoke all on function public.finance_v2_record_refund_recovery(uuid,text,text,text,integer,integer,text,text,timestamptz,text) from public,anon,authenticated,service_role;
+grant execute on function public.finance_v2_record_refund_recovery(uuid,text,text,text,integer,integer,text,text,timestamptz,text) to service_role;
+
+commit;
+ or p_created is null or not isfinite(p_created) or p_created>clock_timestamp()
  then raise exception 'refund_recovery_identity_mismatch';end if;
  v_ledger:=public.finance_v2_ingest_processed_refund(o.id,p_refund,p_payment,p_provider_order,p_amount,p_capture_amount,p_currency,p_created,p_hash);
  if (v_ledger->>'recorded')::boolean is distinct from true or v_ledger->>'order_id' is distinct from o.id::text then raise exception 'refund_recovery_ledger_unconfirmed';end if;
