@@ -8,7 +8,7 @@ begin
  if p_limit is null or p_limit not between 1 and 50 or p_offset is null or p_offset not between 0 and 100000 then raise exception 'refund_queue_invalid_page';end if;
  select coalesce(jsonb_agg(to_jsonb(x) order by x.requested_at desc,x.id),'[]'::jsonb) into result
  from (
- select r.id,r.order_id,o.project_id,o.plan_label,r.reason,r.details,r.requested_at,r.standard_deadline,r.within_window,r.captured_minor,
+ select r.id,r.order_id,o.project_id,o.plan_label,r.reason,r.policy_version,r.details,r.requested_at,r.standard_deadline,r.within_window,r.captured_minor,
  greatest(0,least(r.remaining_at_request_minor,r.captured_minor-coalesce(f.total,0))) remaining_minor,d.approved_minor,
  exists(select 1 from private.finance_v2_refund_submission_permits p where p.request_id=r.id) submission_claimed,
  case when r.status='processed' then 'processed'
