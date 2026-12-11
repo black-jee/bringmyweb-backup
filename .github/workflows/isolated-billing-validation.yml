@@ -1,4 +1,4 @@
-name: Finance V2 refund UI and lifecycle safety
+name: Finance V2 refund release boundary safety
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: fe5fc13b0c9f9ede15a62c9c1d146814ddf4cd70
+          ref: c0fa2b5fd11fefe7159ce003d5da9f9b90eeb9fb
           persist-credentials: false
       - name: Validate refund execution transport and prior webhook
         run: node --test tests/site-studio/finance-v2-refund-execution-draft.test.js tests/site-studio/finance-v2-paid-webhook-router.test.js tests/site-studio/finance-v2-refund-ui.test.js
