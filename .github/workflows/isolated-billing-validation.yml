@@ -1,17 +1,19 @@
-name: Finance V2 refund entitlement safety
+name: Finance V2 refund execution safety
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
 permissions:
   contents: read
 jobs:
-  refund-entitlement:
+  refund-execution:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 1f4c4cf733471c4e1929dbc94c00724c7e39c12b
+          ref: 35d56df9d3f24dbeded4ba4ab8722b27298cd91d
           persist-credentials: false
-      - name: Validate refund intake, commission, withdrawal and access drafts
-        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-refund-intake-draft-pglite.test.ts tests/site-studio/finance-v2-refund-commission-draft-pglite.test.ts tests/site-studio/finance-v2-refund-net-withdrawal-draft-pglite.test.ts tests/site-studio/finance-v2-refund-access-draft-pglite.test.ts
+      - name: Validate refund execution transport and prior webhook
+        run: node --test tests/site-studio/finance-v2-refund-execution-draft.test.js tests/site-studio/finance-v2-paid-webhook-router.test.js
+      - name: Validate refund execution and earlier SQL drafts
+        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-refund-intake-draft-pglite.test.ts tests/site-studio/finance-v2-refund-commission-draft-pglite.test.ts tests/site-studio/finance-v2-refund-net-withdrawal-draft-pglite.test.ts tests/site-studio/finance-v2-refund-access-draft-pglite.test.ts tests/site-studio/finance-v2-refund-execution-draft-pglite.test.ts
