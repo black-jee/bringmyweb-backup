@@ -121,6 +121,18 @@ try{
   assert.equal(await activeOther.getByRole("button",{name:"Finish open checkout first",exact:true}).isDisabled(),true);
   assert.equal(await activeOther.evaluate(()=>window.fixture.reserves),0);
   await activeOther.close();
+  for(const scenario of ["staleReservation","staleSubmitted"]){
+   const pending=await browser.newPage({viewport:{width,height:844}});
+   await pending.goto(base+"?activeAccess&"+scenario);
+   await pending.getByRole("heading",{name:"Existing order",exact:true}).waitFor();
+   await pending.getByRole("button",{name:"Publish changes",exact:true}).click();
+   assert.equal(await pending.evaluate(()=>window.fixture.republished),1);
+   assert.equal(await pending.evaluate(()=>window.fixture.reserves),0);
+   assert.equal(await pending.evaluate(()=>window.fixture.submits),0);
+   assert.equal(await pending.evaluate(()=>window.fixture.resumes),0);
+   await pending.getByRole("heading",{name:"Existing order",exact:true}).waitFor();
+   await pending.close();
+  }
   console.log("PASS: "+width+"px active access separates existing publishing from extension purchases");
   const stale=await browser.newPage({viewport:{width,height:844}});
   await stale.goto(base+"?staleReservation");
