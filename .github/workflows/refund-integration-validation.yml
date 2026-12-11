@@ -35,6 +35,22 @@ on:
       - "tests/site-studio/legal-draft-release.test.js"
       - "src/site-studio/SiteStudioWorkspace.jsx"
       - "tests/site-studio/customer-billing-deletion-notice.test.js"
+      - "src/site-studio/BhavishyaDashboardApp.jsx"
+      - "src/site-studio/bhavishya-dashboard.css"
+      - "src/site-studio/OwnerProblemReports.jsx"
+      - "src/site-studio/finance-v2/OwnerRefundWorkspace.jsx"
+      - "src/site-studio/finance-v2/useOwnerRefundAttention.js"
+      - "src/site-studio/finance-v2/refund-attention-model.js"
+      - "src/site-studio/finance-v2/useCustomerRefundUpdates.js"
+      - "src/site-studio/refresh/StudioWorkspaceAccountMenu.jsx"
+      - "src/site-studio/refresh/StudioSiteCard.jsx"
+      - "src/site-studio/refresh/StudioSitesOverview.jsx"
+      - "src/site-studio/refresh/site-enquiry-access.js"
+      - "tests/site-studio/owner-refund-attention.test.js"
+      - "tests/site-studio/customer-refund-discoverability.test.js"
+      - "tests/site-studio/site-response-discoverability.test.js"
+      - "tests/finance-v2-browser/run-visibility.mjs"
+      - "tests/finance-v2-browser/visibility-fixture.jsx"
 permissions:
   contents: read
 concurrency:
@@ -55,7 +71,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Focused refund and customer billing contracts
-        run: node --test tests/site-studio/customer-billing-deletion-notice.test.js tests/site-studio/billing-retention-model.test.js tests/site-studio/legal-draft-release.test.js tests/site-studio/customer-identity-model.test.js tests/site-studio/payment-document-model.test.js tests/site-studio/customer-discovery-model.test.js tests/site-studio/finance-v2-publish-route.test.js tests/site-studio/finance-v2-refund-*.test.js tests/site-studio/finance-v2-simple-refund-orchestration.test.mjs
+        run: node --test tests/site-studio/owner-refund-attention.test.js tests/site-studio/customer-refund-discoverability.test.js tests/site-studio/site-response-discoverability.test.js tests/site-studio/customer-billing-deletion-notice.test.js tests/site-studio/billing-retention-model.test.js tests/site-studio/legal-draft-release.test.js tests/site-studio/customer-identity-model.test.js tests/site-studio/payment-document-model.test.js tests/site-studio/customer-discovery-model.test.js tests/site-studio/finance-v2-publish-route.test.js tests/site-studio/finance-v2-refund-*.test.js tests/site-studio/finance-v2-simple-refund-orchestration.test.mjs
       - name: Build with existing complete prebuild suite
         run: npm run build
       - name: Install pinned browser test runner
@@ -80,5 +96,6 @@ jobs:
           node tests/finance-v2-browser/run-billing.mjs || { cat /tmp/refund-vite.log; exit 1; }
           node tests/finance-v2-browser/run-identity.mjs || { cat /tmp/refund-vite.log; exit 1; }
           node tests/finance-v2-browser/run-discovery.mjs || { cat /tmp/refund-vite.log; exit 1; }
+          node tests/finance-v2-browser/run-visibility.mjs || { cat /tmp/refund-vite.log; exit 1; }
       - name: Verify provider types
         run: npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/finance-v2-provider/index.ts
