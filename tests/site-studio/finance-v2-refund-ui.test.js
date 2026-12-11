@@ -49,3 +49,14 @@ test("refund adapter requires exact Preview and database capability",async()=>{
  await assert.rejects(()=>api.request({order_id:id,request_key:"invalid",reason:"technical_failure",details:"Verified issue"}));
  assert.equal(calls.length,2);
 });
+
+import {refundRequestAvailability} from "../../src/site-studio/finance-v2/refund-ui-model.js";
+test("completed full refunds retain tracking but prevent new requests, including stale parent history",()=>{
+ const processed={...row,status:"processed",approved_minor:10000};
+ assert.equal(refundRequestAvailability({refund_state:"full",captured_minor:30000},[]),"exhausted");
+ assert.equal(refundRequestAvailability({refund_state:"review_required",captured_minor:30000},[]),"review");
+ assert.equal(refundRequestAvailability({refund_state:"partial",captured_minor:30000},[processed]),"available");
+ assert.equal(refundRequestAvailability({refund_state:"partial",captured_minor:30000},[processed,{...processed,approved_minor:20000}]),"exhausted");
+ assert.equal(refundRequestAvailability({refund_state:"partial",captured_minor:30000},[processed,{...processed,approved_minor:30000}]),"review");
+ assert.equal(refundRequestAvailability({refund_state:"none",captured_minor:30000},[{...processed,status:"approved",approved_minor:30000}]),"available");
+});
