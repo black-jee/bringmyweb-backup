@@ -1,0 +1,26 @@
+import React,{useEffect,useRef,useState} from "react";
+const labels={verified_email_collision:"Shared verified email",shared_test_destination:"Shared approved test payout account"};
+const uuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
+const valid=r=>uuid(r?.order_id)&&typeof r.referral_code==="string"&&Number.isSafeInteger(r.revision)&&r.revision>=0&&typeof r.review_required==="boolean"&&typeof r.recorded==="boolean"&&/^[a-f0-9]{32}$/.test(r.evidence_token||"")&&Array.isArray(r.signals)&&r.signals.every(s=>Object.hasOwn(labels,s))&&[null,"hold","clear"].includes(r.decision)&&Number.isSafeInteger(r.captured_minor)&&r.captured_minor>0&&Number.isFinite(Date.parse(r.capture_at));
+export default function FinanceAffiliateRiskReview({client}){
+ const [rows,setRows]=useState(null),[revision,refresh]=useState(0),[offset,setOffset]=useState(0),[form,setForm]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const alive=useRef(false),lock=useRef(false);
+ useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+ useEffect(()=>{let active=true;const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);setRows(null);
+ (async()=>{try{const r=await client.rpc("finance_v2_owner_affiliate_risk_queue",{p_limit:50,p_offset:offset}).abortSignal(ctrl.signal);if(r.error||!Array.isArray(r.data)||r.data.length>50||r.data.some(r=>!valid(r)))throw Error();if(active)setRows(r.data);}catch{if(active)setError("Referral review is unavailable. Check owner access and the installed backend.");}finally{clearTimeout(timer);}})();
+ return()=>{active=false;ctrl.abort();clearTimeout(timer);};},[client,revision,offset]);
+ const ready=!!form&&form.confirmed&&form.reason.trim().length>=8&&form.reason.trim().length<=500;
+ async function submit(e){e.preventDefault();if(lock.current||!ready)return;lock.current=true;setBusy(true);setError("");setNotice("");
+ try{const r=await client.rpc("finance_v2_owner_review_affiliate_risk",{p_order:form.row.order_id,p_expected_revision:form.row.revision,p_decision:form.action,p_reason:form.reason.trim(),p_expected_evidence_token:form.row.evidence_token});if(r.error||r.data?.order_id!==form.row.order_id||r.data.revision!==form.row.revision+1||r.data.decision!==form.action||r.data.review_required!==(form.action==="hold"))throw Error();if(alive.current)setNotice("Review recorded. Website access and payment records remain unchanged.");}
+ catch{if(alive.current)setError("Decision not confirmed. Refresh and review the current evidence before retrying.");}
+ finally{lock.current=false;if(alive.current){setBusy(false);setForm(null);refresh(v=>v+1);}}
+ }
+ return <section className="bmw-money-owner" aria-label="Affiliate referral review"><header><h2>Referral review</h2><p>Review suspicious commissions only. Shared account information is a signal, not proof of fraud. This does not cancel payments or restrict website publishing.</p></header>
+ <button type="button" disabled={busy} onClick={()=>{setError("");setNotice("");setForm(null);refresh(v=>v+1);}}>Refresh referral review</button>
+ {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+ {form?<form className="bhavishya-review-card" onSubmit={submit}><h3>{form.action==="hold"?"Hold commission":"Clear commission review"}</h3><p>Order: {form.row.order_id}</p><p>{form.row.signals.map(s=>labels[s]).join(" · ")||"No automatic signal"}</p><label>Decision reason<input required minLength={8} maxLength={500} value={form.reason} disabled={busy} onChange={e=>setForm(v=>({...v,reason:e.target.value}))}/></label><label><input type="checkbox" checked={form.confirmed} disabled={busy} onChange={e=>setForm(v=>({...v,confirmed:e.target.checked}))}/> I reviewed the evidence and understand payment disputes and the 15-day hold remain enforced.</label><button disabled={busy||!ready}>{busy?"Saving…":"Record review"}</button><button type="button" disabled={busy} onClick={()=>setForm(null)}>Cancel</button></form>:<>
+ {!rows&&!error&&<p role="status">Checking referred purchases…</p>}{rows?.length===0&&<p>No current-plan referred purchases yet.</p>}
+ {rows?.map(r=><article key={r.order_id} className="bhavishya-review-card"><h3>{r.referral_code} · {r.review_required?"Review required":"No active risk hold"}</h3><p>Verified purchase: ₹{(r.captured_minor/100).toLocaleString("en-IN")} · {new Date(r.capture_at).toLocaleDateString("en-IN")}</p><small>Order: {r.order_id}</small><p>{r.signals.map(s=>labels[s]).join(" · ")||"No automatic signal"}</p>{r.reason&&<p>Last decision: {r.decision} · {r.reason}</p>}{r.recorded?<p>Test payout already recorded. No further commission action is available here.</p>:<button type="button" onClick={()=>setForm({row:r,action:r.review_required?"clear":"hold",reason:"",confirmed:false})}>{r.review_required?"Review & clear":"Hold for review"}</button>}</article>)}
+ <div className="bmw-money-owner-nav"><button type="button" disabled={!rows||offset===0} onClick={()=>setOffset(v=>Math.max(0,v-50))}>Previous</button><button type="button" disabled={!rows||rows.length<50} onClick={()=>setOffset(v=>v+50)}>Next</button></div></>}
+ </section>;
+}
