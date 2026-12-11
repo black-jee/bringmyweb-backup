@@ -1,17 +1,17 @@
-name: Late refunded payment webhook safety
+name: Finance V2 refund intake safety
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
 permissions:
   contents: read
 jobs:
-  abandonment:
+  refund-intake:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: eb7cd2013e80e6e70b8084dbe947455ec418c250
+          ref: 00a63ceb5929eff6f45c470dc2ee0df79dc925b1
           persist-credentials: false
-      - name: Verify paid event recovery and refund safety
-        run: node --test tests/site-studio/finance-v2-paid-webhook-router.test.js tests/site-studio/commercial-test-refund-discovery.test.mjs tests/site-studio/commercial-test-refund-reconciliation.test.mjs
+      - name: Validate refund policy and owner decision ledger
+        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-refund-intake-draft-pglite.test.ts
