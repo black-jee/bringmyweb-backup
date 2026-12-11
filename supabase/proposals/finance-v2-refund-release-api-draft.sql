@@ -187,4 +187,37 @@ end $f$;
 revoke all on function public.finance_v2_record_refund_recovery(uuid,text,text,text,integer,integer,text,text,timestamptz,text) from public,anon,authenticated,service_role;
 grant execute on function public.finance_v2_record_refund_recovery(uuid,text,text,text,integer,integer,text,text,timestamptz,text) to service_role;
 
+
+-- Owner finalization is a distinct action, not a second provider submission.
+-- Recovery of already processed refunds is permitted while new intake is closed.
+create function public.finance_v2_owner_refund_finalization_context(p_request uuid)
+returns jsonb language plpgsql security definer set search_path='' as $f$
+declare v_actor uuid:=private.finance_v2_require_owner(); v_result jsonb;
+begin
+ select jsonb_build_object('request_id',r.id,'approved_minor',i.amount_minor,'captured_minor',i.captured_minor,
+ 'cumulative_minor',f.total,'full_refund',f.total=i.captured_minor,
+ 'has_settlement',s.order_id is not null,'starts_at',s.starts_at,'expires_at',s.expires_at,
+ 'referred',exists(select 1 from private.finance_v2_first_acquisitions a where a.order_id=o.id and a.account_id=o.account_id and a.eligibility='referred' and a.affiliate_id is not null),
+ 'retained_end_limit',case when s.order_id is null then null else coalesce((select x.retained_end from private.finance_v2_refund_access_adjustments x where x.order_id=o.id order by x.revision desc limit 1),s.expires_at) end)
+ into strict v_result
+ from private.finance_v2_refund_requests r
+ join private.finance_v2_refund_execution_intents i on i.request_id=r.id and i.order_id=r.order_id
+ join private.finance_v2_orders o on o.id=i.order_id and o.account_id=r.account_id and o.payment_mode='test' and o.currency='INR'
+ join private.finance_v2_refund_execution_observations z on z.request_id=r.id and z.state='processed'
+ join private.finance_v2_refunds vf on vf.order_id=o.id and vf.refund_id=z.provider_refund and vf.provider_payment_id=i.provider_payment and vf.amount_minor=i.amount_minor and vf.currency='INR'
+ left join private.finance_v2_settlements s on s.order_id=o.id and s.account_id=o.account_id and s.project_id=o.project_id
+ cross join lateral(select coalesce(sum(amount_minor),0) total from private.finance_v2_refunds where order_id=o.id) f
+ where r.id=p_request and r.status='approved' and f.total=i.baseline_refunded_minor+i.amount_minor and f.total<=i.captured_minor;
+ return v_result;
+end $f$;
+create function public.finance_v2_owner_finalize_refund(p_request uuid,p_retained_end timestamptz,p_retained_tax integer,p_retained_gateway integer,p_reference text,p_reason text)
+returns jsonb language plpgsql security definer set search_path='' as $f$
+begin
+ -- The underlying function checks MFA, immutable provider evidence, exact
+ -- cumulative amount, retained costs and entitlement adjustments atomically.
+ return private.finance_v2_finalize_refund(p_request,p_retained_end,p_retained_tax,p_retained_gateway,p_reference,p_reason);
+end $f$;
+revoke all on function public.finance_v2_owner_refund_finalization_context(uuid),public.finance_v2_owner_finalize_refund(uuid,timestamptz,integer,integer,text,text) from public,anon,authenticated,service_role;
+grant execute on function public.finance_v2_owner_refund_finalization_context(uuid),public.finance_v2_owner_finalize_refund(uuid,timestamptz,integer,integer,text,text) to authenticated;
+
 commit;
