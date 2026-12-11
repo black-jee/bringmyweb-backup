@@ -82,9 +82,7 @@ Deno.test("verified completion is atomic, idempotent and supports subsequent par
  const second=await request(1001,20000);assert.equal(second.baseline_refunded_minor,10000);
  await observe(second,"rfnd_second");await finish(second,null);
  assert.equal(await pending(2),false);
- await deletion(2);
- await q("delete from auth.users where id=$1",[id(2)]);
- assert.equal(await call("select count(*)::int v from private.finance_v2_refund_completions"),2);
+
  assert.equal(await hold(),false);
  await q("update private.finance_v2_refund_release set enabled=true,withdrawal_cutover_ready=true,publishing_cutover_ready=true,provider_acceptance_ready=true,retention_ready=true,policy_ready=true");
  await actor(2);assert.equal((await call("select public.finance_v2_refund_capability() v")).released,true);
@@ -118,5 +116,9 @@ Deno.test("verified completion is atomic, idempotent and supports subsequent par
  assert.equal(new Date(await call("select retained_end v from private.finance_v2_refund_access_adjustments order by revision desc limit 1")).toISOString(),new Date(start).toISOString());
  assert.equal(new Date(await call("select expires_at v from private.finance_v2_settlements where order_id=$1",[id(10)])).toISOString(),new Date(end).toISOString());
  for(const role of ["anon","authenticated","service_role"])assert.equal(await call("select has_function_privilege($1,'private.finance_v2_finalize_refund(uuid,timestamptz,integer,integer,text,text)','execute') v",[role]),false);
+ await deletion(2);
+ await q("delete from auth.users where id=$1",[id(2)]);
+ assert.equal(await call("select count(*)::int v from private.finance_v2_refund_completions"),2);
+ assert.equal(await call("select count(*)::int v from private.finance_v2_refund_notifications"),6);
  }finally{await db.close();}
 });
