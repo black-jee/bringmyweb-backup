@@ -4,8 +4,8 @@ import AffiliatePanel from "../../src/site-studio/affiliate/AffiliatePanel.jsx";
 import {AffiliateTestOwner} from "../../src/site-studio/affiliate/AffiliateTestWorkspace.jsx";
 const affiliate="00000000-0000-4000-8000-000000000010",user="00000000-0000-4000-8000-000000000002",req="00000000-0000-4000-8000-000000000099",order="00000000-0000-4000-8000-000000000101";
 const date="2026-12-11T12:00:00Z",code="PARTNERAAAA1";
-let status=null,application=null,destination=null,credited=false,request=null;
-const stats={applies:0,approves:0,destinations:0,requests:0,decisions:[],oldRateCalls:0,oldPayoutCalls:0};
+let status=null,application=null,destination=null,credited=false,request=null,riskRevision=0,riskDecision=null;
+const stats={applies:0,approves:0,destinations:0,requests:0,decisions:[],oldRateCalls:0,oldPayoutCalls:0,riskDecisions:[]};
 window.fixture={stats,credit:()=>{credited=true;}};
 const identity=()=>({affiliate_id:affiliate,display_name:"Fixture Partner",email:"partner@example.invalid",provider:"email",status});
 const result=data=>{const p=Promise.resolve({data,error:null});p.abortSignal=()=>p;return p;};
@@ -27,8 +27,10 @@ const client={rpc(name,args={}){
  if(name==="finance_v2_my_affiliate_overview")return result(overview());
  if(name==="finance_v2_my_affiliate_earnings")return result({mode:"test",payable:false,has_more:false,rows:credited?[{order_id:order,capture_at:date,rate_bps:1500,commission_minor:55000,status:request?.status==="recorded"?"simulation_recorded":request?"withdrawal_reserved":"reviewed_test_only"}]:[]});
  if(name==="finance_v2_request_test_withdrawal"){if(args.p_expected_minor!==55000||request||destination?.status!=="approved")return fail();stats.requests++;request={id:req,amount_minor:55000,status:"requested",requested_at:date,approved_at:null,closed_at:null,reference:null};return result({...request,simulation:true,payable:false});}
- if(name==="finance_v2_owner_test_withdrawal_queue")return result(request?[{...request,affiliate_id:affiliate,referral_code:code,destination:destination.vpa,item_count:2,needs_review:false,simulation:true,payable:false}]:[]);
- if(name==="finance_v2_owner_review_test_withdrawal"){if(args.p_request!==req||args.p_expected_minor!==55000||args.p_expected_status!==request?.status)return fail();stats.decisions.push(args.p_action);request={...request,status:args.p_action==="approve"?"approved":args.p_action==="record"?"recorded":"rejected",reference:args.p_reference,approved_at:date,closed_at:args.p_action==="approve"?null:date};return result({...request,simulation:true,payable:false});}
+ if(name==="finance_v2_owner_test_withdrawal_queue")return result(request?[{...request,affiliate_id:affiliate,referral_code:code,destination:destination.vpa,item_count:2,needs_review:riskDecision==="hold",simulation:true,payable:false}]:[]);
+ if(name==="finance_v2_owner_review_test_withdrawal"){if((args.p_action!=="reject"&&riskDecision==="hold")||args.p_request!==req||args.p_expected_minor!==55000||args.p_expected_status!==request?.status)return fail();stats.decisions.push(args.p_action);request={...request,status:args.p_action==="approve"?"approved":args.p_action==="record"?"recorded":"rejected",reference:args.p_reference,approved_at:date,closed_at:args.p_action==="approve"?null:date};return result({...request,simulation:true,payable:false});}
+ if(name==="finance_v2_owner_affiliate_risk_queue")return result(credited?[{order_id:order,referral_code:code,capture_at:date,captured_minor:400000,revision:riskRevision,decision:riskDecision,reason:riskDecision?"Reviewed fixture commission":null,review_required:riskDecision==="hold",evidence_token:"a".repeat(32),signals:[],recorded:request?.status==="recorded"}]:[]);
+ if(name==="finance_v2_owner_review_affiliate_risk"){if(args.p_order!==order||args.p_expected_revision!==riskRevision||args.p_expected_evidence_token!=="a".repeat(32)||request?.status==="recorded"||!["hold","clear"].includes(args.p_decision))return fail();riskRevision++;riskDecision=args.p_decision;stats.riskDecisions.push(riskDecision);return result({order_id:order,revision:riskRevision,decision:riskDecision,review_required:riskDecision==="hold"});}
  if(name==="finance_v2_owner_affiliate_rates")return result([{affiliate_id:affiliate,referral_code:code,status:"active",revision:0,active_override:false,rate_bps:null,expires_at:null}]);
  if(name.includes("commercial_test_partner_rate")||name.includes("commercial_test_set_partner_rate")){stats.oldRateCalls++;return fail();}
  if(name==="bmw_test_affiliate_request"||name.includes("finance_v2_owner_approve_test_payout")||name.includes("finance_v2_owner_record_test_payout")){stats.oldPayoutCalls++;return fail();}
