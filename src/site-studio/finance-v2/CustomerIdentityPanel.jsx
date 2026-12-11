@@ -10,7 +10,7 @@ export default function CustomerIdentityPanel({client,mode="billing",disabled=fa
   const token=++generation.current,controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
   setData(null);setError("");setNotice("");setConfirmed(false);
   (async()=>{try{const r=await client.rpc("get_my_customer_identity").abortSignal(controller.signal);if(r.error)throw r.error;const v=validateCustomerIdentity(r.data);if(generation.current===token)populate(v);}catch{if(generation.current===token)setError("Details could not be loaded. Try again.");}finally{clearTimeout(timer);}})();
-  return()=>{generation.current++;clearTimeout(timer);controller.abort();};
+  return()=>{generation.current++;clearTimeout(timer);controller.abort();if(checkout)onConfirmed?.(null);};
  },[client,mode,revision]);
  function beginEdit(){if(disabled||lock.current)return;setEditing(true);setConfirmed(false);onConfirmed?.(null);setNotice("");}
  function retry(){if(disabled||lock.current)return;onConfirmed?.(null);setRevision(v=>v+1);}
