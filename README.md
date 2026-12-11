@@ -1,1 +1,1 @@
-Disposable synthetic billing validation only. No application, hosted database connection, deployment, or secrets. Do not merge this branch.
+Isolated test-only branch. No hosted database connections or deployment.
