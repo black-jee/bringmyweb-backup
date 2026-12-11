@@ -39,8 +39,8 @@ test("pricing is prominently available and uninstalled controls remain hidden",(
  assert.doesNotMatch(app,/<FinanceAffiliateRateManager|<FinancePersonalOfferManager/);
  const advanced=source("finance-v2/FinanceAdvancedControls.jsx");
  assert.match(advanced,/client\.rpc\("finance_v2_owner_release_status"\)/);
- assert.match(advanced,/state\?\.personal_offers&&/);
- assert.match(advanced,/state\?\.personal_rates&&/);
+ assert.match(advanced,/state\?\.personal_offers\?\[\["offers","Personal discounts"\]\]:\[\]/);
+ assert.match(advanced,/state\?\.personal_rates\?\[\["rates","Personal commissions"\]\]:\[\]/);
  assert.match(advanced,/tab==="offers"&&state\.personal_offers/);
  assert.match(advanced,/tab==="rates"&&state\.personal_rates/);
  assert.doesNotMatch(advanced,/finance_v2_reserve_order|finance_v2_claim_provider/);
