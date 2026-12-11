@@ -50,6 +50,14 @@ create trigger fixture_cost_guard before insert on private.finance_v2_commission
  await db.exec(`create function private.finance_v2_require_refund_release() returns void language plpgsql as $fixture$
  begin if current_setting('fixture.refund_release',true) is distinct from 'yes' then raise exception 'finance_v2_refund_release_closed';end if;end $fixture$;`);
  await db.exec(await read("../../supabase/proposals/finance-v2-refund-net-api-draft.sql"));
+ await db.exec(`create function public.finance_v2_my_affiliate_overview() returns jsonb language sql as $fixture$
+ select '{"referrals":4,"paid_referrals":4,"standard_rate_min":1000,"standard_rate_max":1500,"personal_rate":null,"requests":[],"eligible_minor":999999}'::jsonb
+ $fixture$;
+ create function private.finance_v2_account_payment_review(uuid) returns boolean language sql as 'select false';
+ create function private.finance_v2_affiliate_risk_required(uuid) returns boolean language sql as 'select false';
+ create function private.finance_v2_commission_hold_until(uuid) returns timestamptz language sql as 'select now()-interval ''1 day''';
+ create table private.finance_v2_settlements(order_id uuid);`);
+ await db.exec(await read("../../supabase/proposals/finance-v2-refund-affiliate-history-followup.sql"));
  const q=(s:string,p:unknown[]=[])=>db.query(s,p);
  const call=async(s:string,p:unknown[]=[]) => (await db.query<{v:any}>(s,p)).rows[0].v;
  await q("select set_config('fixture.actor',$1,false),set_config('fixture.mfa','yes',false)",[id(1)]);
@@ -64,6 +72,8 @@ create trigger fixture_cost_guard before insert on private.finance_v2_commission
   await q("insert into private.finance_v2_orders(id,account_id,project_id,amount_minor,currency,payment_mode) values($1,$2,$3,$4,'INR','test')",[id(n),id(n+100),id(n+200),amount]);
   await q("insert into private.finance_v2_first_acquisitions(order_id,account_id,affiliate_id,eligibility,rate_bps,captured_minor) values($1,$2,$3,'referred',1000,$4)",[id(n),id(n+100),id(affiliate),amount]);
   await q("insert into private.finance_v2_commission_cost_reviews values($1,1,$2,1000,$3)",[id(n),amount,commission]);
+  await q("insert into private.finance_v2_settlements values($1)",[id(n)]);
+  await q("update private.finance_v2_first_acquisitions set capture_at=now() where order_id=$1",[id(n)]);
  };
  const quote=()=>call("select private.finance_v2_net_withdrawal_quote($1,array(select distinct account_id from private.finance_v2_first_acquisitions where affiliate_id=$1)) v",[id(20)]);
  const record=(n:number,x:any)=>call("select private.finance_v2_record_net_withdrawal_simulation($1,$2,$3,$4,$5) v",[id(20),id(n),x.token,x.net_minor,"SIM-NET-"+String(n).padStart(8,"0")]);
@@ -125,6 +135,12 @@ create trigger fixture_cost_guard before insert on private.finance_v2_commission
  assert.equal(balance.net_minor,70000);assert.equal(balance.items,undefined);assert.equal(balance.affiliate_id,undefined);assert.equal(balance.payable,false);
  assert.deepEqual(balance.destination,{vpa:"fixture@test",status:"approved"});
  assert.equal(balance.requests.length,2);
+ const history=await call("select public.finance_v2_my_refund_affiliate_history() v");
+ assert.equal(history.referrals,4);assert.equal(history.standard_rate_max,1500);assert.equal(history.eligible_minor,undefined);
+ assert.equal(history.rows.find((r:any)=>r.order_id===id(15)).corrected_minor,60000);
+ assert.equal(history.rows.find((r:any)=>r.order_id===id(11)).corrected_minor,0);
+ assert.equal(history.rows.find((r:any)=>r.order_id===id(11)).status,"simulation_recorded");
+ assert.equal(history.rows.some((r:any)=>r.order_id===id(14)),false);
  assert.equal(balance.requests.find((r:any)=>r.id===id(1001)).reference,"SIM-NET-00001001");
  assert.equal(balance.requests.find((r:any)=>r.id===id(1002)).reference,null);
  await assert.rejects(()=>call("select public.finance_v2_owner_net_withdrawals(50,0) v"),/finance_v2_owner_mfa_required/);
