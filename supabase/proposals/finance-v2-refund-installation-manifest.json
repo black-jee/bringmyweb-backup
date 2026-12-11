@@ -32,7 +32,8 @@
     "affiliate-history",
     "payment-history",
     "entitlement-status",
-    "unsettled-capture"
+    "unsettled-capture",
+    "withdrawal-capability"
   ],
   "followupSource": "supabase/proposals/finance-v2-refund-{module}-followup.sql"
 }
