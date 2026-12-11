@@ -27,3 +27,13 @@ test("Finance V2 template start and Publish use one database catalogue, not old 
  assert.match(publish,/order\?<div className="fv2-card"><h2>Existing order/);
  assert.doesNotMatch(start+publish,/commercial_test_prepare_quote|PUBLISHING_PLANS|create-site-test-payment-order/);
 });
+
+
+test("Legacy payment verification retains the current plan catalogue without bypassing payment protection",()=>{
+ const publish=read("finance-v2/FinancePublish.jsx");
+ assert.match(publish,/\[null,"checkout_closed","legacy_order_review"\]\.includes\(s\.block\)/);
+ assert.doesNotMatch(publish,/<h2>Check your earlier payment<\/h2>/);
+ assert.match(publish,/\{state\.block==="legacy_order_review"&&<button[^>]*onClick=\{onAccountBilling\|\|onBilling\}>Check payment status<\/button>/);
+ assert.match(publish,/disabled=\{locked\|\|!state\.payment_enabled\|\|!chosen\}/);
+ assert.match(publish,/if\(!chosen\|\|!state\.payment_enabled\|\|order\)throw Error\("not payable"\)/);
+});
