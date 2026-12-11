@@ -27,8 +27,25 @@ test("owner queue refuses malformed and cross-amount records",()=>{
 test("existing screens gate unfinished refund interfaces by explicit adapter",()=>{
  for(const file of ["FinanceHistory.jsx","FinanceReviewCentre.jsx"]){
   const source=readFileSync(new URL("../../src/site-studio/finance-v2/"+file,import.meta.url),"utf8");
-  assert.match(source,/refundApi=null/);assert.match(source,/refundApi\?\.released===true/);
+  assert.match(source,/refundApi=null/);assert.match(source,/activeRefundApi\?\.released===true/);
  }
  const panels=readFileSync(new URL("../../src/site-studio/finance-v2/RefundPanels.jsx",import.meta.url),"utf8");
  assert.match(panels,/money_moved!==false/);assert.match(panels,/crypto.randomUUID\(\)/);
+});
+
+import {loadRefundApi} from "../../src/site-studio/finance-v2/refund-api.js";
+test("refund adapter requires exact Preview and database capability",async()=>{
+ const calls=[];
+ const client={rpc:async(name,args)=>{calls.push({name,args});return {data:name==="finance_v2_refund_capability"?{mode:"test",target:"Testing001",released:true}:[]};}};
+ const config={deployment:"preview",url:"https://vctyqqzedytovfsayqae.supabase.co",flag:"true"};
+ assert.equal(await loadRefundApi(client,{...config,deployment:"production"}),null);
+ assert.equal(await loadRefundApi(client,{...config,flag:"false"}),null);
+ assert.equal(await loadRefundApi(client,{...config,url:"https://example.com"}),null);
+ assert.equal(calls.length,0);
+ assert.equal(await loadRefundApi({rpc:async()=>({data:{mode:"test",target:"Testing001",released:false}})},config),null);
+ const api=await loadRefundApi(client,config);assert.equal(api.released,true);
+ await api.list(id);assert.deepEqual(calls.at(-1),{name:"finance_v2_list_refund_requests",args:{p_order:id}});
+ await assert.rejects(()=>api.decide({request_id:id,decision:"approved",amount_minor:99,reason:"Verified owner review"}));
+ await assert.rejects(()=>api.request({order_id:id,request_key:"invalid",reason:"technical_failure",details:"Verified issue"}));
+ assert.equal(calls.length,2);
 });
