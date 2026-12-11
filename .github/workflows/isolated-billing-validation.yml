@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 7dbaea1b8b599eda4e3eb3214210dedb0b2a7c8f
+          ref: 75394a52792a6596e3f0e0cd644e1439237022f7
           persist-credentials: false
       - name: Verify exact batch workflow and rollback
         run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-affiliate-batch-withdrawal-pglite.test.ts
