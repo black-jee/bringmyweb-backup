@@ -1,3 +1,4 @@
+import {NetAffiliateOverview,NET_WITHDRAWAL_SELECTED} from "../finance-v2/NetWithdrawalPanels.jsx";
 import React,{useEffect,useRef,useState} from "react";
 import FinanceAffiliateEarnings from "./FinanceAffiliateEarnings.jsx";
 const money=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n/100);
@@ -18,7 +19,8 @@ export function validateOverview(d){
  return d;
 }
 const date=v=>new Date(v).toLocaleDateString("en-IN");
-export default function FinanceAffiliateOverview({client,refreshKey}){
+export default function FinanceAffiliateOverview({client,refreshKey}){return NET_WITHDRAWAL_SELECTED?<NetAffiliateOverview client={client} refreshKey={refreshKey}/>:<LegacyFinanceAffiliateOverview client={client} refreshKey={refreshKey}/>;}
+function LegacyFinanceAffiliateOverview({client,refreshKey}){
  const [data,setData]=useState(null),[error,setError]=useState(""),[actionError,setActionError]=useState(""),[notice,setNotice]=useState(""),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[destination,setDestination]=useState(""),[confirm,setConfirm]=useState(false);
  const lock=useRef(false),alive=useRef(false);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
