@@ -64,3 +64,19 @@ test("completed full refunds retain tracking but prevent new requests, including
  assert.equal(refundRequestAvailability({refund_state:"partial",captured_minor:30000},[processed,{...processed,approved_minor:30000}]),"review");
  assert.equal(refundRequestAvailability({refund_state:"none",captured_minor:30000},[{...processed,status:"approved",approved_minor:30000}]),"available");
 });
+
+test("intake-only adapter records requests but cannot invoke any financial mutation",async()=>{
+ const calls=[];const client={rpc:async(name,args)=>{calls.push(name);return {data:[]};},functions:{invoke:async()=>{throw Error("unexpected provider operation")}}};
+ const {createRefundApi}=await import("../../src/site-studio/finance-v2/refund-api.js");
+ const api=createRefundApi(client,{target:"Testing001",mode:"test",released:false,intake_ready:true});
+ assert.equal(api.released,true);assert.equal(api.executionReady,false);
+ await api.request({order_id:id,request_key:id,reason:"technical_failure",details:"Verified issue",mobile:"+919876543210"});
+ await api.list(id);await api.queue({limit:50,offset:0});await api.notifications();
+ const before=calls.length;
+ await assert.rejects(()=>api.decide({request_id:id,decision:"approved",amount_minor:24900,reason:"Verified owner review"}),/refund_execution_closed/);
+ await assert.rejects(()=>api.execute(id,"submit-refund"),/refund_execution_closed/);
+ await assert.rejects(()=>api.execute(id,"recover-refund"),/refund_execution_closed/);
+ await assert.rejects(()=>api.finalizeFull(id),/refund_execution_closed/);
+ await assert.rejects(()=>api.finalize({}),/refund_execution_closed/);
+ await assert.rejects(()=>api.finalizationContext(id),/refund_execution_closed/);assert.equal(calls.length,before);
+});

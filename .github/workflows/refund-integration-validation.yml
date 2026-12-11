@@ -5,6 +5,10 @@ on:
     branches: ["work/refund-reconstruction-20261211"]
     paths:
       - ".github/workflows/refund-integration-validation.yml"
+      - "src/site-studio/finance-v2/refund-api.js"
+      - "src/site-studio/finance-v2/RefundPanels.jsx"
+      - "src/site-studio/finance-v2/FinanceHistory.jsx"
+      - "vercel.json"
 permissions:
   contents: read
 concurrency:

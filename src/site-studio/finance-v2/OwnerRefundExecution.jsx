@@ -6,7 +6,7 @@ export default function OwnerRefundExecution({row,api,onRefresh}){
  const [form,setForm]=useState(null),[context,setContext]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const lock=useRef(false),live=useRef(false),autoAttempts=useRef(0);
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
- const available=api?.released===true&&typeof api.execute==="function"&&typeof api.finalize==="function"&&typeof api.finalizationContext==="function";
+ const available=api?.released===true&&api.executionReady!==false&&typeof api.execute==="function"&&typeof api.finalize==="function"&&typeof api.finalizationContext==="function";
  const canSubmit=available&&row.submission_claimed===false&&["approved","processing"].includes(row.status);
  const canRecover=available&&row.submission_claimed===true&&["approved","processing","review_required","reconciling"].includes(row.status);
  const canFinalize=available&&row.status==="reconciling";
