@@ -16,12 +16,16 @@ import TemplateRequestsPanel from "./TemplateRequestsPanel.jsx";
 import AffiliateOperatorPanel from "./affiliate/AffiliateOperatorPanel.jsx";
 import { OwnerTemplateCatalogue, OwnerSecurityStatus, OwnerServiceStatus } from "./BhavishyaExistingModules.jsx";
 import { summarizeSiteEntitlements } from "./bhavishya-dashboard-summary.js";
+import {readOwnerQueueCounts,summarizeOwnerQueueCounts} from "./owner-queue-counts.js";
 
 const TEMPLATE_ON_DEMAND_ENABLED = import.meta.env.VITE_SITE_TEMPLATE_ON_DEMAND_ENABLED === "true";
 const GROWTH_STUDIO_ENABLED = import.meta.env.VITE_GROWTH_STUDIO_ENABLED !== "false" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
 const CUSTOMER_SUPPORT_ENABLED = import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true";
 const FINANCE_V2_PREVIEW = import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
 const AFFILIATE_OPERATOR_ENABLED = import.meta.env.VITE_SITE_AFFILIATE_ENABLED === "true" && import.meta.env.VITE_SITE_AFFILIATE_OPERATOR_ENABLED === "true";
+
+const PUBLIC_REVIEWS_ENABLED=import.meta.env.VITE_SITE_PUBLIC_REVIEWS_ENABLED === "true";
+const OWNER_NOTIFICATION_QUEUES=Object.freeze([...(CUSTOMER_SUPPORT_ENABLED?["support"]:[]),...(PUBLIC_REVIEWS_ENABLED?["reviews"]:[]),...(FINANCE_V2_PREVIEW?["reports"]:[]),...(TEMPLATE_ON_DEMAND_ENABLED?["template_requests"]:[])]);
 
 const ALLOWED_OWNER_EMAIL = "bhavishya@auth.bhavishyacodz.invalid";
 const LEGACY_OWNER_EMAIL = "bhavishyanamdeo23@gmail.com";
@@ -56,7 +60,9 @@ export default function BhavishyaDashboardApp() {
   const [supportTicket, setSupportTicket] = useState(null);
   const [supportNotes, setSupportNotes] = useState([]);
   const [notificationOpen, setNotificationOpen] = useState(false);
-  const [notificationCounts, setNotificationCounts] = useState({ feedback: 0, reviews: 0, templateRequests: 0 });
+  const [notificationCountState,setNotificationCountState]=useState(null);
+  const notificationCounts=verifiedOwnerId&&notificationCountState?.owner===verifiedOwnerId?notificationCountState.counts:{};
+  const notificationCountsSummary=summarizeOwnerQueueCounts(OWNER_NOTIFICATION_QUEUES,notificationCounts);
   const [notificationItems, setNotificationItems] = useState([]);
   const [notificationLoading, setNotificationLoading] = useState(false);
   const [notificationError, setNotificationError] = useState("");
@@ -68,7 +74,8 @@ export default function BhavishyaDashboardApp() {
   const affiliateAttention=useOwnerAffiliateAttention(supabase,affiliateAttentionEnabled&&status==="owner"?verifiedOwnerId:null,refundRefresh);
   const affiliateOpenCount=affiliateAttention?.data?.total??null;
   const openAffiliates=()=>{setNotificationOpen(false);setDashboardView("affiliates");};
-  const notificationTotal=notificationCounts.feedback + notificationCounts.reviews + notificationCounts.templateRequests + (refundOpenCount??0) + (affiliateOpenCount??0);
+  const notificationTotal=notificationCountsSummary.total + (refundOpenCount??0) + (affiliateOpenCount??0);
+  const notificationCountsUnknown=notificationCountsSummary.unknown||(FINANCE_V2_PREVIEW&&refundOpenCount===null)||(affiliateAttentionEnabled&&affiliateOpenCount===null);
   const openRefunds=()=>{setNotificationOpen(false);setRefundAttentionMessage("");setDashboardView("refunds");};
   const refreshRefundAttention=()=>setRefundRefresh(v=>v+1);
   const lastRefundCount=useRef(null);
@@ -82,7 +89,7 @@ export default function BhavishyaDashboardApp() {
     lastRefundCount.current={owner:verifiedOwnerId,count};
   },[status,verifiedOwnerId,refundAttention]);
   const [notificationMessage, setNotificationMessage] = useState("");
-  const notificationIdsRef = useRef(null);
+  const lastQueueCountsRef = useRef(null);
   const [supportStatusFilter, setSupportStatusFilter] = useState("new");
   const [supportBusy, setSupportBusy] = useState(false);
   const [supportError, setSupportError] = useState("");
@@ -453,19 +460,40 @@ export default function BhavishyaDashboardApp() {
 
 
   useEffect(() => {
-    if (status !== "owner") return undefined;
+    if(status!=="owner"||!verifiedOwnerId){setNotificationCountState(null);lastQueueCountsRef.current=null;return;}
+    let active=true,controller=null,timer=null;
+    const refreshNotifications=async()=>{
+      if(!active||controller)return;
+      const request=new AbortController();controller=request;
+      timer=setTimeout(()=>request.abort(),10000);
+      try{
+        const counts=await readOwnerQueueCounts(supabase, OWNER_NOTIFICATION_QUEUES,request.signal);
+        if(!active)return;
+        const summary=summarizeOwnerQueueCounts(OWNER_NOTIFICATION_QUEUES,counts),last=lastQueueCountsRef.current;
+        if(!summary.unknown&&last?.owner===verifiedOwnerId&&!last.summary.unknown&&summary.total>last.summary.total)setNotificationMessage("Outstanding customer tasks increased to "+summary.total+".");
+        lastQueueCountsRef.current={owner:verifiedOwnerId,summary};
+        setNotificationCountState({owner:verifiedOwnerId,counts});
+      }finally{clearTimeout(timer);controller=null;}
+    };
+    void refreshNotifications();
+    const interval = window.setInterval(() => { void refreshNotifications(); }, 30000);
+    return()=>{active=false;controller?.abort();clearTimeout(timer);window.clearInterval(interval);};
+  },[status,verifiedOwnerId,notificationRefresh]);
+
+  useEffect(() => {
+    if (status !== "owner" || !verifiedOwnerId || !notificationOpen) {setNotificationItems([]);setNotificationLoading(false);setNotificationError("");return undefined;}
     let active = true;
     const refreshNotifications = async () => {
       setNotificationLoading(true);
       setNotificationError("");
       const requests = [];
-      if (CUSTOMER_SUPPORT_ENABLED) requests.push(supabase.rpc("list_site_customer_support_tickets", { p_status: null, p_limit: 100, p_before: null }));
+      if (CUSTOMER_SUPPORT_ENABLED) requests.push(supabase.rpc("list_site_customer_support_tickets", { p_status: null, p_limit: 8, p_before: null }));
       else requests.push(Promise.resolve({ data: [], error: null }));
       if (import.meta.env.VITE_SITE_PUBLIC_REVIEWS_ENABLED === "true") {
-        requests.push(supabase.rpc("list_site_customer_reviews", { p_status: "pending", p_limit: 100 }));
+        requests.push(supabase.rpc("list_site_customer_reviews", { p_status: "pending", p_limit: 8 }));
       } else requests.push(Promise.resolve({ data: [], error: null }));
       if (TEMPLATE_ON_DEMAND_ENABLED) {
-        requests.push(supabase.from("consultation_requests").select("id,name,email,status,created_at,request_kind").eq("request_kind", "template-on-demand").order("created_at", { ascending: false }).limit(100));
+        requests.push(supabase.from("consultation_requests").select("id,name,email,status,created_at,request_kind").eq("request_kind", "template-on-demand").order("created_at", { ascending: false }).limit(8));
       } else requests.push(Promise.resolve({ data: [], error: null }));
       const [feedbackResult, reviewsResult, templateRequestsResult] = await Promise.all(requests.map(request => Promise.resolve(request).catch(() => ({data: [], error: true}))));
       if (!active) return;
@@ -479,20 +507,12 @@ export default function BhavishyaDashboardApp() {
         ...templateRequests.map(item => ({ id: "template:" + item.id, kind: "template", title: "Custom template request", detail: item.name + " · " + (item.email || "Customer"), status: item.status || "new", createdAt: item.created_at, requestId: item.id }))
       ].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()).slice(0, 8);
       setNotificationItems(recentItems);
-      const ids = [...feedback.map(item => "feedback:" + item.ticket_id), ...reviews.map(item => "review:" + item.review_id), ...templateRequests.map(item => "template:" + item.id)];
-      if (notificationIdsRef.current) {
-        const previous = new Set(notificationIdsRef.current);
-        const added = ids.filter(id => !previous.has(id));
-        if (added.length) setNotificationMessage(added.length + " new customer submission" + (added.length === 1 ? "" : "s") + " received.");
-      }
-      notificationIdsRef.current = ids;
-      setNotificationCounts({ feedback: feedback.filter(item => ["new", "in_progress"].includes(item.status)).length, reviews: reviews.length, templateRequests: templateRequests.filter(item => item.status === "new").length });
       setNotificationLoading(false);
     };
     void refreshNotifications();
     const interval = window.setInterval(() => { void refreshNotifications(); }, 30000);
     return () => { active = false; window.clearInterval(interval); };
-  }, [status, notificationRefresh]);
+  }, [status, verifiedOwnerId, notificationOpen, notificationRefresh]);
 
   const openNotification = (item) => {
     setNotificationOpen(false);
@@ -553,13 +573,13 @@ export default function BhavishyaDashboardApp() {
     <header className="bhavishya-header">
       <div className="bhavishya-brand"><span className="bhavishya-mark">B</span><div><strong>BHAVISHYA DASHBOARD</strong><small>OWNER CONTROL CENTRE</small></div></div>
       <div className="bhavishya-header-actions">
-        <button className="bhavishya-notification-button" type="button" aria-expanded={notificationOpen} aria-label={"Notifications, " + notificationTotal + " verified open items"+(FINANCE_V2_PREVIEW&&refundOpenCount===null?", refund status not verified":"")+(affiliateAttentionEnabled&&affiliateOpenCount===null?", affiliate status not verified":"")} title="Notifications" onClick={() => { setNotificationOpen(value => !value); setNotificationMessage(""); }}><svg className="bhavishya-bell-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{notificationTotal > 0 ? <span className="bhavishya-notification-count">{notificationTotal > 99 ? "99+" : notificationTotal}</span> : ((FINANCE_V2_PREVIEW&&refundOpenCount===null)||(affiliateAttentionEnabled&&affiliateOpenCount===null))?<span className="bhavishya-notification-count is-unverified">!</span>:null}</button>
+        <button className="bhavishya-notification-button" type="button" aria-expanded={notificationOpen} aria-label={"Notifications, " + notificationTotal + " verified open items"+(FINANCE_V2_PREVIEW&&refundOpenCount===null?", refund status not verified":"")+(affiliateAttentionEnabled&&affiliateOpenCount===null?", affiliate status not verified":"")+(notificationCountsSummary.unknown?", some inbox counts unverified":"")} title={notificationCountsUnknown?"Some notification counts are unverified":"Notifications"} onClick={() => { setNotificationOpen(value => !value); setNotificationMessage(""); }}><svg className="bhavishya-bell-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>{notificationTotal > 0 ? <span className="bhavishya-notification-count">{notificationTotal > 99 ? "99+" : notificationTotal}{notificationCountsUnknown?"!":""}</span> : notificationCountsUnknown?<span className="bhavishya-notification-count is-unverified">!</span>:null}</button>
         <button className="bhavishya-signout" type="button" onClick={() => supabase.auth.signOut()}>Sign out</button>
       </div>
     </header>
     {notificationMessage ? <p className="bhavishya-notification-toast" role="status">{notificationMessage}</p> : null}
     {refundAttentionMessage&&<div className="bhavishya-notification-toast" role="status">{refundAttentionMessage} <button type="button" className="bhavishya-secondary" onClick={openRefunds}>Review refunds</button></div>}
-    {notificationOpen ? <section className="bhavishya-notification-panel" aria-label="Dashboard notifications"><div className="bhavishya-notification-heading"><div><span className="bhavishya-kicker">LIVE WORKSPACE ACTIVITY</span><strong>Notifications</strong><small>New submissions are checked automatically every 30 seconds.</small></div><div className="bhavishya-notification-heading-actions"><button type="button" className="bhavishya-secondary" onClick={() => {setNotificationRefresh(value => value + 1);refreshRefundAttention();}} disabled={notificationLoading}>{notificationLoading ? "Checking…" : "Refresh"}</button><button type="button" className="bhavishya-notification-close" aria-label="Close notifications" onClick={() => setNotificationOpen(false)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div></div><div className="bhavishya-notification-summary">{FINANCE_V2_PREVIEW&&<button className={"bhavishya-refund-notification"+(refundOpenCount>0?" has-attention":"")} type="button" onClick={openRefunds}><strong>{refundOpenCount??"—"}</strong><small>Refund requests · outstanding</small><small>{refundAttention?.error?"Verify owner MFA to check":refundAttention?.data?refundAttention.data.awaitingReview+" awaiting review · "+refundAttention.data.awaitingCompletion+" approved, not completed":"Checking refund status…"}</small><b>Open refunds →</b></button>}{affiliateAttentionEnabled&&<button type="button" className={"bhavishya-refund-notification"+(affiliateOpenCount>0?" has-attention":"")} onClick={openAffiliates}><strong>{affiliateOpenCount??"—"}</strong><small>Affiliate tasks · outstanding</small><small>{affiliateAttention?.error?"Verify owner MFA to check":affiliateAttention?.data?affiliateAttention.data.applications+" applications · "+affiliateAttention.data.destinations+" payout accounts · "+(affiliateAttention.data.earlierWithdrawals+affiliateAttention.data.v2LegacyWithdrawals+affiliateAttention.data.v2NetWithdrawals)+" withdrawal records":"Checking affiliate status…"}</small><b>Open affiliates →</b></button>}<span><strong>{notificationCounts.feedback}</strong><small>Open Help feedback</small></span><span><strong>{notificationCounts.reviews}</strong><small>Pending site reviews</small></span>{TEMPLATE_ON_DEMAND_ENABLED ? <span><strong>{notificationCounts.templateRequests}</strong><small>New template requests</small></span> : null}</div>{notificationError ? <p className="bhavishya-notification-error" role="alert">{notificationError}</p> : null}{notificationLoading && !notificationItems.length ? <p className="bhavishya-notification-empty">Checking for recent activity…</p> : notificationItems.length ? <ul className="bhavishya-notification-list">{notificationItems.map(item => <li key={item.id}><button type="button" className="bhavishya-notification-item" onClick={() => openNotification(item)}><span className={"bhavishya-notification-kind is-" + item.kind}>{item.kind === "feedback" ? "Help" : item.kind === "template" ? "Template" : "Review"}</span><div><strong>{item.title}</strong><small>{item.detail} · {String(item.status || "unknown").replaceAll("_", " ")}</small><time dateTime={item.createdAt}>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Recently received"}</time></div></button></li>)}</ul> : <p className="bhavishya-notification-empty">No recent submissions yet. New customer activity will appear here.</p>}<div className="bhavishya-notification-actions">{FINANCE_V2_PREVIEW&&<button type="button" className="bhavishya-primary" onClick={openRefunds}>Open refund requests</button>}<button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setSupportStatusFilter("all"); setDashboardView("reviews"); void loadSupportTickets("all"); void loadCustomerReviews(); }}>Open reviews</button>{CUSTOMER_SUPPORT_ENABLED ? <button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setSupportStatusFilter("new"); setSupportTicket(null); setDashboardView("support"); void loadSupportTickets("new"); }}>Open support inbox</button> : null}{TEMPLATE_ON_DEMAND_ENABLED ? <button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setDashboardView("template-requests"); }}>Open template requests</button> : null}</div></section> : null}
+    {notificationOpen ? <section className="bhavishya-notification-panel" aria-label="Dashboard notifications"><div className="bhavishya-notification-heading"><div><span className="bhavishya-kicker">LIVE WORKSPACE ACTIVITY</span><strong>Notifications</strong><small>New submissions are checked automatically every 30 seconds.</small></div><div className="bhavishya-notification-heading-actions"><button type="button" className="bhavishya-secondary" onClick={() => {setNotificationRefresh(value => value + 1);refreshRefundAttention();}} disabled={notificationLoading}>{notificationLoading ? "Checking…" : "Refresh"}</button><button type="button" className="bhavishya-notification-close" aria-label="Close notifications" onClick={() => setNotificationOpen(false)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div></div><div className="bhavishya-notification-summary">{FINANCE_V2_PREVIEW&&<button className={"bhavishya-refund-notification"+(refundOpenCount>0?" has-attention":"")} type="button" onClick={openRefunds}><strong>{refundOpenCount??"—"}</strong><small>Refund requests · outstanding</small><small>{refundAttention?.error?"Verify owner MFA to check":refundAttention?.data?refundAttention.data.awaitingReview+" awaiting review · "+refundAttention.data.awaitingCompletion+" approved, not completed":"Checking refund status…"}</small><b>Open refunds →</b></button>}{affiliateAttentionEnabled&&<button type="button" className={"bhavishya-refund-notification"+(affiliateOpenCount>0?" has-attention":"")} onClick={openAffiliates}><strong>{affiliateOpenCount??"—"}</strong><small>Affiliate tasks · outstanding</small><small>{affiliateAttention?.error?"Verify owner MFA to check":affiliateAttention?.data?affiliateAttention.data.applications+" applications · "+affiliateAttention.data.destinations+" payout accounts · "+(affiliateAttention.data.earlierWithdrawals+affiliateAttention.data.v2LegacyWithdrawals+affiliateAttention.data.v2NetWithdrawals)+" withdrawal records":"Checking affiliate status…"}</small><b>Open affiliates →</b></button>}{CUSTOMER_SUPPORT_ENABLED&&<button type="button" className={"bhavishya-refund-notification"+(notificationCounts.support>0?" has-attention":"")} onClick={()=>{setNotificationOpen(false);setSupportStatusFilter("all");setSupportTicket(null);setDashboardView("support");void loadSupportTickets("all");}}><strong>{notificationCounts.support??"—"}</strong><small>Open Help feedback</small><b>Open support →</b></button>}{PUBLIC_REVIEWS_ENABLED&&<button type="button" className={"bhavishya-refund-notification"+(notificationCounts.reviews>0?" has-attention":"")} onClick={()=>{setNotificationOpen(false);setReviewStatusFilter("pending");setDashboardView("reviews");void loadCustomerReviews("pending");}}><strong>{notificationCounts.reviews??"—"}</strong><small>Pending site reviews</small><b>Open reviews →</b></button>}{FINANCE_V2_PREVIEW&&<button type="button" className={"bhavishya-refund-notification"+(notificationCounts.reports>0?" has-attention":"")} onClick={()=>{setNotificationOpen(false);setDashboardView("reports");}}><strong>{notificationCounts.reports??"—"}</strong><small>Open website problem reports</small><b>Open reports →</b></button>}{TEMPLATE_ON_DEMAND_ENABLED&&<button type="button" className={"bhavishya-refund-notification"+(notificationCounts.template_requests>0?" has-attention":"")} onClick={()=>{setNotificationOpen(false);setDashboardView("template-requests");}}><strong>{notificationCounts.template_requests??"—"}</strong><small>New template requests</small><b>Open requests →</b></button>}</div>{notificationCountsUnknown&&<p className="bhavishya-notification-error" role="status">Some counts are not verified. The bell shows verified items only; open the relevant inbox or refresh.</p>}{notificationError ? <p className="bhavishya-notification-error" role="alert">{notificationError}</p> : null}{notificationLoading && !notificationItems.length ? <p className="bhavishya-notification-empty">Checking for recent activity…</p> : notificationItems.length ? <ul className="bhavishya-notification-list">{notificationItems.map(item => <li key={item.id}><button type="button" className="bhavishya-notification-item" onClick={() => openNotification(item)}><span className={"bhavishya-notification-kind is-" + item.kind}>{item.kind === "feedback" ? "Help" : item.kind === "template" ? "Template" : "Review"}</span><div><strong>{item.title}</strong><small>{item.detail} · {String(item.status || "unknown").replaceAll("_", " ")}</small><time dateTime={item.createdAt}>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Recently received"}</time></div></button></li>)}</ul> : <p className="bhavishya-notification-empty">No recent submissions in the loaded activity list. Check the outstanding counts above.</p>}<div className="bhavishya-notification-actions">{FINANCE_V2_PREVIEW&&<button type="button" className="bhavishya-primary" onClick={openRefunds}>Open refund requests</button>}<button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setSupportStatusFilter("all"); setDashboardView("reviews"); void loadSupportTickets("all"); void loadCustomerReviews(); }}>Open reviews</button>{CUSTOMER_SUPPORT_ENABLED ? <button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setSupportStatusFilter("new"); setSupportTicket(null); setDashboardView("support"); void loadSupportTickets("new"); }}>Open support inbox</button> : null}{TEMPLATE_ON_DEMAND_ENABLED ? <button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setDashboardView("template-requests"); }}>Open template requests</button> : null}</div></section> : null}
     {passwordSetupNotice ? <p className="bhavishya-success" role="status">{passwordSetupNotice}</p> : null}
     {passwordSetupOpen ? <section className="bhavishya-password-setup" aria-labelledby="bhavishya-password-setup-title">
       <div><p className="bhavishya-kicker">ACCOUNT SECURITY</p><h2 id="bhavishya-password-setup-title">Set your dashboard password</h2><p>Choose a password now. You can then sign in with username <strong>bhavishya</strong> instead of using Google.</p></div>
