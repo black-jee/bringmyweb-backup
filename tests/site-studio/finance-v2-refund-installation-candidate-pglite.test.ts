@@ -35,9 +35,9 @@ Deno.test("complete refund candidate installs atomically on schema-only Testing0
    return jsonb_build_object('id',p_request);
   end $fixture$;`);
   const args="'00000000-0000-4000-8000-000000000100','00000000-0000-4000-8000-000000000101',1,10000,1,";
-  const key=n=>"'00000000-0000-4000-8000-"+String(n).padStart(12,"0")+"'";
-  const old=n=>"select public.finance_v2_reserve_order("+args+key(n)+") v";
-  const accepted=n=>"select public.finance_v2_reserve_order_with_refund_policy("+args+key(n)+",'refund-v1-72h') v";
+  const key=(n:number)=>"'00000000-0000-4000-8000-"+String(n).padStart(12,"0")+"'";
+  const old=(n:number)=>"select public.finance_v2_reserve_order("+args+key(n)+") v";
+  const accepted=(n:number)=>"select public.finance_v2_reserve_order_with_refund_policy("+args+key(n)+",'refund-v1-72h') v";
   await q(old(200));
   await db.exec("update private.finance_v2_refund_release set policy_ready=true");
   await assert.rejects(()=>q(old(201)),/refund_policy_acceptance_required/);
