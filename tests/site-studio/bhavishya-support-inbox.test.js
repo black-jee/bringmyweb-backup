@@ -63,13 +63,15 @@ test("BHAVISHYA dashboard polls private feedback and review queues for activity 
   assert.match(app, /list_site_customer_support_tickets/);
   assert.match(app, /list_site_customer_reviews/);
   assert.match(app, /window\.setInterval\(\(\) => \{ void refreshNotifications\(\); \}, 30000\)/);
-  assert.match(app, /new customer submission/);
+  assert.match(app, /Outstanding customer tasks increased/);
   assert.match(app, /notificationItems/);
   assert.match(app, /LIVE WORKSPACE ACTIVITY/);
   assert.match(app, /New submissions are checked automatically every 30 seconds/);
   assert.match(app, /notificationRefresh/);
   assert.match(app, /bhavishya-notification-list/);
-  assert.match(app, /\["new", "in_progress"\]\.includes\(item\.status\)/);
+  assert.match(app, /readOwnerQueueCounts\(supabase, OWNER_NOTIFICATION_QUEUES/);
+  assert.match(app, /notificationCounts\.support\?\?"—"/);
+  assert.match(app, /notificationCounts\.reports\?\?"—"/);
   assert.match(app, /Open Help feedback/);
   assert.match(app, /aria-label="Dashboard notifications"/);
   assert.match(styles, /\.bhavishya-notification-panel/);
@@ -84,4 +86,10 @@ test("BHAVISHYA owner dashboard uses simple password login before showing privat
   assert.doesNotMatch(styles, /bhavishya-mfa-/);
   assert.match(passwordOnlyMigration, /select \(select private\.is_platform_owner\(\)\)/);
   assert.doesNotMatch(passwordOnlyMigration, /auth\.jwt\(\)|auth\.jwt\(\)->>/);
+});
+
+test("notification polling uses exact aggregate data and only reads recent details when open",()=>{
+  assert.match(app,/if \(status !== "owner" \|\| !verifiedOwnerId \|\| !notificationOpen\)/);
+  assert.match(app,/notificationCountsUnknown/);
+  assert.match(app,/setDashboardView\("reports"\)/);
 });
