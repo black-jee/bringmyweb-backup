@@ -2,8 +2,8 @@
 
 Testing001 only. No production writes or deployment.
 - Customer identity migration 20261211213759; billing snapshot 20261211214636 (required=false); read-only payment evidence 20261211222844; optional feedback 20261211223532; name fallback 20261211223624.
-- Database rollback checks: 15 identity, 10 atomic snapshot, 8 payment evidence, 11 feedback, 5 name compatibility. No synthetic rows persisted.
-- Prior identity UI consolidated CI 48883042206 green. New documents and feedback UI require consolidated validation.
+- Database rollback checks: 15 identity, 10 atomic snapshot, 8 payment evidence, 11 feedback, 5 name compatibility, 9 identity retention and account-deletion checks (58 total). No synthetic rows persisted.
+- Identity UI consolidated CI 48883042206 green; documents and discovery consolidated CI 48890758107 green at fee4de677463913655cdc379ff8beaf135d1c6bb. Later privacy draft and additional acceptance evidence still require the next batched validation.
 - Customer account name: existing platform profile if available; private customer-name override for accounts without one, with auth metadata as a display-only prefill. Never create a role-bearing row.
 - Test Mode receipts are printable static HTML, not tax invoices. Gross capture is not current entitlement. Refund acknowledgements reflect verified provider evidence, not bank credit.
 - Feedback appears only for a currently published website with a recorded version. A submitted answer or skip is recorded once; owner reports are aggregate and MFA-protected. No cookies, campaign tracking, free text or commission changes. Reports show respondents with a verified capture, not signup conversion or causal attribution.

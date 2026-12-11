@@ -23,3 +23,13 @@ test("legal readiness fails closed on every missing or nonboolean check",()=>{
     assert.equal(evaluateLegalReadiness({...all,[k]:"true"}).ready,false);
   }
 });
+
+test("privacy draft distinguishes saved account defaults from original financial records and optional feedback",()=>{
+ const privacy=LEGAL_DRAFTS.find(p=>p.id==="privacy").paragraphs.join("\n");
+ assert.match(privacy,/billing name, country, state or union territory/);
+ assert.match(privacy,/response or skip/);
+ assert.match(privacy,/not verified affiliate attribution/);
+ assert.match(privacy,/Account deletion removes reusable/);
+ assert.match(privacy,/Purchase-time billing snapshots and financial evidence are separate records/);
+ assert.match(privacy,/approved retention periods/);
+});

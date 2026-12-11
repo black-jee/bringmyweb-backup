@@ -1,5 +1,5 @@
 // Review drafts only. No active legal terms or customer acceptance are implied.
-export const LEGAL_DRAFT_VERSION = "2026-12-09-draft-01";
+export const LEGAL_DRAFT_VERSION = "2026-12-12-draft-02";
 export const LEGAL_DRAFTS = Object.freeze([
   {id:"terms", title:"Terms of Service", summary:"Account use, hosting and publishing", paragraphs:[
     "BringMyWeb provides tools to create and publish a website. Use an account you are authorized to manage, keep access credentials secure and provide accurate business information.",
@@ -8,8 +8,11 @@ export const LEGAL_DRAFTS = Object.freeze([
     "We may restrict access where required by law or justified by security, abuse or rights concerns. Restrictions should be proportionate, documented and subject to an appropriate response process. Applicable consumer rights are not waived.",
     "The final agreement must identify the legal operator, service commitments, dispute process, applicable law and any lawful liability provisions."
   ]},
-  {id:"privacy", title:"Privacy Policy", summary:"Account data, website content and visitor enquiries", paragraphs:[
-    "Account and authentication information is used to provide and secure the service. Website drafts and assets are processed to enable editing, preview and publication. Billing information is used to process payments, resolve disputes and meet accounting obligations.",
+  {id:"privacy", title:"Privacy Policy", summary:"Account data, billing details, optional feedback and visitor enquiries", paragraphs:[
+    "Account and authentication information is used to provide and secure the service. Website drafts and assets are processed to enable editing, preview and publication. The account name can be prefilled from the sign-in provider and edited independently of billing details.",
+    "The proposed Indian checkout uses a reusable billing name, country, state or union territory and the verified account email for payment records. The original purchase-time details are retained separately from editable account preferences. Ordinary customers are not asked for Aadhaar, PAN or a compulsory marketing questionnaire. Additional tax details are not enabled in this draft.",
+    "An optional discovery-source question may be shown after publication. A response or skip is saved to avoid repeated prompts. Owner reporting uses aggregate responses and recorded Test Mode payment evidence; it is not verified affiliate attribution. This feature does not add tracking cookies or collect free-text survey responses.",
+    "Account deletion removes reusable customer-name, billing-profile and discovery-feedback records with the authentication account. Purchase-time billing snapshots and financial evidence are separate records that may need to be retained for a defined accounting, dispute or legal purpose. Unresolved payments or refunds must be resolved before destructive account cleanup. The final notice must state the approved retention periods, disposal procedures and verified route to request retained records after account closure.",
     "A website owner determines the purposes of visitor enquiries collected through their own website. Platform and website-owner responsibilities must be explained for each processing activity.",
     "Payment processing is handled through the configured payment provider. The final notice must identify actual data categories, providers, transfers, retention and legal grounds, including any analytics or cookies actually used.",
     "A stock photo preview can request images from an external image service; that service may receive network information needed to deliver the image. The final notice must reflect actual third-party requests.",
