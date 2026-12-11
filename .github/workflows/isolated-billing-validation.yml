@@ -1,4 +1,4 @@
-name: Finance V2 consolidated installation and billing regression
+name: Finance V2 withdrawal release-state compatibility
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: d1fd78f7b68ac6d98c3e89d964cc34c74974d221
+          ref: 0930020539b0e3fb981b7be7535d7661b9bb4731
           persist-credentials: false
       - name: Validate refund execution transport and prior webhook
         run: node --test tests/site-studio/finance-v2-refund-execution-draft.test.js tests/site-studio/finance-v2-refund-recovery-draft.test.js tests/site-studio/finance-v2-refund-finalization-ui.test.js tests/site-studio/finance-v2-paid-webhook-router.test.js tests/site-studio/finance-v2-refund-ui.test.js tests/site-studio/finance-v2-net-withdrawal-ui.test.js tests/site-studio/finance-v2-refund-notifications.test.js tests/site-studio/finance-v2-refund-email-draft.test.js tests/site-studio/finance-v2-refund-email-worker.test.js tests/site-studio/finance-v2-refund-affiliate-history-ui.test.js tests/site-studio/finance-v2-refund-payment-history-ui.test.js
