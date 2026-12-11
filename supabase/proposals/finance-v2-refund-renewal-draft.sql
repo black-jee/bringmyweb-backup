@@ -5,7 +5,7 @@
 begin;
 create function private.finance_v2_refund_renewal_start(p_owner uuid,p_project uuid,p_package text,p_at timestamptz)
 returns timestamptz language plpgsql stable security definer set search_path='' as $f$
-declare cursor_at timestamptz:=p_at; i record; trial_end timestamptz;
+declare cursor_at timestamptz:=p_at; v_interval record; trial_end timestamptz;
 begin
  if p_owner is null or p_project is null or p_package is null or p_at is null or not isfinite(p_at) then raise exception 'refund_renewal_identity_required';end if;
  -- A pending refund or unresolved partial adjustment must not create another
@@ -22,11 +22,11 @@ begin
  where b.project_id=p_project and b.owner_user_id=p_owner and b.pricing_version='bmw-finance-v2-test' and b.cancelled_at is null
  and b.first_published_at=c.claimed_at and b.trial_ends_at=c.trial_ends_at and c.trial_ends_at=c.claimed_at+interval '24 hours' and c.claimed_at<=p_at and p_at<c.trial_ends_at;
  cursor_at:=greatest(cursor_at,trial_end);
- for i in select x.starts_at,x.retained_end from private.finance_v2_refund_paid_intervals(p_owner,p_project) x where not x.review_required and x.retained_end>x.starts_at and x.retained_end>p_at order by x.starts_at,x.order_id loop
+ for v_interval in select x.starts_at,x.retained_end from private.finance_v2_refund_paid_intervals(p_owner,p_project) x where not x.review_required and x.retained_end>x.starts_at and x.retained_end>p_at order by x.starts_at,x.order_id loop
   -- A surviving future interval separated by a gap cannot be silently moved.
   -- Require review rather than selling time which would not begin as promised.
-  if i.starts_at>cursor_at then raise exception 'refund_renewal_future_gap_review';end if;
-  cursor_at:=greatest(cursor_at,i.retained_end);
+  if v_interval.starts_at>cursor_at then raise exception 'refund_renewal_future_gap_review';end if;
+  cursor_at:=greatest(cursor_at,v_interval.retained_end);
  end loop;
  return cursor_at;
 end $f$;
