@@ -17,8 +17,8 @@ Deno.test("refund validity projection retains independent payments and rejects s
  const start="2026-12-01T00:00:00Z",end="2026-12-31T00:00:00Z",next="2027-01-30T00:00:00Z";
  for(const [n,project,from,to] of [[10,100,start,end],[11,100,end,next],[12,101,start,end]] as const){
   await q("insert into private.finance_v2_orders(id,account_id,project_id,package_id,amount_minor,currency,payment_mode,duration_days,status) values($1,$2,$3,'tpl_biostudio_v1',30000,'INR','test',30,'fulfilled')",[id(n),id(2),id(project)]);
-  await q("insert into private.finance_v2_captures(order_id,amount_minor,currency,provider_order_id,recorded_at) values($1,30000,'INR','order_'||$1::text,'2026-12-01T00:00:00Z')",[id(n)]);
-  await q("insert into private.finance_v2_provider_orders(order_id,provider_order_id,status) values($1,'order_'||$1::text,'captured')",[id(n)]);
+  await q("insert into private.finance_v2_captures(order_id,amount_minor,currency,provider_order_id,recorded_at) values($1,30000,'INR','order_'||$1::uuid::text,'2026-12-01T00:00:00Z')",[id(n)]);
+  await q("insert into private.finance_v2_provider_orders(order_id,provider_order_id,status) values($1,'order_'||$1::uuid::text,'captured')",[id(n)]);
   await q("insert into private.finance_v2_settlements(order_id,account_id,project_id,package_id,starts_at,expires_at,coverage_starts_at,fulfilled_at) values($1,$2,$3,'tpl_biostudio_v1',$4,$5,$6,$6)",[id(n),id(2),id(project),from,to,start]);
  }
  const intervals=(project=100,owner=2)=>call("select coalesce(jsonb_agg(to_jsonb(x) order by x.starts_at),'[]'::jsonb) v from private.finance_v2_refund_paid_intervals($1,$2)x",[id(owner),id(project)]);
