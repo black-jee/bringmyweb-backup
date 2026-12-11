@@ -7,11 +7,11 @@ begin;
 -- Never swap billing definitions while new purchases may be submitted.
 -- Lock the release row and require a deliberately closed checkout.
 -- Existing captures/reconciliation must be retained; this is not a cancellation.
-do $ declare release_closed boolean; begin
+do $release_gate$ declare release_closed boolean; begin
  select not enabled into strict release_closed from private.finance_v2_checkout_release where singleton for update;
  if release_closed is distinct from true then raise exception 'site_scoped_integration_requires_closed_checkout';end if;
  if exists(select 1 from private.finance_v2_orders where status='reserved') then raise exception 'site_scoped_integration_requires_resolved_v2_reservations';end if;
-end $;
+end $release_gate$;
 -- MODULE: finance-v2-site-scoped-checkout-read-model.sql (37180bbcee8bd1a44b00abc7e56e082db1f24479)
 -- REVIEW PROPOSAL ONLY. Never install on Production. Requires paired UI support and integration testing.
 -- Baseline observed read-only in Testing001 on 11 December 2026.
