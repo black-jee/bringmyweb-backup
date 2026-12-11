@@ -9,8 +9,13 @@ test("V2 payment history is account-scoped and separates captured from fulfilled
  assert.match(ui,/captured_pending:"Payment received · publishing pending"/);
  assert.match(ui,/r\.status==="fulfilled"/);
  assert.match(ui,/Do not pay again/);
- assert.equal((workspace.match(/<FinanceHistory /g)||[]).length,2);
- assert.equal((workspace.match(/<CommercialBillingHistory /g)||[]).length,2);
+ const v2=workspace.slice(workspace.indexOf('if (screen === "billing" && COMMERCIAL_PRICING_PREVIEW) return'),workspace.indexOf('if (screen === "billing") return'));
+ assert.equal((v2.match(/<FinanceHistory /g)||[]).length,1);
+ assert.match(v2,/<FinanceHistory key=\{user.id\+":all"\}/);
+ assert.match(workspace,/<FinanceHistory key=\{user.id\+":"\+activeDraft.projectId\}[^>]*projectId=\{activeDraft.projectId\}/);
+ assert.equal((v2.match(/<CommercialBillingHistory /g)||[]).length,1);
+ assert.match(v2,/<LegacyHistoryArchive archive needsRecovery=/);
+ assert.match(workspace,/<CommercialBillingHistory key=\{user.id\+":"\+activeDraft.projectId\}[^>]*projectId=\{activeDraft.projectId\}/);
  assert.match(workspace,/onRecover=\{\(\)=>setScreen\("publish-plans"\)\}/);
  assert.match(workspace,/Cancel unstarted legacy order/);
  assert.match(ui,/Earlier payment records/);
