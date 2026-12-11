@@ -13,6 +13,7 @@ import { summarizeSiteEntitlements } from "./bhavishya-dashboard-summary.js";
 const TEMPLATE_ON_DEMAND_ENABLED = import.meta.env.VITE_SITE_TEMPLATE_ON_DEMAND_ENABLED === "true";
 const GROWTH_STUDIO_ENABLED = import.meta.env.VITE_GROWTH_STUDIO_ENABLED !== "false" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
 const CUSTOMER_SUPPORT_ENABLED = import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true";
+const FINANCE_V2_PREVIEW = import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
 const AFFILIATE_OPERATOR_ENABLED = import.meta.env.VITE_SITE_AFFILIATE_ENABLED === "true" && import.meta.env.VITE_SITE_AFFILIATE_OPERATOR_ENABLED === "true";
 
 const ALLOWED_OWNER_EMAIL = "bhavishya@auth.bhavishyacodz.invalid";
@@ -597,7 +598,7 @@ export default function BhavishyaDashboardApp() {
     ) : dashboardView === "pricing" ? (
       <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><OwnerFinanceAccess key={verifiedOwnerId} client={supabase}><FinanceAdvancedControls client={supabase} includePlans/></OwnerFinanceAccess></section>
     ) : dashboardView === "affiliates" && AFFILIATE_OPERATOR_ENABLED ? (
-      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><AffiliateOperatorPanel key={verifiedOwnerId} supabase={supabase} userId={verifiedOwnerId} enabled={status === "owner" && Boolean(verifiedOwnerId)}/></section>
+      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><AffiliateOperatorPanel key={verifiedOwnerId} supabase={supabase} userId={verifiedOwnerId} enabled={status === "owner" && Boolean(verifiedOwnerId)} financeV2={FINANCE_V2_PREVIEW} onManageFinance={()=>setDashboardView("pricing")}/></section>
     ) : ["subscriptions", "websites", "customers", "billing"].includes(dashboardView) ? (
       <WebsiteSubscriptionsPanel key={dashboardView} viewMode={dashboardView} initialFilter={dashboardView === "billing" ? "paid" : "all"} />
     ) : dashboardView === "template-requests" && TEMPLATE_ON_DEMAND_ENABLED ? (
