@@ -1,19 +1,17 @@
-name: Finance V2 server-side payment recovery
+name: Checkout abandonment draft safety
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
 permissions:
   contents: read
 jobs:
-  webhook:
+  abandonment:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 0733216af2cbbbda17083bf67a6908e3733d1f9f
+          ref: ccbabe0ff3a37d0208bb8e62af35a6d2760b0cde
           persist-credentials: false
-      - name: Verify exact paid event routing and fail-closed checks
-        run: node --test tests/site-studio/finance-v2-paid-webhook-router.test.js
-      - name: Verify service-only database lookup and legacy collision protection
-        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-service-webhook-context-pglite.test.ts
+      - name: Verify late capture safety and disabled abandonment endpoint
+        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-checkout-abandonment-draft-pglite.test.ts
