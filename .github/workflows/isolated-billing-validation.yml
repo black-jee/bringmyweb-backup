@@ -1,4 +1,4 @@
-name: Finance V2 authenticated refund submission endpoint safety
+name: Finance V2 independent refund recovery safety
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
@@ -11,10 +11,10 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: b3318c21e46e40477495625f5391cdeafcfd3b43
+          ref: 79788ffce2f828b517c24f95f8653dd263ae4322
           persist-credentials: false
       - name: Validate refund execution transport and prior webhook
-        run: node --test tests/site-studio/finance-v2-refund-execution-draft.test.js tests/site-studio/finance-v2-paid-webhook-router.test.js tests/site-studio/finance-v2-refund-ui.test.js tests/site-studio/finance-v2-net-withdrawal-ui.test.js tests/site-studio/finance-v2-refund-notifications.test.js tests/site-studio/finance-v2-refund-email-draft.test.js
+        run: node --test tests/site-studio/finance-v2-refund-execution-draft.test.js tests/site-studio/finance-v2-refund-recovery-draft.test.js tests/site-studio/finance-v2-paid-webhook-router.test.js tests/site-studio/finance-v2-refund-ui.test.js tests/site-studio/finance-v2-net-withdrawal-ui.test.js tests/site-studio/finance-v2-refund-notifications.test.js tests/site-studio/finance-v2-refund-email-draft.test.js
       - name: Validate refund execution and earlier SQL drafts
         run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-refund-intake-draft-pglite.test.ts tests/site-studio/finance-v2-refund-commission-draft-pglite.test.ts tests/site-studio/finance-v2-refund-net-withdrawal-draft-pglite.test.ts tests/site-studio/finance-v2-refund-access-draft-pglite.test.ts tests/site-studio/finance-v2-refund-execution-draft-pglite.test.ts tests/site-studio/finance-v2-refund-completion-draft-pglite.test.ts tests/site-studio/finance-v2-refund-installation-candidate-pglite.test.ts
       - name: Compile frontend refund components
