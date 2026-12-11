@@ -1,8 +1,10 @@
+import {REFUND_POLICY_VERSION,REFUND_POLICY_COPY,validateCheckoutRefundPolicy} from "./refund-checkout-policy.js";
 // New customer financial page; only one catalogue and one payment action.
 import React,{useEffect,useRef,useState} from "react";
 import {CheckCircle2,Globe2,ShieldCheck,ArrowRight} from "lucide-react";
 import "./finance-v2-publish.css";
 import {checkSiteLegacyPayments} from "./site-payment-recovery.mjs";
+const policySelected=import.meta.env.VITE_FINANCE_V2_REFUNDS_ENABLED==="true"&&import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT==="preview"&&import.meta.env.VITE_SUPABASE_URL==="https://vctyqqzedytovfsayqae.supabase.co";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const id=v=>typeof v==="string"&&UUID.test(v);
 const money=n=>(n/100).toLocaleString("en-IN",{style:"currency",currency:"INR",maximumFractionDigits:2});
@@ -40,11 +42,14 @@ export default function FinancePublish({client,projectId,draftId,packageId,templ
  checkout.on("payment.failed",()=>{if(alive.current)setMessage("Payment not confirmed. Check the same order.");});checkout.open();return true;
  }
  const pay=()=>run(async()=>{if(!chosen||!state.payment_enabled||order)throw Error("not payable");
+ let policy=null;
+ if(policySelected){const result=await client.rpc("finance_v2_refund_checkout_policy");if(result.error)throw result.error;policy=validateCheckoutRefundPolicy(result.data);}
+ if(!alive.current)return false;
  if(!await reviewPolicies()||!alive.current)return false;
- if(!await confirmPayment("Confirm Test Mode payment",money(chosen.amount_minor)+" for "+chosen.days+" days of publishing. No automatic renewal.")||!alive.current)return false;
- const identity=[draftId,state.draft_revision,chosen.plan_id,chosen.revision,chosen.amount_minor].join(":");
+ if(!await confirmPayment("Confirm Test Mode payment",money(chosen.amount_minor)+" for "+chosen.days+" days of publishing. No automatic renewal."+(policy?.required?" "+REFUND_POLICY_COPY:""))||!alive.current)return false;
+ const identity=[draftId,state.draft_revision,chosen.plan_id,chosen.revision,chosen.amount_minor,policy?.required?REFUND_POLICY_VERSION:"legacy"].join(":");
  if(request.current?.identity!==identity)request.current={identity,id:crypto.randomUUID()};
- const r=await client.rpc("finance_v2_reserve_order",{p_draft:draftId,p_plan:chosen.plan_id,p_revision:chosen.revision,p_expected_amount_minor:chosen.amount_minor,p_expected_draft_revision:state.draft_revision,p_request:request.current.id});
+ const r=await client.rpc(policy?.required?"finance_v2_reserve_order_with_refund_policy":"finance_v2_reserve_order",{p_draft:draftId,p_plan:chosen.plan_id,p_revision:chosen.revision,p_expected_amount_minor:chosen.amount_minor,p_expected_draft_revision:state.draft_revision,p_request:request.current.id,...(policy?.required?{p_policy:REFUND_POLICY_VERSION}:{})});
  const saved=r.data;
  if(r.error||!term(saved)||!id(saved.id)||!same(saved,{project_id:projectId,draft_id:draftId})||saved.plan_id!==chosen.plan_id||saved.revision!==chosen.revision||saved.amount_minor!==chosen.amount_minor||saved.days!==chosen.days||saved.status!=="reserved"||saved.payment_mode!=="test")throw Error("reservation");
  if(!alive.current)return false;return await openPayment(saved);
