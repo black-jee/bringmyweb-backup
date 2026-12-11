@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 91b46ee7620747f7064efdac3eb5e1f2de8b6070
+          ref: 105986f90d1e83180e510f1b058f4d88991569e8
           persist-credentials: false
       - run: npm ci
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.57.0 && npx playwright install chromium
