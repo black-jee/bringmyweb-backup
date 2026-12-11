@@ -13,6 +13,13 @@ end $gate$;
 do $guard$ begin
  if md5(pg_get_functiondef('public.finance_v2_my_affiliate_earnings()'::regprocedure)) is distinct from 'fa1a7956104aa4daf445992cbf2b8345' or md5(pg_get_functiondef('public.bmw_test_affiliate_submit_upi(text)'::regprocedure)) is distinct from '50b9a81bb7d32cd8fcea536485bb34ad' then raise exception 'affiliate_batch_read_model_baseline_changed';end if;
 end $guard$;
+do $baseline$ begin
+ if md5(pg_get_functiondef('public.bmw_test_affiliate_request()'::regprocedure)) is distinct from '392de8304579023058f4deed60ca79d5' then raise exception 'finance_v2_batch_baseline_changed:bmw_test_affiliate_request()';end if;
+ if md5(pg_get_functiondef('public.finance_v2_owner_approve_test_payout(uuid,integer,bigint)'::regprocedure)) is distinct from '9d1d0e504fdd35ebf25284f150f9a79c' then raise exception 'finance_v2_batch_baseline_changed:finance_v2_owner_approve_test_payout(uuid,integer,bigint)';end if;
+ if md5(pg_get_functiondef('public.finance_v2_owner_cancel_test_payout(uuid,integer,text)'::regprocedure)) is distinct from '24bf373885140dab4196f47dabf23700' then raise exception 'finance_v2_batch_baseline_changed:finance_v2_owner_cancel_test_payout(uuid,integer,text)';end if;
+ if md5(pg_get_functiondef('public.finance_v2_owner_record_test_payout(uuid,integer,bigint,text)'::regprocedure)) is distinct from '7dfd95546562312bba802fcc5cef6049' then raise exception 'finance_v2_batch_baseline_changed:finance_v2_owner_record_test_payout(uuid,integer,bigint,text)';end if;
+ if md5(pg_get_functiondef('public.finance_v2_owner_record_test_payout(uuid,bigint,text)'::regprocedure)) is distinct from '261ac11608c382c97b295baee52b9e53' then raise exception 'finance_v2_batch_baseline_changed:finance_v2_owner_record_test_payout(uuid,bigint,text)';end if;
+end $baseline$;
 create table private.finance_v2_withdrawal_requests(
  id uuid primary key default gen_random_uuid(),
  affiliate_id uuid not null references private.bmw_affiliates(id),
@@ -90,7 +97,7 @@ end $overview$;
 
 create function public.finance_v2_request_test_withdrawal(p_expected_minor bigint)
 returns jsonb language plpgsql security definer set search_path='' as $request$
-declare a uuid:=private.bmw_test_affiliate_my_active(); d text; r private.finance_v2_withdrawal_requests%rowtype; n bigint; cnt bigint; customer uuid;
+declare a uuid:=private.bmw_test_affiliate_my_active(); d text; r private.finance_v2_withdrawal_requests%rowtype; n bigint; cnt bigint; customer uuid; candidate_orders uuid[]; confirmed_orders uuid[];
 begin
  if p_expected_minor is null or p_expected_minor<50000 then raise exception 'finance_v2_withdrawal_minimum_500' using errcode='23514';end if;
  select * into r from private.finance_v2_withdrawal_requests where affiliate_id=a and status in ('requested','approved') for update;
@@ -98,17 +105,20 @@ begin
   if r.amount_minor is distinct from p_expected_minor then raise exception 'finance_v2_open_withdrawal' using errcode='40001';end if;
   return jsonb_build_object('id',r.id,'amount_minor',r.amount_minor,'status',r.status,'simulation',true,'payable',false);
  end if;
+ if exists(select 1 from private.bmw_test_affiliate_payouts where affiliate_id=a and status in ('requested','reviewing')) then raise exception 'open_earlier_test_withdrawal';end if;
  select vpa into d from private.bmw_test_affiliate_destinations where affiliate_id=a and status='approved' and vpa ~ '^[a-z0-9._-]{2,80}@test$' for share;
  if not found then raise exception 'finance_v2_test_destination_required' using errcode='55000';end if;
  -- Locks use the same account key as capture, review and per-order payout functions.
- for customer in select x.account_id from private.finance_v2_withdrawable_test_items(a)x order by x.account_id loop
+ select array_agg(x.order_id order by x.order_id),count(*) into candidate_orders,cnt from private.finance_v2_withdrawable_test_items(a)x;
+ if cnt not between 1 and 1000 then raise exception 'finance_v2_withdrawal_balance_changed' using errcode='40001';end if;
+ for customer in select x.account_id from private.finance_v2_first_acquisitions x where x.order_id=any(candidate_orders) order by x.account_id loop
   perform pg_advisory_xact_lock(hashtextextended(customer::text,0));
  end loop;
- select coalesce(sum(x.amount_minor),0),count(*) into n,cnt from private.finance_v2_withdrawable_test_items(a)x;
- if n is distinct from p_expected_minor or n<50000 or cnt not between 1 and 1000 then raise exception 'finance_v2_withdrawal_balance_changed' using errcode='40001';end if;
+ select coalesce(sum(x.amount_minor),0),count(*),array_agg(x.order_id order by x.order_id) into n,cnt,confirmed_orders from private.finance_v2_withdrawable_test_items(a)x;
+ if candidate_orders is distinct from confirmed_orders or n is distinct from p_expected_minor or n<50000 or cnt not between 1 and 1000 then raise exception 'finance_v2_withdrawal_balance_changed' using errcode='40001';end if;
  insert into private.finance_v2_withdrawal_requests(affiliate_id,amount_minor,destination) values(a,n,d) returning * into r;
  insert into private.finance_v2_withdrawal_items(request_id,order_id,cost_revision,amount_minor)
- select r.id,x.order_id,x.cost_revision,x.amount_minor from private.finance_v2_withdrawable_test_items(a)x;
+ select r.id,x.order_id,x.cost_revision,x.amount_minor from private.finance_v2_withdrawable_test_items(a)x where x.order_id=any(candidate_orders);
  if (select sum(i.amount_minor) from private.finance_v2_withdrawal_items i where i.request_id=r.id) is distinct from n then raise exception 'finance_v2_withdrawal_balance_changed' using errcode='40001';end if;
  return jsonb_build_object('id',r.id,'amount_minor',r.amount_minor,'status',r.status,'simulation',true,'payable',false);
 end $request$;
@@ -122,7 +132,7 @@ begin
  select r.id,r.affiliate_id,b.referral_code,r.amount_minor,r.destination,r.status,r.requested_at,r.approved_at,r.closed_at,r.reference,
  (select count(*) from private.finance_v2_withdrawal_items i where i.request_id=r.id) item_count,
  exists(select 1 from private.finance_v2_withdrawal_items i join private.finance_v2_first_acquisitions a on a.order_id=i.order_id
- where i.request_id=r.id and (private.finance_v2_account_payment_review(a.account_id) or i.cost_revision is distinct from (select max(c.revision) from private.finance_v2_commission_cost_reviews c where c.order_id=i.order_id))) needs_review,
+ where i.request_id=r.id and (private.finance_v2_account_payment_review(a.account_id) or i.cost_revision is distinct from (select max(c.revision) from private.finance_v2_commission_cost_reviews c where c.order_id=i.order_id))) or (r.status in ('requested','approved') and (b.status<>'active' or not exists(select 1 from private.bmw_test_affiliate_destinations d where d.affiliate_id=r.affiliate_id and d.status='approved' and d.vpa=r.destination))) as needs_review,
  true simulation,false payable
  from private.finance_v2_withdrawal_requests r join private.bmw_affiliates b on b.id=r.affiliate_id
  order by r.requested_at desc,r.id limit p_limit offset p_offset
@@ -228,5 +238,22 @@ begin a:=private.bmw_test_affiliate_my_active();if v is null or v!~'^[a-z0-9._-]
  if exists(select 1 from private.bmw_test_affiliate_payouts where affiliate_id=a and status in ('requested','reviewing')) then raise exception 'open_test_payout' using errcode='23514';end if;
  insert into private.bmw_test_affiliate_destinations(affiliate_id,vpa,status) values(a,v,'pending') on conflict(affiliate_id) do update set vpa=excluded.vpa,status='pending',updated_at=now(),reviewed_by=null where private.bmw_test_affiliate_destinations.status<>'pending';
  return found;
+end $function$;
+CREATE OR REPLACE FUNCTION public.bmw_test_affiliate_request()
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare a uuid; n bigint; v text; p uuid;
+begin a:=private.bmw_test_affiliate_my_active();
+ if exists(select 1 from private.finance_v2_withdrawal_requests where affiliate_id=a and status in ('requested','approved')) then raise exception 'open_v2_test_withdrawal' using errcode='23514';end if;
+ select id into p from private.bmw_test_affiliate_payouts where affiliate_id=a and status in ('requested','reviewing');if p is not null then return p;end if;
+ select vpa into v from private.bmw_test_affiliate_destinations where affiliate_id=a and status='approved';if v is null then raise exception 'test_upi_approval_required' using errcode='23514';end if;
+ select coalesce(sum(e.commission_minor),0) into n from private.bmw_test_affiliate_earnings e where e.affiliate_id=a and not exists(select 1 from private.bmw_test_affiliate_payout_items i where i.order_id=e.order_id);
+ if n<50000 then raise exception 'test_minimum_500' using errcode='23514';end if;
+ insert into private.bmw_test_affiliate_payouts(affiliate_id,vpa,amount_minor) values(a,v,n) returning id into p;
+ insert into private.bmw_test_affiliate_payout_items(order_id,payout_id,amount_minor) select e.order_id,p,e.commission_minor from private.bmw_test_affiliate_earnings e where e.affiliate_id=a and not exists(select 1 from private.bmw_test_affiliate_payout_items i where i.order_id=e.order_id);
+ if (select sum(amount_minor) from private.bmw_test_affiliate_payout_items where payout_id=p) is distinct from n then raise exception 'test_payout_amount_changed';end if;return p;
 end $function$;
 commit;
