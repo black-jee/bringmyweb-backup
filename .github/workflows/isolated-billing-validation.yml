@@ -1,4 +1,4 @@
-name: Finance V2 owner payment diagnostic navigation
+name: Finance V2 checkout abandonment regression
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
@@ -11,12 +11,12 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 105986f90d1e83180e510f1b058f4d88991569e8
+          ref: adb86e0d574f0bc03118bd848dcd8b354819c360
           persist-credentials: false
       - name: Validate refund execution transport and prior webhook
-        run: node --test tests/site-studio/finance-v2-refund-execution-draft.test.js tests/site-studio/finance-v2-refund-recovery-draft.test.js tests/site-studio/finance-v2-refund-finalization-ui.test.js tests/site-studio/finance-v2-paid-webhook-router.test.js tests/site-studio/finance-v2-refund-ui.test.js tests/site-studio/finance-v2-net-withdrawal-ui.test.js tests/site-studio/finance-v2-refund-notifications.test.js tests/site-studio/finance-v2-refund-email-draft.test.js tests/site-studio/finance-v2-refund-email-worker.test.js tests/site-studio/finance-v2-refund-affiliate-history-ui.test.js tests/site-studio/finance-v2-refund-payment-history-ui.test.js tests/site-studio/finance-v2-refund-withdrawal-capability.test.js
+        run: node --test tests/site-studio/finance-v2-refund-execution-draft.test.js tests/site-studio/finance-v2-refund-recovery-draft.test.js tests/site-studio/finance-v2-refund-finalization-ui.test.js tests/site-studio/finance-v2-paid-webhook-router.test.js tests/site-studio/finance-v2-refund-ui.test.js tests/site-studio/finance-v2-net-withdrawal-ui.test.js tests/site-studio/finance-v2-refund-notifications.test.js tests/site-studio/finance-v2-refund-email-draft.test.js tests/site-studio/finance-v2-refund-email-worker.test.js tests/site-studio/finance-v2-refund-affiliate-history-ui.test.js tests/site-studio/finance-v2-refund-payment-history-ui.test.js tests/site-studio/finance-v2-refund-withdrawal-capability.test.js tests/site-studio/finance-v2-checkout-abandonment-handler.test.js
       - name: Validate refund execution and earlier SQL drafts
-        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-refund-intake-draft-pglite.test.ts tests/site-studio/finance-v2-refund-commission-draft-pglite.test.ts tests/site-studio/finance-v2-refund-net-withdrawal-draft-pglite.test.ts tests/site-studio/finance-v2-refund-access-draft-pglite.test.ts tests/site-studio/finance-v2-refund-execution-draft-pglite.test.ts tests/site-studio/finance-v2-refund-completion-draft-pglite.test.ts tests/site-studio/finance-v2-refund-installation-candidate-pglite.test.ts
+        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-refund-intake-draft-pglite.test.ts tests/site-studio/finance-v2-refund-commission-draft-pglite.test.ts tests/site-studio/finance-v2-refund-net-withdrawal-draft-pglite.test.ts tests/site-studio/finance-v2-refund-access-draft-pglite.test.ts tests/site-studio/finance-v2-refund-execution-draft-pglite.test.ts tests/site-studio/finance-v2-refund-completion-draft-pglite.test.ts tests/site-studio/finance-v2-refund-installation-candidate-pglite.test.ts tests/site-studio/finance-v2-checkout-abandonment-draft-pglite.test.ts tests/site-studio/finance-v2-abandonment-refund-resolution-draft-pglite.test.ts
       - name: Compile frontend refund components
         run: |
           npm ci --ignore-scripts
