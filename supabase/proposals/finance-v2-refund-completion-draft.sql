@@ -68,10 +68,10 @@ end $f$;
 -- No raw provider credentials, notes from owner, or other accounts' data.
 create function private.finance_v2_my_refund_requests(p_order uuid)
 returns jsonb language plpgsql security definer set search_path='' as $f$
-declare actor uuid:=auth.uid(); result jsonb;
+declare v_actor uuid:=auth.uid(); result jsonb;
 begin
- if actor is null or not coalesce(private.is_active_account(),false) then raise exception 'refund_sign_in_required' using errcode='42501';end if;
- if not exists(select 1 from private.finance_v2_orders where id=p_order and account_id=actor and payment_mode='test') then raise exception 'refund_order_unavailable' using errcode='42501';end if;
+ if v_actor is null or not coalesce(private.is_active_account(),false) then raise exception 'refund_sign_in_required' using errcode='42501';end if;
+ if not exists(select 1 from private.finance_v2_orders where id=p_order and account_id=v_actor and payment_mode='test') then raise exception 'refund_order_unavailable' using errcode='42501';end if;
  select coalesce(jsonb_agg(to_jsonb(x) order by x.requested_at desc,x.id),'[]'::jsonb) into result
  from (select r.id,r.reason,r.requested_at,r.standard_deadline,r.within_window,d.approved_minor,
  case when r.status='processed' then 'processed'
@@ -84,7 +84,7 @@ begin
  from private.finance_v2_refund_requests r
  left join private.finance_v2_refund_decisions d on d.request_id=r.id
  left join private.finance_v2_refund_execution_intents i on i.request_id=r.id
- where r.order_id=p_order and r.account_id=actor order by r.requested_at desc,r.id limit 100)x;
+ where r.order_id=p_order and r.account_id=v_actor order by r.requested_at desc,r.id limit 100)x;
  return result;
 end $f$;
 revoke all on function private.finance_v2_finalize_refund(uuid,timestamptz,integer,integer,text,text),private.finance_v2_my_refund_requests(uuid) from public,anon,authenticated,service_role;
