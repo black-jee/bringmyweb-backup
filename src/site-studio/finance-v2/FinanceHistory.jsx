@@ -40,7 +40,7 @@ export default function FinanceHistory({client,projectId=null,sites=[],disabled=
   finally{cancelLock.current=false;if(live.current){setCancelling(null);setRevision(v=>v+1);}}
  }
  useEffect(()=>{let active=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);setState(null);setError(false);
- (async()=>{try{const r=await client.rpc(refundHistorySelected?"finance_v2_my_refund_payment_history":"finance_v2_my_history",{p_project:projectId}).abortSignal(controller.signal);if(r.error)throw r.error;const data=validateFinanceHistory(r.data,projectId);if(refundHistorySelected)validateRefundPaymentHistory(data);if(active)setState(data);}catch{if(active)setError(true);}finally{clearTimeout(timer);}})();
+ (async()=>{try{const query=refundHistorySelected?client.rpc("finance_v2_my_refund_payment_history",{p_project:projectId}):client.rpc("finance_v2_my_history",{p_project:projectId});const r=await query.abortSignal(controller.signal);if(r.error)throw r.error;const data=validateFinanceHistory(r.data,projectId);if(refundHistorySelected)validateRefundPaymentHistory(data);if(active)setState(data);}catch{if(active)setError(true);}finally{clearTimeout(timer);}})();
  return()=>{active=false;clearTimeout(timer);controller.abort();};},[client,projectId,revision]);
  return <section className="fv2-card fv2-history" aria-label="Finance V2 payment history"><header className="fv2-section-heading"><h2>Payment history</h2><p>{projectId?"Payments and publishing periods for this website.":"Payments and publishing periods across your websites."}</p></header>
  {notice&&<p role="status" className="fv2-info">{notice}</p>}
