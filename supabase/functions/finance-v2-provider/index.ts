@@ -1,3 +1,4 @@
+import {runFinanceV2RefundSubmission} from "../_shared/finance-v2-refund-submission-handler-draft.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.57.0";
 import {readBodyLimited} from "../_shared/request-body.ts";
@@ -55,6 +56,10 @@ Deno.serve(async(req:Request)=>{
   if(body&&typeof body==="object"&&!Array.isArray(body)&&Object.keys(body).sort().join(",")==="action,reason,revision"&&(body as {action?:unknown}).action==="enable-global-checkout"){
    const input=body as {revision?:unknown,reason?:unknown};
    const result=await enableFinanceV2GlobalCheckout({actor:data.user.id,revision:input.revision,reason:input.reason,config:{url,mode:"test",lane:"true",keyId,keySecret,submitFlag:Deno.env.get("BMW_FINANCE_V2_CHECKOUT_ENABLED")},userClient,admin,request:(path:string,method:string,body?:unknown)=>requestRazorpayApi({mode:"test",path,method,body,keyId,keySecret})});
+   return reply(result.status,result.body);
+  }
+  if(body&&typeof body==="object"&&!Array.isArray(body)&&(body as {action?:unknown}).action==="submit-refund"){
+   const result=await runFinanceV2RefundSubmission({body,config:{url,mode:"test",lane:"true",keyId,keySecret,executionFlag:Deno.env.get("BMW_FINANCE_V2_REFUND_EXECUTION_ENABLED")},userClient,providerGet:(path:string)=>requestRazorpayApi({mode:"test",path,method:"GET",keyId,keySecret})});
    return reply(result.status,result.body);
   }
   const result=await runFinanceV2Provider({body,actor:data.user.id,config:{url,mode:"test",lane:"true",keyId,keySecret,submitFlag:Deno.env.get("BMW_FINANCE_V2_CHECKOUT_ENABLED")},userClient,admin,request:(path:string,method:string,body?:unknown)=>requestRazorpayApi({mode:"test",path,method,body,keyId,keySecret})});
