@@ -1,0 +1,50 @@
+name: Refund integration validation (no deployment)
+on:
+  workflow_dispatch:
+  push:
+    branches: ["work/refund-reconstruction-20261211"]
+    paths:
+      - ".github/workflows/refund-integration-validation.yml"
+permissions:
+  contents: read
+concurrency:
+  group: refund-integration-validation
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Focused refund contracts and orchestration
+        run: node --test tests/site-studio/finance-v2-refund-*.test.js tests/site-studio/finance-v2-simple-refund-orchestration.test.mjs
+      - name: Build with existing complete prebuild suite
+        run: npm run build
+      - name: Install pinned browser test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Mobile and desktop refund acceptance (synthetic only)
+        env:
+          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/refund-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4178/tests/finance-v2-browser/refund.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/finance-v2-browser/run-refund.mjs || { cat /tmp/refund-vite.log; exit 1; }
+      - name: Verify provider types
+        run: npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/finance-v2-provider/index.ts

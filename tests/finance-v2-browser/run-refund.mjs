@@ -59,7 +59,27 @@ try{
     assert.equal(await page.evaluate(()=>window.refundFixture.requests),0);
     await check();
    }
-   console.log("PASS",width,"synthetic refund lifecycle, full refund tracking and inconsistent balance protection");
+   await page.goto(base+"/tests/finance-v2-browser/refund.html?late");
+   await button("Refund options & status").click();
+   await page.getByLabel("Reason details",{exact:true}).fill("Synthetic late refund");
+   await page.getByLabel("Mobile number",{exact:true}).fill("+91 98765 43210");
+   await button("Request refund").click();
+   await page.getByText("An existing refund request is being reviewed. No duplicate request is needed.",{exact:true}).waitFor();
+   await button("Owner fixture").click();
+   await button("Approve exception").click();
+   assert.equal(await page.getByLabel("Refund amount (₹)",{exact:true}).inputValue(),"300.00");
+   await page.getByLabel("Decision explanation").fill("Owner approved late exception");
+   await page.getByLabel("I reviewed the evidence and the amount.").check();
+   await button("Approve refund").click();
+   await page.getByText("Processed",{exact:true}).waitFor();
+   assert.deepEqual(await page.evaluate(()=>window.refundFixture),{requests:1,decisions:1,submissions:1,recoveries:1,finalizations:1});
+   assert.equal(await button("Finalize adjustments").count(),0);
+   await button("Customer fixture").click();
+   await button("Refund options & status").click();
+   await page.getByText("Processed",{exact:true}).waitFor();
+   assert.equal(await button("Request refund").count(),0);
+   await check();
+   console.log("PASS",width,"partial refund, late full affiliate refund, full refund tracking and inconsistent balance protection");
   }finally{await context.close();}
  }
 }finally{await browser.close();}
