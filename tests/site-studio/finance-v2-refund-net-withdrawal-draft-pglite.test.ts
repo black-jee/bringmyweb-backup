@@ -102,6 +102,10 @@ Deno.test("net withdrawal settles refund debt once and preserves original receip
  await q("select set_config('fixture.refund_release','yes',false)");
  const balance=await call("select public.finance_v2_my_net_withdrawal() v");
  assert.equal(balance.net_minor,70000);assert.equal(balance.items,undefined);assert.equal(balance.affiliate_id,undefined);assert.equal(balance.payable,false);
+ assert.deepEqual(balance.destination,{vpa:"fixture@test",status:"approved"});
+ assert.equal(balance.requests.length,2);
+ assert.equal(balance.requests.find((r:any)=>r.id===id(1001)).reference,"SIM-NET-00001001");
+ assert.equal(balance.requests.find((r:any)=>r.id===id(1002)).reference,null);
  await assert.rejects(()=>call("select public.finance_v2_owner_net_withdrawals(50,0) v"),/finance_v2_owner_mfa_required/);
  await actor(1);
  assert.equal((await call("select public.finance_v2_owner_net_withdrawals(50,0) v")).length,2);
