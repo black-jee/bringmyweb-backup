@@ -3,7 +3,7 @@ import { ArrowRight, ChevronLeft, ChevronRight, Clock3, Globe2, Inbox, LayoutDas
 import "../reconstruction/dashboard.css";
 import {publicationPresentation} from "../legal/publication-recovery.js";
 
-export function StudioSitesOverview({ totalSites, publishedSites, draftSites, totalEnquiries, siteFilter, onFilterChange, onBrowseTemplates, busy, sites = [], onEdit, onPreview, Preview, loadPreview, previewRevision, formatUpdatedAt }) {
+export function StudioSitesOverview({ totalSites, publishedSites, draftSites, totalEnquiries, siteFilter, onFilterChange, onBrowseTemplates, busy, sites = [], onEdit, onPreview, Preview, loadPreview, previewRevision, formatUpdatedAt,canOpenEnquiries,onOpenEnquiries }) {
   const strip = useRef(null);
   const [selectedId, setSelectedId] = useState(null);
   const recent = useMemo(() => [...sites].sort((a,b)=>new Date(b.updated_at||0)-new Date(a.updated_at||0)).slice(0,6),[sites]);
@@ -25,7 +25,7 @@ export function StudioSitesOverview({ totalSites, publishedSites, draftSites, to
         <button type="button" className="bmw-showcase-caption" aria-pressed={selected?.id===site.id} aria-label={"Select "+site.name} onClick={()=>setSelectedId(site.id)}><div><strong>{site.name}</strong><small>{formatUpdatedAt?.(site.updated_at)||"Saved website"}</small></div><span className={"bmw-site-state"+(publicationPresentation(site).live?" is-live":"")}>{publicationPresentation(site).label}</span></button>
       </article>)}
     </div>
-    {selected && <div className="bmw-showcase-focus"><span className="bmw-showcase-icon"><Globe2 size={20}/></span><div className="bmw-showcase-detail"><strong>{selected.name}</strong><small>{publicationPresentation(selected).detail} · {formatUpdatedAt?.(selected.updated_at)||"Saved"}</small></div><div className="bmw-showcase-actions"><button type="button" onClick={()=>onPreview?.(selected)} disabled={busy||!onPreview}>Quick preview</button><button type="button" className="bmw-action-primary" onClick={()=>onEdit?.(selected)} disabled={busy||!onEdit}>Resume editing <ArrowRight size={15}/></button></div></div>}
+    {selected && <div className="bmw-showcase-focus"><span className="bmw-showcase-icon"><Globe2 size={20}/></span><div className="bmw-showcase-detail"><strong>{selected.name}</strong><small>{publicationPresentation(selected).detail} · {formatUpdatedAt?.(selected.updated_at)||"Saved"}</small></div><div className="bmw-showcase-actions">{canOpenEnquiries?.(selected)&&onOpenEnquiries&&<button type="button" onClick={()=>onOpenEnquiries(selected)} disabled={busy}><Inbox size={15}/> Responses</button>}<button type="button" onClick={()=>onPreview?.(selected)} disabled={busy||!onPreview}>Quick preview</button><button type="button" className="bmw-action-primary" onClick={()=>onEdit?.(selected)} disabled={busy||!onEdit}>Resume editing <ArrowRight size={15}/></button></div></div>}
     <div className="bmw-metrics">{metrics.map(({id,label,value,note,Icon,tone,static:isStatic})=>{
       const children=<><span className="bmw-metric-icon"><Icon size={20}/></span><strong>{value==null?"—":String(value)}</strong><span>{label}</span><small>{note}</small></>;
       return isStatic?<div key={id} className={"bmw-metric is-"+tone}>{children}</div>:<button key={id} type="button" className={"bmw-metric is-"+tone+(siteFilter===id?" is-selected":"")} aria-pressed={siteFilter===id} onClick={()=>onFilterChange(siteFilter===id&&id!=="all"?"all":id)}>{children}</button>;

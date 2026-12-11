@@ -8,7 +8,7 @@ import CustomerIdentityPanel,{customerIdentityPreview} from "./finance-v2/Custom
 import {CustomerDiscovery} from "./finance-v2/CustomerDiscovery.jsx";
 import FinanceTemplateStart from "./finance-v2/FinanceTemplateStart.jsx";
 import {CREATIVE_PACKAGES} from "./packages/business-creative-presets.js";
-import {canOpenSiteEnquiries} from "./refresh/site-enquiry-access.js";
+import {canOpenSiteEnquiries,showSiteResponseInbox} from "./refresh/site-enquiry-access.js";
 import {SKILL_PACKAGE} from "./packages/skillbridge-education/design-presets.js";
 import {bioRecoveryScope,readBioRecovery,clearBioRecovery,bioTabStorage} from "./packages/bio-studio/draft-recovery.js";
 import {validateSiteDocument} from "./schema/validate-site-document.js";
@@ -959,7 +959,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
             .abortSignal(controller.signal)
         ]);
         const failed = legacyError || structuredError;
-        return [site.id, failed ? null : (Number.isInteger(legacyCount) ? legacyCount : 0) + (Number.isInteger(structuredCount) ? structuredCount : 0)];
+        return [site.id, failed || !Number.isSafeInteger(legacyCount) || !Number.isSafeInteger(structuredCount) ? null : legacyCount + structuredCount];
         }))
       ]);
       if (draftIndexError) throw draftIndexError;
@@ -1534,14 +1534,14 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       } catch {
         // The private enquiry inbox remains available even if package metadata cannot be resolved.
       }
-      const [{ data, error: queryError }, { data: structuredRows, error: structuredError }] = await Promise.all([
+      const [{ data, count:legacyTotal,error: queryError }, { data: structuredRows,count:structuredTotal,error: structuredError }] = await Promise.all([
         supabase.from("site_enquiries")
-          .select("id,sender_name,sender_email,sender_phone,message,created_at")
+          .select("id,sender_name,sender_email,sender_phone,message,created_at",{count:"exact"})
           .eq("project_id", site.id)
           .eq("owner_user_id", user.id)
           .order("created_at", { ascending: false }),
         supabase.from("site_form_submissions")
-          .select("id,form_id,form_version,form_title_snapshot,answers_snapshot,summary_snapshot,status,submitted_at,expires_at,retention_anchor_pending")
+          .select("id,form_id,form_version,form_title_snapshot,answers_snapshot,summary_snapshot,status,submitted_at,expires_at,retention_anchor_pending",{count:"exact"})
           .eq("project_id", site.id)
           .order("submitted_at", { ascending: false })
       ]);
@@ -1549,7 +1549,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (structuredError) throw structuredError;
       if (requestId === inboxRequestRef.current) setEnquiries(data || []);
       if (requestId === inboxRequestRef.current) setStructuredSubmissions(structuredRows || []);
-      if (requestId === inboxRequestRef.current) setEnquiryCounts((current) => ({ ...current, [site.id]: (data || []).length + (structuredRows || []).length }));
+      if (requestId === inboxRequestRef.current) setEnquiryCounts((current) => ({ ...current, [site.id]: Number.isSafeInteger(legacyTotal)&&Number.isSafeInteger(structuredTotal)?legacyTotal+structuredTotal:null }));
     } catch (reason) {
       if (requestId === inboxRequestRef.current) setError(reason.message || "Could not load enquiries.");
     } finally {
@@ -3102,7 +3102,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     return <StudioRefreshShell className="studio-inbox-page" activeScreen="sites" breadcrumb="Unified Responses" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
       <section className="studio-dashboard">
         <div className="studio-heading"><div><span className="studio-kicker">{hasCustomDashboard ? "PRIVATE DASHBOARD · " + (inboxPackage?.metadata?.name || "WEBSITE MANAGEMENT").toUpperCase() : "PRIVATE INBOX"}</span><h1>{hasCustomDashboard ? ownerDashboard.title : "Unified Responses Inbox"}</h1><p>{hasCustomDashboard ? ownerDashboard.description : "Manage structured form submissions and legacy enquiries for " + inboxSite.name + "."}</p></div></div>
-        {!inboxLoading && !error && <div className="mv-owner-dashboard-stats" aria-label="Dashboard summary"><article><span>Total responses</span><strong>{enquiries.length + structuredSubmissions.length}</strong></article><article><span>Universal Forms</span><strong>{structuredSubmissions.length}</strong></article><article><span>Website status</span><strong>{inboxSite.status === "published" ? "Published" : "Draft"}</strong></article></div>}
+        <div><button type="button" className="studio-secondary" disabled={inboxLoading} onClick={()=>void openEnquiries(inboxSite)}>Refresh responses</button>{!inboxLoading&&!error&&Number.isSafeInteger(enquiryCounts[inboxSite.id])&&enquiryCounts[inboxSite.id]>enquiries.length+structuredSubmissions.length&&<p role="status">Showing {enquiries.length+structuredSubmissions.length} of {enquiryCounts[inboxSite.id]} responses. Older records are not loaded in this view.</p>}</div>
+        {!inboxLoading && !error && <div className="mv-owner-dashboard-stats" aria-label="Dashboard summary"><article><span>Total responses</span><strong>{enquiryCounts[inboxSite.id]??"—"}</strong></article><article><span>Loaded form responses</span><strong>{structuredSubmissions.length}</strong></article><article><span>Website status</span><strong>{inboxSite.status === "published" ? "Published" : "Draft"}</strong></article></div>}
         <section className="dimw-unified-inbox" aria-labelledby="dimw-unified-inbox-title">
           <div className="dimw-unified-inbox__heading"><div><span className="studio-kicker">STRUCTURED FORM DATA</span><h2 id="dimw-unified-inbox-title">Universal Form Responses</h2><p>Answers are stored separately by field and are visible only to this website owner.</p></div></div>
           <div className="dimw-unified-inbox__tools">
@@ -3315,7 +3316,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         <section className="studio-dashboard studio-dashboard-v2 studio-reference-dashboard studio-my-sites-page">
           {loading && sites.length === 0 ? <div className="studio-dashboard-loading" role="status" aria-live="polite" aria-label="Loading your websites"><StudioLoadingSkeleton variant="dashboard" count={3}/></div> : <>
           <SiteTrialReminderPanel onUpgrade={() => setScreen("billing")}/>
-          <StudioSitesOverview sites={sites} onEdit={openSite} onPreview={openPreview} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} formatUpdatedAt={formatSiteUpdatedAt} totalSites={sites.length} publishedSites={publishedSiteCount} draftSites={draftSiteCount} totalEnquiries={totalEnquiryCount} templateCount={availableTemplatePackages.length} featuredTemplate={availableTemplatePackages[0] || null} TemplatePreview={TemplateGalleryLivePreview} siteFilter={siteFilter} onFilterChange={setSiteFilter} onBrowseTemplates={()=>setScreen("templates")} busy={busy}/>
+          <StudioSitesOverview sites={sites} onEdit={openSite} onPreview={openPreview} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} formatUpdatedAt={formatSiteUpdatedAt} totalSites={sites.length} publishedSites={publishedSiteCount} draftSites={draftSiteCount} totalEnquiries={totalEnquiryCount} canOpenEnquiries={site=>showSiteResponseInbox(siteDraftIndex[site.id],enquiryCounts[site.id])} onOpenEnquiries={openEnquiries} templateCount={availableTemplatePackages.length} featuredTemplate={availableTemplatePackages[0] || null} TemplatePreview={TemplateGalleryLivePreview} siteFilter={siteFilter} onFilterChange={setSiteFilter} onBrowseTemplates={()=>setScreen("templates")} busy={busy}/>
 
 
           {customerIdentityPreview&&publishedSiteCount>0&&<CustomerDiscovery key={user.id+":discovery"} client={supabase} disabled={busy}/>}
@@ -3331,7 +3332,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           </div>
           {error && <div className="studio-alert studio-reference-alert" role="alert">{error} <button className="studio-secondary" type="button" onClick={()=>void loadSites()} disabled={loading}>Try again</button></div>}
           {sites.length ? sortedSites.length ? <div className={"studio-site-grid studio-site-grid-v2 studio-reference-site-grid"+(siteView==="list"?" bmw-library-list":"")}>
-            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} showEnquiries={Boolean(siteDraftIndex[site.id]?.package_id&&siteDraftIndex[site.id].package_id!==BIO_PACKAGE&&(siteDraftIndex[site.id].hasEnquiries||Number.isInteger(enquiryCounts[site.id])&&enquiryCounts[site.id]>0))} onUnpublish={unpublish} onRename={renameSite} onDelete={LEGAL_ACCEPTANCE_PREVIEW?requestSiteDeletion:undefined} onBilling={() => setScreen("billing")} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
+            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} showEnquiries={showSiteResponseInbox(siteDraftIndex[site.id],enquiryCounts[site.id])} onUnpublish={unpublish} onRename={renameSite} onDelete={LEGAL_ACCEPTANCE_PREVIEW?requestSiteDeletion:undefined} onBilling={() => setScreen("billing")} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
           </div> : <div className="studio-empty studio-workspace-no-results studio-reference-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching websites</h2><p>Try another name or change the selected status.</p><button className="studio-secondary" type="button" onClick={()=>{setSiteSearch("");setSiteFilter("all");}}>Clear search and filters</button></div> : <div className="studio-empty studio-reference-empty"><div className="studio-empty-icon"><LayoutDashboard size={24}/></div><h2>Your first website is waiting.</h2><p>Choose any available template, then customize your content in its editor.</p><button className="studio-primary" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={18}/> Browse templates</button></div>}
           </>}
         </section>
