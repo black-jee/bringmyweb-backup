@@ -5,6 +5,8 @@ const read=p=>readFileSync(new URL("../../src/site-studio/"+p,import.meta.url),"
 test("V2 payment history is account-scoped and separates captured from fulfilled",()=>{
  const ui=read("finance-v2/FinanceHistory.jsx"),workspace=read("SiteStudioWorkspace.jsx");
  assert.match(ui,/client\.rpc\("finance_v2_my_history",\{p_project:projectId\}\)/);
+ assert.match(ui,/refundHistorySelected\?client\.rpc\("finance_v2_my_refund_payment_history",\{p_project:projectId\}\):client\.rpc\("finance_v2_my_history",\{p_project:projectId\}\)/);
+ assert.match(ui,/if\(refundHistorySelected\)validateRefundPaymentHistory\(data\)/);
  assert.match(ui,/r\.project_id!==projectId/);
  assert.match(ui,/captured_pending:"Payment received · publishing pending"/);
  assert.match(ui,/r\.status==="fulfilled"/);
