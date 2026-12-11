@@ -1,0 +1,40 @@
+BEGIN;
+DO $t$
+DECLARE a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); oid uuid:=gen_random_uuid(); proj uuid:=gen_random_uuid(); dr uuid:=gen_random_uuid(); ver uuid:=gen_random_uuid(); orig private.finance_v2_orders%rowtype; v jsonb; n integer:=0; captures_before bigint; orders_before bigint; refunds_before bigint; code text:=replace(oid::text,'-','');
+BEGIN
+ SELECT count(*) INTO captures_before FROM private.finance_v2_captures;
+ SELECT count(*) INTO orders_before FROM private.finance_v2_orders;
+ SELECT count(*) INTO refunds_before FROM private.finance_v2_refunds;
+ SELECT * INTO STRICT orig FROM private.finance_v2_orders LIMIT 1;
+ INSERT INTO auth.users(id,email,email_confirmed_at,raw_user_meta_data) VALUES(a,'retention-'||a::text||'@example.invalid',now(),'{}'),(b,'retention-'||b::text||'@example.invalid',now(),'{}');
+ INSERT INTO private.customer_account_names(account_id,display_name) VALUES(a,'Synthetic customer');
+ INSERT INTO private.customer_billing_profiles(account_id,billing_name,country_code,state_code,revision) VALUES(a,'Synthetic saved billing','IN','23',1);
+ INSERT INTO private.customer_discovery_feedback(account_id,source) VALUES(a,'instagram');
+ INSERT INTO private.finance_v2_orders(id,account_id,project_id,draft_id,draft_revision,package_id,plan_id,plan_revision,request_id,plan_label,duration_days,amount_minor,regular_minor,price_reason,affiliate_bps,status)
+ VALUES(oid,a,proj,dr,1,orig.package_id,orig.plan_id,orig.plan_revision,gen_random_uuid(),'Synthetic retention plan',30,24900,24900,'regular',0,'reserved');
+ INSERT INTO private.finance_v2_billing_snapshots(order_id,billing_name,country_code,state_code,verified_email,profile_revision) VALUES(oid,'Synthetic original billing','IN','23','retention@example.invalid',1);
+ SET CONSTRAINTS private.finance_v2_billing_snapshot_required IMMEDIATE;
+ SET CONSTRAINTS private.finance_v2_billing_snapshot_required DEFERRED;
+ PERFORM set_config('request.jwt.claim.sub',a::text,true);PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated','aal','aal1')::text,true);
+ IF public.get_my_customer_identity()->'billing'->>'billing_name'<>'Synthetic saved billing' OR public.finance_v2_my_payment_documents(oid) IS NOT NULL THEN RAISE EXCEPTION 'unpaid_document_or_profile_failure';END IF;n:=n+1;
+ BEGIN DELETE FROM auth.users WHERE id=a;RAISE EXCEPTION 'open_payment_deletion_allowed';EXCEPTION WHEN object_not_in_prerequisite_state THEN IF SQLERRM<>'finance_v2_resolution_required_before_deletion' THEN RAISE;END IF;END;n:=n+1;
+ INSERT INTO private.finance_v2_provider_orders(order_id,receipt,status,provider_order_id,claimed_at) VALUES(oid,'fv2_'||code,'captured','order_retention_'||code,clock_timestamp());
+ INSERT INTO private.finance_v2_captures(order_id,provider_order_id,provider_payment_id,amount_minor,currency,provider_created_at,evidence_sha256,recorded_at) VALUES(oid,'order_retention_'||code,'pay_retention_'||code,24900,'INR',clock_timestamp(),repeat('d',64),clock_timestamp());
+ INSERT INTO private.finance_v2_settlements(order_id,account_id,project_id,package_id,version_id,starts_at,expires_at,coverage_starts_at,fulfilled_at) VALUES(oid,a,proj,orig.package_id,ver,now(),now()+interval '30 days',now(),now());
+ UPDATE private.finance_v2_orders SET status='fulfilled' WHERE id=oid;
+ v:=public.finance_v2_my_payment_documents(oid);IF v->'billing'->>'billing_name'<>'Synthetic original billing' OR (v->>'paid_minor')::integer<>24900 THEN RAISE EXCEPTION 'receipt_wrong_billing';END IF;n:=n+1;
+ PERFORM set_config('request.jwt.claim.role','service_role',true);PERFORM set_config('request.jwt.claims',jsonb_build_object('role','service_role')::text,true);
+ PERFORM public.prepare_account_deletion(a);
+ IF NOT EXISTS(SELECT 1 FROM private.account_deletion_jobs WHERE user_id=a) THEN RAISE EXCEPTION 'deletion_barrier_missing';END IF;n:=n+1;
+ PERFORM set_config('request.jwt.claim.role','authenticated',true);PERFORM set_config('request.jwt.claim.sub',a::text,true);PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',a,'role','authenticated','aal','aal1')::text,true);
+ BEGIN PERFORM public.get_my_customer_identity();RAISE EXCEPTION 'deletion_identity_access_allowed';EXCEPTION WHEN insufficient_privilege THEN NULL;END;n:=n+1;
+ BEGIN PERFORM public.finance_v2_my_payment_documents(oid);RAISE EXCEPTION 'deletion_document_access_allowed';EXCEPTION WHEN insufficient_privilege THEN NULL;END;n:=n+1;
+ DELETE FROM auth.users WHERE id=a;
+ IF EXISTS(SELECT 1 FROM auth.users WHERE id=a) OR EXISTS(SELECT 1 FROM private.customer_account_names WHERE account_id=a) OR EXISTS(SELECT 1 FROM private.customer_billing_profiles WHERE account_id=a) OR EXISTS(SELECT 1 FROM private.customer_discovery_feedback WHERE account_id=a) THEN RAISE EXCEPTION 'mutable_identity_not_removed';END IF;n:=n+1;
+ IF NOT EXISTS(SELECT 1 FROM private.finance_v2_billing_snapshots WHERE order_id=oid AND billing_name='Synthetic original billing') OR NOT EXISTS(SELECT 1 FROM private.finance_v2_captures WHERE order_id=oid AND amount_minor=24900) OR NOT EXISTS(SELECT 1 FROM private.finance_v2_orders WHERE id=oid AND status='fulfilled') THEN RAISE EXCEPTION 'financial_history_lost';END IF;n:=n+1;
+ PERFORM set_config('request.jwt.claim.sub',b::text,true);PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',b,'role','authenticated','aal','aal1')::text,true);
+ BEGIN PERFORM public.finance_v2_my_payment_documents(oid);RAISE EXCEPTION 'other_account_document_access_allowed';EXCEPTION WHEN insufficient_privilege THEN NULL;END;n:=n+1;
+ IF (SELECT count(*) FROM private.finance_v2_captures)<>captures_before+1 OR (SELECT count(*) FROM private.finance_v2_orders)<>orders_before+1 OR (SELECT count(*) FROM private.finance_v2_refunds)<>refunds_before OR n<>9 THEN RAISE EXCEPTION 'retention_acceptance_failed';END IF;
+END $t$;
+ROLLBACK;
+SELECT '9_identity_retention_checks_passed' result;
