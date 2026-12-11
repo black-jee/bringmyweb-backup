@@ -1,4 +1,4 @@
-name: Abandoned payment refund resolution safety
+name: Late refunded payment webhook safety
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
@@ -11,15 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 7436c012147fe7630605d025c3d4a596e1ffc5ee
+          ref: eb7cd2013e80e6e70b8084dbe947455ec418c250
           persist-credentials: false
-      - name: Verify late capture safety and disabled abandonment endpoint
-        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-checkout-abandonment-draft-pglite.test.ts
-      - name: Verify fully refunded abandoned order resolution and unrelated holds
-        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-abandonment-refund-resolution-draft-pglite.test.ts
-      - name: Verify customer history and owner review contracts
-        run: node --test tests/site-studio/finance-v2-history-route.test.js
-      - name: Install locked frontend dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Compile modified customer and owner screens
-        run: npx --no-install vite build
+      - name: Verify paid event recovery and refund safety
+        run: node --test tests/site-studio/finance-v2-paid-webhook-router.test.js tests/site-studio/commercial-test-refund-discovery.test.mjs tests/site-studio/commercial-test-refund-reconciliation.test.mjs
