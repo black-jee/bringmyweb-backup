@@ -46,9 +46,7 @@ begin
   select * into strict c from private.finance_v2_commission_cost_reviews where order_id=o.id order by revision desc limit 1;
   select coalesce(max(revision),0) into cr from private.finance_v2_refund_commission_adjustments where order_id=o.id;
   res:=private.finance_v2_reconcile_refund_commission(o.id,cr,c.revision,total,
-   case when total=i.captured_minor then 0 else p_retained_tax end,
-   case when total=i.captured_minor then 0 else p_retained_gateway end,
-   case when total=i.captured_minor then 'verified-full:'||obs.provider_refund else p_reference end,why);
+   p_retained_tax,p_retained_gateway,p_reference,why);
   cr:=(res->>'revision')::integer;
  end if;
 
@@ -58,7 +56,7 @@ begin
   select coalesce(max(revision),0) into ar from private.finance_v2_refund_access_adjustments where order_id=o.id;
   res:=private.finance_v2_decide_refund_access(o.id,ar,total,effective_end,why);
   ar:=(res->>'revision')::integer;
- elsif o.status='fulfilled' then raise exception 'refund_completion_settlement_required';
+ elsif o.status='fulfilled' or exists(select 1 from private.finance_v2_settlements where order_id=o.id) then raise exception 'refund_completion_settlement_required';
  end if;
  insert into private.finance_v2_refund_completions(request_id,order_id,provider_refund,refunded_minor,cumulative_minor,commission_revision,access_revision,actor)
  values(p_request,o.id,obs.provider_refund,i.amount_minor,total,cr,ar,actor);
