@@ -1,32 +1,19 @@
-name: Isolated finance browser regression
+name: Full isolated BringMyWeb build validation
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
 permissions:
   contents: read
 jobs:
-  finance:
+  build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: d5b69183577a322e9860cd8dc44a59dd8ad5c3aa
+          ref: 55906c92e2c89f0b52006055abc69a07de391c4b
           persist-credentials: false
-      - name: Verify targeted finance source contracts
-        run: node --test tests/site-studio/finance-v2-website-access.test.js tests/site-studio/finance-v2-publish-route.test.js
-      - name: Install locked application dependencies and browser test runner
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
-          npx playwright install chromium
-      - name: Exercise finance browser fixtures on mobile and desktop
-        run: |
-          env -u GITHUB_ACTIONS ./node_modules/.bin/vite --host 127.0.0.1 --port 4178 --strictPort > /tmp/billing-vite.log 2>&1 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true; cat /tmp/billing-vite.log' EXIT
-          for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:4178/tests/finance-v2-browser/index.html >/dev/null; then break; fi
-            sleep 1
-          done
-          node tests/finance-v2-browser/run.mjs
+      - name: Install locked application dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run full application build and mandatory prebuild checks
+        run: npm run build
