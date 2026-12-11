@@ -1,4 +1,4 @@
-name: Refund Preview HTTP boundary smoke
+name: Updated refund Preview HTTP and anonymous browser smoke
 on:
   push:
     branches: ["validation/refund-preview-smoke-20261212"]
@@ -7,14 +7,14 @@ permissions:
 jobs:
   anonymous-boundary:
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
+    timeout-minutes: 6
     steps:
       - name: Check deployed provider CORS and anonymous denial
         shell: bash
         run: |
           set -euo pipefail
           endpoint='https://vctyqqzedytovfsayqae.supabase.co/functions/v1/finance-v2-provider'
-          origin='https://bringmyweb-backup-1akzz59k3-black-jee.vercel.app'
+          origin='https://bringmyweb-backup-bzdgdc1c9-black-jee.vercel.app'
           temp=$(mktemp -d)
           trap 'rm -rf "$temp"' EXIT
           check() {
@@ -35,10 +35,55 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          code=$(curl --silent --show-error --max-time 15 --proto '=https' -o /dev/null -w '%{http_code}' 'https://bringmyweb-backup-1akzz59k3-black-jee.vercel.app/')
+          code=$(curl --silent --show-error --max-time 15 --proto '=https' -o /dev/null -w '%{http_code}' 'https://bringmyweb-backup-bzdgdc1c9-black-jee.vercel.app/')
           printf 'Preview landing: HTTP %s\n' "$code"
           case "$code" in
             200) echo 'Public landing responds; authenticated browser acceptance not tested.';;
             301|302|303|307|308|401|403) echo 'Redirect or authentication boundary; browser acceptance not tested.';;
             *) exit 1;;
           esac
+      - name: Install pinned browser for anonymous checks
+        run: |
+          npm install --prefix "$RUNNER_TEMP/bmw-browser" --no-save --ignore-scripts playwright@1.64.1
+          "$RUNNER_TEMP/bmw-browser/node_modules/.bin/playwright" install chromium
+      - name: Verify mobile and desktop owner login boundaries
+        run: |
+          set -euo pipefail
+          NODE_PATH="$RUNNER_TEMP/bmw-browser/node_modules" node <<'NODE'
+          const assert=require("node:assert/strict");
+          const {chromium}=require("playwright");
+          const base="https://bringmyweb-backup-bzdgdc1c9-black-jee.vercel.app";
+          (async()=>{
+            const browser=await chromium.launch({headless:true});
+            try{
+              for(const width of [390,1440]){
+                for(const route of ["/","/bhavishya"]){
+                  const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:"block"});
+                  const page=await context.newPage(),errors=[],writes=[];
+                  page.on("pageerror",()=>errors.push("pageerror"));
+                  await context.route("**/*",r=>{
+                    const q=r.request(),u=new URL(q.url());
+                    if(!["GET","HEAD","OPTIONS"].includes(q.method())){writes.push(q.method());return r.abort();}
+                    return u.origin===base?r.continue():r.abort();
+                  });
+                  try{
+                    const response=await page.goto(base+route,{waitUntil:"domcontentloaded",timeout:45000});
+                    assert.equal(response?.status(),200);
+                    assert.equal(new URL(page.url()).origin,base);
+                    if(route==="/bhavishya"){
+                      await page.locator("#bhavishya-username").waitFor({state:"visible",timeout:25000});
+                      await page.locator("#bhavishya-password").waitFor({state:"visible",timeout:25000});
+                      assert.equal(await page.getByRole("button",{name:"Payment verification",exact:true}).count(),0);
+                    }else{
+                      await page.locator(".studio-auth-panel").waitFor({state:"visible",timeout:25000});
+                    }
+                    assert.equal(await page.locator(".bhavishya-dashboard,.bmw-affiliate,.bmw-template-card").count(),0);
+                    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+2),"horizontal overflow");
+                    assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
+                    console.log("PASS",width,route);
+                  }finally{await context.close();}
+                }
+              }
+            }finally{await browser.close();}
+          })().catch(e=>{console.error("Anonymous browser smoke failed:",e.message.slice(0,300));process.exitCode=1;});
+          NODE
