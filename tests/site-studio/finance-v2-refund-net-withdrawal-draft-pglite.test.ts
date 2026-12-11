@@ -13,16 +13,33 @@ Deno.test("net withdrawal settles refund debt once and preserves original receip
  create table private.finance_v2_withdrawal_requests(affiliate_id uuid,status text);
  create table private.bmw_test_affiliate_payouts(reference text);
  create table private.bmw_affiliate_payouts(bank_reference text);
+ create table auth.users(id uuid primary key,banned_until timestamptz,raw_app_meta_data jsonb);
+ create table private.account_deletion_jobs(user_id uuid);
+ create table private.bmw_affiliates(id uuid primary key,owner_user_id uuid,status text);
+ create table private.bmw_test_affiliate_destinations(affiliate_id uuid primary key,status text,vpa text);
+ create function private.bmw_test_affiliate_my_active() returns uuid language plpgsql as $fixture$
+ declare v uuid;
+ begin
+ select id into strict v from private.bmw_affiliates where owner_user_id=auth.uid() and status='active';
+ perform pg_advisory_xact_lock(hashtextextended('bmw-affiliate:'||v::text,0));
+ return v;
+ end $fixture$;
  create function private.finance_v2_withdrawable_test_items(p_affiliate uuid)
  returns table(order_id uuid,account_id uuid,cost_revision integer,amount_minor bigint) language sql stable as $$
  select a.order_id,a.account_id,c.revision,c.commission_minor from private.finance_v2_first_acquisitions a
  join private.finance_v2_commission_cost_reviews c on c.order_id=a.order_id
  where a.affiliate_id=p_affiliate and not exists(select 1 from private.finance_v2_test_payout_receipts p where p.order_id=a.order_id)
  $$;`);
- for(const file of ["intake","commission","net-withdrawal"])await db.exec(await read("../../supabase/proposals/finance-v2-refund-"+file+"-draft.sql"));
+ for(const file of ["intake","commission","net-withdrawal","net-workflow"])await db.exec(await read("../../supabase/proposals/finance-v2-refund-"+file+"-draft.sql"));
  const q=(s:string,p:unknown[]=[])=>db.query(s,p);
  const call=async(s:string,p:unknown[]=[]) => (await db.query<{v:any}>(s,p)).rows[0].v;
  await q("select set_config('fixture.actor',$1,false),set_config('fixture.mfa','yes',false)",[id(1)]);
+ await q("insert into auth.users(id) values($1)",[id(30)]);
+ await q("insert into private.bmw_affiliates values($1,$2,'active')",[id(20),id(30)]);
+ await q("insert into private.bmw_test_affiliate_destinations values($1,'approved','fixture@test')",[id(20)]);
+ const actor=(n:number)=>q("select set_config('fixture.actor',$1,false)",[id(n)]);
+ const request=(n:number,x:any)=>call("select private.finance_v2_request_net_withdrawal($1,$2,$3) v",[id(n),x.token,x.net_minor]);
+ const review=(n:number,expected:string,action:string,reference:string|null=null)=>call("select private.finance_v2_review_net_withdrawal($1,$2,$3,'Verified owner review',$4) v",[id(n),expected,action,reference]);
  const add=async(n:number,commission:number,affiliate=20)=>{
   const amount=commission*10;
   await q("insert into private.finance_v2_orders(id,account_id,project_id,amount_minor,currency,payment_mode) values($1,$2,$3,$4,'INR','test')",[id(n),id(n+100),id(n+200),amount]);
@@ -44,14 +61,32 @@ Deno.test("net withdrawal settles refund debt once and preserves original receip
  await q("insert into private.finance_v2_withdrawal_requests values($1,'approved')",[id(20)]);
  await assert.rejects(()=>record(1001,eligible),/net_withdrawal_quote_changed/);
  await q("delete from private.finance_v2_withdrawal_requests");
- const result=await record(1001,eligible);assert.equal(result.cash_minor,58000);assert.equal(result.recovery_minor,12000);assert.equal(result.payable,false);
+ await actor(30);
+ assert.equal((await request(1001,eligible)).status,"requested");
+ assert.equal((await request(1001,eligible)).status,"requested");
+ await assert.rejects(()=>request(1003,eligible),/net_withdrawal_open_request/);
+ await assert.rejects(()=>review(1001,"requested","approve"),/finance_v2_owner_mfa_required/);
+ await actor(1);
+ await assert.rejects(()=>review(1001,"requested","record","SIM-NET-00001001"),/net_withdrawal_transition_invalid/);
+ assert.equal((await review(1001,"requested","approve")).status,"approved");
+ await q("update private.bmw_test_affiliate_destinations set vpa='changed@test'");
+ await assert.rejects(()=>review(1001,"approved","record","SIM-NET-00001001"),/net_withdrawal_quote_changed/);
+ await q("update private.bmw_test_affiliate_destinations set vpa='fixture@test'");
+ const result=await review(1001,"approved","record","SIM-NET-00001001");
+ assert.equal(result.cash_minor,58000);assert.equal(result.payable,false);assert.equal(result.status,"recorded");
+ assert.equal((await review(1001,"approved","record","SIM-NET-00001001")).status,"recorded");
+ assert.equal(await call("select recovery_minor v from private.finance_v2_net_withdrawal_receipts where id=$1",[id(1001)]),12000);
  assert.equal((await record(1001,eligible)).duplicate,true);
  assert.equal((await quote()).recovery_due_minor,0);
  assert.equal((await quote()).gross_minor,0);
  await add(13,70000);const next=await quote();assert.equal(next.net_minor,70000);
- await refund(11,600000);const newDebt=await quote();assert.equal(newDebt.recovery_due_minor,60000);assert.equal(newDebt.net_minor,10000);assert.equal(newDebt.eligible,false);
+ await actor(30);await request(1002,next);await actor(1);
+ await refund(11,600000);
+ await assert.rejects(()=>review(1002,"requested","approve"),/net_withdrawal_quote_changed/);
+ assert.equal((await review(1002,"requested","reject")).status,"rejected");const newDebt=await quote();assert.equal(newDebt.recovery_due_minor,60000);assert.equal(newDebt.net_minor,10000);assert.equal(newDebt.eligible,false);
  await assert.rejects(()=>record(1002,next),/net_withdrawal_quote_changed/);
  assert.equal(await call("select count(*)::int v from private.finance_v2_net_withdrawal_receipts"),1);
+ assert.equal(await call("select count(*)::int v from private.finance_v2_net_withdrawal_events"),3);
  assert.equal(await call("select count(*)::int v from private.finance_v2_net_withdrawal_items"),2);
  assert.equal(await call("select amount_minor v from private.finance_v2_test_payout_receipts where order_id=$1",[id(10)]),12000);
  await assert.rejects(()=>q("delete from private.finance_v2_net_withdrawal_items"),/refund_commission_history_immutable/);
