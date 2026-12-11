@@ -22,6 +22,11 @@ Deno.test("complete refund candidate installs atomically on schema-only Testing0
   assert.equal(await q("select has_table_privilege('authenticated','private.finance_v2_refund_requests','select') v"),false);
   assert.equal(await q("select has_table_privilege('service_role','private.finance_v2_refund_email_attempts','insert') v"),false);
   await assert.rejects(()=>db.exec("select private.finance_v2_require_refund_release()"),/finance_v2_refund_release_closed/);
+  const statusBefore=await q("select md5(pg_get_functiondef('public.get_my_site_publishing_entitlement(uuid)'::regprocedure)) v");
+  const statusPatch=await Deno.readTextFile(new URL("../../supabase/proposals/finance-v2-refund-entitlement-status-followup.sql",import.meta.url));
+  await db.exec(statusPatch);
+  assert.notEqual(await q("select md5(pg_get_functiondef('public.get_my_site_publishing_entitlement(uuid)'::regprocedure)) v"),statusBefore);
+  assert.equal(await q("select private.finance_v2_refund_release_ready() v"),false);
   // Isolated fixture only: exercise the real policy trigger/wrapper with a minimal
   // reservation implementation, without pretending to test the complete checkout.
   await db.exec("create or replace function auth.uid() returns uuid language sql stable as 'select ''00000000-0000-4000-8000-000000000002''::uuid'; create or replace function private.is_active_account_for_write() returns boolean language sql as 'select true';");
