@@ -18,7 +18,7 @@ export function validatePublishState(s,scope){
 }
 export default function FinancePublish({client,projectId,draftId,packageId,templateName,disabled=false,trialAction,activeAccess,accessExpiresAt,onTrial,onBilling,onAccountBilling,onMySites,loadCheckout,reviewPolicies,confirmPayment,onBusy,onVerified}){
  const [state,setState]=useState(null),[selection,setSelection]=useState(null),[refresh,setRefresh]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[resumeOrder,setResumeOrder]=useState(null),[recoveryHelp,setRecoveryHelp]=useState(false),[extendOpen,setExtendOpen]=useState(false);
- const lock=useRef(false),alive=useRef(false),request=useRef(null);
+ const lock=useRef(false),alive=useRef(false),request=useRef(null),autoRecoveryScope=useRef(null);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;if(lock.current)onBusy?.(false);};},[]);
  useEffect(()=>{let current=true;const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);setState(null);setSelection(null);setError("");
  (async()=>{try{const r=await client.rpc("finance_v2_publish_state",{p_draft:draftId}).abortSignal(controller.signal);if(r.error)throw r.error;const s=validatePublishState(r.data,{projectId,draftId,packageId});if(current){setState(s);if(!s.order&&[null,"checkout_closed","legacy_order_review","other_checkout"].includes(s.block)){const defaultPlan=s.plans.find(p=>p.days===30)||s.plans[0];setSelection(defaultPlan?.plan_id||null);}}}catch{if(current)setError("Unable to confirm pricing and payment status. Refresh before paying.");}finally{clearTimeout(timeout);}})();
@@ -59,13 +59,22 @@ export default function FinancePublish({client,projectId,draftId,packageId,templ
    if(!alive.current)return false;
    if(result.kind==="checked"&&result.verified>0)await onVerified?.();
    if(result.kind==="checked"&&result.pending>0)setMessage("A payment is still being verified. Please do not pay again.");
-   else if(result.kind==="checked"&&result.unpaid>0)setMessage("No payment was confirmed for at least one earlier checkout. The order must still be safely closed before paying.");
+   else if(result.kind==="checked"&&result.unpaid>0)setMessage("No payment was confirmed. We still need to resolve the earlier checkout before you can pay.");
    else if(result.kind==="checked"&&result.verified>0)setMessage("Earlier payment verified. Checking publishing access again.");
    else if(result.kind==="checked"&&result.closed>0)setMessage("Earlier checkout closed. Checking available plans again.");
    else setMessage("We could not resolve a payment on this website. Your draft is saved.");
    setRecoveryHelp(result.kind!=="checked"||result.pending>0||result.unpaid>0);
   }catch{if(alive.current){setMessage("Payment verification is unavailable. Your website is saved; no new payment was created.");setRecoveryHelp(true);}}
  });
+ // Attempt recovery once per mounted website, not once per state refresh.
+ // A successful closure must be followed by a fresh authoritative quote.
+ // No automatic checkout, provider submission or retry loop.
+ useEffect(()=>{
+  const scope=projectId+":"+draftId;
+  if(disabled||busy||lock.current||!state||state.order||state.block!=="legacy_order_review"||state.project_id!==projectId||state.draft_id!==draftId||autoRecoveryScope.current===scope)return;
+  autoRecoveryScope.current=scope;
+  void checkLegacy();
+ },[client,projectId,draftId,state,disabled,busy]);
  const hasExistingAccess=Boolean(activeAccess||trialAction==="republish");
  // An active website and a new purchase are separate actions. The publish RPC
  // must still enforce current server-side entitlement, ownership and policy.
