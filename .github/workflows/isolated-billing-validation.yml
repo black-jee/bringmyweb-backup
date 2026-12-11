@@ -11,7 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: f8ea36e6e0ed0e45fed6eef9951e56f5af72b22d
+          ref: 0733216af2cbbbda17083bf67a6908e3733d1f9f
           persist-credentials: false
       - name: Verify exact paid event routing and fail-closed checks
         run: node --test tests/site-studio/finance-v2-paid-webhook-router.test.js
+      - name: Verify service-only database lookup and legacy collision protection
+        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-service-webhook-context-pglite.test.ts
