@@ -4,6 +4,8 @@ begin;
 do $$ begin
  if md5(pg_get_functiondef('private.publish_site_version_internal(uuid,bigint)'::regprocedure)) is distinct from '0dc44d28ce383a9509ed00210dce881c' then raise exception 'publish function baseline changed';end if;
  if md5(pg_get_functiondef('private.create_site_billing_trial_on_first_publication()'::regprocedure)) is distinct from '71df52c9f6ede4bc170ae5abea8404cc' then raise exception 'publication trigger baseline changed';end if;
+ if md5(pg_get_functiondef('private.finance_v2_has_verified_capture(uuid,uuid,timestamptz)'::regprocedure)) is distinct from 'c39f1c1484ffd03b5b687b30db91c741' then raise exception 'capture proof baseline changed';end if;
+ if md5(pg_get_functiondef('private.finance_v2_account_payment_review(uuid)'::regprocedure)) is distinct from '2a54975629fb8fe6d5b776cf7d0e37dc' then raise exception 'review policy baseline changed';end if;
 end $$;
 create function private.finance_v2_verified_paid_republish(p_owner uuid,p_project uuid,p_package text,p_at timestamptz) returns boolean
 language sql stable set search_path='' as $$
@@ -16,6 +18,13 @@ language sql stable set search_path='' as $$
  and b.cancelled_at is null and b.billing_period_end>p_at
  and private.finance_v2_has_verified_capture(p_project,p_owner,p_at)
  and not private.commercial_test_full_refund_read_hold(p_owner,p_project,p_at)
+ -- Only the new binding exception is restricted by Finance V2 review evidence.
+ -- A different website's review must not remove this website's proven access.
+ and not exists(select 1 from private.finance_v2_orders o
+   where o.account_id=p_owner and o.project_id=p_project
+   and (exists(select 1 from private.finance_v2_payment_review r where r.order_id=o.id and r.review_required)
+     or exists(select 1 from private.finance_v2_provider_review_observations r where r.order_id=o.id)
+     or exists(select 1 from private.finance_v2_pending_disputes r where r.order_id=o.id)))
  and private.site_legal_public_access_allowed(p_project))
 $$;
 revoke all on function private.finance_v2_verified_paid_republish(uuid,uuid,text,timestamptz) from public,anon,authenticated,service_role;
