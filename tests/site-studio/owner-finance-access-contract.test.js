@@ -5,9 +5,15 @@ const source=p=>readFileSync(new URL("../../src/site-studio/"+p,import.meta.url)
 test("financial owner sections require separate elevated session verification",()=>{
  const app=source("BhavishyaDashboardApp.jsx"),gate=source("commercial/OwnerFinanceAccess.jsx");
  assert.match(app,/<OwnerFinanceAccess key=\{verifiedOwnerId\} client=\{supabase\}><GrowthStudio client=\{supabase\}\/><\/OwnerFinanceAccess>/);
- assert.match(app,/<OwnerFinanceAccess key=\{verifiedOwnerId\} client=\{supabase\}><FinanceAdvancedControls client=\{supabase\} includePlans\/><\/OwnerFinanceAccess>/);
+ assert.match(app,/<OwnerFinanceAccess key=\{verifiedOwnerId\} client=\{supabase\}><FinanceAdvancedControls client=\{supabase\} includePlans includeAffiliateTools=\{!FINANCE_V2_PREVIEW\}\/><\/OwnerFinanceAccess>/);
  assert.match(source("finance-v2/FinanceAdvancedControls.jsx"),/includePlans&&tab==="plans"\?<FinancePlanManager client=\{client\}\/>/);
  assert.doesNotMatch(app,/<FinancePlanManager/);
+ assert.match(app,/<AffiliateOperatorPanel[^>]*enabled=\{status === "owner" && Boolean\(verifiedOwnerId\)\} financeV2=\{FINANCE_V2_PREVIEW\}/);
+ const operator=source("affiliate/AffiliateOperatorPanel.jsx");
+ assert.match(operator,/getAuthenticatorAssuranceLevel\(\)/);
+ assert.match(operator,/currentLevel!=="aal2"/);
+ assert.match(operator,/testAffiliateEnabled&&!state.loading&&!state.error/);
+ assert.match(operator,/<AffiliateTestOwner key=\{userId\} supabase=\{supabase\} financeV2=\{financeV2\}/);
  assert.match(gate,/getAuthenticatorAssuranceLevel\(\)/);
  assert.match(gate,/currentLevel==="aal2"\)\{setStatus\("verified"\)/);
  assert.match(gate,/if\(status==="verified"\)return children/);
