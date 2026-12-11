@@ -13,3 +13,8 @@ Source baseline: validated Preview 70d7a0d21dad314fcf0f3fa61246f2a38dc273e1. Tes
 - Additional review still needed: overlapping legacy/current pricing controls in Growth Studio versus Finance V2; affiliate payout/application notifications, support and policy/complaint intake, real authenticated mobile/desktop journeys. Do not infer these are broken merely because visibility needs review.
 
 No deployment, real payment, Production change or automatic financial action. Database count-only migration installed in Testing001; browser and source validation pending consolidated CI.
+
+## Follow-up
+- CI 48898672236 failed one prebuild source contract because account-menu prop order changed; restored email-first structure rather than removing the check. The accessible bell label was already stable. Browser acceptance was not reached.
+- Verified Finance V2 is the current Preview purchase path and its database release flags indicate retired legacy checkout. Growth Studio now explicitly distinguishes earlier pricing/campaign/rate controls and routes current paid pricing and affiliate rates to the existing owners' screens, preserving complimentary access and earlier records.
+- At audit time 2 pending affiliate applications, 0 pending test payout destinations, 0 outstanding earlier/Finance V2 legacy/net withdrawal requests. Aggregate-only owner MFA RPC validated with 4 rollback checks and installed Testing001. Added direct owner workspace entry and bell contribution. Counts refresh every 30 seconds; no payout or application decision made. CI pending.
