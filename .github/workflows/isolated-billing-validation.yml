@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ea045ec8b340296f41dc8339e8a6f2da16d69c33
+          ref: 1768e3fe6c46648c1c7be6de2b6e9c9741714412
           persist-credentials: false
       - name: Verify late capture safety and disabled abandonment endpoint
         run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-checkout-abandonment-draft-pglite.test.ts
