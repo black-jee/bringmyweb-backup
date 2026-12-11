@@ -87,6 +87,17 @@ Deno.test("net withdrawal settles refund debt once and preserves original receip
  await assert.rejects(()=>record(1002,next),/net_withdrawal_quote_changed/);
  assert.equal(await call("select count(*)::int v from private.finance_v2_net_withdrawal_receipts"),1);
  assert.equal(await call("select count(*)::int v from private.finance_v2_net_withdrawal_events"),3);
+ await add(15,80000);
+ await q("insert into private.finance_v2_refunds values($1,200000)",[id(15)]);
+ assert.equal((await quote()).review_required,true);
+ const partial=await call("select private.finance_v2_reconcile_refund_commission($1,0,1,200000,0,0,'verified-partial','Verified partial refund evidence') v",[id(15)]);
+ assert.equal(partial.corrected_minor,60000);
+ const adjusted=await quote();
+ assert.equal(adjusted.gross_minor,130000);
+ assert.equal(adjusted.recovery_due_minor,60000);
+ assert.equal(adjusted.net_minor,70000);
+ assert.equal(adjusted.eligible,true);
+ assert.equal(adjusted.items.find((i:any)=>i.order_id===id(15)).amount_minor,60000);
  assert.equal(await call("select count(*)::int v from private.finance_v2_net_withdrawal_items"),2);
  assert.equal(await call("select amount_minor v from private.finance_v2_test_payout_receipts where order_id=$1",[id(10)]),12000);
  await assert.rejects(()=>q("delete from private.finance_v2_net_withdrawal_items"),/refund_commission_history_immutable/);
