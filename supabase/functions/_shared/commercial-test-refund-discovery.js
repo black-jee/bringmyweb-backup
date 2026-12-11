@@ -10,7 +10,7 @@ function paymentFacts(result,id){
  if(!result?.ok||p?.id!==id||p.entity!=="payment"||typeof p.order_id!=="string"||!orderId.test(p.order_id)||p.currency!=="INR"||!money(p.amount)||p.amount===0||!money(p.amount_refunded)||p.amount_refunded>p.amount||p.captured!==true||!["captured","refunded"].includes(p.status))throw Error("refund_inventory_payment_invalid");
  return {id,orderId:p.order_id,amountMinor:p.amount,refundedMinor:p.amount_refunded,status:p.status};
 }
-export async function discoverCommercialTestRefunds({payment,providerGet,maxPages=3}){
+export async function discoverCommercialTestRefunds({payment,providerGet,maxPages=3,includeReceiptEvidence=false}){
  if(typeof payment!=="string"||!paymentId.test(payment)||!Number.isInteger(maxPages)||maxPages<1||maxPages>10)throw Error("refund_inventory_request_invalid");
  const first=paymentFacts(await providerGet("payments/"+payment),payment);
  const seen=new Set(),items=[];let ended=false;
@@ -20,7 +20,7 @@ export async function discoverCommercialTestRefunds({payment,providerGet,maxPage
   if(!response?.ok||body?.entity!=="collection"||!Array.isArray(body.items)||body.count!==body.items.length||body.items.length>100)throw Error("refund_inventory_page_invalid");
   for(const r of body.items){
    if(!r||r.entity!=="refund"||typeof r.id!=="string"||!refundId.test(r.id)||seen.has(r.id)||r.payment_id!==payment||r.currency!=="INR"||!money(r.amount)||r.amount===0||r.amount>first.amountMinor||!["processed","pending","failed"].includes(r.status))throw Error("refund_inventory_item_invalid");
-   seen.add(r.id);items.push({id:r.id,amountMinor:r.amount,status:r.status});
+   seen.add(r.id);items.push({id:r.id,amountMinor:r.amount,status:r.status,...(includeReceiptEvidence?{receipt:typeof r.receipt==="string"&&r.receipt.length<=40?r.receipt:null}:{})});
   }
   if(body.items.length<100){ended=true;break;}
  }
@@ -34,7 +34,7 @@ export async function discoverCommercialTestRefunds({payment,providerGet,maxPage
  // an unresolved review. Individual processed IDs still require independent
  // provider lookup and immutable recording through the existing adapter.
  return {payment,providerOrder:last.orderId,capturedMinor:last.amountMinor,reportedRefundedMinor:last.refundedMinor,processedMinor,processedIds:processed.map(r=>r.id),pendingCount:pending.length,
- complete:ended&&stable&&pending.length===0&&processedMinor===last.refundedMinor,payable:false};
+ complete:ended&&stable&&pending.length===0&&processedMinor===last.refundedMinor,payable:false,...(includeReceiptEvidence?{items,stableInventory:ended&&stable&&processedMinor===last.refundedMinor}:{})};
 }
 
 // An internal request names exactly one provider identifier. Never accept amounts,
