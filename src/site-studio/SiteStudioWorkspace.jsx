@@ -1470,7 +1470,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     finally { if (request.finish()) setBusy(false); }
   };
 
-  const openSite = async (site) => {
+  const openSite = async (site, destination = "editor-mode") => {
     const request = beginWebsiteLoad();
     setRouteRestoring(false);
     setBusy(true); setError(""); setNotice("");
@@ -1499,7 +1499,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       const recovery=loadBioRecovery(loaded,site.id);
       const urls = await loadActiveSiteAssetUrls(recovery.document||loaded.document, site.id, request);
       if (!commitLoadedWebsite(request, {...loaded,recovery}, site.id, urls, site.status)) return;
-      setScreenState("editor-mode");
+      if (destination === "publish-plans") {
+        setTestPaymentLoading(true);
+        setScreenState("publish-plans");
+      } else setScreenState("editor-mode");
     } catch (reason) { if (request.isCurrent()) { request.lease.dispose(); setError(reason.message || "Could not open this website."); } }
     finally { if (request.finish()) setBusy(false); }
   };
@@ -2853,7 +2856,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           <span className="bmw-billing-plan__detail">No automatic renewal</span>
         </article>)}
       </div>}
-      {COMMERCIAL_PRICING_PREVIEW && <FinanceHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site)}/>}
+      {COMMERCIAL_PRICING_PREVIEW && <FinanceHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")}/>}
       </>}
       {(COMMERCIAL_PRICING_PREVIEW || COMMERCIAL_CHECKOUT_UI) ? <LegacyHistoryArchive archive={COMMERCIAL_PRICING_PREVIEW} needsRecovery={financeRecoveryRequested}><CommercialBillingHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy||Boolean(reconcilingTransactionId)} onManage={site=>void openSite(site)} onReconcile={COMMERCIAL_PRICING_PREVIEW?reconcileTestPaymentTransaction:undefined} onRefreshAccess={()=>void loadBillingStatuses()}/></LegacyHistoryArchive> : BILLING_HISTORY_AVAILABLE ? <section className="bmw-billing-payment-history" aria-labelledby="studio-billing-payment-history-title">
         <div className="bmw-billing-section-title"><h2 id="studio-billing-payment-history-title">Payment history</h2><p>Recent one-time orders across your websites. References are masked for safety.</p></div>
