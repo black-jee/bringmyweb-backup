@@ -1,4 +1,4 @@
-name: Checkout abandonment draft safety
+name: Abandoned payment refund resolution safety
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
@@ -11,7 +11,9 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ccbabe0ff3a37d0208bb8e62af35a6d2760b0cde
+          ref: ea045ec8b340296f41dc8339e8a6f2da16d69c33
           persist-credentials: false
       - name: Verify late capture safety and disabled abandonment endpoint
         run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-checkout-abandonment-draft-pglite.test.ts
+      - name: Verify fully refunded abandoned order resolution and unrelated holds
+        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-abandonment-refund-resolution-draft-pglite.test.ts
