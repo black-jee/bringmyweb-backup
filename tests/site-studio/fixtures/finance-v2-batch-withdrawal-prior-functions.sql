@@ -48,3 +48,19 @@ begin
  if rev is null or rev is distinct from p_approval_revision then raise exception 'finance_v2_stale_approval' using errcode='40001';end if;
  return public.finance_v2_owner_record_test_payout(p_order,p_expected_minor,p_reference);
 end $function$;
+CREATE OR REPLACE FUNCTION public.bmw_test_affiliate_request()
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare a uuid; n bigint; v text; p uuid;
+begin a:=private.bmw_test_affiliate_my_active();
+ select id into p from private.bmw_test_affiliate_payouts where affiliate_id=a and status in ('requested','reviewing');if p is not null then return p;end if;
+ select vpa into v from private.bmw_test_affiliate_destinations where affiliate_id=a and status='approved';if v is null then raise exception 'test_upi_approval_required' using errcode='23514';end if;
+ select coalesce(sum(e.commission_minor),0) into n from private.bmw_test_affiliate_earnings e where e.affiliate_id=a and not exists(select 1 from private.bmw_test_affiliate_payout_items i where i.order_id=e.order_id);
+ if n<50000 then raise exception 'test_minimum_500' using errcode='23514';end if;
+ insert into private.bmw_test_affiliate_payouts(affiliate_id,vpa,amount_minor) values(a,v,n) returning id into p;
+ insert into private.bmw_test_affiliate_payout_items(order_id,payout_id,amount_minor) select e.order_id,p,e.commission_minor from private.bmw_test_affiliate_earnings e where e.affiliate_id=a and not exists(select 1 from private.bmw_test_affiliate_payout_items i where i.order_id=e.order_id);
+ if (select sum(amount_minor) from private.bmw_test_affiliate_payout_items where payout_id=p) is distinct from n then raise exception 'test_payout_amount_changed';end if;return p;
+end $function$;
