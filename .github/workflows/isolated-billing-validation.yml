@@ -1,17 +1,17 @@
-name: Finance V2 commission hold validation
+name: Finance V2 batch withdrawal integration validation
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
 permissions:
   contents: read
 jobs:
-  commission-hold:
+  batch-withdrawal:
     runs-on: ubuntu-24.04
-    timeout-minutes: 4
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: a8d5bb25f6b8e702d5ce91991acb65cdebea9ca5
+          ref: 8be61a183790e534cc4dffa3feab8ea92ca69371
           persist-credentials: false
-      - name: Validate commission hold and rollback
-        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-affiliate-commission-hold-pglite.test.ts
+      - name: Exercise withdrawal ownership, combined balance, cancellation, disputes and recording
+        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-affiliate-batch-withdrawal-pglite.test.ts
