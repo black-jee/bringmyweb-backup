@@ -1,3 +1,4 @@
+import {NetOwnerWithdrawals,NET_WITHDRAWAL_SELECTED} from "./NetWithdrawalPanels.jsx";
 import React,{useEffect,useRef,useState} from "react";
 import "./finance-owner-workspace.css";
 const money=n=>(n/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
@@ -5,7 +6,8 @@ const status={requested:"Awaiting approval",approved:"Approved",recorded:"Test p
 const uuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 const reference=v=>typeof v==="string"&&/^SIM-[A-Z0-9-]{8,80}$/.test(v)&&!v.startsWith("SIM-BATCH-");
 const valid=r=>uuid(r?.id)&&uuid(r.affiliate_id)&&typeof r.referral_code==="string"&&Number.isSafeInteger(r.amount_minor)&&r.amount_minor>=50000&&Number.isSafeInteger(r.item_count)&&r.item_count>0&&r.item_count<=1000&&typeof r.destination==="string"&&/^[a-z0-9._-]{2,80}@test$/.test(r.destination)&&Object.hasOwn(status,r.status)&&typeof r.needs_review==="boolean"&&r.simulation===true&&r.payable===false&&Number.isFinite(Date.parse(r.requested_at))&&(r.status==="recorded"?reference(r.reference):r.reference===null);
-export default function FinanceTestWithdrawalRequests({client}){
+export default function FinanceTestWithdrawalRequests({client}){return NET_WITHDRAWAL_SELECTED?<NetOwnerWithdrawals client={client}/>:<LegacyFinanceTestWithdrawalRequests client={client}/>;}
+function LegacyFinanceTestWithdrawalRequests({client}){
  const [rows,setRows]=useState(null),[offset,setOffset]=useState(0),[refresh,setRefresh]=useState(0),[form,setForm]=useState(null),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const alive=useRef(false),lock=useRef(false);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
