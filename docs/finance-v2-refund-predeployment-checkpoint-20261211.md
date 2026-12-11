@@ -1,5 +1,5 @@
 # Refund reconstruction — pre-deployment acceptance checkpoint (Testing001)
-Date: 2026-12-11. Validated application and SQL source: 99394a1773e564434a81c3b16a59c4e481f2c5bf. Do not deploy automatically; obtain explicit owner approval for the exact Preview and Testing001 Edge Function deployment. Production is out of scope.
+Date: 2026-12-11. Validated application and SQL source: 2305b61f456de934295cf657d1d4d6a427707a20. Do not deploy automatically; obtain explicit owner approval for the exact Preview and Testing001 Edge Function deployment. Production is out of scope.
 
 ## Verified installed state
 Target vctyqqzedytovfsayqae; 5 Finance V2 orders (3 fulfilled, 2 reserved), 3 captures, 0 refunds, 0 requests, 0 net receipts, 0 open old withdrawals, 0 legacy carryovers. All six release booleans false (enabled and 5 readiness flags).
@@ -11,7 +11,8 @@ Migration history:
 - 20261211174634 finance_v2_refund_entitlement_status_testing001 (CI 48839630325).
 - 20261211175911 finance_v2_refund_unsettled_capture_testing001 (CI 48840429990; fulfillment fingerprint 6da2f5b60e18485b5712357d447b5ab1).
 - 20261211181533 finance_v2_refund_withdrawal_capability_testing001 (CI 48844972982).
-The consolidated SQL builder now generates all 25 modules in one rollback-only candidate by default. Rehearse on a matching fresh baseline, never reapply the package over installed Testing001. Each proposal is target-specific, not a Production migration.
+- 20261211182423 finance_v2_refund_review_resolution_testing001 (CI 48846606764).
+The consolidated SQL builder now generates all 26 modules in one rollback-only candidate by default. Rehearse on a matching fresh baseline, never reapply the package over installed Testing001. Each proposal is target-specific, not a Production migration.
 
 ## Pre-deployment validation
 The latest comprehensive workflow [48844972982](https://github.com/black-jee/bringmyweb-backup/actions/runs/48844972982) passed: 38 targeted Node tests, 7 targeted SQL suites, 1,959 frontend tests, 35 commercial refund tests, 27 historical billing SQL suites, existing release contracts, actual provider entrypoint Deno type check and development-mode frontend bundle. Previous broader run 48842903107 also passed before the withdrawal-mode change. No actual browser/provider acceptance is implied.
@@ -29,3 +30,6 @@ No Production changes, no Live Mode secrets, no real refund/payout/email, no aut
 
 ## Latest deployment preflight
 Read-only check confirmed the deployed Testing001 finance-v2-provider is still version 7, ACTIVE, verify_jwt=true. Refund route changes are not deployed. Vercel project environment metadata includes Preview deployment environment and Supabase URL entries; no VITE_FINANCE_V2_REFUNDS_ENABLED entry was returned. No branch-specific override for the refund reconstruction branch was returned. Values of encrypted credentials were not inspected. Before any approved deployment, verify exact effective Preview URL and all deployment build contracts. Do not change global or Production environment variables. Scope the refund frontend flag to the approved Preview branch, and keep execution/recovery/email flags disabled until an explicitly bounded acceptance setup is authorized. The capability endpoint is installed but all six global release booleans remain false. No data changes, deploys or activation in this documentation step.
+
+## Reconciled refund review correction — final installed checkpoint
+CI [48846606764](https://github.com/black-jee/bringmyweb-backup/actions/runs/48846606764) passed all targeted and historical suites (1959 frontend, 38 targeted Node, 35 commercial refund, 7 refund SQL, 27 historical billing SQL), provider type check and development build. Existing review view retains security_invoker=true and direct access to its private helper is denied to public/anon/authenticated/service_role. Verified partial/full completion can clear only the resolved refund hold; independent dispute and provider observations remain protected. Actual Testing001 rollback rehearsal verified settled partial and full direct purchase cases, and isolated CI fixture verifies referred acquisition completion and dispute hold. Genuine provider/browser acceptance still pending. Post-install: five orders, three captures, zero refunds, zero requests, global release disabled. Supabase security advisor reported informational RLS-without-policy and authenticated SECURITY DEFINER warnings in the existing refund scope; the latter require continuing endpoint-level authorization review, not a claim of zero security findings.
