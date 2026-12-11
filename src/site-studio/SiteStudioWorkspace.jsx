@@ -5,6 +5,7 @@ import FinancePublish from "./finance-v2/FinancePublish.jsx";
 import FinanceHistory,{LegacyHistoryArchive} from "./finance-v2/FinanceHistory.jsx";
 import FinanceWebsiteAccess from "./finance-v2/FinanceWebsiteAccess.jsx";
 import CustomerIdentityPanel,{customerIdentityPreview} from "./finance-v2/CustomerIdentityPanel.jsx";
+import {CustomerDiscovery} from "./finance-v2/CustomerDiscovery.jsx";
 import FinanceTemplateStart from "./finance-v2/FinanceTemplateStart.jsx";
 import {CREATIVE_PACKAGES} from "./packages/business-creative-presets.js";
 import {canOpenSiteEnquiries} from "./refresh/site-enquiry-access.js";
@@ -3312,6 +3313,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           <StudioSitesOverview sites={sites} onEdit={openSite} onPreview={openPreview} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} formatUpdatedAt={formatSiteUpdatedAt} totalSites={sites.length} publishedSites={publishedSiteCount} draftSites={draftSiteCount} totalEnquiries={totalEnquiryCount} templateCount={availableTemplatePackages.length} featuredTemplate={availableTemplatePackages[0] || null} TemplatePreview={TemplateGalleryLivePreview} siteFilter={siteFilter} onFilterChange={setSiteFilter} onBrowseTemplates={()=>setScreen("templates")} busy={busy}/>
 
 
+          {customerIdentityPreview&&publishedSiteCount>0&&<CustomerDiscovery key={user.id+":discovery"} client={supabase} disabled={busy}/>}
           {publishedUrl && (!LEGAL_ACCEPTANCE_PREVIEW || sites.some(site=>publicationPresentation(site).live&&publishedUrl===window.location.origin+"/site/"+site.slug)) && <section className="studio-published-link studio-reference-published-link" aria-label="Your published website link"><div><span className="studio-kicker">YOUR PUBLIC WEBSITE LINK</span><a href={publishedUrl} target="_blank" rel="noreferrer">{publishedUrl}</a></div><div className="studio-published-actions"><button className="studio-secondary" type="button" onClick={()=>copyPublicLink(publishedUrl.split("/site/").pop())}>Copy link</button><a className="studio-primary" href={publishedUrl} target="_blank" rel="noreferrer">Open website <ExternalLink size={16}/></a></div></section>}
 
           <div className="studio-reference-list-heading studio-my-sites-library-heading">

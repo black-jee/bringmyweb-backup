@@ -1,0 +1,6 @@
+import test from "node:test";import assert from "node:assert/strict";
+import {DISCOVERY_SOURCES,validateDiscoveryFeedback,validateDiscoverySummary} from "../../src/site-studio/finance-v2/customer-discovery-model.js";
+test("discovery feedback is a fixed optional answer, including durable skip",()=>{assert.equal(DISCOVERY_SOURCES.length,7);for(const answer of [null,"skipped","instagram","affiliate_or_influencer"])assert.equal(validateDiscoveryFeedback({eligible:false,answer}).answer,answer);assert.throws(()=>validateDiscoveryFeedback({eligible:true,answer:"instagram"}));assert.throws(()=>validateDiscoveryFeedback({eligible:false,answer:"arbitrary"}));});
+const row={source:"instagram",respondents:3,captured_accounts:2,gross_minor:24900};
+const report={version:1,mode:"test",basis:"self_reported_respondents",rows:[row],skipped:1};
+test("owner insights are bounded Test Mode self-reported counts, not affiliate attribution",()=>{assert.deepEqual(validateDiscoverySummary(report),{rows:[row],skipped:1});for(const v of [{...report,mode:"live"},{...report,rows:[row,row]},{...report,rows:[{...row,captured_accounts:4}]},{...report,rows:[{...row,gross_minor:-1}]},{...report,rows:[{...row,captured_accounts:0}]},{...report,rows:[{...row,source:"skipped"}]}])assert.throws(()=>validateDiscoverySummary(v));});

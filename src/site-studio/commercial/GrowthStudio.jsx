@@ -1,5 +1,7 @@
 import React,{useEffect,useRef,useState} from "react";
 import OwnerDraftPrices from "./OwnerDraftPrices.jsx";
+import {OwnerDiscoverySummary} from "../finance-v2/CustomerDiscovery.jsx";
+import {customerIdentityPreview} from "../finance-v2/CustomerIdentityPanel.jsx";
 import "./commercial-price-showcase.css";
 import OwnerTemplateOffers from "./OwnerTemplateOffers.jsx";
 import OwnerMonthlyPrices from "./OwnerMonthlyPrices.jsx";
@@ -55,8 +57,9 @@ export default function GrowthStudio({client}){
  const records=[...(overview?.passes||[]).map(x=>({...x,kind:"pass"})),...(overview?.offers||[]).map(x=>({...x,kind:"offer"})),...(overview?.rates||[]).map(x=>({...x,kind:"rate"}))];
  return <section className="bmw-money-owner" aria-label="Growth Studio">
   <div className="bhavishya-section-heading"><div><p className="bhavishya-kicker">PRIVATE OWNER CONTROLS · TEST MODE</p><h1>Growth Studio</h1><p>Manage prices, campaigns, private discounts, complimentary access and partner rates.</p></div></div>
-  <nav className="bmw-money-owner-nav" aria-label="Financial management sections">{[["pricing","Pricing"],["campaigns","Campaigns"],["personal","Personal offers & access"],["partners","Partner commissions"],["records","Activity"]].map(([id,label])=><button key={id} type="button" aria-pressed={section===id} disabled={busy||Boolean(action)} onClick={()=>{setSection(id);setError("");setNotice("");if(id==="partners")setKind("rate");if(id==="personal")setKind("pass");}}>{label}</button>)}</nav>
+  <nav className="bmw-money-owner-nav" aria-label="Financial management sections">{[["pricing","Pricing"],["campaigns","Campaigns"],["personal","Personal offers & access"],["partners","Partner commissions"],["records","Activity"],...(customerIdentityPreview?[["insights","Customer insights"]]:[])].map(([id,label])=><button key={id} type="button" aria-pressed={section===id} disabled={busy||Boolean(action)} onClick={()=>{setSection(id);setError("");setNotice("");if(id==="partners")setKind("rate");if(id==="personal")setKind("pass");}}>{label}</button>)}</nav>
   {section==="pricing"&&<div className="bmw-money-owner-content"><OwnerDraftPrices client={client}/><OwnerMonthlyPrices client={client}/>{(import.meta.env.VITE_FLEX_PUBLISH_REVIEW !== "false" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co")&&<OwnerFlexPrices client={client}/>}</div>}
+  {section==="insights"&&customerIdentityPreview&&<OwnerDiscoverySummary client={client}/>}
   {section==="campaigns"&&<div className="bmw-money-owner-content"><OwnerTemplateOffers client={client}/><OwnerShortOffers client={client}/></div>}
   {["personal","partners","records"].includes(section)&&<button type="button" className="bhavishya-secondary" disabled={busy} onClick={()=>{setVersion(v=>v+1);setAction(null);}}>Refresh records</button>}
   {["personal","partners","records"].includes(section)&&overview?.enabled===false&&<p className="bmw-money-info" role="status">Special grants and commission changes are not released yet. Regular pricing and campaign controls are separate.</p>}
