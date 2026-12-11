@@ -1,3 +1,4 @@
+import RefundNotifications from "./RefundNotifications.jsx";
 import {useRefundApi} from "./useRefundApi.js";
 import {CustomerRefundPanel} from "./RefundPanels.jsx";
 import React,{useEffect,useRef,useState} from "react";
@@ -55,6 +56,7 @@ export default function FinanceHistory({client,projectId=null,sites=[],disabled=
   {activeRefundApi?.released===true&&["fulfilled","captured_pending","late_payment_review"].includes(row.status)&&<CustomerRefundPanel order={row} api={activeRefundApi} disabled={disabled||Boolean(cancelling)}/>}
   </article>;
  })}
+ {state&&activeRefundApi?.released===true&&<RefundNotifications api={activeRefundApi} revision={revision} orders={state.rows.map(r=>r.id)}/>}
  {state?.has_more&&<p>Showing the latest 50 orders. Contact support for older records.</p>}
  <button className="studio-secondary" type="button" disabled={disabled||Boolean(cancelling)} onClick={()=>setRevision(v=>v+1)}>Refresh history</button>
  <p className="fv2-footnote">These are Test Mode order records, not tax invoices or confirmation of refunds.</p>
