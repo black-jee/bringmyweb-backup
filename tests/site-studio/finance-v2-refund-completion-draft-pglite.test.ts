@@ -61,7 +61,7 @@ Deno.test("verified completion is atomic, idempotent and supports subsequent par
  await assert.rejects(()=>recover(i.receipt,"b".repeat(64)),/refund_execution_evidence_conflict/);
  return v;
  };
- const finish=(i:any,retained:string|null)=>call("select private.finance_v2_finalize_refund($1,$2,0,0,'verified-cost','Verified completion evidence') v",[i.request_id,retained]);
+ const finish=(i:any,retained:string|null)=>call("select public.finance_v2_owner_finalize_refund($1,$2,0,0,'verified-cost','Verified completion evidence') v",[i.request_id,retained]);
  const queue=()=>call("select private.finance_v2_owner_refund_queue(50,0) v");
  const hold=()=>call("select private.finance_v2_refund_request_hold($1) v",[id(10)]);
  await actor(2);
@@ -93,6 +93,9 @@ Deno.test("verified completion is atomic, idempotent and supports subsequent par
  await assert.rejects(()=>q("insert into private.finance_v2_test_payout_receipts(order_id,amount_minor) values($1,100)",[id(10)]),/finance_v2_old_payout_path_retired/);assert.equal(await hold(),true);assert.equal((await queue())[0].status,"processing");
  await assert.rejects(()=>finish(i,"2026-12-21T00:00:00Z"));
  await observe(i,"rfnd_first");
+ const context=()=>call("select public.finance_v2_owner_refund_finalization_context($1) v",[i.request_id]);
+ const ctx=await context();assert.equal(ctx.full_refund,false);assert.equal(ctx.cumulative_minor,10000);assert.equal(ctx.referred,true);assert.equal(ctx.has_settlement,true);
+ await actor(2);await assert.rejects(context,/finance_v2_owner_mfa_required/);await actor(1);
  await actor(2);assert.equal((await list())[0].status,"reconciling");await assert.rejects(queue,/finance_v2_owner_mfa_required/);
  await assert.rejects(()=>finish(i,"2026-12-21T00:00:00Z"),/finance_v2_owner_mfa_required/);
  await actor(1);await assert.rejects(()=>finish(i,"2027-01-01T00:00:00Z"),/refund_access_end_invalid/);
@@ -104,7 +107,11 @@ Deno.test("verified completion is atomic, idempotent and supports subsequent par
  await actor(2);assert.equal((await list())[0].status,"processed");
  await actor(3);await assert.rejects(list,/refund_order_unavailable/);
  const second=await request(1001,20000);assert.equal(second.baseline_refunded_minor,10000);
- await observe(second,"rfnd_second");await finish(second,null);
+ await observe(second,"rfnd_second");
+ const full=await call("select public.finance_v2_owner_refund_finalization_context($1) v",[second.request_id]);
+ assert.equal(full.full_refund,true);assert.equal(full.cumulative_minor,30000);
+ assert.equal(new Date(full.retained_end_limit).toISOString(),new Date("2026-12-21T00:00:00Z").toISOString());
+ await finish(second,null);
  assert.equal(await pending(2),false);
 
  assert.equal(await hold(),false);
