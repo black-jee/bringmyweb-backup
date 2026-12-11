@@ -73,7 +73,7 @@ begin
  if v_actor is null or not coalesce(private.is_active_account(),false) then raise exception 'refund_sign_in_required' using errcode='42501';end if;
  if not exists(select 1 from private.finance_v2_orders where id=p_order and account_id=v_actor and payment_mode='test') then raise exception 'refund_order_unavailable' using errcode='42501';end if;
  select coalesce(jsonb_agg(to_jsonb(x) order by x.requested_at desc,x.id),'[]'::jsonb) into result
- from (select r.id,r.reason,r.requested_at,r.standard_deadline,r.within_window,d.approved_minor,
+ from (select r.id,r.reason,r.policy_version,r.requested_at,r.standard_deadline,r.within_window,d.approved_minor,
  case when r.status='processed' then 'processed'
  when r.status='rejected' then 'rejected'
  when r.status='requested' then 'under_review'
