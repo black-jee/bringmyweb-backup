@@ -1,0 +1,12 @@
+.fv2-refund-panel,.fv2-refund-form,.fv2-refund-record{display:grid;gap:10px;min-width:0;overflow-wrap:anywhere}
+.fv2-refund-panel{border-top:1px solid #dce4ef;padding-top:12px}
+.fv2-refund-panel h3,.fv2-refund-owner h3{margin:0;font-size:1rem;color:#25344e}
+.fv2-refund-record{border:1px solid #dce4ef;border-radius:12px;padding:12px;background:#fff;color:#25344e}
+.fv2-refund-record small,.fv2-refund-form small{color:#53627b;font-size:.78rem;line-height:1.5}
+.fv2-refund-form label{display:grid;gap:5px;font-weight:650;font-size:.86rem}
+.fv2-refund-form input:not([type=checkbox]),.fv2-refund-form select,.fv2-refund-form textarea{width:100%;box-sizing:border-box;min-height:44px;border:1px solid #b8c8df;border-radius:9px;padding:9px;font:inherit;color:#25344e;background:#fff}
+.fv2-refund-form textarea{resize:vertical}
+.fv2-refund-form button,.fv2-refund-panel button,.fv2-refund-owner button{min-height:44px;white-space:normal}
+.fv2-refund-form :focus-visible,.fv2-refund-panel :focus-visible,.fv2-refund-owner :focus-visible{outline:3px solid #aaa6ee;outline-offset:2px}
+.fv2-refund-panel [role=alert],.fv2-refund-owner [role=alert]{color:#8c283a;background:#fff1f3;padding:10px;border-radius:8px}
+@media(max-width:520px){.fv2-refund-record{padding:10px}.fv2-refund-form select,.fv2-refund-form textarea,.fv2-refund-form input:not([type=checkbox]){font-size:16px}}
