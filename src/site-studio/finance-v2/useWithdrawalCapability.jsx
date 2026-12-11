@@ -8,7 +8,7 @@ export function useWithdrawalCapability(client,refreshKey){
   if(!scoped)return;
   let live=true,generation=0,timer=null,controller=null;
   const refresh=()=>{const current=++generation;controller?.abort();clearTimeout(timer);setResult(null);
-   timer=setTimeout(async()=>{if(!live||generation!==current)return;controller=new AbortController();const signal=controller.signal;const timeout=setTimeout(()=>controller?.abort(),12000);
+   timer=setTimeout(async()=>{if(!live||generation!==current)return;const requestController=new AbortController();controller=requestController;const signal=requestController.signal;const timeout=setTimeout(()=>requestController.abort(),12000);
    try{const r=await client.rpc("finance_v2_withdrawal_capability").abortSignal(signal);if(live&&generation===current)setResult({client,mode:withdrawalPresentation({...settings,capability:r.error?null:r.data})});}
    catch{if(live&&generation===current)setResult({client,mode:"paused"});}finally{clearTimeout(timeout);}
    },0);
