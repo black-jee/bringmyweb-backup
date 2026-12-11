@@ -51,7 +51,10 @@ test("Site scoped read model does not return another website's reserved order or
 
 test("Active publishing is separate from optional purchase and uses website-scoped validity",()=>{
  const publish=read("finance-v2/FinancePublish.jsx"),workspace=read("SiteStudioWorkspace.jsx");
- assert.match(publish,/const showExistingAccess=hasExistingAccess&&state&&!order&&\[null,"checkout_closed","legacy_access_review","other_checkout"\]\.includes\(state\.block\)/);
+ assert.match(publish,/const showExistingAccess=hasExistingAccess&&state&&\(!order\?\[null,"checkout_closed","legacy_access_review","other_checkout"\]\.includes\(state\.block\):Boolean\(matching\)\)/);
+ assert.match(publish,/showExistingAccess&&order&&<div className="fv2-access">/);
+ assert.match(publish,/if\(!matching\|\|!orderDraftChanged\|\|order\.provider_status!=="captured"\)throw Error\("recovery"\)/);
+ assert.match(publish,/rpc\("finance_v2_confirm_publication_recovery",\{p_order:order\.id,p_draft:draftId,p_expected_revision:state\.draft_revision\}\)/);
  assert.match(publish,/showExistingAccess&&state\.block===null&&!extendOpen\?null/);
  assert.match(publish,/hasExistingAccess&&expiry&&<p>Valid until/);
  assert.match(workspace,/accessExpiresAt=\{trialEntitlement\.expiresAt\}/);
