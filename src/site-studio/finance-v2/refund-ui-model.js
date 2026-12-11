@@ -39,3 +39,17 @@ export function validateRefundOwnerRows(rows){
  }
  return rows;
 }
+
+// The payment-history projection is authoritative. Completed request records
+// also prevent a stale history snapshot from offering an exhausted balance.
+export function refundRequestAvailability(order,rows){
+ if(order?.refund_state==="review_required")return "review";
+ if(order?.refund_state==="full")return "exhausted";
+ const captured=order?.captured_minor;
+ if(minor(captured)&&captured>0&&Array.isArray(rows)){
+  const completed=rows.reduce((sum,r)=>sum+(r.status==="processed"&&minor(r.approved_minor)?r.approved_minor:0),0);
+  if(completed>captured)return "review";
+  if(completed===captured)return "exhausted";
+ }
+ return "available";
+}
