@@ -5,7 +5,8 @@ import {createRefundApi} from "../../src/site-studio/finance-v2/refund-api.js";
 import "../../src/site-studio/bhavishya-dashboard.css";
 import "../../src/site-studio/finance-v2/finance-v2-publish.css";
 const id=n=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0"),order=id(1),request=id(2),project=id(3);
-let current=null;
+const full=new URLSearchParams(location.search).has("full"),review=new URLSearchParams(location.search).has("review");
+let current=full?{id:request,order_id:order,project_id:project,plan_label:"Monthly",details:"Synthetic full refund",reason:"technical_failure",status:"processed",requested_at:"2026-12-11T00:00:00Z",standard_deadline:"2026-12-13T00:00:00Z",within_window:true,approved_minor:30000,captured_minor:30000,remaining_minor:0,submission_claimed:true,policy_version:"refund-v1-72h"}:null;
 const stats=window.refundFixture={requests:0,decisions:0,submissions:0,recoveries:0,finalizations:0};
 const check=(ok)=>{if(!ok)throw Error("fixture identity or state mismatch");};
 const api=createRefundApi({
@@ -42,6 +43,6 @@ const api=createRefundApi({
 },{target:"Testing001",mode:"test",released:true});
 function App(){
  const [view,setView]=React.useState("customer");
- return <main style={{maxWidth:960,margin:"auto",padding:12}}><nav><button onClick={()=>setView("customer")}>Customer fixture</button><button onClick={()=>setView("owner")}>Owner fixture</button></nav>{view==="customer"?<CustomerRefundPanel order={{id:order}} api={api}/>:<OwnerRefundPanel api={api}/>}</main>;
+ return <main style={{maxWidth:960,margin:"auto",padding:12}}><nav><button onClick={()=>setView("customer")}>Customer fixture</button><button onClick={()=>setView("owner")}>Owner fixture</button></nav>{view==="customer"?<CustomerRefundPanel order={{id:order,captured_minor:30000,refund_state:review?"review_required":full?"partial":"none"}} api={api}/>:<OwnerRefundPanel api={api}/>}</main>;
 }
 createRoot(document.getElementById("root")).render(<App/>);
