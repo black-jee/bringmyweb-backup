@@ -19,10 +19,11 @@ export function parseFinanceV2Request(body){
  if(body.action==="verify"&&keys==="action,orderRecordId,paymentId,signature"&&typeof body.paymentId==="string"&&PAYMENT.test(body.paymentId)&&typeof body.signature==="string"&&/^[a-f0-9]{64}$/i.test(body.signature))return body;
  throw Error("invalid_request");
 }
-export async function runFinanceV2Provider({body,actor,config,userClient,admin,request}){
+export async function runFinanceV2Provider({body,actor,config,userClient,admin,request,expectedWebhook=null}){
  if(config.url!=="https://vctyqqzedytovfsayqae.supabase.co"||config.mode!=="test"||config.lane!=="true"||!/^rzp_test_[A-Za-z0-9]+$/.test(config.keyId||"")||!config.keySecret||!UUID.test(actor||""))return unavailable();
  let input;try{input=parseFinanceV2Request(body);}catch{return reply(400,{error:"finance_v2_invalid_request"});}
  const id=input.orderRecordId;
+ if(expectedWebhook!==null&&(input.action!=="check"||!ORDER.test(expectedWebhook.orderId||"")||!PAYMENT.test(expectedWebhook.paymentId||"")))return pending(id);
  // The database chooses whether this exact order carries historical validity.
  // Never accept historical identities or proof from the browser.
  const verifyHistorical=async(project)=>{
@@ -75,12 +76,14 @@ export async function runFinanceV2Provider({body,actor,config,userClient,admin,r
    if(!match||!ORDER.test(match.id||"")||match.receipt!==o.receipt||match.amount!==o.amount_minor||match.currency!=="INR"||!["created","attempted","paid"].includes(match.status))return pending(id);
    const confirmed=await request("orders/"+match.id,"GET");
    if(!good(confirmed)||confirmed.body.id!==match.id||confirmed.body.receipt!==o.receipt||confirmed.body.amount!==o.amount_minor||confirmed.body.currency!=="INR")return pending(id);
+   if(expectedWebhook&&match.id!==expectedWebhook.orderId)return pending(id);
    const attached=await admin.rpc("finance_v2_attach_provider",{p_order:id,p_provider:match.id,p_receipt:o.receipt,p_amount:o.amount_minor,p_currency:"INR"});
    if(attached.error||attached.data!==true)return pending(id);
    o={...o,status:"created",provider_order_id:match.id};
   }
   if(!ORDER.test(o.provider_order_id||"")||!["created","captured"].includes(o.status))return pending(id);
   if(input.action==="verify"&&!await verifyRazorpayCheckoutSignature(o.provider_order_id,input.paymentId,input.signature,config.keySecret))return reply(401,{error:"finance_v2_invalid_signature"});
+  if(expectedWebhook&&o.provider_order_id!==expectedWebhook.orderId)return pending(id);
   const orderResult=await request("orders/"+o.provider_order_id,"GET");
   const order=orderResult.body;
   if(!good(orderResult)||order.id!==o.provider_order_id||order.receipt!==o.receipt||order.amount!==o.amount_minor||order.currency!=="INR")return pending(id);
@@ -98,7 +101,7 @@ export async function runFinanceV2Provider({body,actor,config,userClient,admin,r
   if(assessment.kind!=="capture"||!assessment.capture)return pending(id);
   const selected=attempts.body.items.find(p=>p.id===assessment.capture.paymentId);
   if(!selected)return pending(id);
-  if(input.action==="verify"&&selected.id!==input.paymentId)return pending(id);
+  if((input.action==="verify"&&selected.id!==input.paymentId)||(expectedWebhook&&selected.id!==expectedWebhook.paymentId))return pending(id);
   const result=await request("payments/"+selected.id,"GET");
   if(!good(result))return pending(id);
   const payment=result.body;
