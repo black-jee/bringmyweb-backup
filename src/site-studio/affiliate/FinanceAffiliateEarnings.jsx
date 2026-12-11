@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from "react";
-const labels={review_required:"Payment review",publishing_pending:"Publishing pending",cost_review_pending:"Commission calculation pending",simulation_recorded:"Test payout recorded",reviewed_test_only:"Reviewed · Test Mode"};
+const labels={review_required:"Payment review",publishing_pending:"Publishing pending",cost_review_pending:"Commission calculation pending",holding_period:"15-day commission hold",simulation_recorded:"Test payout recorded",reviewed_test_only:"Reviewed · Test Mode"};
 const money=n=>(n/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function validateAffiliateEarnings(d){
