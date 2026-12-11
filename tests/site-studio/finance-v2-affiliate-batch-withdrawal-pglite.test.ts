@@ -43,7 +43,12 @@ Deno.test("batch withdrawals use one immutable allocation, minimum ₹500, curre
  await db.exec(old.replace("drop function private.finance_v2_commission_hold_until(uuid);",""));
  await db.exec(await patchBaseline(await read("../../supabase/proposals/finance-v2-affiliate-commission-hold.sql")));
  await db.exec(await read("./fixtures/finance-v2-batch-withdrawal-prior-functions.sql"));
- await db.exec(await patchBaseline(await read("../../supabase/proposals/finance-v2-affiliate-batch-withdrawals.sql")));
+ const batch=await patchBaseline(await read("../../supabase/proposals/finance-v2-affiliate-batch-withdrawals.sql"));
+ const rollback=await read("../../supabase/proposals/finance-v2-affiliate-batch-withdrawals-rollback.sql");
+ await db.exec(batch);
+ await db.exec(rollback);
+ assert.equal((await db.query<{absent:boolean}>("select to_regclass('private.finance_v2_withdrawal_requests') is null absent")).rows[0].absent,true);
+ await db.exec(batch);
  for(const u of [2,3])await q("insert into auth.users values($1,null,'{}')",[id(u)]);
  await q("insert into private.bmw_affiliates values($1,$2,'active','PARTNERAAAA1'),($3,$4,'active','PARTNERBBBB2')",[id(10),id(2),id(20),id(3)]);
  await q("insert into private.bmw_test_affiliate_destinations(affiliate_id,status,vpa) values($1,'approved','alpha@test'),($2,'approved','beta@test')",[id(10),id(20)]);
@@ -63,10 +68,16 @@ Deno.test("batch withdrawals use one immutable allocation, minimum ₹500, curre
  const decision=async(req:string,status:string,amount:number,action:string,ref:string|null=null)=>(await db.query<{d:any}>("select public.finance_v2_owner_review_test_withdrawal($1,$2,$3::bigint,$4,$5,'Fixture decision reason') d",[req,status,amount,action,ref])).rows[0].d;
  await db.exec("set role authenticated");await actor(2);
  let d=await overview();assert.equal(d.eligible_minor,55000);assert.equal(d.pending_minor,130000);assert.equal(d.referrals,4);assert.equal(d.paid_referrals,4);assert.equal(d.personal_rate.rate_bps,5000);assert.equal(d.standard_rate_min,1500);assert.equal(d.payable,false);
+ await db.exec("reset role");
+ await q("insert into private.bmw_test_affiliate_payouts values('SIM-LEGACY-001',$1,'requested')",[id(10)]);
+ await db.exec("set role authenticated");
+ await assert.rejects(()=>request(55000),/open_earlier_test_withdrawal/);
+ await db.exec("reset role");await q("delete from private.bmw_test_affiliate_payouts where reference='SIM-LEGACY-001'");await db.exec("set role authenticated");
  await assert.rejects(()=>request(50000),/balance_changed/);
  const first=await request(55000);assert.equal(first.status,"requested");assert.equal((await request(55000)).id,first.id);
  d=await overview();assert.equal(d.eligible_minor,0);assert.equal(d.reserved_minor,55000);
  await assert.rejects(()=>q("select public.bmw_test_affiliate_submit_upi('changed@test')"),/open_v2_test_withdrawal/);
+ await assert.rejects(()=>q("select public.bmw_test_affiliate_request()"),/open_v2_test_withdrawal/);
  await assert.rejects(()=>decision(first.id,"requested",55000,"approve"),/owner_required/);
  await actor(3);assert.equal((await overview()).eligible_minor,49999);assert.equal((await overview()).requests.length,0);await assert.rejects(()=>request(49999),/minimum_500/);
  await actor(1);
@@ -87,5 +98,9 @@ Deno.test("batch withdrawals use one immutable allocation, minimum ₹500, curre
  const history=(await db.query<{d:any}>("select public.finance_v2_my_affiliate_earnings() d")).rows[0].d;assert.equal(history.rows.filter((r:any)=>r.status==="simulation_recorded").length,2);
  await db.exec("reset role");assert.equal((await db.query<{n:number}>("select count(*)::integer n from private.finance_v2_test_payout_receipts")).rows[0].n,2);
  await db.exec("set role anon");await assert.rejects(overview,/permission denied/);
+ await db.exec("reset role");
+ await assert.rejects(()=>db.exec(rollback),/batch_history_must_be_retained/);
+ await db.exec("rollback");
+ assert.equal((await db.query<{n:number}>("select count(*)::integer n from private.finance_v2_withdrawal_requests")).rows[0].n,2);
  }finally{await db.close();}
 });
