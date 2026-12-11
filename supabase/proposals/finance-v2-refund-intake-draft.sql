@@ -54,7 +54,7 @@ begin
   return jsonb_build_object('request_id',r.id,'status',r.status,'within_window',r.within_window,'deadline',r.standard_deadline);
  end if;
  select * into c from private.finance_v2_captures where order_id=o.id for update;
- if not found or c.currency<>'INR' or c.amount_minor<>o.amount_minor or c.recorded_at is null or not isfinite(c.recorded_at) then raise exception 'refund_capture_required';end if;
+ if not found or c.currency is distinct from 'INR' or c.amount_minor is distinct from o.amount_minor or c.amount_minor is null or c.amount_minor<=0 or c.recorded_at is null or not isfinite(c.recorded_at) then raise exception 'refund_capture_required';end if;
  select coalesce(sum(amount_minor),0) into refunded from private.finance_v2_refunds where order_id=o.id;
  if refunded>=c.amount_minor then raise exception 'refund_no_remaining_amount';end if;
  if exists(select 1 from private.finance_v2_refund_requests where order_id=o.id and status in ('requested','approved')) then raise exception 'refund_request_already_open';end if;
@@ -84,7 +84,7 @@ begin
  if r.status<>'requested' then raise exception 'refund_request_not_open';end if;
  select * into strict c from private.finance_v2_captures where order_id=o.id for update;
  select coalesce(sum(amount_minor),0) into refunded from private.finance_v2_refunds where order_id=o.id;
- if p_amount>least(c.amount_minor-refunded,r.remaining_at_request_minor) and p_decision='approved' then raise exception 'refund_amount_exceeds_remaining';end if;
+ if p_decision='approved' and (c.currency is distinct from 'INR' or c.amount_minor is distinct from r.captured_minor or p_amount>least(c.amount_minor-refunded,r.remaining_at_request_minor)) then raise exception 'refund_amount_exceeds_remaining';end if;
  if p_decision='approved' and not r.within_window and r.reason in ('changed_mind','accidental_purchase','other') then raise exception 'refund_exception_required';end if;
  insert into private.finance_v2_refund_decisions(request_id,actor,decision,approved_minor,reason) values(r.id,actor,p_decision,p_amount,why);
  update private.finance_v2_refund_requests set status=p_decision where id=r.id;
