@@ -31,6 +31,10 @@ Deno.test("net withdrawal settles refund debt once and preserves original receip
  where a.affiliate_id=p_affiliate and not exists(select 1 from private.finance_v2_test_payout_receipts p where p.order_id=a.order_id)
  $$;`);
  for(const file of ["intake","commission","net-withdrawal","net-workflow"])await db.exec(await read("../../supabase/proposals/finance-v2-refund-"+file+"-draft.sql"));
+ // Isolated release guard fixture: the full release module is tested separately.
+ await db.exec(`create function private.finance_v2_require_refund_release() returns void language plpgsql as $fixture$
+ begin if current_setting('fixture.refund_release',true) is distinct from 'yes' then raise exception 'finance_v2_refund_release_closed';end if;end $fixture$;`);
+ await db.exec(await read("../../supabase/proposals/finance-v2-refund-net-api-draft.sql"));
  const q=(s:string,p:unknown[]=[])=>db.query(s,p);
  const call=async(s:string,p:unknown[]=[]) => (await db.query<{v:any}>(s,p)).rows[0].v;
  await q("select set_config('fixture.actor',$1,false),set_config('fixture.mfa','yes',false)",[id(1)]);
@@ -93,6 +97,15 @@ Deno.test("net withdrawal settles refund debt once and preserves original receip
  const partial=await call("select private.finance_v2_reconcile_refund_commission($1,0,1,200000,0,0,'verified-partial','Verified partial refund evidence') v",[id(15)]);
  assert.equal(partial.corrected_minor,60000);
  const adjusted=await quote();
+ await actor(30);
+ await assert.rejects(()=>call("select public.finance_v2_my_net_withdrawal() v"),/finance_v2_refund_release_closed/);
+ await q("select set_config('fixture.refund_release','yes',false)");
+ const balance=await call("select public.finance_v2_my_net_withdrawal() v");
+ assert.equal(balance.net_minor,70000);assert.equal(balance.items,undefined);assert.equal(balance.affiliate_id,undefined);assert.equal(balance.payable,false);
+ await assert.rejects(()=>call("select public.finance_v2_owner_net_withdrawals(50,0) v"),/finance_v2_owner_mfa_required/);
+ await actor(1);
+ assert.equal((await call("select public.finance_v2_owner_net_withdrawals(50,0) v")).length,2);
+ for(const role of ["anon","service_role"])assert.equal(await call("select has_function_privilege($1,'public.finance_v2_my_net_withdrawal()','execute') v",[role]),false);
  assert.equal(adjusted.gross_minor,130000);
  assert.equal(adjusted.recovery_due_minor,60000);
  assert.equal(adjusted.net_minor,70000);
