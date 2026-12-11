@@ -8,6 +8,8 @@ import OwnerProblemReports from "../../src/site-studio/OwnerProblemReports.jsx";
 import "../../src/site-studio/bhavishya-dashboard.css";
 import "../../src/site-studio/finance-v2/finance-owner-workspace.css";
 import "../../src/site-studio/finance-v2/finance-v2-publish.css";
+// The account menu uses the real customer workspace geometry, including the unread dot.
+import "../../src/site-studio/site-studio-app.css";
 const id="00000000-0000-4000-8000-000000000001",now="2026-12-11T00:00:00Z",deadline="2026-12-14T00:00:00Z";
 let count=1;const stats=window.visibilityFixture={calls:[],unexpected:0};
 const row={id,order_id:id,project_id:id,plan_label:"Synthetic 90-day plan",reason:"technical_failure",details:"Synthetic refund request",mobile_number:"0000000000",capture_recorded_at:now,requested_at:now,standard_deadline:deadline,within_window:true,policy_version:"legacy-manual-review",captured_minor:24900,remaining_minor:24900,approved_minor:null,status:"under_review",submission_claimed:false};
