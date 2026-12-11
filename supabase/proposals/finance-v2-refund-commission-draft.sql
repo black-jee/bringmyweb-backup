@@ -44,7 +44,7 @@ begin
  perform pg_advisory_xact_lock(hashtextextended(o.project_id::text,0));
  select * into strict a from private.finance_v2_first_acquisitions where order_id=o.id and account_id=o.account_id and eligibility='referred' and affiliate_id is not null;
  select * into strict c from private.finance_v2_commission_cost_reviews where order_id=o.id order by revision desc limit 1;
- if c.revision<>p_expected_cost_revision or c.captured_minor<>a.captured_minor or a.captured_minor<>o.amount_minor or c.rate_bps<>a.rate_bps or c.commission_minor is null then raise exception 'refund_commission_cost_changed';end if;
+ if c.revision is distinct from p_expected_cost_revision or c.captured_minor is distinct from a.captured_minor or a.captured_minor is distinct from o.amount_minor or c.rate_bps is distinct from a.rate_bps or c.commission_minor is null then raise exception 'refund_commission_cost_changed';end if;
  select coalesce(sum(amount_minor),0) into total from private.finance_v2_refunds where order_id=o.id;
  if total<>p_expected_refunded or total>o.amount_minor then raise exception 'refund_commission_evidence_changed';end if;
  if p_retained_tax::bigint+p_retained_gateway>o.amount_minor then raise exception 'refund_commission_cost_invalid';end if;
@@ -69,7 +69,7 @@ returns jsonb language sql stable set search_path='' as $f$
  select jsonb_build_object('order_id',o.id,'refunded_minor',f.total,'original_minor',c.commission_minor,
  'corrected_minor',case when f.total=0 then c.commission_minor when r.refunded_minor=f.total and r.cost_revision=c.revision then r.corrected_commission_minor else null end,
  'paid_minor',coalesce(p.amount_minor,0),
- 'gross_recovery_minor',case when f.total=0 then greatest(0,coalesce(p.amount_minor,0)-c.commission_minor) when r.refunded_minor=f.total and r.cost_revision=c.revision then greatest(0,coalesce(p.amount_minor,0)-r.corrected_commission_minor) else null end,
+ 'gross_recovery_minor',case when c.commission_minor is null then null when f.total=0 then greatest(0,coalesce(p.amount_minor,0)-c.commission_minor) when r.refunded_minor=f.total and r.cost_revision=c.revision then greatest(0,coalesce(p.amount_minor,0)-r.corrected_commission_minor) else null end,
  'review_required',private.finance_v2_refund_request_hold(o.id) or c.revision is null or (f.total>0 and (r.refunded_minor is distinct from f.total or r.cost_revision is distinct from c.revision)))
  from private.finance_v2_orders o
  join private.finance_v2_first_acquisitions a on a.order_id=o.id and a.eligibility='referred'
