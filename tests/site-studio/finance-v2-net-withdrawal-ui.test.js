@@ -18,7 +18,8 @@ test("owner queue and receipt enforce exact net amounts and simulation identity"
 });
 test("cutover selection is exclusive and unavailable net capability cannot mutate",()=>{
  for(const file of ["affiliate/FinanceAffiliateOverview.jsx","finance-v2/FinanceTestWithdrawalRequests.jsx"]){
- const source=readFileSync(new URL("../../src/site-studio/"+file,import.meta.url),"utf8");assert.match(source,/NET_WITHDRAWAL_SELECTED\?<Net/);
+ const source=readFileSync(new URL("../../src/site-studio/"+file,import.meta.url),"utf8");assert.match(source,/const status=useWithdrawalCapability\(client/);
+ assert.match(source,/status\.mode==="net"\?<Net[^>]+\/>:status\.mode==="legacy"\?<Legacy[^>]+\/>:<WithdrawalReleaseStatus/);
  }
  const source=readFileSync(new URL("../../src/site-studio/finance-v2/NetWithdrawalPanels.jsx",import.meta.url),"utf8");
  assert.match(source,/VITE_FINANCE_V2_REFUNDS_ENABLED==="true"/);
