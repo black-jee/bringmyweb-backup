@@ -15,15 +15,19 @@ export async function checkSiteLegacyPayments(client,{projectId,draftId}){
  if(!seen.size)return {kind:"no_targets",checked:0};
  let checked=0,verified=0,unpaid=0,pending=0;
  for(const target of r.data.targets){
-  const response=await client.functions.invoke("reconcile-site-test-payment-order",{body:{orderId:target.order_id}});
-  const data=response.data;
-  if(response.error||data?.ok!==true||data.reconciled!==true)return {kind:"unconfirmed",checked,verified,unpaid,pending};
+  let response;
+  try{response=await client.functions.invoke("reconcile-site-test-payment-order",{body:{orderId:target.order_id}});}
+  catch{return {kind:"unconfirmed",checked,verified,unpaid,pending};}
+  const data=response?.data;
+  if(response?.error||data?.ok!==true||data.reconciled!==true)return {kind:"unconfirmed",checked,verified,unpaid,pending};
   if(data.payment==="verified"&&data.published===true)verified++;
   else if(data.payment==="not_paid")unpaid++;
   else if(data.payment==="captured_publication_pending"&&data.evidenceRecorded===true)pending++;
   else if(data.payment==="awaiting_verified_webhook")pending++;
   else return {kind:"unconfirmed",checked,verified,unpaid,pending};
   checked++;
+  // A confirmed or pending capture changes the financial state. Refresh before checking another order.
+  if(verified>0||pending>0)break;
  }
  return {kind:"checked",checked,verified,unpaid,pending};
 }
