@@ -17,7 +17,7 @@ Deno.test("verified completion is atomic, idempotent and supports subsequent par
  create table private.bmw_affiliate_payouts(bank_reference text);
  create function private.finance_v2_withdrawable_test_items(p_affiliate uuid) returns table(order_id uuid,account_id uuid,cost_revision integer,amount_minor bigint) language sql stable as $fixture$ select null::uuid,null::uuid,null::integer,null::bigint where false $fixture$;
  create or replace function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('role',current_setting('fixture.role',true)) $$;`);
- for(const file of ["intake","commission","access","execution","completion","owner-queue","net-withdrawal","release-api"])await db.exec(await read("../../supabase/proposals/finance-v2-refund-"+file+"-draft.sql"));
+ for(const file of ["intake","commission","access","execution","completion","owner-queue","net-withdrawal","release-api","notifications"])await db.exec(await read("../../supabase/proposals/finance-v2-refund-"+file+"-draft.sql"));
  const q=(s:string,p:unknown[]=[])=>db.query(s,p);
  const call=async(s:string,p:unknown[]=[]) => (await db.query<{v:any}>(s,p)).rows[0].v;
  const actor=(n:number,mfa="yes")=>q("select set_config('fixture.actor',$1,false),set_config('fixture.mfa',$2,false)",[id(n),mfa]);
@@ -58,6 +58,7 @@ Deno.test("verified completion is atomic, idempotent and supports subsequent par
  await actor(1);await assert.rejects(()=>finish(i,"2027-01-01T00:00:00Z"),/refund_access_end_invalid/);
  assert.equal(await call("select count(*)::int v from private.finance_v2_refund_commission_adjustments"),0);
  assert.equal(await hold(),true);
+ assert.equal(await call("select count(*)::int v from private.finance_v2_refund_notifications where event='processed'"),0);
  const first=await finish(i,"2026-12-21T00:00:00Z");assert.equal(first.status,"processed");
  assert.equal((await finish(i,"2026-12-21T00:00:00Z")).duplicate,true);assert.equal((await queue())[0].remaining_minor,20000);assert.equal((await queue())[0].status,"processed");assert.equal(await hold(),false);
  await actor(2);assert.equal((await list())[0].status,"processed");
@@ -68,6 +69,15 @@ Deno.test("verified completion is atomic, idempotent and supports subsequent par
  await q("update private.finance_v2_refund_release set enabled=true,withdrawal_cutover_ready=true,publishing_cutover_ready=true,provider_acceptance_ready=true,retention_ready=true,policy_ready=true");
  await actor(2);assert.equal((await call("select public.finance_v2_refund_capability() v")).released,true);
  assert.equal((await call("select public.finance_v2_list_refund_requests($1) v",[id(10)])).length,2);
+ const notices=await call("select public.finance_v2_my_refund_notifications(30) v");
+ assert.equal(notices.length,6);
+ assert.equal(notices.filter((n:any)=>n.event==="processed").length,2);
+ assert.equal(notices.filter((n:any)=>n.event==="processed").reduce((sum:number,n:any)=>sum+n.amount_minor,0),30000);
+ assert.equal(notices.every((n:any)=>n.order_id===id(10)&&n.account_id===undefined&&n.details===undefined),true);
+ await actor(3);assert.deepEqual(await call("select public.finance_v2_my_refund_notifications(30) v"),[]);
+ await actor(2);
+ await assert.rejects(()=>q("delete from private.finance_v2_refund_notifications"),/refund_commission_history_immutable/);
+ for(const role of ["anon","service_role"])assert.equal(await call("select has_function_privilege($1,'public.finance_v2_my_refund_notifications(integer)','execute') v",[role]),false);
  await assert.rejects(()=>call("select public.finance_v2_list_owner_refunds(50,0) v"),/finance_v2_owner_mfa_required/);
  await actor(1);
  assert.equal((await call("select public.finance_v2_list_owner_refunds(50,0) v")).length,2);
