@@ -1,17 +1,17 @@
-name: Finance V2 referral attribution validation
+name: Finance V2 commission hold validation
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
 permissions:
   contents: read
 jobs:
-  referral:
+  commission-hold:
     runs-on: ubuntu-24.04
     timeout-minutes: 4
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 4f42b6003d3bb89e905314e7ea128fe5dbd14827
+          ref: a8d5bb25f6b8e702d5ce91991acb65cdebea9ca5
           persist-credentials: false
-      - name: Validate attribution guard and rollback
-        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-affiliate-attribution-guard-pglite.test.ts
+      - name: Validate commission hold and rollback
+        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-affiliate-commission-hold-pglite.test.ts
