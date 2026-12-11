@@ -18,7 +18,8 @@
     "email",
     "deletion-guard",
     "publication-gate",
-    "renewal"
+    "renewal",
+    "policy"
   ],
   "cutover": [
     "publication-cutover",
