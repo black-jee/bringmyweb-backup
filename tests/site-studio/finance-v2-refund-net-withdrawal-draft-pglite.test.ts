@@ -56,7 +56,7 @@ create trigger fixture_cost_guard before insert on private.finance_v2_commission
  create function private.finance_v2_account_payment_review(uuid) returns boolean language sql as 'select false';
  create function private.finance_v2_affiliate_risk_required(uuid) returns boolean language sql as 'select false';
  create function private.finance_v2_commission_hold_until(uuid) returns timestamptz language sql as 'select now()-interval ''1 day''';
- create table private.finance_v2_settlements(order_id uuid);`);
+`);
  await db.exec(await read("../../supabase/proposals/finance-v2-refund-affiliate-history-followup.sql"));
  const q=(s:string,p:unknown[]=[])=>db.query(s,p);
  const call=async(s:string,p:unknown[]=[]) => (await db.query<{v:any}>(s,p)).rows[0].v;
