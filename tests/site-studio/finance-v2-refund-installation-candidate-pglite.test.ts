@@ -47,6 +47,17 @@ Deno.test("complete refund candidate installs atomically on schema-only Testing0
    end if;
    return jsonb_build_object('id',p_request);
   end $fixture$;`);
+  const mode=async()=>await q("select public.finance_v2_withdrawal_capability()->>'withdrawal_mode' v");
+  assert.equal(await mode(),"legacy");
+  assert.equal(await q("select has_function_privilege('anon','public.finance_v2_withdrawal_capability()','execute') v"),false);
+  await db.exec("update private.finance_v2_refund_release set withdrawal_cutover_ready=true");
+  assert.equal(await mode(),"paused");
+  await db.exec("update private.finance_v2_refund_release set enabled=true,publishing_cutover_ready=true,provider_acceptance_ready=true,retention_ready=true,policy_ready=true");
+  assert.equal(await mode(),"net");
+  await db.exec("update private.finance_v2_refund_release set enabled=false");
+  assert.equal(await mode(),"paused");
+  await db.exec("update private.finance_v2_refund_release set withdrawal_cutover_ready=false,publishing_cutover_ready=false,provider_acceptance_ready=false,retention_ready=false,policy_ready=false");
+  assert.equal(await mode(),"legacy");
   const args="'00000000-0000-4000-8000-000000000100','00000000-0000-4000-8000-000000000101',1,10000,1,";
   const key=(n:number)=>"'00000000-0000-4000-8000-"+String(n).padStart(12,"0")+"'";
   const old=(n:number)=>"select public.finance_v2_reserve_order("+args+key(n)+") v";
