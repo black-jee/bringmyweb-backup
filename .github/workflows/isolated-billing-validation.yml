@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 80c13352753c7fee5a5be38edf684ac407f1e942
+          ref: b8ccb6b40f85742b7bde7794305797ed77e4a0b0
           persist-credentials: false
       - name: Validate exact revision and captured payment recovery
         run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-captured-draft-recovery-pglite.test.ts
