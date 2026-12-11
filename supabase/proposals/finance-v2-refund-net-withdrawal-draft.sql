@@ -33,7 +33,8 @@ create trigger finance_v2_net_item_immutable before update or delete on private.
 -- is not another cash payment. Recomputing from immutable receipts prevents
 -- repeatedly deducting a debt which has already been recovered.
 -- Candidate eligibility retains the existing hold, MFA/risk and cost rules.
--- Refunded earnings remain excluded until the refund resolution gate is built.
+-- Reconciled partial refunds use corrected earnings only if existing risk,
+-- account-review, destination and maturity gates also allow the order.
 create function private.finance_v2_net_withdrawal_quote(p_affiliate uuid,p_accounts uuid[])
 returns jsonb language sql stable set search_path='' as $f$
  with acquired as (
@@ -53,12 +54,12 @@ returns jsonb language sql stable set search_path='' as $f$
    coalesce(jsonb_agg(jsonb_build_object('order_id',order_id,'position',position,'old_cash',old_cash,'receipt_id',receipt_id) order by order_id),'[]'::jsonb) evidence
   from consumed
  ), candidates as (
-  select x.order_id,x.account_id,x.cost_revision,x.amount_minor
+  select x.order_id,x.account_id,x.cost_revision,(a.position->>'corrected_minor')::bigint amount_minor
   from private.finance_v2_withdrawable_test_items(p_affiliate) x
   join acquired a on a.order_id=x.order_id and a.account_id=x.account_id
   where not private.finance_v2_refund_request_hold(x.order_id)
-   and (a.position->>'refunded_minor')::bigint=0
-   and (a.position->>'corrected_minor')::bigint=x.amount_minor
+   and (a.position->>'review_required')::boolean is false
+   and (a.position->>'corrected_minor')::bigint between 1 and x.amount_minor
    and not exists(select 1 from private.finance_v2_net_withdrawal_items i where i.order_id=x.order_id)
  ), totals as (
   select coalesce(sum(amount_minor),0)::bigint gross,
@@ -67,7 +68,7 @@ returns jsonb language sql stable set search_path='' as $f$
  ), facts as (
   select h.cash,h.corrected,t.gross,greatest(0,h.cash-h.corrected) recovery,
     greatest(0,h.corrected-h.cash) credit,
-    h.blocked or exists(select 1 from private.finance_v2_withdrawal_requests w where w.affiliate_id=p_affiliate and w.status in ('requested','approved')) as blocked,
+    h.blocked or exists(select 1 from acquired a where (a.position->>'refunded_minor')::bigint>0 and (a.position->>'corrected_minor' is null or (a.position->>'review_required')::boolean is distinct from false)) or exists(select 1 from private.finance_v2_withdrawal_requests w where w.affiliate_id=p_affiliate and w.status in ('requested','approved')) as blocked,
     h.evidence,t.items
   from history h cross join totals t
  )
