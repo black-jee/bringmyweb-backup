@@ -1,4 +1,4 @@
-name: Finance V2 refund release boundary safety
+name: Finance V2 refund publication proof safety
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 9cdd37bd5a9c5ab8426698008ef6bab87fa1eac2
+          ref: 24e9ed73b32fd8218f9e9d31077e946ae5944645
           persist-credentials: false
       - name: Validate refund execution transport and prior webhook
         run: node --test tests/site-studio/finance-v2-refund-execution-draft.test.js tests/site-studio/finance-v2-paid-webhook-router.test.js tests/site-studio/finance-v2-refund-ui.test.js
