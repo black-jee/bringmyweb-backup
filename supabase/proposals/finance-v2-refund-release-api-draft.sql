@@ -102,4 +102,45 @@ end $f$;
 revoke all on function public.finance_v2_claim_refund_submission(uuid) from public,anon,authenticated,service_role;
 grant execute on function public.finance_v2_claim_refund_submission(uuid) to authenticated;
 
+
+-- Read-only recovery remains available to the owner after intake is closed.
+-- Existing submission permits, not a new execution intent, authorize lookup.
+create function public.finance_v2_refund_recovery_target(p_request uuid)
+returns jsonb language plpgsql security definer set search_path='' as $f$
+declare v_actor uuid:=private.finance_v2_require_owner(); v_result jsonb;
+begin
+ select to_jsonb(i)-'actor'-'created_at' into strict v_result
+ from private.finance_v2_refund_execution_intents i
+ join private.finance_v2_refund_submission_permits p on p.request_id=i.request_id
+ join private.finance_v2_refund_requests r on r.id=i.request_id and r.status in ('approved','processed')
+ join private.finance_v2_orders o on o.id=i.order_id and o.payment_mode='test' and o.currency='INR' and o.account_id=r.account_id
+ where i.request_id=p_request;
+ return v_result;
+end $f$;
+revoke all on function public.finance_v2_refund_recovery_target(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.finance_v2_refund_recovery_target(uuid) to authenticated;
+-- Service-only recording of independently verified exact provider evidence.
+-- Ledger ingest and observation are committed together or neither is recorded.
+create function public.finance_v2_record_refund_recovery(p_request uuid,p_refund text,p_payment text,p_provider_order text,p_amount integer,p_capture_amount integer,p_currency text,p_receipt text,p_created timestamptz,p_hash text)
+returns jsonb language plpgsql security definer set search_path='' as $f$
+declare i private.finance_v2_refund_execution_intents%rowtype; o private.finance_v2_orders%rowtype; v_ledger jsonb; v_observation jsonb;
+begin
+ if (auth.jwt()->>'role') is distinct from 'service_role' then raise exception 'refund_execution_service_required' using errcode='42501';end if;
+ select * into strict i from private.finance_v2_refund_execution_intents where request_id=p_request;
+ select * into strict o from private.finance_v2_orders where id=i.order_id and payment_mode='test' and currency='INR';
+ perform pg_advisory_xact_lock(hashtextextended(o.account_id::text,0));
+ perform pg_advisory_xact_lock(hashtextextended(o.project_id::text,0));
+ if not exists(select 1 from private.finance_v2_refund_submission_permits where request_id=p_request)
+ or not exists(select 1 from private.finance_v2_refund_requests r where r.id=p_request and r.order_id=o.id and r.account_id=o.account_id and r.status in ('approved','processed'))
+ or (i.provider_payment,i.provider_order,i.amount_minor,i.captured_minor,'INR'::text,i.receipt) is distinct from (p_payment,p_provider_order,p_amount,p_capture_amount,p_currency,p_receipt)
+ or p_refund is null or p_refund!~'^rfnd_[A-Za-z0-9_-]{1,120} or p_hash is null or p_hash!~'^[a-f0-9]{64} or p_created is null or not isfinite(p_created) or p_created>clock_timestamp()
+ then raise exception 'refund_recovery_identity_mismatch';end if;
+ v_ledger:=public.finance_v2_ingest_processed_refund(o.id,p_refund,p_payment,p_provider_order,p_amount,p_capture_amount,p_currency,p_created,p_hash);
+ if (v_ledger->>'recorded')::boolean is distinct from true or v_ledger->>'order_id' is distinct from o.id::text then raise exception 'refund_recovery_ledger_unconfirmed';end if;
+ v_observation:=private.finance_v2_observe_refund_execution(p_request,p_refund,'processed',p_hash);
+ return jsonb_build_object('recorded',true,'duplicate',(v_observation->>'duplicate')::boolean,'order_id',o.id,'status','reconciling');
+end $f$;
+revoke all on function public.finance_v2_record_refund_recovery(uuid,text,text,text,integer,integer,text,text,timestamptz,text) from public,anon,authenticated,service_role;
+grant execute on function public.finance_v2_record_refund_recovery(uuid,text,text,text,integer,integer,text,text,timestamptz,text) to service_role;
+
 commit;
