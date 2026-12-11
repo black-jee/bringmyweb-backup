@@ -35,7 +35,7 @@ export default function OwnerFinanceAccess({client,children}){
  }
  if(status==="verified")return children;
  return <section className="bhavishya-review-card" aria-label="Owner financial verification">
-  <h2>Verify to manage prices and offers</h2><p>Financial controls require a verified authenticator session. Customer sign-in is unaffected.</p>
+  <h2>Verify to access financial controls</h2><p>Financial controls require a verified authenticator session. Customer sign-in is unaffected.</p>
   {status==="checking"?<p role="status">Checking your secure session…</p>:status==="required"&&factorId?<form onSubmit={verify}><label>Authenticator code<input autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={code} onChange={e=>setCode(e.target.value.replace(/[^0-9]/g,""))} disabled={busy}/></label><button className="bhavishya-primary" disabled={busy||code.length!==6}>{busy?"Verifying…":"Verify and continue"}</button></form>:status==="required"?<p>No verified authenticator is available. Configure one through Settings &amp; security before changing financial settings.</p>:null}
   {error&&<p role="alert">{error}</p>}<button type="button" className="bhavishya-secondary" disabled={busy||status==="checking"} onClick={()=>setRevision(n=>n+1)}>Retry verification</button>
  </section>;

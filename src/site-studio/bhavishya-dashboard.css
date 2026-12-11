@@ -779,3 +779,27 @@ button.bhavishya-module-tile:hover{
 @media(max-width:600px){.bhavishya-nav{flex-wrap:nowrap;overflow-x:auto;padding-bottom:8px;scrollbar-width:thin}.bhavishya-nav button{flex-shrink:0;min-height:44px}.bhavishya-dashboard .bhavishya-overview{margin-top:16px}.bhavishya-existing-card{padding:16px}}
 
 .bhavishya-notification-list .bhavishya-notification-item{width:100%;display:flex;align-items:flex-start;gap:12px;text-align:left;background:transparent;border:0;border-radius:10px;color:inherit;font:inherit;padding:8px;cursor:pointer}.bhavishya-notification-item:hover{background:var(--bh-soft)}.bhavishya-notification-item>div{min-width:0;overflow-wrap:anywhere}
+
+/* Owner priority tasks: critical actions remain visible before the general inventory. */
+.bhavishya-priority-area{display:grid;gap:12px;margin:0 0 16px;min-width:0}
+.bhavishya-priority-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bhavishya-priority-heading h2{font-size:1.1rem;margin:0}
+.bhavishya-priority-heading>span{font-size:12px;color:#647086}
+.bhavishya-refund-priority{display:flex;align-items:center;justify-content:space-between;gap:18px;text-align:left;border:1px solid #cbd6ee;background:#f6f8ff;border-radius:16px;padding:18px;color:#25344e;font:inherit;cursor:pointer}
+.bhavishya-refund-priority.has-attention{border-color:#b87940;background:#fff8f0}
+.bhavishya-refund-priority>div{display:grid;gap:6px;min-width:0}
+.bhavishya-refund-priority>div:last-child{text-align:right}
+.bhavishya-refund-priority strong{font-size:1.18rem}
+.bhavishya-refund-priority b{font-size:1.6rem;font-variant-numeric:tabular-nums}
+.bhavishya-refund-priority small,.bhavishya-refund-priority span{font-size:.78rem;line-height:1.45}
+.bhavishya-priority-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:9px}
+.bhavishya-priority-links button{display:grid;gap:5px;padding:12px;text-align:left;min-height:64px;border:1px solid #dce4ef;background:#fff;border-radius:12px;color:#25344e;font:inherit;cursor:pointer}
+.bhavishya-priority-links small{font-size:.77rem;color:#58677f}
+.bhavishya-refund-tab{display:inline-flex!important;align-items:center;gap:6px;white-space:nowrap}
+.bhavishya-refund-tab-count{min-width:20px;border-radius:10px;padding:2px 6px;background:#e1e8fa;color:#263a73;font-size:11px;font-weight:800;text-align:center}
+.bhavishya-notification-summary .bhavishya-refund-notification{grid-column:1/-1;display:grid;gap:4px;text-align:left;border:1px solid #cbd6ee;border-radius:13px;padding:13px;background:#f6f8ff;font:inherit;cursor:pointer;color:#25344e}
+.bhavishya-notification-summary .bhavishya-refund-notification.has-attention{border-color:#b87940;background:#fff8f0}
+.bhavishya-refund-notification b{font-size:.8rem}
+.bhavishya-notification-count.is-unverified{background:#7c5831}
+.bhavishya-refund-summary{margin-bottom:16px}
+@media(max-width:420px){.bhavishya-refund-priority{padding:12px;gap:10px}.bhavishya-refund-priority>div:last-child{min-width:72px}.bhavishya-priority-links{grid-template-columns:1fr}}

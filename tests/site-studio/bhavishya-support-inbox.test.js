@@ -55,7 +55,7 @@ test("BHAVISHYA dashboard polls private feedback and review queues for activity 
   assert.match(app, /bhavishya-notification-button/);
   assert.match(app, /bhavishya-bell-icon/);
   assert.match(app, /bhavishya-notification-count/);
-  assert.match(app, /notificationCounts\.feedback \+ notificationCounts\.reviews \+ notificationCounts\.templateRequests > 0 \?/);
+  assert.match(app, /notificationTotal > 0 \?/);
   assert.match(app, /Close notifications/);
   assert.match(styles, /bhavishya-notification-heading-actions/);
   assert.match(styles, /prefers-reduced-motion:reduce\)\{\.bhavishya-notification-panel\{animation:none/);
