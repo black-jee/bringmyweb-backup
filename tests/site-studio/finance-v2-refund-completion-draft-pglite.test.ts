@@ -7,7 +7,7 @@ Deno.test("verified completion is atomic, idempotent and supports subsequent par
  try{
  await db.exec(await read("./fixtures/finance-v2-site-scoped-integration-schema.sql"));
  await db.exec(`alter table private.finance_v2_orders add primary key(id);
- create table private.finance_v2_refunds(order_id uuid,amount_minor integer,refund_id text,provider_payment_id text,currency text);
+ create table private.finance_v2_refunds(order_id uuid,amount_minor integer,refund_id text primary key,provider_payment_id text,currency text);
  create table private.finance_v2_commission_cost_reviews(order_id uuid,revision integer,captured_minor integer,rate_bps integer,commission_minor bigint,primary key(order_id,revision));
  create table private.finance_v2_test_payout_receipts(order_id uuid primary key,amount_minor bigint,reference text);
  create table private.finance_v2_test_payout_approvals(order_id uuid);
@@ -20,6 +20,16 @@ Deno.test("verified completion is atomic, idempotent and supports subsequent par
  create table private.bmw_test_affiliate_payouts(reference text);
  create table private.bmw_affiliate_payouts(bank_reference text);
  create function private.finance_v2_withdrawable_test_items(p_affiliate uuid) returns table(order_id uuid,account_id uuid,cost_revision integer,amount_minor bigint) language sql stable as $fixture$ select null::uuid,null::uuid,null::integer,null::bigint where false $fixture$;
+ -- Fixture for existing verified ledger adapter; exercise real recovery wrapper and transaction boundaries.
+ create function public.finance_v2_ingest_processed_refund(p_order uuid,p_refund text,p_payment text,p_provider_order text,p_amount integer,p_capture_amount integer,p_currency text,p_created timestamptz,p_hash text) returns jsonb language plpgsql as $fixture$
+ declare inserted boolean;
+ begin
+ if not exists(select 1 from private.finance_v2_captures c where c.order_id=p_order and c.provider_payment_id=p_payment and c.provider_order_id=p_provider_order and c.amount_minor=p_capture_amount and c.currency=p_currency) then raise exception 'fixture_capture_mismatch';end if;
+ insert into private.finance_v2_refunds values(p_order,p_amount,p_refund,p_payment,p_currency) on conflict(refund_id) do nothing;
+ inserted:=found;
+ if not exists(select 1 from private.finance_v2_refunds f where f.refund_id=p_refund and f.order_id=p_order and f.amount_minor=p_amount and f.provider_payment_id=p_payment and f.currency=p_currency) then raise exception 'fixture_refund_conflict';end if;
+ return jsonb_build_object('recorded',true,'duplicate',not inserted,'order_id',p_order);
+ end $fixture$;
  create or replace function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('role',current_setting('fixture.role',true)) $$;`);
  for(const file of ["intake","commission","access","execution","completion","owner-queue","net-withdrawal","release-api","notifications","email","deletion-guard"])await db.exec(await read("../../supabase/proposals/finance-v2-refund-"+file+"-draft.sql"));
  const q=(s:string,p:unknown[]=[])=>db.query(s,p);
@@ -38,9 +48,18 @@ Deno.test("verified completion is atomic, idempotent and supports subsequent par
  const i=await call("select private.finance_v2_prepare_refund_execution($1) v",[r.request_id]);return i;
  };
  const observe=async(i:any,rf:string)=>{
- await q("insert into private.finance_v2_refunds values($1,$2,$3,'pay_fixture','INR')",[id(10),i.amount_minor,rf]);
+ await actor(1);
+ await call("select private.finance_v2_claim_refund_submission($1) v",[i.request_id]);
+ assert.deepEqual(await call("select public.finance_v2_refund_recovery_target($1) v",[i.request_id]),i);
+ const recover=(receipt:string,hash="a".repeat(64))=>call("select public.finance_v2_record_refund_recovery($1,$2,$3,$4,$5,$6,'INR',$7,clock_timestamp(),$8) v",[i.request_id,rf,i.provider_payment,i.provider_order,i.amount_minor,i.captured_minor,receipt,hash]);
+ await q("select set_config('fixture.role','authenticated',false)");
+ await assert.rejects(()=>recover(i.receipt),/refund_execution_service_required/);
  await q("select set_config('fixture.role','service_role',false)");
- return call("select private.finance_v2_observe_refund_execution($1,$2,'processed',$3) v",[i.request_id,rf,"a".repeat(64)]);
+ await assert.rejects(()=>recover("wrong"),/refund_recovery_identity_mismatch/);
+ const v=await recover(i.receipt);assert.equal(v.recorded,true);assert.equal(v.duplicate,false);
+ assert.equal((await recover(i.receipt)).duplicate,true);
+ await assert.rejects(()=>recover(i.receipt,"b".repeat(64)),/refund_execution_evidence_conflict/);
+ return v;
  };
  const finish=(i:any,retained:string|null)=>call("select private.finance_v2_finalize_refund($1,$2,0,0,'verified-cost','Verified completion evidence') v",[i.request_id,retained]);
  const queue=()=>call("select private.finance_v2_owner_refund_queue(50,0) v");
