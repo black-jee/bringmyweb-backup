@@ -14,7 +14,7 @@ DO $patch$
 DECLARE original text; revised text;
 BEGIN
  original:=pg_get_functiondef('public.finance_v2_refund_checkout_policy()'::regprocedure);
- revised:=replace(original,'''refund-v1-72h''','''refund-v2-72h-owner-exception''');
+ revised:=replace(original,'''refund-v1-72h''','case when exists(select 1 from private.finance_v2_refund_release where singleton and policy_ready) then ''refund-v2-72h-owner-exception'' else ''refund-v1-72h'' end');
  IF revised=original THEN RAISE EXCEPTION 'policy_projection_patch_missing'; END IF;
  EXECUTE revised;
  original:=pg_get_functiondef('public.finance_v2_reserve_order_with_refund_policy(uuid,uuid,integer,integer,bigint,uuid,text)'::regprocedure);
