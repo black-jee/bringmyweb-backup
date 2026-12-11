@@ -1,6 +1,6 @@
 import OwnerRefundExecution from "./OwnerRefundExecution.jsx";
 import React,{useEffect,useId,useRef,useState} from "react";
-import {refundReasons,refundStatuses,refundId,validateRefundTracking,validateRefundOwnerRows,refundRequestInput,refundDecisionInput} from "./refund-ui-model.js";
+import {refundReasons,refundStatuses,refundId,validateRefundTracking,validateRefundOwnerRows,refundRequestInput,refundDecisionInput,refundRequestAvailability} from "./refund-ui-model.js";
 import "./refund-ui.css";
 const money=n=>(n/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const date=v=>new Date(v).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});
@@ -15,7 +15,8 @@ export function CustomerRefundPanel({order,api,disabled=false}){
  if(!ready)return null;
  const input=refundRequestInput(reason,details);
  const hasOpen=rows?.some(r=>!["processed","rejected"].includes(r.status));
- async function submit(e){e.preventDefault();if(!input||!rows||hasOpen||disabled||lock.current)return;
+ const availability=refundRequestAvailability(order,rows);
+ async function submit(e){e.preventDefault();if(!input||!rows||hasOpen||availability!=="available"||disabled||lock.current)return;
   if(attempt.current&&JSON.stringify(attempt.current.input)!==JSON.stringify(input)){setError("An earlier submission is unconfirmed. Retry the original details or refresh the history.");return;}
   lock.current=true;setBusy(true);setError("");setNotice("");
   try{
@@ -32,8 +33,10 @@ export function CustomerRefundPanel({order,api,disabled=false}){
  {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
  {rows===null&&!error&&<p role="status">Checking refund history…</p>}
  {rows?.map(r=><article className="fv2-refund-record" key={r.id}><strong>{refundStatuses[r.status]}</strong><span>{refundReasons[r.reason]} · {date(r.requested_at)}</span>{r.approved_minor!==null&&r.approved_minor>0&&<span>Approved amount: {money(r.approved_minor)}</span>}{r.status==="processed"&&<small>Your payment provider may take additional time to credit the amount.</small>}</article>)}
- {rows&&!hasOpen&&<form onSubmit={submit} className="fv2-refund-form"><label htmlFor={field}>Reason</label><select id={field} value={reason} disabled={busy||disabled||!!attempt.current} onChange={e=>setReason(e.target.value)}>{Object.entries(refundReasons).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
+ {rows&&!hasOpen&&availability==="available"&&<form onSubmit={submit} className="fv2-refund-form"><label htmlFor={field}>Reason</label><select id={field} value={reason} disabled={busy||disabled||!!attempt.current} onChange={e=>setReason(e.target.value)}>{Object.entries(refundReasons).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
  <label>Details<textarea required rows={3} minLength={5} maxLength={2000} value={details} disabled={busy||disabled||!!attempt.current} onChange={e=>setDetails(e.target.value)}/></label><small>Do not include passwords, OTPs, or card details.</small><button type="submit" className="studio-primary" disabled={!input||busy||disabled}>{busy?"Submitting…":attempt.current?"Retry same request":"Request refund review"}</button></form>}
+ {rows&&!hasOpen&&availability==="exhausted"&&<p role="status">This payment has already been fully refunded. No further refundable balance remains.</p>}
+ {rows&&!hasOpen&&availability==="review"&&<p role="status">Refund balance requires verification. Contact support about this payment before submitting another request.</p>}
  {hasOpen&&<p role="status">An existing refund request is being reviewed. No duplicate request is needed.</p>}
  <button type="button" className="studio-secondary" disabled={busy} onClick={()=>setRevision(v=>v+1)}>Refresh refund status</button></>}
  </div>;
