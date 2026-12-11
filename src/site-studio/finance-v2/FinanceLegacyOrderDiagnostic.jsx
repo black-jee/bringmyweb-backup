@@ -18,13 +18,13 @@ export default function FinanceLegacyOrderDiagnostic({client}){
   }catch{setError(true);}
   finally{lock.current=false;setBusy(false);}
  }
- return <section className="bhavishya-review-card" aria-label="Outstanding checkout diagnostic">
-  <h3>Outstanding checkout diagnostic</h3>
-  <p>Check unresolved current and earlier Test Mode orders using the configured Razorpay account. This does not close orders, take payments, issue refunds or grant publishing access.</p>
-  <button type="button" className="bhavishya-secondary" disabled={busy} onClick={()=>void scan()}>{busy?"Checking earlier orders…":"Check earlier orders"}</button>
+ return <section className="bhavishya-review-card bmw-payment-diagnostic" aria-label="Outstanding checkout diagnostic">
+  <div className="bmw-release-heading"><h3>Payment verification</h3><span className="bmw-plan-state">Read only</span></div>
+  <p>Check outstanding Test Mode orders against Razorpay. No orders, payments or publishing access are changed.</p>
+  <button type="button" className="bhavishya-secondary" disabled={busy} onClick={()=>void scan()}>{busy?"Checking orders…":"Check earlier orders"}</button>
   {error&&<p role="alert">Diagnostic unavailable. Confirm the Test Mode connection and installed financial modules before retrying.</p>}
   {page&&<><p role="status">{page.total} unresolved payment order{page.total===1?"":"s"} in the database at the time of this check.</p>
-  {page.rows.map(r=><article key={r.generation+":"+r.orderId} className="fv2-history-record"><strong>{labels[r.observation]}</strong><p>{(r.amountMinor/100).toLocaleString("en-IN",{style:"currency",currency:"INR"})} · {new Date(r.createdAt).toLocaleDateString("en-IN")}</p><p>{r.generation==="finance_v2"?"Current checkout":"Earlier checkout"} · {r.localStatus}</p><small>Order reference: {r.orderId}</small><small>Website reference: {r.projectId}</small></article>)}
+  {page.rows.map(r=><article key={r.generation+":"+r.orderId} className="fv2-history-record"><strong>{labels[r.observation]}</strong><p>{(r.amountMinor/100).toLocaleString("en-IN",{style:"currency",currency:"INR"})} · {new Date(r.createdAt).toLocaleDateString("en-IN")}</p><p>{r.generation==="finance_v2"?"Current checkout":"Earlier checkout"} · {r.localStatus}</p><details className="bmw-diagnostic-refs"><summary>Technical references</summary><small>Order: {r.orderId}</small><small>Website: {r.projectId}</small></details></article>)}
   {page.hasMore&&<button type="button" className="bhavishya-secondary" disabled={busy} onClick={()=>void scan(page.offset+page.rows.length)}>Check next orders</button>}
   {page.offset>0&&<button type="button" className="bhavishya-secondary" disabled={busy} onClick={()=>void scan(Math.max(0,page.offset-4))}>Previous orders</button>}
   <p>Results are observations only. An unpaid order is not necessarily permanently closed.</p></>}
