@@ -47,6 +47,9 @@ Deno.test("complete refund candidate installs atomically on schema-only Testing0
    end if;
    return jsonb_build_object('id',p_request);
   end $fixture$;`);
+  // Fixture has no auth rows: assert the actual active-account guard first.
+  await assert.rejects(()=>db.exec("select public.finance_v2_withdrawal_capability()"),/refund_sign_in_required/);
+  await db.exec("create or replace function private.is_active_account() returns boolean language sql as 'select true';");
   const mode=async()=>await q("select public.finance_v2_withdrawal_capability()->>'withdrawal_mode' v");
   assert.equal(await mode(),"legacy");
   assert.equal(await q("select has_function_privilege('anon','public.finance_v2_withdrawal_capability()','execute') v"),false);
