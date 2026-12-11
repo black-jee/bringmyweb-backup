@@ -28,3 +28,6 @@ Synthetic accounts and synthetic financial evidence were created only inside a t
 
 ## Release state
 The required billing snapshot flag remains false. Financial document UI has passed synthetic CI, but authenticated customer acceptance and privacy/tax approval are not established. Production and the active preview deployment were not changed by this review.
+
+## Additional release guard and read-only retention classification
+Installed in Testing001 (20261211224706). The billing-aware reservation RPC rejects new reservations when the required flag is false; exact replay of already snapshotted orders remains available. The existing account lock is shared with profile writes. MFA owner aggregate counts distinguish no snapshot, review/legal evidence, financial evidence, provider evidence, cancelled before provider start (review candidate only), and open/unclassified. No deletion path, retention duration, or disposal authorization was added. All snapshots remain immutable. Any project with a registered legal case or restriction is conservatively protected regardless of status. This is not a legal hold adjudication. Eleven rollback checks passed; current persisted counts remain 6 orders, 4 captures, 0 refunds, 0 snapshots. Former-customer support still requires an approved verified process.
