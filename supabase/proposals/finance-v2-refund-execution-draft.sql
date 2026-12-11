@@ -76,4 +76,29 @@ begin
  return jsonb_build_object('recorded',true,'duplicate',false,'state',p_state);
 end $f$;
 revoke all on function private.finance_v2_prepare_refund_execution(uuid),private.finance_v2_observe_refund_execution(uuid,text,text,text) from public,anon,authenticated,service_role;
+
+-- One durable submission permit per request. Ambiguous results must go through
+-- read-only provider reconciliation, never a second POST.
+create table private.finance_v2_refund_submission_permits(
+ request_id uuid primary key references private.finance_v2_refund_execution_intents(request_id),
+ permit_id uuid not null unique default gen_random_uuid(),
+ claimed_at timestamptz not null default clock_timestamp(),
+ actor uuid not null
+);
+alter table private.finance_v2_refund_submission_permits enable row level security;
+revoke all on private.finance_v2_refund_submission_permits from public,anon,authenticated,service_role;
+create trigger finance_v2_refund_permit_immutable before update or delete on private.finance_v2_refund_submission_permits for each row execute function private.finance_v2_refund_commission_immutable();
+create function private.finance_v2_claim_refund_submission(p_request uuid)
+returns jsonb language plpgsql security definer set search_path='' as $f$
+declare v_actor uuid:=private.finance_v2_require_owner(); v_intent jsonb; v_permit private.finance_v2_refund_submission_permits%rowtype;
+begin
+ v_intent:=private.finance_v2_prepare_refund_execution(p_request);
+ if exists(select 1 from private.finance_v2_refund_execution_observations where request_id=p_request) then return jsonb_build_object('claimed',false);end if;
+ insert into private.finance_v2_refund_submission_permits(request_id,actor) values(p_request,v_actor)
+ on conflict(request_id) do nothing returning * into v_permit;
+ if not found then return jsonb_build_object('claimed',false);end if;
+ return jsonb_build_object('claimed',true,'permit_id',v_permit.permit_id,'request_id',p_request,'intent',v_intent);
+end $f$;
+revoke all on function private.finance_v2_claim_refund_submission(uuid) from public,anon,authenticated,service_role;
+
 commit;
