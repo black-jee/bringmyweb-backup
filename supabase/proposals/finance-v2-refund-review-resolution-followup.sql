@@ -33,7 +33,7 @@ returns boolean language sql stable set search_path='' as $f$
  )
 $f$;
 revoke all on function private.finance_v2_refund_review_reconciled(uuid) from public,anon,authenticated,service_role;
-create or replace view private.finance_v2_payment_review as
+create or replace view private.finance_v2_payment_review with (security_invoker=true) as
  select order_id,captured_minor,refunded_minor,remaining_minor,refund_count,review_status,
  exists(select 1 from private.finance_v2_dispute_events d where d.order_id=r.order_id) has_dispute_history,
  (refund_count>0 and not private.finance_v2_refund_review_reconciled(r.order_id))
