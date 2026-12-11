@@ -13,7 +13,11 @@ Deno.test("refund intake preserves immutable policy, ownership, amounts and owne
  const actor=async(n:number,mfa="no")=>q("select set_config('fixture.actor',$1,false),set_config('fixture.mfa',$2,false)",[id(n),mfa]);
  for(const n of [10,11,12,13,14,15]){
   await q("insert into private.finance_v2_orders(id,account_id,project_id,amount_minor,currency,payment_mode) values($1,$2,$3,10000,'INR',$4)",[id(n),id(2),id(n+100),n===15?"live":"test"]);
-  if(n!==14)await q("insert into private.finance_v2_captures(order_id,amount_minor,currency,recorded_at) values($1,10000,'INR',clock_timestamp()-$2::integer*interval '1 hour')",[id(n),n===11?73:2]);
+  if(n===10||n===11||n===12){
+ await q("update private.finance_v2_orders set request_id=$2,draft_id=$3,plan_id=$4,plan_revision=1,draft_revision=1 where id=$1",[id(n),id(n+200),id(n+300),id(n+400)]);
+ await q("insert into private.finance_v2_refund_policy_acceptances(account_id,request_key,draft_id,plan_id,plan_revision,draft_revision,amount_minor,policy_version) values($1,$2,$3,$4,1,1,10000,'refund-v1-72h')",[id(2),id(n+200),id(n+300),id(n+400)]);
+ }
+ if(n!==14)await q("insert into private.finance_v2_captures(order_id,amount_minor,currency,recorded_at) values($1,10000,'INR',clock_timestamp()-$2::integer*interval '1 hour')",[id(n),n===11?73:2]);
  }
  const request=(n:number,k:number,reason="changed_mind",detail="Customer requests review")=>call("select private.finance_v2_request_refund($1,$2,$3,$4) v",[id(n),id(k),reason,detail]);
  const decide=(r:string,decision:string,amount:number,reason="Verified owner decision")=>call("select private.finance_v2_decide_refund($1,$2,$3,$4) v",[r,decision,amount,reason]);
@@ -21,6 +25,9 @@ Deno.test("refund intake preserves immutable policy, ownership, amounts and owne
  await actor(3);await assert.rejects(()=>request(10,1000),/refund_order_unavailable/);
  await actor(2);await assert.rejects(()=>request(14,1001),/refund_capture_required/);await assert.rejects(()=>request(15,1002),/refund_order_unavailable/);
  await assert.rejects(()=>request(11,1003),/refund_standard_window_closed/);
+ await q("update private.finance_v2_captures set recorded_at=clock_timestamp()-interval '100 hours' where order_id=$1",[id(13)]);
+ const historical=await request(13,999);assert.equal(historical.within_window,false);
+ assert.equal(await call("select policy_version v from private.finance_v2_refund_requests where id=$1",[historical.request_id]),"legacy-manual-review");
  const r=await request(10,1004);assert.equal(r.within_window,true);assert.deepEqual(await request(10,1004),r);
  await assert.rejects(()=>request(10,1004,"technical_failure"),/refund_request_key_conflict/);
  await assert.rejects(()=>request(10,1005),/refund_request_already_open/);
