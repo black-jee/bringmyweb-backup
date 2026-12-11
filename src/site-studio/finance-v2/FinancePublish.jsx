@@ -61,6 +61,7 @@ export default function FinancePublish({client,projectId,draftId,packageId,templ
    if(result.kind==="checked"&&result.pending>0)setMessage("A payment is still being verified. Please do not pay again.");
    else if(result.kind==="checked"&&result.unpaid>0)setMessage("No payment was confirmed for at least one earlier checkout. The order must still be safely closed before paying.");
    else if(result.kind==="checked"&&result.verified>0)setMessage("Earlier payment verified. Checking publishing access again.");
+   else if(result.kind==="checked"&&result.closed>0)setMessage("Earlier checkout closed. Checking available plans again.");
    else setMessage("We could not resolve a payment on this website. Your draft is saved.");
    setRecoveryHelp(result.kind!=="checked"||result.pending>0||result.unpaid>0);
   }catch{if(alive.current){setMessage("Payment verification is unavailable. Your website is saved; no new payment was created.");setRecoveryHelp(true);}}
