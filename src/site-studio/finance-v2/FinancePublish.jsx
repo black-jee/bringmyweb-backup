@@ -49,7 +49,8 @@ export default function FinancePublish({client,projectId,draftId,packageId,templ
  if(!await confirmPayment("Confirm Test Mode payment",money(chosen.amount_minor)+" for "+chosen.days+" days of publishing. No automatic renewal."+(policy?.required?" "+REFUND_POLICY_COPY:""))||!alive.current)return false;
  const identity=[draftId,state.draft_revision,chosen.plan_id,chosen.revision,chosen.amount_minor,policy?.required?REFUND_POLICY_VERSION:"legacy"].join(":");
  if(request.current?.identity!==identity)request.current={identity,id:crypto.randomUUID()};
- const r=await client.rpc(policy?.required?"finance_v2_reserve_order_with_refund_policy":"finance_v2_reserve_order",{p_draft:draftId,p_plan:chosen.plan_id,p_revision:chosen.revision,p_expected_amount_minor:chosen.amount_minor,p_expected_draft_revision:state.draft_revision,p_request:request.current.id,...(policy?.required?{p_policy:REFUND_POLICY_VERSION}:{})});
+ const reservation={p_draft:draftId,p_plan:chosen.plan_id,p_revision:chosen.revision,p_expected_amount_minor:chosen.amount_minor,p_expected_draft_revision:state.draft_revision,p_request:request.current.id};
+ const r=policy?.required?await client.rpc("finance_v2_reserve_order_with_refund_policy",{...reservation,p_policy:REFUND_POLICY_VERSION}):await client.rpc("finance_v2_reserve_order",reservation);
  const saved=r.data;
  if(r.error||!term(saved)||!id(saved.id)||!same(saved,{project_id:projectId,draft_id:draftId})||saved.plan_id!==chosen.plan_id||saved.revision!==chosen.revision||saved.amount_minor!==chosen.amount_minor||saved.days!==chosen.days||saved.status!=="reserved"||saved.payment_mode!=="test")throw Error("reservation");
  if(!alive.current)return false;return await openPayment(saved);
