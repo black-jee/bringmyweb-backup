@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from "react";
 import "./finance-v2-publish.css";
-const labels={reserved:"Not started",cancelled:"Cancelled",reconciliation_required:"Check payment status",payment_pending:"Payment pending",captured_pending:"Payment received · publishing pending",fulfilled:"Verified · validity granted"};
+const labels={reserved:"Not started",cancelled:"Cancelled",reconciliation_required:"Check payment status",payment_pending:"Payment pending",captured_pending:"Payment received · publishing pending",fulfilled:"Payment verified"};
 const money=n=>(n/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const time=v=>typeof v==="string"&&Number.isFinite(Date.parse(v));
 const date=v=>new Date(v).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});
@@ -21,18 +21,18 @@ export default function FinanceHistory({client,projectId=null,sites=[],disabled=
  useEffect(()=>{let active=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);setState(null);setError(false);
  (async()=>{try{const r=await client.rpc("finance_v2_my_history",{p_project:projectId}).abortSignal(controller.signal);if(r.error)throw r.error;const data=validateFinanceHistory(r.data,projectId);if(active)setState(data);}catch{if(active)setError(true);}finally{clearTimeout(timer);}})();
  return()=>{active=false;clearTimeout(timer);controller.abort();};},[client,projectId,revision]);
- return <section className="fv2-card fv2-history" aria-label="Finance V2 payment history"><header className="fv2-section-heading"><h2>Payment history</h2><p>View each website’s orders, payment status and purchased publishing period.</p></header>
+ return <section className="fv2-card fv2-history" aria-label="Finance V2 payment history"><header className="fv2-section-heading"><h2>Payment history</h2><p>{projectId?"Payments and publishing periods for this website.":"Payments and publishing periods across your websites."}</p></header>
  {error?<p role="alert">Payment history unavailable. Refresh before relying on this information.</p>:state===null?<p role="status">Checking payment history…</p>:state.rows.length===0?<div className="fv2-empty"><strong>No orders yet</strong><p>Your publishing purchases will appear here.</p></div>:state.rows.map(row=>{
   const site=sites.find(s=>s.id===row.project_id),recover=!["fulfilled","cancelled"].includes(row.status);
   return <article className="fv2-history-record" key={row.id}><div className="fv2-total"><span><b>{row.label}</b><small>{row.days} days · {site?.name||"Saved website"}</small></span><strong>{money(row.amount_minor)}</strong></div>
   <div className="fv2-history-meta"><span className={"fv2-history-status status-"+row.status}>{labels[row.status]}</span><time dateTime={row.created_at}>{date(row.created_at)}</time></div>{row.status==="fulfilled"&&<div className="fv2-period"><span>Purchased publishing period</span><strong>{date(row.starts_at)} – {date(row.expires_at)}</strong></div>}
   {row.status==="captured_pending"&&<p>Do not pay again. Check the existing order.</p>}
-  {recover&&projectId&&onRecover&&<button className="studio-primary" type="button" disabled={disabled} onClick={onRecover}>Check existing order</button>}
+  {recover&&projectId&&onRecover&&<button className="studio-primary" type="button" disabled={disabled} onClick={onRecover}>Check payment status</button>}
   {recover&&!projectId&&site&&onManage&&<button className="studio-secondary" type="button" disabled={disabled} onClick={()=>onManage(site)}>Open website &amp; payment status</button>}
   </article>;
  })}
  {state?.has_more&&<p>Showing the latest 50 orders. Contact support for older records.</p>}
- <button className="studio-secondary" type="button" disabled={disabled} onClick={()=>setRevision(v=>v+1)}>Refresh payment history</button>
+ <button className="studio-secondary" type="button" disabled={disabled} onClick={()=>setRevision(v=>v+1)}>Refresh history</button>
  <p className="fv2-footnote">These are Test Mode order records, not tax invoices or confirmation of refunds.</p>
  </section>;
 }
