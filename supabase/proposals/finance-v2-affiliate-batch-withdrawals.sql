@@ -223,7 +223,7 @@ CREATE OR REPLACE FUNCTION public.bmw_test_affiliate_submit_upi(p_vpa text)
  SET search_path TO ''
 AS $function$
 declare a uuid; v text:=lower(btrim(p_vpa));
-begin a:=private.bmw_test_affiliate_my_active();if v is null or v!~'^[a-z0-9._-]{2,80}@test then raise exception 'use_fictional_test_upi' using errcode='22023';end if;
+begin a:=private.bmw_test_affiliate_my_active();if v is null or v!~'^[a-z0-9._-]{2,80}@test$' then raise exception 'use_fictional_test_upi' using errcode='22023';end if;
  if exists(select 1 from private.finance_v2_withdrawal_requests where affiliate_id=a and status in ('requested','approved')) then raise exception 'open_v2_test_withdrawal' using errcode='23514';end if;
  if exists(select 1 from private.bmw_test_affiliate_payouts where affiliate_id=a and status in ('requested','reviewing')) then raise exception 'open_test_payout' using errcode='23514';end if;
  insert into private.bmw_test_affiliate_destinations(affiliate_id,vpa,status) values(a,v,'pending') on conflict(affiliate_id) do update set vpa=excluded.vpa,status='pending',updated_at=now(),reviewed_by=null where private.bmw_test_affiliate_destinations.status<>'pending';
