@@ -4,6 +4,8 @@ import {readBodyLimited} from "../_shared/request-body.ts";
 import {requestRazorpayApi} from "../_shared/razorpay-provider-core.js";
 import {getSitePublishingCorsHeaders,isAllowedSitePublishingOrigin} from "../_shared/site-publishing-cors.js";
 import {runFinanceV2Provider,checkFinanceV2LegacyReadiness,enableFinanceV2GlobalCheckout} from "../_shared/finance-v2-provider.mjs";
+import {diagnoseLegacyOrders} from "../_shared/finance-v2-legacy-order-diagnostic.mjs";
+import {getTestReconciliationJSON} from "../_shared/test-reconciliation-transport.mjs";
 
 Deno.serve(async(req:Request)=>{
  const origin=req.headers.get("origin")??"";
@@ -38,6 +40,11 @@ Deno.serve(async(req:Request)=>{
     }catch{/* No provider details exposed. */}
    }
    return reply(200,{target:"Testing001",testLane,testCredentials,serviceCredentialPresent:Boolean(service),submitEnabled,providerReachable,ready:Boolean(testLane&&testCredentials&&service&&submitEnabled&&providerReachable)});
+  }
+  if(body&&typeof body==="object"&&!Array.isArray(body)&&Object.keys(body).sort().join(",")==="action,offset"&&(body as {action?:unknown}).action==="legacy-order-diagnostic"){
+   if(!keyId||!keySecret||!testLane||!testCredentials)return reply(503,{error:"finance_v2_provider_unavailable"});
+   const result=await diagnoseLegacyOrders({offset:(body as {offset?:unknown}).offset,config:{url,mode:"test",lane:"true",keyId,keySecret},userClient,get:(providerUrl:string)=>getTestReconciliationJSON({url:providerUrl,keyId,keySecret})});
+   return reply(result.status,result.body);
   }
   if(!service||!keyId||!keySecret||!testLane||!testCredentials)return reply(503,{error:"finance_v2_provider_unavailable"});
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
