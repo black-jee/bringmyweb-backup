@@ -1,4 +1,4 @@
-name: Finance V2 independent refund recovery safety
+name: Finance V2 owner finalization and recovery safety
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
@@ -11,13 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 1acd4ffb477f8cf6f3596a6b7153f09e3de3ef47
+          ref: 0fbeca7aa895a42822b99f9a55947fa0fccd9fcb
           persist-credentials: false
       - name: Validate refund execution transport and prior webhook
-        run: node --test tests/site-studio/finance-v2-refund-execution-draft.test.js tests/site-studio/finance-v2-refund-recovery-draft.test.js tests/site-studio/finance-v2-paid-webhook-router.test.js tests/site-studio/finance-v2-refund-ui.test.js tests/site-studio/finance-v2-net-withdrawal-ui.test.js tests/site-studio/finance-v2-refund-notifications.test.js tests/site-studio/finance-v2-refund-email-draft.test.js
+        run: node --test tests/site-studio/finance-v2-refund-execution-draft.test.js tests/site-studio/finance-v2-refund-recovery-draft.test.js tests/site-studio/finance-v2-refund-finalization-ui.test.js tests/site-studio/finance-v2-paid-webhook-router.test.js tests/site-studio/finance-v2-refund-ui.test.js tests/site-studio/finance-v2-net-withdrawal-ui.test.js tests/site-studio/finance-v2-refund-notifications.test.js tests/site-studio/finance-v2-refund-email-draft.test.js
       - name: Validate refund execution and earlier SQL drafts
         run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-refund-intake-draft-pglite.test.ts tests/site-studio/finance-v2-refund-commission-draft-pglite.test.ts tests/site-studio/finance-v2-refund-net-withdrawal-draft-pglite.test.ts tests/site-studio/finance-v2-refund-access-draft-pglite.test.ts tests/site-studio/finance-v2-refund-execution-draft-pglite.test.ts tests/site-studio/finance-v2-refund-completion-draft-pglite.test.ts tests/site-studio/finance-v2-refund-installation-candidate-pglite.test.ts
       - name: Compile frontend refund components
         run: |
           npm ci --ignore-scripts
-          node --input-type=module -e 'import {transformSync} from "esbuild"; import {readFileSync} from "node:fs"; for(const file of ["RefundPanels.jsx","RefundNotifications.jsx","FinanceHistory.jsx","FinanceReviewCentre.jsx","NetWithdrawalPanels.jsx","FinanceTestWithdrawalRequests.jsx","../affiliate/FinanceAffiliateOverview.jsx"]){transformSync(readFileSync("src/site-studio/finance-v2/"+file,"utf8"),{loader:"jsx",format:"esm"});console.log("Compiled "+file);}'
+          node --input-type=module -e 'import {transformSync} from "esbuild"; import {readFileSync} from "node:fs"; for(const file of ["RefundPanels.jsx","OwnerRefundExecution.jsx","RefundNotifications.jsx","FinanceHistory.jsx","FinanceReviewCentre.jsx","NetWithdrawalPanels.jsx","FinanceTestWithdrawalRequests.jsx","../affiliate/FinanceAffiliateOverview.jsx"]){transformSync(readFileSync("src/site-studio/finance-v2/"+file,"utf8"),{loader:"jsx",format:"esm"});console.log("Compiled "+file);}'
