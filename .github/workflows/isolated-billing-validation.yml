@@ -11,14 +11,14 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ce9d60b6feb8c2d7fb309c3a42e965b9b54b5248
+          ref: 7dbaea1b8b599eda4e3eb3214210dedb0b2a7c8f
           persist-credentials: false
       - name: Verify exact batch workflow and rollback
         run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-affiliate-batch-withdrawal-pglite.test.ts
       - name: Install locked dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Verify complete application build
-        run: npm run build
+      - name: Verify elevated owner route contract
+        run: node --test tests/site-studio/owner-finance-access-contract.test.js
       - name: Install pinned synthetic browser runner
         run: |
           npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
@@ -39,3 +39,6 @@ jobs:
           done
           node tests/affiliate-v2-browser/run.mjs
           node tests/finance-v2-browser/run.mjs
+
+      - name: Verify complete application build
+        run: npm run build
