@@ -1,4 +1,5 @@
 import React,{useEffect,useRef,useState} from "react";
+import FinanceAffiliateEarnings from "./FinanceAffiliateEarnings.jsx";
 const money=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(n/100);
 const uuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 const minor=v=>Number.isSafeInteger(v)&&v>=0;
@@ -17,8 +18,8 @@ export function validateOverview(d){
  return d;
 }
 const date=v=>new Date(v).toLocaleDateString("en-IN");
-export default function FinanceAffiliateOverview({client,refreshKey,onUpdated}){
- const [data,setData]=useState(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[destination,setDestination]=useState(""),[confirm,setConfirm]=useState(false);
+export default function FinanceAffiliateOverview({client,refreshKey}){
+ const [data,setData]=useState(null),[error,setError]=useState(""),[actionError,setActionError]=useState(""),[notice,setNotice]=useState(""),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[destination,setDestination]=useState(""),[confirm,setConfirm]=useState(false);
  const lock=useRef(false),alive=useRef(false);
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
  useEffect(()=>{let current=true;const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);setData(null);setError("");
@@ -29,17 +30,17 @@ export default function FinanceAffiliateOverview({client,refreshKey,onUpdated}){
   if(lock.current||!data)return;
   if(kind==="destination"&&(!vpa(destination.trim().toLowerCase())||data.open_request||data.destination?.status==="pending"))return;
   if(kind==="request"&&(!confirm||data.open_request||data.destination?.status!=="approved"||data.eligible_minor<data.minimum_minor))return;
-  lock.current=true;setBusy(true);setError("");setNotice("");
+  lock.current=true;setBusy(true);setActionError("");setNotice("");
   try{
    const result=kind==="destination"?await client.rpc("bmw_test_affiliate_submit_upi",{p_vpa:destination.trim().toLowerCase()}):await client.rpc("finance_v2_request_test_withdrawal",{p_expected_minor:data.eligible_minor});
    if(result.error||(kind==="destination"?result.data!==true:!row(result.data)||result.data.amount_minor!==data.eligible_minor||!["requested","approved"].includes(result.data.status)||result.data.simulation!==true||result.data.payable!==false))throw Error();
    if(alive.current){setDestination("");setNotice(kind==="destination"?"Test payout account submitted for review.":"Test withdrawal requested. No real money will be sent.");}
-  }catch{if(alive.current)setError("Action not confirmed. Check the refreshed balance and status before retrying.");}
-  finally{lock.current=false;if(alive.current){setBusy(false);refresh();onUpdated?.();}}
+  }catch{if(alive.current)setActionError("Action not confirmed. Check the refreshed balance and status before retrying.");}
+  finally{lock.current=false;if(alive.current){setBusy(false);refresh();}}
  }
  return <section className="bmw-affiliate-workspace" aria-label="Current affiliate earnings and withdrawals">
  <div className="bmw-affiliate-strip"><strong>Current programme · Test Mode</strong><span>No real money transfers</span><button type="button" className="bmw-affiliate-secondary" disabled={busy} onClick={refresh}>Refresh earnings</button></div>
- {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+ {error&&<p role="alert">{error}</p>}{actionError&&<p role="alert">{actionError}</p>}{notice&&<p role="status">{notice}</p>}
  {!data?<p role="status">{error?"Earnings unavailable":"Checking current earnings…"}</p>:<>
  <article className="bmw-affiliate-hero"><small>ELIGIBLE TEST BALANCE</small><strong className="bmw-affiliate-balance">{money(data.eligible_minor)}</strong><p>{data.open_request?"A withdrawal is already in progress.":data.eligible_minor>=data.minimum_minor?"Withdrawal minimum reached.":money(data.minimum_minor-data.eligible_minor)+" more to reach the withdrawal minimum."}</p><progress aria-label="Progress toward withdrawal minimum" max={data.minimum_minor} value={Math.min(data.minimum_minor,data.eligible_minor)}/></article>
  <div className="bmw-affiliate-grid bmw-affiliate-metrics">{[["Referrals",data.referrals],["New paid referrals",data.paid_referrals],["Pending review or hold",money(data.pending_minor)],["Withdrawal reserved",money(data.reserved_minor)],["Test payments recorded",money(data.recorded_minor)]].map(([label,value])=><article key={label}><p>{label}</p><strong>{value}</strong></article>)}</div>
@@ -52,5 +53,6 @@ export default function FinanceAffiliateOverview({client,refreshKey,onUpdated}){
  </article>
  <article><h2>Withdrawal history</h2>{data.requests.length===0?<p>No current-plan withdrawal requests yet.</p>:data.requests.map(r=><div key={r.id} className="bmw-affiliate-payee"><strong>{money(r.amount_minor)} · {statuses[r.status]}</strong><p>{date(r.requested_at)}</p>{r.reference&&<small>Simulation reference: {r.reference}</small>}</div>)}</article>
  </>}
+ <FinanceAffiliateEarnings client={client} refreshKey={String(refreshKey)+":"+revision}/>
  </section>;
 }
