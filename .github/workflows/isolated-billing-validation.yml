@@ -1,4 +1,4 @@
-name: Finance V2 owner finalization and recovery safety
+name: Finance V2 purchase policy binding and refund integration
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 0fbeca7aa895a42822b99f9a55947fa0fccd9fcb
+          ref: e94a5c94ba4995730bf972daf5683240df738437
           persist-credentials: false
       - name: Validate refund execution transport and prior webhook
         run: node --test tests/site-studio/finance-v2-refund-execution-draft.test.js tests/site-studio/finance-v2-refund-recovery-draft.test.js tests/site-studio/finance-v2-refund-finalization-ui.test.js tests/site-studio/finance-v2-paid-webhook-router.test.js tests/site-studio/finance-v2-refund-ui.test.js tests/site-studio/finance-v2-net-withdrawal-ui.test.js tests/site-studio/finance-v2-refund-notifications.test.js tests/site-studio/finance-v2-refund-email-draft.test.js
@@ -20,4 +20,4 @@ jobs:
       - name: Compile frontend refund components
         run: |
           npm ci --ignore-scripts
-          node --input-type=module -e 'import {transformSync} from "esbuild"; import {readFileSync} from "node:fs"; for(const file of ["RefundPanels.jsx","OwnerRefundExecution.jsx","RefundNotifications.jsx","FinanceHistory.jsx","FinanceReviewCentre.jsx","NetWithdrawalPanels.jsx","FinanceTestWithdrawalRequests.jsx","../affiliate/FinanceAffiliateOverview.jsx"]){transformSync(readFileSync("src/site-studio/finance-v2/"+file,"utf8"),{loader:"jsx",format:"esm"});console.log("Compiled "+file);}'
+          node --input-type=module -e 'import {transformSync} from "esbuild"; import {readFileSync} from "node:fs"; for(const file of ["FinancePublish.jsx","RefundPanels.jsx","OwnerRefundExecution.jsx","RefundNotifications.jsx","FinanceHistory.jsx","FinanceReviewCentre.jsx","NetWithdrawalPanels.jsx","FinanceTestWithdrawalRequests.jsx","../affiliate/FinanceAffiliateOverview.jsx"]){transformSync(readFileSync("src/site-studio/finance-v2/"+file,"utf8"),{loader:"jsx",format:"esm"});console.log("Compiled "+file);}'
