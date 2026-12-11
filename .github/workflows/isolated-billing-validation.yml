@@ -1,4 +1,4 @@
-name: Finance V2 one-shot refund submission safety
+name: Finance V2 authenticated refund submission endpoint safety
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: ed5b6e6a02af173c25baf0ff83b8c38f539d18a4
+          ref: b3318c21e46e40477495625f5391cdeafcfd3b43
           persist-credentials: false
       - name: Validate refund execution transport and prior webhook
         run: node --test tests/site-studio/finance-v2-refund-execution-draft.test.js tests/site-studio/finance-v2-paid-webhook-router.test.js tests/site-studio/finance-v2-refund-ui.test.js tests/site-studio/finance-v2-net-withdrawal-ui.test.js tests/site-studio/finance-v2-refund-notifications.test.js tests/site-studio/finance-v2-refund-email-draft.test.js
