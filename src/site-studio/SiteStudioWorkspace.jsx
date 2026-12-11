@@ -3031,6 +3031,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       {SITE_ACCOUNT_DELETION_ENABLED && <form className="bmw-account-card bmw-account-card--danger" onSubmit={deleteMyAccount}>
         <h2>Delete account permanently</h2>
         <p>This removes your account and websites. Required financial records may be retained separately. This action cannot be undone. Sign in again before confirming if your session is not recent.</p>
+        {customerIdentityPreview&&<div className="bmw-account-retained-documents">
+          <p>Before deleting your account, download any available receipts or refund acknowledgements from Billing. Once your account is deleted, you cannot sign in to retrieve those documents.</p>
+          {!deletionPaymentBlocked&&<button className="studio-secondary" type="button" disabled={deletionBusy} onClick={()=>setScreen("billing")}>Review &amp; download receipts</button>}
+          {CUSTOMER_SUPPORT_ENABLED&&!deletionPaymentBlocked&&<button className="studio-secondary" type="button" disabled={deletionBusy} onClick={()=>setScreen("help")}>Ask about unavailable documents</button>}
+        </div>}
         <label htmlFor="studio-delete-email">Confirm your email<input id="studio-delete-email" type="email" autoComplete="email" required value={deletionEmail} onChange={e=>setDeletionEmail(e.target.value)} disabled={deletionBusy}/></label>
         <label htmlFor="studio-delete-confirmation">Type DELETE<input id="studio-delete-confirmation" autoComplete="off" required value={deletionConfirmation} onChange={e=>setDeletionConfirmation(e.target.value)} disabled={deletionBusy}/></label>
         {deletionMessage && <p className="studio-alert" role="alert">{deletionMessage}</p>}
