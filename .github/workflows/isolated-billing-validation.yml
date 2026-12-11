@@ -1,4 +1,4 @@
-name: Finance V2 unified refund completion safety
+name: Finance V2 refund UI and lifecycle safety
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
@@ -11,9 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: c795060d8e0c03d4e40fc04c3b7fc21e628f55c6
+          ref: fe5fc13b0c9f9ede15a62c9c1d146814ddf4cd70
           persist-credentials: false
       - name: Validate refund execution transport and prior webhook
-        run: node --test tests/site-studio/finance-v2-refund-execution-draft.test.js tests/site-studio/finance-v2-paid-webhook-router.test.js
+        run: node --test tests/site-studio/finance-v2-refund-execution-draft.test.js tests/site-studio/finance-v2-paid-webhook-router.test.js tests/site-studio/finance-v2-refund-ui.test.js
       - name: Validate refund execution and earlier SQL drafts
         run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-refund-intake-draft-pglite.test.ts tests/site-studio/finance-v2-refund-commission-draft-pglite.test.ts tests/site-studio/finance-v2-refund-net-withdrawal-draft-pglite.test.ts tests/site-studio/finance-v2-refund-access-draft-pglite.test.ts tests/site-studio/finance-v2-refund-execution-draft-pglite.test.ts tests/site-studio/finance-v2-refund-completion-draft-pglite.test.ts
+      - name: Compile frontend refund components
+        run: |
+          npm ci --ignore-scripts
+          node --input-type=module -e 'import {transformSync} from "esbuild"; import {readFileSync} from "node:fs"; for(const file of ["RefundPanels.jsx","FinanceHistory.jsx","FinanceReviewCentre.jsx"]){transformSync(readFileSync("src/site-studio/finance-v2/"+file,"utf8"),{loader:"jsx",format:"esm"});console.log("Compiled "+file);}'
