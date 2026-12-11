@@ -1,3 +1,4 @@
+import {runRefundEmailWorker} from "../_shared/finance-v2-refund-email-worker-draft.mjs";
 import {runFinanceV2RefundRecovery} from "../_shared/finance-v2-refund-recovery-handler-draft.mjs";
 import {runFinanceV2RefundSubmission} from "../_shared/finance-v2-refund-submission-handler-draft.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
@@ -46,6 +47,12 @@ Deno.serve(async(req:Request)=>{
   if(body&&typeof body==="object"&&!Array.isArray(body)&&Object.keys(body).sort().join(",")==="action,offset"&&(body as {action?:unknown}).action==="legacy-order-diagnostic"){
    if(!keyId||!keySecret||!testLane||!testCredentials)return reply(503,{error:"finance_v2_provider_unavailable"});
    const result=await diagnoseLegacyOrders({offset:(body as {offset?:unknown}).offset,config:{url,mode:"test",lane:"true",keyId,keySecret},userClient,get:(providerUrl:string)=>getTestReconciliationJSON({url:providerUrl,keyId,keySecret})});
+   return reply(result.status,result.body);
+  }
+  if(body&&typeof body==="object"&&!Array.isArray(body)&&(body as {action?:unknown}).action==="send-next-refund-test-email"){
+   if(!service||!testLane)return reply(503,{error:"refund_email_worker_closed"});
+   const emailAdmin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+   const result=await runRefundEmailWorker({body,config:{url,mode:"test",emailFlag:Deno.env.get("BMW_FINANCE_V2_REFUND_EMAIL_ENABLED"),apiKey:Deno.env.get("BREVO_API_KEY"),sender:Deno.env.get("BMW_REFUND_EMAIL_SENDER"),testSink:Deno.env.get("BMW_REFUND_EMAIL_TEST_SINK")},userClient,admin:emailAdmin});
    return reply(result.status,result.body);
   }
   if(!service||!keyId||!keySecret||!testLane||!testCredentials)return reply(503,{error:"finance_v2_provider_unavailable"});
