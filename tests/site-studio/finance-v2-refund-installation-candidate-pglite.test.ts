@@ -8,9 +8,13 @@ Deno.test("complete refund candidate installs atomically on schema-only Testing0
   const q=async(sql:string)=>(await db.query<{v:any}>(sql)).rows[0].v;
   const existing=await q("select count(*)::int v from private.finance_v2_orders");
   const before=await q("select md5(pg_get_functiondef('public.finance_v2_fulfill(uuid)'::regprocedure)) v");
+  const statusBefore=await q("select md5(pg_get_functiondef('public.get_my_site_publishing_entitlement(uuid)'::regprocedure)) v");
+  const guardBefore=await q("select md5(pg_get_functiondef('private.finance_v2_guard_approved_cost()'::regprocedure)) v");
   await db.exec(buildRefundCandidate());
   assert.equal(await q("select to_regclass('private.finance_v2_refund_requests') is null v"),true);
   assert.equal(await q("select md5(pg_get_functiondef('public.finance_v2_fulfill(uuid)'::regprocedure)) v"),before);
+  assert.equal(await q("select to_regprocedure('public.finance_v2_my_refund_affiliate_history()') is null v"),true);
+  assert.equal(await q("select md5(pg_get_functiondef('private.finance_v2_guard_approved_cost()'::regprocedure)) v"),guardBefore);
   await db.exec(buildRefundCandidate({rollback:false}));
   assert.equal(await q("select private.finance_v2_refund_release_ready() v"),false);
   assert.equal(await q("select count(*)::int v from private.finance_v2_orders"),existing);
@@ -22,14 +26,14 @@ Deno.test("complete refund candidate installs atomically on schema-only Testing0
   assert.equal(await q("select has_table_privilege('authenticated','private.finance_v2_refund_requests','select') v"),false);
   assert.equal(await q("select has_table_privilege('service_role','private.finance_v2_refund_email_attempts','insert') v"),false);
   await assert.rejects(()=>db.exec("select private.finance_v2_require_refund_release()"),/finance_v2_refund_release_closed/);
-  const statusBefore=await q("select md5(pg_get_functiondef('public.get_my_site_publishing_entitlement(uuid)'::regprocedure)) v");
-  const statusPatch=await Deno.readTextFile(new URL("../../supabase/proposals/finance-v2-refund-entitlement-status-followup.sql",import.meta.url));
-  await db.exec(statusPatch);
   assert.notEqual(await q("select md5(pg_get_functiondef('public.get_my_site_publishing_entitlement(uuid)'::regprocedure)) v"),statusBefore);
-  assert.equal(await q("select private.finance_v2_refund_release_ready() v"),false);
-  const fulfillBefore=await q("select md5(pg_get_functiondef('public.finance_v2_fulfill(uuid)'::regprocedure)) v");
-  await db.exec(await Deno.readTextFile(new URL("../../supabase/proposals/finance-v2-refund-unsettled-capture-followup.sql",import.meta.url)));
-  assert.notEqual(await q("select md5(pg_get_functiondef('public.finance_v2_fulfill(uuid)'::regprocedure)) v"),fulfillBefore);
+  assert.notEqual(await q("select md5(pg_get_functiondef('private.finance_v2_guard_approved_cost()'::regprocedure)) v"),guardBefore);
+  assert.equal(await q("select position('finance_v2_refunded_capture_not_fulfillable' in pg_get_functiondef('public.finance_v2_fulfill(uuid)'::regprocedure))>0 v"),true);
+  for(const signature of ["public.finance_v2_my_refund_affiliate_history()","public.finance_v2_my_refund_payment_history(uuid)"]){
+   assert.equal(await q("select to_regprocedure('"+signature+"') is not null v"),true);
+   assert.equal(await q("select has_function_privilege('anon','"+signature+"','execute') v"),false);
+   assert.equal(await q("select has_function_privilege('authenticated','"+signature+"','execute') v"),true);
+  }
   assert.equal(await q("select private.finance_v2_refund_release_ready() v"),false);
   // Isolated fixture only: exercise the real policy trigger/wrapper with a minimal
   // reservation implementation, without pretending to test the complete checkout.
