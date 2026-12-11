@@ -57,7 +57,7 @@ jobs:
             const browser=await chromium.launch({headless:true});
             try{
               for(const width of [390,1440]){
-                for(const route of ["/","/bhavishya"]){
+                for(const route of ["/","/login","/studio?page=templates","/bhavishya"]){
                   const context=await browser.newContext({viewport:{width,height:900},serviceWorkers:"block"});
                   const page=await context.newPage(),errors=[],writes=[];
                   page.on("pageerror",()=>errors.push("pageerror"));
@@ -67,6 +67,7 @@ jobs:
                     return u.origin===base?r.continue():r.abort();
                   });
                   try{
+                    console.log("CHECK",width,route);
                     const response=await page.goto(base+route,{waitUntil:"domcontentloaded",timeout:45000});
                     assert.equal(response?.status(),200);
                     assert.equal(new URL(page.url()).origin,base);
@@ -74,6 +75,9 @@ jobs:
                       await page.locator("#bhavishya-username").waitFor({state:"visible",timeout:25000});
                       await page.locator("#bhavishya-password").waitFor({state:"visible",timeout:25000});
                       assert.equal(await page.getByRole("button",{name:"Payment verification",exact:true}).count(),0);
+                    }else if(route==="/"){
+                      await page.locator(".bh-hero h1").waitFor({state:"visible",timeout:25000});
+                      assert.equal(await page.locator("a.bh-signin[href=\"/login\"]").count(),1);
                     }else{
                       await page.locator(".studio-auth-panel").waitFor({state:"visible",timeout:25000});
                     }
