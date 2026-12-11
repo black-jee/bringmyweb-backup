@@ -21,9 +21,10 @@ export function validateFinanceHistory(data,projectId){
  }
  return data;
 }
-export default function FinanceHistory({client,projectId=null,sites=[],disabled=false,onRecover,onManage,refundApi=null}){
+export default function FinanceHistory({client,projectId=null,sites=[],disabled=false,onRecover,onManage,refundApi=null,refundOnly=false}){
  const discoveredRefundApi=useRefundApi(client);
  const activeRefundApi=refundApi??discoveredRefundApi;
+ const refundableStatus=r=>["fulfilled","captured_pending","late_payment_review"].includes(r.status);
  const [state,setState]=useState(null),[error,setError]=useState(false),[revision,setRevision]=useState(0),[cancelling,setCancelling]=useState(null),[notice,setNotice]=useState("");
  const live=useRef(false),cancelLock=useRef(false);
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
@@ -42,9 +43,11 @@ export default function FinanceHistory({client,projectId=null,sites=[],disabled=
  useEffect(()=>{let active=true;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);setState(null);setError(false);
  (async()=>{try{const query=refundHistorySelected?client.rpc("finance_v2_my_refund_payment_history",{p_project:projectId}):client.rpc("finance_v2_my_history",{p_project:projectId});const r=await query.abortSignal(controller.signal);if(r.error)throw r.error;const data=validateFinanceHistory(r.data,projectId);if(refundHistorySelected)validateRefundPaymentHistory(data);if(active)setState(data);}catch{if(active)setError(true);}finally{clearTimeout(timer);}})();
  return()=>{active=false;clearTimeout(timer);controller.abort();};},[client,projectId,revision]);
- return <section className="fv2-card fv2-history" aria-label="Finance V2 payment history"><header className="fv2-section-heading"><h2>Payment history</h2><p>{projectId?"Payments and publishing periods for this website.":"Payments and publishing periods across your websites."}</p></header>
+ const visibleRows=state?.rows.filter(r=>!refundOnly||refundableStatus(r))??[];
+ if(refundOnly&&activeRefundApi?.released!==true)return <p role="status">Refund requests are currently unavailable. Use Support for help with your payment.</p>;
+ return <section className="fv2-card fv2-history" aria-label="Finance V2 payment history"><header className="fv2-section-heading"><h2>{refundOnly?"Choose a payment for refund":"Payment history"}</h2><p>{refundOnly?"Select a verified payment to request a refund or check its status.":projectId?"Payments and publishing periods for this website.":"Payments and publishing periods across your websites."}</p></header>
  {notice&&<p role="status" className="fv2-info">{notice}</p>}
- {error?<p role="alert">Payment history unavailable. Refresh before relying on this information.</p>:state===null?<p role="status">Checking payment history…</p>:state.rows.length===0?<div className="fv2-empty"><strong>No orders yet</strong><p>Your publishing purchases will appear here.</p></div>:state.rows.map(row=>{
+ {error?<p role="alert">Payment history unavailable. Refresh before relying on this information.</p>:state===null?<p role="status">Checking payment history…</p>:visibleRows.length===0?<div className="fv2-empty"><strong>{refundOnly?"No verified payments found":"No orders yet"}</strong><p>{refundOnly?"Only captured payments can be reviewed for refunds.":"Your publishing purchases will appear here."}</p></div>:visibleRows.map(row=>{
   const site=sites.find(s=>s.id===row.project_id),recover=["reserved","reconciliation_required","payment_pending","captured_pending"].includes(row.status);
   return <article className="fv2-history-record" key={row.id}><div className="fv2-total"><span><b>{row.label}</b><small>{row.days} days · {site?.name||"Saved website"}</small></span><strong>{money(row.amount_minor)}</strong></div>
   <div className="fv2-history-meta"><span className={"fv2-history-status status-"+row.status}>{labels[row.status]}</span><time dateTime={row.created_at}>{date(row.created_at)}</time></div>{row.status==="fulfilled"&&<div className="fv2-period"><span>Original purchased period</span><strong>{date(row.starts_at)} – {date(row.expires_at)}</strong></div>}
@@ -54,8 +57,8 @@ export default function FinanceHistory({client,projectId=null,sites=[],disabled=
   {row.status==="late_payment_review"&&<p>Payment arrived after abandonment. Contact support about this exact order. Do not pay again for this order.</p>}
   {row.status==="refunded_abandoned"&&<p>The full refund has been verified. This payment grants no publishing validity.</p>}
   {row.status==="reserved"&&<button className="studio-secondary" type="button" disabled={disabled||Boolean(cancelling)} onClick={()=>void cancelUnstarted(row)}>{cancelling===row.id?"Cancelling…":"Cancel unstarted checkout"}</button>}
-  {recover&&projectId&&onRecover&&<button className="studio-primary" type="button" disabled={disabled||Boolean(cancelling)} onClick={onRecover}>{row.status==="reserved"?"Continue checkout":"Check payment status"}</button>}
-  {recover&&!projectId&&site&&onManage&&<button className="studio-secondary" type="button" disabled={disabled||Boolean(cancelling)} onClick={()=>onManage(site)}>{row.status==="reserved"?"Continue checkout":"Open website & payment status"}</button>}
+  {!refundOnly&&recover&&projectId&&onRecover&&<button className="studio-primary" type="button" disabled={disabled||Boolean(cancelling)} onClick={onRecover}>{row.status==="reserved"?"Continue checkout":"Check payment status"}</button>}
+  {!refundOnly&&recover&&!projectId&&site&&onManage&&<button className="studio-secondary" type="button" disabled={disabled||Boolean(cancelling)} onClick={()=>onManage(site)}>{row.status==="reserved"?"Continue checkout":"Open website & payment status"}</button>}
   {activeRefundApi?.released===true&&["fulfilled","captured_pending","late_payment_review"].includes(row.status)&&<CustomerRefundPanel order={row} api={activeRefundApi} disabled={disabled||Boolean(cancelling)}/>}
   </article>;
  })}

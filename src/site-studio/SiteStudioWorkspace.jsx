@@ -505,7 +505,7 @@ function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialPr
 
   const submitTicket = async (event) => {
     event.preventDefault();
-    if (busy) return;
+    if (busy || submissionKind === "refund") return;
     const isReview = submissionKind === "review";
     const minimumLength = isReview ? 8 : 5;
     if (message.trim().length < minimumLength) {
@@ -579,15 +579,16 @@ ${message.trim()}` : message.trim();
       <>
         <div className="bmw-support-grid">
           <form className="bmw-support-card" onSubmit={submitTicket}>
-            <h2>Share your experience</h2>
-            <p>Your review goes privately to the Bring My Web team. It is not published publicly.</p>
+            <h2>{submissionKind === "refund" ? "Request a refund" : "Share your experience"}</h2>
+            <p>{submissionKind === "refund" ? "Choose a verified payment below. You do not need to send an email." : "Your review goes privately to the Bring My Web team. It is not published publicly."}</p>
             <label htmlFor="studio-support-kind">What would you like to send?
               <select id="studio-support-kind" value={submissionKind} onChange={(event) => setSubmissionKind(event.target.value)} disabled={busy}>
                 <option value="review">Rate Bring My Web</option>
                 <option value="message">Ask a question or send feedback</option>
+                <option value="refund">Request a refund</option>
               </select>
             </label>
-            {submissionKind === "review" ? <fieldset className="studio-platform-rating">
+            {submissionKind !== "refund" && <>{submissionKind === "review" ? <fieldset className="studio-platform-rating">
               <legend>Your rating</legend>
               <div role="radiogroup" aria-label="Rate Bring My Web from 1 to 5 stars" onKeyDown={(event) => {
                 let nextRating = rating;
@@ -630,8 +631,9 @@ ${message.trim()}` : message.trim();
             {error ? <p className="studio-alert" role="alert">{error}</p> : null}
             {notice ? <p className="studio-success" role="status">{notice}</p> : null}
             <button className="studio-primary studio-support-submit" type="submit" disabled={busy} aria-live="polite">{busy ? "Sending your review…" : submissionKind === "review" ? "Submit private review" : "Send message"}</button>
-            <small>Signed in as {user.email}. Please don't include passwords, verification codes or payment card details.</small>
+            <small>Signed in as {user.email}. Please don't include passwords, verification codes or payment card details.</small></>}
           </form>
+          {submissionKind === "refund" && <section className="bmw-support-card"><FinanceHistory client={supabase} sites={sites} refundOnly/></section>}
           <section className="bmw-support-card" aria-labelledby="studio-support-history-title">
             <h2 id="studio-support-history-title">Your support history</h2>
             {loading ? <p role="status">Loading your messages…</p> : tickets.length ? <ul>

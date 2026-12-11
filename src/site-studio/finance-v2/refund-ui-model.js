@@ -18,6 +18,14 @@ export function refundRequestInput(reason,details){
  const text=typeof details==="string"?details.trim():"";
  return Object.hasOwn(refundReasons,reason)&&text.length>=5&&text.length<=2000?{reason,details:text}:null;
 }
+export function normalizeRefundMobile(value){
+ const mobile=typeof value==="string"?value.trim().replace(/[\s()-]/g,""):"";
+ return /^[+]?[0-9]{10,15}$/.test(mobile)?mobile:null;
+}
+export function supportRefundRequestInput(reason,details,mobile){
+ const input=refundRequestInput(reason,details),normalized=normalizeRefundMobile(mobile);
+ return input&&normalized?{...input,mobile:normalized}:null;
+}
 export function rupeesToRefundMinor(value){
  if(typeof value!=="string"||!/^\d{1,6}(?:\.\d{1,2})?$/.test(value))return null;
  const [whole,decimal=""]=value.split(".");
