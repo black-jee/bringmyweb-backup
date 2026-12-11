@@ -31,11 +31,18 @@ begin
  begin
   perform private.finance_v2_assert_paid_intent(actor,d.project_id,null);
  exception when sqlstate '55000' then
-  if block is null then block:=case when sqlerrm in ('access_account_already_bound','commercial_account_already_bound_to_site') then 'bound_elsewhere' else 'legacy_order_review' end;end if;
+  -- A genuine selected-site or account-wide legacy blocker takes precedence over an unrelated order.
+  if sqlerrm in ('access_account_already_bound','commercial_account_already_bound_to_site') then block:='bound_elsewhere';
+  elsif sqlerrm='commercial_existing_order_requires_resolution'
+    and not exists(select 1 from private.site_test_payment_orders x where x.owner_user_id=actor and x.project_id=d.project_id and x.status in ('pending','requesting','provider_unknown','created'))
+    and not exists(select 1 from private.site_test_payment_upgrade_orders x where x.owner_user_id=actor and x.project_id=d.project_id and x.status in ('reserved','provider_unknown','created'))
+    and not exists(select 1 from private.site_publishing_orders x where x.owner_user_id=actor and x.project_id=d.project_id and x.status in ('pending','requesting','provider_unknown','created'))
+  then block:='other_checkout';
+  else block:='legacy_order_review';end if;
  end;
  select * into b from public.site_billing_accounts where project_id=d.project_id and owner_user_id=actor;
  state:=private.test_checkout_state(d.project_id,actor,clock_timestamp());
- if private.finance_v2_account_payment_review(actor) then block:='site_review';end if;
+ if private.finance_v2_account_payment_review(actor) or not private.site_legal_public_access_allowed(d.project_id) then block:='site_review';end if;
  if block is null then
   if (state in ('active','renewal') and b.pricing_version is distinct from 'bmw-finance-v2-test' and not private.finance_v2_legacy_eligible(d.project_id,actor)) or state='complimentary' then block:='legacy_access_review';
   elsif state not in ('new','trial','active','renewal') or not private.site_legal_public_access_allowed(d.project_id) then block:='site_review';
