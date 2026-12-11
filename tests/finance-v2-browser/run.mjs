@@ -191,6 +191,14 @@ try{
   const workspaceErrors=[];workspace.on("pageerror",e=>workspaceErrors.push(e.message));
   await workspace.goto(base+"?financeWorkspace");
   await workspace.getByText("No plans yet. Create your first plan when ready.",{exact:true}).waitFor();
+  await workspace.getByRole("heading",{name:"Pricing & offers",exact:true}).waitFor();
+  await workspace.getByRole("heading",{name:"Affiliate management",exact:true}).waitFor();
+  await workspace.getByRole("heading",{name:"Payments & recovery",exact:true}).waitFor();
+  assert.equal(await workspace.getByRole("button",{name:"Enable global Test checkout",exact:true}).count(),0);
+  await workspace.getByRole("button",{name:"Check earlier orders",exact:true}).click();
+  assert.equal(await workspace.getByRole("button",{name:"Enable global Test checkout",exact:true}).count(),0);
+  await workspace.getByRole("button",{name:"Publishing plans",exact:true}).click();
+  await workspace.getByText("No plans yet. Create your first plan when ready.",{exact:true}).waitFor();
   assert.equal(await workspace.getByRole("heading",{name:"Financial management",exact:true}).count(),1);
   await workspace.getByRole("button",{name:"Personal discounts",exact:true}).click();
   await workspace.getByLabel("Customer email",{exact:true}).fill("pilot@example.invalid");
