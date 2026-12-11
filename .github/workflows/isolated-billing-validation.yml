@@ -1,4 +1,4 @@
-name: Finance V2 refunded capture fulfillment safety
+name: Finance V2 full predeployment verification
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
@@ -7,7 +7,7 @@ permissions:
 jobs:
   refund-execution:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -21,3 +21,12 @@ jobs:
         run: |
           npm ci --ignore-scripts
           node --input-type=module -e 'import {transformSync} from "esbuild"; import {readFileSync} from "node:fs"; for(const file of ["FinancePublish.jsx","RefundPanels.jsx","OwnerRefundExecution.jsx","RefundNotifications.jsx","FinanceHistory.jsx","FinanceReviewCentre.jsx","NetWithdrawalPanels.jsx","RefundAffiliateHistory.jsx","FinanceTestWithdrawalRequests.jsx","../affiliate/FinanceAffiliateOverview.jsx"]){transformSync(readFileSync("src/site-studio/finance-v2/"+file,"utf8"),{loader:"jsx",format:"esm"});console.log("Compiled "+file);}'
+      - name: Full frontend regression and release contracts
+        run: |
+          npm run test:release
+          npm run test:site-studio
+          npm run test:commercial-refund-runtime
+      - name: Type check actual provider entrypoint
+        run: npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/finance-v2-provider/index.ts
+      - name: Bundle actual frontend (no deployment)
+        run: npx --no-install vite build --mode development
