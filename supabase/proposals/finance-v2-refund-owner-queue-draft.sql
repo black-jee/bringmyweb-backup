@@ -10,6 +10,7 @@ begin
  from (
  select r.id,r.order_id,o.project_id,o.plan_label,r.reason,r.details,r.requested_at,r.standard_deadline,r.within_window,r.captured_minor,
  greatest(0,least(r.remaining_at_request_minor,r.captured_minor-coalesce(f.total,0))) remaining_minor,d.approved_minor,
+ exists(select 1 from private.finance_v2_refund_submission_permits p where p.request_id=r.id) submission_claimed,
  case when r.status='processed' then 'processed'
  when r.status='rejected' then 'rejected'
  when r.status='requested' then 'under_review'
