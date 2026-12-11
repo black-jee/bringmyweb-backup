@@ -53,7 +53,6 @@ create trigger fixture_cost_guard before insert on private.finance_v2_commission
  await db.exec(`create function public.finance_v2_my_affiliate_overview() returns jsonb language sql as $fixture$
  select '{"referrals":4,"paid_referrals":4,"standard_rate_min":1000,"standard_rate_max":1500,"personal_rate":null,"requests":[],"eligible_minor":999999}'::jsonb
  $fixture$;
- create function private.finance_v2_account_payment_review(uuid) returns boolean language sql as 'select false';
  create function private.finance_v2_affiliate_risk_required(uuid) returns boolean language sql as 'select false';
  create function private.finance_v2_commission_hold_until(uuid) returns timestamptz language sql as 'select now()-interval ''1 day''';
 `);
