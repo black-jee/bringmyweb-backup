@@ -182,3 +182,14 @@ test("BHAVISHYA login refresh keeps secure username and password authentication"
   assert.match(css, /bhavishya-login-layout/);
   assert.match(css, /@media\(max-width:520px\)/);
 });
+
+ test("Payment verification has direct Testing001 navigation and retains owner MFA",async()=>{
+  const app=await readFile(new URL("src/site-studio/BhavishyaDashboardApp.jsx",root),"utf8");
+  const diagnostic=await readFile(new URL("src/site-studio/finance-v2/FinanceLegacyOrderDiagnostic.jsx",root),"utf8");
+  assert.match(app,/FINANCE_V2_PREVIEW && <button[^>]+aria-pressed=\{dashboardView === "payment-verification"\}/);
+  assert.match(app,/dashboardView === "payment-verification" && FINANCE_V2_PREVIEW \? \([\s\S]*?<OwnerFinanceAccess key=\{verifiedOwnerId\} client=\{supabase\}><FinanceLegacyOrderDiagnostic client=\{supabase\}\/><\/OwnerFinanceAccess>/);
+  assert.match(diagnostic,/body:\{action:"readiness"\}/);
+  assert.match(diagnostic,/body:\{action:"legacy-order-diagnostic",offset\}/);
+  assert.match(diagnostic,/!validProviderReadiness\(r\.data\)/);
+  assert.doesNotMatch(diagnostic,/submit-refund|enable-global-checkout|finance_v2_fulfill/);
+ });
