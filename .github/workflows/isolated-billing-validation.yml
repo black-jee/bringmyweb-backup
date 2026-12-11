@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: a6ee94ce29003c3a07e29710ff527001a00e7a95
+          ref: 99394a1773e564434a81c3b16a59c4e481f2c5bf
           persist-credentials: false
       - name: Validate refund execution transport and prior webhook
         run: node --test tests/site-studio/finance-v2-refund-execution-draft.test.js tests/site-studio/finance-v2-refund-recovery-draft.test.js tests/site-studio/finance-v2-refund-finalization-ui.test.js tests/site-studio/finance-v2-paid-webhook-router.test.js tests/site-studio/finance-v2-refund-ui.test.js tests/site-studio/finance-v2-net-withdrawal-ui.test.js tests/site-studio/finance-v2-refund-notifications.test.js tests/site-studio/finance-v2-refund-email-draft.test.js tests/site-studio/finance-v2-refund-email-worker.test.js tests/site-studio/finance-v2-refund-affiliate-history-ui.test.js tests/site-studio/finance-v2-refund-payment-history-ui.test.js tests/site-studio/finance-v2-refund-withdrawal-capability.test.js
