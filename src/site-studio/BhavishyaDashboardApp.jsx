@@ -1,3 +1,4 @@
+import FinanceLegacyOrderDiagnostic from "./finance-v2/FinanceLegacyOrderDiagnostic.jsx";
 import FinanceAdvancedControls from "./finance-v2/FinanceAdvancedControls.jsx";
 import GrowthStudio from "./commercial/GrowthStudio.jsx";
 import OwnerFinanceAccess from "./commercial/OwnerFinanceAccess.jsx";
@@ -549,6 +550,7 @@ export default function BhavishyaDashboardApp() {
       <button className={dashboardView === "overview" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "overview"} onClick={() => setDashboardView("overview")}>Overview</button>
       <button className={dashboardView === "reports" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "reports"} onClick={() => setDashboardView("reports")}>Reports</button>
       <button className={dashboardView === "pricing" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "pricing"} onClick={() => setDashboardView("pricing")}>Pricing</button>
+      {FINANCE_V2_PREVIEW && <button type="button" aria-pressed={dashboardView === "payment-verification"} onClick={()=>setDashboardView("payment-verification")}>Payment verification</button>}
       {GROWTH_STUDIO_ENABLED && <button type="button" aria-pressed={dashboardView === "growth"} onClick={()=>setDashboardView("growth")}>Growth Studio</button>}
       <button className={dashboardView === "subscriptions" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "subscriptions"} onClick={() => setDashboardView("subscriptions")}>Subscriptions</button>
       <button className={dashboardView === "reviews" ? "is-active" : ""} type="button" aria-pressed={dashboardView === "reviews"} onClick={() => { setDashboardView("reviews"); setSupportStatusFilter("all"); void loadCustomerReviews(); void loadSupportTickets("all"); }}>Reviews</button>
@@ -575,6 +577,7 @@ export default function BhavishyaDashboardApp() {
         <div className="bhavishya-section-heading"><div><p className="bhavishya-kicker">WORKSPACE</p><h2>Quick access</h2></div><span>Choose a workspace area</span></div>
         <div className="bhavishya-module-grid">
           <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => setDashboardView("pricing")}><span className="bhavishya-tile-icon">₹</span><span className="bhavishya-tile-copy"><strong>Pricing &amp; publishing plans</strong><small>Create plans, change prices and check Razorpay Test Mode</small></span><span className="bhavishya-tile-status">Manage pricing</span></button>
+          {FINANCE_V2_PREVIEW && <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={()=>setDashboardView("payment-verification")}><span className="bhavishya-tile-icon">✓</span><span className="bhavishya-tile-copy"><strong>Payment verification</strong><small>Check Razorpay connection and unresolved test orders</small></span><span className="bhavishya-tile-status">Read only</span></button>}
           <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => setDashboardView("reports")}><span className="bhavishya-tile-icon">⌁</span><span className="bhavishya-tile-copy"><strong>Website problem reports</strong><small>Review issues reported on published websites</small></span><span className="bhavishya-tile-status">Preview</span></button>
           <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => setDashboardView("websites")}><span className="bhavishya-tile-icon">⌂</span><span className="bhavishya-tile-copy"><strong>Websites</strong><small>Browse verified website inventory and public status</small></span><span className="bhavishya-tile-status">Open inventory</span></button>
           <button type="button" className="bhavishya-module-tile bhavishya-module-ready" onClick={() => setDashboardView("customers")}><span className="bhavishya-tile-icon">♙</span><span className="bhavishya-tile-copy"><strong>Customers</strong><small>Browse website owners and their associated sites</small></span><span className="bhavishya-tile-status">Open inventory</span></button>
@@ -595,6 +598,8 @@ export default function BhavishyaDashboardApp() {
       <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button>{dashboardView === "templates" ? <OwnerTemplateCatalogue/> : dashboardView === "security" ? <OwnerSecurityStatus key={verifiedOwnerId} supabase={supabase} ownerId={verifiedOwnerId}/> : <OwnerServiceStatus summary={platformSummary} onRefresh={() => setSummaryRefresh(v => v+1)}/>}</section>
     ) : dashboardView === "growth" && GROWTH_STUDIO_ENABLED ? (
       <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={()=>setDashboardView("overview")}>← Back to overview</button><OwnerFinanceAccess key={verifiedOwnerId} client={supabase}><GrowthStudio client={supabase}/></OwnerFinanceAccess></section>
+    ) : dashboardView === "payment-verification" && FINANCE_V2_PREVIEW ? (
+      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={()=>setDashboardView("overview")}>← Back to overview</button><OwnerFinanceAccess key={verifiedOwnerId} client={supabase}><FinanceLegacyOrderDiagnostic client={supabase}/></OwnerFinanceAccess></section>
     ) : dashboardView === "pricing" ? (
       <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><OwnerFinanceAccess key={verifiedOwnerId} client={supabase}><FinanceAdvancedControls client={supabase} includePlans includeAffiliateTools={!FINANCE_V2_PREVIEW}/></OwnerFinanceAccess></section>
     ) : dashboardView === "affiliates" && AFFILIATE_OPERATOR_ENABLED ? (
