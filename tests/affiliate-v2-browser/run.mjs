@@ -53,6 +53,23 @@ try{
   await page.getByLabel("Decision reason",{exact:true}).fill("Verified eligible fixture withdrawal");
   await page.getByLabel("I confirm this is a Test Mode action only.",{exact:true}).check();
   await page.getByRole("button",{name:"Confirm approval",exact:true}).click();
+  await page.getByRole("button",{name:"Record test payment",exact:true}).waitFor();
+  await page.getByRole("button",{name:"Referral review",exact:true}).click();
+  await page.getByRole("button",{name:"Hold for review",exact:true}).click();
+  await page.getByLabel("Decision reason",{exact:true}).fill("Review fictional referral concern");
+  await page.getByLabel("I reviewed the evidence and understand payment disputes and the 15-day hold remain enforced.",{exact:true}).check();
+  await page.getByRole("button",{name:"Record review",exact:true}).click();
+  await page.getByText("Review recorded. Website access and payment records remain unchanged.",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Withdrawal requests",exact:true}).click();
+  await page.getByRole("button",{name:"Record test payment",exact:true}).waitFor();
+  assert.equal(await page.getByRole("button",{name:"Record test payment",exact:true}).isEnabled(),false);
+  await page.getByRole("button",{name:"Referral review",exact:true}).click();
+  await page.getByRole("button",{name:"Review & clear",exact:true}).click();
+  await page.getByLabel("Decision reason",{exact:true}).fill("Reviewed and cleared fictional referral");
+  await page.getByLabel("I reviewed the evidence and understand payment disputes and the 15-day hold remain enforced.",{exact:true}).check();
+  await page.getByRole("button",{name:"Record review",exact:true}).click();
+  await page.getByText("Review recorded. Website access and payment records remain unchanged.",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Withdrawal requests",exact:true}).click();
   await page.getByRole("button",{name:"Record test payment",exact:true}).click();
   await page.getByLabel("Decision reason",{exact:true}).fill("Record fictional payment reference");
   await page.getByLabel("Simulation reference",{exact:true}).fill("SIM-REHEARSAL-001");
@@ -64,7 +81,7 @@ try{
   assert.equal(await page.getByRole("button",{name:/Request test withdrawal/}).count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   const stats=await page.evaluate(()=>window.fixture.stats);
-  assert.deepEqual(stats.decisions,["approve","record"]);assert.equal(stats.requests,1);assert.equal(stats.applies,1);assert.equal(stats.oldRateCalls,0);assert.equal(stats.oldPayoutCalls,0);assert.deepEqual(errors,[]);
-  await page.close();console.log("PASS: "+width+"px application, approval, referral link, current rate, destination approval, combined withdrawal and receipt history; no old payout/rate calls");
+  assert.deepEqual(stats.decisions,["approve","record"]);assert.deepEqual(stats.riskDecisions,["hold","clear"]);assert.equal(stats.requests,1);assert.equal(stats.applies,1);assert.equal(stats.oldRateCalls,0);assert.equal(stats.oldPayoutCalls,0);assert.deepEqual(errors,[]);
+  await page.close();console.log("PASS: "+width+"px application, approval, referral link, current rate, destination approval, combined withdrawal, late referral hold/clear and receipt history; no old payout/rate calls");
  }
 }finally{await browser.close();}
