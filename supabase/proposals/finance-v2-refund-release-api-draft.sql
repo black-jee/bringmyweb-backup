@@ -69,7 +69,8 @@ grant execute on function public.finance_v2_refund_capability(),public.finance_v
 create function private.finance_v2_old_payout_write_fence()
 returns trigger language plpgsql security definer set search_path='' as $f$
 begin
- if exists(select 1 from private.finance_v2_refund_release where singleton and (enabled or withdrawal_cutover_ready) for share)
+ perform 1 from private.finance_v2_refund_release where singleton for share;
+ if exists(select 1 from private.finance_v2_refund_release where singleton and (enabled or withdrawal_cutover_ready))
  or exists(select 1 from private.finance_v2_refund_requests)
  or exists(select 1 from private.finance_v2_net_withdrawal_receipts) then
  raise exception 'finance_v2_old_payout_path_retired' using errcode='55000';end if;
