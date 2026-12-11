@@ -13,7 +13,7 @@ Deno.test("fully refunded abandoned checkout may be resolved without releasing u
  create table private.finance_v2_dispute_events(order_id uuid,event_id text);
  create table private.finance_v2_owner_review_notes(order_id uuid,revision integer,decision text,reference text,reason text,reviewed_at timestamptz,evidence_fingerprint text);
  create or replace function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('role',current_setting('fixture.role',true))$$;
- create function private.finance_v2_require_owner() returns uuid language plpgsql as $$begin if auth.uid() is distinct from '00000000-0000-4000-8000-000000000099'::uuid then raise exception 'owner_required';end if;return auth.uid();end$$;
+ create or replace function private.finance_v2_require_owner() returns uuid language plpgsql as $$begin if auth.uid() is distinct from '00000000-0000-4000-8000-000000000099'::uuid then raise exception 'owner_required';end if;return auth.uid();end$$;
  create function private.finance_v2_record_first_acquisition(p_order uuid) returns jsonb language plpgsql as $$begin insert into private.finance_v2_first_acquisitions(order_id) values(p_order);return '{}'::jsonb;end$$;
  `);
  const rollback=await read("../../supabase/proposals/finance-v2-checkout-abandonment-draft-rollback.sql");
