@@ -1,0 +1,74 @@
+import {PGlite} from "npm:@electric-sql/pglite@0.3.14";
+import assert from "node:assert/strict";
+const read=(name:string)=>Deno.readTextFile(new URL("../../supabase/proposals/finance-v2-"+name+".sql",import.meta.url));
+const id=(n:number)=>"00000000-0000-4000-8000-"+String(n).padStart(12,"0");
+Deno.test("closed fixed-price abandonment and full-refund proof preserve immutable evidence and unresolved holds",async()=>{
+ const db=new PGlite();
+ try{
+ // Minimal isolated schema. The actual Testing001 rollback rehearsal separately
+ // exercised the installed webhook and legacy fulfillment functions.
+ await db.exec(`
+ create schema private;create schema auth;
+ create role anon;create role authenticated;create role service_role;
+ create function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('role',current_setting('fixture.role',true))$$;
+ create function private.is_active_account() returns boolean language sql stable as $$select true$$;
+ create function private.finance_v2_require_owner() returns uuid language plpgsql as $$begin if current_setting('fixture.role',true) is distinct from 'owner' then raise exception 'owner_required';end if;return '00000000-0000-4000-8000-000000000099';end$$;
+ create function private.finance_v2_refund_release_ready() returns boolean language sql stable as $$select false$$;
+ create function private.finance_v2_refund_commission_immutable() returns trigger language plpgsql as $$begin raise exception 'immutable evidence';end$$;
+ create function private.finance_v2_abandonment_resolved(uuid) returns boolean language sql stable as $$select false$$;
+ create function private.finance_v2_account_payment_review(p_account uuid) returns boolean language sql stable as $$select false$$;
+ create function private.finance_v2_assert_paid_intent(p_owner uuid,p_project uuid,p_reservation uuid) returns void language sql as $$select$$;
+ create table private.finance_v2_orders(id uuid,account_id uuid);
+ create table private.finance_v2_payment_review(order_id uuid,review_required boolean);
+ create table private.finance_v2_provider_review_observations(order_id uuid);
+ create table private.finance_v2_pending_disputes(order_id uuid);
+ create table private.finance_v2_checkout_abandonments(order_id uuid,account_id uuid);
+ create table private.finance_v2_captures(order_id uuid);
+ create table private.finance_v2_refunds(refund_id text);
+ create table private.commercial_test_verified_refunds(refund_id text);
+ create table private.commercial_test_upgrade_verified_refunds(refund_id text);
+ create table private.site_test_payment_orders(id uuid primary key,owner_user_id uuid,project_id uuid,provider_order_id text,receipt text,amount_minor int,currency text,plan_id text,duration_days int,provider_payment_id text,paid_at timestamptz,checkout_verified_at timestamptz,replaced_by uuid,commercial_terms_id uuid,finalized_version_id uuid,finalized_published_at timestamptz,verification_status text,status text,updated_at timestamptz);
+ create table private.site_test_payment_webhook_events(order_id uuid,provider_event_id text primary key,provider_payment_id text,event_created_at timestamptz,payload_sha256 text,verification_source text);
+ `);
+ const call=async(s:string,p:unknown[]=[]) => (await db.query<{v:any}>(s,p)).rows[0].v;
+ const q=(s:string,p:unknown[]=[])=>db.query(s,p);
+ let closure=await read("legacy-checkout-abandonment-closed-draft");
+ for(const m of [...closure.matchAll(/pg_get_functiondef\('([^']+)'::regprocedure\)\) is distinct from '([a-f0-9]+)'/g)])closure=closure.replace(m[2],await call("select md5(pg_get_functiondef($1::regprocedure)) v",[m[1]]));
+ await db.exec(closure);await db.exec(await read("legacy-full-refund-evidence-closed-draft"));
+ const acl=await call("select jsonb_build_array(has_function_privilege('service_role','public.finance_v2_service_abandon_legacy_checkout(uuid,uuid,text,timestamptz,text)','execute'),has_function_privilege('service_role','public.finance_v2_service_record_legacy_full_refund(uuid,text,timestamptz,text,jsonb)','execute'),has_table_privilege('authenticated','private.finance_v2_legacy_refund_items','select')) v");
+ assert.deepEqual(acl,[false,false,false]);
+ for(const n of [1,2])await q("insert into private.site_test_payment_orders(id,owner_user_id,project_id,provider_order_id,receipt,amount_minor,currency,plan_id,duration_days,verification_status,status) values($1,$2,$3,$4,$5,30000,'INR','publish_1_month',30,'pending','created')",[id(n),id(n+10),id(n+20),"order_fixture"+n,"receipt"+n]);
+ const abandon=(n:number)=>call("select public.finance_v2_service_abandon_legacy_checkout($1,$2,$3,clock_timestamp(),repeat('a',64)) v",[id(n),id(n+10),"order_fixture"+n]);
+ await assert.rejects(()=>abandon(1),/finance_v2_service_required/);
+ await q("select set_config('fixture.role','service_role',false)");
+ assert.equal((await abandon(1)).abandoned,true);
+ await assert.rejects(()=>q("update private.site_test_payment_orders set status='paid' where id=$1",[id(1)]),/legacy_abandoned_order_identity_retained/);
+ await assert.rejects(()=>q("update private.site_test_payment_orders set owner_user_id=null where id=$1",[id(1)]),/legacy_abandoned_order_identity_retained/);
+ const held=()=>call("select private.finance_v2_account_payment_review($1) v",[id(11)]);
+ assert.equal(await held(),false);
+ const event=(event:string,payment:string)=>q("insert into private.site_test_payment_webhook_events values($1,$2,$3,clock_timestamp(),repeat('b',64),'webhook')",[id(1),event,payment]);
+ await event("evt_fixture","pay_fixture");
+ assert.equal(await held(),true);
+ const item=(rid:string,minor:number)=>({p_refund:rid,p_payment:"pay_fixture",p_provider_order:"order_fixture1",p_currency:"INR",p_capture_amount:30000,p_amount:minor,p_created_at:new Date().toISOString()});
+ const items=[item("rfnd_fixture1",10000),item("rfnd_fixture2",20000)];
+ const record=(rows:unknown[])=>call("select public.finance_v2_service_record_legacy_full_refund($1,'pay_fixture',clock_timestamp(),repeat('c',64),$2::jsonb) v",[id(1),JSON.stringify(rows)]);
+ await assert.rejects(()=>record([items[0]]),/legacy_refund_inventory_not_full/);
+ assert.equal(await call("select count(*)::int v from private.finance_v2_legacy_refund_items"),0);
+ await q("insert into private.finance_v2_refunds values('rfnd_fixture1')");
+ await assert.rejects(()=>record(items),/legacy_refund_identity_collision/);
+ await q("delete from private.finance_v2_refunds");
+ assert.equal((await record(items)).hold_release_available,false);
+ assert.equal((await record(items)).revision,2);
+ assert.equal(await call("select count(*)::int v from private.finance_v2_legacy_refund_items"),2);
+ assert.equal(await held(),true);
+ await assert.rejects(()=>q("delete from private.finance_v2_legacy_refund_proofs"),/immutable evidence/);
+ await assert.rejects(()=>q("update private.finance_v2_legacy_refund_items set amount_minor=1"),/immutable evidence/);
+ await event("evt_competing","pay_competing");
+ await assert.rejects(()=>record(items),/legacy_refund_capture_ambiguous/);
+ assert.equal(await held(),true);
+ assert.equal(await call("select status v from private.site_test_payment_orders where id=$1",[id(2)]),"created");
+ await q("select set_config('fixture.role','owner',false)");
+ const queue=await call("select public.finance_v2_owner_legacy_late_capture_queue(20) v");
+ assert.equal(queue.records.length,1);assert.equal(queue.records[0].payment_count,2);assert.equal(queue.resolution_available,false);
+ }finally{await db.close();}
+});
