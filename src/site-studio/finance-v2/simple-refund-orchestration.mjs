@@ -4,12 +4,12 @@ const minor=n=>Number.isSafeInteger(n)&&n>=0&&n<=10000000;
 const pending=(status,requestId)=>({status,requestId});
 const valid=(api,id)=>api?.released===true&&typeof id==='string'&&uuid.test(id);
 export async function finishVerifiedFullRefund(api,id,expectedAmount){
- if(!valid(api,id)||!minor(expectedAmount)||expectedAmount<100||typeof api.finalizationContext!=='function'||typeof api.finalize!=='function')return pending('review_required',id);
+ if(!valid(api,id)||!minor(expectedAmount)||expectedAmount<100||typeof api.finalizationContext!=='function'||typeof api.finalizeFull!=='function')return pending('review_required',id);
  try{
   const c=await api.finalizationContext(id);
-  // Never infer retained costs on referred sales or choose a retained interval for partial refunds.
-  if(c?.request_id!==id||c.approved_minor!==expectedAmount||c.full_refund!==true||c.referred!==false||!minor(c.captured_minor)||c.captured_minor!==c.cumulative_minor||c.cumulative_minor<expectedAmount)return pending('review_required',id);
-  const r=await api.finalize({request_id:id,retained_end:null,retained_tax:0,retained_gateway:0,reference:'not-referred',reason:'Verified full refund; automatic financial reconciliation.'});
+  // Full refunds have zero commission. Server records unknown retained costs explicitly; partial refunds still need evidence.
+  if(c?.request_id!==id||c.approved_minor!==expectedAmount||c.full_refund!==true||typeof c.referred!=='boolean'||!minor(c.captured_minor)||c.captured_minor!==c.cumulative_minor||c.cumulative_minor<expectedAmount)return pending('review_required',id);
+  const r=await api.finalizeFull(id);
   if(r?.request_id!==id||r.status!=='processed'||r.refunded_minor!==expectedAmount||typeof r.duplicate!=='boolean')return pending('review_required',id);
   return pending('processed',id);
  }catch{return pending('review_required',id);}

@@ -11,6 +11,7 @@ export function createRefundApi(client,capability){
    if(r.error||r.data?.requestId!==requestId||r.data.moneyConfirmed!==false||!["provider_observed","review_required","reconciling"].includes(r.data.status))throw Error("refund_execution_unconfirmed");
    return r.data;
   },
+  async finalizeFull(id){if(!refundId(id))throw Error("refund_request_invalid");return rpc("finance_v2_owner_finalize_full_refund",{p_request:id});},
   async finalizationContext(id){if(!refundId(id))throw Error("refund_request_invalid");return validateFinalizationContext(await rpc("finance_v2_owner_refund_finalization_context",{p_request:id}),id);},
   async finalize(i){
    if(!refundId(i?.request_id)||!Number.isSafeInteger(i.retained_tax)||i.retained_tax<0||!Number.isSafeInteger(i.retained_gateway)||i.retained_gateway<0||!(i.retained_end===null||typeof i.retained_end==="string"&&Number.isFinite(Date.parse(i.retained_end)))||typeof i.reference!=="string"||i.reference.length<5||i.reference.length>180||typeof i.reason!=="string"||i.reason.trim().length<8||i.reason.length>1000)throw Error("refund_finalization_invalid");
