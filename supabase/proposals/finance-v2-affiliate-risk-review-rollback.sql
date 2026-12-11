@@ -127,7 +127,7 @@ AS $function$
  and not exists(select 1 from private.finance_v2_test_payout_approvals v where v.order_id=a.order_id
    and not exists(select 1 from private.finance_v2_test_payout_cancellations z where z.order_id=v.order_id and z.approval_revision=v.approval_revision))
 $function$;
-drop function public.finance_v2_owner_review_affiliate_risk(uuid,integer,text,text);
+drop function public.finance_v2_owner_review_affiliate_risk(uuid,integer,text,text,text);
 drop function public.finance_v2_owner_affiliate_risk_queue(integer,integer);
 drop function private.finance_v2_affiliate_risk_required(uuid);
 drop function private.finance_v2_affiliate_risk_evidence(uuid);
