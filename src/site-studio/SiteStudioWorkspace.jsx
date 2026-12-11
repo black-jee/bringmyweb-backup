@@ -1710,10 +1710,17 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   };
 
   const startTrialActivation = async () => {
-    if (!activeDraft?.projectId || !activeDraft?.draftId || trialPublishLock.current || checkoutBusy || upgradeBusy || productionPublicationPending || upgradePendingOrder) return;
+    if (!activeDraft?.projectId || !activeDraft?.draftId || trialPublishLock.current || checkoutBusy || upgradeBusy) return;
+    if (productionPublicationPending || upgradePendingOrder) {
+      setError("An existing publishing or upgrade order needs verification. Open this website’s payment history before trying again.");
+      return;
+    }
     const action = trialAction(trialEntitlement, SITE_TRIAL_ACTIVATION_ENABLED) || complimentaryAction(trialEntitlement, ACCESS_PASS_UI);
     const paidAccess = activePaid(trialEntitlement);
-    if (blockedPlanOrder && (blockedPlanOrder.order_status !== "paid" || !paidAccess)) return;
+    if (blockedPlanOrder && (blockedPlanOrder.order_status !== "paid" || !paidAccess)) {
+      setError("An earlier order for this website needs verification. Your saved website and existing publishing time are protected.");
+      return;
+    }
     if (!action && !paidAccess) {
       setError("The server has not confirmed active access or free-trial eligibility. Refresh and try again.");
       return;
