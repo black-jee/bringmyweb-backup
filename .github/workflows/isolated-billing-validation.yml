@@ -14,5 +14,5 @@ jobs:
           persist-credentials: false
       - name: Verify bundle pins
         run: node --test tests/site-studio/finance-v2-integration-bundle.test.js
-      - name: Run disposable PostgreSQL integration
-        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-site-scoped-integration-pglite.test.ts
+      - name: Run full and staged disposable PostgreSQL integration
+        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-site-scoped-integration-pglite.test.ts tests/site-studio/finance-v2-site-scoped-phase-one-pglite.test.ts
