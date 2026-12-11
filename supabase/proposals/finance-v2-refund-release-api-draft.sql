@@ -81,4 +81,17 @@ create trigger finance_v2_old_payout_write_fence before insert on private.financ
 create trigger finance_v2_old_payout_write_fence before insert on private.finance_v2_test_payout_receipts for each row execute function private.finance_v2_old_payout_write_fence();
 create trigger finance_v2_old_payout_write_fence before insert on private.finance_v2_withdrawal_requests for each row execute function private.finance_v2_old_payout_write_fence();
 create trigger finance_v2_old_payout_write_fence before insert on private.finance_v2_withdrawal_items for each row execute function private.finance_v2_old_payout_write_fence();
+
+-- Provider execution requires both owner MFA and an explicitly released database.
+-- The authenticated caller can claim only an existing approved request, and cannot
+-- change the amount or supply any provider identifiers. No service-role grant.
+create function public.finance_v2_claim_refund_submission(p_request uuid)
+returns jsonb language plpgsql security definer set search_path='' as $f$
+begin
+ perform private.finance_v2_require_refund_release();
+ return private.finance_v2_claim_refund_submission(p_request);
+end $f$;
+revoke all on function public.finance_v2_claim_refund_submission(uuid) from public,anon,authenticated,service_role;
+grant execute on function public.finance_v2_claim_refund_submission(uuid) to authenticated;
+
 commit;
