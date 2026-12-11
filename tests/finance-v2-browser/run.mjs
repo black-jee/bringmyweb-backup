@@ -150,6 +150,28 @@ try{
   assert.equal(await staleSubmitted.getByRole("button",{name:"Continue same payment",exact:true}).count(),0);
   assert.equal(await staleSubmitted.evaluate(()=>window.fixture.resumes),0);
   await staleSubmitted.close();
+  for(const decline of [true,false]){
+   const captured=await browser.newPage({viewport:{width,height:844}});
+   await captured.goto(base+"?capturedEdited"+(decline?"&declineRecovery":""));
+   await captured.getByRole("button",{name:"Complete existing payment",exact:true}).waitFor();
+   await captured.getByRole("button",{name:"Check payment status",exact:true}).click();
+   await captured.getByText("Payment received. Publishing is pending. Do not pay again.",{exact:true}).waitFor();
+   await captured.getByRole("button",{name:"Complete existing payment",exact:true}).click();
+   await captured.waitForFunction(()=>window.fixture.recoveryPrompts===1);
+   if(decline){
+    await captured.getByRole("button",{name:"Complete existing payment",exact:true}).waitFor();
+    assert.equal(await captured.evaluate(()=>window.fixture.recoveryConfirms||0),0);
+    assert.equal(await captured.evaluate(()=>window.fixture.fulfilled),0);
+   }else{
+    await captured.getByText("Payment verified. Publishing validity confirmed.",{exact:true}).waitFor();
+    assert.equal(await captured.evaluate(()=>window.fixture.recoveryConfirms),1);
+    assert.equal(await captured.evaluate(()=>window.fixture.fulfilled),1);
+   }
+   const stats=await captured.evaluate(()=>window.fixture);
+   assert.equal(stats.reserves,0);assert.equal(stats.submits,0);assert.equal(stats.resumes,0);assert.equal(stats.opened,0);
+   await captured.close();
+  }
+  console.log("PASS: "+width+"px edited captured payment requires explicit confirmation and never starts another checkout");
   const owner=await browser.newPage({viewport:{width,height:844}});
   await owner.goto(base+"?owner");
   await owner.getByText("No plans yet. Create your first plan when ready.").waitFor();
