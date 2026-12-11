@@ -28,6 +28,8 @@ Deno.test("complete refund candidate installs atomically on schema-only Testing0
   await assert.rejects(()=>db.exec("select private.finance_v2_require_refund_release()"),/finance_v2_refund_release_closed/);
   assert.notEqual(await q("select md5(pg_get_functiondef('public.get_my_site_publishing_entitlement(uuid)'::regprocedure)) v"),statusBefore);
   assert.notEqual(await q("select md5(pg_get_functiondef('private.finance_v2_guard_approved_cost()'::regprocedure)) v"),guardBefore);
+  assert.equal(await q("select reloptions @> array['security_invoker=true'] v from pg_class where oid='private.finance_v2_payment_review'::regclass"),true);
+  assert.equal(await q("select has_function_privilege('authenticated','private.finance_v2_refund_review_reconciled(uuid)','execute') v"),false);
   assert.equal(await q("select position('finance_v2_refunded_capture_not_fulfillable' in pg_get_functiondef('public.finance_v2_fulfill(uuid)'::regprocedure))>0 v"),true);
   for(const signature of ["public.finance_v2_my_refund_affiliate_history()","public.finance_v2_my_refund_payment_history(uuid)"]){
    assert.equal(await q("select to_regprocedure('"+signature+"') is not null v"),true);
