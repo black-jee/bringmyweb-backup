@@ -20,6 +20,8 @@ on:
       - "src/site-studio/finance-v2/PaymentDocuments.jsx"
       - "src/site-studio/finance-v2/payment-document-model.js"
       - "tests/site-studio/payment-document-model.test.js"
+      - "tests/finance-v2-browser/billing-fixture.jsx"
+      - "tests/finance-v2-browser/run-billing.mjs"
 permissions:
   contents: read
 concurrency:
