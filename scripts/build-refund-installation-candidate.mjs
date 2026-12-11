@@ -6,7 +6,7 @@ export function buildRefundCandidate({stage="complete",rollback=true}={}){
  const manifest=JSON.parse(readFileSync(new URL("supabase/proposals/finance-v2-refund-installation-manifest.json",root),"utf8"));
  if(manifest.target!=="vctyqqzedytovfsayqae"||manifest.mode!=="test"||manifest.releaseEnabled!==false||!["foundation","complete"].includes(stage))throw Error("invalid candidate scope");
  const modules=stage==="complete"?[...manifest.foundation,...manifest.cutover]:manifest.foundation;
- if(modules.length!==(stage==="complete"?18:15)||new Set(modules).size!==modules.length||modules.some(n=>!/^[a-z-]+$/.test(n)))throw Error("invalid module inventory");
+ if(modules.length!==(stage==="complete"?19:16)||new Set(modules).size!==modules.length||modules.some(n=>!/^[a-z-]+$/.test(n)))throw Error("invalid module inventory");
  const bodies=modules.map(n=>{
   const raw=readFileSync(path(n),"utf8");
   // Each reviewed source has one explicit outer transaction. Remove only
