@@ -11,6 +11,8 @@ Deno.test("net withdrawal settles refund debt once and preserves original receip
  create table private.finance_v2_commission_cost_reviews(order_id uuid,revision integer,captured_minor integer,rate_bps integer,commission_minor bigint,primary key(order_id,revision));
  create table private.finance_v2_test_payout_receipts(order_id uuid primary key,amount_minor bigint,reference text);
  create table private.finance_v2_withdrawal_requests(affiliate_id uuid,status text);
+ create table private.finance_v2_test_payout_approvals(order_id uuid,approval_revision integer);
+ create table private.finance_v2_test_payout_cancellations(order_id uuid,approval_revision integer);
  create table private.bmw_test_affiliate_payouts(reference text);
  create table private.bmw_affiliate_payouts(bank_reference text);
  create table auth.users(id uuid primary key,banned_until timestamptz,raw_app_meta_data jsonb);
@@ -31,6 +33,19 @@ Deno.test("net withdrawal settles refund debt once and preserves original receip
  where a.affiliate_id=p_affiliate and not exists(select 1 from private.finance_v2_test_payout_receipts p where p.order_id=a.order_id)
  $$;`);
  for(const file of ["intake","commission","net-withdrawal","net-workflow"])await db.exec(await read("../../supabase/proposals/finance-v2-refund-"+file+"-draft.sql"));
+ await db.exec(`CREATE OR REPLACE FUNCTION private.finance_v2_guard_approved_cost()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+ if exists(select 1 from private.finance_v2_test_payout_receipts where order_id=new.order_id) or exists(
+ select 1 from private.finance_v2_test_payout_approvals a where a.order_id=new.order_id and not exists(
+ select 1 from private.finance_v2_test_payout_cancellations c where c.order_id=a.order_id and c.approval_revision=a.approval_revision)) then raise exception 'finance_v2_payout_cost_locked' using errcode='55000';end if;
+ return new;
+end $function$;
+create trigger fixture_cost_guard before insert on private.finance_v2_commission_cost_reviews for each row execute function private.finance_v2_guard_approved_cost();`);
+ await db.exec(await read("../../supabase/proposals/finance-v2-refund-net-cost-lock-followup.sql"));
  // Isolated release guard fixture: the full release module is tested separately.
  await db.exec(`create function private.finance_v2_require_refund_release() returns void language plpgsql as $fixture$
  begin if current_setting('fixture.refund_release',true) is distinct from 'yes' then raise exception 'finance_v2_refund_release_closed';end if;end $fixture$;`);
@@ -83,6 +98,12 @@ Deno.test("net withdrawal settles refund debt once and preserves original receip
  assert.equal((await record(1001,eligible)).duplicate,true);
  assert.equal((await quote()).recovery_due_minor,0);
  assert.equal((await quote()).gross_minor,0);
+ const revise=(n:number)=>q("insert into private.finance_v2_commission_cost_reviews values($1,2,600000,1000,50000)",[id(n)]);
+ await assert.rejects(()=>revise(10),/finance_v2_payout_cost_locked/);
+ await assert.rejects(()=>revise(11),/finance_v2_payout_cost_locked/);
+ await assert.rejects(()=>revise(12),/finance_v2_payout_cost_locked/);
+ // The subsequent refund of order 11 still uses the separate adjustment ledger.
+
  await add(13,70000);const next=await quote();assert.equal(next.net_minor,70000);
  await actor(30);await request(1002,next);await actor(1);
  await refund(11,600000);
@@ -118,6 +139,11 @@ Deno.test("net withdrawal settles refund debt once and preserves original receip
  assert.equal(await call("select count(*)::int v from private.finance_v2_net_withdrawal_items"),2);
  assert.equal(await call("select amount_minor v from private.finance_v2_test_payout_receipts where order_id=$1",[id(10)]),12000);
  await assert.rejects(()=>q("delete from private.finance_v2_net_withdrawal_items"),/refund_commission_history_immutable/);
+ await q("insert into private.finance_v2_test_payout_approvals values($1,1)",[id(14)]);
+ await assert.rejects(()=>revise(14),/finance_v2_payout_cost_locked/);
+ await q("insert into private.finance_v2_test_payout_cancellations values($1,1)",[id(14)]);
+ await revise(14);
+ assert.equal(await call("select count(*)::int v from private.finance_v2_commission_cost_reviews where order_id=$1",[id(14)]),2);
  for(const role of ["anon","authenticated","service_role"])assert.equal(await call("select has_function_privilege($1,'private.finance_v2_record_net_withdrawal_simulation(uuid,uuid,text,bigint,text)','execute') v",[role]),false);
  }finally{await db.close();}
 });
