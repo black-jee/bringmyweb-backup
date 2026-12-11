@@ -48,3 +48,22 @@ test("Site scoped read model does not return another website's reserved order or
  assert.match(sql,/d\.id=p_draft and d\.owner_user_id=actor/);
  assert.match(sql,/revoke all on function public\.finance_v2_site_recovery_targets\(uuid\) from public,anon,authenticated,service_role/);
 });
+
+test("Active publishing is separate from optional purchase and uses website-scoped validity",()=>{
+ const publish=read("finance-v2/FinancePublish.jsx"),workspace=read("SiteStudioWorkspace.jsx");
+ assert.match(publish,/const showExistingAccess=hasExistingAccess&&state&&!order&&\[null,"checkout_closed","legacy_access_review","other_checkout"\]\.includes\(state\.block\)/);
+ assert.match(publish,/showExistingAccess&&state\.block===null&&!extendOpen\?null/);
+ assert.match(publish,/hasExistingAccess&&expiry&&<p>Valid until/);
+ assert.match(workspace,/accessExpiresAt=\{trialEntitlement\.expiresAt\}/);
+ assert.match(workspace,/entitlementResult\?\.projectId === activeDraft\?\.projectId && entitlementResult\?\.ownerId === user\.id/);
+});
+test("Unrelated legacy order does not mask same-site recovery or legal restrictions",()=>{
+ const sql=readFileSync(new URL("../../supabase/proposals/finance-v2-site-scoped-checkout-read-model.sql",import.meta.url),"utf8");
+ assert.match(sql,/elsif sqlerrm='commercial_existing_order_requires_resolution'/);
+ for(const table of ["site_test_payment_orders","site_test_payment_upgrade_orders","site_publishing_orders"]){
+  assert.ok(sql.includes("from private."+table+" x where x.owner_user_id=actor and x.project_id=d.project_id"));
+ }
+ assert.match(sql,/else block:='legacy_order_review';end if/);
+ assert.match(sql,/finance_v2_account_payment_review\(actor\) or not private\.site_legal_public_access_allowed\(d\.project_id\) then block:='site_review'/);
+ assert.match(sql,/o\.status='pending' and o\.provider_order_id is null and o\.provider_payment_id is null and o\.paid_at is null and not exists/);
+});
