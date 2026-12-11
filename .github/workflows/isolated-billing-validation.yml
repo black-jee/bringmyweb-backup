@@ -1,17 +1,41 @@
-name: Finance V2 batch withdrawal integration validation
+name: Complete affiliate reconciliation and browser validation
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
 permissions:
   contents: read
 jobs:
-  batch-withdrawal:
+  affiliate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 81fc0eee00d742303ee4954f4eeb2fd2af1c7ffa
+          ref: ce9d60b6feb8c2d7fb309c3a42e965b9b54b5248
           persist-credentials: false
-      - name: Exercise withdrawal ownership, combined balance, cancellation, disputes and recording
+      - name: Verify exact batch workflow and rollback
         run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-affiliate-batch-withdrawal-pglite.test.ts
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify complete application build
+        run: npm run build
+      - name: Install pinned synthetic browser runner
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
+          npx playwright install chromium
+      - name: Verify both affiliate and finance browser journeys
+        env:
+          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+          VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW: "true"
+          VITE_SITE_AFFILIATE_TEST_ENABLED: "true"
+        run: |
+          env -u GITHUB_ACTIONS ./node_modules/.bin/vite --host 127.0.0.1 --port 4178 --strictPort > /tmp/affiliate-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true; cat /tmp/affiliate-vite.log' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4178/tests/affiliate-v2-browser/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/affiliate-v2-browser/run.mjs
+          node tests/finance-v2-browser/run.mjs
