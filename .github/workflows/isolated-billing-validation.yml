@@ -1,17 +1,17 @@
-name: Finance V2 refund net withdrawal safety
+name: Finance V2 refund entitlement safety
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
 permissions:
   contents: read
 jobs:
-  refund-net:
+  refund-entitlement:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: c68d72ddb1bf393c976e97bc22c434d63bd4efa6
+          ref: 1f4c4cf733471c4e1929dbc94c00724c7e39c12b
           persist-credentials: false
-      - name: Validate refund intake, commission and net withdrawal safety
-        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-refund-intake-draft-pglite.test.ts tests/site-studio/finance-v2-refund-commission-draft-pglite.test.ts tests/site-studio/finance-v2-refund-net-withdrawal-draft-pglite.test.ts
+      - name: Validate refund intake, commission, withdrawal and access drafts
+        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-refund-intake-draft-pglite.test.ts tests/site-studio/finance-v2-refund-commission-draft-pglite.test.ts tests/site-studio/finance-v2-refund-net-withdrawal-draft-pglite.test.ts tests/site-studio/finance-v2-refund-access-draft-pglite.test.ts
