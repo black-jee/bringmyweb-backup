@@ -43,6 +43,7 @@ import { StudioTemplateCard } from "./refresh/StudioTemplateCard.jsx";
 import { StudioSitesOverview } from "./refresh/StudioSitesOverview.jsx";
 import { StudioTemplateGalleryControls } from "./refresh/StudioTemplateGalleryControls.jsx";
 import { StudioWorkspaceAccountMenu } from "./refresh/StudioWorkspaceAccountMenu.jsx";
+import {refundUpdatesPreview,useCustomerRefundUpdates} from "./finance-v2/useCustomerRefundUpdates.js";
 import EasyEditingTemplateEditor from "./editor/EasyEditingTemplateEditor.jsx";
 import SitePrivacySettings from "./forms/SitePrivacySettings.jsx";
 import "./forms/unified-responses-inbox.css";
@@ -474,8 +475,8 @@ function SiteCardLivePreview({ site, loadPreview, previewRevision }) {
 }
 
 
-function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialProjectId = "" }) {
-  const [submissionKind, setSubmissionKind] = useState("review");
+function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialProjectId = "", initialKind = "review", actions }) {
+  const [submissionKind, setSubmissionKind] = useState(initialKind==="refund"&&refundUpdatesPreview?"refund":"review");
   const [rating, setRating] = useState(5);
   const [category, setCategory] = useState("general_feedback");
   const [projectId, setProjectId] = useState(initialProjectId || "");
@@ -573,7 +574,7 @@ ${message.trim()}` : message.trim();
     }
   };
 
-  return <StudioRefreshShell className="studio-support-page" activeScreen="help" breadcrumb="Help & Feedback" onNavigate={onNavigate} onSignOut={onSignOut}>
+  return <StudioRefreshShell className="studio-support-page" activeScreen="help" breadcrumb="Help & Feedback" onNavigate={onNavigate} onSignOut={onSignOut} actions={actions}>
     <section className="studio-dashboard bmw-support-layout">
       <span className="studio-kicker">WE'RE HERE TO HELP</span>
       <h1>Help &amp; Feedback</h1>
@@ -893,8 +894,12 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [deletionPaymentBlocked, setDeletionPaymentBlocked] = useState(false);
   const deletionLock = React.useRef(false);
   const [supportProjectId, setSupportProjectId] = useState("");
+  const [supportInitialKind,setSupportInitialKind]=useState("review");
   const [workspaceUpdatesOpen, setWorkspaceUpdatesOpen] = useState(false);
   const [workspaceProfileOpen, setWorkspaceProfileOpen] = useState(false);
+  const refundUpdates=useCustomerRefundUpdates(supabase,user.id,workspaceUpdatesOpen);
+  const openRefundHistory=()=>{setWorkspaceUpdatesOpen(false);setWorkspaceProfileOpen(false);setFinanceRecoveryRequested(false);setScreen("billing");};
+  const accountRefundProps={refundUpdates,onOpenRefunds:openRefundHistory};
 
   const publishedSiteCount = sites.filter(site=>publicationPresentation(site).live).length;
   const legalPublicationStatus=legalPublicationCheck?.projectId===activeDraft?.projectId?legalPublicationCheck?.status:null;
@@ -2631,7 +2636,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
 
   // Finance V2 Preview owns the complete Publish route. Legacy components below
   // remain exclusively for non-V2 environments and historical recovery.
-  if (screen === "publish-plans" && activeDraft && COMMERCIAL_PRICING_PREVIEW) return <StudioRefreshShell className="studio-billing-page studio-publish-choice-page" activeScreen="billing" breadcrumb="Publish" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen(value=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen(value=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+  if (screen === "publish-plans" && activeDraft && COMMERCIAL_PRICING_PREVIEW) return <StudioRefreshShell className="studio-billing-page studio-publish-choice-page" activeScreen="billing" breadcrumb="Publish" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu {...accountRefundProps} email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen(value=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen(value=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     {paymentConsent && <PaymentConsentDialog key={paymentConsent.id} request={paymentConsent} onResolve={resolvePaymentConsent}/>}
     {legalReview && legalReview.scope===currentLegalScope && <PolicyAcceptanceDialog key={legalReview.scope+":"+legalReview.state.version} client={supabase} state={legalReview.state} onResolve={resolveLegalReview}/>}
     <section className="studio-dashboard" ref={checkoutPageRef} tabIndex={-1}>
@@ -2642,7 +2647,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     </section>
   </StudioRefreshShell>;
 
-  if (screen === "publish-plans" && activeDraft) return <StudioRefreshShell className="studio-billing-page studio-publish-choice-page" activeScreen="billing" breadcrumb="Choose a publishing plan" onNavigate={(next) => { if (next === "sites") { setScreen("sites"); return; } setScreen(next); }} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+  if (screen === "publish-plans" && activeDraft) return <StudioRefreshShell className="studio-billing-page studio-publish-choice-page" activeScreen="billing" breadcrumb="Choose a publishing plan" onNavigate={(next) => { if (next === "sites") { setScreen("sites"); return; } setScreen(next); }} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu {...accountRefundProps} email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     {paymentConsent && <PaymentConsentDialog key={paymentConsent.id} request={paymentConsent} onResolve={resolvePaymentConsent}/>}
     {legalReview && legalReview.scope === currentLegalScope && <PolicyAcceptanceDialog key={legalReview.scope + ":" + legalReview.state.version} client={supabase} state={legalReview.state} onResolve={resolveLegalReview}/>}
     {websiteAction?.kind === "plan-switch" && <WebsiteActionDialog key={websiteAction.orderId + ":" + websiteAction.plan.id} action={websiteAction} busy={checkoutBusy} onCancel={()=>{if (!websiteActionLock.current) setWebsiteAction(null);}} onConfirm={confirmWebsiteAction}/>}
@@ -2741,7 +2746,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   </StudioRefreshShell>;
 
 
-  if (screen === "test-payments" && activeDraft) return <StudioRefreshShell className="studio-billing-page studio-test-payments-page" activeScreen="billing" breadcrumb="Test Mode transactions" onNavigate={(next) => { if (next === "sites") { setScreen("sites"); return; } setScreen(next); }} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error || testPaymentError} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+  if (screen === "test-payments" && activeDraft) return <StudioRefreshShell className="studio-billing-page studio-test-payments-page" activeScreen="billing" breadcrumb="Test Mode transactions" onNavigate={(next) => { if (next === "sites") { setScreen("sites"); return; } setScreen(next); }} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu {...accountRefundProps} email={user.email} error={error || testPaymentError} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     <section className="studio-dashboard bmw-billing-layout studio-test-payments">
       <button className="studio-back" type="button" onClick={() => { setTestPaymentLoading(true); setScreen("publish-plans"); }}><ArrowLeft size={16}/> Back to plans</button>
       <div className="bmw-page-heading"><span className="studio-kicker">RAZORPAY TEST MODE</span><h1>{COMMERCIAL_PRICING_PREVIEW?"Website payments":"Test transactions"}</h1><p>{COMMERCIAL_PRICING_PREVIEW?"Payment records for this website only.":"Order and payment records for this website, including server verification and webhook delivery."}</p></div>
@@ -2775,10 +2780,11 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     </section>
   </StudioRefreshShell>;
 
-  if (screen === "billing" && COMMERCIAL_PRICING_PREVIEW) return <StudioRefreshShell className="studio-billing-page" activeScreen="billing" breadcrumb={financeRecoveryRequested?"Payment recovery":"Billing"} onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+  if (screen === "billing" && COMMERCIAL_PRICING_PREVIEW) return <StudioRefreshShell className="studio-billing-page" activeScreen="billing" breadcrumb={financeRecoveryRequested?"Payment recovery":"Billing"} onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu {...accountRefundProps} email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     <section className="studio-dashboard bmw-billing-layout">
       <div className="bmw-page-heading"><span className="studio-kicker">BILLING</span><h1>{financeRecoveryRequested?"Payment recovery":"Billing & publishing"}</h1><p>{financeRecoveryRequested?"Check the original payment before starting another checkout.":"Manage your websites and review your payments in one place."}</p></div>
       {financeRecoveryRequested?<button type="button" className="studio-secondary" disabled={Boolean(reconcilingTransactionId)} onClick={()=>setFinanceRecoveryRequested(false)}>Back to billing overview</button>:<>
+        {refundUpdatesPreview&&CUSTOMER_SUPPORT_ENABLED&&<div className="fv2-card fv2-refund-shortcut"><div><h2>Refund requests &amp; updates</h2><p>Request a refund for a verified payment or check an existing request.</p></div><button type="button" className="studio-secondary" disabled={busy} onClick={()=>{setSupportProjectId("");setSupportInitialKind("refund");setScreen("help");}}>Open refund requests</button></div>}
         <FinanceHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")}/>
         <FinanceWebsiteAccess key={user.id} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")} onCreate={()=>setScreen("templates")}/>
         {customerIdentityPreview&&<CustomerIdentityPanel key={user.id+":billing-identity"} client={supabase} disabled={busy}/> }
@@ -2788,7 +2794,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     </section>
   </StudioRefreshShell>;
 
-  if (screen === "billing") return <StudioRefreshShell className="studio-billing-page" activeScreen="billing" breadcrumb={financeRecoveryRequested?"Payment recovery":"Publishing plans"} onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+  if (screen === "billing") return <StudioRefreshShell className="studio-billing-page" activeScreen="billing" breadcrumb={financeRecoveryRequested?"Payment recovery":"Publishing plans"} onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu {...accountRefundProps} email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     <section className="studio-dashboard bmw-billing-layout">
       {refundReviewTarget && <RefundReviewDialog key={refundReviewTarget.id + ":" + refundReviewTarget.kind} onCancel={()=>setRefundReviewTarget(null)} onSubmit={submitRefundReview}/>}
       <div className="bmw-page-heading"><span className="studio-kicker">BILLING &amp; PLANS</span><h1>{financeRecoveryRequested?"Review earlier payments":"Your website plans"}</h1><p>{financeRecoveryRequested?"Check the original payment across your websites. Do not start another checkout while an earlier order needs resolution.":"See each website's publishing status, plan period, expiry and latest recorded payment. Plans are tied to one website; editing and republishing do not restart the period."}</p></div>
@@ -2918,7 +2924,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     </section>
   </StudioRefreshShell>;
 
-  if (screen === "affiliate" && AFFILIATE_ENABLED) return <StudioRefreshShell className="studio-affiliate-page" activeScreen="affiliate" breadcrumb="Affiliate" onNavigate={setScreen} onSignOut={onSignOut} error={error} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+  if (screen === "affiliate" && AFFILIATE_ENABLED) return <StudioRefreshShell className="studio-affiliate-page" activeScreen="affiliate" breadcrumb="Affiliate" onNavigate={setScreen} onSignOut={onSignOut} error={error} actions={<StudioWorkspaceAccountMenu {...accountRefundProps} email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     <section className="studio-dashboard bmw-affiliate-layout">
       <Suspense fallback={<StudioLoadingState title="Opening Affiliate" description="Loading your account and earnings…" variant="rows" count={3}/>}>
         <LazyAffiliatePanel key={user.id} supabase={supabase} userId={user.id} enabled origin={window.location.origin} financeV2={COMMERCIAL_PRICING_PREVIEW}/>
@@ -2943,7 +2949,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     return <StudioRefreshShell className="studio-template-gallery-shell" activeScreen="templates" breadcrumb="Templates" onNavigate={setScreen} onSignOut={onSignOut} error={error} search={<label className="studio-workspace-search studio-reference-search">
               <Search size={17}/><input aria-label="Search templates" type="search" placeholder="Search templates…" value={templateSearch} onChange={(event) => setTemplateSearch(event.target.value)}/>
               {templateSearch && <button type="button" aria-label="Clear template search" onClick={() => setTemplateSearch("")}><X size={15}/></button>}
-            </label>} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>} >
+            </label>} actions={<StudioWorkspaceAccountMenu {...accountRefundProps} email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>} >
         
           <section className="studio-dashboard studio-dashboard-v2 studio-reference-dashboard studio-template-gallery-dashboard">
             <div className="studio-heading studio-heading-v2 studio-reference-heading">
@@ -3010,10 +3016,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   </main>;
 
   if (screen === "help") return CUSTOMER_SUPPORT_ENABLED
-    ? <SiteCustomerSupportPage user={user} sites={sites} initialProjectId={supportProjectId} onNavigate={setScreen} onSignOut={onSignOut}/>
+    ? <SiteCustomerSupportPage user={user} sites={sites} initialProjectId={supportProjectId} initialKind={supportInitialKind} onNavigate={next=>{setSupportInitialKind("review");setScreen(next);}} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu {...accountRefundProps} email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen(v=>!v);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen(v=>!v);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setSupportInitialKind("review");setScreen("profile");}} onSignOut={onSignOut}/>}/>
     : <StudioRefreshShell className="studio-help-disabled" activeScreen="sites" breadcrumb="My workspace" onNavigate={setScreen} onSignOut={onSignOut}><section className="studio-empty" role="status"><h1>Help &amp; Feedback is not activated</h1><p>Customer support remains unavailable until its Production release gates are approved.</p></section></StudioRefreshShell>;
 
-  if (screen === "profile") return <StudioRefreshShell className="studio-profile-page" activeScreen="profile" breadcrumb="Profile & security" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+  if (screen === "profile") return <StudioRefreshShell className="studio-profile-page" activeScreen="profile" breadcrumb="Profile & security" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu {...accountRefundProps} email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     <section className="studio-dashboard bmw-account-layout">
       <div className="bmw-page-heading"><span className="studio-kicker">YOUR ACCOUNT</span><h1>Profile &amp; security</h1><p>Manage your password and account access.</p></div>
       <div className="bmw-account-identity"><span><ShieldCheck size={22}/></span><div><small>Signed in as</small><strong>{user.email}</strong></div></div>
@@ -3099,7 +3105,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       const difference = new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime();
       return enquirySort === "oldest" ? difference : -difference;
     });
-    return <StudioRefreshShell className="studio-inbox-page" activeScreen="sites" breadcrumb="Unified Responses" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+    return <StudioRefreshShell className="studio-inbox-page" activeScreen="sites" breadcrumb="Unified Responses" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu {...accountRefundProps} email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
       <section className="studio-dashboard">
         <div className="studio-heading"><div><span className="studio-kicker">{hasCustomDashboard ? "PRIVATE DASHBOARD · " + (inboxPackage?.metadata?.name || "WEBSITE MANAGEMENT").toUpperCase() : "PRIVATE INBOX"}</span><h1>{hasCustomDashboard ? ownerDashboard.title : "Unified Responses Inbox"}</h1><p>{hasCustomDashboard ? ownerDashboard.description : "Manage structured form submissions and legacy enquiries for " + inboxSite.name + "."}</p></div></div>
         <div><button type="button" className="studio-secondary" disabled={inboxLoading} onClick={()=>void openEnquiries(inboxSite)}>Refresh responses</button>{!inboxLoading&&!error&&Number.isSafeInteger(enquiryCounts[inboxSite.id])&&enquiryCounts[inboxSite.id]>enquiries.length+structuredSubmissions.length&&<p role="status">Showing {enquiries.length+structuredSubmissions.length} of {enquiryCounts[inboxSite.id]} responses. Older records are not loaded in this view.</p>}</div>
@@ -3306,7 +3312,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     {error && <div className="studio-toast studio-toast--error bmw-editor-toast" role="alert">{error}</div>}
   </div>;
 
-  return <StudioRefreshShell className="studio-my-sites-shell studio-everyday-flow-shell" activeScreen="sites" breadcrumb="My workspace" onNavigate={setScreen} onSignOut={onSignOut}  search={<div className="studio-workspace-search studio-reference-search"><Search size={17}/><input aria-label="Search your sites by name or link" type="search" placeholder="Search websites…" value={siteSearch} onChange={(event)=>setSiteSearch(event.target.value)}/>{siteSearch && <button type="button" aria-label="Clear site search" onClick={()=>setSiteSearch("")}><X size={15}/></button>}</div>} primaryAction={<button className="studio-workspace-create" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={16}/><span>Create website</span></button>} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>} >
+  return <StudioRefreshShell className="studio-my-sites-shell studio-everyday-flow-shell" activeScreen="sites" breadcrumb="My workspace" onNavigate={setScreen} onSignOut={onSignOut}  search={<div className="studio-workspace-search studio-reference-search"><Search size={17}/><input aria-label="Search your sites by name or link" type="search" placeholder="Search websites…" value={siteSearch} onChange={(event)=>setSiteSearch(event.target.value)}/>{siteSearch && <button type="button" aria-label="Clear site search" onClick={()=>setSiteSearch("")}><X size={15}/></button>}</div>} primaryAction={<button className="studio-workspace-create" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={16}/><span>Create website</span></button>} actions={<StudioWorkspaceAccountMenu {...accountRefundProps} email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>} >
     
     
       

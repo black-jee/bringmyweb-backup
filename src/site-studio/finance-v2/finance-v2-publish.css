@@ -200,3 +200,13 @@
 .fv2-discovery-result dl>div{display:flex;justify-content:space-between;gap:8px}
 .fv2-discovery-result dd{margin:0;font-variant-numeric:tabular-nums;font-weight:650}
 @media(max-width:520px){.fv2-discovery-panel form select{flex-basis:100%}.fv2-discovery-panel form button{flex:1}}
+
+.fv2-refund-shortcut{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fv2-refund-shortcut h2{font-size:1rem;margin:0}
+.fv2-refund-shortcut p{font-size:.8rem;margin:5px 0 0;color:#5d6478}
+.studio-reference-refund-updates{display:grid;gap:8px;border-top:1px solid #dce4ef;padding:10px 0}
+.studio-reference-refund-updates>strong{font-size:.83rem}
+.studio-reference-refund-updates>p{font-size:.78rem;margin:0}
+.studio-reference-refund-updates .studio-reference-update-item{min-width:0}
+.studio-reference-refund-updates button{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:42px;text-align:left}
+@media(max-width:420px){.fv2-refund-shortcut button{width:100%}}
