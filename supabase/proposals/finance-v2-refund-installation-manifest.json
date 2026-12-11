@@ -1,0 +1,29 @@
+{
+  "version": "refund-v1-testing001-candidate",
+  "target": "vctyqqzedytovfsayqae",
+  "mode": "test",
+  "releaseEnabled": false,
+  "foundation": [
+    "intake",
+    "commission",
+    "access",
+    "execution",
+    "completion",
+    "owner-queue",
+    "net-withdrawal",
+    "net-workflow",
+    "release-api",
+    "net-api",
+    "notifications",
+    "email",
+    "deletion-guard",
+    "publication-gate",
+    "renewal"
+  ],
+  "cutover": [
+    "publication-cutover",
+    "renewal-cutover",
+    "site-deletion-cutover"
+  ],
+  "source": "supabase/proposals/finance-v2-refund-{module}-draft.sql"
+}
