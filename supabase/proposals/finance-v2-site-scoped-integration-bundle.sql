@@ -4,7 +4,15 @@
 -- Apply only after disposable integration tests, owner approval and a verified rollback plan.
 -- Baseline drift or ACL failure aborts the entire transaction.
 begin;
--- MODULE: finance-v2-site-scoped-checkout-read-model.sql (65596f8d277318e250067a013970fad0474e41a3)
+-- Never swap billing definitions while new purchases may be submitted.
+-- Lock the release row and require a deliberately closed checkout.
+-- Existing captures/reconciliation must be retained; this is not a cancellation.
+do $ declare release_closed boolean; begin
+ select not enabled into strict release_closed from private.finance_v2_checkout_release where singleton for update;
+ if release_closed is distinct from true then raise exception 'site_scoped_integration_requires_closed_checkout';end if;
+ if exists(select 1 from private.finance_v2_orders where status='reserved') then raise exception 'site_scoped_integration_requires_resolved_v2_reservations';end if;
+end $;
+-- MODULE: finance-v2-site-scoped-checkout-read-model.sql (37180bbcee8bd1a44b00abc7e56e082db1f24479)
 -- REVIEW PROPOSAL ONLY. Never install on Production. Requires paired UI support and integration testing.
 -- Baseline observed read-only in Testing001 on 11 December 2026.
 
@@ -72,7 +80,7 @@ begin
  select d.project_id into project from public.site_drafts d join public.site_projects p on p.id=d.project_id and p.owner_user_id=d.owner_user_id where d.id=p_draft and d.owner_user_id=actor and p.status in ('draft','published');
  if not found then raise exception 'finance_v2_draft_not_owned_or_available' using errcode='42501';end if;
  select coalesce(jsonb_agg(jsonb_build_object('order_id',x.id,'project_id',x.project_id,'action',x.action) order by x.created_at,x.id),'[]'::jsonb) into targets
- from (select o.id,o.project_id,o.created_at,case when o.status='pending' then 'cancel_unstarted' else 'verify' end as action from private.site_test_payment_orders o where o.owner_user_id=actor and o.project_id=project and (o.status in ('requesting','provider_unknown','created') or (o.status='pending' and o.provider_order_id is null and o.provider_payment_id is null and o.paid_at is null and not exists(select 1 from private.site_test_payment_webhook_events e where e.order_id=o.id))) order by o.created_at,o.id limit 5) x;
+ from (select o.id,o.project_id,o.created_at,case when o.status='pending' then 'cancel_unstarted' else 'verify' end as action from private.site_test_payment_orders o where o.owner_user_id=actor and o.project_id=project and (o.status in ('requesting','provider_unknown','created') or (o.status='pending' and o.provider_order_id is null and o.provider_payment_id is null and o.paid_at is null and o.checkout_verified_at is null and o.verification_status='pending' and o.replaced_by is null and not exists(select 1 from private.site_test_payment_webhook_events e where e.order_id=o.id))) order by o.created_at,o.id limit 5) x;
  return jsonb_build_object('project_id',project,'targets',targets);
 end $$;
 revoke all on function public.finance_v2_site_recovery_targets(uuid) from public,anon,authenticated,service_role;
