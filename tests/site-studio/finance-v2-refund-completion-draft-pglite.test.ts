@@ -15,7 +15,7 @@ Deno.test("verified completion is atomic, idempotent and supports subsequent par
  create table private.finance_v2_withdrawal_items(order_id uuid);
  create table private.bmw_test_affiliate_payouts(reference text);
  create table private.bmw_affiliate_payouts(bank_reference text);
- create function private.finance_v2_withdrawable_test_items(p_affiliate uuid) returns table(order_id uuid,account_id uuid,cost_revision integer,amount_minor bigint) language sql stable as $select null::uuid,null::uuid,null::integer,null::bigint where false$;
+ create function private.finance_v2_withdrawable_test_items(p_affiliate uuid) returns table(order_id uuid,account_id uuid,cost_revision integer,amount_minor bigint) language sql stable as $fixture$ select null::uuid,null::uuid,null::integer,null::bigint where false $fixture$;
  create or replace function auth.jwt() returns jsonb language sql stable as $$ select jsonb_build_object('role',current_setting('fixture.role',true)) $$;`);
  for(const file of ["intake","commission","access","execution","completion","owner-queue","net-withdrawal","release-api"])await db.exec(await read("../../supabase/proposals/finance-v2-refund-"+file+"-draft.sql"));
  const q=(s:string,p:unknown[]=[])=>db.query(s,p);
