@@ -1,3 +1,4 @@
+import RefundAffiliateHistory from "./RefundAffiliateHistory.jsx";
 import React,{useEffect,useRef,useState} from "react";
 import {validateNetBalance,validateNetOwnerQueue,validateNetResult,testVpa,netReference} from "./net-withdrawal-ui-model.js";
 import {useRefundApi} from "./useRefundApi.js";
@@ -38,7 +39,7 @@ export function NetAffiliateOverview({client,refreshKey}){
  <article><h2>Test payout account</h2>{data.destination&&<p>{data.destination.vpa} · {data.destination.status}</p>}
  {!data.open_request&&data.destination?.status!=="pending"&&<form onSubmit={e=>{e.preventDefault();void submit("destination");}}><label>Fictional UPI ID<input value={destination} maxLength={85} placeholder="yourname@test" disabled={busy} onChange={e=>setDestination(e.target.value)}/></label><button disabled={busy||!testVpa(destination.trim().toLowerCase())}>Submit for approval</button></form>}</article>
  {data.open_request?<article><h2>Current request</h2><Breakdown gross={data.open_request.gross_minor} recovery={data.open_request.recovery_minor} cash={data.open_request.cash_minor}/><p>{labels[data.open_request.status]}</p></article>:data.eligible&&data.destination?.status==="approved"&&<article><label><input type="checkbox" checked={confirm} disabled={busy} onChange={e=>setConfirm(e.target.checked)}/> Confirm test withdrawal of {money(data.net_minor)}</label><button type="button" disabled={!confirm||busy} onClick={()=>void submit("request")}>Request withdrawal</button></article>}
- <article><h2>Withdrawal history</h2>{data.requests.length===0?<p>No net withdrawal requests.</p>:data.requests.map(r=><div key={r.id} className="bmw-affiliate-payee"><strong>{labels[r.status]}</strong><Breakdown gross={r.gross_minor} recovery={r.recovery_minor} cash={r.cash_minor}/><small>{new Date(r.requested_at).toLocaleString("en-IN")}</small>{r.reference&&<p>Simulation reference: {r.reference}</p>}</div>)}</article></>}</>}
+ <article><h2>Withdrawal history</h2>{data.requests.length===0?<p>No net withdrawal requests.</p>:data.requests.map(r=><div key={r.id} className="bmw-affiliate-payee"><strong>{labels[r.status]}</strong><Breakdown gross={r.gross_minor} recovery={r.recovery_minor} cash={r.cash_minor}/><small>{new Date(r.requested_at).toLocaleString("en-IN")}</small>{r.reference&&<p>Simulation reference: {r.reference}</p>}</div>)}</article><RefundAffiliateHistory client={client} refreshKey={String(refreshKey)+":"+revision}/></>}</>}
  </section>;
 }
 export function NetOwnerWithdrawals({client}){
