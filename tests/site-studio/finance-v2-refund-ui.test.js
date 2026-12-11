@@ -80,3 +80,14 @@ test("intake-only adapter records requests but cannot invoke any financial mutat
  await assert.rejects(()=>api.finalize({}),/refund_execution_closed/);
  await assert.rejects(()=>api.finalizationContext(id),/refund_execution_closed/);assert.equal(calls.length,before);
 });
+
+test("isolated refund controls bind only one request and never use general financial mutations",async()=>{
+ const calls=[];const scope={request_id:id,amount_minor:24900,may_decide:true,may_submit:true,may_recover:false};
+ const client={rpc:async(name,args)=>{calls.push(name);return {data:name==="finance_v2_single_refund_status"?scope:[]};},functions:{invoke:async(name,args)=>{calls.push(args.body.action);return {data:{requestId:id,moneyConfirmed:false,status:"provider_observed"}};}}};
+ const {createRefundApi}=await import("../../src/site-studio/finance-v2/refund-api.js");const base=createRefundApi(client,{target:"Testing001",mode:"test",released:false,intake_ready:true});const s=await base.isolatedScope();
+ assert.equal(base.forRequest({id:"00000000-0000-4000-8000-000000000002",captured_minor:24900},s),null);assert.equal(base.forRequest({id,captured_minor:10000},s),null);
+ const a=base.forRequest({id,captured_minor:24900},s);assert.equal(a.isolated,true);
+ await assert.rejects(()=>a.decide({request_id:id,decision:"approved",amount_minor:10000,reason:"Verified test reason"}));await assert.rejects(()=>a.finalize({}));
+ await a.decide({request_id:id,decision:"approved",amount_minor:24900,reason:"Verified test reason"});await a.execute(id,"submit-refund");
+ assert.deepEqual(calls,["finance_v2_single_refund_status","finance_v2_single_refund_decide","single-submit-refund"]);
+});

@@ -6,7 +6,23 @@ export function createRefundApi(client,capability){
  const executionReady=capability.released===true;
  const requireExecution=()=>{if(!executionReady)throw Error("refund_execution_closed");};
  const rpc=async(name,args)=>{const r=await client.rpc(name,args);if(r.error)throw r.error;return r.data;};
- return Object.freeze({released:true,executionReady,
+ async function isolatedScope(){
+  if(executionReady)return null;
+  try{const s=await rpc("finance_v2_single_refund_status");return refundId(s?.request_id)&&s.amount_minor===24900&&["may_decide","may_submit","may_recover"].every(k=>typeof s[k]==="boolean")?s:null;}catch{return null;}
+ }
+ function forRequest(row,scope){
+  if(executionReady)return null;
+  if(!refundId(row?.id)||scope?.request_id!==row.id||scope?.amount_minor!==24900||row.captured_minor!==24900||(!scope.may_decide&&!scope.may_submit&&!scope.may_recover))return null;
+  const id=row.id;const requireId=value=>{if(value!==id)throw Error("single_refund_scope_denied");};
+  return Object.freeze({released:true,executionReady:true,isolated:true,mayDecide:scope.may_decide,maySubmit:scope.may_submit,mayRecover:scope.may_recover,
+   async decide(i){requireId(i?.request_id);if(!scope.may_decide||!["approved","rejected"].includes(i.decision)||i.amount_minor!==(i.decision==="approved"?24900:0)||typeof i.reason!=="string"||i.reason.trim().length<8||i.reason.trim().length>1000)throw Error("single_refund_decision_invalid");return rpc("finance_v2_single_refund_decide",{p_request:id,p_decision:i.decision,p_amount:i.amount_minor,p_reason:i.reason.trim()});},
+   async execute(requestId,action){requireId(requestId);if(!["submit-refund","recover-refund"].includes(action)||(action==="submit-refund"?!scope.may_submit:!(scope.may_recover||scope.may_submit)))throw Error("single_refund_execution_closed");const r=await client.functions.invoke("finance-v2-provider",{body:{action:"single-"+action,requestId:id}});if(r.error||r.data?.requestId!==id||r.data.moneyConfirmed!==false||!["provider_observed","review_required","reconciling"].includes(r.data.status))throw Error("refund_execution_unconfirmed");return r.data;},
+   async finalizationContext(requestId){requireId(requestId);return validateFinalizationContext(await rpc("finance_v2_owner_refund_finalization_context",{p_request:id}),id);},
+   async finalizeFull(requestId){requireId(requestId);return rpc("finance_v2_single_refund_finalize",{p_request:id});},
+   async finalize(){throw Error("single_refund_exact_full_amount_required");}
+  });
+ }
+ return Object.freeze({released:true,executionReady,isolatedScope,forRequest,
   async execute(requestId,action){
    requireExecution();
    if(!refundId(requestId)||!["submit-refund","recover-refund"].includes(action)||typeof client.functions?.invoke!=="function")throw Error("refund_execution_invalid");

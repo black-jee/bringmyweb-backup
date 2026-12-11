@@ -7,9 +7,9 @@ export default function OwnerRefundExecution({row,api,onRefresh}){
  const lock=useRef(false),live=useRef(false),autoAttempts=useRef(0);
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
  const available=api?.released===true&&api.executionReady!==false&&typeof api.execute==="function"&&typeof api.finalize==="function"&&typeof api.finalizationContext==="function";
- const canSubmit=available&&row.submission_claimed===false&&["approved","processing"].includes(row.status);
- const canRecover=available&&row.submission_claimed===true&&["approved","processing","review_required","reconciling"].includes(row.status);
- const canFinalize=available&&row.status==="reconciling";
+ const canSubmit=available&&api.maySubmit!==false&&row.submission_claimed===false&&["approved","processing"].includes(row.status);
+ const canRecover=available&&api.mayRecover!==false&&row.submission_claimed===true&&["approved","processing","review_required","reconciling"].includes(row.status);
+ const canFinalize=available&&api.isolated!==true&&row.status==="reconciling";
  // Bounded read-only provider recovery while an authorized owner views the queue.
  // Never repeat refund submission; stop when the session/row disappears or after three lookups.
  useEffect(()=>{autoAttempts.current=0;},[row.id]);

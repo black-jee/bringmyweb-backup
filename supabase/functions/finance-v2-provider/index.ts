@@ -1,3 +1,4 @@
+import {runSingleRefund} from "../_shared/finance-v2-single-refund-handler.mjs";
 import {runRefundEmailWorker} from "../_shared/finance-v2-refund-email-worker-draft.mjs";
 import {runFinanceV2RefundRecovery} from "../_shared/finance-v2-refund-recovery-handler-draft.mjs";
 import {runFinanceV2RefundSubmission} from "../_shared/finance-v2-refund-submission-handler-draft.mjs";
@@ -64,6 +65,10 @@ Deno.serve(async(req:Request)=>{
   if(body&&typeof body==="object"&&!Array.isArray(body)&&Object.keys(body).sort().join(",")==="action,reason,revision"&&(body as {action?:unknown}).action==="enable-global-checkout"){
    const input=body as {revision?:unknown,reason?:unknown};
    const result=await enableFinanceV2GlobalCheckout({actor:data.user.id,revision:input.revision,reason:input.reason,config:{url,mode:"test",lane:"true",keyId,keySecret,submitFlag:Deno.env.get("BMW_FINANCE_V2_CHECKOUT_ENABLED")},userClient,admin,request:(path:string,method:string,body?:unknown)=>requestRazorpayApi({mode:"test",path,method,body,keyId,keySecret})});
+   return reply(result.status,result.body);
+  }
+  if(body&&typeof body==="object"&&!Array.isArray(body)&&["single-submit-refund","single-recover-refund"].includes(String((body as {action?:unknown}).action))){
+   const result=await runSingleRefund({body,config:{url,mode:"test",lane:"true",keyId,keySecret},userClient,admin,providerGet:(path:string)=>requestRazorpayApi({mode:"test",path,method:"GET",keyId,keySecret})});
    return reply(result.status,result.body);
   }
   if(body&&typeof body==="object"&&!Array.isArray(body)&&(body as {action?:unknown}).action==="recover-refund"){
