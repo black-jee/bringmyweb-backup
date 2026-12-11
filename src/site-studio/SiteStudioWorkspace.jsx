@@ -2916,7 +2916,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   if (screen === "affiliate" && AFFILIATE_ENABLED) return <StudioRefreshShell className="studio-affiliate-page" activeScreen="affiliate" breadcrumb="Affiliate" onNavigate={setScreen} onSignOut={onSignOut} error={error} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     <section className="studio-dashboard bmw-affiliate-layout">
       <Suspense fallback={<StudioLoadingState title="Opening Affiliate" description="Loading your account and earnings…" variant="rows" count={3}/>}>
-        <LazyAffiliatePanel key={user.id} supabase={supabase} userId={user.id} enabled origin={window.location.origin}/>
+        <LazyAffiliatePanel key={user.id} supabase={supabase} userId={user.id} enabled origin={window.location.origin} financeV2={COMMERCIAL_PRICING_PREVIEW}/>
       </Suspense>
     </section>
   </StudioRefreshShell>;
