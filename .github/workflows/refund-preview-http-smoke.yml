@@ -1,0 +1,44 @@
+name: Refund Preview HTTP boundary smoke
+on:
+  push:
+    branches: ["validation/refund-preview-smoke-20261212"]
+permissions:
+  contents: read
+jobs:
+  anonymous-boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check deployed provider CORS and anonymous denial
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint='https://vctyqqzedytovfsayqae.supabase.co/functions/v1/finance-v2-provider'
+          origin='https://bringmyweb-backup-1akzz59k3-black-jee.vercel.app'
+          temp=$(mktemp -d)
+          trap 'rm -rf "$temp"' EXIT
+          check() {
+            local name="$1" expected="$2"; shift 2
+            local code
+            code=$(curl --silent --show-error --max-time 15 --proto '=https' -o "$temp/body" -D "$temp/headers" -w '%{http_code}' "$@" "$endpoint")
+            printf '%s: HTTP %s\n' "$name" "$code"
+            [[ "$code" =~ ^($expected)$ ]]
+          }
+          check 'Allowed Preview preflight' '200|204' -X OPTIONS -H "Origin: $origin" -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization,apikey,content-type'
+          grep -i '^access-control-allow-origin:' "$temp/headers" | tr -d '\r' | grep -Fx "access-control-allow-origin: $origin" -i
+          check 'Unrelated origin preflight denied' '403' -X OPTIONS -H 'Origin: https://unrelated.invalid' -H 'Access-Control-Request-Method: POST'
+          ! grep -qi '^access-control-allow-origin:' "$temp/headers"
+          check 'Anonymous readiness denied' '401|403' -X POST -H "Origin: $origin" -H 'Content-Type: application/json' --data '{"action":"readiness"}'
+          check 'Invalid JWT readiness denied' '401|403' -X POST -H "Origin: $origin" -H 'Authorization: Bearer invalid-smoke-token' -H 'Content-Type: application/json' --data '{"action":"readiness"}'
+          check 'Anonymous refund capability denied' '401|403' -X POST -H 'Content-Type: application/json' --data '{}' # Only targets the provider with an empty body; no financial action.
+      - name: Verify Preview HTTP availability without bypassing protection
+        shell: bash
+        run: |
+          set -euo pipefail
+          code=$(curl --silent --show-error --max-time 15 --proto '=https' -o /dev/null -w '%{http_code}' 'https://bringmyweb-backup-1akzz59k3-black-jee.vercel.app/')
+          printf 'Preview landing: HTTP %s\n' "$code"
+          case "$code" in
+            200) echo 'Public landing responds; authenticated browser acceptance not tested.';;
+            301|302|303|307|308|401|403) echo 'Redirect or authentication boundary; browser acceptance not tested.';;
+            *) exit 1;;
+          esac
