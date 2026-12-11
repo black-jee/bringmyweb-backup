@@ -6,8 +6,8 @@ export function buildRefundCandidate({stage="complete",rollback=true}={}){
  const manifest=JSON.parse(readFileSync(new URL("supabase/proposals/finance-v2-refund-installation-manifest.json",root),"utf8"));
  if(manifest.target!=="vctyqqzedytovfsayqae"||manifest.mode!=="test"||manifest.releaseEnabled!==false||!["foundation","complete"].includes(stage))throw Error("invalid candidate scope");
  const modules=stage==="complete"?[...manifest.foundation,...manifest.cutover,...manifest.followups]:manifest.foundation;
- if(!Array.isArray(manifest.followups)||manifest.followups.join(",")!=="net-cost-lock,affiliate-history,payment-history,entitlement-status,unsettled-capture")throw Error("invalid installed followup inventory");
- if(modules.length!==(stage==="complete"?24:16)||new Set(modules).size!==modules.length||modules.some(n=>!/^[a-z-]+$/.test(n)))throw Error("invalid module inventory");
+ if(!Array.isArray(manifest.followups)||manifest.followups.join(",")!=="net-cost-lock,affiliate-history,payment-history,entitlement-status,unsettled-capture,withdrawal-capability")throw Error("invalid installed followup inventory");
+ if(modules.length!==(stage==="complete"?25:16)||new Set(modules).size!==modules.length||modules.some(n=>!/^[a-z-]+$/.test(n)))throw Error("invalid module inventory");
  const bodies=modules.map(n=>{
   const raw=readFileSync(path(n,manifest.followups.includes(n)),"utf8");
   // Each reviewed source has one explicit outer transaction. Remove only
