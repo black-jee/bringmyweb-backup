@@ -1,8 +1,0 @@
-import React,{useEffect,useState} from "react";
-const money=n=>new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(Number(n)/100);
-const date=v=>new Date(v).toLocaleDateString("en-IN",{dateStyle:"medium"});
-export default function AffiliateLiveCommissionHistory({client,revision}){
- const [rows,setRows]=useState(null),[cursor,setCursor]=useState(null),[error,setError]=useState(false),[reload,setReload]=useState(0);
- useEffect(()=>{let active=true;setRows(null);setError(false);client.commissionHistory(cursor).then(r=>{if(active)setRows(r);},()=>{if(active)setError(true);});return()=>{active=false;};},[client,revision,cursor,reload]);
- return <article><h2>Commission history</h2><p>Verified first purchases. A 15-day holding period applies before payment clearance.</p>{error?<p role="alert">Commission history unavailable.</p>:!rows?<p role="status">Loading commissions…</p>:!rows.length?<p>No eligible purchases yet.</p>:rows.map(c=><div key={c.commission_id} className="bmw-affiliate-payee"><strong>{money(c.commission_minor)} · {c.reserved&&c.status!=="paid"?"Reserved":c.status==="approved"?"Approved":c.status==="held"?"On hold":c.status==="reversed"?"Reversed":"Paid"}</strong><p>{money(c.eligible_amount_minor)} purchase · {date(c.captured_at)}</p>{c.status==="held"&&<p>Hold ends {date(c.eligible_after)}; payment clearance still required.</p>}<small>Commission ID: {c.commission_id}</small></div>)}<div className="bmw-affiliate-actions"><button className="bmw-affiliate-secondary" onClick={()=>{setCursor(null);setReload(n=>n+1);}}>Refresh / first page</button>{rows?.length===50&&<button onClick={()=>setCursor(rows.at(-1))}>Next page</button>}</div></article>;
-}

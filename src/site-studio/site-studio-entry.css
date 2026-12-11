@@ -1,9 +1,0 @@
-/* Lightweight shell styles for signed-out, checking and blocked Site Studio states.
-   The full dashboard/editor stylesheet is loaded with SiteStudioWorkspace only. */
-.studio-state{min-height:100vh;display:grid;place-content:center;text-align:center;padding:24px;background:#fbfaf6;color:#34334b;font-family:Inter,ui-sans-serif,system-ui,sans-serif}
-.studio-state a{color:#7669c7}
-.studio-empty{min-height:270px;border:1px dashed #d8d2ea;border-radius:22px;background:#fffdfb;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:34px}
-.studio-empty h2{font-size:24px;margin:18px 0 8px}
-.studio-empty p{color:#77758e;margin:0 0 20px}
-.studio-primary{border:0;border-radius:14px;display:inline-flex;align-items:center;justify-content:center;gap:9px;background:#7669c7;color:#fff;padding:14px 19px;font-weight:750;cursor:pointer}
-.studio-primary:disabled{opacity:.55;cursor:wait}

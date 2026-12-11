@@ -1,8 +1,0 @@
-[context."experiment/my-sites-everyday-hub-refined-20261120"]
-  command = "npm run build"
-  publish = "dist"
-
-[context."experiment/my-sites-everyday-hub-refined-20261120".environment]
-  VITE_SUPABASE_URL = "https://vctyqqzedytovfsayqae.supabase.co"
-  VITE_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_zpeF37y6b6McFayNlTqzrA_6c4z56Pn"
-  VERCEL_ENV = "preview"
