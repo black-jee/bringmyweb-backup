@@ -1,44 +1,17 @@
-name: Checkout isolation and active republishing regression
+name: Captured payment draft recovery
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
 permissions:
   contents: read
 jobs:
-  affiliate:
+  recovery:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: d13610e3a5031d41c976ef01b9df6b9f5d883f7c
+          ref: 80c13352753c7fee5a5be38edf684ac407f1e942
           persist-credentials: false
-      - name: Verify independent checkout and existing paid access
-        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-site-scoped-phase-two-pglite.test.ts tests/site-studio/finance-v2-paid-republish-integration-pglite.test.ts
-      - name: Install locked dependencies
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Verify elevated owner route contract
-        run: node --test tests/site-studio/owner-finance-access-contract.test.js
-      - name: Install pinned synthetic browser runner
-        run: |
-          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.51.1
-          npx playwright install chromium
-      - name: Verify both affiliate and finance browser journeys
-        env:
-          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
-          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
-          VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW: "true"
-          VITE_SITE_AFFILIATE_TEST_ENABLED: "true"
-        run: |
-          env -u GITHUB_ACTIONS ./node_modules/.bin/vite --host 127.0.0.1 --port 4178 --strictPort > /tmp/affiliate-vite.log 2>&1 &
-          server=$!
-          trap 'kill "$server" 2>/dev/null || true; cat /tmp/affiliate-vite.log' EXIT
-          for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:4178/tests/affiliate-v2-browser/index.html >/dev/null; then break; fi
-            sleep 1
-          done
-          node tests/affiliate-v2-browser/run.mjs
-          node tests/finance-v2-browser/run.mjs
-
-      - name: Verify complete application build
-        run: npm run build
+      - name: Validate exact revision and captured payment recovery
+        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-captured-draft-recovery-pglite.test.ts
