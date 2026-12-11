@@ -1,5 +1,5 @@
 {
-  "version": "refund-v1-testing001-candidate",
+  "version": "refund-v1-testing001-consolidated",
   "target": "vctyqqzedytovfsayqae",
   "mode": "test",
   "releaseEnabled": false,
@@ -26,5 +26,13 @@
     "renewal-cutover",
     "site-deletion-cutover"
   ],
-  "source": "supabase/proposals/finance-v2-refund-{module}-draft.sql"
+  "source": "supabase/proposals/finance-v2-refund-{module}-draft.sql",
+  "followups": [
+    "net-cost-lock",
+    "affiliate-history",
+    "payment-history",
+    "entitlement-status",
+    "unsettled-capture"
+  ],
+  "followupSource": "supabase/proposals/finance-v2-refund-{module}-followup.sql"
 }
