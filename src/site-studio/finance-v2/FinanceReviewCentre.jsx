@@ -1,3 +1,4 @@
+import {useRefundApi} from "./useRefundApi.js";
 import {OwnerRefundPanel} from "./RefundPanels.jsx";
 import React,{useEffect,useId,useRef,useState} from "react";
 const labels={dispute_review:"Dispute review",provider_review:"Provider evidence review",captured_pending_publication:"Captured — publication pending",provider_order_uncertain:"Uncertain provider order",payment_pending:"Payment pending"};
@@ -10,6 +11,8 @@ const validNote=n=>n===null||!!n&&Number.isSafeInteger(n.revision)&&n.revision>0
 const validResolution=r=>r==null||typeof r.resolved==="boolean"&&nonneg(r.revision)&&(r.token===null||fingerprint(r.token))&&(!r.resolved||r.token!==null);
 const validRow=r=>uuid(r?.order_id)&&uuid(r.project_id)&&typeof r.plan_label==="string"&&Object.hasOwn(labels,r.status)&&r.payment_mode==="test"&&r.hold_release_available===false&&typeof r.account_hold==="boolean"&&typeof r.settled==="boolean"&&fingerprint(r.evidence_fingerprint)&&nonneg(r.amount_minor)&&(r.captured_minor===null||nonneg(r.captured_minor))&&["refund_count","refunded_minor","dispute_count","pending_dispute_count","observation_count"].every(k=>nonneg(r[k]))&&validNote(r.latest_review)&&validResolution(r.abandonment_resolution);
 export default function FinanceReviewCentre({client,refundApi=null}){
+ const discoveredRefundApi=useRefundApi(client);
+ const activeRefundApi=refundApi??discoveredRefundApi;
  const [rows,setRows]=useState(null),[offset,setOffset]=useState(0),[reload,setReload]=useState(0),[form,setForm]=useState(null),[busy,setBusy]=useState(false),[notice,setNotice]=useState(""),[error,setError]=useState("");
  const alive=useRef(false),lock=useRef(false),decisionId=useId();
  useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
@@ -44,6 +47,6 @@ export default function FinanceReviewCentre({client,refundApi=null}){
  {rows?.length===0&&<p>No Finance V2 payment cases require review.</p>}
  {rows?.map(r=><article key={r.order_id} className="bhavishya-review-card"><h3>{labels[r.status]}</h3><p>{r.plan_label} · {r.package_id==="tpl_biostudio_v1"?"BioStudio":r.package_id==="tpl_skillbridge_education_v1"?"My SkillBridge":"Template"}</p><p>Order: {r.order_id}</p><p>Expected {money(r.amount_minor)} · Captured {money(r.captured_minor)} · Recorded refunds {money(r.refunded_minor)}</p><p>Publication: {r.settled?"Settled":"Not settled"} · Account hold: {r.account_hold?"Active":"No locally recorded hold"}</p><p>Refund records: {r.refund_count} · Dispute events: {r.dispute_count} · Staged events: {r.pending_dispute_count} · Provider observations: {r.observation_count}</p>{r.provider_order_id&&<p>Razorpay order: {r.provider_order_id}</p>}{r.provider_payment_id&&<p>Razorpay payment: {r.provider_payment_id}</p>}{r.latest_review&&<><p>Latest note #{r.latest_review.revision} · {decisions[r.latest_review.decision]}</p><p>{r.latest_review.reference}: {r.latest_review.reason}</p>{r.latest_review.evidence_fingerprint!==r.evidence_fingerprint&&<p role="status">New evidence received since last review.</p>}</>}<button type="button" className="bhavishya-primary" onClick={()=>start(r)}>Review case</button>{r.abandonment_resolution?.resolved?<p>Abandoned order refund resolved. Other holds are independent.</p>:fingerprint(r.abandonment_resolution?.token)?<button type="button" className="bhavishya-secondary" onClick={()=>start(r,true)}>Resolve verified full refund</button>:r.abandonment_resolution?<p>Full-refund resolution unavailable until all required evidence is verified.</p>:null}</article>)}
  <div className="bmw-money-owner-nav"><button type="button" disabled={offset===0||!rows} onClick={()=>setOffset(n=>Math.max(0,n-50))}>Previous</button><button type="button" disabled={!rows||rows.length!==50} onClick={()=>setOffset(n=>n+50)}>Next</button></div></>}
- {refundApi?.released===true&&<OwnerRefundPanel api={refundApi}/>}
+ {activeRefundApi?.released===true&&<OwnerRefundPanel api={activeRefundApi}/>}
  </section>;
 }
