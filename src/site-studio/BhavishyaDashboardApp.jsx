@@ -596,9 +596,9 @@ export default function BhavishyaDashboardApp() {
     ) : dashboardView === "growth" && GROWTH_STUDIO_ENABLED ? (
       <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={()=>setDashboardView("overview")}>← Back to overview</button><OwnerFinanceAccess key={verifiedOwnerId} client={supabase}><GrowthStudio client={supabase}/></OwnerFinanceAccess></section>
     ) : dashboardView === "pricing" ? (
-      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><OwnerFinanceAccess key={verifiedOwnerId} client={supabase}><FinanceAdvancedControls client={supabase} includePlans/></OwnerFinanceAccess></section>
+      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><OwnerFinanceAccess key={verifiedOwnerId} client={supabase}><FinanceAdvancedControls client={supabase} includePlans includeAffiliateTools={!FINANCE_V2_PREVIEW}/></OwnerFinanceAccess></section>
     ) : dashboardView === "affiliates" && AFFILIATE_OPERATOR_ENABLED ? (
-      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><AffiliateOperatorPanel key={verifiedOwnerId} supabase={supabase} userId={verifiedOwnerId} enabled={status === "owner" && Boolean(verifiedOwnerId)} financeV2={FINANCE_V2_PREVIEW} onManageFinance={()=>setDashboardView("pricing")}/></section>
+      <section className="bhavishya-overview"><button type="button" className="bhavishya-back" onClick={() => setDashboardView("overview")}>← Back to overview</button><AffiliateOperatorPanel key={verifiedOwnerId} supabase={supabase} userId={verifiedOwnerId} enabled={status === "owner" && Boolean(verifiedOwnerId)} financeV2={FINANCE_V2_PREVIEW}/></section>
     ) : ["subscriptions", "websites", "customers", "billing"].includes(dashboardView) ? (
       <WebsiteSubscriptionsPanel key={dashboardView} viewMode={dashboardView} initialFilter={dashboardView === "billing" ? "paid" : "all"} />
     ) : dashboardView === "template-requests" && TEMPLATE_ON_DEMAND_ENABLED ? (
