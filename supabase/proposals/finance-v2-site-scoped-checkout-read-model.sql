@@ -57,8 +57,8 @@ begin
  if actor is null or not coalesce(private.is_active_account(),false) then raise exception 'finance_v2_sign_in_required' using errcode='42501';end if;
  select d.project_id into project from public.site_drafts d join public.site_projects p on p.id=d.project_id and p.owner_user_id=d.owner_user_id where d.id=p_draft and d.owner_user_id=actor and p.status in ('draft','published');
  if not found then raise exception 'finance_v2_draft_not_owned_or_available' using errcode='42501';end if;
- select coalesce(jsonb_agg(jsonb_build_object('order_id',x.id,'project_id',x.project_id) order by x.created_at,x.id),'[]'::jsonb) into targets
- from (select o.id,o.project_id,o.created_at from private.site_test_payment_orders o where o.owner_user_id=actor and o.project_id=project and o.status in ('requesting','provider_unknown','created') order by o.created_at,o.id limit 5) x;
+ select coalesce(jsonb_agg(jsonb_build_object('order_id',x.id,'project_id',x.project_id,'action',x.action) order by x.created_at,x.id),'[]'::jsonb) into targets
+ from (select o.id,o.project_id,o.created_at,case when o.status='pending' then 'cancel_unstarted' else 'verify' end as action from private.site_test_payment_orders o where o.owner_user_id=actor and o.project_id=project and (o.status in ('requesting','provider_unknown','created') or (o.status='pending' and o.provider_order_id is null and o.provider_payment_id is null and o.paid_at is null and not exists(select 1 from private.site_test_payment_webhook_events e where e.order_id=o.id))) order by o.created_at,o.id limit 5) x;
  return jsonb_build_object('project_id',project,'targets',targets);
 end $$;
 revoke all on function public.finance_v2_site_recovery_targets(uuid) from public,anon,authenticated,service_role;
