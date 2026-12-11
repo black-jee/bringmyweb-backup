@@ -5,7 +5,7 @@ import AffiliateCommissionReview from "./AffiliateCommissionReview.jsx";
 import AffiliateManualOwner from "./AffiliateManualOwner.jsx";
 import {AffiliateTestOwner,testAffiliateEnabled} from "./AffiliateTestWorkspace.jsx";
 export default function AffiliateOperatorPanel(props){return <AffiliateOperatorSession key={props.userId||"signed-out"} {...props}/>;}
-function AffiliateOperatorSession({supabase,enabled=false,userId,financeV2=false,onManageFinance}){
+function AffiliateOperatorSession({supabase,enabled=false,userId,financeV2=false}){
  const enrollmentOnly=import.meta.env.VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW==="true";
  const payoutActionsEnabled=!enrollmentOnly&&import.meta.env.VITE_SITE_AFFILIATE_WITHDRAWALS_ENABLED==="true";
  const [state,setState]=useState({loading:true,applications:[],payouts:[],error:false});
@@ -54,7 +54,7 @@ function AffiliateOperatorSession({supabase,enabled=false,userId,financeV2=false
  }
  if(!enabled||!userId)return null;
  if(mfa.required)return <section className="bmw-affiliate" aria-label="Affiliate owner verification"><h1>Verify your owner session</h1><p>Affiliate management requires multi-factor authentication.</p>{mfa.factorId?<form onSubmit={verifyMfa}><label>Authenticator code<input autoComplete="one-time-code" inputMode="numeric" maxLength={6} value={mfa.code} onChange={e=>setMfa(v=>({...v,code:e.target.value.replace(/[^0-9]/g,"")}))}/></label><button disabled={busy||mfa.code.length!==6}>Verify</button></form>:<p>No verified authenticator is available. Configure MFA through the approved account security process.</p>}{mfa.error&&<p role="alert">{mfa.error}</p>}<button disabled={busy} onClick={()=>setRevision(v=>v+1)}>Retry</button></section>;
- if(testAffiliateEnabled&&!state.loading&&!state.error)return <section className="bmw-affiliate"><AffiliateTestOwner key={userId} supabase={supabase} financeV2={financeV2} onManageFinance={onManageFinance}/></section>;
+ if(testAffiliateEnabled&&!state.loading&&!state.error)return <section className="bmw-affiliate"><AffiliateTestOwner key={userId} supabase={supabase} financeV2={financeV2}/></section>;
  return <section className="bmw-affiliate" aria-label="Affiliate operator review"><h1>Affiliate review</h1>{enrollmentOnly&&<p role="status">Testing001 enrollment review only. No commissions, withdrawal requests or payouts can be created.</p>}
  <button disabled={busy||state.loading} onClick={()=>setRevision(v=>v+1)}>Refresh</button>
  {state.loading?<p role="status">Loading review queue…</p>:state.error?<p role="alert">Review unavailable. Verify owner access and try again.</p>:<>
