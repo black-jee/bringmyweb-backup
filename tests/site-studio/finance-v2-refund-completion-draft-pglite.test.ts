@@ -65,6 +65,35 @@ begin
  return jsonb_build_object('currency','INR','mode','test','rows',rows,'has_more',more);
 end $function$;`);
  await db.exec(await read("../../supabase/proposals/finance-v2-refund-payment-history-followup.sql"));
+ await db.exec(`drop table private.finance_v2_payment_review;
+create table private.finance_v2_dispute_events(order_id uuid);
+create view private.finance_v2_refund_totals as  SELECT c.order_id,
+    c.amount_minor AS captured_minor,
+    COALESCE(sum(r.amount_minor), 0::bigint) AS refunded_minor,
+    c.amount_minor - COALESCE(sum(r.amount_minor), 0::bigint) AS remaining_minor,
+    count(r.refund_id) AS refund_count,
+        CASE
+            WHEN count(r.refund_id) = 0 THEN 'no_recorded_refund'::text
+            WHEN sum(r.amount_minor) = c.amount_minor THEN 'fully_refunded_review'::text
+            ELSE 'partially_refunded_review'::text
+        END AS review_status
+   FROM private.finance_v2_captures c
+     LEFT JOIN private.finance_v2_refunds r ON r.order_id = c.order_id
+  GROUP BY c.order_id, c.amount_minor;
+create view private.finance_v2_payment_review as  SELECT order_id,
+    captured_minor,
+    refunded_minor,
+    remaining_minor,
+    refund_count,
+    review_status,
+    (EXISTS ( SELECT 1
+           FROM private.finance_v2_dispute_events d
+          WHERE d.order_id = r.order_id)) AS has_dispute_history,
+    refund_count > 0 OR (EXISTS ( SELECT 1
+           FROM private.finance_v2_dispute_events d
+          WHERE d.order_id = r.order_id)) AS review_required
+   FROM private.finance_v2_refund_totals r;`);
+ await db.exec(await read("../../supabase/proposals/finance-v2-refund-review-resolution-followup.sql"));
  const q=(s:string,p:unknown[]=[])=>db.query(s,p);
  const call=async(s:string,p:unknown[]=[]) => (await db.query<{v:any}>(s,p)).rows[0].v;
  const actor=(n:number,mfa="yes")=>q("select set_config('fixture.actor',$1,false),set_config('fixture.mfa',$2,false)",[id(n),mfa]);
@@ -111,6 +140,8 @@ end $function$;`);
  await q("insert into private.bmw_affiliates values($1,$2)",[id(20),id(30)]);
  const deletion=(n:number)=>q("insert into private.account_deletion_jobs values($1)",[id(n)]);
  const pending=(n:number)=>call("select private.finance_v2_refund_deletion_pending($1) v",[id(n)]);
+ const accountHold=()=>call("select private.finance_v2_account_payment_review($1) v",[id(2)]);
+ assert.equal(await accountHold(),false);
  const i=await request(1000,10000);
  await assert.rejects(()=>call("select public.finance_v2_claim_refund_submission($1) v",[i.request_id]),/finance_v2_refund_release_closed/);
  const claim=()=>call("select private.finance_v2_claim_refund_submission($1) v",[i.request_id]);
@@ -128,6 +159,7 @@ end $function$;`);
  await assert.rejects(()=>q("insert into private.finance_v2_test_payout_receipts(order_id,amount_minor) values($1,100)",[id(10)]),/finance_v2_old_payout_path_retired/);assert.equal(await hold(),true);assert.equal((await queue())[0].status,"processing");
  await assert.rejects(()=>finish(i,"2026-12-21T00:00:00Z"));
  await observe(i,"rfnd_first");
+ assert.equal(await accountHold(),true);
  const context=()=>call("select public.finance_v2_owner_refund_finalization_context($1) v",[i.request_id]);
  const ctx=await context();assert.equal(ctx.full_refund,false);assert.equal(ctx.cumulative_minor,10000);assert.equal(ctx.referred,true);assert.equal(ctx.has_settlement,true);
  await actor(2);await assert.rejects(context,/finance_v2_owner_mfa_required/);await actor(1);
@@ -138,15 +170,22 @@ end $function$;`);
  assert.equal(await hold(),true);
  assert.equal(await call("select count(*)::int v from private.finance_v2_refund_notifications where event='processed'"),0);
  const first=await finish(i,"2026-12-21T00:00:00Z");assert.equal(first.status,"processed");
+ assert.equal(await accountHold(),false);
+ await q("insert into private.finance_v2_dispute_events values($1)",[id(10)]);
+ assert.equal(await accountHold(),true);
+ await q("delete from private.finance_v2_dispute_events where order_id=$1",[id(10)]);
+ assert.equal(await accountHold(),false);
  assert.equal((await finish(i,"2026-12-21T00:00:00Z")).duplicate,true);assert.equal((await queue())[0].remaining_minor,20000);assert.equal((await queue())[0].status,"processed");assert.equal(await hold(),false);
  await actor(2);const partialHistory=(await history()).rows[0];assert.equal(partialHistory.refunded_minor,10000);assert.equal(new Date(partialHistory.retained_end).toISOString(),"2026-12-21T00:00:00.000Z");assert.equal(partialHistory.validity_review_required,false);assert.equal((await list())[0].status,"processed");
  await actor(3);assert.equal((await history()).rows.length,0);await assert.rejects(list,/refund_order_unavailable/);
  const second=await request(1001,20000);assert.equal(second.baseline_refunded_minor,10000);
  await observe(second,"rfnd_second");
+ assert.equal(await accountHold(),true);
  const full=await call("select public.finance_v2_owner_refund_finalization_context($1) v",[second.request_id]);
  assert.equal(full.full_refund,true);assert.equal(full.cumulative_minor,30000);
  assert.equal(new Date(full.retained_end_limit).toISOString(),new Date("2026-12-21T00:00:00Z").toISOString());
  await finish(second,null);
+ assert.equal(await accountHold(),false);
  await actor(2);const fullHistory=(await history()).rows[0];assert.equal(fullHistory.refund_state,"full");assert.equal(fullHistory.net_paid_minor,0);assert.equal(new Date(fullHistory.retained_end).toISOString(),new Date(start).toISOString());assert.equal(new Date(fullHistory.expires_at).toISOString(),new Date(end).toISOString());await actor(1);
  assert.equal(await pending(2),false);
 
