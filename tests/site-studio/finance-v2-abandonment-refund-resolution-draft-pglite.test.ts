@@ -51,7 +51,9 @@ Deno.test("fully refunded abandoned checkout may be resolved without releasing u
  await assert.rejects(()=>abandon(2),/abandonment_review_required/);
  assert.equal((await capture(2)).affiliate_review_required,false);
  assert.equal(await call("select count(*)::integer v from private.finance_v2_first_acquisitions"),1);
- await db.exec(await read("../../supabase/proposals/finance-v2-abandonment-refund-resolution-draft.sql"));
+ const resolution=await read("../../supabase/proposals/finance-v2-abandonment-refund-resolution-draft.sql");
+ const resolutionRollback=await read("../../supabase/proposals/finance-v2-abandonment-refund-resolution-draft-rollback.sql");
+ await db.exec(resolution);await db.exec(resolutionRollback);await db.exec(resolution);
  const token=()=>call("select private.finance_v2_abandonment_resolution_token($1) v",[id(1)]);
  const held=()=>call("select private.finance_v2_account_payment_review($1) v",[id(10)]);
  const resolve=(revision:number,t:string)=>call("select public.finance_v2_owner_abandonment_resolution($1,$2,$3,'Verified complete fictional refund') v",[id(1),revision,t]);
@@ -61,10 +63,17 @@ Deno.test("fully refunded abandoned checkout may be resolved without releasing u
  await q("insert into private.finance_v2_refunds values($1,'rfnd_final',1900,'pay_fixture1','INR',repeat('d',64))",[id(1)]);
  await q("insert into private.finance_v2_provider_review_observations(order_id,reason,evidence_sha256) values($1,'refund_reported',repeat('e',64))",[id(1)]);
  const t=await token();assert.match(t,/^[a-f0-9]{32}$/);
+ const reviewData=async()=>call("select private.finance_v2_review_case($1) v",[id(1)]);
+ const initial=(await reviewData()).abandonment_resolution;
+ assert.deepEqual(initial,{resolved:false,revision:0,token:t});assert.equal((await reviewData()).hold_release_available,false);
  assert.equal(await held(),true);await assert.rejects(()=>resolve(0,t),/owner_required/);
  await q("select set_config('fixture.actor',$1,false)",[id(99)]);
  await assert.rejects(()=>resolve(0,"a".repeat(32)),/evidence_changed/);
  const cleared=await resolve(0,t);assert.equal(cleared.resolved,true);assert.equal(cleared.account_hold,false);assert.equal(await held(),false);
+ assert.deepEqual((await reviewData()).abandonment_resolution,{resolved:true,revision:1,token:t});
+ await q("select set_config('fixture.actor',$1,false)",[id(10)]);
+ assert.equal((await history()).rows.find((x:any)=>x.id===id(1)).status,"refunded_abandoned");
+ await q("select set_config('fixture.actor',$1,false)",[id(99)]);
  await assert.rejects(()=>resolve(0,t),/revision_changed/);
  await q("insert into private.finance_v2_provider_review_observations(order_id,reason,evidence_sha256) values($1,'competing_attempt',repeat('f',64))",[id(1)]);
  assert.equal(await token(),null);assert.equal(await held(),true);
@@ -72,9 +81,14 @@ Deno.test("fully refunded abandoned checkout may be resolved without releasing u
  assert.equal(await held(),false);
  await q("insert into private.finance_v2_pending_disputes(order_id,event_id) values($1,'new_dispute')",[id(1)]);
  assert.equal(await token(),null);assert.equal(await held(),true);
+ assert.equal((await reviewData()).abandonment_resolution.resolved,false);
+ await q("select set_config('fixture.actor',$1,false)",[id(10)]);
+ assert.equal((await history()).rows.find((x:any)=>x.id===id(1)).status,"late_payment_review");
+ await q("select set_config('fixture.actor',$1,false)",[id(99)]);
  await q("delete from private.finance_v2_pending_disputes");
  await q("insert into private.finance_v2_payment_review(order_id,review_required) values($1,true)",[id(2)]);
  assert.equal(await held(),true);
+ await assert.rejects(()=>db.exec(resolutionRollback),/resolution_history_must_be_retained/);await db.exec("rollback");
  assert.equal(await call("select count(*)::integer v from private.finance_v2_abandonment_resolutions"),1);
  assert.equal(await call("select has_table_privilege('authenticated','private.finance_v2_abandonment_resolutions','select') v"),false);
 
