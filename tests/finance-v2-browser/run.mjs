@@ -332,6 +332,23 @@ try{
   await history.getByRole("button",{name:"Check payment status"}).click();
   assert.equal(await history.evaluate(()=>window.fixture.recovered),true);
   await history.close();
+  const cancelHistory=await browser.newPage({viewport:{width,height:844}});
+  await cancelHistory.goto(base+"?historyCancellation");
+  await cancelHistory.getByRole("button",{name:"Cancel unstarted checkout",exact:true}).click();
+  await cancelHistory.getByText("Unstarted checkout cancelled. You can choose a new plan.",{exact:true}).waitFor();
+  await cancelHistory.getByText("Cancelled",{exact:true}).waitFor();
+  assert.equal(await cancelHistory.getByRole("button",{name:"Cancel unstarted checkout",exact:true}).count(),0);
+  assert.equal(await cancelHistory.evaluate(()=>window.fixture.historyCancels),1);
+  assert.equal(await cancelHistory.evaluate(()=>window.fixture.submits),0);
+  await cancelHistory.close();
+  const raceHistory=await browser.newPage({viewport:{width,height:844}});
+  await raceHistory.goto(base+"?historyCancelRace");
+  await raceHistory.getByRole("button",{name:"Cancel unstarted checkout",exact:true}).click();
+  await raceHistory.getByText("Cancellation could not be confirmed. Check the original order before making another payment.",{exact:true}).waitFor();
+  await raceHistory.getByText("Not started",{exact:true}).waitFor();
+  assert.equal(await raceHistory.evaluate(()=>window.fixture.historyCancels),1);
+  assert.equal(await raceHistory.evaluate(()=>window.fixture.submits),0);
+  await raceHistory.close();
   console.log("PASS: "+width+"px exact payment history, pending recovery and archived legacy records");
   console.log("PASS: "+width+"px one Publish page, exact payment CTA, saved-order recovery and synthetic fulfillment");
  }
