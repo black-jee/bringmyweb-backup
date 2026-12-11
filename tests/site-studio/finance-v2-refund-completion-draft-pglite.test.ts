@@ -58,6 +58,11 @@ Deno.test("verified completion is atomic, idempotent and supports subsequent par
  const deletion=(n:number)=>q("insert into private.account_deletion_jobs values($1)",[id(n)]);
  const pending=(n:number)=>call("select private.finance_v2_refund_deletion_pending($1) v",[id(n)]);
  const i=await request(1000,10000);
+ await assert.rejects(()=>call("select public.finance_v2_claim_refund_submission($1) v",[i.request_id]),/finance_v2_refund_release_closed/);
+ const claim=()=>call("select private.finance_v2_claim_refund_submission($1) v",[i.request_id]);
+ const permit=await claim();assert.equal(permit.claimed,true);assert.deepEqual(permit.intent,i);
+ assert.deepEqual(await claim(),{claimed:false});
+ await actor(2);await assert.rejects(claim,/finance_v2_owner_mfa_required/);await actor(1);
  assert.equal(await pending(2),true);
  await assert.rejects(()=>deletion(2),/finance_v2_resolution_required_before_deletion/);
  await assert.rejects(()=>q("delete from auth.users where id=$1",[id(2)]),/finance_v2_resolution_required_before_deletion/);
