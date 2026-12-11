@@ -19,6 +19,8 @@ test("Finance V2 template start and Publish use one database catalogue, not old 
  assert.match(start,/rpc\("finance_v2_catalogue"/);
  assert.match(publish,/rpc\("finance_v2_publish_state"/);
  assert.match(publish,/rpc\("finance_v2_reserve_order"/);
+ assert.match(publish,/policy\?\.required\?await client\.rpc\("finance_v2_reserve_order_with_refund_policy",\{\.\.\.reservation,p_policy:REFUND_POLICY_VERSION\}\):await client\.rpc\("finance_v2_reserve_order",reservation\)/);
+ assert.match(publish,/VITE_FINANCE_V2_REFUNDS_ENABLED==="true".*VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT==="preview".*VITE_SUPABASE_URL==="https:\/\/vctyqqzedytovfsayqae\.supabase\.co"/);
  assert.match(publish,/p_expected_amount_minor:chosen.amount_minor/);
  assert.match(publish,/p_expected_draft_revision:state.draft_revision/);
  assert.match(publish,/await reviewPolicies\(\)/);
