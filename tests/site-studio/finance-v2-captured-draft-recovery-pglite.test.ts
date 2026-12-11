@@ -21,7 +21,7 @@ Deno.test("captured payment can fulfill a newer explicitly accepted draft withou
  create function private.site_project_has_preview_entitlement(uuid) returns boolean language sql as $$select true$$;
  create or replace function auth.jwt() returns jsonb language sql stable as $$select jsonb_build_object('role',current_setting('fixture.role',true))$$;
  create or replace function private.site_legal_action_allowed(uuid,uuid,uuid,bigint) returns boolean language sql as $$select $4::text=current_setting('fixture.accepted_revision',true)$$;
- create or replace function private.finance_v2_assert_paid_intent(p_owner uuid,p_project uuid,p_reservation uuid) returns void language plpgsql as $$begin return;end$$;
+ create or replace function private.finance_v2_assert_paid_intent(p_owner uuid,p_project uuid,p_reservation uuid default null) returns void language plpgsql as $$begin return;end$$;
  insert into private.finance_v2_checkout_release(singleton,fulfillment_ready) values(true,true);
  `);
  const rollback=await sql("../../supabase/proposals/finance-v2-captured-draft-recovery-rollback.sql");
