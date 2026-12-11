@@ -20,6 +20,13 @@ begin
  perform pg_advisory_xact_lock(hashtextextended(project::text,0));
  perform pg_advisory_xact_lock(hashtextextended('site-test-payment:'||project::text,0));
  select * into strict o from private.finance_v2_orders where id=p_order for update;
+ -- A capture with any verified refund cannot fund a new settlement.
+ -- Retain the charge/refund evidence; owner reconciliation must resolve it.
+ if not exists(select 1 from private.finance_v2_settlements where order_id=p_order)
+ and (exists(select 1 from private.finance_v2_refunds f where f.order_id=p_order)
+ or private.finance_v2_refund_request_hold(p_order)) then
+  raise exception 'finance_v2_refunded_capture_not_fulfillable' using errcode='55000';
+ end if;
  if private.finance_v2_account_payment_review(actor) then raise exception 'finance_v2_payment_review_required' using errcode='55000';end if;
  select * into s from private.finance_v2_settlements where order_id=p_order;
  if found then
@@ -27,12 +34,6 @@ begin
   return jsonb_build_object('applied',false,'order_id',o.id,'project_id',project,'expires_at',s.expires_at);
  end if;
  if not exists(select 1 from private.finance_v2_checkout_release where singleton and fulfillment_ready for share) then raise exception 'finance_v2_fulfillment_closed' using errcode='55000';end if;
- -- A capture with any verified refund cannot fund a new settlement.
- -- Retain the charge/refund evidence; owner reconciliation must resolve it.
- if exists(select 1 from private.finance_v2_refunds f where f.order_id=p_order)
- or private.finance_v2_refund_request_hold(p_order) then
-  raise exception 'finance_v2_refunded_capture_not_fulfillable' using errcode='55000';
- end if;
  select * into c from private.finance_v2_captures where order_id=p_order;
  if not found or o.status<>'reserved' or not exists(select 1 from private.finance_v2_provider_orders z where z.order_id=o.id and z.status='captured' and z.provider_order_id=c.provider_order_id) or c.amount_minor<>o.amount_minor or c.currency<>o.currency then raise exception 'finance_v2_verified_capture_required' using errcode='55000';end if;
  if not exists(select 1 from private.finance_v2_first_acquisitions a where a.account_id=actor) then raise exception 'finance_v2_affiliate_review_required' using errcode='55000';end if;
