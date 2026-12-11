@@ -13,9 +13,9 @@ const api=createRefundApi({
  async rpc(name,args){
   if(name==="finance_v2_list_refund_requests"){check(args.p_order===order);return {data:current?[current]:[]};}
   if(name==="finance_v2_list_owner_refunds")return {data:current?[current]:[]};
-  if(name==="finance_v2_submit_refund_request"){
-   check(args.p_order===order&&typeof args.p_key==="string"&&!current&&args.p_reason==="technical_failure");
-   stats.requests++;current={id:request,order_id:order,project_id:project,plan_label:"Monthly",details:args.p_details,reason:args.p_reason,status:"under_review",requested_at:"2026-12-11T00:00:00Z",standard_deadline:"2026-12-13T00:00:00Z",within_window:true,approved_minor:null,captured_minor:30000,remaining_minor:30000,submission_claimed:false,policy_version:"refund-v1-72h"};
+  if(name==="finance_v2_submit_support_refund_request"){
+   check(args.p_order===order&&typeof args.p_key==="string"&&!current&&args.p_reason==="technical_failure"&&args.p_mobile==="+919876543210");
+   stats.requests++;current={id:request,order_id:order,project_id:project,plan_label:"Monthly",details:args.p_details,mobile_number:args.p_mobile,reason:args.p_reason,status:"under_review",requested_at:"2026-12-11T00:00:00Z",standard_deadline:"2026-12-13T00:00:00Z",within_window:true,approved_minor:null,captured_minor:30000,remaining_minor:30000,submission_claimed:false,policy_version:"refund-v1-72h"};
    return {data:{request_id:request,status:"requested"}};
   }
   if(name==="finance_v2_review_refund_request"){
@@ -37,7 +37,7 @@ const api=createRefundApi({
  functions:{async invoke(name,{body}){
   check(name==="finance-v2-provider"&&body.requestId===request);
   if(body.action==="submit-refund"){check(current.status==="approved"&&!current.submission_claimed);stats.submissions++;current={...current,status:"processing",submission_claimed:true};return {data:{requestId:request,status:"provider_observed",moneyConfirmed:false}};}
-  if(body.action==="recover-refund"){check(current.status==="processing"&&current.submission_claimed);stats.recoveries++;current={...current,status:"reconciling"};return {data:{requestId:request,status:"reconciling",moneyConfirmed:false}};}
+  if(body.action==="recover-refund"){check(["processing","reconciling"].includes(current.status)&&current.submission_claimed);stats.recoveries++;current={...current,status:"reconciling"};return {data:{requestId:request,status:"reconciling",providerProcessed:true,moneyConfirmed:false}};}
   throw Error("Unrecognized synthetic provider action");
  }}
 },{target:"Testing001",mode:"test",released:true});

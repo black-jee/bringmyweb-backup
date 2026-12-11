@@ -30,7 +30,8 @@ test("existing screens gate unfinished refund interfaces by explicit adapter",()
   assert.match(source,/refundApi=null/);assert.match(source,/activeRefundApi\?\.released===true/);
  }
  const panels=readFileSync(new URL("../../src/site-studio/finance-v2/RefundPanels.jsx",import.meta.url),"utf8");
- assert.match(panels,/money_moved!==false/);assert.match(panels,/crypto.randomUUID\(\)/);
+ const orchestration=readFileSync(new URL("../../src/site-studio/finance-v2/simple-refund-orchestration.mjs",import.meta.url),"utf8");
+ assert.match(orchestration,/money_moved!==false/);assert.match(panels,/crypto.randomUUID\(\)/);
 });
 
 import {loadRefundApi} from "../../src/site-studio/finance-v2/refund-api.js";
@@ -47,7 +48,10 @@ test("refund adapter requires exact Preview and database capability",async()=>{
  await api.list(id);assert.deepEqual(calls.at(-1),{name:"finance_v2_list_refund_requests",args:{p_order:id}});
  await assert.rejects(()=>api.decide({request_id:id,decision:"approved",amount_minor:99,reason:"Verified owner review"}));
  await assert.rejects(()=>api.request({order_id:id,request_key:"invalid",reason:"technical_failure",details:"Verified issue"}));
+ await assert.rejects(()=>api.request({order_id:id,request_key:id,reason:"technical_failure",details:"Verified issue"}));
  assert.equal(calls.length,2);
+ await api.request({order_id:id,request_key:id,reason:"technical_failure",details:"Verified issue",mobile:"+91 98765 43210"});
+ assert.deepEqual(calls.at(-1),{name:"finance_v2_submit_support_refund_request",args:{p_order:id,p_key:id,p_reason:"technical_failure",p_details:"Verified issue",p_mobile:"+919876543210"}});
 });
 
 import {refundRequestAvailability} from "../../src/site-studio/finance-v2/refund-ui-model.js";
