@@ -1,3 +1,4 @@
+import {CustomerRefundPanel} from "./RefundPanels.jsx";
 import React,{useEffect,useRef,useState} from "react";
 import "./finance-v2-publish.css";
 const labels={reserved:"Not started",cancelled:"Cancelled",abandoned:"Checkout abandoned",late_payment_review:"Late payment received · review required",refunded_abandoned:"Abandoned payment · refund verified",reconciliation_required:"Check payment status",payment_pending:"Payment pending",captured_pending:"Payment received · publishing pending",fulfilled:"Payment verified"};
@@ -16,7 +17,7 @@ export function validateFinanceHistory(data,projectId){
  }
  return data;
 }
-export default function FinanceHistory({client,projectId=null,sites=[],disabled=false,onRecover,onManage}){
+export default function FinanceHistory({client,projectId=null,sites=[],disabled=false,onRecover,onManage,refundApi=null}){
  const [state,setState]=useState(null),[error,setError]=useState(false),[revision,setRevision]=useState(0),[cancelling,setCancelling]=useState(null),[notice,setNotice]=useState("");
  const live=useRef(false),cancelLock=useRef(false);
  useEffect(()=>{live.current=true;return()=>{live.current=false;};},[]);
@@ -48,6 +49,7 @@ export default function FinanceHistory({client,projectId=null,sites=[],disabled=
   {row.status==="reserved"&&<button className="studio-secondary" type="button" disabled={disabled||Boolean(cancelling)} onClick={()=>void cancelUnstarted(row)}>{cancelling===row.id?"Cancelling…":"Cancel unstarted checkout"}</button>}
   {recover&&projectId&&onRecover&&<button className="studio-primary" type="button" disabled={disabled||Boolean(cancelling)} onClick={onRecover}>{row.status==="reserved"?"Continue checkout":"Check payment status"}</button>}
   {recover&&!projectId&&site&&onManage&&<button className="studio-secondary" type="button" disabled={disabled||Boolean(cancelling)} onClick={()=>onManage(site)}>{row.status==="reserved"?"Continue checkout":"Open website & payment status"}</button>}
+  {refundApi?.released===true&&["fulfilled","captured_pending","late_payment_review"].includes(row.status)&&<CustomerRefundPanel order={row} api={refundApi} disabled={disabled||Boolean(cancelling)}/>}
   </article>;
  })}
  {state?.has_more&&<p>Showing the latest 50 orders. Contact support for older records.</p>}
