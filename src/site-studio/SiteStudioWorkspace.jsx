@@ -3,6 +3,7 @@ import { CommercialCheckout } from "./commercial/CommercialCheckout.jsx";
 import { CommercialBillingHistory } from "./commercial/CommercialBillingHistory.jsx";
 import FinancePublish from "./finance-v2/FinancePublish.jsx";
 import FinanceHistory,{LegacyHistoryArchive} from "./finance-v2/FinanceHistory.jsx";
+import FinanceWebsiteAccess from "./finance-v2/FinanceWebsiteAccess.jsx";
 import FinanceTemplateStart from "./finance-v2/FinanceTemplateStart.jsx";
 import {CREATIVE_PACKAGES} from "./packages/business-creative-presets.js";
 import {canOpenSiteEnquiries} from "./refresh/site-enquiry-access.js";
@@ -2739,7 +2740,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   if (screen === "test-payments" && activeDraft) return <StudioRefreshShell className="studio-billing-page studio-test-payments-page" activeScreen="billing" breadcrumb="Test Mode transactions" onNavigate={(next) => { if (next === "sites") { setScreen("sites"); return; } setScreen(next); }} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error || testPaymentError} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
     <section className="studio-dashboard bmw-billing-layout studio-test-payments">
       <button className="studio-back" type="button" onClick={() => { setTestPaymentLoading(true); setScreen("publish-plans"); }}><ArrowLeft size={16}/> Back to plans</button>
-      <div className="bmw-page-heading"><span className="studio-kicker">RAZORPAY TEST MODE</span><h1>Test transactions</h1><p>Order and payment records for this website, including server verification and webhook delivery.</p></div>
+      <div className="bmw-page-heading"><span className="studio-kicker">RAZORPAY TEST MODE</span><h1>{COMMERCIAL_PRICING_PREVIEW?"Website payments":"Test transactions"}</h1><p>{COMMERCIAL_PRICING_PREVIEW?"Payment records for this website only.":"Order and payment records for this website, including server verification and webhook delivery."}</p></div>
       <div className="bmw-billing-message" role="status"><strong>Test Mode payment records · Owner only</strong><span>Only the signed-in owner can view these records. A verified captured payment activates the selected plan. Public access also depends on publishing and policy checks.</span></div>
       {testPaymentError && <div className="studio-alert" role="alert">{testPaymentError}<button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()}>Try again</button></div>}
       {COMMERCIAL_PRICING_PREVIEW && <FinanceHistory key={user.id+":"+activeDraft.projectId} client={supabase} projectId={activeDraft.projectId} sites={sites} disabled={checkoutBusy} onRecover={()=>setScreen("publish-plans")}/>}
@@ -2766,7 +2767,19 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           </article>;
         })}
       </div> : <div className="bmw-billing-message"><strong>No Test Mode transactions yet</strong><span>When you place a Test Mode order, its provider status and reconciliation history will appear here.</span></div>}
-      {!COMMERCIAL_CHECKOUT_UI && <button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()} disabled={testPaymentLoading}>Refresh transaction details</button>}
+      {!COMMERCIAL_PRICING_PREVIEW && !COMMERCIAL_CHECKOUT_UI && <button className="studio-secondary" type="button" onClick={() => void loadTestPaymentTransactions()} disabled={testPaymentLoading}>Refresh transaction details</button>}
+    </section>
+  </StudioRefreshShell>;
+
+  if (screen === "billing" && COMMERCIAL_PRICING_PREVIEW) return <StudioRefreshShell className="studio-billing-page" activeScreen="billing" breadcrumb={financeRecoveryRequested?"Payment recovery":"Billing"} onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
+    <section className="studio-dashboard bmw-billing-layout">
+      <div className="bmw-page-heading"><span className="studio-kicker">BILLING</span><h1>{financeRecoveryRequested?"Payment recovery":"Billing & publishing"}</h1><p>{financeRecoveryRequested?"Check the original payment before starting another checkout.":"Manage your websites and review your payments in one place."}</p></div>
+      {financeRecoveryRequested?<button type="button" className="studio-secondary" disabled={Boolean(reconcilingTransactionId)} onClick={()=>setFinanceRecoveryRequested(false)}>Back to billing overview</button>:<>
+        <FinanceWebsiteAccess key={user.id} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")} onCreate={()=>setScreen("templates")}/>
+        <FinanceHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")}/>
+      </>}
+      <LegacyHistoryArchive archive needsRecovery={financeRecoveryRequested}><CommercialBillingHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy||Boolean(reconcilingTransactionId)} onManage={site=>void openSite(site,"publish-plans")} onReconcile={reconcileTestPaymentTransaction} onRefreshAccess={()=>void loadBillingStatuses()}/></LegacyHistoryArchive>
+      <p className="bmw-billing-footnote">Test Mode only. Test payments never activate Production access.</p>
     </section>
   </StudioRefreshShell>;
 
