@@ -476,14 +476,15 @@ function SiteCardLivePreview({ site, loadPreview, previewRevision }) {
 
 
 function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialProjectId = "", initialKind = "review", actions }) {
-  const [submissionKind, setSubmissionKind] = useState(initialKind==="refund"&&refundUpdatesPreview?"refund":"review");
+  const [submissionKind, setSubmissionKind] = useState(initialKind==="refund"&&refundUpdatesPreview?"refund":initialKind==="message"||initialProjectId?"message":"review");
   const [rating, setRating] = useState(5);
-  const [category, setCategory] = useState("general_feedback");
+  const [category, setCategory] = useState(initialProjectId?"technical_issue":"general_feedback");
   const [projectId, setProjectId] = useState(initialProjectId || "");
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [tickets, setTickets] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [historyError,setHistoryError]=useState("");
+  const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -493,13 +494,13 @@ function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialPr
     setLoading(true);
     supabase.rpc("list_my_support_tickets", { p_limit: 20 }).then(({ data, error: requestError }) => {
       if (!active) return;
-      if (requestError) {
-        setError("Your support history is temporarily unavailable.");
+      if (requestError || !Array.isArray(data)) {
+        setHistoryError("Your support history is temporarily unavailable.");
         return;
       }
       setTickets(Array.isArray(data) ? data : []);
     }).catch(() => {
-      if (active) setError("Your support history is temporarily unavailable.");
+      if (active) setHistoryError("Your support history is temporarily unavailable.");
     }).finally(() => {
       if (active) setLoading(false);
     });
@@ -511,6 +512,8 @@ function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialPr
     if (busy || submissionKind === "refund") return;
     const isReview = submissionKind === "review";
     const minimumLength = isReview ? 8 : 5;
+    const maximumLength = isReview ? 4000 - `Rating: ${rating}/5 stars\n\n`.length : 4000;
+    if(message.trim().length>maximumLength){setError("Please shorten your message to "+maximumLength+" characters.");return;}
     if (message.trim().length < minimumLength) {
       setError(isReview
         ? "Please write at least 8 characters so your review can be submitted."
@@ -548,8 +551,8 @@ ${message.trim()}` : message.trim();
         if (backendMessage.includes("site_account_inactive")) {
           throw new Error("Your account is not currently active for submissions. Please contact the Bring My Web team.");
         }
-        if (backendMessage.includes("site_customer_support_disabled")) {
-          throw new Error("Review submissions are temporarily paused. Please try again later.");
+        if (backendMessage.includes("site_customer_support_disabled") || backendMessage.includes("support_feature_disabled")) {
+          throw new Error("Support submissions are temporarily paused. Please try again later.");
         }
         if (requestError.code === "42501") {
           throw new Error("Your account does not currently have permission to submit this request. Please contact the Bring My Web team.");
@@ -557,18 +560,22 @@ ${message.trim()}` : message.trim();
         if (requestError.code === "PGRST202" || requestError.code === "42883") {
           throw new Error("The review service is still updating. Refresh the page and try again in a minute.");
         }
-        throw new Error("We couldn't send your message right now (" + (requestError.code || "network error") + "). Please try again.");
+        throw new Error("Submission could not be confirmed. Check support history before sending again.");
       }
+      if(typeof data!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data))throw new Error("Submission could not be confirmed. Check support history before sending again.");
       setSubject("");
       setMessage("");
       setCategory("general_feedback");
       setProjectId("");
       setRating(5);
       setNotice((isReview ? "Thank you — your review was sent directly to the Bring My Web team. Reference: " : "Your message has been sent. Reference: ") + String(data || "").slice(0, 8).toUpperCase());
-      const refreshed = await supabase.rpc("list_my_support_tickets", { p_limit: 20 });
-      if (!refreshed.error) setTickets(Array.isArray(refreshed.data) ? refreshed.data : []);
+      try {
+        const refreshed = await supabase.rpc("list_my_support_tickets", { p_limit: 20 });
+        if(refreshed.error||!Array.isArray(refreshed.data))throw Error("history_unavailable");
+        setTickets(refreshed.data);setHistoryError("");
+      }catch{setHistoryError("Your message was sent, but support history could not be refreshed. Reopen Help & Feedback to check.");}
     } catch (reason) {
-      setError(reason?.message || "We couldn't send your message right now. Please try again.");
+      setError(reason?.message || "Submission could not be confirmed. Check support history before sending again.");
     } finally {
       setBusy(false);
     }
@@ -582,13 +589,13 @@ ${message.trim()}` : message.trim();
       <>
         <div className="bmw-support-grid">
           <form className="bmw-support-card" onSubmit={submitTicket}>
-            <h2>{submissionKind === "refund" ? "Request a refund" : "Share your experience"}</h2>
-            <p>{submissionKind === "refund" ? "Choose a verified payment below. You do not need to send an email." : "Your review goes privately to the Bring My Web team. It is not published publicly."}</p>
+            <h2>{submissionKind === "refund" ? "Request a refund" : submissionKind==="message"?"Contact support":"Share your experience"}</h2>
+            <p>{submissionKind === "refund" ? "Choose a verified payment below. You do not need to send an email." : submissionKind==="message"?"Your support request goes privately to the Bring My Web team.":"Your review goes privately to the Bring My Web team. It is not published publicly."}</p>
             <label htmlFor="studio-support-kind">What would you like to send?
               <select id="studio-support-kind" value={submissionKind} onChange={(event) => setSubmissionKind(event.target.value)} disabled={busy}>
                 <option value="review">Rate Bring My Web</option>
                 <option value="message">Ask a question or send feedback</option>
-                <option value="refund">Request a refund</option>
+                {refundUpdatesPreview&&<option value="refund">Request a refund</option>}
               </select>
             </label>
             {submissionKind !== "refund" && <>{submissionKind === "review" ? <fieldset className="studio-platform-rating">
@@ -628,23 +635,24 @@ ${message.trim()}` : message.trim();
               </label>
             </>}
             <label htmlFor="studio-support-message">{submissionKind === "review" ? "Your review" : "Message"}
-              <textarea id="studio-support-message" value={message} onChange={(event) => { setMessage(event.target.value); if (error) setError(""); }} maxLength={4000} rows={6} disabled={busy} aria-describedby="studio-support-message-hint" placeholder={submissionKind === "review" ? "Tell us what you like or what we could improve…" : "Tell us what happened or what you'd like to share."}/>
-              <small id="studio-support-message-hint" className="studio-support-message-hint">{message.trim().length} / 4,000 characters · {submissionKind === "review" ? "At least 8 characters" : "At least 5 characters"}</small>
+              <textarea id="studio-support-message" value={message} onChange={(event) => { setMessage(event.target.value); if (error) setError(""); }} maxLength={submissionKind==="review"?4000-`Rating: ${rating}/5 stars\n\n`.length:4000} rows={6} disabled={busy} aria-describedby="studio-support-message-hint" placeholder={submissionKind === "review" ? "Tell us what you like or what we could improve…" : "Tell us what happened or what you'd like to share."}/>
+              <small id="studio-support-message-hint" className="studio-support-message-hint">{message.trim().length} / {(submissionKind==="review"?4000-`Rating: ${rating}/5 stars\n\n`.length:4000).toLocaleString("en-IN")} characters · {submissionKind === "review" ? "At least 8 characters" : "At least 5 characters"}</small>
             </label>
             {error ? <p className="studio-alert" role="alert">{error}</p> : null}
             {notice ? <p className="studio-success" role="status">{notice}</p> : null}
-            <button className="studio-primary studio-support-submit" type="submit" disabled={busy} aria-live="polite">{busy ? "Sending your review…" : submissionKind === "review" ? "Submit private review" : "Send message"}</button>
+            <button className="studio-primary studio-support-submit" type="submit" disabled={busy} aria-live="polite">{busy ? "Sending…" : submissionKind === "review" ? "Submit private review" : "Send message"}</button>
             <small>Signed in as {user.email}. Please don't include passwords, verification codes or payment card details.</small></>}
           </form>
           {submissionKind === "refund" && <section className="bmw-support-card"><FinanceHistory client={supabase} sites={sites} refundOnly/></section>}
           <section className="bmw-support-card" aria-labelledby="studio-support-history-title">
             <h2 id="studio-support-history-title">Your support history</h2>
+            {historyError&&<p role="alert">{historyError}</p>}
             {loading ? <p role="status">Loading your messages…</p> : tickets.length ? <ul>
               {tickets.map((ticket) => <li key={ticket.ticket_id}>
                 <div><strong>{ticket.subject}</strong><small>{ticket.project_name || "General question"} · {ticket.category.replaceAll("_", " ")}</small></div>
                 <span className={"studio-support-status is-" + ticket.status}>{ticket.status.replaceAll("_", " ")}</span>
               </li>)}
-            </ul> : <p>No support messages yet. Your submitted requests will appear here.</p>}
+            </ul> : historyError?null:<p>No support messages yet. Your submitted requests will appear here.</p>}
           </section>
         </div>
       </>
@@ -3016,7 +3024,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   </main>;
 
   if (screen === "help") return CUSTOMER_SUPPORT_ENABLED
-    ? <SiteCustomerSupportPage user={user} sites={sites} initialProjectId={supportProjectId} initialKind={supportInitialKind} onNavigate={next=>{setSupportInitialKind("review");setScreen(next);}} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} {...accountRefundProps} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen(v=>!v);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen(v=>!v);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setSupportInitialKind("review");setScreen("profile");}} onSignOut={onSignOut}/>}/>
+    ? <SiteCustomerSupportPage user={user} sites={sites} initialProjectId={supportProjectId} initialKind={supportInitialKind} onNavigate={next=>{setSupportInitialKind("review");setSupportProjectId("");setScreen(next);}} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} {...accountRefundProps} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen(v=>!v);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen(v=>!v);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setSupportInitialKind("review");setScreen("profile");}} onSignOut={onSignOut}/>}/>
     : <StudioRefreshShell className="studio-help-disabled" activeScreen="sites" breadcrumb="My workspace" onNavigate={setScreen} onSignOut={onSignOut}><section className="studio-empty" role="status"><h1>Help &amp; Feedback is not activated</h1><p>Customer support remains unavailable until its Production release gates are approved.</p></section></StudioRefreshShell>;
 
   if (screen === "profile") return <StudioRefreshShell className="studio-profile-page" activeScreen="profile" breadcrumb="Profile & security" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} {...accountRefundProps} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
@@ -3317,7 +3325,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     
       
       
-        {websiteAction?.kind==="delete-draft"&&LEGAL_ACCEPTANCE_PREVIEW&&<SiteDeletionDialog key={websiteAction.site.id} client={supabase} site={websiteAction.site} busy={busy} onCancel={()=>{if(!websiteActionLock.current)setWebsiteAction(null);}} onConfirm={confirmDraftDeletion} onMakePrivate={unpublish} onBilling={()=>{if(!websiteActionLock.current){setWebsiteAction(null);setScreen("billing");}}} onSupport={CUSTOMER_SUPPORT_ENABLED?site=>{if(!websiteActionLock.current){setWebsiteAction(null);setSupportProjectId(site.id);setScreen("help");}}:undefined}/>}
+        {websiteAction?.kind==="delete-draft"&&LEGAL_ACCEPTANCE_PREVIEW&&<SiteDeletionDialog key={websiteAction.site.id} client={supabase} site={websiteAction.site} busy={busy} onCancel={()=>{if(!websiteActionLock.current)setWebsiteAction(null);}} onConfirm={confirmDraftDeletion} onMakePrivate={unpublish} onBilling={()=>{if(!websiteActionLock.current){setWebsiteAction(null);setScreen("billing");}}} onSupport={CUSTOMER_SUPPORT_ENABLED?site=>{if(!websiteActionLock.current){setWebsiteAction(null);setSupportProjectId(site.id);setSupportInitialKind("message");setScreen("help");}}:undefined}/>}
         {websiteAction && websiteAction.kind !== "plan-switch" && websiteAction.kind!=="delete-draft" && <WebsiteActionDialog key={websiteAction.kind + ":" + websiteAction.site.id} action={websiteAction} busy={busy} onCancel={()=>{if (!websiteActionLock.current) setWebsiteAction(null);}} onConfirm={confirmWebsiteAction}/>}
         <section className="studio-dashboard studio-dashboard-v2 studio-reference-dashboard studio-my-sites-page">
           {loading && sites.length === 0 ? <div className="studio-dashboard-loading" role="status" aria-live="polite" aria-label="Loading your websites"><StudioLoadingSkeleton variant="dashboard" count={3}/></div> : <>
@@ -3338,7 +3346,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           </div>
           {error && <div className="studio-alert studio-reference-alert" role="alert">{error} <button className="studio-secondary" type="button" onClick={()=>void loadSites()} disabled={loading}>Try again</button></div>}
           {sites.length ? sortedSites.length ? <div className={"studio-site-grid studio-site-grid-v2 studio-reference-site-grid"+(siteView==="list"?" bmw-library-list":"")}>
-            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} showEnquiries={showSiteResponseInbox(siteDraftIndex[site.id],enquiryCounts[site.id])} onUnpublish={unpublish} onRename={renameSite} onDelete={LEGAL_ACCEPTANCE_PREVIEW?requestSiteDeletion:undefined} onBilling={() => setScreen("billing")} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
+            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} showEnquiries={showSiteResponseInbox(siteDraftIndex[site.id],enquiryCounts[site.id])} onUnpublish={unpublish} onRename={renameSite} onDelete={LEGAL_ACCEPTANCE_PREVIEW?requestSiteDeletion:undefined} onBilling={() => setScreen("billing")} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setSupportInitialKind("message"); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
           </div> : <div className="studio-empty studio-workspace-no-results studio-reference-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching websites</h2><p>Try another name or change the selected status.</p><button className="studio-secondary" type="button" onClick={()=>{setSiteSearch("");setSiteFilter("all");}}>Clear search and filters</button></div> : <div className="studio-empty studio-reference-empty"><div className="studio-empty-icon"><LayoutDashboard size={24}/></div><h2>Your first website is waiting.</h2><p>Choose any available template, then customize your content in its editor.</p><button className="studio-primary" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={18}/> Browse templates</button></div>}
           </>}
         </section>
