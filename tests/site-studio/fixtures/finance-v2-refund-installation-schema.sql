@@ -24,13 +24,39 @@ create table private.finance_v2_legacy_carryovers (order_id uuid, source_order_i
 create table private.finance_v2_legacy_observations (id uuid, order_id uuid, evidence_hash text, observed_at timestamp with time zone, UNIQUE (order_id, id), PRIMARY KEY (id));
 create table private.finance_v2_offer_bindings (order_id uuid, account_id uuid, plan_id uuid, offer_revision_id uuid, amount_minor integer, bound_at timestamp with time zone, PRIMARY KEY (order_id));
 create table private.finance_v2_orders (id uuid, account_id uuid, project_id uuid, draft_id uuid, draft_revision bigint, package_id text, plan_id uuid, plan_revision integer, request_id uuid, plan_label text, duration_days integer, amount_minor integer, regular_minor integer, price_reason text, affiliate_bps integer, currency text, payment_mode text, created_at timestamp with time zone, status text, cancelled_at timestamp with time zone, UNIQUE (account_id, request_id), PRIMARY KEY (id));
-create table private.finance_v2_payment_review (order_id uuid, captured_minor integer, refunded_minor bigint, remaining_minor bigint, refund_count bigint, review_status text, has_dispute_history boolean, review_required boolean);
 create table private.finance_v2_pending_disputes (event_id text, order_id uuid, dispute_id text, provider_order_id text, provider_payment_id text, captured_minor integer, disputed_minor integer, deducted_minor integer, currency text, event_kind text, provider_status text, provider_event_at timestamp with time zone, payload_sha256 text, recorded_at timestamp with time zone, PRIMARY KEY (event_id));
 create table private.finance_v2_plan_revisions (plan_id uuid, revision integer, label text, days integer, amount_minor integer, first_amount_minor integer, affiliate_bps integer, enabled boolean, reason text, changed_by uuid, changed_at timestamp with time zone, PRIMARY KEY (plan_id, revision));
 create table private.finance_v2_provider_orders (order_id uuid, receipt text, status text, provider_order_id text, claimed_at timestamp with time zone, PRIMARY KEY (order_id), UNIQUE (provider_order_id), UNIQUE (receipt));
 create table private.finance_v2_provider_review_observations (order_id uuid, reason text, evidence_sha256 text, observed_at timestamp with time zone, PRIMARY KEY (order_id, reason, evidence_sha256));
 create table private.finance_v2_publication_recovery_consents (order_id uuid, draft_revision bigint, account_id uuid, project_id uuid, draft_id uuid, confirmed_at timestamp with time zone, PRIMARY KEY (order_id, draft_revision));
 create table private.finance_v2_refunds (refund_id text, order_id uuid, provider_payment_id text, amount_minor integer, currency text, provider_created_at timestamp with time zone, evidence_sha256 text, recorded_at timestamp with time zone, PRIMARY KEY (refund_id));
+create table private.finance_v2_dispute_events(order_id uuid);
+create view private.finance_v2_refund_totals as  SELECT c.order_id,
+    c.amount_minor AS captured_minor,
+    COALESCE(sum(r.amount_minor), 0::bigint) AS refunded_minor,
+    c.amount_minor - COALESCE(sum(r.amount_minor), 0::bigint) AS remaining_minor,
+    count(r.refund_id) AS refund_count,
+        CASE
+            WHEN count(r.refund_id) = 0 THEN 'no_recorded_refund'::text
+            WHEN sum(r.amount_minor) = c.amount_minor THEN 'fully_refunded_review'::text
+            ELSE 'partially_refunded_review'::text
+        END AS review_status
+   FROM private.finance_v2_captures c
+     LEFT JOIN private.finance_v2_refunds r ON r.order_id = c.order_id
+  GROUP BY c.order_id, c.amount_minor;
+create view private.finance_v2_payment_review as  SELECT order_id,
+    captured_minor,
+    refunded_minor,
+    remaining_minor,
+    refund_count,
+    review_status,
+    (EXISTS ( SELECT 1
+           FROM private.finance_v2_dispute_events d
+          WHERE d.order_id = r.order_id)) AS has_dispute_history,
+    refund_count > 0 OR (EXISTS ( SELECT 1
+           FROM private.finance_v2_dispute_events d
+          WHERE d.order_id = r.order_id)) AS review_required
+   FROM private.finance_v2_refund_totals r;
 create table private.finance_v2_settlements (order_id uuid, account_id uuid, project_id uuid, package_id text, version_id uuid, starts_at timestamp with time zone, expires_at timestamp with time zone, coverage_starts_at timestamp with time zone, fulfilled_at timestamp with time zone, prior_order_id uuid, PRIMARY KEY (order_id));
 create table private.finance_v2_test_payout_approvals (order_id uuid, approval_revision integer, cost_revision integer, affiliate_id uuid, amount_minor bigint, test_destination text, approved_by uuid, approved_at timestamp with time zone, PRIMARY KEY (order_id, approval_revision));
 create table private.finance_v2_test_payout_receipts (order_id uuid, approval_revision integer, reference text, amount_minor bigint, recorded_by uuid, recorded_at timestamp with time zone, PRIMARY KEY (order_id), UNIQUE (reference));
