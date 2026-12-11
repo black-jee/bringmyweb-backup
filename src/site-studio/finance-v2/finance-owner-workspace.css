@@ -61,3 +61,11 @@
 .bmw-release-actions{display:flex;flex-wrap:wrap;gap:8px}
 .bmw-release-actions button{flex:1 1 200px;min-height:44px;white-space:normal}
 @media(max-width:640px){.bmw-release-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.bmw-release-metric{padding:10px}.bmw-release-actions button{flex-basis:100%}}
+
+.bmw-finance-workspace .bmw-payment-diagnostic{display:grid;gap:13px;min-width:0;padding:20px;border:1px solid #e4e0ef;border-radius:18px;background:#fff}
+.bmw-payment-diagnostic .fv2-history-record{display:grid;gap:7px;padding:14px;border:1px solid #e4e0ef;border-radius:12px;background:#faf9fc;min-width:0}
+.bmw-payment-diagnostic .fv2-history-record>strong{font-size:.95rem}
+.bmw-diagnostic-refs{padding-top:8px;border-top:1px solid #e4e0ef;color:#625f78;font-size:.78rem}
+.bmw-diagnostic-refs summary{cursor:pointer;font-weight:600}
+.bmw-diagnostic-refs small{display:block;overflow-wrap:anywhere;margin-top:7px}
+@media(max-width:520px){.bmw-finance-workspace .bmw-payment-diagnostic{padding:14px}.bmw-payment-diagnostic .bhavishya-secondary{width:100%}}
