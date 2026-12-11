@@ -1,5 +1,5 @@
 import React,{useEffect,useRef,useState} from "react";
-const labels={recorded_review_required:"Recorded — review required",simulation_recorded:"Simulation recorded",financial_review:"Financial review required",fulfillment_pending:"Publishing pending",cost_review_required:"Cost review required",zero_amount:"No commission",destination_review:"Test destination review",simulation_approved:"Simulation approved",simulation_cancelled:"Simulation cancelled",awaiting_simulation_approval:"Awaiting simulation approval"};
+const labels={recorded_review_required:"Recorded — review required",simulation_recorded:"Simulation recorded",financial_review:"Financial review required",fulfillment_pending:"Publishing pending",cost_review_required:"Cost review required",holding_period:"15-day commission hold",zero_amount:"No commission",destination_review:"Test destination review",simulation_approved:"Simulation approved",simulation_cancelled:"Simulation cancelled",awaiting_simulation_approval:"Awaiting simulation approval"};
 const uuid=v=>typeof v==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v);
 const positive=v=>Number.isSafeInteger(v)&&v>0;
 const money=v=>v==null?"Not calculated":(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
