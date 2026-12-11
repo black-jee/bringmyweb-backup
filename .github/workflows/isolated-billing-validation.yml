@@ -1,4 +1,4 @@
-name: Finance V2 refund-adjusted withdrawal lifecycle safety
+name: Finance V2 partial refund withdrawal and API safety
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 4c35aab797bc58581d40f6e98a670508ff513ae7
+          ref: d65e610bbc380dbcd2ebbb60ba18be0894492366
           persist-credentials: false
       - name: Validate refund execution transport and prior webhook
         run: node --test tests/site-studio/finance-v2-refund-execution-draft.test.js tests/site-studio/finance-v2-paid-webhook-router.test.js tests/site-studio/finance-v2-refund-ui.test.js
