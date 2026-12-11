@@ -1,21 +1,17 @@
-name: Full isolated BringMyWeb build validation
+name: Finance V2 referral attribution validation
 on:
   push:
     branches: ["validation/site-scoped-billing-20261211"]
 permissions:
   contents: read
 jobs:
-  build:
+  referral:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 4
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
-          ref: 195c51666760119ab432d0a7e954bef5d3c7ef5a
+          ref: 4f42b6003d3bb89e905314e7ea128fe5dbd14827
           persist-credentials: false
-      - name: Install locked application dependencies
-        run: npm ci --no-audit --no-fund
-      - name: Test new affiliate read model independently
-        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-affiliate-earnings-pglite.test.ts
-      - name: Run full application build and mandatory prebuild checks
-        run: npm run build
+      - name: Validate attribution guard and rollback
+        run: npx --yes deno@2.9.6 test --allow-read --allow-env --node-modules-dir=auto tests/site-studio/finance-v2-affiliate-attribution-guard-pglite.test.ts
