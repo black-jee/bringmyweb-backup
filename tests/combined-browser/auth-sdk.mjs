@@ -7,7 +7,8 @@ const actor="10000000-0000-4000-8000-000000000001";
 const user={id:actor,aud:"authenticated",role:"authenticated",email:"fixture@example.test",email_confirmed_at:"2026-01-01T00:00:00Z",created_at:"2026-01-01T00:00:00Z",app_metadata:{provider:"email",providers:["email"]},user_metadata:{display_name:"Fixture customer"},identities:[]};
 const exp=Math.floor(Date.now()/1000)+3600;
 const jwt=(id)=>[Buffer.from(JSON.stringify({alg:"HS256",typ:"JWT"})).toString("base64url"),Buffer.from(JSON.stringify({sub:id,aud:"authenticated",role:"authenticated",aal:"aal1",exp})).toString("base64url"),"synthetic-not-signed"].join(".");
-const token=jwt(actor),other=jwt("10000000-0000-4000-8000-000000000002");
+const otherActor="10000000-0000-4000-8000-000000000002",otherUser={...user,id:otherActor,email:"other-fixture@example.test"};
+const token=jwt(actor),other=jwt(otherActor);
 const session={access_token:token,refresh_token:"fixture-refresh",token_type:"bearer",expires_in:3600,expires_at:exp,user};
 const recovery="#"+new URLSearchParams({access_token:token,refresh_token:session.refresh_token,expires_in:"3600",expires_at:String(exp),token_type:"bearer",type:"recovery"});
 const storageKey="sb-vctyqqzedytovfsayqae-auth-token";
@@ -18,7 +19,7 @@ const cases=[];
 try{
 for(const [width,height] of viewports){
  const label=width+"x"+height;
- async function run(name,body,{seed=null,delayUser=false,rejectCallback=false}={}){
+ async function run(name,body,{seed=null,delayUser=false,rejectCallback=false,allowPasswordUpdate=false}={}){
   const ctx=await browser.newContext({viewport:{width,height},serviceWorkers:"block",reducedMotion:"reduce"});
   const requests=[],unexpected=[],errors=[];let userPending=false,release;
   const hold=new Promise(resolve=>{release=resolve;});
@@ -31,10 +32,21 @@ for(const [width,height] of viewports){
     const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,PUT,DELETE,OPTIONS","access-control-allow-headers":q.headers()["access-control-request-headers"]||"authorization,apikey,x-client-info,content-type","content-type":"application/json"};
     if(method==="OPTIONS")return route.fulfill({status:204,headers});
     const path=u.pathname;
-    requests.push({method,path,query:u.search});
+    const bearer=q.headers().authorization,identity=bearer==="Bearer "+token?"callback":bearer==="Bearer "+other?"foreign":null;
+    requests.push({method,path,query:u.search,identity});
     const reply=(status,data)=>route.fulfill({status,headers,body:JSON.stringify(data)});
-    if(path==="/auth/v1/user"&&method==="GET"){if(delayUser){userPending=true;await hold;}if(rejectCallback){assert.equal(q.headers().authorization,"Bearer "+token);return reply(401,{code:"bad_jwt",message:"Synthetic invalid recovery token"});}return reply(200,user);}
-    if(path==="/auth/v1/user"&&method==="PUT")return reply(200,user);
+    if(path==="/auth/v1/user"&&method==="GET"){
+     if(identity==="foreign")return reply(200,otherUser);
+     if(identity!=="callback"){unexpected.push("unexpected synthetic user identity");return reply(401,{code:"bad_jwt",message:"Synthetic invalid user token"});}
+     if(delayUser){userPending=true;await hold;}
+     if(rejectCallback)return reply(401,{code:"bad_jwt",message:"Synthetic invalid recovery token"});
+     return reply(200,user);
+    }
+    if(path==="/auth/v1/user"&&method==="PUT"){
+     if(!allowPasswordUpdate||identity!=="callback"){unexpected.push("unexpected synthetic password update");return reply(403,{code:"42501",message:"Synthetic forbidden password update"});}
+     assert.deepEqual(q.postDataJSON(),{password:"FixtureNewPassword123!"});
+     return reply(200,user);
+    }
     if(path==="/auth/v1/recover"&&method==="POST")return reply(200,{});
     if(path==="/auth/v1/signup"&&method==="POST")return reply(200,user);
     if(path==="/auth/v1/token"&&method==="POST")return reply(400,{code:"invalid_credentials",message:"Synthetic invalid credentials",error_description:"Synthetic invalid credentials"});
@@ -88,15 +100,15 @@ for(const [width,height] of viewports){
   await page.getByText("This password reset link is invalid or has expired.",{exact:false}).waitFor();
   assert.equal(await page.getByRole("button",{name:"Update password",exact:true}).count(),0);
   assert.equal(requests.filter(x=>x.method==="PUT").length,0);await check();
- },{seed:{...session,access_token:other,user:{...user,id:"10000000-0000-4000-8000-000000000002",email:"other-fixture@example.test"}}});
+ },{seed:{...session,access_token:other,user:otherUser}});
  await run("failed-callback-with-foreign-cache",async({page,requests,check})=>{
   await page.goto(origin+"/studio"+recovery);
   await page.getByText("This password reset link is invalid or has expired.",{exact:false}).waitFor();
   assert.equal(await page.getByRole("button",{name:"Update password",exact:true}).count(),0);
-  assert.ok(requests.some(x=>x.path==="/auth/v1/user"&&x.method==="GET"));
+  assert.ok(requests.some(x=>x.path==="/auth/v1/user"&&x.method==="GET"&&x.identity==="callback"));
   assert.equal(requests.filter(x=>x.method==="PUT").length,0);
   await check();
- },{seed:{...session,access_token:other,user:{...user,id:"10000000-0000-4000-8000-000000000002",email:"other-fixture@example.test"}},rejectCallback:true});
+ },{seed:{...session,access_token:other,user:otherUser},rejectCallback:true});
  await run("expired-callback",async({page,requests,check})=>{
   await page.goto(origin+"/reset-password?type=recovery&error=access_denied&error_code=otp_expired&error_description=Fixture%20expired");
   await page.getByText("This password reset link is invalid or has expired.",{exact:false}).waitFor();
@@ -115,12 +127,12 @@ for(const [width,height] of viewports){
   await page.locator("#confirm-password").fill("FixtureNewPassword123!");
   await page.getByRole("button",{name:"Update password",exact:true}).click();
   await page.getByRole("status").filter({hasText:"Your password has been updated."}).waitFor();
-  assert.equal(requests.filter(x=>x.path==="/auth/v1/user"&&x.method==="PUT").length,1);
+  assert.equal(requests.filter(x=>x.path==="/auth/v1/user"&&x.method==="PUT"&&x.identity==="callback").length,1);
   assert.ok(!page.url().includes("access_token="),"callback credential remains in URL");
   // The mounted auth form persists the sanitized return path, not callback credentials.
   assert.equal(await page.evaluate(()=>sessionStorage.getItem("company001:site-studio-auth-return-to")),"/studio");
   await check();
- },{delayUser:true});
+ },{delayUser:true,allowPasswordUpdate:true});
  await run("google-initiation",async({page,requests})=>{
   await page.goto(origin+"/login?next="+encodeURIComponent("/studio?page=templates"));
   await page.getByRole("heading",{name:"Welcome back."}).waitFor();
