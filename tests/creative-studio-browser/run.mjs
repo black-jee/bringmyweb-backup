@@ -15,6 +15,7 @@ try{
   await page.getByRole("button",{name:"Test website",exact:true}).click();
   const frame=page.frameLocator('iframe[title="Private customer website preview"]');
   await frame.locator("[data-section-id]").first().waitFor();
+  assert.equal(await frame.locator("html").evaluate(()=>window.innerWidth),viewport.width<=760?390:1024,"automatic Customer View initially follows the viewport");
   await page.getByRole("button",{name:"Mobile",exact:true}).click();
   assert.equal(await frame.locator("html").evaluate(()=>window.innerWidth),390);
   await page.getByRole("button",{name:"Desktop",exact:true}).click();
