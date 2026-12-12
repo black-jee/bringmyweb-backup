@@ -180,3 +180,21 @@ test("Effortless card layout supports long names, isolated real preview frames, 
   assert.match(css,/\.effortless-site-card \.bmw-library-actions>button \{[^}]*min-height:48px/);
   assert.match(css,/@media\(max-width:600px\) \{\s*\.studio-my-sites-shell \.studio-my-sites-page \.bmw-library-list \.effortless-site-card \{grid-template-columns:minmax\(0,1fr\)/);
 });
+
+
+test("Effortless next actions preserve the fixed Edit slot and protected existing destinations",async()=>{
+ const [card,workspace]=await Promise.all([readFile(cardPath,"utf8"),readFile(workspacePath,"utf8")]);
+ assert.ok(card.indexOf('onClick={()=>onEdit(site)}')<card.indexOf('className="effortless-next-action"'));
+ assert.match(card,/onManage\(site\):view.action==="refresh"&&onRefreshStatus\?onRefreshStatus\(\):onPreview\(site\)/);
+ assert.match(card,/onClick=\{\(\)=>onPreview\(site\)\}/);
+ assert.match(workspace,/onManage=\{selectedSite=>void openSite\(selectedSite,"publish-plans"\)\}/);
+ assert.match(workspace,/onRefreshStatus=\{\(\)=>void loadSites\(\)\}/);
+ assert.match(workspace,/readPayments:COMMERCIAL_PRICING_PREVIEW/);
+ assert.doesNotMatch(card,/\.rpc\(|\.functions\.invoke\(|Razorpay|startPaidCheckout/);
+ const reader=await readFile(new URL("../../src/site-studio/refresh/use-my-sites-card-status.js",import.meta.url),"utf8");
+ assert.match(reader,/JSON.stringify\(\[ownerId,ids,revision,readAccess,readPayments\]\)/);
+ assert.match(reader,/Math.min\(4,pending.length\)/);
+ assert.match(reader,/validateHistory\(r.data,null\)/);
+ assert.match(reader,/controller.abort\(\)/);
+ assert.match(reader,/result.scope===scope/);
+});

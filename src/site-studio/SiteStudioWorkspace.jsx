@@ -2,7 +2,8 @@ import { TemplateStartReview, CommercialPriceShowcase } from "./commercial/Comme
 import { CommercialCheckout } from "./commercial/CommercialCheckout.jsx";
 import { CommercialBillingHistory } from "./commercial/CommercialBillingHistory.jsx";
 import FinancePublish from "./finance-v2/FinancePublish.jsx";
-import FinanceHistory,{LegacyHistoryArchive} from "./finance-v2/FinanceHistory.jsx";
+import FinanceHistory,{LegacyHistoryArchive,validateFinanceHistory} from "./finance-v2/FinanceHistory.jsx";
+import {useMySitesCardStatus} from "./refresh/use-my-sites-card-status.js";
 import FinanceWebsiteAccess from "./finance-v2/FinanceWebsiteAccess.jsx";
 import CustomerIdentityPanel,{customerIdentityPreview} from "./finance-v2/CustomerIdentityPanel.jsx";
 import {CustomerDiscovery} from "./finance-v2/CustomerDiscovery.jsx";
@@ -931,6 +932,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const openRefundHistory=()=>{setWorkspaceUpdatesOpen(false);setWorkspaceProfileOpen(false);setFinanceRecoveryRequested(false);setScreen("billing");};
   const accountRefundProps={refundUpdates,onOpenRefunds:openRefundHistory};
 
+  const cardStatus=useMySitesCardStatus({client:supabase,ownerId:user.id,sites,revision:previewRevision,enabled:screen==="sites"&&!loading,readAccess:COMMERCIAL_PRICING_PREVIEW||(!IS_PRODUCTION_DEPLOYMENT||SITE_PRODUCTION_ENTITLEMENT_STATUS_READY)&&(ACCESS_PASS_UI||SITE_TRIAL_ACTIVATION_ENABLED||SITE_PRODUCTION_PAYMENT_LANE_ENABLED||SITE_TEST_PAYMENT_LANE_ENABLED),readPayments:COMMERCIAL_PRICING_PREVIEW,validateHistory:validateFinanceHistory});
   const publishedSiteCount = sites.filter(site=>publicationPresentation(site).live).length;
   const legalPublicationStatus=legalPublicationCheck?.projectId===activeDraft?.projectId?legalPublicationCheck?.status:null;
   useEffect(()=>{
@@ -3377,7 +3379,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           </div>
           {error && <div className="studio-alert studio-reference-alert" role="alert">{error} <button className="studio-secondary" type="button" onClick={()=>void loadSites()} disabled={loading}>Try again</button></div>}
           {sites.length ? sortedSites.length ? <div className={"studio-site-grid studio-site-grid-v2 studio-reference-site-grid"+(siteView==="list"?" bmw-library-list":"")}>
-            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} templateName={getSiteStudioTemplate(siteDraftIndex[site.id]?.package_id)?.metadata.name} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} showEnquiries={showSiteResponseInbox(siteDraftIndex[site.id],enquiryCounts[site.id])} onUnpublish={unpublish} onRename={renameSite} onDelete={LEGAL_ACCEPTANCE_PREVIEW?requestSiteDeletion:undefined} onBilling={() => setScreen("billing")} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setSupportInitialKind("message"); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
+            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} templateName={getSiteStudioTemplate(siteDraftIndex[site.id]?.package_id)?.metadata.name} access={cardStatus.access[site.id]} payment={cardStatus.payments[site.id]} onManage={selectedSite=>void openSite(selectedSite,"publish-plans")} onRefreshStatus={()=>void loadSites()} statusLoading={loading} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} showEnquiries={showSiteResponseInbox(siteDraftIndex[site.id],enquiryCounts[site.id])} onUnpublish={unpublish} onRename={renameSite} onDelete={LEGAL_ACCEPTANCE_PREVIEW?requestSiteDeletion:undefined} onBilling={() => setScreen("billing")} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setSupportInitialKind("message"); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
           </div> : <div className="studio-empty studio-workspace-no-results studio-reference-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching websites</h2><p>Try another name or change the selected status.</p><button className="studio-secondary" type="button" onClick={()=>{setSiteSearch("");setSiteFilter("all");}}>Clear search and filters</button></div> : <div className="studio-empty studio-reference-empty"><div className="studio-empty-icon"><LayoutDashboard size={24}/></div><h2>Create your first website</h2><p>Choose a design, make it yours and go online when you’re ready.</p><button className="studio-primary effortless-create" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={18}/> Create website</button></div>}
           </>}
         </section>

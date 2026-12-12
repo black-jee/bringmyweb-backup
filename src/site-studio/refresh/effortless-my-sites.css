@@ -90,3 +90,11 @@
   .studio-my-sites-shell .bmw-library-list .effortless-site-card .bmw-library-art {aspect-ratio:16/9}
   .studio-my-sites-shell .studio-my-sites-page .effortless-site-card {padding:12px}
 }
+
+/* Stable Edit slot; contextual next action is guidance, not payment authority. */
+.studio-my-sites-shell .effortless-site-card .effortless-status-detail {margin:0;color:#475569;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.studio-my-sites-shell .effortless-site-card .effortless-attention-action>.bmw-library-edit {background:#fff;color:#0F172A;border:1px solid #CBD5E1}
+.studio-my-sites-shell .effortless-site-card .effortless-attention-action>.effortless-next-action {background:var(--effortless-gradient);color:#fff;border-color:transparent}
+.studio-my-sites-shell .effortless-site-card .bmw-library-actions .bmw-library-public-actions {display:flex;flex-wrap:wrap;gap:8px}
+.studio-my-sites-shell .effortless-site-card .bmw-library-actions .effortless-open-action {flex:1 0 100%;box-sizing:border-box;min-height:48px;border:1px solid #CBD5E1;background:#fff;color:#0F172A;border-radius:12px;font-size:14px}
+.studio-my-sites-shell .effortless-site-card .bmw-library-actions>.effortless-private-preview {min-height:44px;background:#fff;color:#4338CA;font-size:13px}
