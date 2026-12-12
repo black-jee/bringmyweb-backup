@@ -95,3 +95,34 @@ test("complete sample sites contain a photographed hero, two pictured cards, abo
  assert.match(photos(render())[2].props.src,/6325982/);
  assert.match(words(render()),/Explore our courses/);
 });
+
+test("universal first impression explains website and private dashboard before a single primary action",()=>{
+ const render=harness();
+ for(const tree of [render(),click(render,"I teach or coach")]){
+  const all=nodes(tree),headings=all.filter(n=>n.type==="h1");
+  assert.equal(headings.length,1);
+  assert.equal(words(headings[0]),"Your website.Your personal dashboard.");
+  const copy=all.find(n=>n.props.className==="bh-hero-copy");
+  assert.match(words(copy),/Website & management platform/);
+  assert.match(words(copy),/connect with customers/);
+  assert.match(words(copy),/supported customer enquiries in your private dashboard/);
+  assert.match(words(copy),/Create, edit and save privately for free/);
+  assert.match(words(copy),/24-hour free publishing trial; continued public hosting requires a paid plan/);
+  const actions=nodes(copy).filter(n=>n.type==="a"&&n.props.className?.includes("bh-primary"));
+  assert.equal(actions.length,1);
+  assert.match(words(actions[0]),/Create my website — free/);
+  const nav=all.find(n=>n.type==="nav");
+  assert.ok(nodes(nav).some(n=>n.type==="a"&&n.props.href==="/login"));
+  assert.ok(!nodes(nav).some(n=>n.type==="a"&&n.props.className?.includes("bh-primary")));
+ }
+});
+
+test("landing headings have explicit readable brand colours without transparent text fill",()=>{
+ const css=readFileSync(new URL("../../src/site-studio/commercial/business-home.css",import.meta.url),"utf8");
+ assert.match(css,/\.bh \.bh-hero-copy h1\{[^}]*color:var\(--ink\);-webkit-text-fill-color:var\(--ink\)/);
+ assert.match(css,/\.bh \.bh-hero-copy h1 em\{[^}]*color:var\(--accent\);background:none;-webkit-text-fill-color:var\(--accent\)/);
+ assert.match(css,/\.bh \.bh-free h2[^}]*color:var\(--ink\)/);
+ assert.match(css,/--ink:#0f172a;[^}]*--accent:#4338ca;--accent-2:#2563eb;--accent-soft:#eef2ff/);
+ assert.match(css,/color-scheme:light/);
+ assert.doesNotMatch(css,/-webkit-text-fill-color:\s*transparent/);
+});

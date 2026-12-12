@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowRight, ArrowUpRight, Check, Globe2, GraduationCap, ShoppingBag, MessageCircle, BookOpen, Sparkles, Link2, Palette, Headphones, Handshake, Monitor, Smartphone, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Globe2, GraduationCap, ShoppingBag, MessageCircle, BookOpen, Link2, Palette, Headphones, Handshake, Monitor, Smartphone, X } from "lucide-react";
 import "./business-home.css";
 
 // All content below is illustrative. Never use these data to create a draft or send an enquiry.
@@ -25,21 +25,21 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
  return <div className="bh">
    <div className="bh-nav-wrap"><nav className="bh-nav" aria-label="Main navigation">
      <a className="bh-brand" href="/"><span className="bh-brand-symbol" aria-hidden="true"><Globe2 size={20}/></span><span>BringMyWeb<span className="bh-brand-dot">.</span></span></a>
-     <div className="bh-nav-links"><a href="/">Home</a><a href="#why-us">How it works</a><a href="#free-access">Free access</a>{affiliateEnabled&&<a href={affiliateHref}>Affiliate Program</a>}{supportEnabled&&<a href={helpHref}>Support</a>}</div>
-     <div className="bh-nav-actions"><a className="bh-signin" href="/login">Sign in</a><a className="bh-primary bh-nav-cta" href={startHref(goal)}>Start free <ArrowUpRight size={15}/></a></div>
+     <div className="bh-nav-links"><a href="#why-us">How it works</a><a href="#free-access">Free access</a>{affiliateEnabled&&<a href={affiliateHref}>Affiliate Program</a>}{supportEnabled&&<a href={helpHref}>Support</a>}</div>
+     <div className="bh-nav-actions"><a className="bh-signin" href="/login">Sign in</a><a className="bh-nav-cta" href={startHref(goal)}>Start free <ArrowUpRight size={15}/></a></div>
    </nav></div>
    <main>
     <header className="bh-hero">
      <div className="bh-hero-copy">
-       <span className="bh-kicker"><Sparkles size={14}/> A LITTLE IDEA. A REAL WEBSITE.</span>
-       <h1>Your business.<br/><em>Now online.</em></h1>
-       <p className="bh-lead">Create a beautiful website for your business. Make it yours, share your link and get discovered.</p>
-       <div className="bh-goal-wrap"><div className="bh-goal-label">What do you do?</div><div className="bh-goals" role="group" aria-label="Your business goal">
+       <span className="bh-hero-eyebrow">Website &amp; management platform</span>
+       <h1>Your website.<br/><em>Your personal dashboard.</em></h1>
+       <p className="bh-lead">Create a professional website, update it yourself and connect with customers. Manage your content and supported customer enquiries in your private dashboard.</p>
+       <div className="bh-goal-wrap"><div className="bh-goal-label">Choose a website to get started</div><div className="bh-goals" role="group" aria-label="Your business goal">
          {Object.entries(businesses).map(([key,item])=>{const Icon=key==="sell"?ShoppingBag:GraduationCap;return <button key={key} type="button" aria-pressed={goal===key} onClick={()=>chooseGoal(key)}><span className="bh-goal-top"><span className="bh-goal-icon"><Icon size={20}/></span><span className="bh-goal-check" aria-hidden="true"><Check size={14}/></span></span><span className="bh-goal-copy"><strong>{item.choice}</strong><small>{item.detail}</small></span></button>;})}
        </div></div>
-       <div className="bh-cta-stack"><a className="bh-primary bh-main-cta" href={startHref(goal)}>Create my free website <ArrowRight size={20}/></a>
+       <div className="bh-cta-stack"><a className="bh-primary bh-main-cta" href={startHref(goal)}>Create my website — free <ArrowRight size={20}/></a>
        <div className="bh-trust"><span><Check size={15}/> No coding</span><span><Check size={15}/> No card to start</span><span><Check size={15}/> Free editing</span></div></div>
-       <p className="bh-fineprint">Create and save a private website free. Eligible accounts get a 24-hour free publishing trial; continued public hosting requires a paid plan. <a href="#free-access">How free access works</a></p>
+       <p className="bh-fineprint">Create, edit and save privately for free. Eligible accounts get a 24-hour free publishing trial; continued public hosting requires a paid plan. <a href="#free-access">How free access works</a></p>
      </div>
      <section className="bh-interactive" aria-label="Try a sample website">
        <div className="bh-demo-toolbar"><div className="bh-demo-heading" aria-live="polite"><span className="bh-demo-live"><i/> Illustrative sample</span><strong>{business.name}</strong></div><div className="bh-device-switch" role="group" aria-label="Preview size"><button type="button" aria-pressed={!mobile} onClick={()=>setMobile(false)}><Monitor size={13}/> Desktop</button><button type="button" aria-pressed={mobile} onClick={()=>setMobile(true)}><Smartphone size={13}/> Mobile</button></div></div>

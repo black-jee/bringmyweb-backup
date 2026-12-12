@@ -1,0 +1,36 @@
+name: Landing page isolated validation (no deployment)
+on:
+  push:
+    branches: ["work/landing-intelligence-20261212"]
+    paths:
+      - "src/site-studio/commercial/BusinessHome.jsx"
+      - "src/site-studio/commercial/business-home.css"
+      - "tests/site-studio/business-home-interactions.test.js"
+      - ".github/workflows/landing-intelligence-validation.yml"
+permissions:
+  contents: read
+concurrency:
+  group: landing-intelligence-validation
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Verify deployment exclusion
+        run: node --input-type=module -e 'import fs from "node:fs"; import assert from "node:assert/strict"; assert.equal(JSON.parse(fs.readFileSync("vercel.json","utf8")).git.deploymentEnabled["work/landing-intelligence-20261212"],false)'
+      - name: Focused landing and authentication regression
+        run: node --test tests/site-studio/business-home-interactions.test.js tests/site-studio/public-homepage-entry.test.js tests/site-studio/auth-routing.test.js
+      - name: Existing release contracts
+        run: npm run test:release
+      - name: Existing full JavaScript regression suite
+        run: npm run test:site-studio
