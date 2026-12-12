@@ -229,7 +229,7 @@ test("Effortless copy feedback is website-bound and never claims success before 
  assert.match(workspace,/setNotice\("Copy is unavailable here. Copy this link: " \+ url\);\s*return false/);
  assert.match(card,/countReady=Number\.isSafeInteger\(enquiryCount\)&&enquiryCount>=0/);
  assert.match(card,/countReady\?enquiryCount\+" total enquiries":"Count unavailable"/);
- assert.match(workspace,/enquiryCount=\{loading\?null:enquiryCounts\[site.id\]\}/);
+ assert.match(workspace,/enquiryCount=\{loading\|\|error\?null:enquiryCounts\[site.id\]\}/);
 });
 
 

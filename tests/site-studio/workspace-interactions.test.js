@@ -276,7 +276,7 @@ test("My Sites saved-site covers load the latest owner-scoped draft and render r
   assert.match(workspace, /const \[previewRevision, setPreviewRevision\] = useState\(0\)/);
   assert.match(workspace, /setPreviewRevision\(\(revision\) => revision \+ 1\)/);
   assert.match(workspace, /function SiteCardLivePreview\(\{ site, loadPreview, previewRevision \}\)/);
-  assert.match(workspace, /\[shouldMount, site\.id, site\.updated_at, loadPreview, previewRevision\]/);
+  assert.match(workspace, /\[shouldMount, site\.id, site\.updated_at, loadPreview, previewRevision,retry\]/);
   assert.match(workspace, /\.from\("site_drafts"\)[\s\S]*?\.eq\("project_id", site\.id\)[\s\S]*?\.eq\("owner_user_id", user\.id\)[\s\S]*?\.order\("updated_at", \{ ascending: false \}\)/);
   assert.match(workspace, /loadRegisteredTemplateDraft\(adapter, draft\.id\)/);
   assert.match(workspace, /resolveSiteAssetUrls\(loaded\.document, site\.id\)/);
@@ -333,7 +333,7 @@ test("My Sites batches owner-scoped latest draft lookup and caches resolved thum
   assert.match(workspace, /thumbnailPreviewCacheRef = React\.useRef\(new Map\(\)\)/);
   assert.match(workspace, /\.from\("site_drafts"\)\.select\("id,project_id,updated_at,package_id,document"\)\.in\("project_id", siteIds\)\.eq\("owner_user_id", user\.id\)/);
   assert.match(workspace, /latestDraftBySite\[draft\.project_id\] = \{id:draft\.id,project_id:draft\.project_id,updated_at:draft\.updated_at,package_id:draft\.package_id,hasEnquiries:canOpenSiteEnquiries\(draft\.package_id,draft\.document\)\}/);
-  assert.match(workspace, /const cacheKey = draft\.id \+ ":"/);
+  assert.match(workspace, /const cacheKey = user\.id \+ ":" \+ draft\.id \+ ":"/);
   assert.match(workspace, /thumbnailPreviewCacheRef\.current\.set\(cacheKey, pending\)/);
   assert.match(workspace, /thumbnailPreviewCacheRef\.current\.delete\(cacheKey\)/);
   assert.match(workspace, /currentCacheKeys/);

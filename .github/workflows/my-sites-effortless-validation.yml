@@ -16,6 +16,8 @@ on:
       - "tests/site-studio/workspace-interactions.test.js"
       - "src/site-studio/refresh/my-sites-read-lifecycle.js"
       - "tests/site-studio/my-sites-read-lifecycle.test.js"
+      - "tests/site-studio/reconstructed-workspace-ux.test.js"
+      - "tests/site-studio/workspace-startup-contract.test.js"
       - "tests/my-sites-browser/**"
       - ".github/workflows/my-sites-effortless-validation.yml"
   workflow_dispatch:

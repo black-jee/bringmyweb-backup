@@ -38,12 +38,15 @@ test("private preview and editor selection styles are installed after the legacy
 
 test("website preview cache is revision scoped and has bounded retained entries", async () => {
   const workspace = await source("SiteStudioWorkspace.jsx");
-  assert.ok(workspace.includes('const cacheKey = draft.id + ":" + String(draft.updated_at || site.updated_at || "");'));
+  assert.ok(workspace.includes('const cacheKey = user.id + ":" + draft.id + ":" + String(draft.updated_at || site.updated_at || "");'));
   assert.ok(workspace.includes("thumbnailPreviewCacheRef.current.set(cacheKey, cached)"));
   assert.ok(workspace.includes("while (cache.size > 24) cache.delete(cache.keys().next().value)"));
   assert.ok(workspace.includes("if (thumbnailPreviewCacheRef.current.get(cacheKey) === pending)"));
   assert.ok(workspace.includes("if (!currentCacheKeys.has(cacheKey)) thumbnailPreviewCacheRef.current.delete(cacheKey)"));
   assert.ok(workspace.includes("resolveSiteAssetUrls(loaded.document, site.id)"));
+  assert.ok(workspace.includes("const pending = withSitePreviewDeadline(async () => {"));
+  assert.ok(workspace.includes("if(cache.get(cacheKey)===pending)while"));
+  assert.ok(workspace.includes("user.id + \":\" + draft.id + \":\" + String(draft.updated_at || \"\")"));
 });
 
 test("billing diagnostics remain scoped to the reconstructed customer workspace", async () => {
