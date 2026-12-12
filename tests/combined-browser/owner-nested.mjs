@@ -25,6 +25,31 @@ try{for(const [w,h] of [[390,844],[1440,900],[320,700],[844,390],[360,800],[412,
  const stats=await p.evaluate(()=>({reviews:window.ownerSupportFixture.reviewMutations,consultations:window.ownerSupportFixture.consultationMutations,unexpected:window.ownerSupportFixture.unexpected}));
  assert.deepEqual(stats.reviews,[{id:"review-1",status:"approved"},{id:"review-1",status:"approved"},{id:"review-2",status:"rejected"}]);
  assert.equal(stats.consultations.length,3);assert.ok(stats.consultations.every(c=>c.id==="consultation-1"));assert.deepEqual(stats.consultations.slice(0,2).map(c=>c.patch),[{status:"contacted"},{status:"contacted"}]);assert.equal(stats.consultations[2].patch.status,"scheduled");assert.equal(stats.consultations[2].patch.consultation_duration_minutes,15);
- assert.deepEqual(stats.unexpected,[]);assert.deepEqual(blocked,[]);assert.deepEqual(errors,[]);console.log("PASS",w,h,"owner-only review approve/reject/recovery and consultation progress/schedule");
+ assert.deepEqual(stats.unexpected,[]);
+ // The real owner shell must unmount a verified financial interior when the
+ // session loses assurance or signs out, including late RPC completion.
+ await p.getByRole("button",{name:/Back to overview/}).click();
+ await p.getByRole("button",{name:/Billing privacy & retention/}).click();
+ const gate=p.getByRole("region",{name:"Owner financial verification"});
+ const retention=p.getByRole("article",{name:"Billing retention review"});
+ const reads=()=>p.evaluate(()=>window.ownerSupportFixture.retentionReads.length);
+ await gate.getByRole("heading",{name:"Verify to access financial controls"}).waitFor();assert.equal(await reads(),0);assert.equal(await retention.count(),0);
+ async function verify(){await gate.getByLabel("Authenticator code").fill("123456");await gate.getByRole("button",{name:"Verify and continue"}).click();await retention.getByText(/Total Test Mode orders:/).waitFor();assert.equal(await retention.locator(".bmw-release-metric").count(),6);}
+ async function hold(){await p.evaluate(()=>{window.ownerSupportFixture.holdRetention=true;});await retention.getByRole("button",{name:"Refresh retention status"}).click();await p.waitForFunction(()=>window.ownerSupportFixture.retentionPending);}
+ await verify();await snap("owner-shell-retention-aal2");
+ await hold();await p.evaluate(()=>window.ownerSupportFixture.downgrade());
+ await gate.getByRole("heading",{name:"Verify to access financial controls"}).waitFor();
+ const atDowngrade=await reads();await p.evaluate(()=>window.ownerSupportFixture.releaseRetention());
+ assert.equal(await retention.count(),0);assert.equal(await reads(),atDowngrade);
+ await snap("owner-shell-retention-downgraded");
+ await verify();assert.equal(await retention.getByText("97",{exact:true}).count(),0);
+ await hold();await p.getByRole("button",{name:"Sign out",exact:true}).click();
+ await p.getByRole("heading",{name:"Sign in to continue"}).waitFor();
+ const atSignout=await reads();await p.evaluate(()=>window.ownerSupportFixture.releaseRetention());
+ assert.equal(await retention.count(),0);assert.equal(await reads(),atSignout);
+ const boundary=await p.evaluate(()=>({reads:window.ownerSupportFixture.retentionReads,released:window.ownerSupportFixture.retentionReleased,unexpected:window.ownerSupportFixture.unexpected}));
+ assert.equal(boundary.released,2);assert.ok(boundary.reads.length>=4);
+ assert.ok(boundary.reads.every(r=>r.level==="aal2"&&r.actor==="00000000-0000-4000-8000-000000000010"));
+ assert.deepEqual(boundary.unexpected,[]);assert.deepEqual(blocked,[]);assert.deepEqual(errors,[]);console.log("PASS",w,h,"owner review, consultation and retention downgrade/signout boundary");
  }finally{await ctx.close();}
 }}finally{await browser.close();}
