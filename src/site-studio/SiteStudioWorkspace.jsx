@@ -44,6 +44,7 @@ import { StudioSitesOverview } from "./refresh/StudioSitesOverview.jsx";
 import { StudioTemplateGalleryControls } from "./refresh/StudioTemplateGalleryControls.jsx";
 import { StudioWorkspaceAccountMenu } from "./refresh/StudioWorkspaceAccountMenu.jsx";
 import {refundUpdatesPreview,useCustomerRefundUpdates} from "./finance-v2/useCustomerRefundUpdates.js";
+import {supportRequestKey,clearSupportRequestKey} from "./support-request-key.js";
 import EasyEditingTemplateEditor from "./editor/EasyEditingTemplateEditor.jsx";
 import SitePrivacySettings from "./forms/SitePrivacySettings.jsx";
 import "./forms/unified-responses-inbox.css";
@@ -484,6 +485,7 @@ function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialPr
   const [message, setMessage] = useState("");
   const [tickets, setTickets] = useState([]);
   const [historyError,setHistoryError]=useState("");
+  const submissionLock=React.useRef(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -509,7 +511,7 @@ function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialPr
 
   const submitTicket = async (event) => {
     event.preventDefault();
-    if (busy || submissionKind === "refund") return;
+    if (busy || submissionLock.current || submissionKind === "refund") return;
     const isReview = submissionKind === "review";
     const minimumLength = isReview ? 8 : 5;
     const maximumLength = isReview ? 4000 - `Rating: ${rating}/5 stars\n\n`.length : 4000;
@@ -526,6 +528,7 @@ function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialPr
       document.getElementById("studio-support-subject")?.focus();
       return;
     }
+    submissionLock.current=true;
     setBusy(true);
     setError("");
     setNotice("");
@@ -534,12 +537,9 @@ function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialPr
       const ticketMessage = isReview ? `Rating: ${rating}/5 stars
 
 ${message.trim()}` : message.trim();
-      const { data, error: requestError } = await supabase.rpc("create_my_support_ticket", {
-        p_project_id: isReview ? null : (projectId || null),
-        p_category: isReview ? "general_feedback" : category,
-        p_subject: ticketSubject,
-        p_message: ticketMessage
-      });
+      const payload={p_project_id:isReview?null:(projectId||null),p_category:isReview?"general_feedback":category,p_subject:ticketSubject,p_message:ticketMessage};
+      const request=LEGAL_ACCEPTANCE_PREVIEW?await supportRequestKey(user.id,payload,globalThis.crypto,window.sessionStorage):null;
+      const {data,error:requestError}=request?await supabase.rpc("create_my_support_ticket_idempotent",{...payload,p_request_key:request.key}):await supabase.rpc("create_my_support_ticket",payload);
       if (requestError) {
         const backendMessage = String(requestError.message || "");
         if (requestError.code === "P0001" || backendMessage.includes("support_ticket_rate_limited")) {
@@ -563,6 +563,7 @@ ${message.trim()}` : message.trim();
         throw new Error("Submission could not be confirmed. Check support history before sending again.");
       }
       if(typeof data!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data))throw new Error("Submission could not be confirmed. Check support history before sending again.");
+      if(request){try{clearSupportRequestKey(window.sessionStorage,request);}catch{/* Confirmed ticket remains successful. */}}
       setSubject("");
       setMessage("");
       setCategory("general_feedback");
@@ -577,6 +578,7 @@ ${message.trim()}` : message.trim();
     } catch (reason) {
       setError(reason?.message || "Submission could not be confirmed. Check support history before sending again.");
     } finally {
+      submissionLock.current=false;
       setBusy(false);
     }
   };
