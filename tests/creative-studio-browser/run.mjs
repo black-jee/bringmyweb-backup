@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import {mkdirSync} from "node:fs";
 import {chromium} from "playwright";
 const browser=await chromium.launch({headless:true});
 try{
@@ -7,6 +8,7 @@ try{
   page.on("pageerror",e=>errors.push(e.message));
   await context.route("**/*",route=>{const url=route.request().url();if(url.startsWith("http://127.0.0.1:4178/"))return route.continue();network.push(url);return route.abort();});
   await page.goto("http://127.0.0.1:4178/tests/creative-studio-browser/index.html?template="+template);
+  await page.locator(".guided-question, .ss-editor-content-action").first().waitFor({timeout:15000});
   if(await page.locator(".guided-question").count())await page.getByRole("button",{name:"Skip setup",exact:true}).click();
   await page.getByRole("button",{name:"Preview",exact:true}).waitFor({timeout:15000});
   await page.getByRole("button",{name:"Preview",exact:true}).click();
@@ -54,6 +56,7 @@ try{
   await context.route("**/*",route=>{const url=route.request().url();if(url.startsWith("http://127.0.0.1:4178/"))return route.continue();external.push(url);return route.abort();});
   const start=performance.now();
   await page.goto("http://127.0.0.1:4178/tests/creative-studio-browser/index.html?template="+template);
+  await page.locator(".guided-question, .ss-editor-content-action").first().waitFor();
   if(await page.locator(".guided-question").count())await page.getByRole("button",{name:"Skip setup",exact:true}).click();
   await page.getByRole("button",{name:"Website setup",exact:true}).click();
   await page.locator(".guided-question").waitFor();
@@ -156,20 +159,31 @@ try{
   const ctx=await browser.newContext({viewport}),page=await ctx.newPage(),errors=[];
   page.on("pageerror",e=>errors.push(e.message));
   await ctx.route("**/*",route=>route.request().url().startsWith("http://127.0.0.1:4178/")?route.continue():route.abort());
-  await page.goto("http://127.0.0.1:4178/tests/creative-studio-browser/index.html?template="+template);
-  if(await page.locator(".guided-question").count()===0)await page.getByRole("button",{name:"Website setup",exact:true}).click();
+  await page.goto("http://127.0.0.1:4178/tests/creative-studio-browser/index.html?template="+template+"&guided=1");
   await page.locator(".guided-question").waitFor();
-  const preview=page.locator(".guided-preview-site"),question=page.locator(".guided-question");
-  const p=await preview.boundingBox(),q=await question.boundingBox();assert.ok(viewport.width===390?q.y>p.y:q.x>p.x);
+  const preview=page.frameLocator('iframe[title="Guided website preview"]').locator(".guided-preview-site"),question=page.locator(".guided-question");
+  await preview.waitFor();
+  const p=await page.locator(".guided-preview-scroll").boundingBox(),q=await question.boundingBox();assert.ok(viewport.width===390?q.y>=p.y+p.height:q.x>=p.x+p.width);
+  assert.equal(await preview.evaluate(()=>window.innerWidth),viewport.width===390?390:1024);
+  await page.getByRole("button",{name:"Desktop canvas",exact:true}).click();assert.equal(await preview.evaluate(()=>window.innerWidth),1024);
+  await page.getByRole("button",{name:"Mobile canvas",exact:true}).click();assert.equal(await preview.evaluate(()=>window.innerWidth),390);
+  if(viewport.width!==390)await page.getByRole("button",{name:"Desktop canvas",exact:true}).click();
+  const geometry=await page.evaluate(()=>{const q=document.querySelector(".guided-question"),h=q.querySelector("h1"),c=q.querySelector(".guided-primary"),s=getComputedStyle(q);return {viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,heading:parseFloat(getComputedStyle(h).fontSize),padding:parseFloat(s.paddingTop),gap:parseFloat(s.gap),button:c.getBoundingClientRect().height,background:getComputedStyle(document.querySelector(".guided-studio")).backgroundColor};});
+  assert.ok(geometry.documentWidth<=geometry.viewport+1);assert.ok(geometry.heading>=24&&geometry.padding>=20&&geometry.gap>=12&&geometry.button>=44);assert.equal(geometry.background,"rgb(233, 237, 243)");
+  console.log("GUIDED VISUAL METRICS",template,viewport.width,JSON.stringify(geometry));
+  mkdirSync("artifacts/guided",{recursive:true});await page.screenshot({path:"artifacts/guided/"+template+"-"+viewport.width+"-01-name.png",fullPage:true});
   await page.locator("#guided-answer").fill("Guided synthetic brand");
   await preview.getByText("Guided synthetic brand",{exact:true}).first().waitFor();
   await page.getByRole("button",{name:"Continue",exact:true}).click();
   await page.locator("#guided-answer").fill("Guided synthetic introduction");
+  await page.getByRole("button",{name:"Back",exact:true}).click();assert.equal(await page.locator("#guided-answer").inputValue(),"Guided synthetic brand");
+  await page.getByRole("button",{name:"Continue",exact:true}).click();assert.equal(await page.locator("#guided-answer").inputValue(),"Guided synthetic introduction");
   await page.getByRole("button",{name:"Continue",exact:true}).click();
   await page.locator("#guided-answer").fill("123");assert.equal(await page.getByRole("button",{name:"Continue",exact:true}).isDisabled(),true);
   await page.locator("#guided-answer").fill("+91 98765 43210");
   await page.getByRole("button",{name:"Continue",exact:true}).click();
-  await page.getByRole("button",{name:"Botanical",exact:true}).click();
+  await page.getByRole("button",{name:"Botanical",exact:true}).click();assert.equal(await page.getByRole("button",{name:"Botanical",exact:true}).getAttribute("aria-pressed"),"true");
+  assert.equal(await page.evaluate(()=>window.flowFixture.saves),0);await page.screenshot({path:"artifacts/guided/"+template+"-"+viewport.width+"-04-style.png",fullPage:true});
   await page.getByRole("button",{name:"Finish setup",exact:true}).click();
   await page.locator(".guided-primary").click();
   await page.getByRole("button",{name:"Save changes",exact:true}).click();

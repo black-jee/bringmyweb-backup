@@ -11,7 +11,7 @@ import {bioRecoveryScope,writeBioRecovery,readBioRecovery,bioTabStorage} from ".
 import {validateSiteDocument} from "../../src/site-studio/schema/validate-site-document.js";
 const skill=new URLSearchParams(location.search).get("template")==="skill";
 const manifest=skill?sm:bm,doc=structuredClone(skill?sd:bd);
-const contact=doc.sections.find(s=>s.type==="contact_info");if(!skill)contact.props.whatsapp="+919876543210";
+const contact=doc.sections.find(s=>s.type==="contact_info");if(!skill&&new URLSearchParams(location.search).get("guided")!=="1")contact.props.whatsapp="+919876543210";
 localStorage.setItem("bmw-creative-intro-v1","1");
 const scope=bioRecoveryScope("fixture-owner","fixture-project","fixture-draft");
 if(new URLSearchParams(location.search).get("recovery")==="invalid")writeBioRecovery(bioTabStorage(),scope,1,{sections:[{type:"unknown",props:{title:"Unsaved work"}}]});

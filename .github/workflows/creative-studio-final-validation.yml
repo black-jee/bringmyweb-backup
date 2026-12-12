@@ -46,6 +46,14 @@ jobs:
             sleep 1
           done
           node tests/creative-studio-browser/run.mjs || { cat /tmp/creative-studio-vite.log; exit 1; }
+      - name: Upload synthetic visual evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: guided-studio-visual-review
+          path: artifacts/guided/*.png
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Verify built artifacts and exact revision
         run: |
           test -s dist/index.html
