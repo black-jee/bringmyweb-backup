@@ -693,4 +693,5 @@ do $$begin
  if not has_column_privilege('authenticated','public.site_form_submissions','status','UPDATE') or has_column_privilege('authenticated','public.site_form_submissions','summary_snapshot','UPDATE') then raise exception 'Inbox column privilege changed';end if;
 end$$;
 \echo CATALOG_SCOPED_ROLE_AND_ENTITLEMENT_REPLAY_PASSED
+\ir perfection-combined-structured-rpc.sql
 rollback;

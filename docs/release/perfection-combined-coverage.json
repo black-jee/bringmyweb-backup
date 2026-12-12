@@ -23,9 +23,10 @@
         "tests/security-postgres/perfection-combined-catalog-roles.sql",
         "tests/combined-browser/preview-zero-write.jsx",
         "tests/combined-browser/preview-zero-write.html",
-        "tests/combined-browser/preview-zero-write.mjs"
+        "tests/combined-browser/preview-zero-write.mjs",
+        "tests/security-postgres/perfection-combined-structured-rpc.sql"
       ],
-      "remaining": "Actual public legacy and structured submission linked to synthetic owner/project store and real customer inbox, privacy consent, mark-read and wrong-owner route runner added. Execution and actual disposable role/entitlement and preview zero-write tests still required. Actual legacy submit RPC, public entitlement composition and both insert triggers now drafted in catalog fixture; seven negative states, rate rollback and inbox RLS. Full structured submission RPC/consent database replay and preview zero-write still pending. Added real signed-in SkillBridge template preview device/sample switches, disabled legacy enquiry controls and zero submission/draft/publish RPC assertions. Structured preview and actual full structured database RPC lifecycle remain open. Separate real renderer zero-write callback and network assertions for legacy and structured preview prepared; browser execution pending."
+      "remaining": "Actual public legacy and structured submission linked to synthetic owner/project store and real customer inbox, privacy consent, mark-read and wrong-owner route runner added. Execution and actual disposable role/entitlement and preview zero-write tests still required. Actual legacy submit RPC, public entitlement composition and both insert triggers now drafted in catalog fixture; seven negative states, rate rollback and inbox RLS. Full structured submission RPC/consent database replay and preview zero-write still pending. Added real signed-in SkillBridge template preview device/sample switches, disabled legacy enquiry controls and zero submission/draft/publish RPC assertions. Structured preview and actual full structured database RPC lifecycle remain open. Separate real renderer zero-write callback and network assertions for legacy and structured preview prepared; browser execution pending. Actual five structured RPC/consent function bodies and scoped privacy/rate dependencies added; required/optional consent, stale notice, invalid email, idempotent retry, conflict, retention and expired entitlement assertions prepared, not executed. Full target payment/identity dependencies still synthetic."
     },
     {
       "id": "COMBINED-ROLE",
@@ -33,9 +34,10 @@
       "requirement": "Paired exact target-schema disposable role replay plus React owner MFA, legacy finance/storage semantics, support-disabled and session clearing. Current ACL replay representative synthetic only.",
       "paths": [
         "tests/security-postgres/perfection-combined-support-rpcs.sql",
-        "tests/security-postgres/perfection-combined-catalog-roles.sql"
+        "tests/security-postgres/perfection-combined-catalog-roles.sql",
+        "tests/security-postgres/perfection-combined-structured-rpc.sql"
       ],
-      "remaining": "Scoped catalog-derived five-table and 15-function fixture prepared: observed policy/ACL/constraint/trigger definitions, legacy finance/storage, candidate AAL2, cross-owner inbox/status updates and inactive accounts. Parent schema, JWT and subordinate payment proofs synthetic. Execution and full target dependency review pending."
+      "remaining": "Scoped catalog-derived five-table and 15-function fixture prepared: observed policy/ACL/constraint/trigger definitions, legacy finance/storage, candidate AAL2, cross-owner inbox/status updates and inactive accounts. Parent schema, JWT and subordinate payment proofs synthetic. Execution and full target dependency review pending. Actual five structured RPC/consent function bodies and scoped privacy/rate dependencies added; required/optional consent, stale notice, invalid email, idempotent retry, conflict, retention and expired entitlement assertions prepared, not executed. Full target payment/identity dependencies still synthetic."
     },
     {
       "id": "MATRIX",
