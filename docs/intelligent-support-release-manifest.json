@@ -1,0 +1,422 @@
+{
+  "format": 1,
+  "date": "2026-12-12",
+  "status": "prepared_not_integrated_not_approved",
+  "frozenSupportCommit": "b0589695437e3a112a37f5caded51c3a6e01dbaf",
+  "commonBase": "274de18c7b0d4bbec3b8cbdfdcb024ceff58bfcc",
+  "validatedApplicationCommit": "898a71fb47f6643965409262c4e4b3569f46e8ac",
+  "evidence": [
+    {
+      "run": 48953987745,
+      "commit": "898a71fb47f6643965409262c4e4b3569f46e8ac",
+      "conclusion": "success"
+    },
+    {
+      "run": 48954174158,
+      "commit": "b0589695437e3a112a37f5caded51c3a6e01dbaf",
+      "conclusion": "success"
+    }
+  ],
+  "concurrent": [
+    {
+      "name": "master",
+      "commit": "fc61338b5e5b0e0031cc36eda428d9f21cdeb3eb",
+      "run": null,
+      "status": "no_run_at_exact_head"
+    },
+    {
+      "name": "billing",
+      "commit": "5e067f388b3a4a44c9e88628173a7ee994a9e938",
+      "run": 48959853109,
+      "status": "success"
+    },
+    {
+      "name": "studio",
+      "commit": "b713d5096c7544d8f94328d46f7907abbf444150",
+      "run": 48959347586,
+      "status": "success"
+    },
+    {
+      "name": "landing",
+      "commit": "e620853b9150f735abde5a603ddbcc261d91cb8f",
+      "run": 48957853798,
+      "status": "success"
+    },
+    {
+      "name": "mySites",
+      "commit": "5056b25c72d46eb5121fd83611610737a93702fb",
+      "run": 48959406456,
+      "status": "success"
+    }
+  ],
+  "additions": [
+    {
+      "path": ".github/workflows/intelligent-support-concurrency.yml",
+      "blob": "f5398f5b3627c79ec5375ba516c474d276670fbf",
+      "action": "review_branch_trigger_before_combined_ci"
+    },
+    {
+      "path": ".github/workflows/intelligent-support-validation.yml",
+      "blob": "9e5e9defb3a90b6463aec8b0f9edd80ac2249de6",
+      "action": "review_branch_trigger_before_combined_ci"
+    },
+    {
+      "path": "docs/intelligent-support-phase03.md",
+      "blob": "9d123914c80037294262a0229da49e55a2308d02",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "docs/intelligent-support-phase04.md",
+      "blob": "d76975ea390edb77267657ba48fa64c4ca928c3c",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "docs/intelligent-support-phase05.md",
+      "blob": "cc23772539f66443458af8a50fd6162cb687a4d5",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "docs/intelligent-support-phase06.md",
+      "blob": "60f74f34cd79e7d143bf4696dbe7d2c7d6362de0",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "docs/intelligent-support-phase07.md",
+      "blob": "6a1a45a5b7cbcea57edf1178c7c57a142b1d1f80",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "src/site-studio/intelligent-support/CustomerHelpGuide.jsx",
+      "blob": "ad0c83b183aa1fcb273ecae619fb40abc4b0bbef",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "src/site-studio/intelligent-support/OwnerSupportIntelligence.jsx",
+      "blob": "56f1f28242a6fb5223b559fb6db37d0a5d3ef039",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "src/site-studio/intelligent-support/SupportResolution.jsx",
+      "blob": "f9852096be003c28bf43a2cb0738d8328c46c507",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "src/site-studio/intelligent-support/SupportThread.jsx",
+      "blob": "01519dce21efdfbed71ad463eed81d7e05e8efde",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "src/site-studio/intelligent-support/customer-help.css",
+      "blob": "7bfb164e0c4a98862ecc7edcdacaeee49ed246e0",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "src/site-studio/intelligent-support/help-articles.js",
+      "blob": "271c4bd60ba20749580edb81b3db3b15eeac3b3e",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "src/site-studio/intelligent-support/knowledge-approval.js",
+      "blob": "6b001beb47c34bc34c5498e2b3832bc1dd23692c",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "src/site-studio/intelligent-support/knowledge-catalogue.js",
+      "blob": "a9b557b47c7d51664f5a1e5def28f0be88168e20",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "src/site-studio/intelligent-support/knowledge-engine.js",
+      "blob": "510f5cd55cfcbcc3f6617a710aa8f3efc1e43c44",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "src/site-studio/intelligent-support/provider-contract.js",
+      "blob": "9c796de7668fe643a7085f74d4956f6c1fc9ac00",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "src/site-studio/intelligent-support/support-intelligence-fixture.js",
+      "blob": "21ab5650596bb03073031b1c2ef389b1371c7f87",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "src/site-studio/intelligent-support/support-intelligence-model.js",
+      "blob": "f288d7fedbe59bdb512910f303efaa441a5743ec",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "src/site-studio/intelligent-support/support-intelligence.css",
+      "blob": "b55b84c1a288245afcfd7e4170a7444eec72645b",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "src/site-studio/intelligent-support/support-thread-model.js",
+      "blob": "662c8e9cccb4b898cfe6936dae57b5164e1cb1dd",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "src/site-studio/intelligent-support/support-thread.css",
+      "blob": "d28ad941e3843a6c770c534988e9c67b2ad83e86",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "supabase/proposals/intelligent-support-ai/boundary.mjs",
+      "blob": "2cb2cfc20c1685acf2557704a326f5c214af1c40",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "supabase/proposals/intelligent-support-ai/gemini-adapter.mjs",
+      "blob": "485dfe00fff0c4aad3c36abe8e9fcb122526644f",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "supabase/proposals/intelligent-support-ai/intent.mjs",
+      "blob": "b7c43fef5da48774611168118a9843c26b686530",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "supabase/proposals/intelligent-support-ai/usage.sql",
+      "blob": "ba6ecd214c05d52c1e78c85ac4ff449447ed924c",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "supabase/proposals/intelligent-support-intelligence.sql",
+      "blob": "59309a0a77134157a7bdc851ff7c7d0103f22824",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "supabase/proposals/intelligent-support-retention.sql",
+      "blob": "3ff0d4c0a8835f470ed667bdc5243d178fe56959",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "supabase/proposals/intelligent-support-threads.sql",
+      "blob": "64ef660b30b779ab4ba9491f4aaa791b056fb510",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "tests/site-studio/intelligent-support-ai-pglite.test.ts",
+      "blob": "b6702569b34f1e3aca709a1f81bbda1e48e4e540",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "tests/site-studio/intelligent-support-ai.test.js",
+      "blob": "53b44ceb271eea128b1bb099a80b5b317e81e2d0",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "tests/site-studio/intelligent-support-benchmark.test.js",
+      "blob": "628cbf7de037f70f1334058caf48a758048122f8",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "tests/site-studio/intelligent-support-help.test.js",
+      "blob": "6dced4776bb66e7a755def8f56d94106c9e8e07c",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "tests/site-studio/intelligent-support-intelligence-pglite.test.ts",
+      "blob": "83fb7a4013523bc63fa3604d26b0caaced1fc4c1",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "tests/site-studio/intelligent-support-intelligence.test.js",
+      "blob": "2c2f0e1048c6806eb3e7e744d8fd974fdaccca9d",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "tests/site-studio/intelligent-support-knowledge.test.js",
+      "blob": "ddcc96fa09bfdc36dfe1cc3bd7f60c2559316a13",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "tests/site-studio/intelligent-support-retention-pglite.test.ts",
+      "blob": "b6dcb9796ca26dc03d8c90ed606a53a677cf60d2",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "tests/site-studio/intelligent-support-thread-pglite.test.ts",
+      "blob": "738f241371fc4ff1ecf75782f4c9d967ad5226cd",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "tests/site-studio/intelligent-support-thread.test.js",
+      "blob": "4b9c3edb3ae887493606b65837c9c2714d5eaffd",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "tests/support-browser/fixture.jsx",
+      "blob": "d5a65241aacf087e01e0f0b6231a35b605cd1ace",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "tests/support-browser/index.html",
+      "blob": "b41b203f89c488a3834c465c334625e376662a0d",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "tests/support-browser/run.mjs",
+      "blob": "0297a140f3d8834c19b99afa58e573cd632706dd",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "tests/support-postgres/run.sh",
+      "blob": "0ed8860fabb700a230217456d2ee726ebcdca6b1",
+      "action": "copy_exact_if_absent_or_identical"
+    },
+    {
+      "path": "tests/support-postgres/setup.sql",
+      "blob": "c3b852f8650ab485b4865727bf0566bffebd4650",
+      "action": "copy_exact_if_absent_or_identical"
+    }
+  ],
+  "sharedPatchFile": "docs/intelligent-support-shared-file-patches.json",
+  "sharedFiles": [
+    {
+      "path": "src/site-studio/SiteStudioWorkspace.jsx",
+      "baseBlob": "065ebe1c80ebc91da386337ff19f810cc996d020",
+      "supportBlob": "8e0d4379908bc774028b467f8f7294bfc9c49e6f",
+      "hunks": 8,
+      "checked": [
+        {
+          "name": "master",
+          "commit": "fc61338b5e5b0e0031cc36eda428d9f21cdeb3eb",
+          "inputBlob": "156cddf0f0906360ae71b7acc374690f0471c49e",
+          "matchedHunks": 8,
+          "reversible": true
+        },
+        {
+          "name": "billing",
+          "commit": "5e067f388b3a4a44c9e88628173a7ee994a9e938",
+          "inputBlob": "bc8ed6c90490452b4666f9d424391e081fb9c1cb",
+          "matchedHunks": 8,
+          "reversible": true
+        },
+        {
+          "name": "studio",
+          "commit": "b713d5096c7544d8f94328d46f7907abbf444150",
+          "inputBlob": "065ebe1c80ebc91da386337ff19f810cc996d020",
+          "matchedHunks": 8,
+          "reversible": true
+        },
+        {
+          "name": "landing",
+          "commit": "e620853b9150f735abde5a603ddbcc261d91cb8f",
+          "inputBlob": "5698050d3b5637d1b4eac18cd8c03d54f70504ee",
+          "matchedHunks": 8,
+          "reversible": true
+        },
+        {
+          "name": "mySites",
+          "commit": "5056b25c72d46eb5121fd83611610737a93702fb",
+          "inputBlob": "3950ff2f12d7285579ded2aba5d847ba6066cdf0",
+          "matchedHunks": 8,
+          "reversible": true
+        }
+      ]
+    },
+    {
+      "path": "src/site-studio/BhavishyaDashboardApp.jsx",
+      "baseBlob": "51542cfe3370e0a83bc707d60b86d273673fd44b",
+      "supportBlob": "07651dc5b39de37d466cda110ce8e9647c428eef",
+      "hunks": 3,
+      "checked": [
+        {
+          "name": "master",
+          "commit": "fc61338b5e5b0e0031cc36eda428d9f21cdeb3eb",
+          "inputBlob": "51542cfe3370e0a83bc707d60b86d273673fd44b",
+          "matchedHunks": 3,
+          "reversible": true
+        },
+        {
+          "name": "billing",
+          "commit": "5e067f388b3a4a44c9e88628173a7ee994a9e938",
+          "inputBlob": "51542cfe3370e0a83bc707d60b86d273673fd44b",
+          "matchedHunks": 3,
+          "reversible": true
+        },
+        {
+          "name": "studio",
+          "commit": "b713d5096c7544d8f94328d46f7907abbf444150",
+          "inputBlob": "51542cfe3370e0a83bc707d60b86d273673fd44b",
+          "matchedHunks": 3,
+          "reversible": true
+        },
+        {
+          "name": "landing",
+          "commit": "e620853b9150f735abde5a603ddbcc261d91cb8f",
+          "inputBlob": "51542cfe3370e0a83bc707d60b86d273673fd44b",
+          "matchedHunks": 3,
+          "reversible": true
+        },
+        {
+          "name": "mySites",
+          "commit": "5056b25c72d46eb5121fd83611610737a93702fb",
+          "inputBlob": "51542cfe3370e0a83bc707d60b86d273673fd44b",
+          "matchedHunks": 3,
+          "reversible": true
+        }
+      ]
+    }
+  ],
+  "deploymentGuard": {
+    "preserveOtherConfig": true,
+    "falseEntries": {
+      "internal-legal-validation-20261209": false,
+      "work/commercial-launch-20261209": false,
+      "work/finance-v2-rebuild-20261210": false,
+      "work/refund-reconstruction-20261211": false,
+      "work/billing-ui-phase02-20261212": false,
+      "work/my-sites-effortless-20261212": false,
+      "work/editor-flow-phase01-20261212": false,
+      "work/editor-guided-premium-20261212": false,
+      "work/master-integration-20261212": false,
+      "work/landing-intelligence-20261212": false,
+      "work/intelligent-support-20261212": false
+    },
+    "requireTargetBranchExcluded": true
+  },
+  "knowledge": {
+    "version": "2026-12-12.1",
+    "catalogueBlob": "a9b557b47c7d51664f5a1e5def28f0be88168e20",
+    "engineBlob": "510f5cd55cfcbcc3f6617a710aa8f3efc1e43c44",
+    "articles": 16,
+    "locales": [
+      "en",
+      "hi",
+      "hinglish"
+    ],
+    "approvalRecordsDoNotPublish": true
+  },
+  "sqlOrder": [
+    {
+      "path": "supabase/proposals/intelligent-support-threads.sql",
+      "blob": "64ef660b30b779ab4ba9491f4aaa791b056fb510",
+      "installed": false
+    },
+    {
+      "path": "supabase/proposals/intelligent-support-ai/usage.sql",
+      "blob": "ba6ecd214c05d52c1e78c85ac4ff449447ed924c",
+      "installed": false
+    },
+    {
+      "path": "supabase/proposals/intelligent-support-intelligence.sql",
+      "blob": "59309a0a77134157a7bdc851ff7c7d0103f22824",
+      "installed": false
+    },
+    {
+      "path": "supabase/proposals/intelligent-support-retention.sql",
+      "blob": "3ff0d4c0a8835f470ed667bdc5243d178fe56959",
+      "installed": false
+    }
+  ],
+  "activation": {
+    "approved": false,
+    "threads": false,
+    "intelligence": false,
+    "gemini": false,
+    "retentionSchedulerApproved": false,
+    "production": false
+  }
+}
