@@ -17,6 +17,7 @@ jobs:
       VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
       VITE_SUPABASE_PUBLISHABLE_KEY: synthetic-public-test-key-not-a-real-credential
       VITE_FINANCE_V2_REFUNDS_ENABLED: "true"
+      VITE_SITE_CUSTOMER_SUPPORT_ENABLED: "true"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -50,6 +51,7 @@ jobs:
             sleep 1
           done
           node tests/owner-perfection-browser/run.mjs || { cat /tmp/owner-vite.log; exit 1; }
+          node tests/owner-perfection-browser/run-support.mjs || { cat /tmp/owner-vite.log; exit 1; }
           node tests/finance-v2-browser/run-visibility.mjs || { cat /tmp/owner-vite.log; exit 1; }
       - name: Retain owner synthetic screenshots
         if: always()
