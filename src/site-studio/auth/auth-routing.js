@@ -37,8 +37,10 @@ export function getSiteStudioReturnToFromSearch(search, origin) {
   return getSafeSiteStudioReturnTo(params.get("next"), origin);
 }
 
-export function getOAuthCallbackError(search) {
-  const params = new URLSearchParams(search || "");
+export function getOAuthCallbackError(search, hash = "") {
+  const query = new URLSearchParams(search || "");
+  const fragment = new URLSearchParams(String(hash || "").replace(/^#/, ""));
+  const params = query.has("error") || query.has("error_code") ? query : fragment;
   const code = params.get("error") || params.get("error_code");
   if (!code) return "";
   const description = (params.get("error_description") || "").replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 220);

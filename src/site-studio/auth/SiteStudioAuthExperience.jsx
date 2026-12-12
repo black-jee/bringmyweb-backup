@@ -242,11 +242,11 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
         const { data, error: signupError } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
-          options: { data: { display_name: displayName.trim() }, ...captchaOptions() }
+          options: { data: { display_name: displayName.trim() }, emailRedirectTo: window.location.origin + "/studio", ...captchaOptions() }
         });
         if (signupError) throw signupError;
         if (!data.session) {
-          setSuccess("Your account has been created. Check your email to confirm it, then sign in here.");
+          setSuccess("Check your email for a confirmation link. If you already have an account, sign in here instead.");
         } else {
           // A successful signup already has an authenticated session. Leave the
           // public signup page and continue to the requested customer workspace.
@@ -318,13 +318,13 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
 
           {!isForgot && !isReset ? (
             <>
-              <div className="studio-auth-mode-tabs" role="tablist" aria-label="Account access">
-                <a role="tab" aria-selected={!isSignup} className={!isSignup ? "active" : ""} href={authHref("/login")}>Sign in</a>
-                <a role="tab" aria-selected={isSignup} className={isSignup ? "active" : ""} href={authHref("/signup")}>Create account</a>
-              </div>
-              <button className="studio-auth-google" type="button" onClick={signInWithGoogle} disabled={busy} aria-busy={busy}>
+              <nav className="studio-auth-mode-tabs" aria-label="Account access">
+                <a aria-current={!isSignup ? "page" : undefined} className={!isSignup ? "active" : ""} href={authHref("/login")}>Sign in</a>
+                <a aria-current={isSignup ? "page" : undefined} className={isSignup ? "active" : ""} href={authHref("/signup")}>Create account</a>
+              </nav>
+              <button className="studio-auth-google" type="button" onClick={signInWithGoogle} disabled={busy} aria-busy={busy && googleSubmitLock.current}>
                 <span className="studio-auth-google-mark" aria-hidden="true">G</span>
-                <span>{busy ? "Connecting securely…" : "Continue with Google"}</span>
+                <span>{busy && googleSubmitLock.current ? "Connecting securely…" : "Continue with Google"}</span>
                 <ArrowRight size={16} aria-hidden="true" />
               </button>
               <div className="studio-auth-separator"><span>OR CONTINUE WITH EMAIL</span></div>
@@ -351,7 +351,7 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
               <a href={authHref("/forgot-password")}>Request another reset link <ArrowRight size={15}/></a>
             </div>
           ) : (
-            <form className="studio-auth-form" onSubmit={submit} aria-busy={busy}>
+            <form className="studio-auth-form" onSubmit={submit} aria-busy={busy && emailSubmitLock.current}>
               {isSignup ? (
                 <AuthField id="display-name" label="YOUR NAME" value={displayName} onChange={event => setDisplayName(event.target.value)} placeholder="How should we address you?" autoComplete="name" minLength={2} maxLength={80} disabled={busy}/>
               ) : null}
@@ -372,8 +372,8 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
                 <p className="studio-auth-helper" role="status">{captcha.message}</p>
                 {captcha.failed ? <button type="button" className="studio-auth-google" disabled={busy} onClick={captcha.retry}>Retry security check</button> : null}
               </div> : null}
-              <button className="studio-auth-submit" type="submit" disabled={busy || (isReset && !recoverySession) || (captcha.enabled && !captcha.ready)} aria-busy={busy}>
-                {busy ? "Please wait…" : isForgot ? "Send reset link" : isReset ? "Update password" : isSignup ? "Create account" : "Sign in"}
+              <button className="studio-auth-submit" type="submit" disabled={busy || (isReset && !recoverySession) || (captcha.enabled && !captcha.ready)} aria-busy={busy && emailSubmitLock.current}>
+                {busy && emailSubmitLock.current ? "Please wait…" : isForgot ? "Send reset link" : isReset ? "Update password" : isSignup ? "Create account" : "Sign in"}
                 <ArrowRight size={17} aria-hidden="true"/>
               </button>
             </form>

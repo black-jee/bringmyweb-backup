@@ -11,7 +11,7 @@ function extract(start,end){
  assert.ok(a>=0&&b>a,"Auth orchestration boundary missing");
  return source.slice(a,b);
 }
-function authHarness(){
+function authHarness(recovery=false, callbackNotice=""){
  const initial=deferred(),timeout=deferred(),queries=[],timers=[],state={status:"checking",user:null,message:"",subscription:0};
  let listener;
  const refs={authResolutionRef:{current:0},verifiedAccount:{current:null},signOutInFlight:{current:false}};
@@ -20,8 +20,8 @@ function authHarness(){
  const restoreAuthSession=fn=>Promise.race([Promise.resolve().then(fn),timeout.promise]);
  class FakeAbort {signal={};abort(){}}
  const effect=extract("    let active = true;\n    let recoveryDetected","\n    return () => {");
- const run=new Function("supabase","window","restoreAuthSession","authResolutionRef","verifiedAccount","signOutInFlight","passwordRecovery","deploymentEnvironment","setUser","setOwnerMfaUser","setAccessMessage","setAuthStatus","setPasswordRecovery","canPlatformOwnerEnterSiteStudio","AUTH_RETURN_TO_KEY","AbortController",effect);
- run(supabase,window,restoreAuthSession,refs.authResolutionRef,refs.verifiedAccount,refs.signOutInFlight,false,"preview",u=>state.user=u,()=>{},m=>state.message=m,m=>state.status=m,()=>{},(u,p)=>p?.platform_role==="member","return",FakeAbort);
+ const run=new Function("supabase","window","restoreAuthSession","authResolutionRef","verifiedAccount","signOutInFlight","passwordRecovery","callbackNotice","deploymentEnvironment","setUser","setOwnerMfaUser","setAccessMessage","setAuthStatus","setPasswordRecovery","canPlatformOwnerEnterSiteStudio","AUTH_RETURN_TO_KEY","AbortController",effect);
+ run(supabase,window,restoreAuthSession,refs.authResolutionRef,refs.verifiedAccount,refs.signOutInFlight,recovery,callbackNotice,"preview",u=>state.user=u,()=>{},m=>state.message=m,m=>state.status=m,()=>{},(u,p)=>p?.platform_role==="member","return",FakeAbort);
  return {initial,timeout,queries,timers,state,event:(name,user)=>listener(name,user?{user}:null)};
 }
 test("pending session timeout never installs an early listener; late session can recover safely",async()=>{
@@ -59,4 +59,39 @@ test("local logout fences the previous workspace, deduplicates calls and redirec
 test("an unconfirmed logout keeps access blocked rather than opening a new account",async()=>{
  const h=logoutHarness(),work=h.signOut();h.settle({error:Error("network")});await work;
  assert.equal(h.state.status,"blocked");assert.equal(h.state.redirect,null);assert.equal(h.state.user,null);
+});
+
+
+test("successful password recovery retains its account and screen after SDK user update or same-account sign-in",async()=>{
+ const h=authHarness(true);
+ h.initial.resolve({data:{session:{user:{id:"A"}}},error:null});await flush();
+ assert.equal(h.state.status,"recovery");assert.equal(h.state.user.id,"A");
+ h.event("USER_UPDATED",{id:"A"});await flush();
+ assert.equal(h.state.status,"recovery");assert.equal(h.state.user.id,"A");
+ h.event("SIGNED_IN",{id:"A"});await flush();
+ assert.equal(h.state.status,"recovery");assert.equal(h.queries.length,0);assert.equal(h.timers.length,0);
+});
+test("recovery cannot rebind to another account through an ordinary SDK event",async()=>{
+ const h=authHarness(true);
+ h.initial.resolve({data:{session:{user:{id:"A"}}},error:null});await flush();
+ h.event("SIGNED_IN",{id:"B"});await flush();
+ assert.equal(h.state.status,"recovery");assert.equal(h.state.user,null);
+ h.event("USER_UPDATED",{id:"B"});await flush();
+ assert.equal(h.state.user,null);assert.equal(h.queries.length,0);
+ h.event("SIGNED_OUT");assert.equal(h.state.status,"signed-out");
+});
+test("expired or failed recovery keeps the password form unavailable",async()=>{
+ for(const [notice,error,user] of [["",null,null],["Expired link",null,{id:"stale"}],["",Error("callback failed"),{id:"stale"}]]){
+  const h=authHarness(true,notice);
+  h.initial.resolve({data:{session:user?{user}:null},error});await flush();
+  assert.equal(h.state.status,"recovery");assert.equal(h.state.user,null);assert.equal(h.queries.length,0);
+ }
+});
+test("a real recovery event fences a pending access lookup",async()=>{
+ const h=authHarness();h.initial.resolve({data:{session:{user:{id:"A"}}},error:null});await flush();
+ assert.equal(h.queries.length,1);
+ h.event("PASSWORD_RECOVERY",{id:"B"});
+ h.queries[0].resolve({data:{platform_role:"member"},error:null});await flush();
+ assert.equal(h.state.status,"recovery");assert.equal(h.state.user.id,"B");
+ h.event("USER_UPDATED",{id:"B"});await flush();assert.equal(h.state.status,"recovery");assert.equal(h.state.user.id,"B");
 });

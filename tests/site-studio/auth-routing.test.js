@@ -81,3 +81,10 @@ test("auth return targets cannot retain callback credentials or escape the works
   assert.equal(getSiteStudioAuthReturnTo({ pathname: "/studio", search: "?next=%2F%2Fevil.example", origin }), "/studio");
   assert.equal(getSiteStudioAuthReturnTo({ pathname: "/outside", origin }), "/studio");
 });
+
+
+test("callback errors in the URL fragment are surfaced without treating normal anchors as errors", () => {
+  assert.equal(getOAuthCallbackError("", "#error=access_denied&error_description=Expired%20link"), "Expired link");
+  assert.equal(getOAuthCallbackError("?error=access_denied&error_description=Query", "#error=access_denied&error_description=Fragment"), "Query");
+  assert.equal(getOAuthCallbackError("", "#content"), "");
+});

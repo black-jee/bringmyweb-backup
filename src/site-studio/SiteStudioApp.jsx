@@ -51,7 +51,7 @@ export default function SiteStudioApp() {
   const [accessMessage, setAccessMessage] = useState("");
   const [ownerMfaUser, setOwnerMfaUser] = useState(null);
   const [passwordRecovery, setPasswordRecovery] = useState(() => isPasswordRecoveryCallback(window.location));
-  const [callbackNotice, setCallbackNotice] = useState(() => getOAuthCallbackError(window.location.search));
+  const [callbackNotice, setCallbackNotice] = useState(() => getOAuthCallbackError(window.location.search, window.location.hash));
   const authResolutionRef = React.useRef(0);
   const signOutInFlight = React.useRef(false);
   const verifiedAccount = React.useRef(null);
@@ -138,6 +138,7 @@ export default function SiteStudioApp() {
     if (!canResolveAuth || isPublicRoute || isPublicHomeRoute) return;
     let active = true;
     let recoveryDetected = passwordRecovery;
+    let recoveryUserId = null;
     let authSubscription = null;
 
     const resolveAccess = async (nextUser) => {
@@ -254,6 +255,7 @@ export default function SiteStudioApp() {
           authResolutionRef.current += 1;
           verifiedAccount.current = null;
           recoveryDetected = true;
+          recoveryUserId = session?.user?.id || null;
           setPasswordRecovery(true);
           setUser(session?.user || null);
           setAuthStatus("recovery");
@@ -262,12 +264,27 @@ export default function SiteStudioApp() {
         if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
         if (event === "SIGNED_OUT") {
           recoveryDetected = false;
+          recoveryUserId = null;
           setPasswordRecovery(false);
           authResolutionRef.current += 1;
           verifiedAccount.current = null;
           setUser(null); setOwnerMfaUser(null);
           setAccessMessage(""); setAuthStatus("signed-out");
           try { window.sessionStorage.removeItem(AUTH_RETURN_TO_KEY); } catch {}
+          return;
+        }
+        // Updating a password emits USER_UPDATED. Keep the recovery screen and
+        // its confirmation mounted for the same account; never rebind it to
+        // an unrelated session or send it into the normal access resolver.
+        if (recoveryDetected) {
+          const recoveryUser = session?.user || null;
+          if (!recoveryUserId || recoveryUser?.id !== recoveryUserId) {
+            recoveryUserId = null;
+            setUser(null);
+          } else {
+            setUser(recoveryUser);
+          }
+          setAuthStatus("recovery");
           return;
         }
         if (event === "SIGNED_IN" && verifiedAccount.current === session?.user?.id) return;
@@ -290,8 +307,11 @@ export default function SiteStudioApp() {
       if (!active || completed || signOutInFlight.current || initialVersion !== authResolutionRef.current) return;
       completed = true;
       subscribeToAuthChanges();
+      if (!active || signOutInFlight.current || initialVersion !== authResolutionRef.current) return;
       if (recoveryDetected) {
-        setUser(data?.session?.user || null);
+        const recoveryUser = error || callbackNotice ? null : data?.session?.user || null;
+        recoveryUserId = recoveryUser?.id || null;
+        setUser(recoveryUser);
         setAuthStatus("recovery");
       } else if (error) {
         setAccessMessage("We could not restore your sign-in session. Please sign in again.");
@@ -318,7 +338,13 @@ export default function SiteStudioApp() {
   useEffect(() => {
     if (!callbackNotice) return;
     const url = new URL(window.location.href);
-    ["error", "error_code", "error_description"].forEach((key) => url.searchParams.delete(key));
+    const callbackKeys = ["error", "error_code", "error_description"];
+    callbackKeys.forEach((key) => url.searchParams.delete(key));
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    if (fragment.has("error") || fragment.has("error_code")) {
+      callbackKeys.forEach((key) => fragment.delete(key));
+      url.hash = fragment.toString();
+    }
     window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
   }, [callbackNotice]);
 
