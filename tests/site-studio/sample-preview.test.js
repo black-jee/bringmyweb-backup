@@ -84,6 +84,10 @@ test("sample images stay in display paths, and the launch keeps advanced editors
   const cover=read("editor/ActualLayoutCover.jsx");
   assert.match(workspace,/p_document: \{ \.\.\.clone\(documentOverride \|\| defaultDocument\)/);
   assert.match(workspace,/PublicRenderer document=\{record.document\} preview=\{false\}/);
+  const publicRoute=workspace.slice(workspace.indexOf("const publishedPackageId = record.document"),workspace.indexOf("class AdvancedEditorErrorBoundary"));
+  assert.match(publicRoute,/const publicDocument=structuredReady\?\{\.\.\.record\.document,privacyConfig:record\.privacy_configs/);
+  assert.match(publicRoute,/PublicRenderer document=\{publicDocument\} preview=\{false\}/);
+  assert.doesNotMatch(publicRoute,/buildSamplePreview|buildCatalogueSamplePreview|__bmw_sample_/);
   assert.match(workspace,/sampleCatalogue=\{supportsSampleContent/);
   assert.match(workspace,/Editing is the only active editing experience/);
   assert.match(easy,/showSampleImages=\{showSampleImages\} onShowSampleImagesChange=\{setShowSampleImages\}/);
