@@ -12,6 +12,8 @@ export function publishingPass(site,entry,interval,account,now=Date.now()){
  // A past publication is evidence of history, not an entitlement. A slug alone is not proof.
  const historical=site.status==="published"||timestamp(account?.first_published_at)!==null;
  if(!confirmed&&!historical)return null;
+ const contradictory=confirmed&&entry.status==="expired"&&timestamp(entry.expiresAt)>now;
+ if(contradictory)return {tone:"unknown",active:false,percent:null,startsAt:null,expiry:null,timeLeft:null,title:"Publishing validity needs confirmation",type:"Previous publishing",renew:false};
  const v=billingWebsitePresentation(entry,now),active=activeEntitlement(entry,now);
  const start=timestamp(interval?.startsAt),end=timestamp(interval?.expiresAt);
  const valid=confirmed&&interval?.expiresAt===entry.expiresAt&&start!==null&&end!==null&&start<end&&start<=now;

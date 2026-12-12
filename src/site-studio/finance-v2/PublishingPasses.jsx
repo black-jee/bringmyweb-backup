@@ -11,6 +11,7 @@ function PassCard({site,pass,Preview,loadPreview,previewRevision,onManage,onPaym
    {pass.percent!==null?<div className="bmw-pass-track" role="progressbar" aria-label="Publishing time remaining" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pass.percent)}><span style={{width:pass.percent+"%"}}/></div>:<p className="bmw-pass-unknown">Complete validity interval not confirmed.</p>}
    {expiry&&<div className="bmw-pass-expiry"><span>{pass.tone==="ended"?"Ended on":"Expires on"}</span><time dateTime={pass.expiry}><strong>{expiry.day}</strong><small>{expiry.time}</small></time></div>}
    {site.legalPublicationStatus==="held"&&<p className="fv2-info">Policy review required before public access. Check existing access before paying.</p>}
+   {pass.active&&site.legalPublicationStatus!=="held"&&(site.status==="draft"||site.legalPublicationStatus==="private"||site.legalPublicationStatus==="unknown")&&<p className="bmw-pass-unknown">{site.legalPublicationStatus==="unknown"?"Public availability not verified.":"Website is not currently public."} Publishing access and public availability are separate.</p>}
   </div>
   <div className="bmw-pass-perforation" aria-hidden="true"/>
   <details className="bmw-pass-details"><summary>View pass details</summary><div className="bmw-pass-detail-body">

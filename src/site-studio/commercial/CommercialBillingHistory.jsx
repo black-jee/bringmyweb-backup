@@ -5,7 +5,7 @@ import {groupHistory} from "../finance-v2/billing-history-presentation.js";
 import {fetchHistoryPage,historyKey,historyPresentation} from "./commercial-test-history.js";
 const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const date=v=>new Date(v).toLocaleString("en-IN");
-export function CommercialBillingHistory({client,projectId=null,sites=[],onManage,onReconcile,onRefreshAccess,disabled=false,billingIdentity=false,onBillingAttention}){
+export function CommercialBillingHistory({client,projectId=null,sites=[],onManage,onReconcile,onRefreshAccess,disabled=false,billingIdentity=false,onBillingAttention,onBillingUnavailable}){
  const [cursors,setCursors]=useState([null]),[revision,setRevision]=useState(0),[result,setResult]=useState(null);
  const [checking,setChecking]=useState(null),[actionMessage,setActionMessage]=useState("");
  const lock=useRef(false),mounted=useRef(false);
@@ -37,6 +37,7 @@ export function CommercialBillingHistory({client,projectId=null,sites=[],onManag
  const grouped=groupHistory(page?.rows??[],{legacy:true});
  const attention=grouped.groups.find(g=>g.id==="attention")?.rows.length??0;
  useEffect(()=>{onBillingAttention?.(attention);},[onBillingAttention,attention]);
+ useEffect(()=>{onBillingUnavailable?.(page?.error===true);},[onBillingUnavailable,page?.error]);
  return <section className="bmw-billing-payment-history bmw-money-history" aria-label="Commercial payment history">
   <div className="bmw-billing-section-title"><h2>Earlier payment records</h2><p>{projectId?"Earlier orders for this website.":"Earlier orders across your saved websites."} Records are grouped by status, newest first within this page. References are masked; historical payments are not automatically verified.</p></div>
   <button type="button" className="studio-secondary" disabled={locked} onClick={()=>{setActionMessage("");refresh();onRefreshAccess?.();}}>Refresh payment history</button>

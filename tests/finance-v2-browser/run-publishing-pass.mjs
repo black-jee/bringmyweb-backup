@@ -44,6 +44,14 @@ try{
    await history.getByText("Deleted website payment",{exact:true}).waitFor();
    await page.getByRole("region",{name:"Payments needing attention"}).getByRole("button",{name:"Check payments"}).click();await page.waitForFunction(()=>document.querySelectorAll(".fv2-billing-transaction:not([hidden])").length===8);
    await history.getByText("Unpublished pending order",{exact:true}).waitFor();
+   await history.getByRole("button",{name:"Back to payment centre"}).click();
+   await page.getByRole("button",{name:"Open refund notification fixture"}).click();
+   await history.getByRole("button",{name:"Refunds",exact:true}).waitFor();
+   await page.waitForFunction(()=>document.querySelector(".bmw-billing-tabs button[aria-pressed=true]")?.textContent==="Refunds");
+   assert.equal(await shown.count(),6);
+   assert.equal(await order.getByLabel("Reason details").inputValue(),"Retain this draft");
+   await page.getByRole("region",{name:"Payments needing attention"}).getByRole("button",{name:"Check payments"}).click();
+   await page.waitForFunction(()=>document.querySelectorAll(".fv2-billing-transaction:not([hidden])").length===8);
    assert.equal(await cards.filter({hasText:"Website ID:"}).count(),0);
    assert.equal(await page.evaluate(()=>window.billingFixture.history),1);
    assert.equal(await page.evaluate(()=>window.billingFixture.unexpected),0);

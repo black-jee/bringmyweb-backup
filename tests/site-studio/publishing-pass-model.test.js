@@ -30,3 +30,5 @@ test("expiry date uses month name and explicit IST",()=>{
 });
 
 test("an expired status with a future expiry cannot produce a fabricated zero bar",()=>{const row={...raw,entitlement_status:"expired"},entry=normalizeEntitlement(row);assert.equal(publishingPass(site,entry,verifiedPassInterval(row,entry),null,now).percent,null);});
+
+test("contradictory expired validity retains history but never labels a future date as ended or offers renewal",()=>{const row={...raw,entitlement_status:"expired"},entry=normalizeEntitlement(row),pass=publishingPass(site,entry,verifiedPassInterval(row,entry),null,now);assert.equal(pass.tone,"unknown");assert.equal(pass.active,false);assert.equal(pass.expiry,null);assert.equal(pass.renew,false);assert.equal(pass.percent,null);assert.match(pass.title,/confirmation/);});

@@ -929,7 +929,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [workspaceUpdatesOpen, setWorkspaceUpdatesOpen] = useState(false);
   const [workspaceProfileOpen, setWorkspaceProfileOpen] = useState(false);
   const refundUpdates=useCustomerRefundUpdates(supabase,user.id,workspaceUpdatesOpen);
-  const openRefundHistory=()=>{setWorkspaceUpdatesOpen(false);setWorkspaceProfileOpen(false);setFinanceRecoveryRequested(false);setScreen("billing");};
+  const [billingRefundRequest,setBillingRefundRequest]=useState(0);
+  useEffect(()=>{if(screen!=="billing")setBillingRefundRequest(0);},[screen]);
+  const openRefundHistory=()=>{setWorkspaceUpdatesOpen(false);setWorkspaceProfileOpen(false);setFinanceRecoveryRequested(false);if(COMMERCIAL_PRICING_PREVIEW)setBillingRefundRequest(n=>n+1);setScreen("billing");};
   const accountRefundProps={refundUpdates,onOpenRefunds:openRefundHistory};
 
   const publishedSiteCount = sites.filter(site=>publicationPresentation(site).live).length;
@@ -2815,7 +2817,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     <section className="studio-dashboard bmw-billing-layout bmw-billing-v2 bmw-billing-fresh bmw-publishing-pass">
       <div className="bmw-page-heading bmw-billing-heading"><h1>{financeRecoveryRequested?"Payment recovery":"Billing"}</h1><p>{financeRecoveryRequested?"Check the original payment before starting another checkout.":"Your publishing passes and payments."}</p></div>
       {error&&<div className="studio-alert bmw-billing-page-error" role="alert">{error}</div>}
-      <BillingWebsiteFocus key={user.id} sites={sites} publishingPass recoveryOnly={financeRecoveryRequested}>{({scope,setAll,onAttention,attentionRequest,view,setView,openPayment,tabRequest,onLegacyAttention,onHistoryUnavailable})=><>
+      <BillingWebsiteFocus key={user.id} sites={sites} publishingPass recoveryOnly={financeRecoveryRequested} refundRequest={billingRefundRequest}>{({scope,setAll,onAttention,attentionRequest,view,setView,openPayment,tabRequest,onLegacyAttention,onLegacyUnavailable,onHistoryUnavailable})=><>
       {financeRecoveryRequested?<button type="button" className="studio-secondary" disabled={Boolean(reconcilingTransactionId)} onClick={()=>setFinanceRecoveryRequested(false)}>Back to billing overview</button>:<>
         <div className="bmw-billing-columns">
           <div className="bmw-billing-sites">
@@ -2832,7 +2834,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         {customerIdentityPreview&&<div id="billing-profile-panel" tabIndex={-1} hidden={view!=="identity"} style={view!=="identity"?{display:"none"}:undefined}><button type="button" className="studio-secondary bmw-pass-back" onClick={()=>setView("")}>Back to payment centre</button><CustomerIdentityPanel key={user.id+":billing-identity"} client={supabase} disabled={busy}/></div> }
         {CUSTOMER_SUPPORT_ENABLED&&<section className="bmw-pass-support-link" aria-label="Payment support"><p className="bmw-pass-recovery-note">Use Payment support for payment concerns.</p></section>}
       </>}
-      <div id="billing-legacy-panel" tabIndex={-1}><LegacyHistoryArchive archive needsRecovery={financeRecoveryRequested}><CommercialBillingHistory key={user.id+":all"} billingIdentity onBillingAttention={onLegacyAttention} client={supabase} sites={sites} disabled={busy||Boolean(reconcilingTransactionId)} onManage={site=>void openSite(site,"publish-plans")} onReconcile={reconcileTestPaymentTransaction} onRefreshAccess={()=>void loadBillingStatuses()}/></LegacyHistoryArchive></div>
+      <div id="billing-legacy-panel" tabIndex={-1}><LegacyHistoryArchive archive needsRecovery={financeRecoveryRequested}><CommercialBillingHistory key={user.id+":all"} billingIdentity onBillingAttention={onLegacyAttention} onBillingUnavailable={onLegacyUnavailable} client={supabase} sites={sites} disabled={busy||Boolean(reconcilingTransactionId)} onManage={site=>void openSite(site,"publish-plans")} onReconcile={reconcileTestPaymentTransaction} onRefreshAccess={()=>void loadBillingStatuses()}/></LegacyHistoryArchive></div>
       <p className="bmw-billing-footnote">Prepaid publishing · No automatic charges. Test Mode only. Test payments never activate Production access.</p>
       </>}</BillingWebsiteFocus>
     </section>
