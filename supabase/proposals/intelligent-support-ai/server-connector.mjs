@@ -2,7 +2,7 @@
 import {createActivationHandler,providerGate} from "./activation-boundary.mjs";
 import {createGeminiAdapter} from "./gemini-adapter.mjs";
 import {createAuthVerifier} from "./boundary.mjs";
-export function composeSupportProvider({authClient,serviceClient,accountActive,readConfig,readSecret,transport}={}){
+export function composeSupportProvider({authClient,serviceClient,accountActive,readConfig,readSecret,transport,diagnostic=()=>{}}={}){
  const authenticate=createAuthVerifier(authClient);
  return createActivationHandler({
  authenticate,accountActive,readConfig,
@@ -11,8 +11,8 @@ export function composeSupportProvider({authClient,serviceClient,accountActive,r
  const config=await readConfig();
  if(!providerGate(config))return null;
  const key=await readSecret("GEMINI_API_KEY");
- if(typeof key!=="string"||!key.trim())return null;
- return createGeminiAdapter({transport,key,model:config.model,timeoutMs:3000})(request);
+ if(typeof key!=="string"||!key.trim()){diagnostic("key_missing");return null;}
+ return createGeminiAdapter({transport,key,model:config.model,timeoutMs:4500,diagnostic})(request);
  }
  });
 }
