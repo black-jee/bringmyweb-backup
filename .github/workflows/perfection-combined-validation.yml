@@ -239,35 +239,57 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
+      - name: Isolate disposable PostgreSQL before fixture execution
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          PG_DATABASE: bringmyweb_acl_fixture
+        run: bash scripts/run-combined-postgres-offline.sh isolate
       - name: ACL and AAL2 candidate replay in disposable fixtures only
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -X -U postgres -d bringmyweb_acl_fixture -v ON_ERROR_STOP=1 < tests/security-postgres/perfection-09-truncate-fixture.sql
           docker cp tests/security-postgres/perfection-09-exact-boundaries.sql "$PG_CONTAINER":/tmp/perfection-09-exact-boundaries.sql
           docker cp tests/security-postgres/perfection-09-security-candidate.sql "$PG_CONTAINER":/tmp/perfection-09-security-candidate.sql
           docker exec "$PG_CONTAINER" psql -X -U postgres -d bringmyweb_acl_fixture -v ON_ERROR_STOP=1 -f /tmp/perfection-09-exact-boundaries.sql
+          BMW_SQL_OFFLINE
+
       - name: Catalog-derived scoped authorization and submission replay
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           set -euo pipefail
           docker cp tests/security-postgres/perfection-combined-catalog-roles.sql "$PG_CONTAINER":/tmp/perfection-combined-catalog-roles.sql
           docker cp tests/security-postgres/perfection-combined-structured-rpc.sql "$PG_CONTAINER":/tmp/perfection-combined-structured-rpc.sql
           docker cp tests/security-postgres/perfection-combined-trial-pass-proofs.sql "$PG_CONTAINER":/tmp/perfection-combined-trial-pass-proofs.sql
           docker exec "$PG_CONTAINER" psql -X -U postgres -d bringmyweb_acl_fixture -v ON_ERROR_STOP=1 -f /tmp/perfection-combined-catalog-roles.sql
+          BMW_SQL_OFFLINE
+
       - name: Support concurrency and privacy limits
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
-        run: bash tests/support-postgres/run.sh
+        run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
+          bash tests/support-postgres/run.sh
+          BMW_SQL_OFFLINE
+
       - name: Actual repository Support RPCs paired with review-only assurance correction
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           set -euo pipefail
           docker cp tests/security-postgres/perfection-combined-support-rpcs.sql "$PG_CONTAINER":/tmp/perfection-combined-support-rpcs.sql
           docker exec "$PG_CONTAINER" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/perfection-combined-support-rpcs.sql
+          BMW_SQL_OFFLINE
+
   publishing-postgres:
     needs: preflight
     runs-on: ubuntu-24.04
@@ -288,8 +310,18 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
+      - name: Isolate disposable PostgreSQL before fixture execution
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          PG_DATABASE: publishing_fixture
+        run: bash scripts/run-combined-postgres-offline.sh isolate
       - name: Disposable PostgreSQL 17 competing reservation and replay
-        run: python tests/site-studio/perfection-05-pg17-concurrency.py
+        run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
+          python tests/site-studio/perfection-05-pg17-concurrency.py
+          BMW_SQL_OFFLINE
+
   affiliate-postgres:
     needs: preflight
     runs-on: ubuntu-24.04
@@ -307,8 +339,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
+      - name: Isolate disposable PostgreSQL before fixture execution
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          PG_DATABASE: affiliate_fixture
+        run: bash scripts/run-combined-postgres-offline.sh isolate
       - name: Replay private affiliate proposals and assert security
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           set -euo pipefail
           db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
           test "$GITHUB_ACTIONS" = true
@@ -319,9 +358,12 @@ jobs:
           psql "$db" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-financial.sql
           if psql "$db" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-financial.sql; then echo 'duplicate installation accepted'; exit 1; fi
           psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-pg17-assertions.sql
+          BMW_SQL_OFFLINE
 
       - name: Validate enrollment-only package on a separate Test-shaped database
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           set -euo pipefail
           base='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
           psql "$base" -X -v ON_ERROR_STOP=1 -c 'create database affiliate_enrollment_fixture'
@@ -338,9 +380,12 @@ jobs:
 
           psql "$db" -X -v ON_ERROR_STOP=1 -f supabase/proposals/affiliate-enrollment-owner-release.sql
           psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-enrollment-owner-assertions.sql
+          BMW_SQL_OFFLINE
 
       - name: Validate atomic enrollment-to-financial transition on disposable Live-shaped fixture
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           set -euo pipefail
           db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_enrollment_fixture'
           python scripts/assemble-affiliate-financial-package.py --transition-enrollment > /tmp/affiliate-transition.sql
@@ -351,9 +396,12 @@ jobs:
           test "$(psql "$db" -X -qAt -c "select count(*) from private.bmw_affiliates where referral_code='TRANSITIONFIXTURE001' and status='active'")" = 1
           if psql "$db" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-transition.sql; then echo 'duplicate transition accepted'; exit 1; fi
           psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-pg17-assertions.sql
+          BMW_SQL_OFFLINE
 
       - name: Exercise real competing withdrawal and owner review transactions
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           set -euo pipefail
           base='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
           psql "$base" -X -v ON_ERROR_STOP=1 -c 'create database affiliate_concurrency_fixture'
@@ -361,15 +409,19 @@ jobs:
           sed '/^create role anon;/d' tests/site-studio/affiliate-pg17-fixture.sql | psql "$db" -X -v ON_ERROR_STOP=1
           python scripts/assemble-affiliate-financial-package.py | psql "$db" -X -v ON_ERROR_STOP=1
           python tests/site-studio/affiliate-pg17-concurrency.py "$db"
+          BMW_SQL_OFFLINE
 
       - name: Verify restricted worker role on disposable database
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           set -euo pipefail
           db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
           psql "$db" -X -v ON_ERROR_STOP=1 -f supabase/proposals/affiliate-worker-role.sql
           psql "$db" -X -v ON_ERROR_STOP=1 -c "set role bmw_affiliate_worker; select private.bmw_affiliate_worker_payment_context('pay_untracked');"
           if psql "$db" -X -v ON_ERROR_STOP=1 -c 'set role bmw_affiliate_worker; select * from private.bmw_affiliate_commissions'; then echo 'worker direct table read accepted'; exit 1; fi
           if psql "$db" -X -v ON_ERROR_STOP=1 -c 'set role bmw_affiliate_worker; select private.bmw_affiliate_request_withdrawal()'; then echo 'worker withdrawal accepted'; exit 1; fi
+          BMW_SQL_OFFLINE
 
       - name: Warm affiliate worker dependency graph only
         run: |
@@ -386,24 +438,33 @@ jobs:
           set -euo pipefail
           npx --yes deno@2.9.6 check --node-modules-dir=auto --cached-only supabase/functions/affiliate-reconciliation-worker/index.ts
           BMW_OFFLINE
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
           db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
           psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-worker-schedule-assertions.sql
+          BMW_SQL_OFFLINE
 
       - name: Verify separate payout evidence worker privilege boundary
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           set -euo pipefail
           db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
           psql "$db" -X -v ON_ERROR_STOP=1 -f supabase/proposals/affiliate-payout-worker-role.sql
           psql "$db" -X -v ON_ERROR_STOP=1 -c "set role bmw_affiliate_payout_worker; select private.bmw_affiliate_worker_payout_context('11111111-1111-4111-8111-111111111111');"
           if psql "$db" -X -v ON_ERROR_STOP=1 -c "set role bmw_affiliate_worker; select private.bmw_affiliate_worker_payout_context('11111111-1111-4111-8111-111111111111');"; then echo 'payment worker gained payout context'; exit 1; fi
           if psql "$db" -X -v ON_ERROR_STOP=1 -c "set role bmw_affiliate_payout_worker; select private.bmw_affiliate_settle_recorded_transfer('11111111-1111-4111-8111-111111111111');"; then echo 'payout worker settlement accepted'; exit 1; fi
+          BMW_SQL_OFFLINE
 
       - name: Verify manual release grants and actual authenticated role boundaries
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           set -euo pipefail
           db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
           psql "$db" -X -v ON_ERROR_STOP=1 -f supabase/proposals/affiliate-manual-release-grants.sql
           psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-manual-release-assertions.sql
+          BMW_SQL_OFFLINE
+
   commercial-postgres:
     needs: preflight
     runs-on: ubuntu-latest
@@ -425,39 +486,62 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
+      - name: Isolate disposable PostgreSQL before fixture execution
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          PG_DATABASE: postgres
+        run: bash scripts/run-combined-postgres-offline.sh isolate
       - name: Verify source and disposable database
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           git rev-parse HEAD
           docker exec "$PG_CONTAINER" psql -U postgres -XAt -v ON_ERROR_STOP=1 -c 'show server_version_num' | awk '{if ($1 < 170000 || $1 >= 180000) exit 1; print}'
+          BMW_SQL_OFFLINE
+
       - name: Initialize catalog-derived disposable schema
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           set -euo pipefail
           docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 < tests/site-studio/testing001-renewal-schema.fixture.sql
           docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 < tests/site-studio/commercial-financial-schema.fixture.sql
+          BMW_SQL_OFFLINE
+
       - name: Execute synthetic review and archive binding in PostgreSQL
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           set -euo pipefail
           node tests/site-studio/commercial-test-upgrade-archive-binding-fixture.mjs > "$RUNNER_TEMP/financial.sql"
           test -s "$RUNNER_TEMP/financial.sql"
           docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 < "$RUNNER_TEMP/financial.sql"
+          BMW_SQL_OFFLINE
+
       - name: Validate recovery, renewal and historical billing
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           set -euo pipefail
           node tests/site-studio/commercial-test-upgrade-recovery-renewal-fixture.mjs > "$RUNNER_TEMP/recovery.sql"
           test -s "$RUNNER_TEMP/recovery.sql"
           docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 < "$RUNNER_TEMP/recovery.sql"
+          BMW_SQL_OFFLINE
+
       - name: Validate verified refunds and affiliate accounting
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           set -euo pipefail
           for suite in verified-refunds verified-commission-review flex-exception-payout integrated-commission-refund; do
             echo "::group::commercial financial fixture: $suite"
@@ -466,22 +550,36 @@ jobs:
             docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 < "$RUNNER_TEMP/$suite.sql"
             echo "::endgroup::"
           done
+          BMW_SQL_OFFLINE
+
       - name: Validate upgrade capture refund evidence
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           set -euo pipefail
           node tests/site-studio/commercial-test-upgrade-verified-refunds-fixture.mjs > "$RUNNER_TEMP/upgrade-refunds.sql"
           docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 < "$RUNNER_TEMP/upgrade-refunds.sql"
+          BMW_SQL_OFFLINE
+
       - name: Validate concurrent refund writers and actual role restrictions
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
-        run: python3 tests/site-studio/commercial-refund-concurrency.py
+        run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
+          python3 tests/site-studio/commercial-refund-concurrency.py
+          BMW_SQL_OFFLINE
+
       - name: Validate catalog-derived entitlement reconciliation
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
+          bash scripts/run-combined-postgres-offline.sh run <<'BMW_SQL_OFFLINE'
+          set -euo pipefail
           set -euo pipefail
           node tests/site-studio/commercial-test-entitlement-reconciliation-fixture.mjs > "$RUNNER_TEMP/entitlement.sql"
           test -s "$RUNNER_TEMP/entitlement.sql"
           docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 < "$RUNNER_TEMP/entitlement.sql"
+          BMW_SQL_OFFLINE
