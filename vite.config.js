@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { isolatedSupportProviderFlag } from "./scripts/isolated-support-provider.mjs";
 import { resolveDeploymentEnvironment } from "./scripts/deployment-environment.mjs";
 
 const deploymentEnvironment = resolveDeploymentEnvironment({
@@ -11,6 +12,11 @@ const deploymentEnvironment = resolveDeploymentEnvironment({
   renderEnvironment: process.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT,
   cloudflareEnvironment: process.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT
 });
+
+// Only hosted Vercel builds receive the branch-scoped flag; local synthetic tests keep their explicit flags.
+if (process.env.VERCEL === "1") {
+  process.env.VITE_SITE_SUPPORT_PROVIDER_ENABLED = isolatedSupportProviderFlag(process.env);
+}
 
 export default defineConfig({
   plugins: [react()],
