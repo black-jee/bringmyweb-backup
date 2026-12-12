@@ -22,6 +22,36 @@ assert.equal(cfg[m.branch],false);
 assert.equal(Object.entries(cfg).filter(([k,v])=>k.startsWith("work/perfection-")&&v===false).length,11);
 const allowed=new Set(["tests/security-postgres/perfection-combined-financial-upgrade-activation.sql","tests/security-postgres/perfection-combined-financial-intent-acquisition.sql","tests/security-postgres/perfection-combined-financial-parents.sql","tests/security-postgres/perfection-combined-financial-write-guards.sql","docs/release/perfection-combined-financial-trigger-bodies.json","scripts/combined-local-psql.py","tests/security-postgres/perfection-combined-financial-constraints.sql","docs/release/perfection-combined-financial-catalog.json","tests/security-postgres/perfection-combined-capture-refund-proofs.sql","scripts/run-combined-postgres-offline.sh","tests/combined-browser/affiliate-manual-owner-fixture.jsx","tests/combined-browser/affiliate-manual-owner.html","tests/combined-browser/affiliate-manual-owner.mjs","tests/security-postgres/perfection-combined-trial-pass-proofs.sql","tests/combined-browser/finance-review-fixture.jsx","tests/combined-browser/finance-review.html","tests/combined-browser/finance-review.mjs","tests/combined-browser/growth-finance-fixture.jsx","tests/combined-browser/growth-finance.html","tests/combined-browser/growth-finance.mjs","scripts/cache-combined-deno.mjs","tests/security-postgres/perfection-combined-structured-rpc.sql","tests/combined-browser/preview-zero-write.jsx","tests/combined-browser/preview-zero-write.html","tests/combined-browser/preview-zero-write.mjs","tests/combined-browser/auth-captcha.mjs","scripts/run-combined-browser-offline.sh","tests/security-postgres/perfection-combined-catalog-roles.sql","tests/combined-browser/owner-nested-fixture.jsx","tests/combined-browser/owner-nested.html","tests/combined-browser/owner-nested.mjs","tests/combined-browser/signed-in-inbox.mjs","tests/combined-browser/auth-sdk.mjs","tests/combined-browser/public-renderer.mjs","tests/security-postgres/perfection-combined-support-rpcs.sql",...m.files.map(x=>x.path),...m.review_only.map(x=>x.path),"vercel.json","docs/release/perfection-combined-candidate.json","docs/release/perfection-combined-coverage.json","docs/release/perfection-combined-validation-plan.md","scripts/check-perfection-combined-candidate.mjs",".github/workflows/perfection-combined-validation.yml","tests/creative-studio-browser/settled-colours.mjs","tests/owner-perfection-browser/run-settled-acceptance.mjs"]);
 for(const path of git("diff","--name-only",m.base,"HEAD").split("\n"))assert.ok(allowed.has(path),"Unexpected path "+path);
+// Independently audit the captured financial source inventory, not a runtime
+// claim. Keep this check separate from coverage/registration/isolation approval.
+const catalog=json("docs/release/perfection-combined-financial-catalog.json");
+const bodies=json("docs/release/perfection-combined-financial-trigger-bodies.json");
+const sqlNames=["financial-constraints","financial-parents","financial-write-guards","financial-intent-acquisition","financial-upgrade-activation","capture-refund-proofs","trial-pass-proofs","structured-rpc","catalog-roles"];
+const sql=Object.fromEntries(sqlNames.map(name=>[name,readFileSync("tests/security-postgres/perfection-combined-"+name+".sql","utf8")]));
+const normalize=value=>value.trim().replace(/;$/,"").replace(/\s+/g," ");
+const triggerLines=sqlNames.slice(0,5).flatMap(name=>sql[name].split("\n").filter(line=>/^CREATE (CONSTRAINT )?TRIGGER /i.test(line.trim())).map(normalize));
+assert.equal(catalog.triggers.length,52);
+assert.equal(new Set(catalog.triggers.map(t=>t.relation+":"+t.name)).size,52);
+for(const t of catalog.triggers)assert.equal(triggerLines.filter(line=>line===normalize(t.definition)).length,1,"Missing or duplicated exact trigger: "+t.name);
+assert.equal(catalog.constraints.length,193);
+const tableConstraints=catalog.constraints.filter(c=>c.type!=="t");
+assert.equal(tableConstraints.length,188);
+assert.equal(new Set(tableConstraints.map(c=>c.relation+":"+c.name)).size,188);
+const constraintLines=sqlNames.slice(0,2).flatMap(name=>sql[name].split("\n")).map(normalize);
+for(const c of tableConstraints){
+ const prefixes=["ALTER TABLE private."+c.relation+" ADD CONSTRAINT "+c.name+" ","ALTER TABLE private."+c.relation+' ADD CONSTRAINT "'+c.name+'" ','ALTER TABLE private."'+c.relation+'" ADD CONSTRAINT "'+c.name+'" ','ALTER TABLE private."'+c.relation+'" ADD CONSTRAINT '+c.name+" "];
+ assert.ok(constraintLines.some(line=>prefixes.some(prefix=>line.slice(0,prefix.length).toLowerCase()===prefix.toLowerCase()&&line.slice(prefix.length)===normalize(c.definition))),"Missing exact table constraint: "+c.name);
+}
+assert.equal(catalog.constraints.filter(c=>c.type==="t").length,5);
+assert.equal(catalog.replay.external_foreign_keys_pending.length,12);
+for(const fk of catalog.replay.external_foreign_keys_pending)assert.ok(tableConstraints.some(c=>c.relation===fk.relation&&c.name===fk.name&&c.type==="f"),"Missing scoped external FK: "+fk.name);
+assert.equal(bodies.unattached.length,0);
+assert.equal(bodies.functions.length,30);assert.equal(bodies.helper_functions.length,11);
+for(const f of [...bodies.functions,...bodies.helper_functions])assert.ok(Object.values(sql).some(source=>source.includes(f.definition.trim())),"Missing captured function body: "+f.name);
+const includeEdges=[["catalog-roles","structured-rpc"],["catalog-roles","trial-pass-proofs"],["trial-pass-proofs","capture-refund-proofs"],["capture-refund-proofs","financial-constraints"],["financial-constraints","financial-parents"],["financial-constraints","financial-write-guards"],["financial-constraints","financial-intent-acquisition"],["financial-intent-acquisition","financial-upgrade-activation"]];
+for(const [parent,child] of includeEdges)assert.ok(sql[parent].split("\n").some(line=>line.trim()==="\\ir perfection-combined-"+child+".sql"),"Missing replay include: "+parent+" -> "+child);
+const workflow=readFileSync(".github/workflows/perfection-combined-validation.yml","utf8");
+for(const name of sqlNames)assert.ok(workflow.includes("docker cp tests/security-postgres/perfection-combined-"+name+".sql "),"Missing offline workflow staging: "+name);
 const coverage=json("docs/release/perfection-combined-coverage.json");
 assert.equal(coverage.status,"ready_for_dispatch","Coverage not ready; do not consume CI minutes");
 assert.ok(Array.isArray(coverage.required_before_dispatch),"Required gate list missing");
