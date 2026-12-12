@@ -105,10 +105,10 @@ test("universal first impression explains website and private dashboard before a
   assert.equal(words(headings[0]),"Your website.Your personal dashboard.");
   const copy=all.find(n=>n.props.className==="bh-hero-copy");
   assert.match(words(copy),/Website & management platform/);
-  assert.match(words(copy),/connect with customers/);
-  assert.match(words(copy),/manage your business website from one place/);
-  assert.match(words(copy),/Create, edit and save privately for free/);
-  assert.match(words(copy),/24-hour free publishing trial; continued public hosting requires a paid plan/);
+  assert.match(words(copy),/Connect with customers/);
+  assert.match(words(copy),/Stay in control/);
+  assert.match(words(copy),/Free private creation/);
+  assert.match(words(copy),/Eligible 24-hour publishing trial\. Paid hosting after trial/);
   const actions=nodes(copy).filter(n=>n.type==="a"&&n.props.className?.includes("bh-primary"));
   assert.equal(actions.length,1);
   assert.match(words(actions[0]),/Create my website — free/);
@@ -137,13 +137,15 @@ test("value presentation explains a website, independent editing and the private
   assert.equal(section.type,"section");
   assert.equal(section.props["aria-labelledby"],"bh-value-title");
   assert.ok(nodes(section).some(n=>n.type==="h2"&&n.props.id==="bh-value-title"));
-  assert.match(words(section),/Your professional website/);
+  assert.match(words(section),/Professional website/);
   assert.match(words(section),/Customer connections/);
   const difference=all.find(n=>n.props.className==="bh-difference");
   assert.match(words(difference),/Update it yourself/);
   assert.match(words(difference),/products or courses where supported/);
-  assert.match(words(section),/Your personal dashboard/);
-  assert.match(words(section),/signed-in workspace/);
+  assert.match(words(section),/Personal dashboard/);
+  assert.match(words(section),/Manage your site in one place/);
+  assert.match(words(section),/Editing control/);
+  assert.match(words(section),/Update your website yourself/);
   assert.match(words(difference),/Available tools depend on your template and enabled features/);
   assert.ok(!nodes(section).some(n=>["form","input","button","a"].includes(n.type)||n.props.onSubmit));
  }
@@ -155,17 +157,17 @@ test("value copy separates WhatsApp conversations from submitted form details",(
  for(const tree of [render(),click(render,"I teach or coach")]){
   const rows=nodes(connections(tree)).filter(n=>n.props.className==="bh-value-connection");
   assert.equal(rows.length,2);
-  assert.match(words(rows[0]),/BioStudio lets customers contact you on WhatsApp/);
-  assert.match(words(rows[0]),/Conversations stay in WhatsApp, not a BringMyWeb enquiry inbox/);
+  assert.match(words(rows[0]),/BioStudio: direct WhatsApp contact/);
+  assert.match(words(rows[0]),/not a dashboard inbox/);
   assert.doesNotMatch(words(rows[0]),/view submitted customer details/);
-  assert.match(words(rows[1]),/SkillBridge lets you view submitted customer details/);
-  assert.match(words(rows[1]),/when supplied through enabled enquiry forms/);
+  assert.match(words(rows[1]),/SkillBridge: view customer details submitted/);
+  assert.match(words(rows[1]),/through enabled enquiry forms/);
  }
 });
 
-test("three benefits remain scoped to the landing page; connected demo collapses on narrow screens",()=>{
+test("four concise benefits remain scoped to the landing page; connected demo collapses on narrow screens",()=>{
  const css=readFileSync(new URL("../../src/site-studio/commercial/business-home.css",import.meta.url),"utf8");
- assert.match(css,/\.bh \.bh-value-panel\{[^}]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+ assert.match(css,/\.bh \.bh-value-panel\{[^}]*grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/);
  assert.match(css,/@media\(max-width:760px\)\{\.bh \.bh-demo-pair\{grid-template-columns:minmax\(0,1fr\)/);
  assert.match(css,/\.bh \.bh-hero-copy h1\{color:var\(--ink\);-webkit-text-fill-color:var\(--ink\)/);
  assert.match(css,/\.bh \.bh-value-dashboard\{background:var\(--accent-soft\)/);
@@ -257,7 +259,7 @@ test("essential free and paid access disclosures are visible without opening det
  assert.match(copy,/Free private website creation and preview/);
  assert.match(copy,/One 24-hour free publishing trial per eligible account/);
  assert.match(copy,/Choose a paid hosting period/);
- assert.match(copy,/Current plans and prices are shown in your workspace before payment/);
+ assert.match(copy,/See current plans and prices in your workspace before payment/);
  assert.doesNotMatch(copy,/₹|INR|guaranteed/i);
  const essential=words(nodes(section).find(n=>n.props.className==="bh-access-important"));
  assert.match(essential,/public website pauses unless you purchase publishing access/);
@@ -273,9 +275,9 @@ test("trust copy is factual and support and legal draft links stay feature gated
  for(const legal of [false,true])for(const support of [false,true]){
   const tree=harness(legal,false,support)(),all=nodes(tree);
   const trust=all.find(n=>n.props.className==="bh-trust-note");
-  assert.match(words(trust),/supported customer enquiries in your signed-in workspace/);
+  assert.match(words(trust),/supported enquiries in your signed-in workspace/);
   assert.match(words(trust),/not your private dashboard/);
-  assert.match(words(trust),/fictional data only/);
+  assert.match(words(all.find(n=>n.props.className==="bh-demo-disclaimer")),/Fictional data only/);
   assert.ok(!nodes(trust).some(n=>n.type==="a"||n.type==="button"));
   assert.equal(all.filter(n=>n.type==="a"&&n.props.href==="/?legal-preview=1").length,legal?1:0);
   const help=all.filter(n=>n.type==="a"&&n.props.href==="/login?next="+encodeURIComponent("/studio?page=help"));
@@ -303,15 +305,32 @@ test("premium layout keeps the desktop hero top-aligned, mobile choices compact 
  assert.match(css,/\.bh \.bh-free summary\{min-height:44px/);
 });
 
-test("approved conversion-first hierarchy has minimal nav, immediate CTA, three benefits, visual featured cards, connected demo and comparison",()=>{
+test("approved conversion-first hierarchy has minimal nav, immediate CTA, four benefits, visual featured cards, connected demo and comparison",()=>{
  const rows=featuredModel.FEATURED_TEMPLATE_CATALOGUE.map(c=>({package_id:c.packageId,package_version:c.packageVersion,schema_version:c.schemaVersion,is_active:true}));
  const tree=harness(false,true,true,rows)(),all=nodes(tree),at=cls=>all.findIndex(n=>n.props.className===cls);
  const nav=all.find(n=>n.type==="nav");
  assert.deepEqual(nodes(nav).filter(n=>n.type==="a").map(n=>n.props.href),["/","/login"]);
  assert.ok(at("bh-hero")<at("bh-value")&&at("bh-value")<at("bh-featured")&&at("bh-featured")<at("bh-interactive")&&at("bh-interactive")<at("bh-difference"));
  assert.ok(at("bh-primary bh-main-cta")<at("bh-goals"));
- assert.equal(nodes(all[at("bh-value-panel")]).filter(n=>n.props.className?.startsWith("bh-value-item")).length,3);
+ assert.equal(nodes(all[at("bh-value-panel")]).filter(n=>n.props.className?.startsWith("bh-value-item")).length,4);
  assert.equal(all.filter(n=>n.props.className==="bh-featured-cover").length,2);
  assert.equal(nodes(all[at("bh-demo-pair")]).filter(n=>["bh-public-preview","bh-demo-dashboard"].includes(n.props.className)).length,2);
  assert.match(words(all[at("bh-difference")]),/A basic static website/);
+});
+
+test("instant understanding copy has four concise benefits, short hero and explicit commercial disclosures",()=>{
+ const tree=harness()(),all=nodes(tree);
+ const lead=all.find(n=>n.props.className==="bh-lead");
+ assert.equal(words(lead),"Go online. Connect with customers. Stay in control.");
+ const benefits=nodes(all.find(n=>n.props.className==="bh-value-panel")).filter(n=>n.props.className?.startsWith("bh-value-item"));
+ assert.equal(benefits.length,4);
+ for(const item of benefits){
+  assert.ok(words(nodes(item).find(n=>n.type==="h3")).split(/\s+/).length<=3);
+  assert.ok(words(nodes(item).find(n=>n.type==="p")).split(/\s+/).length<=7);
+ }
+ const terms=all.find(n=>n.props.className==="bh-access-important");
+ assert.equal(terms.type,"ul");assert.equal(nodes(terms).filter(n=>n.type==="li").length,3);
+ assert.match(words(terms),/public website pauses unless you purchase publishing access/);
+ assert.match(words(terms),/saved draft remains available/);
+ assert.match(words(terms),/No automatic renewal/);
 });

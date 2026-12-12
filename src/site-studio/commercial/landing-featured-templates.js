@@ -2,8 +2,8 @@
 export const FEATURED_TEMPLATE_LIMIT=4;
 export const FEATURED_TEMPLATE_ORDER=Object.freeze(["tpl_biostudio_v1","tpl_skillbridge_education_v1"]);
 export const FEATURED_TEMPLATE_CATALOGUE=Object.freeze([
- Object.freeze({packageId:"tpl_biostudio_v1",packageVersion:"1.0.0",schemaVersion:1,registryKey:"BIO_STUDIO_SCHEMA",manifestPath:"bio-studio/schema.json",name:"BioStudio",category:"Products & retail",description:"Show your products and connect directly on WhatsApp.",connection:"WhatsApp contact",icon:"shop"}),
- Object.freeze({packageId:"tpl_skillbridge_education_v1",packageVersion:"1.0.0",schemaVersion:1,registryKey:"SKILLBRIDGE_SCHEMA",manifestPath:"skillbridge-education/schema.json",name:"SkillBridge",category:"Education & coaching",description:"Present your courses and manage submitted enquiries.",connection:"Enquiry management",icon:"education"})
+ Object.freeze({packageId:"tpl_biostudio_v1",packageVersion:"1.0.0",schemaVersion:1,registryKey:"BIO_STUDIO_SCHEMA",manifestPath:"bio-studio/schema.json",name:"BioStudio",category:"Products & retail",description:"Show products. Connect on WhatsApp.",connection:"WhatsApp contact",icon:"shop"}),
+ Object.freeze({packageId:"tpl_skillbridge_education_v1",packageVersion:"1.0.0",schemaVersion:1,registryKey:"SKILLBRIDGE_SCHEMA",manifestPath:"skillbridge-education/schema.json",name:"SkillBridge",category:"Education & coaching",description:"Show courses. Manage enquiries.",connection:"Enquiry management",icon:"education"})
 ]);
 export function selectFeaturedTemplates(order=FEATURED_TEMPLATE_ORDER,catalogue=FEATURED_TEMPLATE_CATALOGUE,releases=[]){
  if(!Array.isArray(order)||!Array.isArray(catalogue)||!Array.isArray(releases))return [];

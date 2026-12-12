@@ -33,6 +33,22 @@ try{
    if(width>=390)assert.ok(cta.y+cta.height<=height+1,"CTA below initial viewport "+width+" "+colorScheme+" "+JSON.stringify(cta));
    async function fit(label){const m=await page.evaluate(()=>({w:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(m.scroll<=m.w+1,label+" horizontal overflow "+JSON.stringify(m));}
    await fit("initial "+width);
+   const typography=await page.evaluate(()=>{
+    const read=s=>{const el=document.querySelector(s),c=getComputedStyle(el);return {fontSize:parseFloat(c.fontSize),lineHeight:parseFloat(c.lineHeight),weight:c.fontWeight,family:c.fontFamily}};
+    return {hero:read(".bh h1"),lead:read(".bh-lead"),section:read(".bh-featured-heading h2"),card:read(".bh-value-item h3"),description:read(".bh-value-item p"),cta:read(".bh-main-cta"),benefits:[...document.querySelectorAll(".bh-value-item p")].map(el=>({height:el.getBoundingClientRect().height,lineHeight:parseFloat(getComputedStyle(el).lineHeight)}))};
+   });
+   const phone=width<=620;
+   assert.equal(typography.hero.fontSize,phone?28:width<=1000?34:40);
+   assert.equal(typography.section.fontSize,phone?22:28);
+   assert.equal(typography.card.fontSize,phone?16:18);
+   assert.equal(typography.description.fontSize,phone?14:16);
+   assert.equal(typography.cta.fontSize,phone?15:16);
+   assert.equal(typography.hero.weight,"750");
+   assert.match(typography.hero.family,/system-ui/);
+   assert.equal(typography.benefits.length,4);
+   for(const b of typography.benefits)assert.ok(b.height<=b.lineHeight*2+1,"Benefit exceeds two lines: "+JSON.stringify(b));
+   console.log("COMPUTED TYPE "+width+" "+colorScheme+" "+JSON.stringify(typography));
+
    const geometry=await page.evaluate(()=>{const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}};return {hero:rect(".bh-hero-copy"),heading:rect(".bh h1"),cta:rect(".bh-main-cta"),value:rect(".bh-value"),featured:rect(".bh-featured"),demo:rect(".bh-interactive"),public:rect(".bh-public-preview"),dashboard:rect(".bh-demo-dashboard"),nav:document.querySelectorAll(".bh nav a").length};});
    assert.equal(geometry.nav,2);
    assert.ok(Math.abs(geometry.heading.x+geometry.heading.w/2-width/2)<3,"Hero not centered");
