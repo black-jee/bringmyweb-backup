@@ -230,3 +230,54 @@ test("sample dashboard remains local, labelled and independent of device, colour
   assert.ok(nodes(tree).some(n=>n.props.className==="bh-featured"));
  }
 });
+
+test("conversion labels follow the selected template and every creation link retains its precise safe return target",()=>{
+ const render=harness();
+ for(const [tree,name,id] of [[render(),"BioStudio","tpl_biostudio_v1"],[click(render,"I teach or coach"),"My SkillBridge","tpl_skillbridge_education_v1"],[click(render,"I sell products"),"BioStudio","tpl_biostudio_v1"]]){
+  const all=nodes(tree);
+  assert.match(words(all.find(n=>n.props.className==="bh-start-context")),new RegExp("Start with "+name));
+  assert.match(words(all.find(n=>n.props.className==="bh-free-action")),new RegExp("Start with "+name));
+  const links=all.filter(n=>n.type==="a"&&n.props.href.startsWith("/signup?"));
+  assert.equal(links.length,3);
+  for(const link of links){
+   const url=new URL(link.props.href,"https://example.invalid");
+   assert.equal(url.origin,"https://example.invalid");
+   assert.equal(url.searchParams.get("next"),"/studio?page=template-preview&template="+id);
+   assert.deepEqual([...url.searchParams.keys()],["next"]);
+  }
+ }
+});
+test("essential free and paid access disclosures are visible without opening details",()=>{
+ const all=nodes(harness()()),section=all.find(n=>n.props.id==="free-access");
+ const stages=nodes(section).find(n=>n.props.className==="bh-access-stages");
+ assert.equal(stages.type,"ol");assert.equal(nodes(stages).filter(n=>n.type==="li").length,3);
+ const copy=words(stages);
+ assert.match(copy,/Free private website creation and preview/);
+ assert.match(copy,/One 24-hour free publishing trial per eligible account/);
+ assert.match(copy,/Choose a paid hosting period/);
+ assert.match(copy,/Current plans and prices are shown in your workspace before payment/);
+ assert.doesNotMatch(copy,/₹|INR|guaranteed/i);
+ const essential=words(nodes(section).find(n=>n.props.className==="bh-access-important"));
+ assert.match(essential,/public website pauses unless you purchase publishing access/);
+ assert.match(essential,/saved draft remains available/);
+ assert.match(essential,/No automatic renewal/);
+ const terms=words(nodes(section).find(n=>n.type==="details"));
+ assert.match(terms,/BringMyWeb address and hosting during the purchased period/);
+ assert.match(terms,/A personal domain is not included/);
+ assert.match(terms,/Content and upload limits may apply/);
+ assert.ok(!nodes(section).some(n=>n.type==="form"||n.props.onSubmit));
+});
+test("trust copy is factual and support and legal draft links stay feature gated",()=>{
+ for(const legal of [false,true])for(const support of [false,true]){
+  const tree=harness(legal,false,support)(),all=nodes(tree);
+  const trust=all.find(n=>n.props.className==="bh-trust-note");
+  assert.match(words(trust),/supported customer enquiries in your signed-in workspace/);
+  assert.match(words(trust),/not your private dashboard/);
+  assert.match(words(trust),/fictional data only/);
+  assert.ok(!nodes(trust).some(n=>n.type==="a"||n.type==="button"));
+  assert.equal(all.filter(n=>n.type==="a"&&n.props.href==="/?legal-preview=1").length,legal?1:0);
+  const help=all.filter(n=>n.type==="a"&&n.props.href==="/login?next="+encodeURIComponent("/studio?page=help"));
+  assert.equal(help.length,support?3:0);
+  if(support)assert.ok(help.some(n=>words(n).includes("Help & support")));
+ }
+});
