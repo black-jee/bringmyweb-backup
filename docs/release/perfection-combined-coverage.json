@@ -20,9 +20,12 @@
       "paths": [
         "tests/combined-browser/public-renderer.mjs",
         "tests/combined-browser/signed-in-inbox.mjs",
-        "tests/security-postgres/perfection-combined-catalog-roles.sql"
+        "tests/security-postgres/perfection-combined-catalog-roles.sql",
+        "tests/combined-browser/preview-zero-write.jsx",
+        "tests/combined-browser/preview-zero-write.html",
+        "tests/combined-browser/preview-zero-write.mjs"
       ],
-      "remaining": "Actual public legacy and structured submission linked to synthetic owner/project store and real customer inbox, privacy consent, mark-read and wrong-owner route runner added. Execution and actual disposable role/entitlement and preview zero-write tests still required. Actual legacy submit RPC, public entitlement composition and both insert triggers now drafted in catalog fixture; seven negative states, rate rollback and inbox RLS. Full structured submission RPC/consent database replay and preview zero-write still pending. Added real signed-in SkillBridge template preview device/sample switches, disabled legacy enquiry controls and zero submission/draft/publish RPC assertions. Structured preview and actual full structured database RPC lifecycle remain open."
+      "remaining": "Actual public legacy and structured submission linked to synthetic owner/project store and real customer inbox, privacy consent, mark-read and wrong-owner route runner added. Execution and actual disposable role/entitlement and preview zero-write tests still required. Actual legacy submit RPC, public entitlement composition and both insert triggers now drafted in catalog fixture; seven negative states, rate rollback and inbox RLS. Full structured submission RPC/consent database replay and preview zero-write still pending. Added real signed-in SkillBridge template preview device/sample switches, disabled legacy enquiry controls and zero submission/draft/publish RPC assertions. Structured preview and actual full structured database RPC lifecycle remain open. Separate real renderer zero-write callback and network assertions for legacy and structured preview prepared; browser execution pending."
     },
     {
       "id": "COMBINED-ROLE",

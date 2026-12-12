@@ -176,6 +176,7 @@ jobs:
           node tests/combined-browser/auth-sdk.mjs
           node tests/combined-browser/public-renderer.mjs
           node tests/combined-browser/signed-in-inbox.mjs
+          node tests/combined-browser/preview-zero-write.mjs
           kill "$server"
           wait "$server" || true
           VITE_SITE_AFFILIATE_ENABLED=false VITE_SITE_PUBLIC_REVIEWS_ENABLED=true VITE_SITE_TEMPLATE_ON_DEMAND_ENABLED=true ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/combined-owner-nested.log 2>&1 &
