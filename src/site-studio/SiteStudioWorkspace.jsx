@@ -537,7 +537,12 @@ function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialPr
       const ticketMessage = isReview ? `Rating: ${rating}/5 stars
 
 ${message.trim()}` : message.trim();
-      const payload={p_project_id:isReview?null:(projectId||null),p_category:isReview?"general_feedback":category,p_subject:ticketSubject,p_message:ticketMessage};
+      const payload = {
+        p_project_id: isReview ? null : (projectId || null),
+        p_category: isReview ? "general_feedback" : category,
+        p_subject: ticketSubject,
+        p_message: ticketMessage
+      };
       const request=LEGAL_ACCEPTANCE_PREVIEW?await supportRequestKey(user.id,payload,globalThis.crypto,window.sessionStorage):null;
       const {data,error:requestError}=request?await supabase.rpc("create_my_support_ticket_idempotent",{...payload,p_request_key:request.key}):await supabase.rpc("create_my_support_ticket",payload);
       if (requestError) {
