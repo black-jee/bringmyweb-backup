@@ -56,6 +56,10 @@ on:
       - "src/site-studio/finance-v2/affiliate-attention-model.js"
       - "tests/site-studio/customer-refund-discoverability.test.js"
       - "tests/site-studio/site-response-discoverability.test.js"
+      - "tests/site-studio/sample-preview.test.js"
+      - "src/site-studio/forms/UniversalFormLibrarySection.jsx"
+      - "src/site-studio/forms/form-submission.js"
+      - "src/site-studio/forms/privacy-contract.js"
       - "tests/finance-v2-browser/run-visibility.mjs"
       - "tests/finance-v2-browser/visibility-fixture.jsx"
 permissions:
