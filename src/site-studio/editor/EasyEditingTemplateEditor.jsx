@@ -18,6 +18,8 @@ import {
 } from "./simple-editor-collections.js";
 import "./easy-editing.css";
 import {getSmartStartSteps} from "./smart-start.js";
+import FlowFormEditor from "./FlowFormEditor.jsx";
+import {updateSkillForm} from "../packages/skillbridge-education/flow-form.js";
 import {flowSectionState,moveFlowSection,changeFlowSectionVisibility} from "./flow-sections.js";
 import {brandFooterMatch,updateFlowBrand,contentShortcuts} from "./flow-content.js";
 import StackModeDirectWorkspace from "./StackModeDirectWorkspace.jsx";
@@ -185,7 +187,7 @@ export default function EasyEditingTemplateEditor({
   useEffect(()=>{if(!isBio||(!uploading&&!saving&&!(isDirty&&(!recoveryScope||recoveryWarning))))return;const warn=event=>{event.preventDefault();event.returnValue="";};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);},[isBio,isDirty,recoveryScope,recoveryWarning,uploading,saving]);
 
   const updateBrand = value => { if (saving || operationRef.current) return; setDocument(current=>updateFlowBrand(manifest.packageId,current,value,syncBrandFooter)); };
-  const updateField = (sectionType, path, value) => { if (saving) return; if(flowEnabled&&sectionType==="header"&&path==="props.brandName"){updateBrand(value);return;} if(flowEnabled&&sectionType==="footer"&&path==="props.copyrightText")setSyncBrandFooter(false); setDocument((current) => ({
+  const updateField = (sectionType, path, value) => { if (saving) return; if(manifest.packageId===SKILL_PACKAGE&&sectionType==="enquiry_form"){if(operationRef.current)return;setDocument(current=>updateSkillForm(current,manifest,path.replace(/^props\./,""),value));return;} if(flowEnabled&&sectionType==="header"&&path==="props.brandName"){updateBrand(value);return;} if(flowEnabled&&sectionType==="footer"&&path==="props.copyrightText")setSyncBrandFooter(false); setDocument((current) => ({
     ...current,
     sections: current.sections.map((section) => section.type === sectionType
       ? { ...section, props: writePath(section.props, path, value) }
@@ -254,6 +256,7 @@ export default function EasyEditingTemplateEditor({
       editingContract, document, sectionId, target.getAttribute("data-av-path") || ""
     );
     if (!next) return;
+    if(manifest.packageId===SKILL_PACKAGE&&next.sectionType==="enquiry_form"){openStackEditing("enquiry_form");return;}
     clearCanvasSelection();
     selectedNodeRef.current = target;
     setSelection(next);
@@ -391,6 +394,7 @@ export default function EasyEditingTemplateEditor({
   const openFlowItems = () => { if (flowBusy) return; setFlowPreview(false); closePanel(); bioNav.navigate("products"); };
   const flowItemType=manifest.packageId===SKILL_PACKAGE?"services":"products";
   const flowHasItems=flowEnabled&&document.sections.some(section=>section.type===flowItemType);
+  const flowHasForm=manifest.packageId===SKILL_PACKAGE&&document.sections.some(section=>section.type==="enquiry_form");
   const openFlowSections = () => { if (flowBusy) return; setFlowPreview(false); clearCanvasSelection(); setSelection(null); setPanelMode("sections"); setPanelOpen(true); };
   const toggleFlowPreview = () => { if (flowBusy) return; closePanel(); setIntroOpen(false); setFlowPreview(value => !value); };
   return <main className="easy-editing" data-flow-edition={flowEnabled ? "true" : undefined} data-flow-preview={flowEnabled && flowPreview ? "true" : undefined} data-easy-editing-root data-theme="light" data-creative-device={isBio?previewDevice:undefined} data-creative-tour={tourStep||undefined}>
@@ -444,7 +448,7 @@ export default function EasyEditingTemplateEditor({
         <button type="button" role="tab" aria-selected={panelMode === "element"} className={panelMode === "element" ? "is-active" : ""} onClick={() => setPanelMode("element")}>Selected item</button>
         <button type="button" role="tab" aria-selected={panelMode === "stack"} className={panelMode === "stack" ? "is-active" : ""} onClick={() => openStackEditing()}>Page sections</button>
       </div>}
-      {panelMode==="content"&&<div className="easy-editing__panel-body flow-content-list">{flowHasItems&&<button type="button" className="easy-editing__secondary" disabled={flowBusy} onClick={openFlowItems}>{manifest.packageId===SKILL_PACKAGE?"Your courses":"Your products"}<span aria-hidden="true">›</span></button>}{quickContent.map(entry=><button type="button" className="easy-editing__secondary" key={entry.type+entry.path} disabled={flowBusy} onClick={()=>openQuickContent(entry)}>{entry.label}<span aria-hidden="true">›</span></button>)}<button type="button" className="easy-editing__secondary" disabled={flowBusy} onClick={()=>openStackEditing()}>All content and photos<span aria-hidden="true">›</span></button></div>}
+      {panelMode==="content"&&<div className="easy-editing__panel-body flow-content-list">{flowHasItems&&<button type="button" className="easy-editing__secondary" disabled={flowBusy} onClick={openFlowItems}>{manifest.packageId===SKILL_PACKAGE?"Your courses":"Your products"}<span aria-hidden="true">›</span></button>}{flowHasForm&&<button type="button" className="easy-editing__secondary" disabled={flowBusy} onClick={()=>openStackEditing("enquiry_form")}>Edit form<span aria-hidden="true">›</span></button>}{quickContent.map(entry=><button type="button" className="easy-editing__secondary" key={entry.type+entry.path} disabled={flowBusy} onClick={()=>openQuickContent(entry)}>{entry.label}<span aria-hidden="true">›</span></button>)}<button type="button" className="easy-editing__secondary" disabled={flowBusy} onClick={()=>openStackEditing()}>All content and photos<span aria-hidden="true">›</span></button></div>}
       {flowEnabled && panelMode === "element" && <button type="button" className="easy-editing__text-button" onClick={openFlowContent} disabled={flowBusy}>← All content</button>}
       {flowEnabled && panelMode === "stack" && <button type="button" className="easy-editing__text-button" onClick={openFlowSections} disabled={flowBusy}>← All sections</button>}
       {panelMode === "sections" && <div className="easy-editing__panel-body flow-section-list">
@@ -510,7 +514,7 @@ export default function EasyEditingTemplateEditor({
           <div className="easy-editing__stack-heading"><div><h3>{labelForSection(activeStackDefinition)}</h3><p>{activeStackDefinition.editor.length} editable settings</p></div>
             {activeStackDefinition.required === false && <label className="easy-editing__visibility"><input type="checkbox" checked={activeStackSection.enabled !== false} disabled={saving||Boolean(uploading)||(flowEnabled&&!(activeStackSection.enabled===false?flowSectionState(document,manifest,activeStackSection.id).canRestore:flowSectionState(document,manifest,activeStackSection.id).canHide))} onChange={(event) => { if (saving||operationRef.current) return; const visible=event.target.checked;setDocument((current) => flowEnabled?changeFlowSectionVisibility(current,manifest,activeStackSection.id,visible):({ ...current, sections: current.sections.map((item) => item.type === activeStackDefinition.type ? { ...item, enabled: visible }  : item) })); }}/><span>{activeStackSection.enabled === false ? "Show section" : "Visible"}</span></label>}
           </div>
-          {activeStackDefinition.editor.map((field) => renderField(activeStackDefinition, field))}
+          {flowHasForm&&activeStackDefinition.type==="enquiry_form"?<FlowFormEditor key={activeStackSection.id} document={document} manifest={manifest} setDocument={setDocument} busy={flowBusy}/>:activeStackDefinition.editor.map((field) => renderField(activeStackDefinition, field))}
           {activeStackDefinition.editor.length === 0 && <p className="easy-editing__note">This section has no editable settings declared yet. Its design is preserved.</p>}
         </div> : <p className="easy-editing__note">This section is not present in the current website document.</p>}
       </>}
