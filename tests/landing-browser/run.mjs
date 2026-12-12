@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import {mkdirSync} from "node:fs";
+mkdirSync("landing-screenshots",{recursive:true});
 import {chromium} from "playwright";
 const origin="http://127.0.0.1:4178";
 const rows=["tpl_biostudio_v1","tpl_skillbridge_education_v1"].map(package_id=>({package_id,package_version:"1.0.0",schema_version:1,is_active:true}));
@@ -31,6 +33,19 @@ try{
    if(width>=390)assert.ok(cta.y+cta.height<=height+1,"CTA below initial viewport "+width+" "+colorScheme+" "+JSON.stringify(cta));
    async function fit(label){const m=await page.evaluate(()=>({w:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(m.scroll<=m.w+1,label+" horizontal overflow "+JSON.stringify(m));}
    await fit("initial "+width);
+   const geometry=await page.evaluate(()=>{const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}};return {hero:rect(".bh-hero-copy"),heading:rect(".bh h1"),cta:rect(".bh-main-cta"),value:rect(".bh-value"),featured:rect(".bh-featured"),demo:rect(".bh-interactive"),public:rect(".bh-public-preview"),dashboard:rect(".bh-demo-dashboard"),nav:document.querySelectorAll(".bh nav a").length};});
+   assert.equal(geometry.nav,2);
+   assert.ok(Math.abs(geometry.heading.x+geometry.heading.w/2-width/2)<3,"Hero not centered");
+   assert.ok(geometry.cta.y<geometry.value.y&&geometry.value.y<geometry.featured.y&&geometry.featured.y<geometry.demo.y,"Incorrect section order");
+   if(width>760)assert.ok(Math.abs(geometry.public.y-geometry.dashboard.y)<2&&geometry.dashboard.x>geometry.public.x,"Desktop dashboard must be beside public website");
+   else assert.ok(geometry.dashboard.y>geometry.public.y,"Mobile dashboard must follow public website");
+   assert.equal(await page.locator(".bh-featured-cover").count(),2);
+   if(colorScheme==="light"&&(width===390||width===1440)){
+    await page.locator(".bh-featured-cover").first().waitFor({state:"visible"});
+    await page.screenshot({path:"landing-screenshots/"+width+"-initial.png",fullPage:true,animations:"disabled"});
+    const shot=await page.screenshot({type:"jpeg",quality:42,animations:"disabled"});
+    const encoded=shot.toString("base64");for(let i=0;i<encoded.length;i+=3500)console.log("VISUAL "+width+"-initial "+(i/3500)+" "+encoded.slice(i,i+3500));
+   }
    const keyboard=await page.evaluate(()=>{document.activeElement?.blur();return document.querySelector(".bh").getAttribute("class");});
    assert.equal(keyboard,"bh");
    await page.keyboard.press("Tab");
@@ -48,6 +63,11 @@ try{
    assert.equal(await page.locator(".bh-demo-count").innerText(),"1");
    await page.getByRole("button",{name:"View customer details"}).click();
    assert.match(await page.locator(".bh-demo-detail-list").innerText(),/priya@example.com/);
+   if(colorScheme==="light"&&(width===390||width===1440)){
+    await page.locator(".bh-interactive").screenshot({path:"landing-screenshots/"+width+"-connected.png",animations:"disabled"});
+    const shot=await page.locator(".bh-interactive").screenshot({type:"jpeg",quality:42,animations:"disabled"});
+    const encoded=shot.toString("base64");for(let i=0;i<encoded.length;i+=3500)console.log("VISUAL "+width+"-connected "+(i/3500)+" "+encoded.slice(i,i+3500));
+   }
    await page.getByRole("button",{name:"Mobile",exact:true}).click();
    await page.getByRole("button",{name:"Petrol & Platinum",exact:true}).click();
    assert.equal(await page.locator(".bh-demo-count").innerText(),"1");
