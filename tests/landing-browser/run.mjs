@@ -31,12 +31,20 @@ try{
    if(width>=390)assert.ok(cta.y+cta.height<=height+1,"CTA below initial viewport "+width+" "+colorScheme+" "+JSON.stringify(cta));
    async function fit(label){const m=await page.evaluate(()=>({w:document.documentElement.clientWidth,scroll:document.documentElement.scrollWidth}));assert.ok(m.scroll<=m.w+1,label+" horizontal overflow "+JSON.stringify(m));}
    await fit("initial "+width);
+   const keyboard=await page.evaluate(()=>{document.activeElement?.blur();return document.querySelector(".bh").getAttribute("class");});
+   assert.equal(keyboard,"bh");
+   await page.keyboard.press("Tab");
+   const focus=await page.evaluate(()=>({inLanding:document.activeElement?.closest(".bh")!==null,outline:getComputedStyle(document.activeElement).outlineStyle}));
+   assert.ok(focus.inLanding&&focus.outline!=="none","Keyboard focus must be visible");
+   const initialTiming=await page.evaluate(()=>{const n=performance.getEntriesByType("navigation")[0];return {domContentLoadedMs:Math.round(n?.domContentLoadedEventEnd||0),transferBytes:Math.round(n?.transferSize||0)};});
+   console.log("Local navigation metrics "+width+" "+colorScheme+" "+JSON.stringify(initialTiming));
    await page.getByRole("button",{name:"Try a WhatsApp enquiry"}).click();
    assert.equal(await page.locator(".bh-demo-inbox").count(),0);
    assert.match(await page.locator(".bh-demo-message").innerText(),/Not sent/);
    await page.getByRole("button",{name:/I teach or coach/}).click();
    assert.equal(await page.locator(".bh-demo-count").innerText(),"0");
-   await page.getByRole("button",{name:"Try a course enquiry"}).click();
+   const enquiryButton=page.getByRole("button",{name:"Try a course enquiry"});
+   await enquiryButton.focus();await page.keyboard.press("Enter");
    assert.equal(await page.locator(".bh-demo-count").innerText(),"1");
    await page.getByRole("button",{name:"View customer details"}).click();
    assert.match(await page.locator(".bh-demo-detail-list").innerText(),/priya@example.com/);
@@ -60,4 +68,33 @@ try{
   }
  }
  console.log("PASS "+cases+"/8 Chromium viewport/theme cases; all external requests intercepted; no deployment");
+ // Real DOM fail-closed verification of a mismatched or unavailable release catalogue.
+ for(const scenario of ["mismatch","denied"]){
+  const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block"});
+  const forbidden=[],errors=[];let reads=0;
+  await context.route("**/*",async route=>{
+   const req=route.request(),url=new URL(req.url());
+   if(url.origin===origin)return route.continue();
+   if(url.hostname==="vctyqqzedytovfsayqae.supabase.co"&&url.pathname==="/rest/v1/site_package_releases"){
+    const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET, OPTIONS","access-control-allow-headers":req.headers()["access-control-request-headers"]||"authorization,apikey,x-client-info,content-type"};
+    if(req.method()==="OPTIONS")return route.fulfill({status:204,headers:cors});
+    if(req.method()==="GET"){reads++;return route.fulfill({status:scenario==="denied"?403:200,contentType:"application/json",headers:cors,body:JSON.stringify(scenario==="denied"?{message:"synthetic denied"}:rows.map(r=>({...r,schema_version:999}))) });}
+   }
+   if(["image","font","stylesheet"].includes(req.resourceType()))return route.abort();
+   forbidden.push(req.method()+" "+url.pathname);return route.abort();
+  });
+  const page=await context.newPage();page.on("pageerror",e=>errors.push(e.message));
+  const response=page.waitForResponse(r=>r.url().includes("/rest/v1/site_package_releases")&&r.request().method()==="GET");
+  await page.goto(origin,{waitUntil:"domcontentloaded"});
+  await response;
+  await page.locator(".bh-main-cta").waitFor({state:"visible"});
+  await page.getByRole("button",{name:/I teach or coach/}).click();
+  await page.getByRole("button",{name:"Try a course enquiry"}).click();
+  assert.equal(await page.locator(".bh-demo-count").innerText(),"1");
+  assert.equal(await page.locator(".bh-featured-card").count(),0);
+  assert.match(await page.locator(".bh-main-cta").getAttribute("href"),/tpl_skillbridge_education_v1/);
+  assert.deepEqual(errors,[]);assert.deepEqual(forbidden,[]);assert.ok(reads>=1);
+  await context.close();console.log("PASS featured catalogue "+scenario+" — fails closed, sample and signup remain usable");
+ }
+ console.log("PASS 2/2 additional catalogue failure scenarios");
 }finally{await browser.close();}
