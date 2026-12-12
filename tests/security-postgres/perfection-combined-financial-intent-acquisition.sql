@@ -473,5 +473,34 @@ begin
   raise exception 'Terminal upgrade reopened';
  exception when object_not_in_prerequisite_state then if sqlerrm<>'commercial_terminal_intent_cannot_reopen' then raise;end if;end;
 end $intent_acquisition$;
+-- Independent Testing001 authorization parity, catalog-only evidence.
+-- Assert the replay has no implicit PUBLIC, application-role, or column grants.
+do $intent_acl$
+declare n text; role_name text; obj oid; matches integer;
+begin
+ foreach n in array array['bmw_affiliate_attributions','bmw_affiliate_program_settings','bmw_affiliates','commercial_test_acquisitions','commercial_test_exception_rate_release','commercial_test_partner_rates','commercial_test_upgrade_reservation_cancels','site_publishing_orders','commercial_test_exception_revocations','commercial_test_quotes','commercial_test_reservations'] loop
+  select c.oid into strict obj from pg_class c join pg_namespace s on s.oid=c.relnamespace where s.nspname='private' and c.relname=n and c.relkind='r';
+  if not exists(select 1 from pg_class c where c.oid=obj and pg_get_userbyid(c.relowner)='postgres'
+    and c.relacl::text='{postgres=arwdDxtm/postgres}' and c.relrowsecurity and not c.relforcerowsecurity)
+    or exists(select 1 from pg_policy where polrelid=obj)
+    or exists(select 1 from pg_attribute where attrelid=obj and attnum>0 and not attisdropped and attacl is not null)
+  then raise exception 'Intent parent authorization parity mismatch: %',n; end if;
+  foreach role_name in array array['anon','authenticated','service_role'] loop
+   if has_table_privilege(role_name,obj,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+      or has_any_column_privilege(role_name,obj,'SELECT,INSERT,UPDATE,REFERENCES')
+   then raise exception 'Intent parent role privilege: % %',n,role_name; end if;
+  end loop;
+ end loop;
+ foreach n in array array['commercial_test_assert_new_intent','commercial_test_exception_rate_at','commercial_test_rate_at','commercial_record_test_acquisition','commercial_test_freeze_affiliate','commercial_test_guard_new_order'] loop
+  select count(*) into matches from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='private' and p.proname=n;
+  if matches<>1 then raise exception 'Missing or ambiguous intent function: %',n;end if;
+  select p.oid into strict obj from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='private' and p.proname=n;
+  if not exists(select 1 from pg_proc p where p.oid=obj and pg_get_userbyid(p.proowner)='postgres' and p.proacl::text='{postgres=X/postgres}')
+  then raise exception 'Intent function ACL mismatch: %',n;end if;
+  foreach role_name in array array['anon','authenticated','service_role'] loop
+   if has_function_privilege(role_name,obj,'EXECUTE') then raise exception 'Intent function role privilege: % %',n,role_name;end if;
+  end loop;
+ end loop;
+end $intent_acl$;
 rollback to savepoint intent_acquisition_guard_replay;
 \echo INTENT_FREEZE_AND_ACQUISITION_GUARDS_PREPARED
