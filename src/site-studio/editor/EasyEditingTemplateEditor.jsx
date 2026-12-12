@@ -364,7 +364,8 @@ export default function EasyEditingTemplateEditor({
   const flowBusy = saving || Boolean(uploading);
   const openFlowDesign = () => { if (flowBusy) return; setFlowPreview(false); closePanel(); bioNav.navigate("hub"); };
   const openFlowContent = () => { if (flowBusy) return; setFlowPreview(false); openStackEditing(); };
-  const toggleFlowPreview = () => { if (flowBusy) return; closePanel(); setFlowPreview(value => !value); };
+  const openFlowSections = () => { if (flowBusy) return; setFlowPreview(false); clearCanvasSelection(); setSelection(null); setPanelMode("sections"); setPanelOpen(true); };
+  const toggleFlowPreview = () => { if (flowBusy) return; closePanel(); setIntroOpen(false); setFlowPreview(value => !value); };
   return <main className="easy-editing" data-flow-edition={flowEnabled ? "true" : undefined} data-flow-preview={flowEnabled && flowPreview ? "true" : undefined} data-easy-editing-root data-theme="light" data-creative-device={isBio?previewDevice:undefined} data-creative-tour={tourStep||undefined}>
     <header className="easy-editing__bar">
       <button type="button" className="easy-editing__back" onClick={onExit} disabled={saving || Boolean(uploading)}>← Exit editor</button>
@@ -382,8 +383,8 @@ export default function EasyEditingTemplateEditor({
       </div>
       {issues.length>0&&<p className="easy-editing__action-hint" role="status">Fix the highlighted content issues before saving or publishing.</p>}
     </header>
-    {isBio&&!bioCustomizing&&!introOpen&&tourStep===0&&<button type="button" className="creative-help-link" onClick={()=>setIntroOpen(true)}>Need help editing?</button>}
-    {introOpen&&!bioCustomizing&&<div className="creative-intro" role="region" aria-label="Getting started with editing"><strong>Make your website yours</strong><p>Start with Change layout, choose a section design, customize your content, then select Done and Save changes. Desktop preview gives you a wider canvas; mobile editing is always available.</p><div><button type="button" onClick={()=>finishIntro("desktop")}>Use desktop preview</button><button type="button" onClick={()=>finishIntro("mobile")}>Continue on mobile</button><button type="button" onClick={()=>finishIntro()}>Skip</button></div></div>}
+    {isBio&&!bioCustomizing&&!flowPreview&&!introOpen&&tourStep===0&&<button type="button" className="creative-help-link" onClick={()=>setIntroOpen(true)}>Need help editing?</button>}
+    {introOpen&&!bioCustomizing&&!flowPreview&&<div className="creative-intro" role="region" aria-label="Getting started with editing"><strong>Make your website yours</strong><p>Start with Design, choose a section layout, customize your content, then save your changes. Desktop preview gives you a wider canvas; mobile editing is always available.</p><div><button type="button" onClick={()=>finishIntro("desktop")}>Use desktop preview</button><button type="button" onClick={()=>finishIntro("mobile")}>Continue on mobile</button><button type="button" onClick={()=>finishIntro()}>Skip</button></div></div>}
     {error && !bioCustomizing && <p className="easy-editing__error" role="alert">{error}</p>}
     {!bioCustomizing && <section className="easy-editing__canvas" aria-label="Website preview">
       <div className="easy-editing__canvas-hint">{flowEnabled&&flowPreview?"WEBSITE PREVIEW":"YOUR WEBSITE PREVIEW"} <span>{flowEnabled&&flowPreview?"Read-only preview · Return to editing to make changes":"Tap content to edit · Save your draft before leaving"}</span></div>
@@ -394,22 +395,34 @@ export default function EasyEditingTemplateEditor({
     {flowEnabled && !bioCustomizing && !flowPreview && <nav className="flow-studio-dock" aria-label="Creative Studio tools">
       <button type="button" className="ss-editor-content-action" onClick={openFlowContent} disabled={flowBusy}><PenLine size={22} aria-hidden="true"/><strong>Content</strong><small>Words &amp; photos</small></button>
       <button type="button" className="ss-editor-layout-action" data-creative-tour-target="layout" onClick={openFlowDesign} disabled={flowBusy}><LayoutTemplate size={22} aria-hidden="true"/><strong>Design</strong><small>Layouts &amp; colours</small></button>
-      <button type="button" onClick={openFlowContent} disabled={flowBusy}><Layers size={22} aria-hidden="true"/><strong>Sections</strong><small>Manage your site</small></button>
+      <button type="button" onClick={openFlowSections} disabled={flowBusy}><Layers size={22} aria-hidden="true"/><strong>Sections</strong><small>Manage your site</small></button>
     </nav>}
     {panelOpen && !bioCustomizing && <aside
       className={"easy-editing__panel" + (panelMode === "stack" ? " is-stack-mode" : "")}
       role="dialog"
-      aria-label={panelMode === "stack" ? "Stack editing panel" : "Edit selected website content"}
+      aria-label={panelMode === "sections" ? "Manage website sections" : panelMode === "stack" ? "Stack editing panel" : "Edit selected website content"}
       style={{ "--easy-panel-x": panelOffset.x + "px", "--easy-panel-y": panelOffset.y + "px" }}
     >
       <div className="easy-editing__panel-head" onPointerDown={startPanelDrag} onPointerMove={movePanelDrag} onPointerUp={stopPanelDrag} onPointerCancel={stopPanelDrag}>
-        <div className="easy-editing__panel-title"><span>{panelMode === "stack" ? "EDIT PAGE SECTION" : "EDIT SELECTED ITEM"}</span><h2>{panelMode === "stack" ? (activeStackDefinition ? labelForSection(activeStackDefinition) : "Website sections") : (selectedField ? elementTitle : "Select an item")}</h2><p>{panelMode === "stack" ? "Choose a part of your page to edit." : (selectedDefinition ? labelForSection(selectedDefinition) : "Tap an editable item on the website")}</p></div>
+        <div className="easy-editing__panel-title"><span>{panelMode === "sections" ? "YOUR WEBSITE" : panelMode === "stack" ? "EDIT PAGE SECTION" : "EDIT SELECTED ITEM"}</span><h2>{panelMode === "sections" ? "Website sections" : panelMode === "stack" ? (activeStackDefinition ? labelForSection(activeStackDefinition) : "Website sections") : (selectedField ? elementTitle : "Select an item")}</h2><p>{panelMode === "sections" ? "Choose a section to edit, hide or restore." : panelMode === "stack" ? "Choose a part of your page to edit." : (selectedDefinition ? labelForSection(selectedDefinition) : "Tap an editable item on the website")}</p></div>
         <button type="button" aria-label="Close editing panel" onClick={closePanel}>×</button>
       </div>
-      <div className="easy-editing__mode-switch" role="tablist" aria-label="Easy Editing method">
+      {panelMode !== "sections" && <div className="easy-editing__mode-switch" role="tablist" aria-label="Easy Editing method">
         <button type="button" role="tab" aria-selected={panelMode === "element"} className={panelMode === "element" ? "is-active" : ""} onClick={() => setPanelMode("element")}>Selected item</button>
         <button type="button" role="tab" aria-selected={panelMode === "stack"} className={panelMode === "stack" ? "is-active" : ""} onClick={() => openStackEditing()}>Page sections</button>
-      </div>
+      </div>}
+      {flowEnabled && panelMode === "stack" && <button type="button" className="easy-editing__text-button" onClick={openFlowSections} disabled={flowBusy}>← All sections</button>}
+      {panelMode === "sections" && <div className="easy-editing__panel-body flow-section-list">
+        {sectionDefinitions.map(definition => {
+          const section = document.sections.find(item => item.type === definition.type);
+          if (!section) return null;
+          return <div className="flow-section-row" key={definition.type}>
+            <div><strong>{labelForSection(definition)}</strong><small>{section.enabled === false ? "Hidden" : "Visible"}</small></div>
+            <button type="button" className="easy-editing__secondary" disabled={flowBusy} onClick={() => openStackEditing(definition.type)}>Edit</button>
+            {definition.required === false && <button type="button" className="easy-editing__secondary" disabled={flowBusy} onClick={() => { if (operationRef.current) return; setDocument(current => ({...current, sections:current.sections.map(item => item.type === definition.type ? {...item, enabled:item.enabled === false} : item)})); }}>{section.enabled === false ? "Restore" : "Hide"}</button>}
+          </div>;
+        })}
+      </div>}
       {panelMode === "element" && selectedField && selectedSection && <div className="easy-editing__panel-body">
         <div className="easy-editing__field"><label htmlFor={"easy-element-" + activeElementField?.id}>{activeElementField?.label || humanize(activeElementField?.id || selectedField.id)}</label>
           <EasyField
@@ -457,7 +470,7 @@ export default function EasyEditingTemplateEditor({
       <footer className="easy-editing__panel-footer"><span>Done closes this panel. Save changes stores your draft.</span><button type="button" disabled={saving||Boolean(uploading)} onClick={closePanel}>Done</button></footer>
     </aside>}
     {bioCustomizing && <StackModeErrorBoundary onClose={bioNav.exit}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onClose={bioNav.exit} previewDevice={previewDevice} onPreviewDeviceChange={setPreviewDevice} showSampleImages={showSampleImages} onShowSampleImagesChange={setShowSampleImages} bioNav={bioNav} bioTools={{onDoneItem:async()=>{if(await save())bioNav.back();},onEditContent:type=>{bioNav.exit();openStackEditing(type);},uploadPhoto:uploadBioPhoto,saving,busy:saving||Boolean(uploading),uploadError:error,canUndo,canRedo,undo,redo,isDirty,recoveryWarning,recoveryProtected:Boolean(recoveryScope)&&!recoveryWarning}}/></StackModeErrorBoundary>}
-    {tourStep>0&&!introOpen&&!(isBio&&bioNav.crop)&&<aside className="creative-tour" role="region" aria-label="Editing tutorial" aria-live="polite"><small>GETTING STARTED · {tourStep} OF 4</small><strong>{["","Start with Change layout","Explore your website","Return to Easy Editing","Save your changes"][tourStep]}</strong><p>{["","Open Change layout to see the full customization workspace.","Tap a website section to explore layouts, or use the design tools. Changes are yours to keep or undo.","Choose Done when ready. Your selected preview device will remain the same.","Use Save changes to store your draft. Publishing is a separate action."][tourStep]}</p><div>{tourStep===1?<button type="button" disabled={saving||Boolean(uploading)} onClick={()=>{closePanel();bioNav.navigate("hub");}}>Open Change layout</button>:tourStep===2?<button type="button" onClick={()=>setTourStep(3)}>Next</button>:tourStep===3?<button type="button" disabled={saving||Boolean(uploading)} onClick={()=>bioNav.exit()}>Return to editor</button>:<button type="button" onClick={finishTour}>Finish tutorial</button>}<button type="button" onClick={finishTour}>Skip tutorial</button></div></aside>}
+    {tourStep>0&&!flowPreview&&!introOpen&&!(isBio&&bioNav.crop)&&<aside className="creative-tour" role="region" aria-label="Editing tutorial" aria-live="polite"><small>GETTING STARTED · {tourStep} OF 4</small><strong>{["","Start with Design","Explore your website","Return to Creative Studio","Save your changes"][tourStep]}</strong><p>{["","Open Design to see the customization workspace.","Tap a website section to explore layouts, or use the design tools. Changes are yours to keep or undo.","Choose Done when ready. Your selected preview device will remain the same.","Use Save changes to store your draft. Publishing is a separate action."][tourStep]}</p><div>{tourStep===1?<button type="button" disabled={saving||Boolean(uploading)} onClick={()=>{closePanel();bioNav.navigate("hub");}}>Open Design</button>:tourStep===2?<button type="button" onClick={()=>setTourStep(3)}>Next</button>:tourStep===3?<button type="button" disabled={saving||Boolean(uploading)} onClick={()=>bioNav.exit()}>Return to editor</button>:<button type="button" onClick={finishTour}>Finish tutorial</button>}<button type="button" onClick={finishTour}>Skip tutorial</button></div></aside>}
     {isBio && bioNav.crop && <BioPhotoEditor file={bioNav.crop.file} ratio={bioNav.crop.ratio} onCancel={()=>bioNav.finish(null)} onApply={file=>bioNav.finish(file)}/>}
     {stackModeOpen && <StackModeErrorBoundary onClose={() => setStackModeOpen(false)}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onUploadImage={onUploadImage} onAssetUploaded={(result) => setAssetUrls((current) => ({ ...current, [result.assetId]: result.publicUrl }))} onClose={() => setStackModeOpen(false)} /></StackModeErrorBoundary>}
     {isBio&&recoveryWarning&&!bioCustomizing&&<div className="easy-editing__validation" role="status">{recoveryWarning}</div>}

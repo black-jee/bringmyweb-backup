@@ -136,7 +136,6 @@
 .easy-editing[data-flow-edition="true"] .easy-editing__bar .easy-editing__actions>.is-primary{background:#4169C9;color:#fff;border-color:#4169C9}
 .easy-editing[data-flow-edition="true"] .easy-editing__render [data-av-path][data-easy-selected="true"]{outline:2px solid #4169C9;outline-offset:2px}
 .easy-editing[data-flow-preview="true"] .easy-editing__render [data-av-path]{cursor:default}
-.easy-editing[data-flow-preview="true"] .easy-editing__render [data-av-path]:focus-visible{outline:none}
 .flow-studio-dock{position:sticky;bottom:0;z-index:21;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;width:min(760px,100%);box-sizing:border-box;margin:auto auto 0;padding:10px 12px max(10px,env(safe-area-inset-bottom));background:#F8FAFF;border:1px solid #B8C8DF;border-radius:18px 18px 0 0;box-shadow:0 -6px 22px #25344E12}
 .flow-studio-dock>button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-width:0;min-height:62px;border:1px solid transparent;background:#E7EDF7;border-radius:12px;color:#25344E;font:600 13px system-ui;cursor:pointer;padding:8px 4px}
 .flow-studio-dock>button svg{color:#4169C9}
@@ -146,3 +145,10 @@
 .flow-studio-dock>button:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:760px){.easy-editing[data-flow-edition="true"] .easy-editing__bar .easy-editing__actions{grid-template-columns:repeat(4,minmax(0,1fr))}.easy-editing[data-flow-edition="true"] .easy-editing__bar .easy-editing__actions>button{grid-column:span 1}.easy-editing[data-flow-edition="true"] .easy-editing__bar .easy-editing__actions>.easy-editing__save,.easy-editing[data-flow-edition="true"] .easy-editing__bar .easy-editing__actions>.is-primary{grid-column:span 2}.easy-editing[data-flow-edition="true"]:has(.easy-editing__panel) .easy-editing__canvas{padding-bottom:70dvh}}
 @media(prefers-reduced-motion:reduce){.flow-studio-dock>button{transition:none}}
+
+/* Flow section index uses the existing manifest and document actions. */
+.flow-section-list{display:grid;gap:8px;align-content:start}
+.flow-section-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:10px;border:1px solid #B8C8DF;border-radius:12px;background:#fff}
+.flow-section-row>div{flex:1;min-width:100px;display:grid;gap:3px;color:#25344E;font-size:13px}
+.flow-section-row small{color:#536580;font-weight:400;font-size:11px}
+.flow-section-row button{min-height:44px;padding:6px 10px;border-radius:9px}
