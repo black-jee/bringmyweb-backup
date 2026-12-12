@@ -12,6 +12,7 @@ on:
       - "src/site-studio/refresh/effortless-my-sites.css"
       - "tests/site-studio/my-sites-dashboard.test.js"
       - "tests/site-studio/refresh-shell-contract.test.js"
+      - "src/site-studio/reconstruction/WebsiteActionDialog.jsx"
       - "tests/site-studio/workspace-interactions.test.js"
       - ".github/workflows/my-sites-effortless-validation.yml"
   workflow_dispatch:

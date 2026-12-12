@@ -1541,7 +1541,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       const recovery=loadBioRecovery(loaded,site.id);
       const urls = await loadActiveSiteAssetUrls(recovery.document||loaded.document, site.id, request);
       if (!commitLoadedWebsite(request, {...loaded,recovery}, site.id, urls, site.status)) return;
-      if (destination === "publish-plans") {
+      if (destination === "test-payments" && COMMERCIAL_PRICING_PREVIEW) {
+        setTestPaymentLoading(true);
+        setScreenState("test-payments");
+      } else if (destination === "publish-plans") {
         setTestPaymentLoading(true);
         setScreenState("publish-plans");
       } else setScreenState("editor-mode");
@@ -2654,13 +2657,15 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (navigator.clipboard?.writeText) {
         await navigator.clipboard.writeText(url);
         setNotice("Public link copied.");
-        return;
+        return true;
       }
-      if (fallbackCopy()) setNotice("Public link copied.");
-      else setNotice("Copy is unavailable here. Copy this link: " + url);
+      if (fallbackCopy()) { setNotice("Public link copied."); return true; }
+      setNotice("Copy is unavailable here. Copy this link: " + url);
+      return false;
     } catch {
-      if (fallbackCopy()) setNotice("Public link copied.");
-      else setNotice("Copy is unavailable here. Copy this link: " + url);
+      if (fallbackCopy()) { setNotice("Public link copied."); return true; }
+      setNotice("Copy is unavailable here. Copy this link: " + url);
+      return false;
     }
   };
 
@@ -3379,7 +3384,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           </div>
           {error && <div className="studio-alert studio-reference-alert" role="alert">{error} <button className="studio-secondary" type="button" onClick={()=>void loadSites()} disabled={loading}>Try again</button></div>}
           {sites.length ? sortedSites.length ? <div className={"studio-site-grid studio-site-grid-v2 studio-reference-site-grid"+(siteView==="list"?" bmw-library-list":"")}>
-            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} templateName={getSiteStudioTemplate(siteDraftIndex[site.id]?.package_id)?.metadata.name} access={cardStatus.access[site.id]} payment={cardStatus.payments[site.id]} onManage={selectedSite=>void openSite(selectedSite,"publish-plans")} onRefreshStatus={()=>void loadSites()} statusLoading={loading} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} showEnquiries={showSiteResponseInbox(siteDraftIndex[site.id],enquiryCounts[site.id])} onUnpublish={unpublish} onRename={renameSite} onDelete={LEGAL_ACCEPTANCE_PREVIEW?requestSiteDeletion:undefined} onBilling={() => setScreen("billing")} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setSupportInitialKind("message"); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
+            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} templateName={getSiteStudioTemplate(siteDraftIndex[site.id]?.package_id)?.metadata.name} access={cardStatus.access[site.id]} payment={cardStatus.payments[site.id]} onManage={siteDraftIndex[site.id]?.id?selectedSite=>void openSite(selectedSite,"publish-plans"):undefined} onPaymentHistory={COMMERCIAL_PRICING_PREVIEW&&siteDraftIndex[site.id]?.id?selectedSite=>void openSite(selectedSite,"test-payments"):undefined} onRefreshStatus={()=>void loadSites()} statusLoading={loading} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={loading?null:enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} showEnquiries={showSiteResponseInbox(siteDraftIndex[site.id],enquiryCounts[site.id])} onUnpublish={unpublish} onRename={renameSite} onDelete={LEGAL_ACCEPTANCE_PREVIEW?requestSiteDeletion:undefined} onBilling={()=>{setFinanceRecoveryRequested(false);setScreen("billing");}} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setSupportInitialKind("message"); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
           </div> : <div className="studio-empty studio-workspace-no-results studio-reference-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching websites</h2><p>Try another name or change the selected status.</p><button className="studio-secondary" type="button" onClick={()=>{setSiteSearch("");setSiteFilter("all");}}>Clear search and filters</button></div> : <div className="studio-empty studio-reference-empty"><div className="studio-empty-icon"><LayoutDashboard size={24}/></div><h2>Create your first website</h2><p>Choose a design, make it yours and go online when you’re ready.</p><button className="studio-primary effortless-create" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={18}/> Create website</button></div>}
           </>}
         </section>

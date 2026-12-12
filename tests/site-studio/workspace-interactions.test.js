@@ -226,7 +226,7 @@ test("My Sites keeps real account identity and live workspace status in the shar
 
 test("My Sites preserves actual edit, preview, public link, enquiries and unpublish actions", () => {
   for (const callback of ["onEdit={openSite}", "onPreview={openPreview}", "onCopyLink={copyPublicLink}", "onOpenEnquiries={openEnquiries}", "onUnpublish={unpublish}"]) assert.ok(workspace.includes(callback));
-  for (const action of ["Edit website", "Preview", "Open website", "Copy link", "Rename", "Make website private"]) assert.ok(siteCard.includes(action));
+  for (const action of ["Edit website", "Preview", "Open website", "Copy website link", "Rename", "Make website private"]) assert.ok(siteCard.includes(action));
   assert.doesNotMatch(siteCard, /Preview website/);
   assert.match(siteCard, /countReady\?", "\+enquiryCount\+" total"/);
   assert.match(workspaceCss, /@media\(max-width:700px\)/);

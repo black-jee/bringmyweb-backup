@@ -36,6 +36,7 @@ export default function WebsiteActionDialog({ action, onCancel, onConfirm, busy 
         <button type="button" aria-label="Close dialog" className="bmw-action-close" onClick={cancel} disabled={busy}><X size={19}/></button>
       </div>
       <h2 id="bmw-action-title">{rename ? "Rename website" : planSwitch ? "Switch publishing plan?" : "Make website private?"}</h2>
+      {rename&&<p className="bmw-deletion-site-name">{action.site.name}</p>}
       <p id="bmw-action-description">{rename ? "Choose a new name for your workspace. Your public link and saved content will remain unchanged." : planSwitch ? "Switch to " + action.plan.label + " for ₹" + action.plan.amountRupees + "? If the earlier payment arrives later, support will review it for a manual refund." : "Visitors will no longer be able to open the public link for " + action.site.name + ". Your saved website will remain in your workspace. Your original plan validity continues; making it private does not trigger a refund or an additional charge."}</p>
       {rename && <label className="bmw-action-field">Website name<input autoFocus value={name} maxLength={80} required onChange={event=>setName(event.target.value)} disabled={busy}/><small>{name.length}/80 characters</small></label>}
       <div className="bmw-action-buttons">

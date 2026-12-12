@@ -98,3 +98,20 @@
 .studio-my-sites-shell .effortless-site-card .bmw-library-actions .bmw-library-public-actions {display:flex;flex-wrap:wrap;gap:8px}
 .studio-my-sites-shell .effortless-site-card .bmw-library-actions .effortless-open-action {flex:1 0 100%;box-sizing:border-box;min-height:48px;border:1px solid #CBD5E1;background:#fff;color:#0F172A;border-radius:12px;font-size:14px}
 .studio-my-sites-shell .effortless-site-card .bmw-library-actions>.effortless-private-preview {min-height:44px;background:#fff;color:#4338CA;font-size:13px}
+
+/* My Sites management rows: distinct destinations, verified feedback, accessible dialogs. */
+.studio-my-sites-shell .effortless-site-card .bmw-library-support-actions {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding-top:8px}
+.studio-my-sites-shell .effortless-site-card .bmw-library-support-actions>button {display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:48px;text-align:left;padding:8px 4px;border:0;color:#475569}
+.studio-my-sites-shell .effortless-management-copy {display:grid;gap:2px;flex:1;min-width:0;overflow-wrap:anywhere}
+.studio-my-sites-shell .effortless-management-copy strong {color:#0F172A;font-size:13px;font-weight:650;line-height:1.4}
+.studio-my-sites-shell .effortless-management-copy small {color:#64748B;font-size:12px;font-weight:400;line-height:1.4}
+.studio-my-sites-shell .effortless-site-card .bmw-library-support-actions>button>svg {flex:none}
+.studio-my-sites-shell .effortless-site-card .effortless-copy-feedback {font-size:12px;color:#475569;line-height:1.5;overflow-wrap:anywhere}
+.studio-my-sites-shell .effortless-site-card .effortless-copy-feedback:empty {display:none}
+.studio-my-sites-shell .effortless-site-card .effortless-copy-feedback>a {color:#4338CA;text-decoration:underline}
+.studio-my-sites-shell .bmw-website-action-dialog {border-color:#E2E8F0;border-radius:20px;color:#0F172A}
+.studio-my-sites-shell .bmw-website-action-dialog .bmw-action-primary {background:var(--effortless-gradient);color:#fff;border-color:transparent}
+.studio-my-sites-shell .bmw-website-action-dialog .bmw-action-danger {background:#B91C1C;color:#fff;border-color:transparent}
+.studio-my-sites-shell .bmw-website-action-dialog .bmw-action-field input {background:#F8FAFC;color:#0F172A;border-radius:12px}
+.studio-my-sites-shell .bmw-website-action-dialog .bmw-action-buttons>button {min-height:48px;border-radius:12px}
+.studio-my-sites-shell .bmw-website-action-dialog :is(button,input):focus-visible {outline:3px solid #4338CA;outline-offset:2px}

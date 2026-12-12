@@ -40,7 +40,7 @@ test("Reconstructed site cards preserve every existing website operation", async
   assert.match(source, /bmw-library-more/);
   assert.match(source, /bmw-library-menu/);
   assert.match(source, /<Bell size=\{16\}\/>/);
-  assert.match(source, /countReady=Number.isInteger\(enquiryCount\)/);
+  assert.match(source, /countReady=Number\.isSafeInteger\(enquiryCount\)&&enquiryCount>=0/);
   assert.match(source, /countReady\?enquiryCount:"—"/);
 });
 
@@ -185,9 +185,9 @@ test("Effortless card layout supports long names, isolated real preview frames, 
 test("Effortless next actions preserve the fixed Edit slot and protected existing destinations",async()=>{
  const [card,workspace]=await Promise.all([readFile(cardPath,"utf8"),readFile(workspacePath,"utf8")]);
  assert.ok(card.indexOf('onClick={()=>onEdit(site)}')<card.indexOf('className="effortless-next-action"'));
- assert.match(card,/view.action==="billing"\?onBilling\(site\):view.action==="manage"&&onManage\?onManage\(site\):view.action==="refresh"&&onRefreshStatus\?onRefreshStatus\(\):onPreview\(site\)/);
+ assert.match(card,/view.action==="billing"\?showPaymentHistory\(\):view.action==="manage"&&onManage\?onManage\(site\):view.action==="refresh"&&onRefreshStatus\?onRefreshStatus\(\):onPreview\(site\)/);
  assert.match(card,/onClick=\{\(\)=>onPreview\(site\)\}/);
- assert.match(workspace,/onManage=\{selectedSite=>void openSite\(selectedSite,"publish-plans"\)\}/);
+ assert.match(workspace,/onManage=\{siteDraftIndex\[site.id\]\?\.id\?selectedSite=>void openSite\(selectedSite,"publish-plans"\):undefined\}/);
  assert.match(workspace,/onRefreshStatus=\{\(\)=>void loadSites\(\)\}/);
  assert.match(workspace,/readPayments:COMMERCIAL_PRICING_PREVIEW/);
  assert.doesNotMatch(card,/\.rpc\(|\.functions\.invoke\(|Razorpay|startPaidCheckout/);
@@ -197,4 +197,37 @@ test("Effortless next actions preserve the fixed Edit slot and protected existin
  assert.match(reader,/validateHistory\(r.data,null\)/);
  assert.match(reader,/controller.abort\(\)/);
  assert.match(reader,/result.scope===scope/);
+});
+
+
+test("Effortless management routes plans and payment history to the selected website and retains account Billing",async()=>{
+ const [card,workspace]=await Promise.all([readFile(cardPath,"utf8"),readFile(workspacePath,"utf8")]);
+ assert.match(card,/const showPaymentHistory=\(\)=>onPaymentHistory\?onPaymentHistory\(site\):onBilling\(site\)/);
+ assert.match(card,/const showPlans=\(\)=>onManage\?onManage\(site\):onBilling\(site\)/);
+ assert.match(card,/onClick=\{showPlans\}/);
+ assert.match(card,/onClick=\{showPaymentHistory\}/);
+ assert.match(workspace,/onPaymentHistory=\{COMMERCIAL_PRICING_PREVIEW&&siteDraftIndex\[site.id\]\?\.id\?selectedSite=>void openSite\(selectedSite,"test-payments"\):undefined\}/);
+ assert.match(workspace,/destination === "test-payments" && COMMERCIAL_PRICING_PREVIEW/);
+ assert.match(workspace,/projectId=\{activeDraft.projectId\} sites=\{sites\} disabled=\{checkoutBusy\} onRecover=/);
+ assert.match(workspace,/onBilling=\{\(\)=>\{setFinanceRecoveryRequested\(false\);setScreen\("billing"\);\}\}/);
+ assert.match(card,/onDelete&&<button/);
+ assert.match(card,/onClick=\{act\(\(\)=>onUnpublish\(site\)\)\}/);
+ assert.match(card,/menu.current.querySelector\("summary"\)\?\.focus\(\);/);
+ assert.match(workspace,/await deleteUnusedDraft\(supabase,site.id,status\)/);
+});
+
+test("Effortless copy feedback is website-bound and never claims success before the clipboard confirms it",async()=>{
+ const [card,workspace]=await Promise.all([readFile(cardPath,"utf8"),readFile(workspacePath,"utf8")]);
+ assert.match(card,/if\(!published\|\|!site.slug\|\|busy\|\|copyLock.current\)return/);
+ assert.match(card,/const copied=await onCopyLink\(site.slug\)/);
+ assert.match(card,/copyGeneration.current===generation.*copied===true\?"copied":"unavailable"/);
+ assert.match(card,/\[site.id,site.slug,published\]/);
+ assert.match(card,/published&&copyFeedback\?\.slug===site.slug/);
+ assert.match(card,/Copy is unavailable. Select this link/);
+ assert.match(workspace,/await navigator.clipboard.writeText\(url\);\s*setNotice\("Public link copied."\);\s*return true/);
+ assert.match(workspace,/if \(fallbackCopy\(\)\) \{ setNotice\("Public link copied."\); return true; \}/);
+ assert.match(workspace,/setNotice\("Copy is unavailable here. Copy this link: " \+ url\);\s*return false/);
+ assert.match(card,/countReady=Number\.isSafeInteger\(enquiryCount\)&&enquiryCount>=0/);
+ assert.match(card,/countReady\?enquiryCount\+" total enquiries":"Count unavailable"/);
+ assert.match(workspace,/enquiryCount=\{loading\?null:enquiryCounts\[site.id\]\}/);
 });
