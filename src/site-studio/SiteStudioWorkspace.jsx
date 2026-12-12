@@ -53,6 +53,7 @@ import SitePrivacySettings from "./forms/SitePrivacySettings.jsx";
 import "./forms/unified-responses-inbox.css";
 import "./reconstruction/customer-pages.css";
 import "./reconstruction/billing-workspace.css";
+import BillingWebsiteFocus from "./finance-v2/BillingWebsiteFocus.jsx";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Bell, CheckCircle2, ChevronRight, CreditCard, ExternalLink, Globe2, LayoutDashboard, LayoutGrid, List, LogOut, Plus, RefreshCw, Search, Settings, ShieldCheck, Sparkles, X } from "lucide-react";
 import { supabase } from "../services/supabase/client.js";
 import { SUPABASE_URL } from "../services/supabase/config.js";
@@ -2813,24 +2814,24 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   </StudioRefreshShell>;
 
   if (screen === "billing" && COMMERCIAL_PRICING_PREVIEW) return <StudioRefreshShell className="studio-billing-page" activeScreen="billing" breadcrumb={financeRecoveryRequested?"Payment recovery":"Billing"} onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} {...accountRefundProps} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
-    <section className="studio-dashboard bmw-billing-layout bmw-billing-v2">
+    <section className="studio-dashboard bmw-billing-layout bmw-billing-v2 bmw-billing-fresh">
       <div className="bmw-page-heading bmw-billing-heading"><h1>{financeRecoveryRequested?"Payment recovery":"Billing"}</h1><p>{financeRecoveryRequested?"Check the original payment before starting another checkout.":"Your websites, payments and refunds."}</p></div>
       {error&&<div className="studio-alert bmw-billing-page-error" role="alert">{error}</div>}
       {financeRecoveryRequested?<button type="button" className="studio-secondary" disabled={Boolean(reconcilingTransactionId)} onClick={()=>setFinanceRecoveryRequested(false)}>Back to billing overview</button>:<>
-        <div className="bmw-billing-columns">
+        <BillingWebsiteFocus sites={sites}>{({selected,selectSite,scope,setAll,onAttention,attentionRequest})=><div className="bmw-billing-columns">
           <div className="bmw-billing-sites">
-            <FinanceWebsiteAccess key={user.id} billingView client={supabase} sites={sites} sitesLoading={loading} sitesUnconfirmed={Boolean(error)&&sites.length===0} onReloadSites={()=>void loadSites()} disabled={busy} onManage={site=>void openSite(site,"publish-plans")} onCreate={()=>setScreen("templates")}/>
+            <FinanceWebsiteAccess key={user.id} billingView focusedSiteId={selected} onSelectSite={selectSite} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} client={supabase} sites={sites} sitesLoading={loading} sitesUnconfirmed={Boolean(error)&&sites.length===0} onReloadSites={()=>void loadSites()} disabled={busy} onManage={site=>void openSite(site,"publish-plans")} onCreate={()=>setScreen("templates")}/>
             {sites.length>0&&<p className="bmw-billing-recovery-hint">Already tried paying? <a href="#billing-payment-activity" onClick={event=>{const target=document.getElementById("billing-payment-activity");if(target){event.preventDefault();target.focus({preventScroll:true});target.scrollIntoView({block:"start"});}}}>Check payment history</a> before paying again.</p>}
           </div>
           <div className="bmw-billing-activity" id="billing-payment-activity" tabIndex={-1} role="region" aria-label="Transactions and payment recovery">
-            <FinanceHistory key={user.id+":all"} billingView client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")}/>
+            <FinanceHistory key={user.id+":all"} billingView billingScope={scope} onBillingScopeAll={setAll} onAttention={onAttention} attentionRequest={attentionRequest} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")}/>
             {refundUpdatesPreview&&CUSTOMER_SUPPORT_ENABLED&&<div className="fv2-card fv2-refund-shortcut"><div><h2>Refund help</h2><p>Open the existing refund support screen.</p></div><button type="button" className="studio-secondary" disabled={busy} onClick={()=>{setSupportProjectId("");setSupportInitialKind("refund");setScreen("help");}}>Open refund requests</button></div>}
           </div>
-        </div>
+        </div>}</BillingWebsiteFocus>
         {customerIdentityPreview&&<CustomerIdentityPanel key={user.id+":billing-identity"} client={supabase} disabled={busy}/> }
         {CUSTOMER_SUPPORT_ENABLED&&<section className="fv2-card bmw-billing-support" aria-label="Payment support"><div className="fv2-section-heading"><h2>Payment support</h2><p>Need help with a charge, receipt or earlier payment?</p></div><button className="studio-secondary" type="button" disabled={busy} onClick={()=>{setSupportProjectId("");setSupportInitialKind("message");setScreen("help");}}>Contact support</button></section>}
       </>}
-      <LegacyHistoryArchive archive needsRecovery={financeRecoveryRequested}><CommercialBillingHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy||Boolean(reconcilingTransactionId)} onManage={site=>void openSite(site,"publish-plans")} onReconcile={reconcileTestPaymentTransaction} onRefreshAccess={()=>void loadBillingStatuses()}/></LegacyHistoryArchive>
+      <LegacyHistoryArchive archive needsRecovery={financeRecoveryRequested}><CommercialBillingHistory key={user.id+":all"} billingIdentity client={supabase} sites={sites} disabled={busy||Boolean(reconcilingTransactionId)} onManage={site=>void openSite(site,"publish-plans")} onReconcile={reconcileTestPaymentTransaction} onRefreshAccess={()=>void loadBillingStatuses()}/></LegacyHistoryArchive>
       <p className="bmw-billing-footnote">Test Mode only. Test payments never activate Production access.</p>
     </section>
   </StudioRefreshShell>;

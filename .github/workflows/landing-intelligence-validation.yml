@@ -1,0 +1,77 @@
+name: Landing page isolated validation (no deployment)
+on:
+  push:
+    branches: ["work/landing-intelligence-20261212"]
+    paths:
+      - "src/site-studio/commercial/BusinessHome.jsx"
+      - "src/site-studio/commercial/business-home.css"
+      - "tests/site-studio/business-home-interactions.test.js"
+      - "tests/landing-browser/**"
+      - "tests/site-studio/landing-featured-templates.test.js"
+      - "tests/site-studio/public-homepage-entry.test.js"
+      - "tests/site-studio/workspace-interactions.test.js"
+      - "src/site-studio/commercial/landing-featured-templates.js"
+      - "src/site-studio/SiteStudioApp.jsx"
+      - "src/site-studio/packages/registry.js"
+      - "src/site-studio/packages/**/schema.json"
+      - ".github/workflows/landing-intelligence-validation.yml"
+permissions:
+  contents: read
+concurrency:
+  group: landing-intelligence-validation
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Verify deployment exclusion
+        run: node --input-type=module -e 'import fs from "node:fs"; import assert from "node:assert/strict"; assert.equal(JSON.parse(fs.readFileSync("vercel.json","utf8")).git.deploymentEnabled["work/landing-intelligence-20261212"],false)'
+      - name: Focused landing and authentication regression
+        run: node --test tests/site-studio/business-home-interactions.test.js tests/site-studio/landing-featured-templates.test.js tests/site-studio/public-homepage-entry.test.js tests/site-studio/auth-routing.test.js tests/site-studio/affiliate-client.test.js tests/site-studio/commercial-discovery-ui.test.js tests/site-studio/legal-draft-release.test.js
+      - name: Complete application build and all required prebuild checks (synthetic Preview configuration)
+        env:
+          VERCEL: "1"
+          VERCEL_ENV: preview
+          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: synthetic-public-test-key-not-a-real-credential
+          VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY: "true"
+          VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED: "true"
+          VITE_SITE_TRIAL_ACTIVATION_ENABLED: "false"
+          VITE_SITE_TEST_PAYMENT_LANE_ENABLED: "false"
+          VITE_SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED: "false"
+          VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY: "false"
+          VITE_SITE_R2_READ_ENABLED: "false"
+          VITE_SITE_R2_UPLOAD_ENABLED: "false"
+        run: |
+          npm run build -- --base /
+          test -s dist/index.html
+          test -s dist/serene-studio-preview.html
+          test -s dist/bhavishya/index.html
+          test -s dist/404.html
+      - name: Install pinned Chromium test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Built landing browser validation (all external traffic mocked)
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite preview --base / --host 127.0.0.1 --port 4178 --strictPort > /tmp/landing-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4178/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:4178/ >/dev/null
+          node tests/landing-browser/run.mjs || { cat /tmp/landing-vite.log; exit 1; }

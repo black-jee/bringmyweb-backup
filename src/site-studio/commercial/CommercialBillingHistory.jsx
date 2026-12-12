@@ -1,10 +1,11 @@
 import React,{useEffect,useRef,useState} from "react";
 import "./commercial-price-showcase.css";
+import {billingSiteIdentity} from "../finance-v2/billing-website-focus.js";
 import {groupHistory} from "../finance-v2/billing-history-presentation.js";
 import {fetchHistoryPage,historyKey,historyPresentation} from "./commercial-test-history.js";
 const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const date=v=>new Date(v).toLocaleString("en-IN");
-export function CommercialBillingHistory({client,projectId=null,sites=[],onManage,onReconcile,onRefreshAccess,disabled=false}){
+export function CommercialBillingHistory({client,projectId=null,sites=[],onManage,onReconcile,onRefreshAccess,disabled=false,billingIdentity=false}){
  const [cursors,setCursors]=useState([null]),[revision,setRevision]=useState(0),[result,setResult]=useState(null);
  const [checking,setChecking]=useState(null),[actionMessage,setActionMessage]=useState("");
  const lock=useRef(false),mounted=useRef(false);
@@ -43,7 +44,7 @@ export function CommercialBillingHistory({client,projectId=null,sites=[],onManag
     const p=historyPresentation(row),site=sites.find(s=>s.id===row.project_id);
     return <article className="bmw-billing-record" key={historyKey(row)}>
      <div className="bmw-billing-record__main">
-      <span className="bmw-billing-record__site">{site?.name||"Saved website"}</span>
+      <span className="bmw-billing-record__site">{billingIdentity?billingSiteIdentity(site,row.project_id).label:site?.name||"Saved website"}</span>
       <strong>{p.term}</strong>
       <div className="bmw-money-history-total"><strong>{money(row.quoted_amount_minor)}</strong><span>{row.payment_status==="paid"?"Verified payment amount":row.payment_status==="historical_recorded_paid"?"Historical recorded amount":"Order amount · "+p.status}</span></div>
       <p>{p.mode} · Ordered {date(row.order_created_at)}</p>
