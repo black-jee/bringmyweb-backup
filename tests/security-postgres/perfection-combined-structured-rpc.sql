@@ -612,3 +612,284 @@ do $unchanged$ begin
  if (select status from public.site_form_submissions where submission_key='structured-fixture-001')<>'read' then raise exception 'Actual inbox status isolation failed';end if;
 end $unchanged$;
 \echo STRUCTURED_RPC_VISIBILITY_OWNER_AND_ACL_PASSED
+
+-- Scoped actual version write / deletion triggers from read-only Testing001 metadata.
+-- No publication trial/acceptance trigger here: their remaining dependency trees
+-- require separate exact replay. All changes occur inside a disposable savepoint.
+savepoint version_write_trigger_replay;
+reset role;
+create table private.site_r2_asset_reservations(
+ project_id uuid not null,asset_id text not null check(asset_id ~ '^ast_[A-Za-z0-9_-]{4,64}$'),
+ owner_user_id uuid not null,reserved_bytes bigint not null check(reserved_bytes between 1 and 3145728),
+ state text not null default 'reserved' check(state in ('reserved','stored','quarantined')),
+ cleanup_claim uuid,created_at timestamptz not null default now(),stored_at timestamptz,primary key(project_id,asset_id));
+alter table private.site_r2_asset_reservations enable row level security;
+revoke all on private.site_r2_asset_reservations from public,anon,authenticated,service_role;
+grant select,insert,update,delete on private.site_r2_asset_reservations to service_role;
+create table private.site_test_payment_lane_settings(
+ singleton boolean primary key default true check(singleton is true),enabled boolean not null default false,
+ fixture_project_id uuid references public.site_projects(id) on delete restrict,fixture_owner_user_id uuid,updated_at timestamptz not null default now(),
+ check((fixture_project_id is null and fixture_owner_user_id is null) or (fixture_project_id is not null and fixture_owner_user_id is not null)));
+alter table private.site_test_payment_lane_settings enable row level security;
+revoke all on private.site_test_payment_lane_settings from public,anon,authenticated,service_role;
+create table public.site_privacy_draft_configs(
+ id uuid primary key default gen_random_uuid(),project_id uuid not null references public.site_projects(id) on delete cascade,owner_user_id uuid not null references auth.users(id) on delete cascade,
+ form_id text not null check(form_id ~ '^[a-z][a-z0-9-]{1,39}$'),form_version text not null check(form_version ~ '^[0-9]+\.[0-9]+\.[0-9]+$'),config jsonb not null check(jsonb_typeof(config)='object'),
+ updated_at timestamptz not null default now(),unique(project_id,form_id,form_version));
+alter table public.site_privacy_draft_configs enable row level security;
+revoke all on public.site_privacy_draft_configs from public,anon,authenticated,service_role;
+grant select on public.site_privacy_draft_configs to authenticated;
+create policy "owners read their draft privacy configurations" on public.site_privacy_draft_configs for select to authenticated using(owner_user_id=(select auth.uid()));
+CREATE OR REPLACE FUNCTION private.site_r2_document_refs(p_doc jsonb, p_depth integer DEFAULT 0)
+ RETURNS text[]
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+declare ids text[]:='{}'; sub text[]; item record; child jsonb; value text;
+begin
+ if p_doc is null or p_depth is null or p_depth<0 or p_depth>32
+  or octet_length(p_doc::text)>2097152 then return null; end if;
+ if jsonb_typeof(p_doc)='object' then
+  for item in select e.key,e.value from jsonb_each(p_doc) e loop
+   child:=item.value;
+   if item.key~*'asset_?id$' and jsonb_typeof(child)='string' then
+    value:=child#>>'{}';
+    if left(value,7)='ast_r2_' then
+     if value !~ '^ast_r2_[A-Za-z0-9_-]{8,58}$' then return null; end if;
+     ids:=array_append(ids,value);
+    end if;
+   elsif item.key='treeJson' and jsonb_typeof(child)='string' then
+    begin child:=(child#>>'{}')::jsonb; exception when others then return null; end;
+    sub:=private.site_r2_document_refs(child,p_depth+1);
+    if sub is null then return null; end if;
+    ids:=ids||sub;
+   elsif jsonb_typeof(child) in ('object','array') then
+    sub:=private.site_r2_document_refs(child,p_depth+1);
+    if sub is null then return null; end if;
+    ids:=ids||sub;
+   end if;
+   if cardinality(ids)>1000 then return null; end if;
+  end loop;
+ elsif jsonb_typeof(p_doc)='array' then
+  for child in select e.value from jsonb_array_elements(p_doc) e loop
+   sub:=private.site_r2_document_refs(child,p_depth+1);
+   if sub is null then return null; end if;
+   ids:=ids||sub;
+   if cardinality(ids)>1000 then return null; end if;
+  end loop;
+ end if;
+ return array(select distinct x from unnest(ids) x order by x);
+end $function$;
+revoke all on function private.site_r2_document_refs(jsonb,integer) from public,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION private.guard_site_r2_document_refs()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare ids text[]; asset text;
+begin
+ ids:=private.site_r2_document_refs(new.document);
+ if ids is null then raise exception 'site_r2_reference_document_uncertain' using errcode='22023'; end if;
+ if cardinality(ids)=0 then return new; end if;
+ if current_setting('transaction_isolation')<>'read committed' then
+  raise exception 'site_r2_reference_isolation_required' using errcode='40001'; end if;
+ perform pg_advisory_xact_lock(hashtextextended('site-r2-document-v1:'||new.project_id::text,0));
+ if not exists(select 1 from public.site_projects p where p.id=new.project_id and p.owner_user_id=new.owner_user_id) then
+  raise exception 'site_r2_reference_unavailable' using errcode='42501'; end if;
+ foreach asset in array ids loop
+  perform 1 from private.site_r2_asset_reservations r
+   where r.project_id=new.project_id and r.asset_id=asset and r.owner_user_id=new.owner_user_id
+    and r.state='stored' and r.cleanup_claim is null for share;
+  if not found then raise exception 'site_r2_reference_unavailable' using errcode='42501'; end if;
+ end loop;
+ return new;
+end $function$;
+revoke all on function private.guard_site_r2_document_refs() from public,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION private.enforce_site_form_privacy_publish_gate()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_section jsonb;
+  v_raw jsonb;
+  v_form jsonb;
+  v_config jsonb;
+begin
+  if jsonb_typeof(new.document -> 'sections') <> 'array' then
+    return new;
+  end if;
+  for v_section in select value from jsonb_array_elements(new.document -> 'sections')
+  loop
+    if v_section ->> 'type' <> 'universal_form' then continue; end if;
+    v_raw := v_section #> '{props,formConfig}';
+    if v_raw is null then
+      raise exception 'site_form_definition_invalid' using errcode = '22023';
+    end if;
+    begin
+      if jsonb_typeof(v_raw) = 'string' then v_form := (v_raw #>> '{}')::jsonb;
+      else v_form := v_raw;
+      end if;
+    exception when others then
+      raise exception 'site_form_definition_invalid' using errcode = '22023';
+    end;
+    select config into v_config
+    from public.site_privacy_draft_configs
+    where project_id = new.project_id
+      and owner_user_id = new.owner_user_id
+      and form_id = v_form ->> 'formId'
+      and form_version = v_form ->> 'formVersion';
+    if v_config is null then
+      raise exception 'site_privacy_approval_required' using errcode = '22023';
+    end if;
+    perform private.validate_site_form_privacy_config(v_config, v_form);
+  end loop;
+  return new;
+end;
+$function$;
+revoke all on function private.enforce_site_form_privacy_publish_gate() from public,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION private.snapshot_site_form_privacy()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_section jsonb;
+  v_raw jsonb;
+  v_form jsonb;
+  v_config jsonb;
+begin
+  if jsonb_typeof(new.document -> 'sections') <> 'array' then
+    return new;
+  end if;
+  for v_section in select value from jsonb_array_elements(new.document -> 'sections')
+  loop
+    if v_section ->> 'type' <> 'universal_form' then continue; end if;
+    v_raw := v_section #> '{props,formConfig}';
+    if v_raw is null then continue; end if;
+    begin
+      if jsonb_typeof(v_raw) = 'string' then v_form := (v_raw #>> '{}')::jsonb;
+      else v_form := v_raw;
+      end if;
+    exception when others then
+      raise exception 'site_form_definition_invalid' using errcode = '22023';
+    end;
+    select config into v_config
+    from public.site_privacy_draft_configs
+    where project_id = new.project_id
+      and owner_user_id = new.owner_user_id
+      and form_id = v_form ->> 'formId'
+      and form_version = v_form ->> 'formVersion';
+    if v_config is null then
+      raise exception 'site_privacy_approval_required' using errcode = '22023';
+    end if;
+    perform private.validate_site_form_privacy_config(v_config, v_form);
+    insert into public.site_privacy_config_versions(
+      project_id, site_version_id, owner_user_id, form_id, form_version,
+      notice_version, config_snapshot, config_hash
+    ) values (
+      new.project_id, new.id, new.owner_user_id, v_form ->> 'formId',
+      v_form ->> 'formVersion', v_config ->> 'noticeVersion',
+      v_config, md5(v_config::text)
+    ) on conflict (site_version_id, form_id, form_version) do nothing;
+  end loop;
+  return new;
+end;
+$function$;
+revoke all on function private.snapshot_site_form_privacy() from public,anon,authenticated,service_role;
+
+CREATE OR REPLACE FUNCTION private.detach_site_test_payment_fixture_before_project_delete()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  update private.site_test_payment_lane_settings
+     set fixture_owner_user_id = null,
+         fixture_project_id = null
+   where fixture_project_id = old.id;
+
+  return old;
+end;
+$function$;
+revoke all on function private.detach_site_test_payment_fixture_before_project_delete() from public,anon,authenticated,service_role;
+create trigger guard_site_r2_version_refs before insert or update of document,project_id,owner_user_id on public.site_versions for each row execute function private.guard_site_r2_document_refs();
+create trigger site_versions_privacy_publish_gate before insert on public.site_versions for each row execute function private.enforce_site_form_privacy_publish_gate();
+create trigger site_versions_privacy_snapshot after insert on public.site_versions for each row execute function private.snapshot_site_form_privacy();
+create trigger detach_site_test_payment_fixture_before_project_delete before delete on public.site_projects for each row execute function private.detach_site_test_payment_fixture_before_project_delete();
+
+do $writeproof$ declare
+ p uuid:='20000000-0000-4000-8000-000000000001';u uuid:='10000000-0000-4000-8000-000000000002';other uuid:='10000000-0000-4000-8000-000000000003';
+ newv uuid:='31000000-0000-4000-8000-000000000001';pv uuid:='31000000-0000-4000-8000-000000000002';delp uuid:='21000000-0000-4000-8000-000000000001';
+ doc jsonb:=current_setting('fixture.structured_document')::jsonb;conf jsonb;fid text;fver text;asset text:='ast_r2_fixture123';
+begin
+ select config_snapshot into strict conf from public.site_privacy_config_versions where site_version_id='30000000-0000-4000-8000-000000000001';
+ fid:=doc#>>'{sections,0,props,formConfig,formId}';fver:=doc#>>'{sections,0,props,formConfig,formVersion}';
+ if fid is null or fver is null then raise exception 'Structured document identity absent';end if;
+ -- Confirm the actual R2 parser denies malformed imported tree JSON and IDs.
+ if private.site_r2_document_refs('{"treeJson":"not-json"}') is not null or private.site_r2_document_refs('{"imageAssetId":"ast_r2_bad!"}') is not null then raise exception 'Uncertain R2 document accepted';end if;
+ if private.site_r2_document_refs(jsonb_build_object('imageAssetId',asset,'items',jsonb_build_array(jsonb_build_object('asset_id',asset)))) is distinct from array[asset] then raise exception 'R2 reference identity/dedup mismatch';end if;
+ -- Use a non-form document to exercise storage write guard independently.
+ begin
+  insert into public.site_versions(id,project_id,owner_user_id,version_number,package_id,package_version,schema_version,document) values(newv,p,u,2,'tpl_skillbridge_education_v1','1.0.0',1,jsonb_build_object('sections',jsonb_build_array(),'imageAssetId',asset));
+  raise exception 'Unreserved R2 asset accepted';
+ exception when insufficient_privilege then if sqlerrm<>'site_r2_reference_unavailable' then raise;end if;end;
+ insert into private.site_r2_asset_reservations(project_id,asset_id,owner_user_id,reserved_bytes,state) values(p,asset,other,100,'stored');
+ begin
+  insert into public.site_versions(id,project_id,owner_user_id,version_number,package_id,package_version,schema_version,document) values(newv,p,u,2,'tpl_skillbridge_education_v1','1.0.0',1,jsonb_build_object('sections',jsonb_build_array(),'imageAssetId',asset));
+  raise exception 'Foreign R2 asset accepted';
+ exception when insufficient_privilege then if sqlerrm<>'site_r2_reference_unavailable' then raise;end if;end;
+ update private.site_r2_asset_reservations set owner_user_id=u,cleanup_claim=gen_random_uuid() where project_id=p and asset_id=asset;
+ begin
+  insert into public.site_versions(id,project_id,owner_user_id,version_number,package_id,package_version,schema_version,document) values(newv,p,u,2,'tpl_skillbridge_education_v1','1.0.0',1,jsonb_build_object('sections',jsonb_build_array(),'imageAssetId',asset));
+  raise exception 'Cleanup-claimed R2 asset accepted';
+ exception when insufficient_privilege then if sqlerrm<>'site_r2_reference_unavailable' then raise;end if;end;
+ update private.site_r2_asset_reservations set cleanup_claim=null,state='reserved' where project_id=p and asset_id=asset;
+ begin
+  insert into public.site_versions(id,project_id,owner_user_id,version_number,package_id,package_version,schema_version,document) values(newv,p,u,2,'tpl_skillbridge_education_v1','1.0.0',1,jsonb_build_object('sections',jsonb_build_array(),'imageAssetId',asset));
+  raise exception 'Unstored R2 asset accepted';
+ exception when insufficient_privilege then if sqlerrm<>'site_r2_reference_unavailable' then raise;end if;end;
+ update private.site_r2_asset_reservations set state='stored',stored_at=now() where project_id=p and asset_id=asset;
+ insert into public.site_versions(id,project_id,owner_user_id,version_number,package_id,package_version,schema_version,document) values(newv,p,u,2,'tpl_skillbridge_education_v1','1.0.0',1,jsonb_build_object('sections',jsonb_build_array(),'imageAssetId',asset));
+ if not exists(select 1 from public.site_versions where id=newv and document->>'imageAssetId'=asset) then raise exception 'Stored exact R2 asset not retained';end if;
+ begin
+  update public.site_versions set document=jsonb_set(document,'{imageAssetId}','"ast_r2_bad!"') where id=newv;
+  raise exception 'Malformed R2 update accepted';
+ exception when invalid_parameter_value then if sqlerrm<>'site_r2_reference_document_uncertain' then raise;end if;end;
+ -- The actual privacy publish gate must reject absent or foreign approvals.
+ begin
+  insert into public.site_versions(id,project_id,owner_user_id,version_number,package_id,package_version,schema_version,document) values(pv,p,u,3,'tpl_skillbridge_education_v1','1.0.0',1,doc);
+  raise exception 'Unapproved structured publication accepted';
+ exception when invalid_parameter_value then if sqlerrm<>'site_privacy_approval_required' then raise;end if;end;
+ insert into public.site_privacy_draft_configs(project_id,owner_user_id,form_id,form_version,config) values(p,other,fid,fver,conf);
+ begin
+  insert into public.site_versions(id,project_id,owner_user_id,version_number,package_id,package_version,schema_version,document) values(pv,p,u,3,'tpl_skillbridge_education_v1','1.0.0',1,doc);
+  raise exception 'Foreign privacy approval accepted';
+ exception when invalid_parameter_value then if sqlerrm<>'site_privacy_approval_required' then raise;end if;end;
+ update public.site_privacy_draft_configs set owner_user_id=u,config='{}' where project_id=p;
+ begin
+  insert into public.site_versions(id,project_id,owner_user_id,version_number,package_id,package_version,schema_version,document) values(pv,p,u,3,'tpl_skillbridge_education_v1','1.0.0',1,doc);
+  raise exception 'Invalid privacy approval accepted';
+ exception when invalid_parameter_value then null;end;
+ if exists(select 1 from public.site_versions where id=pv) or exists(select 1 from public.site_privacy_config_versions where site_version_id=pv) then raise exception 'Failed publication left a row';end if;
+ update public.site_privacy_draft_configs set config=conf where project_id=p;
+ insert into public.site_versions(id,project_id,owner_user_id,version_number,package_id,package_version,schema_version,document) values(pv,p,u,3,'tpl_skillbridge_education_v1','1.0.0',1,doc);
+ if (select count(*) from public.site_privacy_config_versions where site_version_id=pv and owner_user_id=u and project_id=p and form_id=fid and form_version=fver and config_snapshot=conf and config_hash=md5(conf::text) and notice_version=conf->>'noticeVersion')<>1 then raise exception 'Privacy snapshot binding mismatch';end if;
+ update public.site_privacy_draft_configs set config=jsonb_set(config,'{noticeVersion}','"9.9.9"') where project_id=p;
+ if not exists(select 1 from public.site_privacy_config_versions where site_version_id=pv and config_snapshot=conf and config_hash=md5(conf::text)) then raise exception 'Historical privacy snapshot changed';end if;
+ -- Deletion trigger clears only the matching disposable payment fixture link.
+ insert into public.site_projects(id,owner_user_id,slug,status,name) values(delp,u,'fixture-delete-trigger','draft','Fixture deletion');
+ insert into private.site_test_payment_lane_settings(singleton,enabled,fixture_project_id,fixture_owner_user_id) values(true,false,delp,u);
+ delete from public.site_projects where id=delp;
+ if exists(select 1 from public.site_projects where id=delp) or not exists(select 1 from private.site_test_payment_lane_settings where singleton and not enabled and fixture_project_id is null and fixture_owner_user_id is null) then raise exception 'Fixture deletion binding not detached';end if;
+end $writeproof$;
+rollback to savepoint version_write_trigger_replay;
+\echo ACTUAL_VERSION_WRITE_PRIVACY_R2_AND_DELETE_TRIGGER_REPLAY_PASSED
