@@ -32,3 +32,9 @@ export function readConflictCopy(storage,scope,validate){
  if(!scope)return null;
  try{const r=JSON.parse(storage.getItem(scope));return r?.version===1&&r.scope===scope&&r.document&&validate(r.document)?r.document:null;}catch{return null;}
 }
+
+// Explicit navigation restoration, never triggered by selecting a canvas field.
+export function restoreEditorViewport(browser,position){
+ if(!Number.isFinite(position)||typeof browser?.requestAnimationFrame!=="function"||typeof browser?.scrollTo!=="function")return false;
+ browser.requestAnimationFrame(()=>browser.scrollTo({top:Math.max(0,position),behavior:"instant"}));return true;
+}

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {canAutoSave,flowSaveStatus,normalizeFlowContext,readFlowContext,writeFlowContext,readConflictCopy} from "../../src/site-studio/editor/flow-reliability.js";
+import {canAutoSave,flowSaveStatus,normalizeFlowContext,readFlowContext,writeFlowContext,readConflictCopy,restoreEditorViewport} from "../../src/site-studio/editor/flow-reliability.js";
 import {bioRecoveryScope,writeBioRecovery} from "../../src/site-studio/packages/bio-studio/draft-recovery.js";
 const doc={metadata:{templateFamily:"bio-studio"},sections:[{id:"sec_products",type:"products",props:{items:[{id:"item1"}]}}]};
 const store=()=>{const m=new Map();return {getItem:k=>m.get(k)||null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};};
@@ -9,3 +9,5 @@ test("status never confuses local retention with server save",()=>{assert.equal(
 test("context uses exact owner project draft scope and no customer fields",()=>{const storage=store(),key=bioRecoveryScope("owner","site","draft");assert.ok(writeFlowContext(storage,key,{device:"mobile",section:"products",panel:"product:item1",scroll:120,secret:"ignored"},doc));assert.deepEqual(readFlowContext(storage,key,doc),{device:"mobile",section:"products",panel:"product:item1",scroll:120});assert.equal(readFlowContext(storage,bioRecoveryScope("other","site","draft"),doc),null);assert.equal(readFlowContext(storage,bioRecoveryScope("owner","other","draft"),doc),null);});
 test("stale item and invalid position are normalized safely",()=>{assert.deepEqual(normalizeFlowContext({device:"bad",section:"missing",panel:"product:missing",scroll:-99},doc),{device:"auto",section:"",panel:"products",scroll:0});assert.equal(readFlowContext(null,"scope",doc),null);});
 test("conflict copy is read-only and cannot cross scopes",()=>{const storage=store(),key=bioRecoveryScope("a","b","c");assert.ok(writeBioRecovery(storage,key,2,doc));const before=storage.getItem(key);assert.deepEqual(readConflictCopy(storage,key,()=>true),doc);assert.equal(storage.getItem(key),before);assert.equal(readConflictCopy(storage,key,()=>false),null);assert.equal(readConflictCopy(storage,key+"x",()=>true),null);});
+
+test("explicit resume restores a captured viewport once without changing zoom",()=>{const calls=[],queue=[];const browser={requestAnimationFrame:fn=>queue.push(fn),scrollTo:value=>calls.push(value)};assert.equal(restoreEditorViewport(browser,150),true);assert.deepEqual(calls,[]);queue.shift()();assert.deepEqual(calls,[{top:150,behavior:"instant"}]);assert.equal(restoreEditorViewport(browser,NaN),false);assert.equal(queue.length,0);});

@@ -21,6 +21,7 @@ test("Creative Studio canvas has no injected outline or hover outline and keyboa
 test("Easy, Advanced and Professional editing remove decorative section outlines without removing precision controls",()=>{
  const easy=read("editor/easy-editing.css"),advanced=read("advanced-editor/advanced-visual-editor.css"),pro=read("professional-editor/professional-editor.css");
  assert.doesNotMatch(easy,/\[data-easy-selected="true"\]\{outline:/);
+ assert.match(easy,/\[data-flow-edition="true"\][^\n]*\[data-easy-selected="true"\]\[data-av-path\]\{outline:/);
  assert.match(easy,/\[data-av-path\]:focus-visible\{outline:/);
  assert.doesNotMatch(advanced,/\[data-av-selected="true"\]\{[^}]*outline:/);
  assert.match(advanced,/\[data-av-selected="true"\]\[data-av-path\]\{[^}]*outline:/);

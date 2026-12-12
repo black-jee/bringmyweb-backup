@@ -45,7 +45,11 @@ test("all declared layouts are editable and preserve schema validity", () => {
 
 test("admission form uses validated callback with synchronous lock", async () => {
   const code = await source("Template.jsx");
-  assert.match(code, /validateEnquiryContact\(payload\)/);
+  assert.match(code,/payload=skillFormPayload\(/);
+  const native=await source("flow-form.js");
+  assert.match(native,/validateEnquiryContact\(input\)/);
+  assert.ok(native.indexOf("validateEnquiryContact(input)")<native.indexOf("return buildDimwEnquiryPayload(input)"));
+  assert.ok(code.indexOf("payload=skillFormPayload(")<code.indexOf("submitLock.current=true;"));
   assert.match(code, /await onSubmitEnquiry\(payload\)/);
   assert.match(code, /if\(preview\|\|typeof onSubmitEnquiry!=="function"\|\|submitLock.current\) return/);
   assert.match(code, /submitLock.current=true;setBusy\(true\)/);

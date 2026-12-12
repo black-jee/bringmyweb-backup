@@ -420,6 +420,8 @@ test("Easy Editing resolves template section roots by their declared IDs across 
   assert.match(easyEditor, /getAttribute\?\.\("data-av-section-id"\)/);
   assert.match(easyEditor, /const selectStackSection = \(sectionType\) => \{\s*setStackSectionType\(sectionType\);/);
   assert.doesNotMatch(easyEditor, /scrollIntoView|window\.scrollTo\(/);
+  const selection=easyEditor.slice(easyEditor.indexOf("const selectStackSection ="),easyEditor.indexOf("const upload = async"));
+  assert.doesNotMatch(selection,/restoreEditorViewport/);
 });
 
 test("Easy Editing is the only active editing mode while the other editor routes are paused", () => {

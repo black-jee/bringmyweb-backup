@@ -19,7 +19,7 @@ import {
 import "./easy-editing.css";
 import {getSmartStartSteps} from "./smart-start.js";
 import {isDraftRevisionConflict} from "../drafts/draft-service.js";
-import {canAutoSave,flowSaveStatus,readFlowContext,writeFlowContext,readConflictCopy} from "./flow-reliability.js";
+import {canAutoSave,flowSaveStatus,readFlowContext,writeFlowContext,readConflictCopy,restoreEditorViewport} from "./flow-reliability.js";
 import FlowFormEditor from "./FlowFormEditor.jsx";
 import FlowCustomerView from "./FlowCustomerView.jsx";
 import FlowPublishReview from "./FlowPublishReview.jsx";
@@ -302,17 +302,21 @@ export default function EasyEditingTemplateEditor({
     finally { operationRef.current = false; setUploading(""); input.value = ""; }
   };
 
+  const collectionUploadTarget = (sectionType,path,itemId,itemFieldId) => {
+    const field=editingContract.sections.find(item=>item.type===sectionType)?.editor?.find(item=>item.path===path);
+    const itemField=field?.collection?.itemFields?.find(item=>item.id===itemFieldId);
+    const items=readEasyEditingPath(document.sections.find(item=>item.type===sectionType),path);
+    return field?.collection&&itemField?.control==="image-asset"&&Array.isArray(items)&&items.some(item=>item?.[field.collection.idKey||"id"]===itemId)?{field,imagePath:path+".@"+itemId+"."+(itemField.path||itemField.id)}:null;
+  };
   const uploadCollection = async (sectionType, path, event, itemId, itemFieldId) => { if (saving) return;
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
     if (typeof onUploadImage !== "function") { setError("Image upload is unavailable."); input.value = ""; return; }
     if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > (isBio ? 20 : 5) * 1024 * 1024) { setError("Choose a JPG, PNG, WebP or AVIF image within the upload limit."); input.value = ""; return; }
-    const field = editingContract.sections.find((item) => item.type === sectionType)?.editor?.find((item) => item.path === path);
-    const itemField=field?.collection?.itemFields?.find(item=>item.id===itemFieldId);
-    const items=readEasyEditingPath(document.sections.find(item=>item.type===sectionType),path);
-    if(!field?.collection||itemField?.control!=="image-asset"||!Array.isArray(items)||!items.some(item=>item?.[field.collection.idKey||"id"]===itemId)){setError("This image field is no longer available.");input.value="";return;}
-    const imagePath=path+".@"+itemId+"."+(itemField.path||itemField.id);
+    const target=collectionUploadTarget(sectionType,path,itemId,itemFieldId);
+    if(!target){setError("This image field is no longer available.");input.value="";return;}
+    const {field,imagePath}=target;
     const key = sectionType + ":" + path + ":" + itemId;
     if (operationRef.current) { input.value = ""; return; }
     operationRef.current = true;
@@ -373,7 +377,7 @@ export default function EasyEditingTemplateEditor({
     const c=resumeContext;setResumeContext(null);setPreviewDevice(c.device);
     if(c.panel){if(!bioNav.panel){bioNav.navigate("hub");if(c.panel!=="hub")bioNav.navigate(c.panel);}return;}
     if(c.section)openStackEditing(c.section);
-    window.requestAnimationFrame(()=>window.scrollTo({top:c.scroll,behavior:"instant"}));
+    restoreEditorViewport(window,c.scroll);
   };
   const exportFlowRecovery=()=>{
     const copy=flowConflict==="stored"?readConflictCopy(bioTabStorage(),recoveryScope,d=>validateSiteDocument(d,manifest).length===0):document;
@@ -443,7 +447,7 @@ export default function EasyEditingTemplateEditor({
   const flowHasForm=manifest.packageId===SKILL_PACKAGE&&document.sections.some(section=>section.type==="enquiry_form");
   const openFlowSections = () => { if (flowBusy) return; setFlowPreview(false); clearCanvasSelection(); setSelection(null); setPanelMode("sections"); setPanelOpen(true); };
   const customerScrollRef=useRef(0);
-  const toggleFlowPreview = () => { if (flowBusy) return; if(!flowPreview){customerScrollRef.current=window.scrollY;setFlowPreview(true);}else{setFlowPreview(false);window.requestAnimationFrame(()=>window.scrollTo({top:customerScrollRef.current,behavior:"instant"}));} };
+  const toggleFlowPreview = () => { if (flowBusy) return; if(!flowPreview){customerScrollRef.current=window.scrollY;setFlowPreview(true);}else{setFlowPreview(false);restoreEditorViewport(window,customerScrollRef.current);} };
   if(flowEnabled&&flowConflict==="stored")return <main className="easy-editing" data-flow-edition="true"><section className="flow-conflict-panel" role="region" aria-label="Draft conflict"><h1>A newer saved version exists.</h1><p>Your older tab recovery copy has not been applied. Download it before continuing if you want to keep those edits.</p><button type="button" onClick={exportFlowRecovery}>Download older draft copy</button><button type="button" onClick={resolveStoredConflict}>Continue with newer saved version</button><button type="button" onClick={onExit}>Exit editor</button>{error&&<p role="alert">{error}</p>}</section></main>;
   if(flowEnabled&&flowPublishReview)return <FlowPublishReview templateName={templateName} brand={document.sections.find(s=>s.type==="header")?.props?.brandName} review={publishReview({packageId:manifest.packageId,document,definitions:sectionDefinitions,issues,online:flowOnline,conflict:Boolean(flowConflict),busy:flowBusy})} changes={sessionChangeSummary(publishSessionStart.current,document)} busy={flowBusy} error={error} onClose={()=>{if(!operationRef.current)setFlowPublishReview(false);}} onFix={type=>{if(operationRef.current)return;setFlowPublishReview(false);openStackEditing(type);}} onContinue={publish}/>;
   if(flowEnabled&&flowPreview&&Renderer)return <FlowCustomerView document={document} assetUrls={assetUrls} Renderer={Renderer} packageId={manifest.packageId} initialDevice={previewDevice} onClose={toggleFlowPreview}/>;

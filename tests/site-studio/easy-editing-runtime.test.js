@@ -49,6 +49,11 @@ test("Easy Editing selection preserves the desktop viewport and keeps the previe
   assert.ok(editor.includes("readEasyEditingPath(selectedSection, selectedField.path)"));
   assert.ok(editor.includes("readEasyEditingPath(section, path)"));
   assert.doesNotMatch(editor, /scrollIntoView|window\.scrollTo\(/);
+  const selection=editor.slice(editor.indexOf("const selectStackSection ="),editor.indexOf("const upload = async"));
+  assert.doesNotMatch(selection,/restoreEditorViewport/);
+  assert.equal((editor.match(/restoreEditorViewport\(window,/g)||[]).length,2);
+  assert.match(editor,/restoreEditorViewport\(window,c\.scroll\)/);
+  assert.match(editor,/restoreEditorViewport\(window,customerScrollRef\.current\)/);
   assert.match(css, /\.easy-editing__panel,\.easy-editing__content-panel\{[^}]*position:fixed/);
   assert.match(css, /\.easy-editing__panel,\.easy-editing__content-panel\{[^}]*transform:translate3d\(var\(--easy-panel-x,0\),var\(--easy-panel-y,0\),0\)/);
   assert.match(editor, /event\.preventDefault\(\);/);
@@ -121,6 +126,9 @@ test("collection field edits and completed collection uploads use the latest doc
   assert.ok(uploadStart >= 0 && uploadEnd > uploadStart, "collection upload handler must exist");
   const upload = editor.slice(uploadStart, uploadEnd);
   assert.doesNotMatch(upload, /document\.sections\.find/);
+  assert.ok(upload.indexOf("collectionUploadTarget(sectionType,path,itemId,itemFieldId)")<upload.indexOf("await onUploadImage(prepared)"));
+  assert.ok(upload.indexOf("await onUploadImage(prepared)")<upload.indexOf("updateCollectionField("));
+  assert.match(editor,/itemField\?\.control==="image-asset"/);
   assert.match(upload, /updateCollectionField\(/);
   assert.match(editor, /uploadDisabled=\{Boolean\(uploading\)\}/);
   assert.match(editor, /disabled=\{uploading \|\| uploadDisabled \|\| editingDisabled\}/);
@@ -137,7 +145,10 @@ test("image uploads disclose that public-bucket assets are publicly accessible b
 test("Save and Publish stay unavailable while an image upload is still in progress", () => {
   const editor = readFileSync("src/site-studio/editor/EasyEditingTemplateEditor.jsx", "utf8");
   assert.match(editor, /onClick=\{save\} disabled=\{saving \|\| Boolean\(uploading\) \|\| issues\.length > 0 \|\| \(flowEnabled&&\(!flowOnline\|\|Boolean\(flowConflict\)\)\)\}><Save size=\{16\} aria-hidden="true"\/>Save changes<\/button>/);
-  assert.match(editor, /onClick=\{publish\} disabled=\{saving \|\| Boolean\(uploading\) \|\| issues\.length > 0\}><Globe size=\{16\} aria-hidden="true"\/>Publish website<\/button>/);
+  assert.match(editor,/onClick=\{flowEnabled\?[^\n]+:publish\} disabled=\{saving \|\| Boolean\(uploading\) \|\| \(!flowEnabled&&issues\.length > 0\)\}><Globe/);
+  assert.match(editor,/if \(saving \|\| uploading \|\| issues\.length \|\| operationRef\.current \|\| \(flowEnabled&&\(!flowOnline\|\|conflictRef\.current\)\)\) return;/);
+  const review=readFileSync("src/site-studio/editor/FlowPublishReview.jsx","utf8");
+  assert.match(review,/disabled=\{busy\|\|!review\.canContinue\} onClick=\{onContinue\}/);
 });
 
 test("document editing controls are locked while Save or Publish is in flight", () => {
@@ -148,7 +159,7 @@ test("document editing controls are locked while Save or Publish is in flight", 
   assert.match(editor, /editingDisabled=\{editingDisabled\}/);
   assert.match(editor, /disabled=\{editingDisabled \|\| value\.length/);
   assert.match(editor, /editingDisabled=\{saving\}/);
-  assert.match(editor, /disabled=\{saving\} onChange=\{\(event\) => \{ if \(saving\) return;/);
+  assert.match(editor,/disabled=\{saving\|\|Boolean\(uploading\)\|\|\(flowEnabled&&[^\n]+ onChange=\{\(event\) => \{ if \(saving\|\|operationRef\.current\) return;/);
   assert.match(editor, /if \(saving\) return; setDocument/);
   assert.match(editor, /const upload = async[^\n]*if \(saving\) return;/);
   assert.match(editor, /const uploadCollection = async[^\n]*if \(saving\) return;/);
