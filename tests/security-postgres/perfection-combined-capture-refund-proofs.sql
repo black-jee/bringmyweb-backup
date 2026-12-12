@@ -675,5 +675,35 @@ do $proofs$ declare p uuid:='20000000-0000-4000-8000-000000000001';u uuid:='1000
  update private.commercial_test_refund_entitlement_release set enabled=false;
  if private.commercial_test_full_refund_read_hold(u,p,now()) then raise exception 'Disabled release enforced';end if;
 end $proofs$;
+-- Exercise legacy ordinary capture, trial bridge, and exact upgrade credit proof.
+-- This is a read-proof fixture, not an actual payment or hosted mutation.
+do $legacy$ declare p uuid:='20000000-0000-4000-8000-000000000001';u uuid:='10000000-0000-4000-8000-000000000002';v uuid:='30000000-0000-4000-8000-000000000001';o uuid:='83000000-0000-4000-8000-000000000001';up uuid:='83000000-0000-4000-8000-000000000002';s timestamptz:=now()-interval '1 day';e timestamptz:=s+interval '30 days';begin
+ update public.site_billing_accounts set billing_status='active',pricing_version='dimw-test-one-time-v1',billing_plan_id='publish_1_month',amount_minor=30000,razorpay_order_id='fixture-legacy-order',razorpay_payment_id='fixture-legacy-payment',billing_period_start=s,billing_period_end=e,last_payment_at=s,first_published_at=null,trial_ends_at=null where project_id=p;
+ if private.test_billing_has_verified_capture(p,u,now()) or public.site_project_has_public_entitlement(p) then raise exception 'Unproved legacy capture accepted';end if;
+ insert into private.site_test_payment_orders(id,project_id,owner_user_id,client_request_id,plan_id,amount_minor,duration_days,receipt,provider_order_id,provider_payment_id,status,verification_status,paid_at,finalized_version_id,finalized_published_at) values(o,p,u,gen_random_uuid(),'publish_1_month',30000,30,'fixture-legacy-receipt','fixture-legacy-order','fixture-legacy-payment','paid','verified',s,v,s);
+ insert into private.site_test_payment_webhook_events(provider_event_id,order_id,provider_payment_id,payload_sha256,event_created_at,processing_status,processed_at,verification_source) values('fixture-legacy-event',o,'fixture-legacy-payment',repeat('e',64),s,'processed',s,'checkout_api');
+ if not private.test_billing_has_verified_capture(p,u,now()) or not public.site_project_has_public_entitlement(p) then raise exception 'Verified legacy capture denied';end if;
+ update private.site_test_payment_webhook_events set processing_status='pending' where order_id=o;
+ if private.test_billing_has_verified_capture(p,u,now()) then raise exception 'Unprocessed legacy evidence accepted';end if;
+ update private.site_test_payment_webhook_events set processing_status='processed',event_created_at=now()+interval '1 hour' where order_id=o;
+ if private.test_billing_has_verified_capture(p,u,now()) then raise exception 'Future legacy evidence accepted';end if;
+ update private.site_test_payment_webhook_events set event_created_at=s,provider_payment_id='fixture-mismatch' where order_id=o;
+ if private.test_billing_has_verified_capture(p,u,now()) then raise exception 'Wrong legacy payment accepted';end if;
+ update private.site_test_payment_webhook_events set provider_payment_id='fixture-legacy-payment' where order_id=o;
+ update public.site_billing_accounts set first_published_at=s-interval '12 hours',trial_ends_at=s+interval '12 hours',billing_period_start=s+interval '12 hours',billing_period_end=e+interval '12 hours' where project_id=p;
+ if private.test_billing_has_verified_capture(p,u,now()) then raise exception 'Legacy trial bridge without exact claim accepted';end if;
+ update private.site_account_trial_claims set claimed_at=s-interval '12 hours',trial_ends_at=s+interval '12 hours' where owner_user_id=u and claimed_project_id=p;
+ if not private.test_billing_has_verified_capture(p,u,now()) then raise exception 'Verified legacy trial bridge denied';end if;
+ update public.site_billing_accounts set first_published_at=null,trial_ends_at=null,billing_plan_id='publish_3_months',amount_minor=70000,razorpay_order_id='fixture-legacy-upgrade-order',razorpay_payment_id='fixture-legacy-upgrade-payment',billing_period_start=s,billing_period_end=s+interval '90 days',last_payment_at=s where project_id=p;
+ insert into private.site_test_payment_upgrade_orders(id,project_id,owner_user_id,client_request_id,source_plan_id,source_amount_minor,source_period_start,source_period_end,source_razorpay_order_id,source_razorpay_payment_id,target_plan_id,target_amount_minor,target_duration_days,unused_credit_minor,amount_due_minor,quote_as_of,quote_expires_at,package_id,package_version,schema_version,published_version_id,receipt,provider_order_id,status,provider_payment_id,paid_at) values(up,p,u,gen_random_uuid(),'publish_1_month',30000,s-interval '1 day',s+interval '29 days','fixture-legacy-order','fixture-legacy-payment','publish_3_months',70000,90,29000,41000,s-interval '1 minute',s+interval '10 minutes','tpl_skillbridge_education_v1','1.0.0',1,v,'fixture-legacy-upgrade-receipt','fixture-legacy-upgrade-order','paid','fixture-legacy-upgrade-payment',s);
+ if private.test_billing_has_verified_capture(p,u,now()) then raise exception 'Legacy upgrade without evidence accepted';end if;
+ insert into private.site_test_payment_upgrade_webhook_events(provider_event_id,upgrade_order_id,provider_payment_id,payload_sha256,event_created_at,verification_source,processing_status,processed_at) values('fixture-legacy-upgrade-event',up,'fixture-legacy-upgrade-payment',repeat('f',64),s,'reconciliation_api','processed',s);
+ if not private.test_billing_has_verified_capture(p,u,now()) or not public.site_project_has_public_entitlement(p) then raise exception 'Verified legacy upgrade denied';end if;
+ update private.site_test_payment_upgrade_orders set amount_due_minor=40999 where id=up;
+ if private.test_billing_has_verified_capture(p,u,now()) then raise exception 'Mismatched upgrade proration accepted';end if;
+ update private.site_test_payment_upgrade_orders set amount_due_minor=41000 where id=up;
+ update private.site_test_payment_upgrade_webhook_events set processed_at=now()+interval '1 hour' where upgrade_order_id=up;
+ if private.test_billing_has_verified_capture(p,u,now()) then raise exception 'Future upgrade evidence accepted';end if;
+end $legacy$;
 rollback to savepoint capture_refund_read_replay;
 \echo ACTUAL_CAPTURE_REFUND_READ_PROOFS_PASSED
