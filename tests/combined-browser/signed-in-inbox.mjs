@@ -11,6 +11,7 @@ const exp=Math.floor(Date.now()/1000)+3600,enc=x=>Buffer.from(JSON.stringify(x))
 function session(id,email,name){return {access_token:[enc({alg:"HS256",typ:"JWT"}),enc({sub:id,aud:"authenticated",role:"authenticated",aal:"aal1",exp}),"synthetic-not-signed"].join("."),refresh_token:"fixture-"+id,expires_at:exp,expires_in:3600,token_type:"bearer",user:{id,email,aud:"authenticated",role:"authenticated",created_at:stamp,email_confirmed_at:stamp,app_metadata:{provider:"email",providers:["email"]},user_metadata:{display_name:name},identities:[]}};}
 const A=session(a,"owner-a@example.test","Owner A"),B=session(b,"owner-b@example.test","Owner B");
 const starter=JSON.parse(await readFile("src/site-studio/packages/skillbridge-education/default-data.json","utf8")),manifest=JSON.parse(await readFile("src/site-studio/packages/skillbridge-education/schema.json","utf8"));
+const bioManifest=JSON.parse(await readFile("src/site-studio/packages/bio-studio/schema.json","utf8"));
 const doc=structuredClone(starter);doc.metadata.templatePackageId=pkg;
 const form=getUniversalFormLibraryDefinition("contact-form");
 const privacy={contract:"dimw.site-privacy",contractVersion:"1.0.0",noticeVersion:"1.0.0",dataFiduciary:{name:"Synthetic Learning",contactEmail:"privacy@example.test",grievanceEmail:"grievance@example.test"},privacyPolicyUrl:"https://example.test/privacy",rightsInstructions:"Email the privacy contact to request access, correction or erasure.",recipientCategories:["The website owner and authorised staff"],purposes:[{purposeId:"respond_to_enquiry",title:"Respond to your enquiry",description:"Use your contact details and message to respond to the request you sent.",kind:"service",processingGround:"consent",retention:{anchor:"closed_at",days:120}}],fieldPurposeMap:Object.fromEntries(form.fields.map(f=>[f.fieldId,"respond_to_enquiry"])),intendedAudience:"adults",highRiskProcessing:false,ownerReviewedProcessingGrounds:true,ownerApprovedAt:stamp};
@@ -21,7 +22,7 @@ const browser=await chromium.launch({headless:true});await mkdir("artifacts/comb
 try{
 for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],[1024,600],[1280,800],[1440,900],[1920,1080],[844,390]]){
  const primary=width===390||width===1440,ctx=await browser.newContext({viewport:{width,height},serviceWorkers:"block",reducedMotion:"reduce"});
- const legacy=[],responses=[],requests=[],unexpected=[],errors=[],names={[a]:"Owner A",[b]:"Owner B"};let published=doc;
+ const legacy=[],responses=[],requests=[],unexpected=[],errors=[],names={[a]:"Owner A",[b]:"Owner B"};let published=doc,createdProject=null,createdDraft=null,createAttempts=0,expectedCreation=null;
  try{
  await ctx.route("**/*",async route=>{
   const q=route.request(),u=new URL(q.url()),method=q.method(),path=u.pathname;
@@ -49,14 +50,26 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
   if(!actor){unexpected.push(method+" unauthenticated "+path);return deny();}
   const filter=(xs,key)=>{const v=query.get(key);if(!v)return xs;if(v.startsWith("eq."))return xs.filter(x=>String(x[key])===v.slice(3));if(v.startsWith("in.("))return xs.filter(x=>v.slice(4,-1).split(",").includes(String(x[key])));throw Error("Unexpected filter "+key);};
   if(method==="GET"&&path==="/rest/v1/profiles"){assert.equal(query.get("id"),"eq."+actor);return rows([{platform_role:"member"}]);}
-  if(method==="GET"&&path==="/rest/v1/site_projects"){assert.equal(query.get("owner_user_id"),"eq."+actor);return rows(filter(actor===a?[project]:[],"id"));}
-  if(method==="GET"&&path==="/rest/v1/site_drafts"){assert.equal(query.get("owner_user_id"),"eq."+actor);return rows(filter(actor===a?[draft]:[],"project_id"));}
+  if(method==="GET"&&path==="/rest/v1/site_projects"){assert.equal(query.get("owner_user_id"),"eq."+actor);return rows(filter(actor===a?[project]:createdProject?[createdProject]:[],"id"));}
+  if(method==="GET"&&path==="/rest/v1/site_drafts"){assert.equal(query.get("owner_user_id"),"eq."+actor);return rows(filter(actor===a?[draft]:createdDraft?[createdDraft]:[],"project_id"));}
   if(["GET","HEAD"].includes(method)&&path==="/rest/v1/site_enquiries"){assert.equal(query.get("owner_user_id"),"eq."+actor);assert.ok(query.has("project_id"));return rows(filter(legacy.filter(x=>x.owner_user_id===actor),"project_id"));}
   if(["GET","HEAD"].includes(method)&&path==="/rest/v1/site_form_submissions"){assert.ok(query.has("project_id"));return rows(filter(responses.filter(x=>x.owner_user_id===actor),"project_id"));}
   if(method==="PATCH"&&path==="/rest/v1/site_form_submissions"){assert.deepEqual(Object.keys(body),["status"]);const match=filter(filter(responses.filter(x=>x.owner_user_id===actor),"project_id"),"id");if(match.length!==1)return deny();match[0].status=body.status;return rows(match);}
   if(path.startsWith("/rest/v1/rpc/")&&method==="POST"){
    const name=path.split("/").at(-1);
-   if(name==="load_site_draft")return reply(200,actor===a&&body.p_site_draft_id===d?[{site_draft_id:d,revision:1,package_id:pkg,package_version:manifest.packageVersion,schema_version:manifest.documentSchemaVersion,document:starter}]:[]);
+   if(name==="create_site_draft"){
+    assert.equal(actor,b);assert.ok(expectedCreation);assert.equal(createdProject,null);
+    const {packageId,templateName,palette}=expectedCreation, schema=packageId===pkg?manifest:bioManifest;
+    assert.deepEqual(Object.keys(body).sort(),["p_name","p_package_id","p_package_version","p_schema_version","p_document"].sort());
+    assert.equal(body.p_name,"My "+templateName);assert.equal(body.p_package_id,packageId);assert.equal(body.p_package_version,schema.packageVersion);assert.equal(body.p_schema_version,schema.documentSchemaVersion);
+    assert.equal(body.p_document.metadata.templatePackageId,packageId);assert.equal(body.p_document.metadata.templatePackageVersion,schema.packageVersion);assert.equal(body.p_document.metadata.theme.preset,palette);assert.ok(Array.isArray(body.p_document.sections)&&body.p_document.sections.length>0);
+    if(++createAttempts===1)return reply(400,{code:"P0001",message:"Synthetic draft creation failed"});
+    assert.equal(createAttempts,2);await new Promise(resolve=>setTimeout(resolve,300));
+    createdProject={id:"60000000-0000-4000-8000-000000000001",name:body.p_name,slug:"synthetic-private-draft",status:"draft",updated_at:stamp,owner_user_id:b};
+    createdDraft={id:"70000000-0000-4000-8000-000000000001",project_id:createdProject.id,owner_user_id:b,updated_at:stamp,package_id:packageId,package_version:body.p_package_version,schema_version:body.p_schema_version,document:structuredClone(body.p_document)};
+    return reply(200,[{site_draft_id:createdDraft.id,project_id:createdProject.id}]);
+   }
+   if(name==="load_site_draft")return reply(200,actor===a&&body.p_site_draft_id===d?[{site_draft_id:d,revision:1,package_id:pkg,package_version:manifest.packageVersion,schema_version:manifest.documentSchemaVersion,document:starter}]:actor===b&&createdDraft&&body.p_site_draft_id===createdDraft.id?[{site_draft_id:createdDraft.id,revision:1,package_id:createdDraft.package_id,package_version:createdDraft.package_version,schema_version:createdDraft.schema_version,document:createdDraft.document}]:[]);
    if(name==="get_my_site_legal_publication_status")return actor===a&&body.p_project_id===p?reply(200,{policy_review_required:false}):deny();
    if(name==="site_project_has_public_entitlement")return reply(200,actor===a&&body.p_project_id===p);
    if(name==="get_my_site_publishing_entitlement")return actor===a&&body.p_project_id===p?reply(200,{entitlement_status:"active",entitlement_type:"paid",expires_at:"2099-01-01T00:00:00Z"}):deny();
@@ -165,6 +178,42 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
  assert.deepEqual(requests.slice(onboardingOffset).filter(r=>r.path.endsWith("/finance_v2_catalogue")).map(r=>r.actor),[b,b]);
  await page.getByRole("button",{name:"Back to My Sites",exact:true}).click();
  await page.getByRole("heading",{name:"Create your first website",exact:true}).waitFor();
+ // One independent first-time account per viewport; cover both packages on mobile and desktop.
+ const selected=[320,390,768,1440,844].includes(width)?pkg:"tpl_biostudio_v1";
+ await page.getByRole("button",{name:"Create website",exact:true}).click();
+ const chosen=page.locator('.bmw-template-card[data-template-id="'+selected+'"]');await chosen.waitFor();
+ const templateName=await chosen.getByRole("heading",{level:3}).innerText();
+ await chosen.getByRole("button",{name:"Open full preview of "+templateName,exact:true}).click();
+ await page.locator(".studio-template-preview-frame").waitFor();
+ await page.locator(".studio-template-preview-palette summary").click();
+ const paletteButton=page.locator(".studio-template-preview-palette-options button").last();
+ await paletteButton.click();assert.equal(await paletteButton.getAttribute("aria-pressed"),"true");
+ const palette=new URL(page.url()).searchParams.get("palette")||await (async()=>{await page.waitForFunction(()=>new URL(location.href).searchParams.has("palette"));return new URL(page.url()).searchParams.get("palette");})();
+ expectedCreation={packageId:selected,templateName,palette};
+ await page.getByRole("button",{name:"Use this template",exact:true}).click();
+ const start=page.getByRole("region",{name:"Start your website"}),create=start.getByRole("button",{name:"Start editing for free",exact:true});
+ await start.getByText("Synthetic plan",{exact:false}).waitFor();
+ const creationOffset=requests.length;
+ await create.click();await start.getByRole("alert").filter({hasText:"Synthetic draft creation failed"}).waitFor();
+ assert.equal(createdProject,null);assert.equal(createdDraft,null);assert.equal(createAttempts,1);assert.equal(await create.isEnabled(),true);
+ // Two immediate click events exercise the synchronous template-start lock.
+ await create.evaluate(button=>{button.click();button.click();});
+ await page.waitForURL(u=>u.searchParams.get("page")==="editor-mode"&&u.searchParams.get("project")==="60000000-0000-4000-8000-000000000001");
+ assert.equal(createAttempts,2);assert.equal(createdProject.status,"draft");assert.equal(createdDraft.owner_user_id,b);
+ const guided=page.getByRole("region",{name:"Website setup"}),canvas=page.locator("[data-easy-editing-root]");
+ await guided.or(canvas).first().waitFor();
+ if(await guided.isVisible()){await fit("first-time-guided-"+selected);await guided.getByRole("button",{name:"Skip setup",exact:true}).click();}
+ await canvas.waitFor();await page.locator(".easy-editing__identity").getByText(templateName,{exact:true}).waitFor();
+ await fit("first-time-created-"+selected);
+ await page.reload();await guided.or(canvas).first().waitFor();
+ if(await guided.isVisible())await guided.getByRole("button",{name:"Skip setup",exact:true}).click();
+ await canvas.waitFor();
+ assert.equal(new URL(page.url()).searchParams.get("project"),createdProject.id);
+ assert.equal(createAttempts,2);
+ const writes=requests.slice(creationOffset).filter(r=>r.method==="PATCH"||r.method==="PUT"||r.method==="DELETE"||/\/(create_site_draft|save_site_draft|publish_site_version|submit_site_enquiry|submit_site_form)$/.test(r.path));
+ assert.deepEqual(writes.map(r=>[r.actor,r.path]),[[b,"/rest/v1/rpc/create_site_draft"],[b,"/rest/v1/rpc/create_site_draft"]]);
+ assert.ok(requests.slice(creationOffset).some(r=>r.actor===b&&r.path.endsWith("/load_site_draft")));
+ await page.goto(origin+"/studio?page=profile");await page.getByRole("heading",{name:"Profile & security",exact:true}).waitFor();
  await logout();
  assert.ok(requests.some(r=>r.actor===a&&r.path.endsWith("/bmw_affiliate_attribute")));assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);console.log("PASS signed-in and synthetic inbox",width,height,primary);
  }finally{await ctx.close();}
