@@ -7,6 +7,10 @@ on:
         description: Exact separately approved candidate SHA
         required: true
         type: string
+      mode:
+        description: Explicitly approved infrastructure or combined mode
+        required: true
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -14,6 +18,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   preflight:
+    if: ${{ inputs.mode == 'combined' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     steps:
@@ -26,6 +31,7 @@ jobs:
           EXPECTED_SHA: ${{ inputs.expected_sha }}
         run: node scripts/check-perfection-combined-candidate.mjs
   frontend:
+    if: ${{ inputs.mode == 'combined' }}
     needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 30
@@ -218,6 +224,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 3
   security-postgres:
+    if: ${{ inputs.mode == 'combined' }}
     needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 8
@@ -297,6 +304,7 @@ jobs:
           BMW_SQL_OFFLINE
 
   publishing-postgres:
+    if: ${{ inputs.mode == 'combined' }}
     needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -329,6 +337,7 @@ jobs:
           BMW_SQL_OFFLINE
 
   affiliate-postgres:
+    if: ${{ inputs.mode == 'combined' }}
     needs: preflight
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -472,6 +481,7 @@ jobs:
           BMW_SQL_OFFLINE
 
   commercial-postgres:
+    if: ${{ inputs.mode == 'combined' }}
     needs: preflight
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -589,3 +599,62 @@ jobs:
           test -s "$RUNNER_TEMP/entitlement.sql"
           docker exec -i "$PG_CONTAINER" psql -U postgres -X -v ON_ERROR_STOP=1 < "$RUNNER_TEMP/entitlement.sql"
           BMW_SQL_OFFLINE
+
+  invalid-mode:
+    if: ${{ inputs.mode != 'combined' && inputs.mode != 'infrastructure' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - run: echo 'Explicit approved mode required'; exit 1
+
+  infrastructure-qualification:
+    if: ${{ inputs.mode == 'infrastructure' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    env:
+      VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+      VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: synthetic-public-test-key-not-a-real-credential
+    services:
+      postgres:
+        image: postgres:17.12
+        env:
+          POSTGRES_PASSWORD: disposable_fixture_only
+          POSTGRES_DB: bringmyweb_acl_fixture
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bringmyweb_acl_fixture"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Independently bind qualification to exact approved SHA and frozen source
+        env:
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: node scripts/check-perfection-infrastructure-qualification.mjs
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Inspect runner and acquire reviewed dependencies only
+        run: |
+          set -euo pipefail
+          for bin in git node npm python python3 sudo ip nsenter unshare setpriv docker psql; do command -v "$bin" >/dev/null; done
+          node --version; npm --version; python3 --version; psql --version; docker --version
+          npm ci --no-audit --no-fund
+          node scripts/cache-combined-deno.mjs
+          npx --yes deno@2.9.6 install --entrypoint --node-modules-dir=auto supabase/functions/affiliate-reconciliation-worker/index.ts
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+          python -m pip install playwright==1.57.0
+          git diff --exit-code
+      - name: Isolate disposable service using the exact frozen PostgreSQL wrapper
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+          PG_DATABASE: bringmyweb_acl_fixture
+        run: bash scripts/run-combined-postgres-offline.sh isolate
+      - name: Run synthetic-only infrastructure probes through frozen wrappers
+        run: bash scripts/run-perfection-infrastructure-qualification.sh
