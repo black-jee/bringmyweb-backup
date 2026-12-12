@@ -23,7 +23,7 @@ const browser=await chromium.launch({headless:true});await mkdir("artifacts/comb
 try{
 for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],[1024,600],[1280,800],[1440,900],[1920,1080],[844,390]]){
  const primary=width===390||width===1440,ctx=await browser.newContext({viewport:{width,height},serviceWorkers:"block",reducedMotion:"reduce"});
- const legacy=[],responses=[],requests=[],unexpected=[],errors=[],names={[a]:"Owner A",[b]:"Owner B"};let published=doc,createdProject=null,createdDraft=null,createAttempts=0,expectedCreation=null;
+ const legacy=[],responses=[],requests=[],unexpected=[],errors=[],names={[a]:"Owner A",[b]:"Owner B"};let published=doc,createdProject=null,createdDraft=null,createAttempts=0,expectedCreation=null,saveAttempts=0,savePayload=null;
  try{
  await ctx.route("**/*",async route=>{
   const q=route.request(),u=new URL(q.url()),method=q.method(),path=u.pathname;
@@ -67,10 +67,23 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
     if(++createAttempts===1)return reply(400,{code:"P0001",message:"Synthetic draft creation failed"});
     assert.equal(createAttempts,2);await new Promise(resolve=>setTimeout(resolve,300));
     createdProject={id:"60000000-0000-4000-8000-000000000001",name:body.p_name,slug:"synthetic-private-draft",status:"draft",updated_at:stamp,owner_user_id:b};
-    createdDraft={id:"70000000-0000-4000-8000-000000000001",project_id:createdProject.id,owner_user_id:b,updated_at:stamp,package_id:packageId,package_version:body.p_package_version,schema_version:body.p_schema_version,document:structuredClone(body.p_document)};
+    createdDraft={id:"70000000-0000-4000-8000-000000000001",project_id:createdProject.id,owner_user_id:b,updated_at:stamp,package_id:packageId,package_version:body.p_package_version,schema_version:body.p_schema_version,document:structuredClone(body.p_document),revision:1};
     return reply(200,[{site_draft_id:createdDraft.id,project_id:createdProject.id}]);
    }
-   if(name==="load_site_draft")return reply(200,actor===a&&body.p_site_draft_id===d?[{site_draft_id:d,revision:1,package_id:pkg,package_version:manifest.packageVersion,schema_version:manifest.documentSchemaVersion,document:starter}]:actor===b&&createdDraft&&body.p_site_draft_id===createdDraft.id?[{site_draft_id:createdDraft.id,revision:1,package_id:createdDraft.package_id,package_version:createdDraft.package_version,schema_version:createdDraft.schema_version,document:createdDraft.document}]:[]);
+   if(name==="load_site_draft")return reply(200,actor===a&&body.p_site_draft_id===d?[{site_draft_id:d,revision:1,package_id:pkg,package_version:manifest.packageVersion,schema_version:manifest.documentSchemaVersion,document:starter}]:actor===b&&createdDraft&&body.p_site_draft_id===createdDraft.id?[{site_draft_id:createdDraft.id,revision:createdDraft.revision,package_id:createdDraft.package_id,package_version:createdDraft.package_version,schema_version:createdDraft.schema_version,document:createdDraft.document}]:[]);
+   if(name==="save_site_draft"){
+    assert.equal(actor,b);assert.ok(createdDraft);assert.equal(body.p_site_draft_id,createdDraft.id);
+    assert.equal(body.p_expected_revision,createdDraft.revision);
+    assert.equal(body.p_package_id,createdDraft.package_id);assert.equal(body.p_package_version,createdDraft.package_version);assert.equal(body.p_schema_version,createdDraft.schema_version);
+    assert.deepEqual(Object.keys(body).sort(),["p_site_draft_id","p_expected_revision","p_package_id","p_package_version","p_schema_version","p_document"].sort());
+    const props=type=>body.p_document.sections.find(s=>s.type===type).props;
+    assert.equal(props("header").brandName,"Combined fixture business");assert.equal(props("hero").subheadline,"A synthetic introduction for draft acceptance.");
+    assert.equal(props("contact_info")[createdDraft.package_id===pkg?"phone":"whatsapp"],"+12025550123");
+    assert.equal(body.p_document.metadata.theme.preset,"sage");assert.equal(body.p_document.metadata.templatePackageId,createdDraft.package_id);
+    if(++saveAttempts===1){savePayload=structuredClone(body);return reply(503,{code:"P0001",message:"Synthetic draft save unavailable"});}
+    assert.equal(saveAttempts,2);assert.deepEqual(body,savePayload);
+    createdDraft.document=structuredClone(body.p_document);createdDraft.revision++;return reply(200,createdDraft.revision);
+   }
    if(name==="get_my_site_legal_publication_status")return actor===a&&body.p_project_id===p?reply(200,{policy_review_required:false}):deny();
    if(name==="site_project_has_public_entitlement")return reply(200,actor===a&&body.p_project_id===p);
    if(name==="get_my_site_publishing_entitlement")return actor===a&&body.p_project_id===p?reply(200,{entitlement_status:"active",entitlement_type:"paid",expires_at:"2099-01-01T00:00:00Z"}):deny();
@@ -205,16 +218,35 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
  assert.equal(createAttempts,2);assert.equal(createdProject.status,"draft");assert.equal(createdDraft.owner_user_id,b);
  const guided=page.getByRole("region",{name:"Website setup"}),canvas=page.locator("[data-easy-editing-root]");
  await guided.or(canvas).first().waitFor();
- if(await guided.isVisible()){await fit("first-time-guided-"+selected);await guided.getByRole("button",{name:"Skip setup",exact:true}).click();}
+ await guided.waitFor();await fit("first-time-guided-"+selected);
+ // Exercise skip and reopen on the actual editor, retaining zero-write checks before editing.
+ await guided.getByRole("button",{name:"Skip setup",exact:true}).click();await canvas.waitFor();
+ await page.getByRole("button",{name:/^Website setup/}).click();await guided.waitFor();
+ assert.equal(saveAttempts,0);assert.equal(createdDraft.revision,1);
+ const next=guided.getByRole("button",{name:"Continue",exact:true});
+ await page.getByRole("button",{name:"Mobile canvas",exact:true}).click();assert.equal(await page.getByRole("button",{name:"Mobile canvas",exact:true}).getAttribute("aria-pressed"),"true");
+ await page.getByRole("button",{name:"Desktop canvas",exact:true}).click();assert.equal(await page.getByRole("button",{name:"Desktop canvas",exact:true}).getAttribute("aria-pressed"),"true");
+ const brand=guided.getByLabel(selected===pkg?"Academy name":"Business name");await brand.waitFor();assert.equal(await next.isDisabled(),true);
+ await brand.fill("Combined fixture business");await next.click();
+ await guided.getByLabel("Your introduction").fill("A synthetic introduction for draft acceptance.");await next.click();
+ const contact=guided.getByLabel(selected===pkg?"Contact number":"WhatsApp number");await contact.fill("invalid");assert.equal(await next.isDisabled(),true);await contact.fill("+12025550123");await next.click();
+ await guided.getByRole("button",{name:"Back",exact:true}).click();assert.equal(await contact.inputValue(),"+12025550123");await next.click();
+ const style=guided.getByRole("button",{name:"Botanical",exact:true});await style.click();assert.equal(await style.getAttribute("aria-pressed"),"true");
+ await guided.getByRole("button",{name:"Finish setup",exact:true}).click();await guided.getByRole("heading",{name:"Your website is taking shape."}).waitFor();
+ const save=guided.getByRole("button",{name:"Save draft",exact:true});assert.equal(saveAttempts,0);await save.click();await guided.getByRole("alert").filter({hasText:"Synthetic draft save unavailable"}).waitFor();assert.equal(saveAttempts,1);assert.equal(createdDraft.revision,1);
+ await save.click();await guided.getByRole("status").filter({hasText:"All changes saved"}).waitFor();assert.equal(saveAttempts,2);assert.equal(createdDraft.revision,2);assert.equal(await save.isDisabled(),true);
+ await fit("first-time-guided-saved-"+selected);
+ await guided.getByRole("button",{name:"Open editor",exact:true}).click();
  await canvas.waitFor();await page.locator(".easy-editing__identity").getByText(templateName,{exact:true}).waitFor();
  await fit("first-time-created-"+selected);
- await page.reload();await guided.or(canvas).first().waitFor();
- if(await guided.isVisible())await guided.getByRole("button",{name:"Skip setup",exact:true}).click();
- await canvas.waitFor();
+ const reloadOffset=requests.length;await page.reload();await canvas.waitFor();
+ assert.equal(await guided.count(),0);await canvas.getByRole("region",{name:"Website preview"}).getByText("Combined fixture business",{exact:true}).first().waitFor();
+ assert.ok(requests.slice(reloadOffset).some(r=>r.actor===b&&r.path.endsWith("/load_site_draft")));
+ assert.equal(createdDraft.revision,2);assert.equal(saveAttempts,2);
  assert.equal(new URL(page.url()).searchParams.get("project"),createdProject.id);
  assert.equal(createAttempts,2);
  const writes=requests.slice(creationOffset).filter(r=>r.method==="PATCH"||r.method==="PUT"||r.method==="DELETE"||/\/(create_site_draft|save_site_draft|publish_site_version|submit_site_enquiry|submit_site_form)$/.test(r.path));
- assert.deepEqual(writes.map(r=>[r.actor,r.path]),[[b,"/rest/v1/rpc/create_site_draft"],[b,"/rest/v1/rpc/create_site_draft"]]);
+ assert.deepEqual(writes.map(r=>[r.actor,r.path]),[[b,"/rest/v1/rpc/create_site_draft"],[b,"/rest/v1/rpc/create_site_draft"],[b,"/rest/v1/rpc/save_site_draft"],[b,"/rest/v1/rpc/save_site_draft"]]);
  assert.ok(requests.slice(creationOffset).some(r=>r.actor===b&&r.path.endsWith("/load_site_draft")));
  await page.goto(origin+"/studio?page=profile");await page.getByRole("heading",{name:"Profile & security",exact:true}).waitFor();
  await logout();
