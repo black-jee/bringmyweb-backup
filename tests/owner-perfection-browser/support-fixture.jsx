@@ -1,8 +1,7 @@
 import React from "react";
 import {createRoot} from "react-dom/client";
 import {supabase} from "../../src/services/supabase/client.js";
-import BhavishyaDashboardApp from "../../src/site-studio/BhavishyaDashboardApp.jsx";
-import "../../src/site-studio/bhavishya-dashboard.css";
+import BhavishyaDashboardApp from "../../src/site-studio/BhavishyaOwnerPreview.jsx";
 const owner={id:"00000000-0000-4000-8000-000000000010",email:"bhavishya@auth.bhavishyacodz.invalid"};
 const ticket={ticket_id:"00000000-0000-4000-8000-000000000020",subject:"Synthetic private ticket",customer_email:"private-fixture@example.invalid",project_name:"Fixture website",category:"general_feedback",status:"new",message:"Synthetic private message",created_at:"2026-12-12T00:00:00Z",updated_at:"2026-12-12T00:00:00Z"};
 let level="aal1",session={user:owner,access_token:"fixture-aal1"},notes=[],pendingDetail=null;

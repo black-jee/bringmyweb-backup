@@ -8,7 +8,12 @@ try{for(const width of [390,1440]){
  await context.route("**/*",route=>{const req=route.request();if(new URL(req.url()).origin!==base||!["GET","HEAD","OPTIONS"].includes(req.method())){external.push(req.method());return route.abort();}return route.continue();});
  try{const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
  const go=role=>page.goto(base+"/tests/owner-perfection-browser/support.html"+(role?"?role="+role:""));
- const capture=async name=>{assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"horizontal overflow: "+name);await page.screenshot({path:"artifacts/owner-acceptance/"+name+"-"+width+".png",fullPage:true});};
+ const capture=async name=>{
+  await page.screenshot({path:"artifacts/owner-acceptance/"+name+"-"+width+".png",fullPage:true});
+  const geometry=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,route:document.body.classList.contains("bhavishya-dashboard-route"),overflow:[...document.querySelectorAll("body *")].filter(el=>{const r=el.getBoundingClientRect();return r.right>innerWidth+2&&!el.closest(".bhavishya-nav");}).slice(0,12).map(el=>({tag:el.tagName,cls:String(el.className),right:Math.round(el.getBoundingClientRect().right)}))}));
+  assert.equal(geometry.route,true,"actual owner route styling required");
+  assert.ok(geometry.scroll<=geometry.width+2,"horizontal overflow: "+name+" "+JSON.stringify(geometry));
+ };
  await go("customer");await page.getByRole("heading",{name:"Private access only"}).waitFor();assert.equal(await page.evaluate(()=>window.ownerSupportFixture.calls.length),0);
  await go();await page.getByRole("button",{name:"Support inbox",exact:true}).click();
  await page.getByRole("heading",{name:"Verify to access private support"}).waitFor();
