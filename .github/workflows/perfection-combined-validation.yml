@@ -213,6 +213,13 @@ jobs:
           docker cp tests/security-postgres/perfection-09-exact-boundaries.sql "$PG_CONTAINER":/tmp/perfection-09-exact-boundaries.sql
           docker cp tests/security-postgres/perfection-09-security-candidate.sql "$PG_CONTAINER":/tmp/perfection-09-security-candidate.sql
           docker exec "$PG_CONTAINER" psql -X -U postgres -d bringmyweb_acl_fixture -v ON_ERROR_STOP=1 -f /tmp/perfection-09-exact-boundaries.sql
+      - name: Catalog-derived scoped authorization and submission replay
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker cp tests/security-postgres/perfection-combined-catalog-roles.sql "$PG_CONTAINER":/tmp/perfection-combined-catalog-roles.sql
+          docker exec "$PG_CONTAINER" psql -X -U postgres -d bringmyweb_acl_fixture -v ON_ERROR_STOP=1 -f /tmp/perfection-combined-catalog-roles.sql
       - name: Support concurrency and privacy limits
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
