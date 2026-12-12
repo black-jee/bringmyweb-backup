@@ -1,4 +1,5 @@
-import {retrieveAnswer,normalizeHelp} from "./knowledge-engine.js";
+import {retrieveAnswer,normalizeHelp,articleView,safeLocale} from "./knowledge-engine.js";
+import {KNOWLEDGE_ARTICLES,KNOWLEDGE_VERSION} from "./knowledge-catalogue.js";
 export function detectAssistLocale(question,previous="en"){
  if(/[\u0900-\u097f]/u.test(question))return "hi";
  if(/\b(namaste|namaskar|shukriya|dhanyavaad|dhanyavad|theek|thik|accha|achha|haan)\b/i.test(question))return "hinglish";
@@ -56,5 +57,25 @@ export function assistTurn(question,{context,previousLocale="en",previousArticle
  if(topics.length===0&&previousArticle&&canonical[previousArticle]&&/^(how|how do i do that|show me again|kaise|फिर कैसे|कैसे)$/u.test(q))return {locale,answer:retrieveAnswer(canonical[previousArticle],{locale,context}),providerQuestion:null};
  const signal={edit:"layout",preview:"preview",save:"save",image:"photo"};
  const providerQuestion=topics.length===2&&topics.every(t=>signal[t])?topics.map(t=>signal[t]).join(" "):null;
- return {locale,answer:local,providerQuestion};
+ return {locale,answer:providerQuestion?composeAssistGuidance(topics,locale):local,providerQuestion,topics:providerQuestion?topics:[]};
+}
+
+const editingIds=new Set(["edit","preview","save","image"]);
+const planLabels={en:"Here are the steps:",hi:"ये चरण अपनाएँ:",hinglish:"Ye steps follow karo:"};
+// A model may prioritize an approved guide, never supply arbitrary instructions.
+export function composeAssistGuidance(topics,locale="en",preferred=null){
+ const language=safeLocale(locale);
+ const ids=Array.isArray(topics)?[...new Set(topics)]:[];
+ if(ids.length!==2||ids.some(id=>!editingIds.has(id)))return retrieveAnswer("",{locale:language});
+ if(ids.includes(preferred))ids.sort((a,b)=>Number(b===preferred)-Number(a===preferred));
+ const guides=ids.map(id=>articleView(KNOWLEDGE_ARTICLES.find(a=>a.id===id),language));
+ return {kind:"conversation",locale:language,answer:planLabels[language]+"\n\n"+guides.map((g,i)=>(i+1)+". "+g.body).join("\n\n"),articleId:ids[ids.length-1],articleIds:ids,version:KNOWLEDGE_VERSION,references:guides.flatMap(g=>g.sources)};
+}
+const actionScreens=Object.freeze({start:"templates",edit:"sites",preview:"sites",save:"sites",image:"sites",publish:"sites",bio:"sites",skill:"sites",payment:"billing",status:"billing",price:"billing",renew:"billing",trial:"sites",cancel:"billing"});
+const actionLabels={en:{sites:"Open My Sites",templates:"Explore templates",billing:"Open Billing",contact:"Contact our team"},hi:{sites:"My Sites खोलें",templates:"Templates देखें",billing:"Billing खोलें",contact:"टीम से संपर्क करें"},hinglish:{sites:"My Sites kholo",templates:"Templates dekho",billing:"Billing kholo",contact:"Team se baat karo"}};
+export function assistAction(answer){
+ if(!answer||!(answer.kind==="verified_guidance"||answer.kind==="conversation"))return null;
+ const id=answer.articleId;
+ const screen=id==="refund"||id==="human"?"contact":Object.hasOwn(actionScreens,id)?actionScreens[id]:null;
+ return screen?{screen,label:actionLabels[safeLocale(answer.locale)][screen]}:null;
 }
