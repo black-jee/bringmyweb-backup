@@ -236,5 +236,6 @@ do $check$ declare o uuid:='84000000-0000-4000-8000-000000000001';u uuid:='10000
  if (select amount_minor from private.finance_v2_refunds where refund_id='rfnd_fixture_valid') is distinct from 100 then raise exception 'Evidence changed';end if;
 end $check$;
 \ir perfection-combined-financial-write-guards.sql
+\ir perfection-combined-financial-intent-acquisition.sql
 rollback to savepoint financial_constraints;
 \echo SCOPED_FINANCIAL_CONSTRAINT_AND_IMMUTABILITY_REPLAY_PASSED

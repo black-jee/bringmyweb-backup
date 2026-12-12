@@ -296,14 +296,14 @@
     "commercial_upgrade_financial_hold_activation",
     "commercial_upgrade_credit_complete",
     "commercial_upgrade_settlement_complete",
-    "site_test_payment_order_schema_readiness"
+    "site_test_payment_order_schema_readiness",
+    "commercial_test_freeze_affiliate",
+    "commercial_test_first_publish",
+    "commercial_test_guard_new_order",
+    "commercial_test_first_upgrade",
+    "commercial_test_guard_new_order"
   ],
   "unattached": [
-    {
-      "name": "commercial_test_freeze_affiliate",
-      "relation": "commercial_test_order_terms",
-      "function": "commercial_test_freeze_affiliate"
-    },
     {
       "name": "commercial_upgrade_activation_guard",
       "relation": "commercial_test_upgrade_activations",
@@ -313,26 +313,6 @@
       "name": "commercial_upgrade_settlement_guard",
       "relation": "commercial_test_upgrade_settlements",
       "function": "commercial_test_guard_upgrade_settlement_insert"
-    },
-    {
-      "name": "commercial_test_first_publish",
-      "relation": "site_test_payment_orders",
-      "function": "commercial_record_test_acquisition"
-    },
-    {
-      "name": "commercial_test_guard_new_order",
-      "relation": "site_test_payment_orders",
-      "function": "commercial_test_guard_new_order"
-    },
-    {
-      "name": "commercial_test_first_upgrade",
-      "relation": "site_test_payment_upgrade_orders",
-      "function": "commercial_record_test_acquisition"
-    },
-    {
-      "name": "commercial_test_guard_new_order",
-      "relation": "site_test_payment_upgrade_orders",
-      "function": "commercial_test_guard_new_order"
     }
   ],
   "helper_functions": [
@@ -352,6 +332,24 @@
       "name": "site_studio_schema_installation_ready",
       "args": "",
       "definition": "CREATE OR REPLACE FUNCTION private.site_studio_schema_installation_ready()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select coalesce((\n    select s.ready and s.verified_at is not null\n      from private.site_studio_schema_installation_state s\n     where s.singleton = true\n  ), false);\n$function$\n",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "name": "commercial_test_assert_new_intent",
+      "args": "p_owner uuid, p_project uuid, p_reservation uuid",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_test_assert_new_intent(p_owner uuid, p_project uuid, p_reservation uuid DEFAULT NULL::uuid)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_bound_here boolean; v_has_history boolean;\nbegin\n if p_owner is null or p_project is null then raise exception 'commercial_intent_identity_required' using errcode='23514'; end if;\n if current_setting('transaction_isolation')<>'read committed' then\n   raise exception 'commercial_intent_requires_read_committed' using errcode='40001';\n end if;\n -- Existing writers already take the same owner lock before the project lock.\n -- The trigger is an additional backstop for every insert path.\n perform pg_advisory_xact_lock(hashtextextended(p_owner::text,0));\n if not exists(select 1 from public.site_projects p where p.id=p_project and p.owner_user_id=p_owner) then\n   raise exception 'commercial_intent_project_not_owned' using errcode='42501';\n end if;\n\n if exists(select 1 from private.commercial_test_access_bindings b where b.account_id=p_owner and b.project_id<>p_project) then\n   raise exception 'access_account_already_bound' using errcode='55000';\n end if;\n\n if exists(select 1 from private.commercial_test_upgrade_submission_intents i join private.commercial_test_upgrade_reservations r on r.id=i.reservation_id where r.account_id=p_owner and not exists(select 1 from private.commercial_test_upgrade_activations a where a.reservation_id=i.reservation_id)) then\n   raise exception 'commercial_upgrade_submission_requires_resolution' using errcode='55000';\n end if;\n if exists(select 1 from private.commercial_test_upgrade_reservations u where u.account_id=p_owner and u.expires_at>clock_timestamp() and not exists(select 1 from private.commercial_test_upgrade_activations a where a.reservation_id=u.id) and not exists(select 1 from private.commercial_test_upgrade_reservation_cancels c where c.reservation_id=u.id)) then\n   raise exception 'commercial_existing_upgrade_reservation_requires_resolution' using errcode='55000';\n end if;\n if exists(select 1 from private.site_test_payment_orders o where o.owner_user_id=p_owner and o.status in ('pending','requesting','provider_unknown','created'))\n or exists(select 1 from private.site_test_payment_upgrade_orders o where o.owner_user_id=p_owner and o.status in ('reserved','provider_unknown','created'))\n or exists(select 1 from private.site_publishing_orders o where o.owner_user_id=p_owner and o.status in ('pending','requesting','provider_unknown','created')) then\n   raise exception 'commercial_existing_order_requires_resolution' using errcode='55000';\n end if;\n if exists(select 1 from private.commercial_test_reservations r where r.account_id=p_owner\n    and r.status='reserved' and r.expires_at>clock_timestamp()\n    and r.id is distinct from p_reservation) then\n   raise exception 'commercial_existing_reservation_requires_resolution' using errcode='55000';\n end if;\n if p_reservation is not null and not exists(\n   select 1 from private.commercial_test_reservations r join private.commercial_test_quotes q on q.id=r.quote_id\n   where r.id=p_reservation and r.account_id=p_owner and q.account_id=p_owner and q.project_id=p_project\n    and r.status='reserved' and r.expires_at>clock_timestamp()) then\n   raise exception 'commercial_reservation_not_convertible' using errcode='55000';\n end if;\n\n -- Never bind a new site when this account has paid/trial/publication history elsewhere.\n -- Grandfather existing bound sites: no deletion, cancellation or forced migration of historic sites.\n select exists(select 1 from private.site_account_trial_claims c where c.owner_user_id=p_owner and c.claimed_project_id=p_project)\n or exists(select 1 from public.site_billing_accounts b where b.owner_user_id=p_owner and b.project_id=p_project)\n or exists(select 1 from public.site_publications pub where pub.owner_user_id=p_owner and pub.project_id=p_project)\n or exists(select 1 from private.site_test_payment_orders o where o.owner_user_id=p_owner and o.project_id=p_project and o.status='paid')\n or exists(select 1 from private.site_test_payment_upgrade_orders o where o.owner_user_id=p_owner and o.project_id=p_project and o.status='paid')\n or exists(select 1 from private.site_publishing_orders o where o.owner_user_id=p_owner and o.project_id=p_project and o.status='paid')\n into v_bound_here;\n if not v_bound_here then\n   select exists(select 1 from private.site_account_trial_claims c where c.owner_user_id=p_owner)\n   or exists(select 1 from public.site_billing_accounts b where b.owner_user_id=p_owner)\n   or exists(select 1 from public.site_publications pub where pub.owner_user_id=p_owner)\n   or exists(select 1 from private.site_test_payment_orders o where o.owner_user_id=p_owner and o.status='paid')\n   or exists(select 1 from private.site_test_payment_upgrade_orders o where o.owner_user_id=p_owner and o.status='paid')\n   or exists(select 1 from private.site_publishing_orders o where o.owner_user_id=p_owner and o.status='paid')\n   or exists(select 1 from private.commercial_test_acquisitions a where a.account_id=p_owner)\n   into v_has_history;\n   if v_has_history then raise exception 'commercial_account_already_bound_to_site' using errcode='55000'; end if;\n end if;\nend $function$\n",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "name": "commercial_test_exception_rate_at",
+      "args": "p_affiliate uuid, p_at timestamp with time zone",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_test_exception_rate_at(p_affiliate uuid, p_at timestamp with time zone)\n RETURNS TABLE(exception_id uuid, rate_bps integer)\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n select e.id,e.rate_bps from private.commercial_test_exception_rates e\n where e.affiliate_id=p_affiliate and e.starts_at<=p_at and (e.ends_at is null or p_at<e.ends_at)\n and not exists(select 1 from private.commercial_test_exception_revocations r where r.kind='rate' and r.exception_id=e.id and r.revoked_at<=p_at)\n order by e.starts_at desc,e.id desc limit 1\n$function$\n",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "name": "commercial_test_rate_at",
+      "args": "partner uuid, at_time timestamp with time zone",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_test_rate_at(partner uuid, at_time timestamp with time zone)\n RETURNS integer\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n select coalesce((select r.rate_bps from private.commercial_test_partner_rates r where r.affiliate_id=partner\n   and r.starts_at<=at_time and (r.ends_at is null or at_time<r.ends_at)\n   order by r.starts_at desc,r.id desc limit 1),2000);\n$function$\n",
       "acl": "{postgres=X/postgres}"
     }
   ]

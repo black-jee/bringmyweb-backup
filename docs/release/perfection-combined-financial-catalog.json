@@ -2460,6 +2460,28 @@
         }
       ],
       "status": "corrected_invalid_duplicate_ddl_not_executed"
+    },
+    "intent_acquisition_extension": {
+      "path": "tests/security-postgres/perfection-combined-financial-intent-acquisition.sql",
+      "triggers": 5,
+      "trigger_functions": 3,
+      "helper_functions": 3,
+      "dependency_tables": [
+        "commercial_test_acquisitions",
+        "bmw_affiliate_program_settings",
+        "bmw_affiliates",
+        "bmw_affiliate_attributions",
+        "commercial_test_partner_rates",
+        "commercial_test_exception_rate_release",
+        "commercial_test_upgrade_reservation_cancels",
+        "site_publishing_orders",
+        "commercial_test_exception_revocations",
+        "commercial_test_quotes",
+        "commercial_test_reservations"
+      ],
+      "dependency_constraints": 53,
+      "state": "prepared_not_executed",
+      "limitation": "Scoped synthetic intent and acquisition paths, not complete payment/affiliate/hosted proof."
     }
   }
 }
