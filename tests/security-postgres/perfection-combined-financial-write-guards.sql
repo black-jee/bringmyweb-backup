@@ -462,3 +462,238 @@ begin
  if exists(select 1 from private.commercial_test_upgrade_activations where reservation_id=r) then raise exception 'Denied activation persisted';end if;
 end $upgrade_guards$;
 \echo COMMERCIAL_UPGRADE_COLLISION_AND_LIFECYCLE_GUARDS_PREPARED
+
+-- Quote/cutover guards, synthetic local rows only.
+savepoint quote_cutover_guard_replay;
+create table private."commercial_test_quotes" (
+"id" uuid default gen_random_uuid() not null,
+"account_id" uuid not null,
+"project_id" uuid not null,
+"draft_id" uuid not null,
+"package_id" text not null,
+"days" integer not null,
+"revision" integer not null,
+"due_minor" integer not null,
+"renewal_minor" integer not null,
+"price_reason" text not null,
+"offer_id" uuid,
+"created_at" timestamp with time zone not null,
+"expires_at" timestamp with time zone not null,
+"flex_daily_minor" integer,
+"flex_revision" integer generated always as (
+CASE
+    WHEN (flex_daily_minor IS NOT NULL) THEN revision
+    ELSE NULL::integer
+END) stored,
+"exception_discount_bps" integer,
+"regular_days" integer generated always as (
+CASE
+    WHEN ((flex_daily_minor IS NULL) AND (price_reason <> 'monthly'::text)) THEN days
+    ELSE NULL::integer
+END) stored,
+"regular_revision" integer generated always as (
+CASE
+    WHEN ((flex_daily_minor IS NULL) AND (price_reason <> 'monthly'::text)) THEN revision
+    ELSE NULL::integer
+END) stored,
+"monthly_revision" integer generated always as (
+CASE
+    WHEN (price_reason = 'monthly'::text) THEN revision
+    ELSE NULL::integer
+END) stored
+);
+create table private."commercial_test_reservations" (
+"id" uuid default gen_random_uuid() not null,
+"account_id" uuid not null,
+"quote_id" uuid not null,
+"request_id" uuid not null,
+"status" text not null,
+"created_at" timestamp with time zone default clock_timestamp() not null,
+"expires_at" timestamp with time zone not null
+);
+create table private."finance_v2_checkout_release" (
+"singleton" boolean default true not null,
+"enabled" boolean default false not null,
+"pilot_account_id" uuid,
+"pilot_until" timestamp with time zone,
+"provider_ready" boolean default false not null,
+"fulfillment_ready" boolean default false not null,
+"cutover_ready" boolean default false not null,
+"legacy_new_orders_retired" boolean default false not null,
+"legacy_renewal_ready" boolean default false not null,
+"global_customer_checkout" boolean default false not null,
+"owner_switch_revision" integer default 0 not null
+);
+alter table private."commercial_test_quotes" add constraint "commercial_quote_exact_kind" CHECK ((price_reason = ANY (ARRAY['personal'::text, 'introductory'::text, 'standard'::text])) AND flex_daily_minor IS NULL AND exception_discount_bps IS NULL AND (days = ANY (ARRAY[90, 365])) AND due_minor >= 50000 OR price_reason = 'flex'::text AND exception_discount_bps IS NULL AND flex_daily_minor IS NOT NULL AND flex_daily_minor >= 1000 AND flex_daily_minor <= 10000 AND days >= 1 AND days <= 30 AND due_minor = (days * flex_daily_minor) AND renewal_minor = due_minor AND offer_id IS NULL OR price_reason = 'exceptional'::text AND flex_daily_minor IS NULL AND (days = ANY (ARRAY[90, 365])) AND exception_discount_bps IS NOT NULL AND exception_discount_bps >= 1 AND exception_discount_bps <= 9000 AND renewal_minor >= 50000 AND renewal_minor <= 10000000 AND due_minor::numeric = ceil(renewal_minor::numeric * (10000 - exception_discount_bps)::numeric / 10000::numeric) OR price_reason = 'monthly'::text AND days = 30 AND flex_daily_minor IS NULL AND exception_discount_bps IS NULL AND offer_id IS NULL AND due_minor = renewal_minor AND due_minor >= 1000 AND due_minor <= 10000000);
+alter table private."commercial_test_quotes" add constraint "commercial_quote_offer_identity" CHECK ((price_reason = ANY (ARRAY['personal'::text, 'exceptional'::text])) = (offer_id IS NOT NULL));
+alter table private."commercial_test_quotes" add constraint "commercial_test_quotes_check" CHECK (renewal_minor >= due_minor);
+alter table private."commercial_test_quotes" add constraint "commercial_test_quotes_check1" CHECK (expires_at > created_at);
+alter table private."commercial_test_quotes" add constraint "commercial_test_quotes_pkey" PRIMARY KEY (id);
+alter table private."commercial_test_reservations" add constraint "commercial_test_reservations_account_id_request_id_key" UNIQUE (account_id, request_id);
+alter table private."commercial_test_reservations" add constraint "commercial_test_reservations_pkey" PRIMARY KEY (id);
+alter table private."commercial_test_reservations" add constraint "commercial_test_reservations_status_check" CHECK (status = ANY (ARRAY['reserved'::text, 'cancelled'::text, 'expired'::text, 'submitted'::text]));
+alter table private."finance_v2_checkout_release" add constraint "finance_v2_checkout_audience_check" CHECK (NOT enabled OR pilot_account_id IS NOT NULL OR global_customer_checkout);
+alter table private."finance_v2_checkout_release" add constraint "finance_v2_checkout_release_check" CHECK ((pilot_account_id IS NULL) = (pilot_until IS NULL));
+alter table private."finance_v2_checkout_release" add constraint "finance_v2_checkout_release_owner_switch_revision_check" CHECK (owner_switch_revision >= 0);
+alter table private."finance_v2_checkout_release" add constraint "finance_v2_checkout_release_pkey" PRIMARY KEY (singleton);
+alter table private."finance_v2_checkout_release" add constraint "finance_v2_checkout_release_singleton_check" CHECK (singleton);
+alter table private."finance_v2_checkout_release" add constraint "finance_v2_global_cutover_check" CHECK (NOT global_customer_checkout OR pilot_account_id IS NULL AND pilot_until IS NULL AND legacy_new_orders_retired AND provider_ready AND fulfillment_ready AND cutover_ready);
+alter table private."commercial_test_quotes" add constraint "commercial_quote_flex_catalog_fk" FOREIGN KEY (package_id, flex_revision, flex_daily_minor) REFERENCES private.commercial_test_flex_prices(package_id, revision, daily_minor);
+alter table private."commercial_test_quotes" add constraint "commercial_quote_monthly_catalog_fk" FOREIGN KEY (package_id, monthly_revision, due_minor) REFERENCES private.commercial_test_monthly_catalogue(package_id, revision, amount_minor);
+alter table private."commercial_test_quotes" add constraint "commercial_quote_regular_catalog_fk" FOREIGN KEY (package_id, regular_days, regular_revision) REFERENCES private.commercial_price_revisions(package_id, days, revision);
+alter table private."commercial_test_quotes" add constraint "commercial_test_quotes_account_id_fkey" FOREIGN KEY (account_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table private."commercial_test_reservations" add constraint "commercial_test_reservations_account_id_fkey" FOREIGN KEY (account_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table private."commercial_test_reservations" add constraint "commercial_test_reservations_quote_id_fkey" FOREIGN KEY (quote_id) REFERENCES private.commercial_test_quotes(id) ON DELETE CASCADE;
+CREATE OR REPLACE FUNCTION private.commercial_test_guard_exception_terms()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+ if new.price_reason<>'exceptional' then return new;end if;
+ if not exists(select 1 from private.commercial_test_quotes q join private.commercial_test_reservations r on r.quote_id=q.id
+ where q.id=new.quote_id and r.id=new.reservation_id and r.account_id=new.account_id and r.request_id=new.request_id and r.status='reserved'
+ and (q.account_id,q.project_id,q.draft_id,q.package_id,q.days,q.revision,q.due_minor,q.renewal_minor,q.price_reason,q.offer_id,q.exception_discount_bps)
+ is not distinct from (new.account_id,new.project_id,new.draft_id,new.package_id,new.duration_days,new.revision,new.amount_minor,new.renewal_minor,new.price_reason,new.offer_id,new.exception_discount_bps))
+ then raise exception 'exception_frozen_quote_mismatch';end if;
+ return new;
+end $function$;
+revoke all on function private.commercial_test_guard_exception_terms() from public,anon,authenticated,service_role;
+CREATE OR REPLACE FUNCTION private.commercial_test_guard_flex_terms()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+ if new.price_reason<>'flex' then return new; end if;
+ if exists(select 1 from private.commercial_test_access_bindings b where b.account_id=new.account_id and (b.project_id,b.package_id) is distinct from (new.project_id,new.package_id)) then raise exception 'access_account_already_bound';end if;
+ if not exists(select 1 from private.commercial_test_quotes q join private.commercial_test_reservations r on r.quote_id=q.id
+  where q.id=new.quote_id and r.id=new.reservation_id and r.account_id=new.account_id and r.request_id=new.request_id and r.status='reserved'
+  and (q.account_id,q.project_id,q.draft_id,q.package_id,q.days,q.revision,q.due_minor,q.renewal_minor,q.price_reason,q.flex_daily_minor)
+   is not distinct from (new.account_id,new.project_id,new.draft_id,new.package_id,new.duration_days,new.revision,new.amount_minor,new.renewal_minor,new.price_reason,new.flex_daily_minor))
+ then raise exception 'flex_frozen_quote_mismatch';end if;
+ return new;
+end $function$;
+revoke all on function private.commercial_test_guard_flex_terms() from public,anon,authenticated,service_role;
+CREATE OR REPLACE FUNCTION private.commercial_test_guard_monthly_terms()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+ if new.price_reason<>'monthly' then return new;end if;
+ if not exists(select 1 from private.commercial_test_quotes q join private.commercial_test_reservations r on r.quote_id=q.id
+ where q.id=new.quote_id and r.id=new.reservation_id and r.account_id=new.account_id and r.request_id=new.request_id and r.status='reserved'
+ and (q.account_id,q.project_id,q.draft_id,q.package_id,q.days,q.revision,q.due_minor,q.renewal_minor,q.price_reason)
+ is not distinct from (new.account_id,new.project_id,new.draft_id,new.package_id,new.duration_days,new.revision,new.amount_minor,new.renewal_minor,new.price_reason)) then raise exception 'monthly_frozen_quote_mismatch';end if;
+ return new;
+end $function$;
+revoke all on function private.commercial_test_guard_monthly_terms() from public,anon,authenticated,service_role;
+CREATE OR REPLACE FUNCTION private.finance_v2_guard_legacy_initiation()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare actor uuid; mode text:=tg_argv[0]; r private.commercial_test_upgrade_reservations%rowtype; block_old boolean;
+begin
+ if mode='order' then
+  actor:=new.owner_user_id;
+  if tg_op='UPDATE' then
+   -- Recovery can attach existing references, reconcile, fail or finalize.
+   -- Only an unstarted base-order transition to provider submission is new.
+   if old.status is distinct from 'pending' or new.status is distinct from 'requesting' then return new;end if;
+  end if;
+ elsif mode='reservation' or mode='access' then actor:=new.account_id;
+ elsif mode='upgrade_submission' then
+  select * into strict r from private.commercial_test_upgrade_reservations where id=new.reservation_id;
+  actor:=r.account_id;
+ elsif mode='trial' then actor:=new.owner_user_id;
+ else raise exception 'finance_v2_invalid_legacy_guard';end if;
+ if actor is null then raise exception 'finance_v2_legacy_identity_required' using errcode='23514';end if;
+ if current_setting('transaction_isolation')<>'read committed' then raise exception 'finance_v2_requires_read_committed' using errcode='40001';end if;
+ perform pg_advisory_xact_lock(hashtextextended(actor::text,0));
+ -- Serialize with changing the release flags; the account lock is shared with V2 reservation.
+ select legacy_new_orders_retired or global_customer_checkout or (cutover_ready and pilot_account_id=actor) into strict block_old from private.finance_v2_checkout_release where singleton for share;
+ if exists(select 1 from private.finance_v2_orders o where o.account_id=actor and o.status in ('reserved','fulfilled')) then
+  raise exception 'finance_v2_legacy_initiation_blocked' using errcode='55000';
+ end if;
+ -- Trial and complimentary access are separately reviewed entitlements.
+ -- Do not disable them globally merely because old paid checkout is retired.
+ if mode not in ('trial','access') and coalesce(block_old,false) then
+  raise exception 'finance_v2_legacy_checkout_retired' using errcode='55000';
+ end if;
+ return new;
+end $function$;
+revoke all on function private.finance_v2_guard_legacy_initiation() from public,anon,authenticated,service_role;
+CREATE TRIGGER commercial_test_guard_exception_terms BEFORE INSERT ON private.commercial_test_order_terms FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_exception_terms();
+CREATE TRIGGER commercial_test_guard_flex_terms BEFORE INSERT ON private.commercial_test_order_terms FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_flex_terms();
+CREATE TRIGGER commercial_test_guard_monthly_terms BEFORE INSERT ON private.commercial_test_order_terms FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_monthly_terms();
+do $quotes$ declare u uuid:='10000000-0000-4000-8000-000000000002';p uuid:='20000000-0000-4000-8000-000000000001';v uuid:='30000000-0000-4000-8000-000000000001';pkg text:='tpl_skillbridge_education_v1';o uuid:='86000000-0000-4000-8000-000000000001';q uuid:='86000000-0000-4000-8000-000000000002';r uuid:='86000000-0000-4000-8000-000000000003';req uuid:=gen_random_uuid();begin
+ begin
+ insert into private.commercial_test_order_terms(order_id,reservation_id,quote_id,request_id,account_id,project_id,draft_id,package_id,revision,plan_id,duration_days,amount_minor,renewal_minor,currency,payment_mode,price_reason,frozen_at)
+ values(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),u,p,v,pkg,1,'commercial_test_monthly',30,50000,50000,'INR','test','monthly',now());
+ raise exception 'Missing monthly quote accepted';
+ exception when raise_exception then if sqlerrm<>'monthly_frozen_quote_mismatch' then raise;end if;end;
+ begin
+ insert into private.commercial_test_order_terms(order_id,reservation_id,quote_id,request_id,account_id,project_id,draft_id,package_id,revision,plan_id,duration_days,amount_minor,renewal_minor,currency,payment_mode,price_reason,flex_daily_minor,frozen_at)
+ values(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),u,p,v,pkg,1,'commercial_test_flex',10,30000,30000,'INR','test','flex',3000,now());
+ raise exception 'Missing Flex quote accepted';
+ exception when raise_exception then if sqlerrm<>'flex_frozen_quote_mismatch' then raise;end if;end;
+ begin
+ insert into private.commercial_test_order_terms(order_id,reservation_id,quote_id,request_id,account_id,project_id,draft_id,package_id,revision,plan_id,duration_days,amount_minor,renewal_minor,currency,payment_mode,price_reason,offer_id,exception_discount_bps,frozen_at)
+ values(gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),u,p,v,pkg,1,'commercial_test_90d',90,81000,90000,'INR','test','exceptional',gen_random_uuid(),1000,now());
+ raise exception 'Missing exceptional quote accepted';
+ exception when raise_exception then if sqlerrm<>'exception_frozen_quote_mismatch' then raise;end if;end;
+ insert into private.commercial_test_monthly_catalogue(package_id,revision,amount_minor) values(pkg,1,50000);
+ insert into private.commercial_test_quotes(id,account_id,project_id,draft_id,package_id,days,revision,due_minor,renewal_minor,price_reason,created_at,expires_at)
+ values(q,u,p,v,pkg,30,1,50000,50000,'monthly',now(),now()+interval '5 minutes');
+ insert into private.commercial_test_reservations(id,account_id,quote_id,request_id,status,expires_at) values(r,u,q,req,'reserved',now()+interval '5 minutes');
+ begin
+ insert into private.commercial_test_order_terms(order_id,reservation_id,quote_id,request_id,account_id,project_id,draft_id,package_id,revision,plan_id,duration_days,amount_minor,renewal_minor,currency,payment_mode,price_reason,frozen_at)
+ values(o,r,q,gen_random_uuid(),u,p,v,pkg,1,'commercial_test_monthly',30,50000,50000,'INR','test','monthly',now());
+ raise exception 'Wrong frozen request identity accepted';
+ exception when raise_exception then if sqlerrm<>'monthly_frozen_quote_mismatch' then raise;end if;end;
+ insert into private.commercial_test_monthly_release(singleton,enabled) values(true,true);
+ set constraints private.commercial_test_order_terms_order_id_fkey deferred;
+ insert into private.commercial_test_order_terms(order_id,reservation_id,quote_id,request_id,account_id,project_id,draft_id,package_id,revision,plan_id,duration_days,amount_minor,renewal_minor,currency,payment_mode,price_reason,frozen_at)
+ values(o,r,q,req,u,p,v,pkg,1,'commercial_test_monthly',30,50000,50000,'INR','test','monthly',now());
+ insert into private.site_test_payment_orders(id,project_id,owner_user_id,client_request_id,plan_id,amount_minor,duration_days,receipt,commercial_terms_id)
+ values(o,p,u,req,'commercial_test_monthly',50000,30,'fixture-monthly-quote',o);
+ set constraints private.commercial_test_order_terms_order_id_fkey immediate;
+ if not exists(select 1 from private.site_test_payment_orders where id=o and amount_minor=50000 and commercial_terms_id=o) then raise exception 'Matching monthly quote did not create synthetic order';end if;
+end $quotes$;
+insert into private.finance_v2_checkout_release(singleton) values(true);
+CREATE TRIGGER aaa_finance_v2_legacy_order_guard BEFORE INSERT OR UPDATE OF status ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.finance_v2_guard_legacy_initiation('order');
+CREATE TRIGGER aaa_finance_v2_legacy_upgrade_guard BEFORE INSERT ON private.site_test_payment_upgrade_orders FOR EACH ROW EXECUTE FUNCTION private.finance_v2_guard_legacy_initiation('order');
+do $cutover$ declare u uuid:='10000000-0000-4000-8000-000000000002';p uuid:='20000000-0000-4000-8000-000000000001';begin
+ begin insert into private.site_test_payment_orders(project_id,owner_user_id,client_request_id,plan_id,amount_minor,duration_days,receipt) values(p,u,gen_random_uuid(),'publish_1_month',30000,30,'fixture-v2-cutover-denied');raise exception 'Legacy checkout admitted after V2 order';
+ exception when object_not_in_prerequisite_state then if sqlerrm<>'finance_v2_legacy_initiation_blocked' then raise;end if;end;
+end $cutover$;
+-- Observed private financial table ACL and RLS parity for three hosted application roles.
+do $acl$ declare t text;r text;priv text;begin
+ foreach t in array array['commercial_test_flex_prices','commercial_test_monthly_catalogue','commercial_test_upgrade_clearances','commercial_test_upgrade_submission_intents','commercial_price_revisions','finance_v2_plan_revisions','commercial_test_upgrade_reservations','finance_v2_plans','commercial_test_checkout_release','commercial_test_exception_checkout_release','commercial_test_flex_release','commercial_test_monthly_release','finance_v2_billing_snapshot_release','finance_v2_billing_snapshots','finance_v2_refund_release','finance_v2_refund_policy_acceptances','commercial_test_settlements','commercial_test_refund_entitlement_release','site_test_payment_orders','commercial_test_upgrade_settlements','commercial_test_upgrade_activations','finance_v2_orders','finance_v2_refunds','finance_v2_settlements','site_test_payment_webhook_events','site_test_payment_upgrade_orders','site_test_payment_upgrade_webhook_events','commercial_test_order_terms','commercial_test_upgrade_credit_consumptions','finance_v2_captures','finance_v2_provider_orders','commercial_test_upgrade_captures','commercial_test_upgrade_provider_orders','finance_v2_refund_access_adjustments','commercial_test_verified_refunds','commercial_test_upgrade_verified_refunds','commercial_test_dispute_events','commercial_test_quotes','commercial_test_reservations','finance_v2_checkout_release'] loop
+ execute format('alter table private.%I enable row level security',t);
+ execute format('revoke all on table private.%I from public,anon,authenticated,service_role',t);
+ if not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relname=t and c.relrowsecurity and not c.relforcerowsecurity) then raise exception 'RLS parity missing %',t;end if;
+ if exists(select 1 from pg_policies where schemaname='private' and tablename=t) then raise exception 'Unexpected policy %',t;end if;
+ foreach r in array array['anon','authenticated','service_role'] loop
+ foreach priv in array array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'] loop
+ if has_table_privilege(r,format('private.%I',t),priv) then raise exception 'Unexpected direct privilege % % %',r,t,priv;end if;
+ end loop;end loop;
+ end loop;
+end $acl$;
+set local role authenticated;
+do $$begin begin perform 1 from private.finance_v2_orders;raise exception 'Private financial read allowed';exception when insufficient_privilege then null;end;end$$;
+reset role;
+set local role anon;
+do $$begin begin perform 1 from private.commercial_test_order_terms;raise exception 'Anonymous private financial read allowed';exception when insufficient_privilege then null;end;end$$;
+reset role;
+set local role service_role;
+do $$begin begin perform 1 from private.finance_v2_captures;raise exception 'Unexpected service-role direct read';exception when insufficient_privilege then null;end;end$$;
+reset role;
+rollback to savepoint quote_cutover_guard_replay;
+\echo QUOTE_CUTOVER_AND_FINANCIAL_TABLE_ACL_REPLAY_PASSED

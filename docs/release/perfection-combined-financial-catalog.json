@@ -2321,6 +2321,72 @@
       "triggers": 20,
       "state": "prepared_not_executed",
       "limitation": "Refund-policy, missing-snapshot, legacy association retention, ordinary order lifecycle, provider collision/amount and refunded upgrade activation have direct behavioral assertions; remaining attachments require separate coverage. No runtime execution."
+    },
+    "quote_cutover_extension": {
+      "triggers": 5,
+      "functions": 4,
+      "dependency_tables": [
+        "commercial_test_quotes",
+        "commercial_test_reservations",
+        "finance_v2_checkout_release"
+      ],
+      "dependency_constraints": 20,
+      "state": "prepared_not_executed"
+    },
+    "private_table_authorization": {
+      "relations": [
+        "commercial_test_flex_prices",
+        "commercial_test_monthly_catalogue",
+        "commercial_test_upgrade_clearances",
+        "commercial_test_upgrade_submission_intents",
+        "commercial_price_revisions",
+        "finance_v2_plan_revisions",
+        "commercial_test_upgrade_reservations",
+        "finance_v2_plans",
+        "commercial_test_checkout_release",
+        "commercial_test_exception_checkout_release",
+        "commercial_test_flex_release",
+        "commercial_test_monthly_release",
+        "finance_v2_billing_snapshot_release",
+        "finance_v2_billing_snapshots",
+        "finance_v2_refund_release",
+        "finance_v2_refund_policy_acceptances",
+        "commercial_test_settlements",
+        "commercial_test_refund_entitlement_release",
+        "site_test_payment_orders",
+        "commercial_test_upgrade_settlements",
+        "commercial_test_upgrade_activations",
+        "finance_v2_orders",
+        "finance_v2_refunds",
+        "finance_v2_settlements",
+        "site_test_payment_webhook_events",
+        "site_test_payment_upgrade_orders",
+        "site_test_payment_upgrade_webhook_events",
+        "commercial_test_order_terms",
+        "commercial_test_upgrade_credit_consumptions",
+        "finance_v2_captures",
+        "finance_v2_provider_orders",
+        "commercial_test_upgrade_captures",
+        "commercial_test_upgrade_provider_orders",
+        "finance_v2_refund_access_adjustments",
+        "commercial_test_verified_refunds",
+        "commercial_test_upgrade_verified_refunds",
+        "commercial_test_dispute_events",
+        "commercial_test_quotes",
+        "commercial_test_reservations",
+        "finance_v2_checkout_release"
+      ],
+      "rls": true,
+      "force_rls": false,
+      "policies": 0,
+      "roles": [
+        "anon",
+        "authenticated",
+        "service_role"
+      ],
+      "direct_table_privileges": [],
+      "state": "prepared_not_executed",
+      "limitation": "Effective table ACLs only; ownership, schema/column grants, function execution and hosted identities not certified."
     }
   }
 }
