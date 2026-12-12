@@ -308,3 +308,16 @@ body:has(.guided-studio){margin:0}
 @media(max-width:760px) and (orientation:portrait){
  .easy-editing[data-flow-edition="true"] .bio-crop-sheet .bio-crop-frame{max-width:min(100%,32dvh)}
 }
+
+/* Short landscape: preview chrome must not shrink the item editor until
+   its sticky header and Save action overlap (844 x 390 regression).
+   The close/back controls, navigation dock and draft status stay available. */
+@media (orientation:landscape) and (max-height:460px){
+ .easy-editing[data-flow-edition="true"] .bio-ps5 .bio-tool-dock:has(.flow-item-live){
+  position:absolute;inset:72px 12px max(88px,calc(88px + env(safe-area-inset-bottom)));
+  z-index:21;max-height:none;width:auto;margin:0;padding:10px 14px;
+  scroll-padding-block:64px 76px;overscroll-behavior:contain;
+ }
+ .easy-editing[data-flow-edition="true"] .bio-ps5 .bio-tool-dock:has(.flow-item-live)>.ss-direct-context-head{padding-bottom:6px}
+ .easy-editing[data-flow-edition="true"] .bio-ps5 .bio-tool-dock:has(.flow-item-live) .bio-product-complete{min-width:0}
+}
