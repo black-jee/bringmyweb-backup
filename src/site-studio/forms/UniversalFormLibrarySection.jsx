@@ -36,6 +36,7 @@ export default function UniversalFormLibrarySection({ section, preview = true, o
   try { form = typeof rawFormConfig === "string" ? JSON.parse(rawFormConfig) : rawFormConfig; } catch { form = null; }
   const formRef = useRef(null);
   const submitLock = useRef(false);
+  const pendingSubmission = useRef(null);
   const fieldInputId = field => section.id + "-" + field.fieldId;
   const [busy, setBusy] = useState(false);
   const [success, setSuccess] = useState("");
@@ -76,7 +77,13 @@ export default function UniversalFormLibrarySection({ section, preview = true, o
       if (preview) {
         setSuccess("Preview successful — no response was saved.");
       } else {
+        // Reuse the request identity for an unchanged retry after an uncertain result.
+        const {submissionId,...body}=envelope;
+        const fingerprint=JSON.stringify(body);
+        if(pendingSubmission.current?.fingerprint===fingerprint)envelope.submissionId=pendingSubmission.current.id;
+        else pendingSubmission.current={fingerprint,id:submissionId};
         await onSubmitUnifiedForm(envelope);
+        pendingSubmission.current=null;
         formElement.reset();
         setSuccess(form.successMessage?.headline || "Your response has been received.");
       }
