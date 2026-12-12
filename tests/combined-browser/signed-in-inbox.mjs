@@ -23,7 +23,7 @@ const browser=await chromium.launch({headless:true});await mkdir("artifacts/comb
 try{
 for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],[1024,600],[1280,800],[1440,900],[1920,1080],[844,390]]){
  const primary=width===390||width===1440,ctx=await browser.newContext({viewport:{width,height},serviceWorkers:"block",reducedMotion:"reduce"});
- const legacy=[],responses=[],requests=[],loadedDrafts=[],unexpected=[],errors=[],names={[a]:"Owner A",[b]:"Owner B"};let published=doc,createdProject=null,createdDraft=null,createAttempts=0,expectedCreation=null,saveAttempts=0,savePayload=null,structuredAttempts=[];
+ const legacy=[],responses=[],requests=[],loadedDrafts=[],unexpected=[],errors=[],names={[a]:"Owner A",[b]:"Owner B"};let published=doc,createdProject=null,createdDraft=null,createAttempts=0,expectedCreation=null,saveAttempts=0,savePayload=null,structuredAttempts=[];const catalogueReads=[];
  try{
  await ctx.route("**/*",async route=>{
   const q=route.request(),u=new URL(q.url()),method=q.method(),path=u.pathname;
@@ -99,7 +99,13 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
    if(name==="site_project_has_public_entitlement")return reply(200,actor===a&&body.p_project_id===p);
    if(name==="get_my_site_publishing_entitlement")return actor===a&&body.p_project_id===p?reply(200,{entitlement_status:"active",entitlement_type:"paid",expires_at:"2099-01-01T00:00:00Z"}):deny();
    if(name==="finance_v2_my_history")return deny();
-   if(name==="finance_v2_catalogue"){assert.equal(actor,b);assert.ok(["tpl_biostudio_v1",pkg].includes(body.p_package));return reply(200,{package_id:body.p_package,currency:"INR",plans:[{id:"fixture-plan",label:"Synthetic plan",days:30,amount_minor:50000}]});}
+   if(name==="finance_v2_catalogue"){
+    assert.equal(actor,b);assert.deepEqual(Object.keys(body),["p_package"]);assert.ok(["tpl_biostudio_v1",pkg].includes(body.p_package));
+    const count=catalogueReads.filter(x=>x===body.p_package).length;catalogueReads.push(body.p_package);
+    // First response has the wrong template identity, despite valid prices.
+    // The real start screen must reject it without creating a draft.
+    return reply(200,{package_id:count===0?(body.p_package===pkg?"tpl_biostudio_v1":pkg):body.p_package,currency:"INR",plans:[{id:"fixture-plan",label:"Synthetic plan",days:30,amount_minor:50000}]});
+   }
    if(name==="get_my_customer_identity")return reply(200,{display_name:names[actor],verified_email:actor===a?A.user.email:B.user.email,billing:null});
    if(name==="update_my_customer_display_name"){names[actor]=body.p_name;return reply(200,{display_name:names[actor]});}
    if(name==="bmw_affiliate_attribute"){assert.equal(body.p_code,"COMBINEDTEST01");return reply(200,true);}
@@ -193,7 +199,13 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
   const start=page.getByRole("region",{name:"Start your website"});
   await start.getByRole("heading",{name:"Create your website",exact:true}).waitFor();
   assert.equal(await start.locator(".fv2-site-name").innerText(),name);
+  await start.getByRole("alert").filter({hasText:"Could not load the latest prices."}).waitFor();
+  assert.equal(await start.getByText("Synthetic plan",{exact:false}).count(),0);
+  assert.equal(await start.getByRole("button",{name:"Start editing for free",exact:true}).isEnabled(),true);
+  assert.equal(createdProject,null);assert.equal(createdDraft,null);assert.equal(createAttempts,0);
+  await start.getByRole("button",{name:"Refresh prices",exact:true}).click();
   await start.getByText("Synthetic plan",{exact:false}).waitFor();
+  assert.equal(await start.getByRole("alert").count(),0);
   assert.equal(await start.getByRole("button",{name:"Start editing for free",exact:true}).isEnabled(),true);
   assert.equal(await start.getByText("No payment or plan commitment required.",{exact:true}).count(),1);
   await fit("first-time-template-start-"+packageId);
@@ -203,7 +215,8 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
   await cards.first().waitFor();
  }
  assert.equal(requests.slice(onboardingOffset).filter(r=>r.method==="PATCH"||r.method==="PUT"||r.method==="DELETE"||/\/(create_site_draft|save_site_draft|publish_site_version|submit_site_enquiry|submit_site_form)$/.test(r.path)).length,0);
- assert.deepEqual(requests.slice(onboardingOffset).filter(r=>r.path.endsWith("/finance_v2_catalogue")).map(r=>r.actor),[b,b]);
+ assert.deepEqual(requests.slice(onboardingOffset).filter(r=>r.path.endsWith("/finance_v2_catalogue")).map(r=>r.actor),[b,b,b,b]);
+ assert.deepEqual(catalogueReads,["tpl_biostudio_v1","tpl_biostudio_v1",pkg,pkg]);
  await page.getByRole("button",{name:"Back to My Sites",exact:true}).click();
  await page.getByRole("heading",{name:"Create your first website",exact:true}).waitFor();
  // One independent first-time account per viewport; cover both packages on mobile and desktop.
