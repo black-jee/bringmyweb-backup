@@ -3,7 +3,8 @@
 begin;
 do $$ begin
  if current_database() <> 'postgres' or to_regclass('private.site_customer_support_tickets') is null
- or to_regclass('private.support_ai_mock_account_usage') is null then
+ or to_regclass('private.support_ai_mock_account_usage') is null
+ or current_setting('server_version_num')::int not between 170000 and 179999 then
   raise exception 'Disposable support fixture required';
  end if;
 end $$;
@@ -33,7 +34,15 @@ end $$;
 reset role;
 \ir perfection-09-security-candidate.sql
 set local role authenticated;
-do $deny$ declare stmt text; t uuid:=current_setting('bmw.fixture.ticket')::uuid; begin
+do $deny$ declare stmt text; actor text; assurance text; t uuid:=current_setting('bmw.fixture.ticket')::uuid; begin
+ for actor,assurance in select * from (values
+ ('10000000-0000-4000-8000-000000000003','aal1'),
+ ('10000000-0000-4000-8000-000000000003',''),
+ ('10000000-0000-4000-8000-000000000001','aal2'),
+ ('','aal2')) fixture(actor,assurance)
+ loop
+ perform set_config('request.jwt.claim.sub',actor,true);
+ perform set_config('request.jwt.claim.aal',assurance,true);
  foreach stmt in array array[
   'select * from public.list_site_customer_support_tickets(null,50,null)',
   format('select * from public.get_site_customer_support_ticket(%L)',t),
@@ -41,18 +50,20 @@ do $deny$ declare stmt text; t uuid:=current_setting('bmw.fixture.ticket')::uuid
   format('select public.add_site_customer_support_internal_note(%L,%L)',t,'Denied note'),
   format('select * from public.update_site_customer_support_ticket_status(%L,%L)',t,'resolved')
  ] loop
-  begin execute stmt;raise exception 'AAL1 RPC accepted: %',stmt;exception when insufficient_privilege then null;end;
+  begin execute stmt;raise exception 'Unauthorized RPC accepted: % % %',actor,assurance,stmt;exception when insufficient_privilege then null;end;
+ end loop;
  end loop;
 end $deny$;
 reset role;
-do $ declare t uuid:=current_setting('bmw.fixture.ticket')::uuid; begin
+do $effects$ declare t uuid:=current_setting('bmw.fixture.ticket')::uuid; begin
  if exists(select 1 from private.site_customer_support_internal_notes where ticket_id=t)
  or exists(select 1 from private.site_customer_support_ticket_events where ticket_id=t)
  or not exists(select 1 from private.site_customer_support_tickets where id=t and status='new') then
   raise exception 'Denied AAL1 request changed private state';
  end if;
-end $;
+end $effects$;
 set local role authenticated;
+select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);
 select set_config('request.jwt.claim.aal','aal2',true);
 do $allow$ declare t uuid:=current_setting('bmw.fixture.ticket')::uuid; begin
  if not exists(select 1 from public.list_site_customer_support_tickets(null,50,null) where ticket_id=t) then raise exception 'AAL2 list failed';end if;
@@ -66,6 +77,10 @@ do $$ begin
  begin perform public.get_site_customer_support_ticket(current_setting('bmw.fixture.ticket')::uuid);raise exception 'Non-owner accepted';exception when insufficient_privilege then null;end;
 end $$;
 reset role;
+do $verified$ declare t uuid:=current_setting('bmw.fixture.ticket')::uuid; begin
+ if (select count(*) from private.site_customer_support_internal_notes where ticket_id=t)<>1 or (select count(*) from private.site_customer_support_ticket_events where ticket_id=t)<>1 then raise exception 'Unexpected mutation count';end if;
+ if has_function_privilege('anon','public.list_site_customer_support_tickets(text,integer,timestamptz)','EXECUTE') or has_function_privilege('anon','public.get_site_customer_support_ticket(uuid)','EXECUTE') or has_function_privilege('anon','public.list_site_customer_support_internal_notes(uuid)','EXECUTE') or has_function_privilege('anon','public.add_site_customer_support_internal_note(uuid,text)','EXECUTE') or has_function_privilege('anon','public.update_site_customer_support_ticket_status(uuid,text)','EXECUTE') then raise exception 'Anonymous execute grant';end if;
+end $verified$;
 insert into private.account_deletion_jobs(user_id) values('10000000-0000-4000-8000-000000000003');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','10000000-0000-4000-8000-000000000003',true);

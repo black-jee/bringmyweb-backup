@@ -48,5 +48,13 @@
     "authorized storage, real provider reconciliation and performance",
     "explicit SQL installation and release approval"
   ],
-  "preparation": "Source-only review; runners added and assertions refined, none executed. All four dispatch gates remain open. Approval to run is conditional on closing them."
+  "preparation": "Source-only review; runners added and assertions refined, none executed. All four dispatch gates remain open. Approval to run is conditional on closing them.",
+  "independent_review": {
+    "status": "source-reviewed-not-executed",
+    "changes": [
+      "Corrected malformed SQL dollar quote; added PostgreSQL 17 guard, missing assurance, no actor and nonowner denial on five real RPCs, exact authorized mutation counts and anonymous grant checks.",
+      "Expanded auth and public viewport matrix to all ten specified sizes, stale marker seeded with distinct user, exact deep link, no auth request body retention.",
+      "Public optional legacy sections and all five form styles, invalid email even with valid phone, valid plus email and rejected submission recovery."
+    ]
+  }
 }

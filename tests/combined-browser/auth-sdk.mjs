@@ -13,7 +13,7 @@ const recovery="#"+new URLSearchParams({access_token:token,refresh_token:session
 const storageKey="sb-vctyqqzedytovfsayqae-auth-token";
 const browser=await chromium.launch({headless:true});
 await mkdir("artifacts/combined-auth",{recursive:true});
-const viewports=[[320,700],[390,844],[768,1024],[1024,600],[1440,900],[844,390]];
+const viewports=[[320,700],[360,800],[390,844],[412,915],[768,1024],[1024,600],[1280,800],[1440,900],[1920,1080],[844,390]];
 const cases=[];
 try{
 for(const [width,height] of viewports){
@@ -31,7 +31,7 @@ for(const [width,height] of viewports){
     const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,PUT,DELETE,OPTIONS","access-control-allow-headers":q.headers()["access-control-request-headers"]||"authorization,apikey,x-client-info,content-type","content-type":"application/json"};
     if(method==="OPTIONS")return route.fulfill({status:204,headers});
     const path=u.pathname;
-    requests.push({method,path,query:u.search,body:q.postDataJSON?.()??null});
+    requests.push({method,path,query:u.search});
     const reply=(status,data)=>route.fulfill({status,headers,body:JSON.stringify(data)});
     if(path==="/auth/v1/user"&&method==="GET"){if(delayUser){userPending=true;await hold;}return reply(200,user);}
     if(path==="/auth/v1/user"&&method==="PUT")return reply(200,user);
@@ -56,7 +56,7 @@ for(const [width,height] of viewports){
  await run("signin-rejection",async({page,requests,check})=>{
   await page.goto(origin+"/login?next="+encodeURIComponent("/studio/billing"));
   await page.getByRole("heading",{name:"Welcome back."}).waitFor();
-  assert.match(await page.getByRole("link",{name:"Create account",exact:true}).getAttribute("href"),/next=/);
+  assert.equal(new URL(await page.getByRole("link",{name:"Create account",exact:true}).getAttribute("href"),origin).searchParams.get("next"),"/studio/billing");
   await page.locator("#email").fill(user.email);await page.locator("#password").fill("FixturePassword123!");
   await page.getByRole("button",{name:"Sign in",exact:true}).click();
   await page.getByRole("alert").filter({hasText:"Synthetic invalid credentials"}).waitFor();
@@ -88,7 +88,7 @@ for(const [width,height] of viewports){
   await page.getByText("This password reset link is invalid or has expired.",{exact:false}).waitFor();
   assert.equal(await page.getByRole("button",{name:"Update password",exact:true}).count(),0);
   assert.equal(requests.filter(x=>x.method==="PUT").length,0);await check();
- },{seed:session});
+ },{seed:{...session,access_token:other,user:{...user,id:"10000000-0000-4000-8000-000000000002",email:"other-fixture@example.test"}}});
  await run("expired-callback",async({page,requests,check})=>{
   await page.goto(origin+"/reset-password?type=recovery&error=access_denied&error_code=otp_expired&error_description=Fixture%20expired");
   await page.getByText("This password reset link is invalid or has expired.",{exact:false}).waitFor();

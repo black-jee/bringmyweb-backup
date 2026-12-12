@@ -37,10 +37,20 @@ for(const sec of schema.sections||[]){
  if(!skill.sections.some(s=>s.type===sec.type))continue;
  for(const id of layouts){const d=structuredClone(skill);const section=d.sections.find(s=>s.type===sec.type);section.enabled=true;section.props.layoutVariant=id;add("skill",sec.type+"-layout-"+id,d);}
 }
+const formStyles=schema.sections.find(s=>s.type==="enquiry_form").propsSchema.properties.formStyle.enum;
+for(const style of formStyles){
+ const d=structuredClone(skill);d.sections.find(s=>s.type==="enquiry_form").props.formStyle=style;add("skill","form-style-"+style,d);
+}
+for(const sec of schema.sections.filter(s=>!s.required&&s.type!=="universal_form")){
+ const d=structuredClone(skill);const existing=d.sections.find(s=>s.type===sec.type);
+ if(existing)existing.enabled=true;
+ else d.sections.splice(d.sections.length-1,0,{id:"sec_fixture_"+sec.type,type:sec.type,enabled:true,props:structuredClone(sec.defaultProps)});
+ add("skill","optional-"+sec.type,d);
+}
 const browser=await chromium.launch({headless:true});await mkdir("artifacts/combined-public",{recursive:true});
 let count=0;
 try{
- for(const [width,height] of [[390,844],[1440,900],[320,700],[768,1024],[1024,600],[844,390]]){
+ for(const [width,height] of [[390,844],[1440,900],[320,700],[360,800],[412,915],[768,1024],[1024,600],[1280,800],[1920,1080],[844,390]]){
   const ctx=await browser.newContext({viewport:{width,height},serviceWorkers:"block",reducedMotion:"reduce"});let current,deny=false,rejectSubmission=false;const requests=[],unexpected=[],errors=[];
   try{
    await ctx.route("**/*",async route=>{
@@ -74,6 +84,8 @@ try{
     }else{
      assert.equal(await root.getAttribute("data-skill-palette"),v.doc.metadata?.theme?.preset||"academy");
      assert.equal(await root.locator('form input[name="name"]').count(),1);
+     if(v.name.startsWith("form-style-"))assert.equal(await root.locator("[data-section-type=enquiry_form]").getAttribute("data-form-style"),v.name.slice("form-style-".length));
+     if(v.name.startsWith("optional-"))assert.ok(await root.locator('[data-section-type="'+v.name.slice("optional-".length)+'"]').count()>0);
     }
     assert.equal(submitted().length,prior);
     if(v.name==="default")await page.screenshot({path:"artifacts/combined-public/"+v.kind+"-"+width+"x"+height+".png",fullPage:true,animations:"disabled"});
@@ -88,6 +100,7 @@ try{
      const before=submitted().length;
      await form.locator('input[name="name"]').fill("Synthetic learner");await form.locator('textarea[name="message"]').fill("Synthetic question");
      if(await e.count()){
+      if(phone)await p.fill("+12025550123");
       await e.fill("invalid@");await form.locator('button[type="submit"]').click();assert.equal(submitted().length,before);
       // A non-dotted domain is accepted by the HTML email field, but must
       // be rejected by SkillBridge's application validation.
@@ -95,19 +108,20 @@ try{
       assert.equal(await e.evaluate(el=>el.validity.valid),true);
       await form.locator('button[type="submit"]').click();
       await form.getByRole("alert").filter({hasText:"Please enter a valid email address"}).waitFor();
-      assert.equal(submitted().length,before);await e.fill("learner@example.test");
+      assert.equal(submitted().length,before);await e.fill("learner+fixture@example.test");
      }
      if(phone)await p.fill("+12025550123");
      await form.locator('button[type="submit"]').click();
      await form.getByRole("status").filter({hasText:s.props.successMessage}).waitFor();
      assert.equal(submitted().length,before+1);
-     assert.deepEqual(submitted().at(-1).payload,{p_slug:slug,p_sender_name:"Synthetic learner",p_sender_email:email||!phone?"learner@example.test":null,p_sender_phone:phone?"+12025550123":null,p_message:"Synthetic question"});
+     assert.deepEqual(submitted().at(-1).payload,{p_slug:slug,p_sender_name:"Synthetic learner",p_sender_email:email||!phone?"learner+fixture@example.test":null,p_sender_phone:phone?"+12025550123":null,p_message:"Synthetic question"});
     }
-    rejectSubmission=true;
+    rejectSubmission=true;const deniedBefore=submitted().length;
     await open(skill,"denied-submit");const form=page.locator('[data-section-type="enquiry_form"] form');await form.waitFor();
     await form.locator('input[name="name"]').fill("Synthetic learner");await form.locator('input[name="email"]').fill("learner@example.test");await form.locator('textarea[name="message"]').fill("Synthetic denied message");
     await form.locator('button[type="submit"]').click();await form.getByRole("alert").filter({hasText:"We couldn't send your enquiry"}).waitFor();
-    assert.equal(await form.getByRole("status").count(),0);rejectSubmission=false;
+    assert.equal(await form.getByRole("status").count(),0);assert.equal(submitted().length,deniedBefore+1);rejectSubmission=false;
+    await form.locator('button[type="submit"]').click();await form.getByRole("status").filter({hasText:skill.sections.find(s=>s.type==="enquiry_form").props.successMessage}).waitFor();assert.equal(submitted().length,deniedBefore+2);
    }
    for(const state of ["expired","held","unpublished"]){
     deny=true;const prior=submitted().length;await open(skill,state);await page.getByRole("heading",{name:"Website unavailable"}).waitFor();
