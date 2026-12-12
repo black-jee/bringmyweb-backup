@@ -16,6 +16,11 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
+      - name: Live Testing001 preflight (no authentication or AI usage)
+        run: |
+          code=$(curl --max-time 15 --silent --show-error --output /dev/null --write-out '%{http_code}' -X OPTIONS -H 'Origin: https://bringmyweb-backup-hrshoj9m1-black-jee.vercel.app' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization, apikey, content-type, x-client-info' https://vctyqqzedytovfsayqae.supabase.co/functions/v1/support-provider)
+          echo "LIVE_TESTING001_PREFLIGHT=$code"
+          if [ "$code" != 204 ]; then echo "::warning::Live provider gate rejected approved Preview; inspect safe Testing001 logs"; fi
       - name: Assist and financial safety contracts
         run: node --test tests/site-studio/intelligent-support-assist.test.js tests/site-studio/intelligent-support-help.test.js tests/site-studio/intelligent-support-knowledge.test.js tests/site-studio/intelligent-support-ai.test.js tests/site-studio/intelligent-support-provider-activation.test.js tests/site-studio/intelligent-support-connectors.test.js tests/site-studio/intelligent-support-intelligence.test.js tests/site-studio/isolated-support-provider.test.js
       - name: Edge endpoint contract
