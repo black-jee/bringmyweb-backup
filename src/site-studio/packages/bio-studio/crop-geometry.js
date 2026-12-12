@@ -17,3 +17,15 @@ export function bioFrameRatio(document,sectionType,path){
  if(sectionType==="products"){const style=document.metadata?.bioDesign?.products;return style==="wide"||style==="bento"&&firstItem?16/9:1;}
  return 1;
 }
+
+// Fit preserves the entire rotated photo with transparent margins.
+// Fill retains the existing bounded crop behavior.
+export function photoFramePlan(width,height,ratio,zoom=1,x=.5,y=.5,rotation=0,mode="fill",limit=1200){
+ const g=cropGeometry(width,height,ratio,zoom,x,y,rotation);
+ if(!["fit","fill"].includes(mode)||!Number.isSafeInteger(limit)||limit<1)throw Error("Invalid photo frame");
+ const max=Math.min(limit,mode==="fit"?Math.max(g.width,g.height):Math.max(g.cw,g.ch));
+ const outputWidth=Math.max(1,Math.round(max*Math.min(1,ratio))),outputHeight=Math.max(1,Math.round(max*Math.min(1,1/ratio)));
+ if(mode==="fill")return {...g,outputWidth,outputHeight,scaleX:outputWidth/g.cw,scaleY:outputHeight/g.ch,offsetX:-g.sx,offsetY:-g.sy};
+ const scale=Math.min(outputWidth/g.width,outputHeight/g.height);
+ return {...g,outputWidth,outputHeight,scaleX:scale,scaleY:scale,offsetX:(outputWidth/scale-g.width)/2,offsetY:(outputHeight/scale-g.height)/2};
+}

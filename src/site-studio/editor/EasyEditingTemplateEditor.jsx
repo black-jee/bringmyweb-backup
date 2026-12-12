@@ -275,7 +275,7 @@ export default function EasyEditingTemplateEditor({
       if (!result?.assetId || !result?.publicUrl) throw new Error("The image service returned an invalid asset.");
       updateField(sectionType, path, result.assetId);
       setAssetUrls((current) => ({ ...current, [result.assetId]: result.publicUrl }));
-    } catch (reason) { setError(reason.message || "Could not upload this image."); }
+    } catch (reason) { setError((reason.message || "Could not upload this image.")+" Your previous photo is unchanged. Choose the photo again to retry."); }
     finally { operationRef.current = false; setUploading(""); input.value = ""; }
   };
 
@@ -285,20 +285,23 @@ export default function EasyEditingTemplateEditor({
     if (!file) return;
     if (typeof onUploadImage !== "function") { setError("Image upload is unavailable."); input.value = ""; return; }
     if (!["image/jpeg", "image/png", "image/webp", "image/avif"].includes(file.type) || file.size > (isBio ? 20 : 5) * 1024 * 1024) { setError("Choose a JPG, PNG, WebP or AVIF image within the upload limit."); input.value = ""; return; }
+    const field = editingContract.sections.find((item) => item.type === sectionType)?.editor?.find((item) => item.path === path);
+    const itemField=field?.collection?.itemFields?.find(item=>item.id===itemFieldId);
+    const items=readEasyEditingPath(document.sections.find(item=>item.type===sectionType),path);
+    if(!field?.collection||itemField?.control!=="image-asset"||!Array.isArray(items)||!items.some(item=>item?.[field.collection.idKey||"id"]===itemId)){setError("This image field is no longer available.");input.value="";return;}
+    const imagePath=path+".@"+itemId+"."+(itemField.path||itemField.id);
     const key = sectionType + ":" + path + ":" + itemId;
     if (operationRef.current) { input.value = ""; return; }
     operationRef.current = true;
     setUploading(key); setError("");
     try {
-      const prepared = isSkill ? await bioNav.requestCrop(file,creativeCropRatio(document,sectionType,path)) : isBio ? await bioNav.requestCrop(file, bioFrameRatio(document,sectionType,path)) : file;
+      const prepared = isSkill ? await bioNav.requestCrop(file,creativeCropRatio(document,sectionType,imagePath)) : isBio ? await bioNav.requestCrop(file, bioFrameRatio(document,sectionType,imagePath)) : file;
       if (!prepared) return;
       const result = await onUploadImage(prepared);
       if (!result?.assetId || !result?.publicUrl) throw new Error("The image service returned an invalid asset.");
-      const field = editingContract.sections.find((item) => item.type === sectionType)?.editor?.find((item) => item.path === path);
-      if (!field?.collection) throw new Error("This collection image field is not configured.");
       updateCollectionField(sectionType, path, field, itemId, itemFieldId, result.assetId);
       setAssetUrls((current) => ({ ...current, [result.assetId]: result.publicUrl }));
-    } catch (reason) { setError(reason.message || "Could not upload this image."); }
+    } catch (reason) { setError((reason.message || "Could not upload this image.")+" Your previous photo is unchanged. Choose the photo again to retry."); }
     finally { operationRef.current = false; setUploading(""); input.value = ""; }
   };
 
@@ -307,7 +310,7 @@ export default function EasyEditingTemplateEditor({
     if (typeof onUploadImage !== "function") { setError("Image upload is unavailable."); return; }
     operationRef.current=true;setUploading("bio-product");setError("");
     try { const prepared=await bioNav.requestCrop(file,ratio);if(!prepared)return;const result=await onUploadImage(prepared);if(!result?.assetId||!result?.publicUrl)throw Error("Image upload failed.");setAssetUrls(current=>({...current,[result.assetId]:result.publicUrl}));apply(result); }
-    catch(reason){setError(reason.message||"Could not upload photo.");}
+    catch(reason){setError((reason.message||"Could not upload photo.")+" Your previous photo is unchanged. Choose the photo again to retry.");}
     finally{operationRef.current=false;setUploading("");}
   };
   const save = async () => {

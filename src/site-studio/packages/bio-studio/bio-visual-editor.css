@@ -22,3 +22,14 @@
 .bio-live-render .bio-studio{min-height:100%;overflow-wrap:anywhere}
 .bio-live-render .bio-page{max-width:100%}
 @media(max-width:760px){.bio-customize-top{padding:8px 10px;gap:6px}.bio-customize-top strong{font-size:13px}.bio-customize-top button{padding:7px 10px;font-size:12px;min-height:38px}.bio-customize-split{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,42%) minmax(0,1fr)}.bio-live-region{border-right:0;border-bottom:1px solid #ddd6eb}.bio-live-scroll{padding:8px 10px}.bio-live-toolbar{padding:5px 10px}.bio-customize .bio-customize-body{padding:14px 12px 24px}.bio-live-render{width:min(100%,420px);border-radius:12px}}
+
+/* Phase 04: titanium photo controls; only editor chrome. */
+.bio-crop-sheet{background:#F8FAFF;color:#25344E;border:1px solid #B8C8DF}
+.bio-crop-sheet button{border-color:#B8C8DF;color:#25344E}
+.bio-crop-sheet .bio-primary{background:#4169C9;border-color:#4169C9;color:#fff}
+.bio-crop-sheet input[type=range]{accent-color:#4169C9}
+.bio-crop-frame{background:repeating-conic-gradient(#DCE4EF 0% 25%,#F8FAFF 0% 50%) 50% / 16px 16px;border-radius:8px;border:1px solid #B8C8DF}
+.flow-photo-modes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+.flow-photo-modes button[aria-pressed=true]{background:#DCE4EF;border-color:#4169C9;color:#25344E;font-weight:700}
+.flow-photo-note{display:block;margin-top:10px;color:#536580;font-size:11px;line-height:1.5}
+.bio-crop-sheet :is(button,input):focus-visible{outline:2px solid #4169C9;outline-offset:2px}
