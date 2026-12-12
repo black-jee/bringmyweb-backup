@@ -544,6 +544,7 @@ alter table private."commercial_test_quotes" add constraint "commercial_quote_re
 alter table private."commercial_test_quotes" add constraint "commercial_test_quotes_account_id_fkey" FOREIGN KEY (account_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table private."commercial_test_reservations" add constraint "commercial_test_reservations_account_id_fkey" FOREIGN KEY (account_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table private."commercial_test_reservations" add constraint "commercial_test_reservations_quote_id_fkey" FOREIGN KEY (quote_id) REFERENCES private.commercial_test_quotes(id) ON DELETE CASCADE;
+CREATE UNIQUE INDEX commercial_test_one_reservation ON private.commercial_test_reservations USING btree (account_id) WHERE (status = 'reserved'::text);
 CREATE OR REPLACE FUNCTION private.commercial_test_guard_exception_terms()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -868,6 +869,41 @@ begin
   end loop;
  end loop;
 end $financial_quote_fn_acl$;
+-- Capture the exact tested quote-phase DDL before its intentional rollback.
+-- psql variables survive SQL rollback. Only locally generated catalog DDL
+-- is replayed, never rows, provider evidence, or external input.
+alter table private.finance_v2_checkout_release enable row level security;
+revoke all on private.finance_v2_checkout_release from public,anon,authenticated,service_role;
+alter table private.commercial_test_exception_offers enable row level security;
+revoke all on private.commercial_test_exception_offers from public,anon,authenticated,service_role;
+alter table private.commercial_test_private_offers enable row level security;
+revoke all on private.commercial_test_private_offers from public,anon,authenticated,service_role;
+alter table private.commercial_test_offer_holds enable row level security;
+revoke all on private.commercial_test_offer_holds from public,anon,authenticated,service_role;
+do $quote_replay_guard$
+begin
+ if (select count(*) from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relname in ('finance_v2_checkout_release','commercial_test_exception_offers','commercial_test_private_offers','commercial_test_offer_holds') and c.relkind='r' and c.relrowsecurity and not c.relforcerowsecurity and c.relacl::text='{postgres=arwdDxtm/postgres}')<>4 then raise exception 'Quote replay parent ACL/DDL inventory mismatch';end if;
+ if exists(select 1 from pg_attribute a join pg_class c on c.oid=a.attrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relname in ('finance_v2_checkout_release','commercial_test_exception_offers','commercial_test_private_offers','commercial_test_offer_holds') and a.attnum>0 and not a.attisdropped and (a.attidentity<>'' or a.attgenerated<>'' or a.attacl is not null)) then raise exception 'Unexpected quote parent generated column or ACL';end if;
+ if (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='private' and p.proname in ('commercial_test_guard_exception_terms','commercial_test_guard_flex_terms','commercial_test_guard_monthly_terms','finance_v2_guard_legacy_initiation','commercial_test_exception_price','commercial_test_hold_offer','commercial_test_resolve_offer_hold') and p.proacl::text='{postgres=X/postgres}')<>7 then raise exception 'Quote replay function inventory mismatch';end if;
+ if (select count(*) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and t.tgname in ('commercial_test_guard_exception_terms','commercial_test_guard_flex_terms','commercial_test_guard_monthly_terms','commercial_test_hold_offer','commercial_test_resolve_offer_hold','aaa_finance_v2_legacy_order_guard','aaa_finance_v2_legacy_upgrade_guard') and not t.tgisinternal and t.tgenabled='O')<>7 then raise exception 'Quote replay trigger inventory mismatch';end if;
+end $quote_replay_guard$;
+with rels as (
+ select c.oid,c.relname from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relname in ('finance_v2_checkout_release','commercial_test_exception_offers','commercial_test_private_offers','commercial_test_offer_holds')
+), funcs as (
+ select p.oid,p.proname,pg_get_function_identity_arguments(p.oid) args from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='private' and p.proname in ('commercial_test_guard_exception_terms','commercial_test_guard_flex_terms','commercial_test_guard_monthly_terms','finance_v2_guard_legacy_initiation','commercial_test_exception_price','commercial_test_hold_offer','commercial_test_resolve_offer_hold')
+), statements as (
+ select 1 phase,f.proname name,pg_get_functiondef(f.oid) ddl from funcs f
+ union all select 2,f.proname,format('revoke all on function private.%I(%s) from public,anon,authenticated,service_role',f.proname,f.args) from funcs f
+ union all select 3,r.relname,format('create table private.%I (%s)',r.relname,string_agg(format('%I %s%s%s',a.attname,format_type(a.atttypid,a.atttypmod),case when d.adbin is not null then ' default '||pg_get_expr(d.adbin,d.adrelid) else '' end,case when a.attnotnull then ' not null' else '' end),', ' order by a.attnum))
+ from rels r join pg_attribute a on a.attrelid=r.oid and a.attnum>0 and not a.attisdropped left join pg_attrdef d on d.adrelid=r.oid and d.adnum=a.attnum group by r.relname
+ union all select case when k.contype='f' then 5 else 4 end,r.relname||':'||k.conname,format('alter table private.%I add constraint %I %s',r.relname,k.conname,pg_get_constraintdef(k.oid,true)) from rels r join pg_constraint k on k.conrelid=r.oid
+ union all select 6,i.relname,pg_get_indexdef(x.indexrelid) from rels r join pg_index x on x.indrelid=r.oid join pg_class i on i.oid=x.indexrelid where x.indisunique and not exists(select 1 from pg_constraint k where k.conindid=x.indexrelid)
+ union all select 7,r.relname,format('alter table private.%I enable row level security',r.relname) from rels r
+ union all select 8,r.relname,format('revoke all on private.%I from public,anon,authenticated,service_role',r.relname) from rels r
+ union all select 9,t.tgname,pg_get_triggerdef(t.oid) from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and t.tgname in ('commercial_test_guard_exception_terms','commercial_test_guard_flex_terms','commercial_test_guard_monthly_terms','commercial_test_hold_offer','commercial_test_resolve_offer_hold','aaa_finance_v2_legacy_order_guard','aaa_finance_v2_legacy_upgrade_guard') and not t.tgisinternal and t.tgenabled='O'
+)
+select jsonb_agg(ddl order by phase,name)::text as bmw_quote_replay_ddl from statements
+\gset
 rollback to savepoint quote_cutover_guard_replay;
 \echo QUOTE_CUTOVER_AND_FINANCIAL_TABLE_ACL_REPLAY_PASSED
 
