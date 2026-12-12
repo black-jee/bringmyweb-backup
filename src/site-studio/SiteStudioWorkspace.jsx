@@ -49,6 +49,7 @@ import EasyEditingTemplateEditor from "./editor/EasyEditingTemplateEditor.jsx";
 import SitePrivacySettings from "./forms/SitePrivacySettings.jsx";
 import "./forms/unified-responses-inbox.css";
 import "./reconstruction/customer-pages.css";
+import "./reconstruction/billing-workspace.css";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Bell, CheckCircle2, ChevronRight, CreditCard, ExternalLink, Globe2, LayoutDashboard, LayoutGrid, List, LogOut, Plus, RefreshCw, Search, Settings, ShieldCheck, Sparkles, X } from "lucide-react";
 import { supabase } from "../services/supabase/client.js";
 import { SUPABASE_URL } from "../services/supabase/config.js";
@@ -2806,12 +2807,18 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   </StudioRefreshShell>;
 
   if (screen === "billing" && COMMERCIAL_PRICING_PREVIEW) return <StudioRefreshShell className="studio-billing-page" activeScreen="billing" breadcrumb={financeRecoveryRequested?"Payment recovery":"Billing"} onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} {...accountRefundProps} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
-    <section className="studio-dashboard bmw-billing-layout">
-      <div className="bmw-page-heading"><span className="studio-kicker">BILLING</span><h1>{financeRecoveryRequested?"Payment recovery":"Billing & publishing"}</h1><p>{financeRecoveryRequested?"Check the original payment before starting another checkout.":"Manage your websites and review your payments in one place."}</p></div>
+    <section className="studio-dashboard bmw-billing-layout bmw-billing-v2">
+      <div className="bmw-page-heading bmw-billing-heading"><h1>{financeRecoveryRequested?"Payment recovery":"Billing"}</h1><p>{financeRecoveryRequested?"Check the original payment before starting another checkout.":"Your websites, payments and refunds."}</p></div>
       {financeRecoveryRequested?<button type="button" className="studio-secondary" disabled={Boolean(reconcilingTransactionId)} onClick={()=>setFinanceRecoveryRequested(false)}>Back to billing overview</button>:<>
-        {refundUpdatesPreview&&CUSTOMER_SUPPORT_ENABLED&&<div className="fv2-card fv2-refund-shortcut"><div><h2>Refund requests &amp; updates</h2><p>Request a refund for a verified payment or check an existing request.</p></div><button type="button" className="studio-secondary" disabled={busy} onClick={()=>{setSupportProjectId("");setSupportInitialKind("refund");setScreen("help");}}>Open refund requests</button></div>}
-        <FinanceHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")}/>
-        <FinanceWebsiteAccess key={user.id} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")} onCreate={()=>setScreen("templates")}/>
+        <div className="bmw-billing-columns">
+          <div className="bmw-billing-sites">
+            <FinanceWebsiteAccess key={user.id} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")} onCreate={()=>setScreen("templates")}/>
+          </div>
+          <div className="bmw-billing-activity">
+            {refundUpdatesPreview&&CUSTOMER_SUPPORT_ENABLED&&<div className="fv2-card fv2-refund-shortcut"><div><h2>Refund requests &amp; updates</h2><p>Request a refund for a verified payment or check an existing request.</p></div><button type="button" className="studio-secondary" disabled={busy} onClick={()=>{setSupportProjectId("");setSupportInitialKind("refund");setScreen("help");}}>Open refund requests</button></div>}
+            <FinanceHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")}/>
+          </div>
+        </div>
         {customerIdentityPreview&&<CustomerIdentityPanel key={user.id+":billing-identity"} client={supabase} disabled={busy}/> }
       </>}
       <LegacyHistoryArchive archive needsRecovery={financeRecoveryRequested}><CommercialBillingHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy||Boolean(reconcilingTransactionId)} onManage={site=>void openSite(site,"publish-plans")} onReconcile={reconcileTestPaymentTransaction} onRefreshAccess={()=>void loadBillingStatuses()}/></LegacyHistoryArchive>
