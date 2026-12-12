@@ -58,3 +58,4 @@
 @media(max-width:480px){.bmw-assist .bmw-assist-header,.bmw-assist .bmw-assist-footer{padding-inline:12px}.bmw-assist-shortcuts{gap:8px}.bmw-assist .bmw-assist-shortcuts button{padding:10px;min-height:60px}.bmw-assist .bmw-assist-body{padding:14px;gap:16px}.bmw-assist .bmw-assist-consent small{flex-basis:100%;padding-left:25px}}
 
 .bmw-help-guide.bmw-assist{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.5;font-synthesis:none}.bmw-assist :is(button,input,summary){font-family:inherit}.bmw-assist strong{font-weight:650}
+ .bmw-assist .bmw-assist-header>.bmw-assist-link{flex:none;white-space:nowrap}
