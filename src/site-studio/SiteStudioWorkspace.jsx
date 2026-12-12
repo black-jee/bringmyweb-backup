@@ -3400,7 +3400,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         <section className="studio-dashboard studio-dashboard-v2 studio-reference-dashboard studio-my-sites-page">
           {loading && sites.length === 0 ? <div className="studio-dashboard-loading" role="status" aria-live="polite" aria-label="Loading your websites"><StudioLoadingSkeleton variant="dashboard" count={3}/></div> : <>
           <SiteTrialReminderPanel onUpgrade={() => setScreen("billing")}/>
-          <StudioSitesOverview sites={sites} totalSites={sites.length} publishedSites={publishedSiteCount} draftSites={draftSiteCount} totalEnquiries={totalEnquiryCount} siteFilter={siteFilter} onFilterChange={setSiteFilter} onBrowseTemplates={()=>setScreen("templates")} busy={busy}/>
+          <StudioSitesOverview listUnavailable={Boolean(error)&&sites.length===0} sites={sites} totalSites={sites.length} publishedSites={publishedSiteCount} draftSites={draftSiteCount} totalEnquiries={totalEnquiryCount} siteFilter={siteFilter} onFilterChange={setSiteFilter} onBrowseTemplates={()=>setScreen("templates")} busy={busy}/>
 
 
           {customerIdentityPreview&&publishedSiteCount>0&&<CustomerDiscovery key={user.id+":discovery"} client={supabase} disabled={busy}/>}

@@ -23,3 +23,9 @@ export async function withSitePreviewDeadline(read,ms=12000){
 export function workspaceHistoryProject(screen,activeProjectId,inboxProjectId){
  return screen==="inbox"?inboxProjectId||null:activeProjectId||null;
 }
+
+// Failed reads are not evidence that the customer has no saved websites.
+export function siteListSummary(totalSites,listUnavailable=false){
+ if(listUnavailable&&totalSites===0)return "Your website list could not be loaded.";
+ return totalSites===0?"Your online presence starts here.":totalSites+" "+(totalSites===1?"website":"websites");
+}

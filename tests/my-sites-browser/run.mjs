@@ -70,7 +70,7 @@ try{
   await page.goto(base+"/tests/my-sites-browser/index.html?scenario="+scenario);await page.getByRole("heading",{name:"My Sites",exact:true}).waitFor();
   if(scenario==="empty"){assert.equal(await page.getByRole("button",{name:"Create website",exact:true}).count(),1);assert.equal(await page.getByRole("searchbox").count(),0);assert.equal(await page.getByLabel("Sort websites").count(),0);await page.getByRole("button",{name:"Refresh websites"}).click();}
   if(scenario==="single")assert.equal(await page.locator(".effortless-site-card").count(),1);
-  if(scenario==="error"){await page.getByRole("heading",{name:"Website list unavailable"}).waitFor();assert.equal(await page.getByRole("heading",{name:"Create your first website"}).count(),0);}
+  if(scenario==="error"){await page.getByRole("heading",{name:"Website list unavailable"}).waitFor();assert.equal(await page.getByText("Your online presence starts here.",{exact:true}).count(),0);await page.getByText("Your website list could not be loaded.",{exact:true}).waitFor();assert.equal(await page.getByRole("heading",{name:"Create your first website"}).count(),0);}
   await noOverflow(page,scenario);await capture(page,"390-"+scenario,true);await page.close();
  }
  const fallback=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});
