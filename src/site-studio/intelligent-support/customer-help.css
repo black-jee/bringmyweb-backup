@@ -23,3 +23,36 @@
 .bmw-help-guide .bmw-help-question{display:grid;gap:.6rem;min-width:0}
 .bmw-help-guide .bmw-help-answer{display:grid;gap:.65rem;padding:1rem;border:1px solid #d9d5e9;border-radius:12px;background:#fff;overflow-wrap:anywhere}
 .bmw-help-guide details small,.bmw-help-guide .bmw-help-answer small{color:#514963;font-size:.75rem}
+
+/* BringMyWeb Assist: scoped, light, mobile-first conversational workspace. */
+.bmw-help-guide.bmw-assist{padding:0;gap:0;background:#fff;border:1px solid #dfe4ef;border-radius:24px;overflow:hidden;box-shadow:0 10px 40px #25344e0b;color:#25344e;max-width:980px;margin:1.2rem auto}
+.bmw-assist .bmw-assist-header,.bmw-assist .bmw-assist-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 22px;background:#fff;border-bottom:1px solid #e8ebf3}
+.bmw-assist .bmw-assist-brand{display:flex;align-items:center;gap:12px;min-width:0}
+.bmw-assist-brand strong{display:block;font-size:1rem;letter-spacing:-.02em}.bmw-assist-brand small{display:block;color:#65738c;font-size:.78rem}
+.bmw-assist-logo,.bmw-assist-avatar,.bmw-assist-orb{display:grid;place-items:center;background:#eaeefe;color:#4169c9;border-radius:14px;flex-shrink:0}
+.bmw-assist-logo{width:42px;height:42px;font-size:1.5rem}.bmw-assist-avatar{width:32px;height:32px;font-size:1.1rem}.bmw-assist-orb{width:64px;height:64px;font-size:2.2rem;border-radius:22px;margin:auto}
+.bmw-assist .bmw-assist-body{background:linear-gradient(150deg,#f8faff,#f3f5fb);padding:clamp(16px,4vw,32px);display:grid;gap:22px;min-width:0}
+.bmw-assist-welcome{text-align:center;padding:clamp(12px,4vw,36px) 0 8px}
+.bmw-assist .bmw-assist-welcome h2{font-size:clamp(1.5rem,4vw,2.2rem);letter-spacing:-.045em;margin:16px 0 8px}
+.bmw-assist .bmw-assist-welcome p{color:#65738c;font-size:.92rem}
+.bmw-assist-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:620px;margin:24px auto 0;text-align:left}
+.bmw-assist .bmw-assist-shortcuts button{display:flex;align-items:center;gap:10px;min-width:0;min-height:64px;padding:12px;border-radius:14px;border:1px solid #dfe4ef;background:white;color:#25344e;cursor:pointer;font:inherit;text-align:left}
+.bmw-assist-shortcuts button span{font-size:1.2rem;color:#4169c9}.bmw-assist-shortcuts strong{font-size:.88rem;overflow-wrap:anywhere}
+.bmw-assist .bmw-assist-link,.bmw-assist-footer button{background:none;border:0;color:#4169c9;font:inherit;font-size:.85rem;font-weight:650;cursor:pointer;min-height:44px;padding:8px}
+.bmw-assist-transcript{display:grid;gap:20px;max-height: min(54vh,600px);overflow:auto;overscroll-behavior:contain;min-width:0}
+.bmw-assist-turn{display:grid;gap:12px;min-width:0}
+.bmw-assist .bmw-assist-user{justify-self:end;max-width:88%;background:#e5ebff;color:#25344e;padding:12px 15px;border-radius:18px 18px 4px 18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.bmw-assist-reply{display:flex;align-items:flex-start;gap:10px;min-width:0}.bmw-assist-reply>div{min-width:0;flex:1;background:white;padding:14px;border:1px solid #e3e7f0;border-radius:4px 16px 16px 16px;overflow-wrap:anywhere}
+.bmw-assist-reply strong{font-size:.85rem}.bmw-assist-reply p{padding-top:7px;white-space:pre-wrap;font-size:.93rem}
+.bmw-assist-composer{display:grid;gap:10px;min-width:0}.bmw-assist-input{display:flex;align-items:center;gap:8px;background:white;border:1px solid #cdd7ea;border-radius:18px;padding:7px;box-shadow:0 4px 12px #25344e08}
+.bmw-assist .bmw-assist-input input{border:0;flex:1;min-width:0;background:transparent;padding:10px;color:#25344e;font-size:16px}
+.bmw-assist-input button{flex:none;border:0;border-radius:12px;background:#4169c9;color:white;width:44px;height:44px;font-size:1.5rem;cursor:pointer}
+.bmw-assist button:disabled{opacity:.5;cursor:not-allowed}
+.bmw-assist .bmw-assist-consent{display:flex;align-items:center;flex-wrap:wrap;gap:7px;font-size:.8rem;color:#394968;min-height:28px}
+.bmw-assist .bmw-assist-consent input{width:18px;height:18px;flex:none;accent-color:#4169c9;padding:0}
+.bmw-assist-consent small,.bmw-assist-note{font-size:.72rem;color:#65738c}.bmw-assist .bmw-assist-note{line-height:1.45}
+.bmw-assist .bmw-assist-footer{border-top:1px solid #e8ebf3;border-bottom:0;padding-block:6px}
+.bmw-assist .bmw-help-browse{margin:0 16px 16px;border:0;border-top:1px solid #e8ebf3;border-radius:0;padding:12px 6px}.bmw-assist .bmw-help-browse>summary{color:#65738c;font-size:.85rem}.bmw-assist .bmw-help-browse[open]>input{margin:12px 0}.bmw-assist .bmw-help-articles{margin-top:12px}
+.bmw-assist-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.bmw-assist :is(button,input,summary):focus-visible{outline:3px solid #4169c9;outline-offset:2px}
+@media(max-width:480px){.bmw-assist .bmw-assist-header,.bmw-assist .bmw-assist-footer{padding-inline:12px}.bmw-assist-shortcuts{gap:8px}.bmw-assist .bmw-assist-shortcuts button{padding:10px;min-height:60px}.bmw-assist .bmw-assist-body{padding:14px;gap:16px}.bmw-assist .bmw-assist-consent small{flex-basis:100%;padding-left:25px}}
