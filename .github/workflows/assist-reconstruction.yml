@@ -59,3 +59,5 @@ jobs:
 # Revalidate after fixing the diagnostic callback type.
 
 # Validate endpoint optional diagnostic signature.
+
+# Explicit required connector dependencies prevent empty-options type inference.
