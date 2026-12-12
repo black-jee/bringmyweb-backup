@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import bio from "../../src/site-studio/packages/bio-studio/default-data.json" with {type:"json"};
 import skill from "../../src/site-studio/packages/skillbridge-education/default-data.json" with {type:"json"};
-import {applyBioStyle,applyBioDesign} from "../../src/site-studio/packages/bio-studio/design-presets.js";
-import {applySkillStyle,applySkillPalette} from "../../src/site-studio/packages/skillbridge-education/design-presets.js";
+import {applyBioStyle,applyBioDesign,BIO_STYLES,BIO_PALETTES} from "../../src/site-studio/packages/bio-studio/design-presets.js";
+import {applySkillStyle,applySkillPalette,SKILL_STYLES,SKILL_PALETTES} from "../../src/site-studio/packages/skillbridge-education/design-presets.js";
 import {captureFlowLook,restoreFlowLook,commitFlowPreview,flowLookEqual} from "../../src/site-studio/editor/flow-design.js";
 const B="tpl_biostudio_v1",S="tpl_skillbridge_education_v1",clone=x=>JSON.parse(JSON.stringify(x));
 const section=(d,t)=>d.sections.find(s=>s.type===t);
@@ -14,3 +14,6 @@ test("restoring a look never restores old text, prices, visibility or deleted se
 test("cross-template saved looks are ignored",()=>{assert.equal(restoreFlowLook(S,skill,captureFlowLook(B,bio)),skill);assert.equal(captureFlowLook("unknown",bio),null);});
 test("a stale preview cannot overwrite a changed draft",()=>{const changed=clone(bio);section(changed,"header").props.brandName="New name";assert.equal(commitFlowPreview(changed,{base:bio,candidate:applyBioStyle(bio,"bento")}),changed);assert.equal(commitFlowPreview(bio,null),bio);});
 test("snapshot is independent and preserves exact design when restored",()=>{const d=applyBioDesign(bio,{palette:"ocean"});const look=captureFlowLook(B,d);d.metadata.theme.preset="sage";assert.equal(look.metadata.theme.preset,"ocean");const restored=restoreFlowLook(B,d,look);assert.ok(flowLookEqual(captureFlowLook(B,restored),look));});
+
+test("all existing style and palette combinations preserve content",()=>{let count=0;for(const [pkg,d,styles,palettes,style,palette] of [[B,bio,BIO_STYLES,BIO_PALETTES,applyBioStyle,(doc,k)=>applyBioDesign(doc,{palette:k})],[S,skill,SKILL_STYLES,SKILL_PALETTES,applySkillStyle,applySkillPalette]])for(const k of Object.keys(styles))for(const p of Object.keys(palettes)){const result=restoreFlowLook(pkg,d,captureFlowLook(pkg,palette(style(d,k),p)));assert.deepEqual(content(result),content(d));assert.equal(result.metadata.theme.preset,p);count++;}assert.equal(count,96);});
+test("existing preset text and button colour pairs meet 4.5:1 contrast",()=>{const lum=h=>{const v=h.slice(1).match(/../g).map(c=>parseInt(c,16)/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4);return .2126*v[0]+.7152*v[1]+.0722*v[2];};const ratio=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);for(const p of [...Object.values(BIO_PALETTES),...Object.values(SKILL_PALETTES)])for(const [a,b] of [[p.ink,p.canvas],[p.ink,p.surface],[p.ink,p.soft],[p.muted,p.canvas],[p.onAccent||"#ffffff",p.accent]])assert.ok(ratio(a,b)>=4.5);});
