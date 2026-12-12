@@ -98,3 +98,132 @@
 .studio-my-sites-shell .effortless-site-card .bmw-library-actions .bmw-library-public-actions {display:flex;flex-wrap:wrap;gap:8px}
 .studio-my-sites-shell .effortless-site-card .bmw-library-actions .effortless-open-action {flex:1 0 100%;box-sizing:border-box;min-height:48px;border:1px solid #CBD5E1;background:#fff;color:#0F172A;border-radius:12px;font-size:14px}
 .studio-my-sites-shell .effortless-site-card .bmw-library-actions>.effortless-private-preview {min-height:44px;background:#fff;color:#4338CA;font-size:13px}
+
+/* My Sites management rows: distinct destinations, verified feedback, accessible dialogs. */
+.studio-my-sites-shell .effortless-site-card .bmw-library-support-actions {display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding-top:8px}
+.studio-my-sites-shell .effortless-site-card .bmw-library-support-actions>button {display:flex;align-items:center;justify-content:flex-start;gap:10px;min-height:48px;text-align:left;padding:8px 4px;border:0;color:#475569}
+.studio-my-sites-shell .effortless-management-copy {display:grid;gap:2px;flex:1;min-width:0;overflow-wrap:anywhere}
+.studio-my-sites-shell .effortless-management-copy strong {color:#0F172A;font-size:13px;font-weight:650;line-height:1.4}
+.studio-my-sites-shell .effortless-management-copy small {color:#64748B;font-size:12px;font-weight:400;line-height:1.4}
+.studio-my-sites-shell .effortless-site-card .bmw-library-support-actions>button>svg {flex:none}
+.studio-my-sites-shell .effortless-site-card .effortless-copy-feedback {font-size:12px;color:#475569;line-height:1.5;overflow-wrap:anywhere}
+.studio-my-sites-shell .effortless-site-card .effortless-copy-feedback:empty {display:none}
+.studio-my-sites-shell .effortless-site-card .effortless-copy-feedback>a {color:#4338CA;text-decoration:underline}
+.studio-my-sites-shell .bmw-website-action-dialog {border-color:#E2E8F0;border-radius:20px;color:#0F172A}
+.studio-my-sites-shell .bmw-website-action-dialog .bmw-action-primary {background:var(--effortless-gradient);color:#fff;border-color:transparent}
+.studio-my-sites-shell .bmw-website-action-dialog .bmw-action-danger {background:#B91C1C;color:#fff;border-color:transparent}
+.studio-my-sites-shell .bmw-website-action-dialog .bmw-action-field input {background:#F8FAFC;color:#0F172A;border-radius:12px}
+.studio-my-sites-shell .bmw-website-action-dialog .bmw-action-buttons>button {min-height:48px;border-radius:12px}
+.studio-my-sites-shell .bmw-website-action-dialog :is(button,input):focus-visible {outline:3px solid #4338CA;outline-offset:2px}
+
+/* Adaptive layout: local to My Sites, no rules targeting customer preview contents. */
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-content {padding:0 clamp(16px,3vw,36px) 36px!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page.studio-reference-dashboard {box-sizing:border-box;width:100%;max-width:1260px;padding:0!important;min-width:0}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-reference-site-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))!important;gap:18px;align-items:stretch;min-width:0}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-reference-site-grid:not(.bmw-library-list)>article:only-child {width:100%;max-width:480px}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-reference-site-grid.bmw-library-list {grid-template-columns:minmax(0,1fr)!important}
+.studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools {max-width:100%}
+.studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools .bmw-library-view {flex:0 0 auto;max-width:100%;box-sizing:border-box}
+.studio-my-sites-shell .studio-my-sites-page .studio-reference-sort {min-width:0;max-width:100%;box-sizing:border-box}
+.studio-my-sites-shell .studio-my-sites-page .studio-reference-sort select {min-width:0;flex:1}
+.studio-my-sites-shell .studio-my-sites-page .studio-reference-refresh {flex:0 0 auto;box-sizing:border-box;white-space:normal}
+.studio-my-sites-shell .effortless-first-website {max-width:600px;min-height:300px!important;margin:24px auto 0!important;border:1px solid #E2E8F0!important;box-shadow:0 4px 20px #0F172A08;background:#fff!important}
+.studio-my-sites-shell .effortless-first-website .studio-empty-icon {width:64px;height:64px;border-radius:20px;color:#4338CA;background:#EEF2FF;display:grid;place-items:center}
+.studio-my-sites-shell .effortless-first-website .effortless-empty-refresh {min-height:44px;display:inline-flex;align-items:center;gap:8px;justify-content:center}
+.studio-my-sites-shell .effortless-card-heading .bmw-library-menu {box-sizing:border-box;max-height:min(280px,calc(100dvh - 100px));overflow-y:auto;overscroll-behavior:contain}
+.studio-my-sites-shell .effortless-card-heading .bmw-library-menu button {white-space:normal;overflow-wrap:anywhere;min-height:44px}
+.studio-my-sites-shell .studio-refresh-main .studio-reference-search {width:100%;min-width:0;height:auto;min-height:44px;box-sizing:border-box;padding:0 8px}
+.studio-my-sites-shell .studio-refresh-main .studio-reference-search input {font-size:16px;min-width:0;flex:1;padding:0}
+.studio-my-sites-shell .studio-refresh-main .studio-reference-search button {width:44px;height:44px;flex:0 0 44px}
+.studio-my-sites-shell .studio-refresh-main .studio-reference-search>svg {flex:none}
+.studio-my-sites-shell .studio-refresh-main .studio-refresh-search-slot {min-width:0}
+.studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools button:focus-visible,.studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools select:focus-visible {outline:2px solid #4338CA;outline-offset:2px}
+@media(max-width:600px) {
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-content {padding:0 12px 24px!important}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-topbar {gap:8px!important;padding:8px 12px!important}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-reference-site-grid {grid-template-columns:minmax(0,1fr)!important;gap:14px}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-reference-list-tools {display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:8px;width:100%;align-items:center}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-reference-list-tools .studio-reference-sort {grid-column:1/-1;grid-row:1;display:flex!important;align-items:center;width:100%;gap:8px}
+ .studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools .bmw-library-view {justify-self:start}
+ .studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools .studio-reference-refresh {justify-self:end}
+ .studio-my-sites-shell .effortless-first-website {min-height:250px!important;margin-top:14px!important;padding:24px 16px!important}
+ .studio-my-sites-shell .effortless-first-website .effortless-create {width:100%}
+ .studio-my-sites-shell .effortless-card-heading .bmw-library-menu {max-width:min(220px,calc(100vw - 52px))}
+}
+@media(max-width:380px) {
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-topbar {flex-wrap:wrap!important}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-header-tools {display:flex!important;flex:1 1 200px;min-width:0;gap:6px!important}
+ .studio-my-sites-shell .studio-refresh-main .studio-reference-search {min-height:44px}
+ .studio-my-sites-shell .studio-refresh-main .studio-reference-search input {font-size:16px}
+ .studio-my-sites-shell .studio-refresh-main .studio-reference-search>svg {display:none}
+ .studio-my-sites-shell .studio-refresh-main .studio-reference-search button {width:36px;flex-basis:36px}
+ .studio-my-sites-shell .effortless-filter {font-size:12px;padding-inline:2px}
+}
+@media(max-height:440px) and (max-width:1023px) {
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-topbar {position:relative!important;top:auto!important}
+}
+
+/* Visual inspection at 320px: avoid inherited thick button shadows and clipped search text. */
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-topbar :is(.bmw-nav-toggle,.studio-reference-avatar,.studio-reference-icon-button,.studio-reference-search,.studio-reference-search button),
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-reference-list-tools :is(.studio-reference-sort,.studio-reference-sort select,.studio-reference-refresh,.bmw-library-view button) {box-shadow:none!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-topbar :is(.studio-reference-avatar,.studio-reference-icon-button) {border:1px solid #E2E8F0!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-reference-list-tools .studio-reference-sort select {border:0!important;background:transparent!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .effortless-library-summary {text-align:left;justify-self:start}
+@media(max-width:380px) {
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-topbar {display:grid!important;grid-template-columns:44px minmax(0,1fr);gap:6px 8px!important}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-header-tools {display:contents!important}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .bmw-nav-toggle {grid-column:1;grid-row:1}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-actions-slot {grid-column:2;grid-row:1;justify-self:end;max-width:none}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-search-slot {grid-column:1/-1;grid-row:2;width:100%;max-width:none}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-reference-search>svg {display:block}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-reference-search button {width:44px;flex-basis:44px}
+ .studio-my-sites-shell .effortless-overview-bar {gap:0}
+ .studio-my-sites-shell .effortless-filters {gap:0 8px}
+}
+
+/* Final responsive polish verified by the browser matrix. */
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .bmw-library-actions.effortless-attention-action>.effortless-next-action {background:var(--effortless-gradient)!important;color:#fff!important;border-color:transparent!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .bmw-library-actions.effortless-attention-action>.bmw-library-edit {background:#fff!important;color:#0F172A!important;border:1px solid #CBD5E1!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .effortless-first-website :is(.studio-empty-icon,.effortless-create,.effortless-empty-refresh) {box-shadow:none!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .effortless-first-website .effortless-empty-refresh {background:#fff!important;color:#475569!important;border:1px solid #E2E8F0!important;border-radius:12px!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .effortless-first-website:not(:has(.effortless-create)) .effortless-empty-refresh {background:var(--effortless-gradient)!important;color:#fff!important;border-color:transparent!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .effortless-site-card .bmw-library-actions {margin-top:0}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .effortless-site-card .bmw-library-support-actions {margin-top:auto}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-header-tools {justify-content:flex-end!important}
+@media(max-width:600px){
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .effortless-overview {margin:14px 0 10px!important;gap:10px}
+ .studio-my-sites-shell .effortless-heading {gap:8px}
+ .studio-my-sites-shell .effortless-overview-bar {gap:3px;padding-bottom:4px}
+ .studio-my-sites-shell .effortless-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:100%}
+ .studio-my-sites-shell .effortless-filter {justify-content:center;text-align:center;gap:4px;padding:6px 2px;font-size:12px}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-my-sites-library-heading {margin:8px 0 12px!important;gap:8px!important}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-reference-list-tools {grid-template-columns:auto minmax(0,1fr) auto;gap:6px}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-reference-list-tools .studio-reference-sort {grid-column:2;grid-row:1;width:100%;padding:0 4px!important;gap:0}
+ .studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools .studio-reference-sort>span {display:none}
+ .studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools .studio-reference-sort select {width:100%;font-size:12px;padding:0 2px!important}
+ .studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools .bmw-library-view {grid-column:1;grid-row:1;padding:2px;gap:0}
+ .studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools .studio-reference-refresh {grid-column:3;grid-row:1;min-width:44px;padding:0 8px!important;justify-content:center}
+}
+@media(max-width:380px){
+ .studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools .studio-reference-refresh>span {display:none}
+}
+
+/* Keep keyboard focus below the sticky My Sites header; improve preview controls
+   without changing the isolated customer iframe or its rendered website. */
+.studio-my-sites-shell .effortless-site-card :is(button,a,summary) {scroll-margin-top:128px;scroll-margin-bottom:20px}
+.studio-my-sites-shell .effortless-site-card .effortless-preview-retry {min-height:28px;padding:3px 10px;border:1px solid #CBD5E1;border-radius:8px;background:#fff;color:#4338CA;font-size:12px}
+.studio-my-sites-shell .effortless-site-card .effortless-preview-fallback {gap:4px;padding:6px;overflow:auto}
+.studio-my-sites-shell .effortless-site-card .effortless-preview-frame :is(.studio-smart-showcase-autoplay,.studio-smart-showcase-arrow) {min-width:28px;min-height:28px;flex-basis:28px}
+.studio-my-sites-shell .effortless-site-card .effortless-preview-frame .studio-smart-showcase-pagination {overflow-x:auto;scrollbar-width:none;justify-content:flex-start;min-width:0}
+.studio-my-sites-shell .effortless-site-card .effortless-preview-frame .studio-smart-showcase-dot {position:relative;width:24px;height:24px;flex:0 0 24px;background:transparent}
+.studio-my-sites-shell .effortless-site-card .effortless-preview-frame .studio-smart-showcase-dot::after {content:"";position:absolute;inset:8px;border-radius:99px;background:#94A3B8}
+.studio-my-sites-shell .effortless-site-card .effortless-preview-frame .studio-smart-showcase-dot.is-active::after {inset:8px 4px;background:#4338CA}
+.studio-my-sites-shell .effortless-site-card .effortless-preview-frame button:focus-visible {outline:2px solid #4338CA!important;outline-offset:-2px}
+.studio-my-sites-shell .effortless-filter span {color:#475569}
+@media(max-width:380px){
+ .studio-my-sites-shell .effortless-filters {grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr)}
+ .studio-my-sites-shell .effortless-filter {font-size:11px;gap:3px}
+}
+@media(prefers-reduced-motion:reduce){
+ .studio-my-sites-shell .effortless-site-card,.studio-my-sites-shell .effortless-site-card button {transition:none!important;animation:none!important}
+}

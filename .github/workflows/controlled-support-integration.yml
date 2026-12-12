@@ -70,3 +70,22 @@ jobs:
           test -s dist/index.html
           node --input-type=module -e 'import {readFileSync} from "node:fs"; const g=JSON.parse(readFileSync("vercel.json","utf8")).git.deploymentEnabled; if(g["work/intelligent-support-20261212"]!==false || g["work/master-integration-20261212"]!==false) process.exit(1)'
           git rev-parse HEAD
+      - name: Responsive My Sites browser matrix (synthetic data, no deployment)
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort > /tmp/my-sites-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4178/tests/my-sites-browser/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/my-sites-browser/run.mjs
+      - name: Save responsive screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: my-sites-responsive-screenshots
+          path: artifacts/my-sites/
+          if-no-files-found: ignore
+          retention-days: 5

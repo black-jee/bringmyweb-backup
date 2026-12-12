@@ -66,7 +66,7 @@ test("My Sites uses a reusable site card without dropping site actions", async (
   for (const action of ["onEdit={openSite}", "onPreview={openPreview}", "onCopyLink={copyPublicLink}", "onOpenEnquiries={openEnquiries}", "onUnpublish={unpublish}"]) {
     assert.ok(workspace.includes(action), "missing site action callback: " + action);
   }
-  for (const token of ["Edit website", "Preview", "Open website", "Copy link", "Open enquiries for", "onUnpublish(site)", "Make website private", "publicationPresentation(site)", "presentation.label", "mySitesCardPresentation(site,access,payment)", "view.label"]) {
+  for (const token of ["Edit website", "Preview", "Open website", "Copy website link", "Open enquiries for", "onUnpublish(site)", "Make website private", "publicationPresentation(site)", "presentation.label", "mySitesCardPresentation(site,access,payment)", "view.label"]) {
     assert.ok(card.includes(token), "missing site card behavior: " + token);
   }
   assert.equal(publicationPresentation({status:"draft"}).label,"Draft");

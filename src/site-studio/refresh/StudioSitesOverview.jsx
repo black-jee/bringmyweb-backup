@@ -13,7 +13,7 @@ export function StudioSitesOverview({ totalSites, publishedSites, draftSites, to
   ];
   return <section className="bmw-dashboard-overview effortless-overview" aria-label="My Sites dashboard overview">
     <div className="effortless-heading">
-      <div><h1>My Sites</h1><p>{totalSites} {totalSites===1?"website":"websites"}</p></div>
+      <div><h1>My Sites</h1><p>{totalSites===0?"Your online presence starts here.":totalSites+" "+(totalSites===1?"website":"websites")}</p></div>
       {totalSites>0&&<button type="button" className="effortless-create" onClick={onBrowseTemplates} disabled={busy}><Plus size={18}/> Create website</button>}
     </div>
     {totalSites>0&&<div className="effortless-overview-bar">
