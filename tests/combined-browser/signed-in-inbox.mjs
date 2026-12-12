@@ -107,6 +107,30 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
  const details=page.getByRole("region",{name:"Account details"});await details.getByLabel("Full name").fill("Owner A revised");await details.getByRole("button",{name:/save/i}).click();await details.getByRole("status").filter({hasText:"Account name saved."}).waitFor();assert.equal(names[a],"Owner A revised");assert.equal(names[b],"Owner B");
  await page.locator("#studio-profile-new-password").fill("FixtureNewPassword123!");await page.locator("#studio-profile-confirm-password").fill("DifferentPassword123!");await page.getByRole("button",{name:"Update password",exact:true}).click();await page.getByRole("alert").filter({hasText:"The passwords do not match."}).waitFor();assert.equal(requests.filter(r=>r.method==="PUT"&&r.path==="/auth/v1/user").length,0);
  await page.locator("#studio-profile-confirm-password").fill("FixtureNewPassword123!");await page.getByRole("button",{name:"Update password",exact:true}).click();await page.getByText("Your password has been updated.",{exact:true}).waitFor();assert.equal(requests.filter(r=>r.method==="PUT"&&r.path==="/auth/v1/user"&&r.actor===a).length,1);await fit("profile");
+ await page.waitForFunction(()=>localStorage.getItem("bmw:affiliate-referral:v1")===null);
+ const before=legacy.length+responses.length,offset=requests.length;
+ await page.goto(origin+"/studio?page=template-preview&template="+pkg);
+ const preview=page.locator(".studio-template-preview-frame");await preview.waitFor();
+ const previewForm=preview.locator('[data-section-type="enquiry_form"] form');await previewForm.waitFor();
+ for(const size of ["Desktop","Tablet","Mobile"]){
+  await page.getByRole("group",{name:"Preview device size"}).getByRole("button",{name:size,exact:true}).click();
+  assert.equal(await previewForm.locator('button[type="submit"]').isDisabled(),true);
+  assert.equal(await previewForm.locator('input[name="name"]').isDisabled(),true);
+  assert.equal(legacy.length+responses.length,before);
+ }
+ const sample=page.getByRole("group",{name:"Sample content"});
+ if(await sample.count()){
+  await sample.getByRole("button",{name:"Without samples"}).click();
+  assert.equal(await previewForm.locator('button[type="submit"]').isDisabled(),true);
+  await sample.getByRole("button",{name:"With samples"}).click();
+ }
+ assert.equal(requests.slice(offset).filter(r=>/\/(submit_site_enquiry|submit_site_form|create_site_draft|save_site_draft|publish_site_version)$/.test(r.path)).length,0);
+ assert.equal(legacy.length+responses.length,before);
+ await fit("template-preview");
+ await page.getByRole("button",{name:"Templates",exact:true}).click();
+ await page.locator(".studio-reference-shell").waitFor();
+ await page.goto(origin+"/studio?page=profile");
+ await page.getByRole("heading",{name:"Profile & security",exact:true}).waitFor();
  await logout();await login(B,"/studio?page=profile");await page.getByRole("heading",{name:"Profile & security",exact:true}).waitFor();const bname=page.getByRole("region",{name:"Account details"}).getByLabel("Full name");await bname.waitFor();assert.equal(await bname.inputValue(),"Owner B");assert.ok(!(await page.locator("body").innerText()).includes(A.user.email));await fit("account-switch");
  await page.goto(origin+"/studio");await page.getByRole("heading",{name:"Create your first website",exact:true}).waitFor();assert.equal(await page.getByText("Combined Learning",{exact:true}).count(),0);await fit("new-account-empty");await logout();
  assert.ok(requests.some(r=>r.actor===a&&r.path.endsWith("/bmw_affiliate_attribute")));assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);console.log("PASS signed-in and synthetic inbox",width,height,primary);
