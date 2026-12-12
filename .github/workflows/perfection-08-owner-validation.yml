@@ -1,0 +1,60 @@
+name: Perfection 08 isolated owner acceptance (no deployment)
+on:
+  push:
+    branches: ["work/perfection-08-owner-dashboard-20261212"]
+    paths: [".github/workflows/perfection-08-owner-validation.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: perfection-08-owner-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  owner-frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+      VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: synthetic-public-test-key-not-a-real-credential
+      VITE_FINANCE_V2_REFUNDS_ENABLED: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - name: Verify deployment exclusion and owner auth contract
+        run: |
+          node -e 'if(require("./vercel.json").git.deploymentEnabled["work/perfection-08-owner-dashboard-20261212"]!==false)process.exit(1)'
+          node scripts/check-bhavishya-auth-contract.mjs
+      - run: npm ci --no-audit --no-fund
+      - name: Native Site Studio regression
+        run: npm run test:site-studio
+      - name: Build application bundle (synthetic config, no deployment)
+        run: ./node_modules/.bin/vite build --base /
+      - name: Install pinned browser runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Owner browser and existing refund/report visibility (all external traffic blocked)
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/owner-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4178/tests/owner-perfection-browser/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/owner-perfection-browser/run.mjs || { cat /tmp/owner-vite.log; exit 1; }
+          node tests/finance-v2-browser/run-visibility.mjs || { cat /tmp/owner-vite.log; exit 1; }
+      - name: Retain owner synthetic screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: owner-interior-visual-evidence
+          path: artifacts/owner-acceptance/*.png
+          if-no-files-found: warn
+          retention-days: 3
