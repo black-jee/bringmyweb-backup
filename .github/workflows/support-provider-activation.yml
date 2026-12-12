@@ -50,3 +50,6 @@ jobs:
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: bash supabase/proposals/intelligent-support-activation/rehearse.sh
+      - name: Actual Edge endpoint runtime and access gates
+        if: always()
+        run: npx --yes deno@2.9.6 test --node-modules-dir=auto supabase/functions/support-provider/index_test.ts
