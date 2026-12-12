@@ -290,18 +290,15 @@
     "aaa_finance_v2_legacy_order_guard",
     "aaa_finance_v2_legacy_upgrade_guard",
     "commercial_affiliate_dispute_lock",
-    "commercial_affiliate_refund_lock"
+    "commercial_affiliate_refund_lock",
+    "commercial_test_hold_offer",
+    "commercial_test_resolve_offer_hold"
   ],
   "unattached": [
     {
       "name": "commercial_test_freeze_affiliate",
       "relation": "commercial_test_order_terms",
       "function": "commercial_test_freeze_affiliate"
-    },
-    {
-      "name": "commercial_test_hold_offer",
-      "relation": "commercial_test_order_terms",
-      "function": "commercial_test_hold_offer"
     },
     {
       "name": "commercial_upgrade_activation_guard",
@@ -337,11 +334,6 @@
       "name": "commercial_test_guard_new_order",
       "relation": "site_test_payment_orders",
       "function": "commercial_test_guard_new_order"
-    },
-    {
-      "name": "commercial_test_resolve_offer_hold",
-      "relation": "site_test_payment_orders",
-      "function": "commercial_test_resolve_offer_hold"
     },
     {
       "name": "site_test_payment_order_schema_readiness",

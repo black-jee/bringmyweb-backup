@@ -666,6 +666,140 @@ do $quotes$ declare u uuid:='10000000-0000-4000-8000-000000000002';p uuid:='2000
  set constraints private.commercial_test_order_terms_order_id_fkey immediate;
  if not exists(select 1 from private.site_test_payment_orders where id=o and amount_minor=50000 and commercial_terms_id=o) then raise exception 'Matching monthly quote did not create synthetic order';end if;
 end $quotes$;
+-- Actual personal offer hold and terminal release, in the quote fixture savepoint.
+create table private."commercial_test_exception_offers" (
+"id" uuid default gen_random_uuid() not null,
+"customer_id" uuid not null,
+"package_id" text not null,
+"days" integer not null,
+"revision" integer not null,
+"standard_minor" integer not null,
+"discount_bps" integer not null,
+"final_minor" integer not null,
+"reason" text not null,
+"created_by" uuid not null,
+"created_at" timestamp with time zone not null,
+"expires_at" timestamp with time zone
+);
+create table private."commercial_test_exception_revocations" (
+"kind" text not null,
+"exception_id" uuid not null,
+"revoked_by" uuid not null,
+"revoked_at" timestamp with time zone not null,
+"reason" text not null
+);
+create table private."commercial_test_private_offers" (
+"id" uuid default gen_random_uuid() not null,
+"customer_id" uuid not null,
+"package_id" text not null,
+"days" integer not null,
+"revision" integer not null,
+"final_minor" integer not null,
+"expires_at" timestamp with time zone not null,
+"created_at" timestamp with time zone default clock_timestamp() not null,
+"created_by" uuid not null,
+"revoked_at" timestamp with time zone
+);
+create table private."commercial_test_offer_holds" (
+"order_id" uuid not null,
+"offer_id" uuid not null,
+"state" text not null,
+"held_at" timestamp with time zone not null,
+"resolved_at" timestamp with time zone
+);
+alter table private."commercial_test_exception_offers" add constraint "commercial_test_exception_offers_check" CHECK (final_minor >= 5000 AND final_minor < standard_minor);
+alter table private."commercial_test_exception_offers" add constraint "commercial_test_exception_offers_check1" CHECK (expires_at IS NULL OR isfinite(expires_at) AND expires_at > created_at);
+alter table private."commercial_test_exception_offers" add constraint "commercial_test_exception_offers_check2" CHECK (final_minor = private.commercial_test_exception_price(standard_minor, discount_bps));
+alter table private."commercial_test_exception_offers" add constraint "commercial_test_exception_offers_days_check" CHECK (days = ANY (ARRAY[90, 365]));
+alter table private."commercial_test_exception_offers" add constraint "commercial_test_exception_offers_discount_bps_check" CHECK (discount_bps >= 1 AND discount_bps <= 9000);
+alter table private."commercial_test_exception_offers" add constraint "commercial_test_exception_offers_pkey" PRIMARY KEY (id);
+alter table private."commercial_test_exception_offers" add constraint "commercial_test_exception_offers_reason_check" CHECK (length(btrim(reason)) >= 8 AND length(btrim(reason)) <= 500);
+alter table private."commercial_test_exception_offers" add constraint "commercial_test_exception_offers_revision_check" CHECK (revision > 0);
+alter table private."commercial_test_exception_offers" add constraint "commercial_test_exception_offers_standard_minor_check" CHECK (standard_minor >= 50000 AND standard_minor <= 10000000);
+alter table private."commercial_test_exception_revocations" add constraint "commercial_test_exception_revocations_kind_check" CHECK (kind = ANY (ARRAY['offer'::text, 'rate'::text]));
+alter table private."commercial_test_exception_revocations" add constraint "commercial_test_exception_revocations_pkey" PRIMARY KEY (kind, exception_id);
+alter table private."commercial_test_exception_revocations" add constraint "commercial_test_exception_revocations_reason_check" CHECK (length(btrim(reason)) >= 8 AND length(btrim(reason)) <= 500);
+alter table private."commercial_test_offer_holds" add constraint "commercial_test_offer_holds_check" CHECK ((state = 'held'::text) = (resolved_at IS NULL));
+alter table private."commercial_test_offer_holds" add constraint "commercial_test_offer_holds_check1" CHECK (resolved_at IS NULL OR resolved_at >= held_at);
+alter table private."commercial_test_offer_holds" add constraint "commercial_test_offer_holds_pkey" PRIMARY KEY (order_id);
+alter table private."commercial_test_offer_holds" add constraint "commercial_test_offer_holds_state_check" CHECK (state = ANY (ARRAY['held'::text, 'released'::text, 'redeemed'::text]));
+alter table private."commercial_test_private_offers" add constraint "commercial_test_private_offers_check" CHECK (expires_at > created_at);
+alter table private."commercial_test_private_offers" add constraint "commercial_test_private_offers_final_minor_check" CHECK (final_minor >= 50000 AND final_minor <= 10000000);
+alter table private."commercial_test_private_offers" add constraint "commercial_test_private_offers_pkey" PRIMARY KEY (id);
+alter table private."commercial_test_offer_holds" add constraint "commercial_test_offer_holds_order_id_fkey" FOREIGN KEY (order_id) REFERENCES private.commercial_test_order_terms(order_id);
+alter table private."commercial_test_private_offers" add constraint "commercial_test_private_offers_customer_id_fkey" FOREIGN KEY (customer_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+alter table private."commercial_test_private_offers" add constraint "commercial_test_private_offers_package_id_days_revision_fkey" FOREIGN KEY (package_id, days, revision) REFERENCES private.commercial_price_revisions(package_id, days, revision);
+CREATE UNIQUE INDEX commercial_test_one_active_offer_hold ON private.commercial_test_offer_holds USING btree (offer_id) WHERE (state = ANY (ARRAY['held'::text, 'redeemed'::text]));
+CREATE OR REPLACE FUNCTION private.commercial_test_hold_offer()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+ if new.offer_id is null then return new; end if;
+ if new.price_reason='exceptional' then
+ perform 1 from private.commercial_test_exception_offers e where e.id=new.offer_id and e.customer_id=new.account_id and e.package_id=new.package_id and e.days=new.duration_days and e.revision=new.revision and e.standard_minor=new.renewal_minor and e.final_minor=new.amount_minor and e.discount_bps=new.exception_discount_bps and e.created_at<=new.frozen_at and (e.expires_at is null or e.expires_at>new.frozen_at) and not exists(select 1 from private.commercial_test_exception_revocations r where r.kind='offer' and r.exception_id=e.id);
+ else
+ perform 1 from private.commercial_test_private_offers f where f.id=new.offer_id
+ and f.customer_id=new.account_id and f.package_id=new.package_id and f.days=new.duration_days
+ and f.revision=new.revision and f.final_minor=new.amount_minor and f.revoked_at is null
+ and f.created_at<=new.frozen_at and f.expires_at>new.frozen_at for share;
+ end if;
+ if not found then raise exception 'commercial_offer_changed'; end if;
+ insert into private.commercial_test_offer_holds(order_id,offer_id,state,held_at)
+ values(new.order_id,new.offer_id,'held',new.frozen_at);
+ return new;
+end $function$;
+revoke all on function private.commercial_test_hold_offer() from public,anon,authenticated,service_role;
+CREATE OR REPLACE FUNCTION private.commercial_test_resolve_offer_hold()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare t private.commercial_test_order_terms%rowtype;
+begin
+ if new.commercial_terms_id is null or old.status=new.status then return new; end if;
+ select * into strict t from private.commercial_test_order_terms ct where ct.order_id=new.id;
+ if new.status in ('failed','paid') and t.offer_id is not null then
+   update private.commercial_test_offer_holds h set state=case new.status when 'paid' then 'redeemed' else 'released' end,
+     resolved_at=clock_timestamp() where h.order_id=new.id and h.offer_id=t.offer_id and h.state='held';
+   if not found then raise exception 'commercial_offer_hold_missing'; end if;
+ end if;
+ if new.status='failed' then
+   update private.commercial_test_reservations r set status='cancelled'
+      where r.id=t.reservation_id and r.account_id=t.account_id and r.status='submitted';
+   if not found then raise exception 'commercial_submitted_reservation_missing'; end if;
+ end if;
+ return new;
+end $function$;
+revoke all on function private.commercial_test_resolve_offer_hold() from public,anon,authenticated,service_role;
+CREATE TRIGGER commercial_test_hold_offer AFTER INSERT ON private.commercial_test_order_terms FOR EACH ROW EXECUTE FUNCTION private.commercial_test_hold_offer();
+CREATE TRIGGER commercial_test_resolve_offer_hold AFTER UPDATE OF status ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_resolve_offer_hold();
+do $offer_hold$ declare u uuid:='10000000-0000-4000-8000-000000000002';p uuid:='20000000-0000-4000-8000-000000000001';v uuid:='30000000-0000-4000-8000-000000000001';pkg text:='tpl_skillbridge_education_v1';o uuid:='86000000-0000-4000-8000-000000000010';q uuid:='86000000-0000-4000-8000-000000000011';r uuid:='86000000-0000-4000-8000-000000000012';offer uuid:='86000000-0000-4000-8000-000000000013';req uuid:=gen_random_uuid();begin
+ insert into private.commercial_price_revisions(package_id,days,revision,standard_minor,first_minor) values(pkg,90,1,90000,80000);
+ insert into private.commercial_test_private_offers(id,customer_id,package_id,days,revision,final_minor,expires_at,created_at,created_by) values(offer,u,pkg,90,1,70000,now()+interval '1 day',now(),u);
+ insert into private.commercial_test_quotes(id,account_id,project_id,draft_id,package_id,days,revision,due_minor,renewal_minor,price_reason,offer_id,created_at,expires_at)
+ values(q,u,p,v,pkg,90,1,70000,90000,'personal',offer,now(),now()+interval '5 minutes');
+ insert into private.commercial_test_reservations(id,account_id,quote_id,request_id,status,expires_at) values(r,u,q,req,'submitted',now()+interval '5 minutes');
+ set constraints private.commercial_test_order_terms_order_id_fkey deferred;
+ begin
+ insert into private.commercial_test_order_terms(order_id,reservation_id,quote_id,request_id,account_id,project_id,draft_id,package_id,revision,plan_id,duration_days,amount_minor,renewal_minor,currency,payment_mode,price_reason,offer_id,frozen_at)
+ values(o,r,q,req,u,p,v,pkg,1,'commercial_test_90d',90,70000,90000,'INR','test','personal',gen_random_uuid(),now());
+ raise exception 'Unknown offer accepted';exception when raise_exception then if sqlerrm<>'commercial_offer_changed' then raise;end if;end;
+ insert into private.commercial_test_order_terms(order_id,reservation_id,quote_id,request_id,account_id,project_id,draft_id,package_id,revision,plan_id,duration_days,amount_minor,renewal_minor,currency,payment_mode,price_reason,offer_id,frozen_at)
+ values(o,r,q,req,u,p,v,pkg,1,'commercial_test_90d',90,70000,90000,'INR','test','personal',offer,now());
+ insert into private.site_test_payment_orders(id,project_id,owner_user_id,client_request_id,plan_id,amount_minor,duration_days,receipt,commercial_terms_id)
+ values(o,p,u,req,'commercial_test_90d',70000,90,'fixture-personal-offer',o);
+ set constraints private.commercial_test_order_terms_order_id_fkey immediate;
+ if not exists(select 1 from private.commercial_test_offer_holds where order_id=o and offer_id=offer and state='held' and resolved_at is null) then raise exception 'Matching offer not held';end if;
+ update private.site_test_payment_orders set status='failed' where id=o;
+ if not exists(select 1 from private.commercial_test_offer_holds where order_id=o and offer_id=offer and state='released' and resolved_at is not null) then raise exception 'Failed order did not release held offer';end if;
+ if not exists(select 1 from private.commercial_test_reservations where id=r and status='cancelled') then raise exception 'Failed order did not cancel reservation';end if;
+end $offer_hold$;
+\echo PERSONAL_OFFER_HOLD_RELEASE_REPLAY_PASSED
+
 insert into private.finance_v2_checkout_release(singleton) values(true);
 CREATE TRIGGER aaa_finance_v2_legacy_order_guard BEFORE INSERT OR UPDATE OF status ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.finance_v2_guard_legacy_initiation('order');
 CREATE TRIGGER aaa_finance_v2_legacy_upgrade_guard BEFORE INSERT ON private.site_test_payment_upgrade_orders FOR EACH ROW EXECUTE FUNCTION private.finance_v2_guard_legacy_initiation('order');

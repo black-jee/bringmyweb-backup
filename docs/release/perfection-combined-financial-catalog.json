@@ -2398,6 +2398,20 @@
       ],
       "dependency_constraints": 16,
       "state": "prepared_not_executed"
+    },
+    "offer_hold_extension": {
+      "triggers": 2,
+      "functions": 2,
+      "dependency_tables": [
+        "commercial_test_exception_offers",
+        "commercial_test_exception_revocations",
+        "commercial_test_private_offers",
+        "commercial_test_offer_holds"
+      ],
+      "dependency_constraints": 22,
+      "standalone_unique_indexes": 1,
+      "state": "prepared_not_executed",
+      "limitation": "Personal offer mismatch, held and unstarted failure release; paid redemption/exception offer concurrency not executed."
     }
   }
 }
