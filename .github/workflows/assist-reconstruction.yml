@@ -1,0 +1,57 @@
+name: BringMyWeb Assist isolated reconstruction validation
+on:
+  push:
+    branches: ["work/master-integration-20261212"]
+    paths: [".github/workflows/assist-reconstruction.yml"]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Assist and financial safety contracts
+        run: node --test tests/site-studio/intelligent-support-assist.test.js tests/site-studio/intelligent-support-help.test.js tests/site-studio/intelligent-support-knowledge.test.js tests/site-studio/intelligent-support-ai.test.js tests/site-studio/intelligent-support-provider-activation.test.js tests/site-studio/intelligent-support-connectors.test.js tests/site-studio/intelligent-support-intelligence.test.js tests/site-studio/isolated-support-provider.test.js
+      - name: Edge endpoint contract
+        run: npx --yes deno@2.9.6 test --node-modules-dir=auto supabase/functions/support-provider/index_test.ts
+      - name: Locked frontend dependencies and browser
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Mobile and desktop Assist
+        env:
+          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+          VITE_SITE_SUPPORT_INTELLIGENCE_ENABLED: "true"
+        run: |
+          set -euo pipefail
+          for enabled in false true; do
+            VITE_SITE_SUPPORT_PROVIDER_ENABLED="$enabled" ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4179 --strictPort >/tmp/assist-vite.log 2>&1 &
+            server=$!
+            trap 'kill "$server" 2>/dev/null || true' EXIT
+            for i in $(seq 1 30); do
+              if curl --fail --silent http://127.0.0.1:4179/tests/support-browser/provider.html >/dev/null; then break; fi
+              sleep 1
+            done
+            PROVIDER_TEST_ENABLED="$enabled" node tests/support-browser/provider-run.mjs
+            if [ "$enabled" = false ]; then node tests/support-browser/run.mjs; fi
+            kill "$server"
+            wait "$server" || true
+            trap - EXIT
+          done
+      - name: Upload actual browser screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: assist-visual-review
+          path: assist-*.png
+          retention-days: 3
+      - name: Verify deployment exclusions
+        run: node --input-type=module -e 'import {readFileSync} from "node:fs"; const g=JSON.parse(readFileSync("vercel.json","utf8")).git.deploymentEnabled; if(g["work/master-integration-20261212"]!==false || g["work/intelligent-support-20261212"]!==false)process.exit(1)'
