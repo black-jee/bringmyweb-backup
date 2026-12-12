@@ -1,0 +1,32 @@
+name: Intelligent Support isolated validation
+on:
+  push:
+    branches: ["work/intelligent-support-20261212"]
+    paths:
+      - ".github/workflows/intelligent-support-validation.yml"
+      - "src/site-studio/intelligent-support/**"
+      - "tests/site-studio/intelligent-support-*.test.*"
+      - "supabase/proposals/intelligent-support-threads.sql"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: intelligent-support-validation
+  cancel-in-progress: true
+jobs:
+  verify:
+    if: github.ref_name == 'work/intelligent-support-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Phase 02 and 03 unit and integration contracts
+        run: node --test tests/site-studio/intelligent-support-help.test.js tests/site-studio/intelligent-support-thread.test.js tests/site-studio/support-request-key.test.js tests/site-studio/customer-support-ui.test.js tests/site-studio/customer-support-production-gate.test.js tests/site-studio/bhavishya-support-inbox.test.js
+      - name: Disposable PostgreSQL support contracts
+        if: always()
+        run: npx --yes deno@2.9.6 test --node-modules-dir=auto --allow-read tests/site-studio/intelligent-support-thread-pglite.test.ts tests/site-studio/customer-support-pglite.test.ts

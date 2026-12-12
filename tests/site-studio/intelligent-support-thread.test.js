@@ -1,0 +1,17 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {SUPPORT_THREADS_ENABLED,replyIntent,validateReply,validateThread,mergeThreadMessages,validateActivity} from "../../src/site-studio/intelligent-support/support-thread-model.js";
+const ticket="10000000-0000-4000-8000-000000000001";
+const row=(id,sender="customer")=>({id,sender,body:"test",created_at:"2026-12-12T00:00:00Z"});
+const page={ticket_id:ticket,subject:"Help",original:"Original",original_at:"2026-12-12T00:00:00Z",status:"new",messages:[row("1")],next_before:null};
+test("release defaults off",()=>assert.equal(SUPPORT_THREADS_ENABLED,false));
+test("open customer reply does not reopen",()=>assert.deepEqual(replyIntent("new",false," hello "),{body:"hello",reopen:false}));
+test("closed customer reply explicitly reopens",()=>assert.deepEqual(replyIntent("closed",false,"hello"),{body:"hello",reopen:true}));
+test("owner cannot reply to closed tickets",()=>assert.equal(replyIntent("resolved",true,"hello"),null));
+test("invalid status or body denied",()=>{assert.equal(replyIntent("fake",false,"hello"),null);assert.equal(replyIntent("new",false," "),null);assert.equal(replyIntent("new",false,"x".repeat(4001)),null);});
+test("reject malformed or cross-ticket data",()=>{assert.equal(validateThread(page,ticket),page);assert.throws(()=>validateThread({...page,ticket_id:"wrong"},ticket));assert.throws(()=>validateThread({...page,messages:[row("1"),row("1")]},ticket));assert.throws(()=>validateThread({...page,messages:[row("1","internal")]},ticket));});
+test("confirmed response must match ticket and positive message identity",()=>{assert.equal(validateReply({ticket_id:ticket,message_id:"1",status:"in_progress"},ticket).status,"in_progress");assert.throws(()=>validateReply({ticket_id:ticket,message_id:"0",status:"new"},ticket));});
+test("older pages merge without duplicate or numeric precision loss",()=>assert.deepEqual(mergeThreadMessages([row("9007199254740992"),row("2")],[row("9007199254740993"),row("2")]).map(r=>r.id),["2","9007199254740992","9007199254740993"]));
+test("activity invalid data is not an empty inbox",()=>{assert.throws(()=>validateActivity(null));assert.deepEqual(validateActivity([]),[]);assert.throws(()=>validateActivity([{ticket_id:ticket,last_sender:"internal"}]));});
+test("integration preserves refund and internal notes and gates threads",async()=>{const read=p=>readFile(new URL("../../"+p,import.meta.url),"utf8");const [customer,owner,sql]=await Promise.all([read("src/site-studio/SiteStudioWorkspace.jsx"),read("src/site-studio/BhavishyaDashboardApp.jsx"),read("supabase/proposals/intelligent-support-threads.sql")]);assert.match(customer,/SUPPORT_THREADS_ENABLED&&/);assert.match(customer,/create_my_support_ticket_idempotent/);assert.match(customer,/<FinanceHistory client=\{supabase\} sites=\{sites\} refundOnly\/>/);assert.match(owner,/SUPPORT_THREADS_ENABLED&&/);assert.match(owner,/Internal notes \(BHAVISHYA only\)/);assert.match(sql,/threads_enabled boolean not null default false/);assert.match(sql,/test_refund_payment_id/);assert.doesNotMatch(sql,/finance_v2_|razorpay/);});

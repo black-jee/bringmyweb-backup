@@ -1,3 +1,5 @@
+import {SupportThread} from "./intelligent-support/SupportThread.jsx";
+import {SUPPORT_THREADS_ENABLED} from "./intelligent-support/support-thread-model.js";
 import CustomerHelpGuide from "./intelligent-support/CustomerHelpGuide.jsx";
 import { TemplateStartReview, CommercialPriceShowcase } from "./commercial/CommercialPriceShowcase.jsx";
 import { CommercialCheckout } from "./commercial/CommercialCheckout.jsx";
@@ -501,6 +503,7 @@ function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialPr
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [tickets, setTickets] = useState([]);
+  const [threadTicket,setThreadTicket]=useState(null);
   const [historyError,setHistoryError]=useState("");
   const submissionLock=React.useRef(false);
   const [loading, setLoading] = useState(true);
@@ -676,8 +679,10 @@ ${message.trim()}` : message.trim();
               {tickets.map((ticket) => <li key={ticket.ticket_id}>
                 <div><strong>{ticket.subject}</strong><small>{ticket.project_name || "General question"} · {ticket.category.replaceAll("_", " ")}</small></div>
                 <span className={"studio-support-status is-" + ticket.status}>{ticket.status.replaceAll("_", " ")}</span>
+                {SUPPORT_THREADS_ENABLED&&<button type="button" className="studio-secondary" aria-expanded={threadTicket===ticket.ticket_id} onClick={()=>setThreadTicket(v=>v===ticket.ticket_id?null:ticket.ticket_id)}>Conversation</button>}
               </li>)}
             </ul> : historyError?null:<p>No support messages yet. Your submitted requests will appear here.</p>}
+            {SUPPORT_THREADS_ENABLED&&threadTicket&&tickets.some(t=>t.ticket_id===threadTicket)&&<SupportThread key={user.id+":"+threadTicket} client={supabase} accountId={user.id} ticketId={threadTicket} onConfirmed={r=>setTickets(current=>current.map(t=>t.ticket_id===r.ticket_id?{...t,status:r.status}:t))}/>}
           </section>
         </div>
       </>
