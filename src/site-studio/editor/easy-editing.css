@@ -295,3 +295,16 @@ body:has(.guided-studio){margin:0}
  .easy-editing[data-flow-edition="true"]>.easy-editing__panel:has(.flow-form-editor){max-height:min(82dvh,720px)}
  .easy-editing[data-flow-edition="true"]>.easy-editing__panel.is-stack-mode:has(.flow-form-editor){height:min(82dvh,720px)}
 }
+
+/* Phase 03: retain the tool heading while its own content scrolls.
+   Keep sticky header/footer separate from customer website rendering. */
+.easy-editing[data-flow-edition="true"] .bio-ps5 .bio-tool-dock{overflow-anchor:none;scroll-padding-top:76px}
+.easy-editing[data-flow-edition="true"] .bio-ps5 .bio-tool-dock>.ss-direct-context-head{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid #E9EDF3;padding-bottom:8px}
+.easy-editing[data-flow-edition="true"] .bio-crop-sheet{scroll-padding-bottom:92px}
+@media(max-width:760px){
+ .easy-editing[data-flow-edition="true"] .bio-crop-sheet .bio-crop-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;bottom:0}
+ .easy-editing[data-flow-edition="true"] .bio-crop-sheet .bio-crop-actions>button{min-width:0;min-height:44px;padding:8px 4px;font-size:13px;line-height:1.25;white-space:normal}
+}
+@media(max-width:760px) and (orientation:portrait){
+ .easy-editing[data-flow-edition="true"] .bio-crop-sheet .bio-crop-frame{max-width:min(100%,32dvh)}
+}
