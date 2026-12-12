@@ -420,7 +420,8 @@ export default function BhavishyaDashboardApp() {
   };
 
   const openSupportTicket = async (ticketId) => {
-    if (!CUSTOMER_SUPPORT_ENABLED || !ticketId || supportMutationLock.current) return;
+    if (!CUSTOMER_SUPPORT_ENABLED || !ticketId) return;
+    if (supportMutationLock.current) return;
     const request = ++supportDetailRequest.current;
     const session = requestRef.current;
     setSupportDetailBusy(true);

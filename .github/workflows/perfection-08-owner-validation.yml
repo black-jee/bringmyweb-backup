@@ -30,6 +30,7 @@ jobs:
           node -e 'if(require("./vercel.json").git.deploymentEnabled["work/perfection-08-owner-dashboard-20261212"]!==false)process.exit(1)'
           node scripts/check-bhavishya-auth-contract.mjs
       - run: npm ci --no-audit --no-fund
+      # Revalidate the original explicit support release guard alongside the mutation lock.
       - name: Native Site Studio regression
         run: npm run test:site-studio
       - name: Build application bundle (synthetic config, no deployment)
