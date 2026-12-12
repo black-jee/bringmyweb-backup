@@ -2,9 +2,10 @@ import React from "react";
 import { Plus } from "lucide-react";
 import "../reconstruction/dashboard.css";
 import {publicationPresentation} from "../legal/publication-recovery.js";
+import {siteListSummary} from "./my-sites-read-lifecycle.js";
 
 // A single website library retains all website actions; the overview only presents its controls.
-export function StudioSitesOverview({ totalSites, publishedSites, draftSites, totalEnquiries, siteFilter, onFilterChange, onBrowseTemplates, busy, sites = [] }) {
+export function StudioSitesOverview({ totalSites, publishedSites, draftSites, totalEnquiries, siteFilter, onFilterChange, onBrowseTemplates, busy, sites = [], listUnavailable = false }) {
   const hasNonPublicPublications=sites.some(site=>site.status==="published"&&!publicationPresentation(site).live);
   const metrics = [
     {id:"all",label:"All websites",value:totalSites},
@@ -13,7 +14,7 @@ export function StudioSitesOverview({ totalSites, publishedSites, draftSites, to
   ];
   return <section className="bmw-dashboard-overview effortless-overview" aria-label="My Sites dashboard overview">
     <div className="effortless-heading">
-      <div><h1>My Sites</h1><p>{totalSites===0?"Your online presence starts here.":totalSites+" "+(totalSites===1?"website":"websites")}</p></div>
+      <div><h1>My Sites</h1><p>{siteListSummary(totalSites,listUnavailable)}</p></div>
       {totalSites>0&&<button type="button" className="effortless-create" onClick={onBrowseTemplates} disabled={busy}><Plus size={18}/> Create website</button>}
     </div>
     {totalSites>0&&<div className="effortless-overview-bar">

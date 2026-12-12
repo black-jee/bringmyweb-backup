@@ -10,11 +10,17 @@ import sd from "../../src/site-studio/packages/skillbridge-education/default-dat
 import {bioRecoveryScope,writeBioRecovery,readBioRecovery,bioTabStorage} from "../../src/site-studio/packages/bio-studio/draft-recovery.js";
 import {validateSiteDocument} from "../../src/site-studio/schema/validate-site-document.js";
 const skill=new URLSearchParams(location.search).get("template")==="skill";
-const manifest=skill?sm:bm,doc=structuredClone(skill?sd:bd);
-const contact=doc.sections.find(s=>s.type==="contact_info");if(!skill&&new URLSearchParams(location.search).get("guided")!=="1")contact.props.whatsapp="+919876543210";
+const manifest=skill?sm:bm;
+// Opt-in fixture only: emulate a successful save and image service in this browser tab.
+const assurance=new URLSearchParams(location.search).get("assurance")==="1";
+const key="bmw-studio-fixture:"+manifest.packageId;
+const stored=assurance?JSON.parse(sessionStorage.getItem(key)||"null"):null;
+const doc=structuredClone(stored?.document||(skill?sd:bd));
+const revision=stored?.revision||1,urls={...(stored?.urls||{})};
+const contact=doc.sections.find(s=>s.type==="contact_info");if(!stored&&!skill&&new URLSearchParams(location.search).get("guided")!=="1")contact.props.whatsapp="+919876543210";
 localStorage.setItem("bmw-creative-intro-v1","1");
 const scope=bioRecoveryScope("fixture-owner","fixture-project","fixture-draft");
 if(new URLSearchParams(location.search).get("recovery")==="invalid")writeBioRecovery(bioTabStorage(),scope,1,{sections:[{type:"unknown",props:{title:"Unsaved work"}}]});
-const recovery=readBioRecovery(bioTabStorage(),scope,1,doc,d=>validateSiteDocument(d,manifest).length===0);
+const recovery=readBioRecovery(bioTabStorage(),scope,revision,doc,d=>validateSiteDocument(d,manifest).length===0);
 const calls=window.flowFixture={saves:0,publications:0,uploads:0,document:null};
-createRoot(document.getElementById("root")).render(<EasyEditingTemplateEditor manifest={manifest} Renderer={skill?Skill:Bio} templateName={skill?"SkillBridge":"BioStudio"} initialDocument={doc} recoveryScope={scope} recoveryRevision={1} recoveryStatus={recovery.status} recoveredDocument={recovery.document} onExit={()=>{}} onSave={async value=>{calls.saves++;calls.document=structuredClone(value);return {revision:1+calls.saves,draftId:"fixture-draft"};}} onPublish={async()=>{calls.publications++;}} onUploadImage={async()=>{calls.uploads++;throw new Error("Synthetic upload failure");}}/>);
+createRoot(document.getElementById("root")).render(<EasyEditingTemplateEditor manifest={manifest} Renderer={skill?Skill:Bio} templateName={skill?"SkillBridge":"BioStudio"} initialDocument={doc} initialAssetUrls={urls} recoveryScope={scope} recoveryRevision={revision} recoveryStatus={recovery.status} recoveredDocument={recovery.document} onExit={()=>{}} onSave={async value=>{calls.saves++;calls.document=structuredClone(value);const nextRevision=revision+calls.saves;if(assurance)sessionStorage.setItem(key,JSON.stringify({document:calls.document,revision:nextRevision,urls}));return {revision:nextRevision,draftId:"fixture-draft"};}} onPublish={async()=>{calls.publications++;}} onUploadImage={async file=>{calls.uploads++;if(!assurance)throw new Error("Synthetic upload failure");const assetId="ast_fixture_photo";const publicUrl=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file);});urls[assetId]=publicUrl;return {assetId,publicUrl};}}/>);

@@ -19,7 +19,7 @@ const passwordOnlyMigration = await readFile(
   "utf8",
 );
 
-test("BHAVISHYA customer support inbox uses authenticated password-only owner RPCs", () => {
+test("BHAVISHYA support inbox retains password login and requires support-specific session assurance", () => {
   assert.match(app, /VITE_SITE_CUSTOMER_SUPPORT_ENABLED === "true"/);
   assert.match(app, /if \(!CUSTOMER_SUPPORT_ENABLED\)/);
   assert.match(app, /CUSTOMER_SUPPORT_ENABLED \? <button/);
@@ -32,6 +32,8 @@ test("BHAVISHYA customer support inbox uses authenticated password-only owner RP
   assert.match(app, /OWNER ONLY/);
   assert.match(app, /Internal notes \(BHAVISHYA only\)/);
   assert.match(app, /setStatus\("owner"\)/);
+  assert.match(app, /readOwnerSupportAccess\(supabase,verifiedOwnerId\)/);
+  assert.match(app, /if \(supportAccessRef\.current!=="verified"\) return/);
   assert.match(proposal, /perform private\.require_site_customer_support_owner\(\)/);
   assert.match(proposal, /private\.is_platform_owner_aal2\(\)/);
   assert.match(proposal, /private\.is_active_account\(\)/);
@@ -69,7 +71,11 @@ test("BHAVISHYA dashboard polls private feedback and review queues for activity 
   assert.match(app, /New submissions are checked automatically every 30 seconds/);
   assert.match(app, /notificationRefresh/);
   assert.match(app, /bhavishya-notification-list/);
-  assert.match(app, /readOwnerQueueCounts\(supabase, OWNER_NOTIFICATION_QUEUES/);
+  assert.match(app, /const queues=supportAccessQueues\(OWNER_NOTIFICATION_QUEUES,supportAccessRef\.current\)/);
+  assert.match(app, /readOwnerQueueCounts\(supabase, queues,request\.signal\)/);
+  assert.match(app, /readLegacyOwnerQueueCounts\(supabase,queues,request\.signal\)/);
+  assert.match(app, /support:supportAccess==="verified"\?rawNotificationCounts\.support:null/);
+  assert.match(app, /if \(CUSTOMER_SUPPORT_ENABLED && supportAccessRef\.current==="verified"\) requests\.push\(supabase\.rpc\("list_site_customer_support_tickets"/);
   assert.match(app, /notificationCounts\.support\?\?"—"/);
   assert.match(app, /notificationCounts\.reports\?\?"—"/);
   assert.match(app, /Open Help feedback/);

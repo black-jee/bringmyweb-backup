@@ -6,6 +6,9 @@ import {StudioSitesOverview} from "../../src/site-studio/refresh/StudioSitesOver
 import {StudioSiteCard} from "../../src/site-studio/refresh/StudioSiteCard.jsx";
 import {useMySitesCardStatus} from "../../src/site-studio/refresh/use-my-sites-card-status.js";
 import {StudioWorkspaceAccountMenu} from "../../src/site-studio/refresh/StudioWorkspaceAccountMenu.jsx";
+import SiteDeletionDialog from "../../src/site-studio/refresh/SiteDeletionDialog.jsx";
+import {deleteUnusedDraft} from "../../src/site-studio/refresh/site-deletion-client.js";
+import {StudioTemplateCard} from "../../src/site-studio/refresh/StudioTemplateCard.jsx";
 import WebsiteActionDialog from "../../src/site-studio/reconstruction/WebsiteActionDialog.jsx";
 import {publicationPresentation} from "../../src/site-studio/legal/publication-recovery.js";
 import {showSiteResponseInbox} from "../../src/site-studio/refresh/site-enquiry-access.js";
@@ -55,7 +58,7 @@ function App(){
  return <StudioRefreshShell className="studio-my-sites-shell studio-everyday-flow-shell" activeScreen="sites" breadcrumb="My workspace" onNavigate={setScreen} onSignOut={()=>record("signout","owner")} search={search} actions={<StudioWorkspaceAccountMenu email="sample@example.invalid" updatesOpen={updates} profileOpen={profile} onToggleUpdates={()=>{setUpdates(v=>!v);setProfile(false);}} onToggleProfile={()=>{setProfile(v=>!v);setUpdates(false);}} onOpenProfile={()=>setScreen("profile")} onSignOut={()=>record("signout","owner")}/>}>
  {dialog&&<WebsiteActionDialog action={dialog} busy={false} onCancel={()=>setDialog(null)} onConfirm={name=>{record(dialog.kind,dialog.site);if(dialog.kind==="rename")setSites(s=>s.map(x=>x.id===dialog.site.id?{...x,name}:x));setDialog(null);}}/>}
  <section className="studio-dashboard studio-dashboard-v2 studio-reference-dashboard studio-my-sites-page">
- <StudioSitesOverview sites={sites} totalSites={sites.length} publishedSites={published} draftSites={sites.length-published} totalEnquiries={sites.some(s=>s.count===null)?null:sites.reduce((n,s)=>n+s.count,0)} siteFilter={siteFilter} onFilterChange={setSiteFilter} onBrowseTemplates={()=>setScreen("templates")} busy={busy}/>
+ <StudioSitesOverview listUnavailable={Boolean(error)&&sites.length===0} sites={sites} totalSites={sites.length} publishedSites={published} draftSites={sites.length-published} totalEnquiries={sites.some(s=>s.count===null)?null:sites.reduce((n,s)=>n+s.count,0)} siteFilter={siteFilter} onFilterChange={setSiteFilter} onBrowseTemplates={()=>setScreen("templates")} busy={busy}/>
  {sites.length>0&&<div className="studio-reference-list-heading studio-my-sites-library-heading">
             <div className="effortless-library-summary"><p role="status">{sortedSites.length} of {sites.length} websites shown{siteFilter !== "all" ? " · " + (siteFilter === "published" ? "Published" : "Not confirmed live") : ""}</p></div>
             <div className="studio-workspace-list-tools studio-reference-list-tools">
@@ -70,4 +73,21 @@ function App(){
  </div>:<div className="studio-empty studio-workspace-no-results studio-reference-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching websites</h2><p>Try another name or change the selected status.</p><button className="studio-secondary" type="button" onClick={()=>{setSiteSearch("");setSiteFilter("all");}}>Clear search and filters</button></div>:<div className="studio-empty studio-reference-empty effortless-first-website"><div className="studio-empty-icon"><LayoutDashboard size={28}/></div>{error?<><h2>Website list unavailable</h2><p role="alert">{error}</p><p>Refresh before relying on your saved website list.</p></>:<><h2>Create your first website</h2><p>Choose a design, make it yours and go online when you’re ready.</p><button className="studio-primary effortless-create" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={18}/> Create website</button></>}<button className="studio-secondary effortless-empty-refresh" type="button" onClick={()=>void loadSites()} disabled={loading}><RefreshCw size={15}/> Refresh websites</button></div>}
  </section></StudioRefreshShell>
 }
-createRoot(document.getElementById("root")).render(<App/>);
+
+function Interiors(){
+ const [kind,setKind]=useState(""),[palette,setPalette]=useState(""),[outcome,setOutcome]=useState("");
+ const site=kind==="protected"?records[0]:records[1];
+ const client=React.useMemo(()=>({rpc(name,args){
+  if(name==="get_my_site_deletion_status")return {abortSignal:async()=>({data:kind==="unavailable"?null:{classification:kind==="protected"?"financial_history":"eligible",name:site.name,revision:3,is_published:kind==="protected",entitlement_status:kind==="protected"?"active":"eligible",entitlement_type:kind==="protected"?"paid":"trial",expires_at:"2099-01-01T00:00:00Z"},error:kind==="unavailable"?{code:"42501"}:null})};
+  stats.calls.push([name,args]);return Promise.resolve({data:kind==="stale"?null:true,error:kind==="stale"?{code:"40001"}:null});
+ }}),[kind,site]);
+ const pkg=templates[bio];
+ return <StudioRefreshShell className="studio-template-gallery-shell" activeScreen="templates" breadcrumb="Templates" onNavigate={name=>record("navigate",name)} onSignOut={()=>{}}>
+ <section className="studio-dashboard studio-template-gallery-dashboard"><h1>Template and management fixture</h1>
+ <div className="studio-template-gallery-grid"><StudioTemplateCard templatePackage={pkg} Preview={({templatePackage,document})=><div aria-label="Template preview"><TemplateShowcaseCarousel templatePackage={templatePackage} document={document} assetUrls={emptyAssets} loadOnView={false}/></div>} selectedPaletteId={palette} onPaletteChange={setPalette} onPreview={(id,p)=>{stats.calls.push(["preview",id,p]);setOutcome("Preview selected");}} onUse={(id,doc)=>{stats.calls.push(["create",id,doc.metadata?.templatePackageId||null]);setOutcome("Template selected");}} busy={false}/></div>
+ <div><button onClick={()=>setKind("eligible")}>Open unused draft deletion</button><button onClick={()=>setKind("protected")}>Open protected deletion</button><button onClick={()=>setKind("stale")}>Open stale draft deletion</button><button onClick={()=>setKind("unavailable")}>Open unavailable deletion</button><button onClick={()=>setKind("rename")}>Open rename</button><button onClick={()=>setKind("unpublish")}>Open make private</button></div><p role="status">{outcome}</p>
+ {["eligible","protected","stale","unavailable"].includes(kind)&&<SiteDeletionDialog key={kind} client={client} site={site} busy={false} onCancel={()=>setKind("")} onConfirm={async(s,status)=>{await deleteUnusedDraft(client,s.id,status);setKind("");setOutcome("Fixture draft deleted");}} onMakePrivate={()=>{setKind("");setOutcome("Private confirmation requested");}} onBilling={()=>{setKind("");setOutcome("Billing selected");}}/>}
+ {["rename","unpublish"].includes(kind)&&<WebsiteActionDialog key={kind} action={{kind,site:records[0]}} busy={false} onCancel={()=>setKind("")} onConfirm={name=>{stats.calls.push([kind,records[0].id,name]);setKind("");setOutcome(kind==="rename"?"Fixture renamed":"Fixture made private");}}/>}
+ </section></StudioRefreshShell>
+}
+createRoot(document.getElementById("root")).render(scenario==="interiors"?<Interiors/>:<App/>);

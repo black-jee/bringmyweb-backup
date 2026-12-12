@@ -14,3 +14,8 @@ export function inspectCustomerDestination(raw,ids){
 }
 export function checkCustomerLinks(entries,ids){return entries.map(entry=>({...entry,...inspectCustomerDestination(entry.href,ids)}));}
 export function checkBioCustomerContact(doc){const c=doc?.sections?.find(s=>s.type==="contact_info"&&s.enabled!==false);const href=whatsappLink(c?.props?.whatsapp);return href?inspectCustomerDestination(href,[]):{kind:"whatsapp",ok:false,label:"Configure your business WhatsApp number"};}
+
+// Match Guided Studio automatic sizing while retaining explicit device choices.
+export function resolveCustomerPreviewDevice(initialDevice, narrowViewport = false) {
+  return initialDevice === "mobile" || (initialDevice === "auto" && narrowViewport) ? "mobile" : "desktop";
+}

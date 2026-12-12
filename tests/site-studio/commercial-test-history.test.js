@@ -50,3 +50,21 @@ test("commercial upgrades retain actual difference cash and distinct pagination 
  const client={rpc:async(n,args)=>{assert.equal(args.p_before_lane,"commercial_upgrade");return {data:[]}}};
  assert.deepEqual(await fetchHistoryPage(client,id(1),historyCursor(upgrade),25),{rows:[],next:null});
 });
+
+test("stalled earlier payment read fails closed and aborts without retry",async()=>{
+ let calls=0,signal;
+ const client={rpc(){calls++;return {abortSignal(s){signal=s;return new Promise(()=>{});}};}};
+ await assert.rejects(fetchHistoryPage(client,id(1),null,25,10),/history_unavailable/);
+ assert.equal(signal.aborted,true);assert.equal(calls,1);
+});
+test("a transport ignoring cancellation still reaches the retryable error",async()=>{
+ let calls=0;const client={rpc(){calls++;return new Promise(()=>{});}};
+ await assert.rejects(fetchHistoryPage(client,id(1),null,25,10),/history_unavailable/);
+ assert.equal(calls,1);
+});
+test("successful retry remains a separate read with unchanged financial validation",async()=>{
+ let calls=0;const client={rpc(){calls++;return calls===1?new Promise(()=>{}):Promise.resolve({data:[paid]});}};
+ await assert.rejects(fetchHistoryPage(client,id(1),null,25,10),/history_unavailable/);
+ assert.deepEqual((await fetchHistoryPage(client,id(1),null,25,100)).rows,[paid]);
+ assert.equal(calls,2);
+});

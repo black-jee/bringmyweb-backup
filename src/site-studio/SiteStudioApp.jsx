@@ -21,7 +21,7 @@ import { isLegalOperatorPreviewRoute } from "./legal/operator-client.js";
 import "./site-studio-design-system.css";
 import "./site-studio-lavender-refresh.css";
 import "./familiar-flow-system.css";
-import { AUTH_RETURN_TO_KEY, getOAuthCallbackError, getSafeSiteStudioReturnTo, getSiteStudioAuthMode, isPasswordRecoveryCallback } from "./auth/auth-routing.js";
+import { AUTH_RETURN_TO_KEY, getOAuthCallbackError, getSafeSiteStudioReturnTo, getSiteStudioAuthMode, isPasswordRecoveryCallback, getRecoveryCallbackAccessToken } from "./auth/auth-routing.js";
 
 const BusinessHome = lazy(() => import("./commercial/BusinessHome.jsx"));
 import {readFeaturedReleaseRows} from "./commercial/landing-featured-templates.js";
@@ -51,7 +51,10 @@ export default function SiteStudioApp() {
   const [accessMessage, setAccessMessage] = useState("");
   const [ownerMfaUser, setOwnerMfaUser] = useState(null);
   const [passwordRecovery, setPasswordRecovery] = useState(() => isPasswordRecoveryCallback(window.location));
-  const [callbackNotice, setCallbackNotice] = useState(() => getOAuthCallbackError(window.location.search));
+  // A URL marker is only an intent, not proof of a recovery session. Keep the
+  // callback credential in memory only, until the SDK resolves the first session.
+  const recoveryBinding = React.useRef({ accessToken: getRecoveryCallbackAccessToken(window.location), userId: null });
+  const [callbackNotice, setCallbackNotice] = useState(() => getOAuthCallbackError(window.location.search, window.location.hash));
   const authResolutionRef = React.useRef(0);
   const signOutInFlight = React.useRef(false);
   const verifiedAccount = React.useRef(null);
@@ -254,6 +257,7 @@ export default function SiteStudioApp() {
           authResolutionRef.current += 1;
           verifiedAccount.current = null;
           recoveryDetected = true;
+          recoveryBinding.current = { accessToken: "", userId: session?.user?.id || null };
           setPasswordRecovery(true);
           setUser(session?.user || null);
           setAuthStatus("recovery");
@@ -262,12 +266,27 @@ export default function SiteStudioApp() {
         if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
         if (event === "SIGNED_OUT") {
           recoveryDetected = false;
+          recoveryBinding.current = { accessToken: "", userId: null };
           setPasswordRecovery(false);
           authResolutionRef.current += 1;
           verifiedAccount.current = null;
           setUser(null); setOwnerMfaUser(null);
           setAccessMessage(""); setAuthStatus("signed-out");
           try { window.sessionStorage.removeItem(AUTH_RETURN_TO_KEY); } catch {}
+          return;
+        }
+        // Updating a password emits USER_UPDATED. Keep the recovery screen and
+        // its confirmation mounted for the same account; never rebind it to
+        // an unrelated session or send it into the normal access resolver.
+        if (recoveryDetected) {
+          const recoveryUser = session?.user || null;
+          if (!recoveryBinding.current.userId || recoveryUser?.id !== recoveryBinding.current.userId) {
+            recoveryBinding.current = { accessToken: "", userId: null };
+            setUser(null);
+          } else {
+            setUser(recoveryUser);
+          }
+          setAuthStatus("recovery");
           return;
         }
         if (event === "SIGNED_IN" && verifiedAccount.current === session?.user?.id) return;
@@ -290,8 +309,15 @@ export default function SiteStudioApp() {
       if (!active || completed || signOutInFlight.current || initialVersion !== authResolutionRef.current) return;
       completed = true;
       subscribeToAuthChanges();
+      if (!active || signOutInFlight.current || initialVersion !== authResolutionRef.current) return;
       if (recoveryDetected) {
-        setUser(data?.session?.user || null);
+        const session = data?.session;
+        const binding = recoveryBinding.current;
+        const matchesCallback = Boolean(binding.accessToken && session?.access_token === binding.accessToken);
+        const matchesRecoveryEvent = Boolean(binding.userId && session?.user?.id === binding.userId);
+        const recoveryUser = !error && !callbackNotice && (matchesCallback || matchesRecoveryEvent) ? session?.user || null : null;
+        recoveryBinding.current = { accessToken: "", userId: recoveryUser?.id || null };
+        setUser(recoveryUser);
         setAuthStatus("recovery");
       } else if (error) {
         setAccessMessage("We could not restore your sign-in session. Please sign in again.");
@@ -318,7 +344,13 @@ export default function SiteStudioApp() {
   useEffect(() => {
     if (!callbackNotice) return;
     const url = new URL(window.location.href);
-    ["error", "error_code", "error_description"].forEach((key) => url.searchParams.delete(key));
+    const callbackKeys = ["error", "error_code", "error_description"];
+    callbackKeys.forEach((key) => url.searchParams.delete(key));
+    const fragment = new URLSearchParams(url.hash.slice(1));
+    if (fragment.has("error") || fragment.has("error_code")) {
+      callbackKeys.forEach((key) => fragment.delete(key));
+      url.hash = fragment.toString();
+    }
     window.history.replaceState({}, document.title, url.pathname + url.search + url.hash);
   }, [callbackNotice]);
 

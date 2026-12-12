@@ -36,7 +36,8 @@ test("private owner route requires explicit Testing001 Preview flag and notifica
  assert.match(entry,/VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview"/);
  assert.ok(entry.includes('https://vctyqqzedytovfsayqae.supabase.co'));
  assert.ok(entry.includes('isBhavishyaDashboardRoute && ownerPreviewEnabled'));
- assert.ok(owner.includes('if (CUSTOMER_SUPPORT_ENABLED) requests.push'));
+ assert.ok(owner.includes('if (CUSTOMER_SUPPORT_ENABLED && supportAccessRef.current==="verified") requests.push'));
+ assert.match(owner,/supportAccessQueues\(OWNER_NOTIFICATION_QUEUES,supportAccessRef\.current\)/);
  assert.ok(owner.includes('onClick={() => openNotification(item)}'));
  assert.ok(owner.includes('["websites","customers","billing","templates","health","security"].map'));
 });

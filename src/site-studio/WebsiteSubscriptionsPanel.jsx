@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../services/supabase/client.js";
 
 const FILTERS = [
@@ -38,24 +38,29 @@ export default function WebsiteSubscriptionsPanel({ initialFilter = "all", viewM
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [serverNow, setServerNow] = useState(Date.now());
+  const loadRequest = useRef(0);
+  const reminderLock = useRef(false);
 
   const load = useCallback(async () => {
+    const request = ++loadRequest.current;
     setLoading(true);
     setError("");
-    const { data, error: requestError } = await supabase.rpc("admin_list_site_entitlement_monitor", {
-      p_status: "all"
-    });
-    if (requestError) {
-      setError("The subscription monitor is not activated yet, or its private data service is unavailable.");
+    try {
+      const { data, error: requestError } = await supabase.rpc("admin_list_site_entitlement_monitor", { p_status: "all" });
+      if (request !== loadRequest.current) return;
+      if (requestError || !Array.isArray(data)) throw new Error("unavailable");
+      setRows(data);
+      setLoaded(true);
+      const serverTime = Date.parse(data[0]?.server_now);
+      setServerNow(Number.isFinite(serverTime) ? serverTime : Date.now());
+    } catch {
+      if (request !== loadRequest.current) return;
+      setError("The subscription monitor is temporarily unavailable. Refresh to retry.");
       setRows([]);
       setLoaded(false);
-    } else {
-      setRows(Array.isArray(data) ? data : []);
-      setLoaded(Array.isArray(data));
-      const serverTime = data?.[0]?.server_now;
-      setServerNow(serverTime ? new Date(serverTime).getTime() : Date.now());
+    } finally {
+      if (request === loadRequest.current) setLoading(false);
     }
-    setLoading(false);
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -95,20 +100,24 @@ export default function WebsiteSubscriptionsPanel({ initialFilter = "all", viewM
   }, [rows]);
 
   const sendManualReminder = async (row) => {
-    if (!row.project_id || busyProject) return;
+    if (!row.project_id || !row.owner_user_id || reminderLock.current) return;
+    reminderLock.current = true;
     setBusyProject(row.project_id);
     setError("");
     setNotice("");
-    const { data, error: requestError } = await supabase.rpc("admin_send_site_expiry_reminder", {
-      p_project_id: row.project_id
-    });
-    if (requestError || data !== true) {
-      setError("The in-app reminder could not be sent. No email was sent.");
-    } else {
+    try {
+      const { data, error: requestError } = await supabase.rpc("admin_send_site_expiry_reminder", {
+        p_project_id: row.project_id
+      });
+      if (requestError || data !== true) throw new Error("unconfirmed");
       setNotice("In-app reminder sent to the website owner.");
       await load();
+    } catch {
+      setError("The in-app reminder could not be confirmed. Refresh its notification history before retrying. No email was sent.");
+    } finally {
+      reminderLock.current = false;
+      setBusyProject(null);
     }
-    setBusyProject(null);
   };
 
   const counts = useMemo(() => ({
@@ -167,7 +176,7 @@ export default function WebsiteSubscriptionsPanel({ initialFilter = "all", viewM
           </div>
           <div className="bhavishya-subscription-card-bottom">
             <small>Public status: {row.public_status || "Unknown"} · Last payment: {formatDate(row.last_payment_at)}</small>
-            <button type="button" className="bhavishya-secondary" disabled={busyProject === row.project_id || !row.owner_user_id} onClick={() => void sendManualReminder(row)}>{busyProject === row.project_id ? "Sending…" : "Send in-app reminder"}</button>
+            <button type="button" className="bhavishya-secondary" disabled={Boolean(busyProject) || !row.owner_user_id} onClick={() => void sendManualReminder(row)}>{busyProject === row.project_id ? "Sending…" : "Send in-app reminder"}</button>
           </div>
         </article>;
       })}

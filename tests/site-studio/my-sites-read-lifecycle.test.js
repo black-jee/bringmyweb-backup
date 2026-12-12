@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createLatestSiteRead,mapSiteReads,withSitePreviewDeadline} from "../../src/site-studio/refresh/my-sites-read-lifecycle.js";
+import {createLatestSiteRead,mapSiteReads,withSitePreviewDeadline,workspaceHistoryProject,siteListSummary} from "../../src/site-studio/refresh/my-sites-read-lifecycle.js";
 test("superseded website list reads cannot commit or clear newer loading state",()=>{
  const scope=createLatestSiteRead(),a=scope.begin(),b=scope.begin();
  assert.equal(a.controller.signal.aborted,true);assert.equal(a.isCurrent(),false);assert.equal(a.finish(),false);
@@ -17,4 +17,18 @@ test("preview deadline rejects stalled requests without converting them into suc
  assert.equal(await withSitePreviewDeadline(()=>Promise.resolve("saved"),50),"saved");
  await assert.rejects(withSitePreviewDeadline(()=>new Promise(()=>{}),5),/too long/);
  await assert.rejects(withSitePreviewDeadline(()=>Promise.reject(new Error("denied")),50),/denied/);
+});
+
+test("workspace history binds the inbox to its selected website rather than a previously edited draft",()=>{
+ assert.equal(workspaceHistoryProject("inbox","draft-A","inbox-B"),"inbox-B");
+ assert.equal(workspaceHistoryProject("inbox","draft-A",null),null);
+ assert.equal(workspaceHistoryProject("editor-mode","draft-A","inbox-B"),"draft-A");
+ assert.equal(workspaceHistoryProject("publish-plans",null,"inbox-B"),null);
+});
+
+test("a failed website list is not presented as a new customer empty state",()=>{
+ assert.equal(siteListSummary(0,true),"Your website list could not be loaded.");
+ assert.equal(siteListSummary(0,false),"Your online presence starts here.");
+ assert.equal(siteListSummary(1,false),"1 website");
+ assert.equal(siteListSummary(3,false),"3 websites");
 });

@@ -47,6 +47,7 @@
 .studio-auth-separator{display:flex;align-items:center;gap:12px;margin:20px 0;font-size:10px;color:#64748B;font-weight:600}
 .studio-auth-separator:before,.studio-auth-separator:after{content:"";height:1px;flex:1;background:var(--bmw-border)}
 .studio-auth-form{display:grid;gap:14px;margin:0}
+.studio-auth-heading + .studio-auth-form,.studio-auth-heading + .studio-auth-message{margin-top:22px}
 .studio-auth-field{display:grid;gap:7px;font-size:11px;font-weight:700;color:#475569;letter-spacing:.04em}
 .studio-auth-input-wrap{position:relative;display:block}
 .studio-auth-input-wrap input{width:100%;min-height:50px;padding:12px 15px;background:var(--bmw-cream);color:var(--bmw-text);border:1px solid var(--bmw-border);border-radius:16px;font:400 16px var(--bmw-body);outline:none;transition:border-color var(--bmw-duration),box-shadow var(--bmw-duration)}

@@ -5,7 +5,9 @@ import {
   getSafeSiteStudioReturnTo,
   getSiteStudioAuthMode,
   getSiteStudioReturnToFromSearch,
+  getSiteStudioAuthReturnTo,
   isPasswordRecoveryCallback,
+  getRecoveryCallbackAccessToken,
 } from "../../src/site-studio/auth/auth-routing.js";
 
 const origin = "https://company-001.vercel.app";
@@ -64,4 +66,33 @@ test("recovery detection does not confuse ordinary OAuth code callbacks with pas
   assert.equal(isPasswordRecoveryCallback({ search: "?code=oauth-code", hash: "" }), false);
   assert.equal(isPasswordRecoveryCallback({ search: "?type=signup", hash: "" }), false);
   assert.equal(isPasswordRecoveryCallback({ search: "", hash: "#type=recovery" }), true);
+});
+
+test("direct protected links retain their destination through in-place authentication", () => {
+  assert.equal(getSiteStudioAuthReturnTo({ pathname: "/studio", search: "?page=template-preview&template=tpl_biostudio_v1", origin }), "/studio?page=template-preview&template=tpl_biostudio_v1");
+  assert.equal(getSiteStudioAuthReturnTo({ pathname: "/studio/sites/example", search: "?tab=design", hash: "#content", origin }), "/studio/sites/example?tab=design#content");
+  assert.equal(getSiteStudioAuthReturnTo({ pathname: "/login", origin }), "/studio");
+  assert.equal(getSiteStudioAuthReturnTo({ pathname: "/signup", search: "?next=%2Fstudio%3Fpage%3Dtemplates", origin }), "/studio?page=templates");
+});
+test("auth return targets cannot retain callback credentials or escape the workspace", () => {
+  for (const search of ["?code=oauth-code", "?error=access_denied", "?type=recovery", "?access_token=fixture"]) {
+    assert.equal(getSiteStudioAuthReturnTo({ pathname: "/studio", search, origin }), "/studio");
+  }
+  assert.equal(getSiteStudioAuthReturnTo({ pathname: "/studio", hash: "#access_token=fixture&refresh_token=fixture", origin }), "/studio");
+  assert.equal(getSiteStudioAuthReturnTo({ pathname: "/studio", search: "?next=%2F%2Fevil.example", origin }), "/studio");
+  assert.equal(getSiteStudioAuthReturnTo({ pathname: "/outside", origin }), "/studio");
+});
+
+
+test("callback errors in the URL fragment are surfaced without treating normal anchors as errors", () => {
+  assert.equal(getOAuthCallbackError("", "#error=access_denied&error_description=Expired%20link"), "Expired link");
+  assert.equal(getOAuthCallbackError("?error=access_denied&error_description=Query", "#error=access_denied&error_description=Fragment"), "Query");
+  assert.equal(getOAuthCallbackError("", "#content"), "");
+});
+
+
+test("recovery callback intent requires complete implicit credentials, and no provider error",()=>{
+ const valid="#type=recovery&access_token=fixture&refresh_token=fixture-refresh&expires_in=3600&token_type=bearer";
+ assert.equal(getRecoveryCallbackAccessToken({hash:valid}),"fixture");
+ for(const location of [{search:"?type=recovery"},{hash:"#type=recovery&access_token=fixture"},{hash:valid,search:"?type=signup"},{hash:valid,search:"?error_code=otp_expired"},{hash:valid+"&error_description=expired"}]) assert.equal(getRecoveryCallbackAccessToken(location),"");
 });

@@ -1,0 +1,473 @@
+{
+  "version": 1,
+  "approval_coordination": "41af74530794faf8aa582cf7e240ec369439fe3b",
+  "coordination_observed": "43143e307a9a1dd5b284cae280e507ac3aa9de14",
+  "base": "3e6059e63875dc0ab1d23fb10f7f433bfe805b1b",
+  "branch": "work/perfection-combined-validation-20261212",
+  "scope": "combined validation only",
+  "files": [
+    {
+      "chat": "01",
+      "ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "status": "provisional",
+      "path": "src/site-studio/auth/auth-routing.js",
+      "base_blob": "84931193d145625e1f1f8affc152795ee82ce946",
+      "blob": "a2023fff14fabec36c3dd097cf2963d841727fa3"
+    },
+    {
+      "chat": "01",
+      "ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "status": "provisional",
+      "path": "src/site-studio/auth/site-studio-auth.css",
+      "base_blob": "28890f608cea9803b7b30d5da9736a55f4120486",
+      "blob": "63f1175f4fdeb44584c6690f45c14b6da794c552"
+    },
+    {
+      "chat": "01",
+      "ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "status": "provisional",
+      "path": "src/site-studio/auth/SiteStudioAuthExperience.jsx",
+      "base_blob": "4f0408b6bb9ead46bcfa4f3e8dec9fef676d72e5",
+      "blob": "dbcfa8d91ae949cbfe141a2255a7df36887c2e4d"
+    },
+    {
+      "chat": "01",
+      "ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "status": "provisional",
+      "path": "src/site-studio/SiteStudioApp.jsx",
+      "base_blob": "9b2e8d2619b9b7ba382a66f114bd8a5f17e277bc",
+      "blob": "d25b8068724a5522eddc2c2128a84cab51125e1f"
+    },
+    {
+      "chat": "01",
+      "ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "status": "provisional",
+      "path": "tests/site-studio/account-switch-runtime.test.js",
+      "base_blob": "80ec42c36e600e2d081282cbfa7be0e57108e92c",
+      "blob": "c981a6e7829f93fbf83d8e63b59e3687c009f329"
+    },
+    {
+      "chat": "01",
+      "ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "status": "provisional",
+      "path": "tests/site-studio/auth-lavender-refresh.test.js",
+      "base_blob": "7f25c080e766c513fc0f0fa602e8b38de72479b2",
+      "blob": "9d965e3c5245d9c2520733b1834dfbe619fa3cbb"
+    },
+    {
+      "chat": "01",
+      "ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "status": "provisional",
+      "path": "tests/site-studio/auth-return-boundary.test.js",
+      "base_blob": null,
+      "blob": "0a348dd8e1db313e961a203675a02e068969dc6e"
+    },
+    {
+      "chat": "01",
+      "ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "status": "provisional",
+      "path": "tests/site-studio/auth-routing.test.js",
+      "base_blob": "59570a7676da9f2f8dd63198d2f6c4af7e62f38f",
+      "blob": "0fd3f264b9c24fa5ca3da7a1d2b53952d27a86cc"
+    },
+    {
+      "chat": "01",
+      "ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "status": "provisional",
+      "path": "tests/site-studio/auth-ui-lifecycle.test.js",
+      "base_blob": null,
+      "blob": "9a337d8cadd35a648178e61a433f7c0f5847a492"
+    },
+    {
+      "chat": "02",
+      "ref": "2945431e9bacc6bd17c86b104ab37413fb859534",
+      "status": "scoped-validated",
+      "path": "src/site-studio/refresh/my-sites-read-lifecycle.js",
+      "base_blob": "c53a15597d0be886cc7e101985929c2d7cc234bc",
+      "blob": "313c97b182773598a6631c6f8e19ff5f715eee1d"
+    },
+    {
+      "chat": "02",
+      "ref": "2945431e9bacc6bd17c86b104ab37413fb859534",
+      "status": "scoped-validated",
+      "path": "src/site-studio/refresh/StudioSitesOverview.jsx",
+      "base_blob": "f5c3ed51dae9822a40afb1fe0bf677abe579085c",
+      "blob": "cb5ad67cf18d87308ad7c8c2ee9c8e08d6d957e1"
+    },
+    {
+      "chat": "02",
+      "ref": "2945431e9bacc6bd17c86b104ab37413fb859534",
+      "status": "scoped-validated",
+      "path": "src/site-studio/SiteStudioWorkspace.jsx",
+      "base_blob": "2ae08f3fec880975a1c732bb7496da593870820d",
+      "blob": "460ce98807de1ffa07cb2e547cb5b6e5b1ef5dca"
+    },
+    {
+      "chat": "02",
+      "ref": "2945431e9bacc6bd17c86b104ab37413fb859534",
+      "status": "scoped-validated",
+      "path": "tests/my-sites-browser/fixture.jsx",
+      "base_blob": "f43ea8a9b1ea0f6af913a93f7cf7c0c3165a448a",
+      "blob": "60a1c708de19bf82944fc63a1e2ffab551f06933"
+    },
+    {
+      "chat": "02",
+      "ref": "2945431e9bacc6bd17c86b104ab37413fb859534",
+      "status": "scoped-validated",
+      "path": "tests/my-sites-browser/run.mjs",
+      "base_blob": "5319865b5b46410305e58f5be80a8a1457cb6329",
+      "blob": "5a86804f92076c331832677d92d820d62908d933"
+    },
+    {
+      "chat": "02",
+      "ref": "2945431e9bacc6bd17c86b104ab37413fb859534",
+      "status": "scoped-validated",
+      "path": "tests/site-studio/my-sites-read-lifecycle.test.js",
+      "base_blob": "346b1b4684fd729a8c4d1112b5132e6b850e9d98",
+      "blob": "52f12fb18d4519c8f107681141620a4d4bb2d7f7"
+    },
+    {
+      "chat": "03",
+      "ref": "3a3e0911926eb034a4f0c668fea7175da81b13dd",
+      "status": "scoped-validated",
+      "path": "src/site-studio/editor/flow-customer-view.js",
+      "base_blob": "ff7dccaae5fcfe31b30ee99c972f954d9aa4fe14",
+      "blob": "2bc10025369f55180eda2d0ea9ab065cc5a191d2"
+    },
+    {
+      "chat": "03",
+      "ref": "3a3e0911926eb034a4f0c668fea7175da81b13dd",
+      "status": "scoped-validated",
+      "path": "src/site-studio/editor/FlowCustomerView.jsx",
+      "base_blob": "5dd1c607114b1d12f5460648e21b031f8390f1fa",
+      "blob": "473e54a9c0b352b6a74c71d8dd782184202dcda3"
+    },
+    {
+      "chat": "03",
+      "ref": "3a3e0911926eb034a4f0c668fea7175da81b13dd",
+      "status": "scoped-validated",
+      "path": "tests/creative-studio-browser/fixture.jsx",
+      "base_blob": "1049d35c82f5ab8434059c4d9ffdfada06112cac",
+      "blob": "51138a5eac3ba4dcbff9f75ec4db5a30fef6eda9"
+    },
+    {
+      "chat": "03",
+      "ref": "3a3e0911926eb034a4f0c668fea7175da81b13dd",
+      "status": "scoped-validated",
+      "path": "tests/creative-studio-browser/run.mjs",
+      "base_blob": "de577b723582ab979dd2fd69053de1b07dd8f2a7",
+      "blob": "030d3624e53ce5870d29cb01e00c1250c17971c9"
+    },
+    {
+      "chat": "03",
+      "ref": "3a3e0911926eb034a4f0c668fea7175da81b13dd",
+      "status": "scoped-validated",
+      "path": "tests/site-studio/flow-customer-view.test.js",
+      "base_blob": "dc2cb529f0208785fbe06ee15808b913abf0de00",
+      "blob": "05853aac4be2185a7e3804835669e29b05b4c9e1"
+    },
+    {
+      "chat": "04",
+      "ref": "7a90b13f9d2d3c6c3d99352ca1ed5265a7526bfc",
+      "status": "provisional",
+      "path": "src/site-studio/packages/skillbridge-education/flow-form.js",
+      "base_blob": "90751a4446399c327dbbcbe70676e88d70a236f1",
+      "blob": "6edd0ce947b434116d9a6faeb04cc3e3a709c5d2"
+    },
+    {
+      "chat": "04",
+      "ref": "7a90b13f9d2d3c6c3d99352ca1ed5265a7526bfc",
+      "status": "provisional",
+      "path": "tests/site-studio/perfection-04-skillbridge-email.test.js",
+      "base_blob": null,
+      "blob": "9ceb1bde48d91ef08f22197d0ceabb78a3761120"
+    },
+    {
+      "chat": "05",
+      "ref": "823fcc666cdc6eb76ab92ee8951cec80f6d67a5c",
+      "status": "scoped-validated",
+      "path": "src/site-studio/finance-v2/billing-website-presentation.js",
+      "base_blob": "55a31a5abe184933b60951a706ffa1d4ef165329",
+      "blob": "a328d4ca6aa7eb2fd983e42b702d3b9a7ecddbd4"
+    },
+    {
+      "chat": "05",
+      "ref": "823fcc666cdc6eb76ab92ee8951cec80f6d67a5c",
+      "status": "scoped-validated",
+      "path": "src/site-studio/finance-v2/publishing-access-label.js",
+      "base_blob": "488ce4d7d3f64b4876bc1222c40034377156e646",
+      "blob": "f84874d578502ee762a8702cc547d4bce54ff419"
+    },
+    {
+      "chat": "05",
+      "ref": "823fcc666cdc6eb76ab92ee8951cec80f6d67a5c",
+      "status": "scoped-validated",
+      "path": "tests/site-studio/perfection-05-expiry-consistency.test.js",
+      "base_blob": null,
+      "blob": "bab82b366d440c9a47d1854da74e9327035d70b8"
+    },
+    {
+      "chat": "05",
+      "ref": "823fcc666cdc6eb76ab92ee8951cec80f6d67a5c",
+      "status": "scoped-validated",
+      "path": "tests/site-studio/perfection-05-pg17-concurrency.py",
+      "base_blob": null,
+      "blob": "8b3240e33e1eebeb28358b6db999dad98c96566e"
+    },
+    {
+      "chat": "06",
+      "ref": "65cbc3c7718e0666eb90d90fb08b3d3b18e31e88",
+      "status": "scoped-validated",
+      "path": "src/site-studio/commercial/commercial-test-history.js",
+      "base_blob": "2f1eaac6c8dd607b7bb54d8b844d6bc2cb34b52b",
+      "blob": "34568bce7404fab0722f6c243427999c751844e3"
+    },
+    {
+      "chat": "06",
+      "ref": "65cbc3c7718e0666eb90d90fb08b3d3b18e31e88",
+      "status": "scoped-validated",
+      "path": "src/site-studio/finance-v2/refund-api.js",
+      "base_blob": "6d95c014726d4186b3ffce42a47e943621dd2d3d",
+      "blob": "3a9c040776d7e402d892ffebf2619a9982378a89"
+    },
+    {
+      "chat": "06",
+      "ref": "65cbc3c7718e0666eb90d90fb08b3d3b18e31e88",
+      "status": "scoped-validated",
+      "path": "tests/site-studio/commercial-test-history.test.js",
+      "base_blob": "3e0782710d8ecdf52ba24e5e23909970eb92a913",
+      "blob": "c8e14c124f3353edea23d77785b7b77de0d2c3bb"
+    },
+    {
+      "chat": "06",
+      "ref": "65cbc3c7718e0666eb90d90fb08b3d3b18e31e88",
+      "status": "scoped-validated",
+      "path": "tests/site-studio/finance-v2-refund-read-deadline.test.js",
+      "base_blob": null,
+      "blob": "d7bcf6255f2e0705bb2627907c058993767ae93d"
+    },
+    {
+      "chat": "07",
+      "ref": "dd6de2f347800fd83621ba3849309292fe6a9a9a",
+      "status": "scoped-validated",
+      "path": "src/site-studio/affiliate/affiliate-client.js",
+      "base_blob": "73f9a896444c7d06eded162743a781fbb0d787ff",
+      "blob": "60f64506c17666711a0a488926d232a1fc78fa4f"
+    },
+    {
+      "chat": "07",
+      "ref": "dd6de2f347800fd83621ba3849309292fe6a9a9a",
+      "status": "scoped-validated",
+      "path": "src/site-studio/affiliate/AffiliateManualDestination.jsx",
+      "base_blob": "71f05c2fde7cab902ad66409826e806754e92590",
+      "blob": "a8b90f8dfe6f0cb18dac6d6d604c0e6df0352e34"
+    },
+    {
+      "chat": "07",
+      "ref": "dd6de2f347800fd83621ba3849309292fe6a9a9a",
+      "status": "scoped-validated",
+      "path": "src/site-studio/affiliate/AffiliateManualTransfer.jsx",
+      "base_blob": "9383f65ea7bf6d67d9fe9351aff3a5c6e530b540",
+      "blob": "39645e0b2dd849c9baeed53dd1121b9b9b8adbf8"
+    },
+    {
+      "chat": "07",
+      "ref": "dd6de2f347800fd83621ba3849309292fe6a9a9a",
+      "status": "scoped-validated",
+      "path": "tests/affiliate-v2-browser/fixture.jsx",
+      "base_blob": "dadef797598468fe2c9aee941eac6a1012d55863",
+      "blob": "e41d4d7f01929d4ab8225efa1168e067d41ce1d5"
+    },
+    {
+      "chat": "07",
+      "ref": "dd6de2f347800fd83621ba3849309292fe6a9a9a",
+      "status": "scoped-validated",
+      "path": "tests/affiliate-v2-browser/run.mjs",
+      "base_blob": "38c3262e53f93378b84a19c8b3dc9bc0ce7a85bb",
+      "blob": "3cfaf790da2da1fedefee91d118c1d7c9fdd371a"
+    },
+    {
+      "chat": "07",
+      "ref": "dd6de2f347800fd83621ba3849309292fe6a9a9a",
+      "status": "scoped-validated",
+      "path": "tests/site-studio/affiliate-client.test.js",
+      "base_blob": "cc0088a1dd28578cdc45df82a80943cb433c7fa8",
+      "blob": "30f545dd67b96b32ee1180b3afcffb8ab0aa3a8c"
+    },
+    {
+      "chat": "07",
+      "ref": "dd6de2f347800fd83621ba3849309292fe6a9a9a",
+      "status": "scoped-validated",
+      "path": "tests/site-studio/manual-affiliate-ui-state.test.js",
+      "base_blob": null,
+      "blob": "c9fc483ebeac544de064ed068e1fc27c30697780"
+    },
+    {
+      "chat": "08",
+      "ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "status": "scoped-validated",
+      "path": "src/site-studio/BhavishyaDashboardApp.jsx",
+      "base_blob": "07651dc5b39de37d466cda110ce8e9647c428eef",
+      "blob": "ffe3da15745f3bc274571b1546bceea7a3305079"
+    },
+    {
+      "chat": "08",
+      "ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "status": "scoped-validated",
+      "path": "src/site-studio/owner-support-access.js",
+      "base_blob": null,
+      "blob": "e724458d27ba48be34c4c1250e311b0704af7ce3"
+    },
+    {
+      "chat": "08",
+      "ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "status": "scoped-validated",
+      "path": "src/site-studio/WebsiteSubscriptionsPanel.jsx",
+      "base_blob": "7aa276e1f3f4248b696dda1187216a756feea573",
+      "blob": "41c9c2c3b14ddb104779caa8ab11e2dc6bf5ac26"
+    },
+    {
+      "chat": "08",
+      "ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "status": "scoped-validated",
+      "path": "tests/owner-perfection-browser/fixture.jsx",
+      "base_blob": null,
+      "blob": "d6819168774d437370b3f37073ef162196acfe47"
+    },
+    {
+      "chat": "08",
+      "ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "status": "scoped-validated",
+      "path": "tests/owner-perfection-browser/index.html",
+      "base_blob": null,
+      "blob": "281e1c989e10eaa355cddf4ddcbf4ab2024c6849"
+    },
+    {
+      "chat": "08",
+      "ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "status": "scoped-validated",
+      "path": "tests/owner-perfection-browser/run-support.mjs",
+      "base_blob": null,
+      "blob": "8a40eb2c8af90d68f9c3cc2ef0b0f4801a341c04"
+    },
+    {
+      "chat": "08",
+      "ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "status": "scoped-validated",
+      "path": "tests/owner-perfection-browser/run.mjs",
+      "base_blob": null,
+      "blob": "7047f90eaf74c60c59ac1c775604c9341b92337d"
+    },
+    {
+      "chat": "08",
+      "ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "status": "scoped-validated",
+      "path": "tests/owner-perfection-browser/support-fixture.jsx",
+      "base_blob": null,
+      "blob": "2d3df7434722b5f021d3944f61710871cf6f8f1e"
+    },
+    {
+      "chat": "08",
+      "ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "status": "scoped-validated",
+      "path": "tests/owner-perfection-browser/support.html",
+      "base_blob": null,
+      "blob": "7fdd01e5c52e86a35401193c5cc4c0788bb2bef0"
+    },
+    {
+      "chat": "08",
+      "ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "status": "scoped-validated",
+      "path": "tests/site-studio/affiliate-owner-dashboard.test.js",
+      "base_blob": "bef97ae6883369133941735b20c4979733e37fb4",
+      "blob": "3411ec1a755f25ab4c38a8f50bc605878de4e1e8"
+    },
+    {
+      "chat": "08",
+      "ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "status": "scoped-validated",
+      "path": "tests/site-studio/bhavishya-support-inbox.test.js",
+      "base_blob": "605382156aed4311c4dd671d8368944cad90cc58",
+      "blob": "5c7454bcc42a75c93bddaa5eb7bed89d88c2613f"
+    },
+    {
+      "chat": "08",
+      "ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "status": "scoped-validated",
+      "path": "tests/site-studio/owner-inbox-request-order.test.js",
+      "base_blob": null,
+      "blob": "8bb9294d3c6f3f3a38fae045d0ddc3f6b85d1183"
+    },
+    {
+      "chat": "08",
+      "ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "status": "scoped-validated",
+      "path": "tests/site-studio/owner-subscription-request-lifecycle.test.js",
+      "base_blob": null,
+      "blob": "fd1c90b8ccf2d893d742b7d362cc76d41fd0cfca"
+    },
+    {
+      "chat": "08",
+      "ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "status": "scoped-validated",
+      "path": "tests/site-studio/owner-support-access.test.js",
+      "base_blob": null,
+      "blob": "dd1d8a59ac65cf45bff5bf6173a67ee317f117ff"
+    },
+    {
+      "chat": "09",
+      "ref": "668c08b08a12475a7ff573d80f4963fea8ff55a8",
+      "status": "scoped-validated",
+      "path": "src/site-studio/intelligent-support/customer-help.css",
+      "base_blob": "6071578196cb85013821ba8ede1317f7cbeada81",
+      "blob": "dd65c1d411244bebe21f723f906f3e593fbf539e"
+    },
+    {
+      "chat": "09",
+      "ref": "668c08b08a12475a7ff573d80f4963fea8ff55a8",
+      "status": "scoped-validated",
+      "path": "tests/support-browser/perfection-09-header.py",
+      "base_blob": null,
+      "blob": "5380196b8b5ee60bb2e6f1de253a928a9947c33d"
+    }
+  ],
+  "review_only": [
+    {
+      "path": "supabase/proposals/perfection-09-targeted-security-hardening.sql",
+      "expected_base_blob": null,
+      "candidate_blob": "3ae264e216460cfed1a4bfd2138281455999cd1f",
+      "install": false
+    },
+    {
+      "path": "tests/security-postgres/perfection-09-security-candidate.sql",
+      "expected_base_blob": null,
+      "candidate_blob": "3ae264e216460cfed1a4bfd2138281455999cd1f",
+      "install": false
+    },
+    {
+      "path": "tests/security-postgres/perfection-09-exact-boundaries.sql",
+      "expected_base_blob": null,
+      "candidate_blob": "b360589a78c3f69a05b08188ed49e626982d779f",
+      "install": false
+    },
+    {
+      "path": "tests/security-postgres/perfection-09-truncate-fixture.sql",
+      "expected_base_blob": null,
+      "candidate_blob": "049343fffae5fda3b74b8be5ffb290b6070c561a",
+      "install": false
+    }
+  ],
+  "counts": {
+    "validated": 42,
+    "provisional": 11,
+    "security_review_only": 4
+  },
+  "additional": "vercel.json exclusion union and this manifest; no specialist workflows",
+  "pending": [
+    "combined CI not run",
+    "full React/SDK authentication and public template acceptance",
+    "exact target schema and real owner role/session acceptance",
+    "provider and storage hosted acceptance",
+    "separate release approval"
+  ]
+}
