@@ -1,7 +1,9 @@
 -- DISPOSABLE ONLY. Scoped Testing001 catalog replay, 2026-12-12.
 -- Exact observed target table shapes, constraints, policies, grants, triggers
 -- and 15 inspected functions. Parent relations and JWT/payment-proof inputs
--- are synthetic. NOT a complete target schema or capture-proof replay.
+-- are synthetic. Project/version/publication and selected guard-parent DDL, ACL
+-- and policies now match the observed catalog; their unrelated write triggers,
+-- auth/profiles, billing and capture/refund dependencies are not fully replayed.
 begin;
 do $$begin
  if current_database()<>'bringmyweb_acl_fixture' or current_setting('server_version_num')::int not between 170000 and 179999 or to_regnamespace('private') is not null or to_regnamespace('auth') is not null then raise exception 'Fresh disposable PostgreSQL 17 required';end if;
@@ -14,20 +16,41 @@ create schema private;create schema auth;
 grant usage on schema public,private,auth to anon,authenticated,service_role;
 create table auth.users(id uuid primary key,banned_until timestamptz,raw_app_meta_data jsonb);
 create table public.profiles(id uuid primary key references auth.users(id),platform_role text);
-create table private.account_deletion_jobs(user_id uuid primary key);
+create table private.account_deletion_jobs(user_id uuid primary key,object_paths text[] not null default '{}'::text[],created_at timestamptz not null default now(),site_asset_paths text[] not null default '{}'::text[],storage_cleanup_completed_at timestamptz,storage_cleanup_manifest_md5 text);
+alter table private.account_deletion_jobs enable row level security;
+revoke all on private.account_deletion_jobs from public,anon,authenticated,service_role;
 create table public.events(id uuid primary key);
 create table public.organizers(id uuid primary key);
-create table public.site_projects(id uuid primary key,owner_user_id uuid not null references auth.users(id),slug text unique,status text);
-create table public.site_versions(id uuid primary key,project_id uuid references public.site_projects(id),owner_user_id uuid,package_id text,document jsonb);
-create table public.site_publications(project_id uuid primary key references public.site_projects(id),owner_user_id uuid,version_id uuid references public.site_versions(id),is_published boolean);
+create table public.site_projects(id uuid primary key default gen_random_uuid(),owner_user_id uuid not null references auth.users(id) on delete cascade,name text not null check(char_length(name) between 1 and 80),slug text not null unique,status text not null default 'draft' check(status in ('draft','published','archived')),created_at timestamptz not null default now(),updated_at timestamptz not null default now());
+create table public.site_package_releases(package_id text not null,package_version text not null,schema_version integer not null check(schema_version>0),is_active boolean not null default true,created_at timestamptz not null default now(),primary key(package_id,package_version,schema_version));
+alter table public.site_package_releases enable row level security;
+revoke all on public.site_package_releases from public,anon,authenticated,service_role;
+grant select on public.site_package_releases to anon,authenticated;
+grant all privileges on public.site_package_releases to service_role;
+create policy "active site packages are readable" on public.site_package_releases for select to anon,authenticated using(is_active=true);
+create table public.site_versions(id uuid primary key default gen_random_uuid(),project_id uuid not null references public.site_projects(id) on delete cascade,owner_user_id uuid not null references auth.users(id) on delete cascade,version_number integer not null check(version_number>0),package_id text not null,package_version text not null,schema_version integer not null,document jsonb not null check(jsonb_typeof(document)='object'),created_at timestamptz not null default now(),unique(project_id,version_number),foreign key(package_id,package_version,schema_version) references public.site_package_releases(package_id,package_version,schema_version));
+create table public.site_publications(project_id uuid primary key references public.site_projects(id) on delete cascade,version_id uuid not null references public.site_versions(id),owner_user_id uuid not null references auth.users(id) on delete cascade,is_published boolean not null default true,published_at timestamptz not null default now(),updated_at timestamptz not null default now());
 create table public.site_privacy_config_versions(id uuid primary key);
 create table public.site_billing_accounts(project_id uuid primary key,owner_user_id uuid,billing_status text,trial_ends_at timestamptz,cancelled_at timestamptz,billing_period_end timestamptz,pricing_version text);
-create table private.site_legal_restrictions(project_id uuid,released_at timestamptz);
-create table private.site_legal_publication_holds(version_id uuid);
+create table private.site_legal_cases(case_id uuid primary key default gen_random_uuid(),project_id uuid not null,reason_code text not null check(reason_code in ('copyright','phishing','fraud','malware','legal_order','other_unlawful_content')),receipt_reference text not null unique check(char_length(btrim(receipt_reference)) between 3 and 120 and receipt_reference !~ '[[:cntrl:]]'),received_at timestamptz not null,registered_at timestamptz not null default clock_timestamp(),registered_by uuid not null,review_deadline timestamptz,review_status text not null default 'received' check(review_status in ('received','reviewing','restricted','appeal_pending','closed')),review_revision bigint not null default 0 check(review_revision>=0),unique(case_id,project_id,reason_code),check(received_at<=registered_at),check(review_deadline is null or review_deadline>=received_at));
+create table private.site_legal_restrictions(case_id uuid primary key,project_id uuid not null,reason_code text not null check(reason_code in ('copyright','phishing','fraud','malware','legal_order','other_unlawful_content')),opened_by uuid not null,opened_at timestamptz not null default clock_timestamp(),decision_reference text not null check(char_length(btrim(decision_reference)) between 3 and 120),released_by uuid,released_at timestamptz,release_reference text check(release_reference is null or char_length(btrim(release_reference)) between 3 and 120),foreign key(case_id,project_id,reason_code) references private.site_legal_cases(case_id,project_id,reason_code) on delete restrict,check((released_at is null and released_by is null and release_reference is null) or (released_at is not null and released_by is not null and release_reference is not null and released_at>=opened_at)));
+alter table private.site_legal_cases enable row level security;
+alter table private.site_legal_restrictions enable row level security;
+revoke all on private.site_legal_cases,private.site_legal_restrictions from public,anon,authenticated,service_role;
+create table private.site_legal_publication_holds(version_id uuid primary key references public.site_versions(id) on delete cascade,project_id uuid not null,held_at timestamptz not null default clock_timestamp(),reason text not null check(reason='acceptance_not_confirmed'));
+alter table private.site_legal_publication_holds enable row level security;
+revoke all on private.site_legal_publication_holds from public,anon,authenticated,service_role;
 create table private.commercial_test_access_bindings(project_id uuid);
-create table private.site_billing_enforcement_settings(singleton boolean primary key,public_enforcement_enabled boolean);
-create table private.site_customer_support_settings(singleton boolean primary key,enabled boolean);
-create table private.site_enquiry_rate_limits(project_id uuid,window_started_at timestamptz,request_count integer,primary key(project_id,window_started_at));
+create table private.site_billing_enforcement_settings(singleton boolean primary key default true check(singleton is true),public_enforcement_enabled boolean not null default false,updated_at timestamptz not null default now(),private_asset_delivery_enabled boolean not null default false,preview_publishing_enabled boolean not null default false);
+alter table private.site_billing_enforcement_settings enable row level security;
+revoke all on private.site_billing_enforcement_settings from public,anon,authenticated,service_role;
+create table private.site_customer_support_settings(singleton boolean primary key default true check(singleton),enabled boolean not null default false,updated_at timestamptz not null default statement_timestamp(),threads_enabled boolean not null default false,intelligence_enabled boolean not null default false);
+alter table private.site_customer_support_settings enable row level security;
+revoke all on private.site_customer_support_settings from public,anon,authenticated,service_role;
+create policy site_customer_support_settings_deny_direct_access on private.site_customer_support_settings for all to public using(false) with check(false);
+create table private.site_enquiry_rate_limits(project_id uuid not null references public.site_projects(id) on delete cascade,window_started_at timestamptz not null,request_count integer not null default 1 check(request_count between 1 and 20),primary key(project_id,window_started_at));
+alter table private.site_enquiry_rate_limits enable row level security;
+revoke all on private.site_enquiry_rate_limits from public,anon,authenticated,service_role;
 create table private.fixture_payment_proofs(project_id uuid primary key,capture boolean,trial boolean,access_pass boolean,refund_hold boolean,refund_gate boolean);
 create function auth.uid() returns uuid language sql stable set search_path='' as $$select nullif(current_setting('fixture.actor',true),'')::uuid$$;
 create function auth.jwt() returns jsonb language sql stable set search_path='' as $$select jsonb_build_object('aal',nullif(current_setting('fixture.aal',true),''))$$;
@@ -38,8 +61,14 @@ create function private.test_billing_has_verified_capture(uuid,uuid,timestamptz)
 create function private.commercial_test_full_refund_read_hold(uuid,uuid,timestamptz) returns boolean language sql stable as $$select coalesce((select refund_hold from private.fixture_payment_proofs where project_id=$2),false)$$;
 create function private.finance_v2_refund_publication_gate(uuid,uuid,text,timestamptz) returns boolean language sql stable as $$select coalesce((select refund_gate from private.fixture_payment_proofs where project_id=$2),false)$$;
 alter table public.site_projects enable row level security;
-grant select on public.site_projects to authenticated;
-create policy fixture_parent_owner on public.site_projects for select to authenticated using(owner_user_id=auth.uid());
+alter table public.site_versions enable row level security;
+alter table public.site_publications enable row level security;
+revoke all on public.site_projects,public.site_versions,public.site_publications from public,anon,authenticated,service_role;
+grant select on public.site_projects,public.site_versions,public.site_publications to authenticated;
+grant all privileges on public.site_projects,public.site_versions to service_role;
+grant select on public.site_publications to service_role;
+-- Read-path replay only. The observed project delete, version R2/privacy,
+-- and publication trial/legal write triggers require their own exact trees.
 
 create table public."organizer_event_access" (
  "id" uuid not null default gen_random_uuid(),
@@ -574,6 +603,19 @@ create policy "owners update inbox status only" on public."site_form_submissions
   WHERE ((project.id = site_form_submissions.project_id) AND (project.owner_user_id = ( SELECT auth.uid() AS uid))))) AND COALESCE(( SELECT private.is_active_account_for_write() AS is_active_account_for_write), false)));
 CREATE TRIGGER site_form_submissions_entitlement_gate BEFORE INSERT ON public.site_form_submissions FOR EACH ROW EXECUTE FUNCTION private.enforce_site_submission_entitlement();
 
+-- Parent policies are installed after the exact guard functions are defined.
+create policy "owners create their site projects" on public.site_projects for insert to authenticated with check((select private.is_active_account_for_write()) and (select auth.uid())=owner_user_id);
+create policy "owners read their site projects" on public.site_projects for select to authenticated using((select private.is_active_account()) and (select auth.uid())=owner_user_id);
+create policy "owners update their site projects" on public.site_projects for update to authenticated using((select private.is_active_account_for_write()) and (select auth.uid())=owner_user_id) with check((select private.is_active_account_for_write()) and (select auth.uid())=owner_user_id);
+create policy "public reads published site projects" on public.site_projects for select to anon,authenticated using(exists(select 1 from public.site_publications publication where publication.project_id=site_projects.id and publication.is_published=true) and public.site_project_has_public_entitlement(id));
+create policy "owners create site publications" on public.site_publications for insert to authenticated with check((select private.is_active_account_for_write()) and (select auth.uid())=owner_user_id);
+create policy "owners read their site publications" on public.site_publications for select to authenticated using((select private.is_active_account()) and (select auth.uid())=owner_user_id);
+create policy "owners update site publications" on public.site_publications for update to authenticated using((select private.is_active_account_for_write()) and (select auth.uid())=owner_user_id) with check((select private.is_active_account_for_write()) and (select auth.uid())=owner_user_id);
+create policy "public reads published site publications" on public.site_publications for select to anon,authenticated using(is_published=true and public.site_project_has_public_entitlement(project_id));
+create policy "owners create site versions" on public.site_versions for insert to authenticated with check((select private.is_active_account_for_write()) and (select auth.uid())=owner_user_id);
+create policy "owners read immutable site versions" on public.site_versions for select to authenticated using((select private.is_active_account()) and (select auth.uid())=owner_user_id);
+create policy "public reads only published site versions" on public.site_versions for select to anon,authenticated using(exists(select 1 from public.site_publications publication where publication.version_id=site_versions.id and publication.is_published=true and public.site_project_has_public_entitlement(publication.project_id)));
+
 create function public.fixture_finance_owner() returns uuid language sql security definer set search_path='' as $$select private.finance_v2_require_owner()$$;
 revoke all on function public.fixture_finance_owner() from public;
 grant execute on function public.fixture_finance_owner() to authenticated;
@@ -583,11 +625,12 @@ insert into public.events values('20000000-0000-4000-8000-000000000003');
 insert into public.organizer_event_access(user_id,event_id,granted_by) values('10000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000001');
 insert into public.platform_finance_entries(entry_type,category,amount_paise,recorded_by) values('income','subscription',100,'10000000-0000-4000-8000-000000000001');
 insert into public.platform_storage_settings(updated_by) values('10000000-0000-4000-8000-000000000001');
-insert into private.site_customer_support_settings values(true,true);
-insert into private.site_billing_enforcement_settings values(true,true);
-insert into public.site_projects values('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','fixture-learning','published'),('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003','fixture-bio','published');
-insert into public.site_versions values('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','tpl_skillbridge_education_v1','{"metadata":{"templatePackageId":"tpl_skillbridge_education_v1"},"sections":[{"type":"enquiry_form","enabled":true}]}'),('30000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003','tpl_biostudio_v1','{"metadata":{"templatePackageId":"tpl_biostudio_v1"},"sections":[]}');
-insert into public.site_publications values('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000001',true),('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003','30000000-0000-4000-8000-000000000002',true);
+insert into private.site_customer_support_settings(singleton,enabled) values(true,true);
+insert into private.site_billing_enforcement_settings(singleton,public_enforcement_enabled) values(true,true);
+insert into public.site_projects(id,owner_user_id,slug,status,name) values('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','fixture-learning','published','Fixture Learning'),('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003','fixture-bio','published','Fixture Bio');
+insert into public.site_package_releases(package_id,package_version,schema_version) values('tpl_skillbridge_education_v1','1.0.0',1),('tpl_biostudio_v1','1.0.0',1);
+insert into public.site_versions(id,project_id,owner_user_id,package_id,document,version_number,package_version,schema_version) values('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','tpl_skillbridge_education_v1','{"metadata":{"templatePackageId":"tpl_skillbridge_education_v1"},"sections":[{"type":"enquiry_form","enabled":true}]}',1,'1.0.0',1),('30000000-0000-4000-8000-000000000002','20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003','tpl_biostudio_v1','{"metadata":{"templatePackageId":"tpl_biostudio_v1"},"sections":[]}',1,'1.0.0',1);
+insert into public.site_publications(project_id,owner_user_id,version_id,is_published) values('20000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002','30000000-0000-4000-8000-000000000001',true),('20000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000003','30000000-0000-4000-8000-000000000002',true);
 insert into public.site_billing_accounts(project_id,owner_user_id,billing_status,billing_period_end,pricing_version) select id,owner_user_id,'active',now()+interval '1 day','bmw-finance-v2-test' from public.site_projects;
 insert into private.fixture_payment_proofs select id,true,false,false,false,true from public.site_projects;
 insert into public.site_privacy_config_versions values('30000000-0000-4000-8000-000000000003');
@@ -606,7 +649,7 @@ do $states$ declare s text; before_count int; after_count int; begin
  foreach s in array array['expired','held','unpublished','no_capture','refund_hold','refund_gate','wrong_version_owner'] loop
   update public.site_billing_accounts set billing_period_end=case when s='expired' then now()-interval '1 day' else now()+interval '1 day' end where project_id='20000000-0000-4000-8000-000000000001';
   delete from private.site_legal_publication_holds;
-  if s='held' then insert into private.site_legal_publication_holds values('30000000-0000-4000-8000-000000000001');end if;
+  if s='held' then insert into private.site_legal_publication_holds(version_id,project_id,reason) values('30000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','acceptance_not_confirmed');end if;
   update public.site_publications set is_published=s<>'unpublished' where project_id='20000000-0000-4000-8000-000000000001';
   update private.fixture_payment_proofs set capture=s<>'no_capture',refund_hold=s='refund_hold',refund_gate=s<>'refund_gate' where project_id='20000000-0000-4000-8000-000000000001';
   update public.site_versions set owner_user_id=case when s='wrong_version_owner' then '10000000-0000-4000-8000-000000000003'::uuid else '10000000-0000-4000-8000-000000000002'::uuid end where id='30000000-0000-4000-8000-000000000001';
@@ -670,7 +713,7 @@ do $$begin
  if exists(select 1 from public.site_enquiries) or (select count(*) from public.site_form_submissions)<>1 then raise exception 'Foreign inbox visibility mismatch';end if;
 end$$;
 reset role;
-insert into private.account_deletion_jobs values('10000000-0000-4000-8000-000000000002');
+insert into private.account_deletion_jobs(user_id) values('10000000-0000-4000-8000-000000000002');
 set local role authenticated;
 select set_config('fixture.actor','10000000-0000-4000-8000-000000000002',true);
 do $$begin
