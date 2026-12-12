@@ -16,3 +16,11 @@ test("frontend opt in, refund exclusion, and catalogue reconstruction",async()=>
  for(const override of [{enabled:false},{consent:false},{context:{entry:"refund"}}])assert.equal((await requestAssistedGuide({...args,...override})).kind,"unknown");
  assert.equal(calls,0);const a=await requestAssistedGuide(args);assert.equal(a.kind,"verified_guidance");assert.notEqual(a.answer,"invented");assert.equal(calls,1);
 });
+
+test("revoked request never displays delayed provider answer",async()=>{
+ const controller=new AbortController();let complete;
+ const client={functions:{invoke:()=>new Promise(resolve=>{complete=resolve;})}};
+ const pending=requestAssistedGuide({client,question:"layout preview",locale:"en",enabled:true,consent:true,signal:controller.signal});
+ controller.abort();complete({data:{route:"provider",answer:{kind:"verified_guidance",version:KNOWLEDGE_VERSION,locale:"en",articleId:"edit",revision:1}}});
+ assert.equal((await pending).kind,"unknown");
+});
