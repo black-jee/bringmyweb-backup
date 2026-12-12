@@ -15,9 +15,10 @@ try{
  await page.getByRole("button",{name:"New chat"}).click();
  await page.getByRole("button",{name:"Edit my website"}).click();
  await page.locator(".bmw-assist-reply").getByText(/Open your saved website/).waitFor();
+ await query.fill("thank you");await ask.click();await page.getByText(/You.re welcome!/).waitFor();
  await query.fill("what next");await ask.click();
- await page.locator(".bmw-assist-turn").nth(1).waitFor();assert.equal(await page.locator(".bmw-assist-turn").count(),2);
- assert.notEqual(await page.locator(".bmw-assist-reply p").nth(0).textContent(),await page.locator(".bmw-assist-reply p").nth(1).textContent());
+ await page.locator(".bmw-assist-turn").nth(1).waitFor();assert.equal(await page.locator(".bmw-assist-turn").count(),3);
+ assert.notEqual(await page.locator(".bmw-assist-reply p").nth(0).textContent(),await page.locator(".bmw-assist-reply p").nth(2).textContent());
  if(enabled){
  await consent.check();await query.fill("layout preview");await ask.click();await page.waitForFunction(()=>window.pending.length===1);
  await page.getByRole("button",{name:"Switch website"}).click();await page.evaluate(()=>window.pending.shift()());
