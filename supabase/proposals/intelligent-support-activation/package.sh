@@ -4,6 +4,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../../.." && pwd)"
 out="${1:?Specify a new output directory}"
 mkdir -m 700 "$out"
+out="$(cd "$out" && pwd)"
 cd "$root"
 files=(supabase/proposals/intelligent-support-threads.sql supabase/proposals/intelligent-support-ai/usage.sql supabase/proposals/intelligent-support-intelligence.sql supabase/proposals/intelligent-support-retention.sql supabase/proposals/intelligent-support-ai/provider-usage.sql supabase/proposals/intelligent-support-ai/provider-retention.sql)
 n=0
