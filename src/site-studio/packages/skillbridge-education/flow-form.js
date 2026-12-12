@@ -11,7 +11,7 @@ export function skillFormPayload(values,props){
  if(!input.name||input.name.length>100)throw new TypeError("Please enter your name (up to 100 characters).");
  if(!input.message||input.message.length>4000)throw new TypeError("Please enter a message (up to 4000 characters).");
  const error=validateEnquiryContact(input);if(error)throw new TypeError(error);
- if(input.email.length>254)throw new TypeError("Please enter a valid email address.");
+ if(input.email&&(input.email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)))throw new TypeError("Please enter a valid email address.");
  return buildDimwEnquiryPayload(input);
 }
 export function updateSkillForm(doc,manifest,key,value){
