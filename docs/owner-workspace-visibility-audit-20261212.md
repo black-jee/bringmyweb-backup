@@ -26,3 +26,15 @@ No deployment, real payment, Production change or automatic financial action. Da
 - Structured form submit callback was absent on the published route. Commit 39d8e47f861d660758ac9f521eb70d3fc38a8613 connects it for SkillBridge Testing001 Preview only and supplies authoritative published privacy snapshots, never draft privacy data. Commit bb80935677f034901a79da01f8a5416106dfc7f2 retains the same submission ID for unchanged in-component retries.
 - Installed active public form submission guards from proposal 9060adab6097aedb2a315e42fb22eec452c03fc1. Actual rollback tests: published structured quote-request fixture (existing LeadFlow publication) stored correctly, replay returned original ID, missing consent denied, disabled structured form denied, enabled legacy SkillBridge accepted and disabled legacy SkillBridge denied. BioStudio excluded by structured lookup as well. No customer settings changed permanently; zero synthetic structured records after rollback. New SkillBridge structured form has no existing published privacy-snapshot fixture; authenticated publish and visitor browser acceptance still required.
 - Latest frontend source contract tests committed at 103613e6f3a2c9305f5ee5ca79c7ae180102888b. CI and Preview release must be verified separately. No Production changes.
+
+### Testing001 migration ledger reconciliation
+Verified installed versions directly from supabase_migrations.schema_migrations:
+| Version | Name |
+| --- | --- |
+| 20261211235147 | owner_workspace_queue_count |
+| 20261212000350 | support_request_idempotency |
+| 20261212000836 | platform_problem_report_status_repair |
+| 20261212001633 | biostudio_legacy_enquiry_guard |
+| 20261212002335 | active_public_form_submission_guards |
+
+These are Testing001-only installations. Keep proposals outside automatic Production migrations until the reviewed release installation procedure is approved. CI 48905464590 passed 95/95 focused tests, but the full frontend suite failed one public document source-contract assertion (2014/2015 passed). Correction 852cd2d3920a9886f4a37e6310da10f605f9b5c4 retains the original public document for all non-structured routes; 06a90f902c48b686a198d5a73942a352a2fdf365 strengthens the sample-content isolation test for the structured route. Await full CI confirmation before deployment.
