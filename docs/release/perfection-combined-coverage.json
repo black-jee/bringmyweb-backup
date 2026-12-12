@@ -8,9 +8,10 @@
       "requirement": "Actual pinned Supabase SDK on real React routes: delayed callback and hash removal, marker-only and mismatched sessions, signup/login/forgot/reset/expired/error/onboarding/profile, signout/account switch, return/affiliate preservation at mobile/desktop/landscape. Existing static and landing runners do not prove this.",
       "paths": [
         "tests/combined-browser/auth-sdk.mjs",
-        "tests/combined-browser/signed-in-inbox.mjs"
+        "tests/combined-browser/signed-in-inbox.mjs",
+        "tests/combined-browser/auth-captcha.mjs"
       ],
-      "remaining": "Signed-in profile/name update, password mismatch and confirmed password update, signout/account switch, referral and empty account runner added; needs execution, CAPTCHA, mismatched callback and complete onboarding acceptance."
+      "remaining": "Signed-in profile/name update, password mismatch and confirmed password update, signout/account switch, referral and empty account runner added; needs execution, CAPTCHA, mismatched callback and complete onboarding acceptance. Synthetic sign-in challenge expiry/error/retry and one-use token runner prepared; not executed."
     },
     {
       "id": "PUBLIC-FORM",
@@ -46,7 +47,7 @@
         "tests/combined-browser/owner-nested.html",
         "tests/combined-browser/owner-nested.mjs"
       ],
-      "remaining": "Ten widths for actual signed-in profile, auth and default public routes, primary mobile/desktop linked inbox; full nested customer/owner matrix remains open. Owner review moderation and consultation status/schedule runner added; all nested financial actions remain open. Signed-in template preview and back navigation added for ten viewport configurations."
+      "remaining": "Ten widths for actual signed-in profile, auth and default public routes, primary mobile/desktop linked inbox; full nested customer/owner matrix remains open. Owner review moderation and consultation status/schedule runner added; all nested financial actions remain open. Signed-in template preview and back navigation added for ten viewport configurations. Restored existing actual-component financial owner runner (plan, offer, affiliate rate, test payout/checkout controls), still remaining untested growth/retention/reconciliation interiors."
     }
   ],
   "existing_runners": "workflow includes already reviewed isolated suites, settled-colours and owner-settled evidence-only scripts, and representative disposable concurrency. No execution yet.",

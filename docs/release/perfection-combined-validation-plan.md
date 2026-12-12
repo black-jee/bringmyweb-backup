@@ -23,3 +23,5 @@ Preserved latest concurrent catalog/owner nested/profile work at 821b234b0594b24
 
 ## Browser egress isolation draft
 Added fail-closed per-step Linux network namespaces (loopback only, no IPv4/IPv6 default or documentation-address route, explicit nonsecret environment allowlist, unprivileged runtime). All six browser steps wrapped; Chromium/package installation outside. No fallback if namespace setup fails. Not executed on hosted CI. Prebuild/native/Deno stages still need dependency-cache and runtime egress review; do not claim complete isolation from browser wrappers. Coverage preflight stays blocked. No application/migration changes or CI dispatch.
+
+Independent read-only Testing001 catalog review confirms legacy role-only owner guard, structured status-only column grant and public enquiry entitlement insert trigger. Reuse Chat 10 scoped catalog fixture; full exact dependency/structured RPC replay remains open. Restored omitted existing finance-v2-browser/run.mjs within offline namespace and added synthetic CAPTCHA sign-in runner using separate local server in same namespace. No browser/SQL execution; no gate closed.

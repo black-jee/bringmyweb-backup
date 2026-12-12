@@ -112,6 +112,7 @@ jobs:
           node tests/owner-perfection-browser/run.mjs || { cat /tmp/combined-vite-4178.log; exit 1; }
           node tests/owner-perfection-browser/run-support.mjs || { cat /tmp/combined-vite-4178.log; exit 1; }
           node tests/owner-perfection-browser/run-settled-acceptance.mjs || { cat /tmp/combined-vite-4178.log; exit 1; }
+          node tests/finance-v2-browser/run.mjs || { cat /tmp/combined-vite-4178.log; exit 1; }
           node tests/finance-v2-browser/run-refund.mjs || { cat /tmp/combined-vite-4178.log; exit 1; }
           node tests/finance-v2-browser/run-billing.mjs || { cat /tmp/combined-vite-4178.log; exit 1; }
           node tests/finance-v2-browser/run-billing-compact.mjs || { cat /tmp/combined-vite-4178.log; exit 1; }
@@ -182,6 +183,13 @@ jobs:
           for i in $(seq 1 30); do curl --fail --silent http://127.0.0.1:4178/tests/combined-browser/owner-nested.html >/dev/null && break; sleep 1; done
           curl --fail --silent http://127.0.0.1:4178/tests/combined-browser/owner-nested.html >/dev/null
           node tests/combined-browser/owner-nested.mjs
+          kill "$server"
+          wait "$server" || true
+          VITE_AUTH_TURNSTILE_SITE_KEY=synthetic-fixture-only VITE_SITE_AFFILIATE_ENABLED=false ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/combined-captcha.log 2>&1 &
+          server=$!
+          for i in $(seq 1 30); do curl --fail --silent http://127.0.0.1:4178/login >/dev/null && break; sleep 1; done
+          curl --fail --silent http://127.0.0.1:4178/login >/dev/null
+          node tests/combined-browser/auth-captcha.mjs
           BMW_OFFLINE
       # Full signed-in workspace, form-to-inbox and exact target-schema cases
       # still require reviewed runners; preflight remains blocked.
