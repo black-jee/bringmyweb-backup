@@ -693,7 +693,7 @@ export default function BhavishyaDashboardApp() {
       <section className="bhavishya-reports" aria-labelledby="bhavishya-reports-title">
         <button className="bhavishya-back" type="button" onClick={() => setDashboardView("overview")}>← Back to overview</button>
         <div className="bhavishya-reports-heading"><div><p className="bhavishya-kicker">SUPPORT</p><h1 id="bhavishya-reports-title">Website problem reports</h1><p>Review privately stored website problem reports. Public submission is a separate release.</p></div><span className="bhavishya-preview-label">OWNER ONLY</span></div>
-        {FINANCE_V2_PREVIEW?<OwnerProblemReports key={verifiedOwnerId} client={supabase}/>:<div className="bhavishya-report-empty">
+        {FINANCE_V2_PREVIEW?<OwnerProblemReports key={verifiedOwnerId} client={supabase} onQueueChange={()=>setNotificationRefresh(v=>v+1)}/>:<div className="bhavishya-report-empty">
           <span className="bhavishya-empty-icon" aria-hidden="true">✧</span>
           <h2>Your report inbox is being prepared</h2>
           <p>No reports are being collected yet. This screen is a design preview only; there is no submission or storage behind it.</p>
