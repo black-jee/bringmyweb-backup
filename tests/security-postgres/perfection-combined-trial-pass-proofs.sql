@@ -142,5 +142,6 @@ do $pass$ declare p uuid:='20000000-0000-4000-8000-000000000001';u uuid:='100000
  insert into private.commercial_test_access_revocations values(pass,'10000000-0000-4000-8000-000000000001',now(),'Synthetic revocation');
  if private.commercial_test_has_access_pass(u,p,pkg,now()) or public.site_project_has_public_entitlement(p) then raise exception 'Revoked pass accepted';end if;
 end $pass$;
+\ir perfection-combined-capture-refund-proofs.sql
 rollback to savepoint trial_pass_proof_replay;
 \echo ACTUAL_TRIAL_AND_PASS_PROOFS_PASSED
