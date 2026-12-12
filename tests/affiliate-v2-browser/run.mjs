@@ -1,13 +1,19 @@
 import {chromium} from "playwright";
 import assert from "node:assert/strict";
+import {mkdir} from "node:fs/promises";
+await mkdir("artifacts/affiliate",{recursive:true});
 const browser=await chromium.launch({headless:true});
 const base="http://127.0.0.1:4178/tests/affiliate-v2-browser/index.html";
 try{
  for(const width of [390,1280]){
-  const page=await browser.newPage({viewport:{width,height:844}});
+  const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:"block"});
+  const page=await context.newPage(),external=[];
+  await context.route("**/*",route=>{const req=route.request();if(new URL(req.url()).origin!=="http://127.0.0.1:4178"||!["GET","HEAD","OPTIONS"].includes(req.method())){external.push(req.url());return route.abort();}return route.continue();});
+  const capture=async label=>{assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"horizontal overflow at "+label);await page.screenshot({path:`artifacts/affiliate/${width}-${label}.png`,fullPage:true});};
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.goto(base);
   await page.getByRole("button",{name:"Complete partner application",exact:true}).click();
+  await capture("application-form");
   assert.equal(await page.getByText("20%",{exact:true}).count(),0);
   await page.getByLabel("Full name",{exact:true}).fill("Fixture Partner");
   await page.getByLabel("Contact number",{exact:true}).fill("9999999999");
@@ -18,11 +24,13 @@ try{
   await page.getByLabel("I accept these test rules and consent to the owner reviewing the application.",{exact:true}).check();
   await page.getByRole("button",{name:"Submit for approval",exact:true}).click();
   await page.getByText("Application submitted. Awaiting owner review.",{exact:true}).waitFor();
+  await capture("application-pending");
   assert.equal(await page.getByRole("button",{name:"Copy link",exact:true}).count(),0);
   await page.getByRole("button",{name:"Show owner",exact:true}).click();
   await page.getByRole("button",{name:"Applications",exact:true}).click();
   await page.getByRole("button",{name:"Review application",exact:true}).click();
   await page.getByText("Name: Fixture Partner",{exact:true}).waitFor();
+  await capture("owner-application-review");
   await page.getByLabel("Decision reason",{exact:true}).fill("Approved fixture application");
   await page.getByRole("button",{name:"Approve partner",exact:true}).click();
   await page.getByText("No pending applications yet.",{exact:true}).waitFor();
@@ -30,6 +38,7 @@ try{
   await page.getByRole("button",{name:"Copy link",exact:true}).waitFor();
   assert.equal(await page.getByLabel("Referral link",{exact:true}).inputValue(),"https://preview.example.invalid/?ref=PARTNERAAAA1");
   await page.getByText("15%",{exact:true}).waitFor();
+  await capture("customer-earnings");
   assert.equal(await page.getByRole("button",{name:/Request test withdrawal/}).count(),0);
   assert.equal(await page.locator("details.bmw-affiliate-archive").evaluate(e=>e.open),false);
   await page.evaluate(()=>window.fixture.credit());
@@ -38,24 +47,29 @@ try{
   await page.getByLabel("Test UPI ID",{exact:true}).first().fill("partner@test");
   await page.getByRole("button",{name:"Submit for approval",exact:true}).first().click();
   await page.getByText("Test payout account submitted for review.",{exact:true}).waitFor();
+  await capture("destination-pending");
   await page.getByRole("button",{name:"Show owner",exact:true}).click();
   await page.getByRole("button",{name:"UPI accounts",exact:true}).click();
   await page.getByRole("button",{name:"Approve test UPI",exact:true}).click();
+  await capture("owner-destination-reviewed");
   await page.getByText("No pending UPI accounts yet.",{exact:true}).waitFor();
   await page.getByRole("button",{name:"Show customer",exact:true}).click();
   await page.getByLabel("Request the available test balance",{exact:true}).check();
   await page.getByRole("button",{name:/Request test withdrawal/}).click();
   await page.getByText("Test withdrawal requested. No real money will be sent.",{exact:true}).waitFor();
   await page.getByText(/₹550.00 · Awaiting review/).first().waitFor();
+  await capture("customer-withdrawal");
   await page.getByRole("button",{name:"Show owner",exact:true}).click();
   await page.getByRole("button",{name:"Withdrawal requests",exact:true}).click();
   await page.getByRole("button",{name:"Approve withdrawal",exact:true}).click();
+  await capture("owner-withdrawal-review");
   await page.getByLabel("Decision reason",{exact:true}).fill("Verified eligible fixture withdrawal");
   await page.getByLabel("I confirm this is a Test Mode action only.",{exact:true}).check();
   await page.getByRole("button",{name:"Confirm approval",exact:true}).click();
   await page.getByRole("button",{name:"Record test payment",exact:true}).waitFor();
   await page.getByRole("button",{name:"Referral review",exact:true}).click();
   await page.getByRole("button",{name:"Hold for review",exact:true}).click();
+  await capture("owner-referral-review");
   await page.getByLabel("Decision reason",{exact:true}).fill("Review fictional referral concern");
   await page.getByLabel("I reviewed the evidence and understand payment disputes and the 15-day hold remain enforced.",{exact:true}).check();
   await page.getByRole("button",{name:"Record review",exact:true}).click();
@@ -78,10 +92,11 @@ try{
   await page.getByText("Test payment recorded. No real money was transferred.",{exact:true}).waitFor();
   await page.getByRole("button",{name:"Show customer",exact:true}).click();
   await page.getByText("Simulation reference: SIM-REHEARSAL-001",{exact:true}).waitFor();
+  await capture("customer-payout-history");
   assert.equal(await page.getByRole("button",{name:/Request test withdrawal/}).count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   const stats=await page.evaluate(()=>window.fixture.stats);
   assert.deepEqual(stats.decisions,["approve","record"]);assert.deepEqual(stats.riskDecisions,["hold","clear"]);assert.equal(stats.requests,1);assert.equal(stats.applies,1);assert.equal(stats.oldRateCalls,0);assert.equal(stats.oldPayoutCalls,0);assert.deepEqual(errors,[]);
-  await page.close();console.log("PASS: "+width+"px application, approval, referral link, current rate, destination approval, combined withdrawal, late referral hold/clear and receipt history; no old payout/rate calls");
+  assert.deepEqual(external,[]);await context.close();console.log("PASS: "+width+"px application, approval, referral link, current rate, destination approval, combined withdrawal, late referral hold/clear and receipt history; no old payout/rate calls");
  }
 }finally{await browser.close();}

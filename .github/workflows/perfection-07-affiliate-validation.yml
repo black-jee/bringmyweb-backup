@@ -1,0 +1,170 @@
+name: Perfection 07 isolated affiliate acceptance (no deployment)
+on:
+  push:
+    branches: ["work/perfection-07-affiliate-20261212"]
+    paths: [".github/workflows/perfection-07-affiliate-validation.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: perfection-07-affiliate-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  postgres17:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_PASSWORD: disposable_fixture_only
+          POSTGRES_DB: affiliate_fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres -d affiliate_fixture" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Replay private affiliate proposals and assert security
+        run: |
+          set -euo pipefail
+          db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
+          test "$GITHUB_ACTIONS" = true
+          test "$(psql "$db" -X -qAt -c 'show server_version_num')" -ge 170000
+          test "$(psql "$db" -X -qAt -c 'show server_version_num')" -lt 180000
+          psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-pg17-fixture.sql
+          python scripts/assemble-affiliate-financial-package.py > /tmp/affiliate-financial.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-financial.sql
+          if psql "$db" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-financial.sql; then echo 'duplicate installation accepted'; exit 1; fi
+          psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-pg17-assertions.sql
+
+      - name: Validate read-only affiliate reconciliation
+        run: node --test tests/site-studio/affiliate-*.test.js
+
+      - name: Validate enrollment-only package on a separate Test-shaped database
+        run: |
+          set -euo pipefail
+          base='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
+          psql "$base" -X -v ON_ERROR_STOP=1 -c 'create database affiliate_enrollment_fixture'
+          db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_enrollment_fixture'
+          sed '/^create role anon;/d' tests/site-studio/affiliate-pg17-fixture.sql | psql "$db" -X -v ON_ERROR_STOP=1
+          psql "$db" -X -v ON_ERROR_STOP=1 -c 'alter table private.site_publishing_orders drop column payment_mode; alter table private.site_publishing_payment_evidence drop column payment_mode; drop table private.site_live_payment_refund_reviews; drop table private.site_live_payment_upgrade_orders;'
+          python scripts/assemble-affiliate-enrollment-preview.py > /tmp/affiliate-enrollment.sql
+          if psql "$base" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-enrollment.sql; then echo 'unsafe installation accepted'; exit 1; fi
+          psql "$db" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-enrollment.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-enrollment-preview-assertions.sql
+
+          psql "$db" -X -v ON_ERROR_STOP=1 -f supabase/proposals/affiliate-enrollment-preview-release.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-enrollment-release-assertions.sql
+
+          psql "$db" -X -v ON_ERROR_STOP=1 -f supabase/proposals/affiliate-enrollment-owner-release.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-enrollment-owner-assertions.sql
+
+      - name: Validate atomic enrollment-to-financial transition on disposable Live-shaped fixture
+        run: |
+          set -euo pipefail
+          db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_enrollment_fixture'
+          python scripts/assemble-affiliate-financial-package.py --transition-enrollment > /tmp/affiliate-transition.sql
+          if psql "$db" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-transition.sql; then echo 'transition accepted Test-shaped database'; exit 1; fi
+          psql "$db" -X -v ON_ERROR_STOP=1 -c "insert into auth.users(id) values('40000000-0000-4000-8000-000000000001'); insert into private.bmw_affiliates(owner_user_id,referral_code,status) values('40000000-0000-4000-8000-000000000001','TRANSITIONFIXTURE001','active');"
+          psql "$db" -X -v ON_ERROR_STOP=1 -c 'alter table private.site_publishing_orders add column payment_mode text; alter table private.site_publishing_payment_evidence add column payment_mode text; create table private.site_live_payment_refund_reviews(publishing_order_id uuid,status text); create table private.site_live_payment_upgrade_orders(id uuid primary key,owner_user_id uuid,status text,paid_at timestamptz);'
+          psql "$db" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-transition.sql
+          test "$(psql "$db" -X -qAt -c "select count(*) from private.bmw_affiliates where referral_code='TRANSITIONFIXTURE001' and status='active'")" = 1
+          if psql "$db" -X -v ON_ERROR_STOP=1 -f /tmp/affiliate-transition.sql; then echo 'duplicate transition accepted'; exit 1; fi
+          psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-pg17-assertions.sql
+
+      - name: Exercise real competing withdrawal and owner review transactions
+        run: |
+          set -euo pipefail
+          base='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
+          psql "$base" -X -v ON_ERROR_STOP=1 -c 'create database affiliate_concurrency_fixture'
+          db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_concurrency_fixture'
+          sed '/^create role anon;/d' tests/site-studio/affiliate-pg17-fixture.sql | psql "$db" -X -v ON_ERROR_STOP=1
+          python scripts/assemble-affiliate-financial-package.py | psql "$db" -X -v ON_ERROR_STOP=1
+          python tests/site-studio/affiliate-pg17-concurrency.py "$db"
+
+      - name: Verify restricted worker role on disposable database
+        run: |
+          set -euo pipefail
+          db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
+          psql "$db" -X -v ON_ERROR_STOP=1 -f supabase/proposals/affiliate-worker-role.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -c "set role bmw_affiliate_worker; select private.bmw_affiliate_worker_payment_context('pay_untracked');"
+          if psql "$db" -X -v ON_ERROR_STOP=1 -c 'set role bmw_affiliate_worker; select * from private.bmw_affiliate_commissions'; then echo 'worker direct table read accepted'; exit 1; fi
+          if psql "$db" -X -v ON_ERROR_STOP=1 -c 'set role bmw_affiliate_worker; select private.bmw_affiliate_request_withdrawal()'; then echo 'worker withdrawal accepted'; exit 1; fi
+
+      - name: Check hosted worker entrypoint and durable cursor boundary
+        run: |
+          set -euo pipefail
+          npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/affiliate-reconciliation-worker/index.ts
+          db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
+          psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-worker-schedule-assertions.sql
+
+      - name: Verify separate payout evidence worker privilege boundary
+        run: |
+          set -euo pipefail
+          db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
+          psql "$db" -X -v ON_ERROR_STOP=1 -f supabase/proposals/affiliate-payout-worker-role.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -c "set role bmw_affiliate_payout_worker; select private.bmw_affiliate_worker_payout_context('11111111-1111-4111-8111-111111111111');"
+          if psql "$db" -X -v ON_ERROR_STOP=1 -c "set role bmw_affiliate_worker; select private.bmw_affiliate_worker_payout_context('11111111-1111-4111-8111-111111111111');"; then echo 'payment worker gained payout context'; exit 1; fi
+          if psql "$db" -X -v ON_ERROR_STOP=1 -c "set role bmw_affiliate_payout_worker; select private.bmw_affiliate_settle_recorded_transfer('11111111-1111-4111-8111-111111111111');"; then echo 'payout worker settlement accepted'; exit 1; fi
+
+      - name: Verify manual release grants and actual authenticated role boundaries
+        run: |
+          set -euo pipefail
+          db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
+          psql "$db" -X -v ON_ERROR_STOP=1 -f supabase/proposals/affiliate-manual-release-grants.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-manual-release-assertions.sql
+
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - name: Verify branch exclusion
+        run: node -e 'if(require("./vercel.json").git.deploymentEnabled["work/perfection-07-affiliate-20261212"]!==false)process.exit(1)'
+      - run: npm ci --no-audit --no-fund
+      - name: Affiliate and refund-adjusted customer regression
+        run: node --test tests/site-studio/affiliate-*.test.js tests/site-studio/manual-affiliate-ui-state.test.js tests/site-studio/finance-v2-net-withdrawal-ui.test.js tests/site-studio/finance-v2-refund-affiliate-history-ui.test.js tests/site-studio/finance-v2-refund-withdrawal-capability.test.js tests/site-studio/owner-affiliate-attention.test.js
+      - name: Current programme disposable SQL fixtures
+        run: npx --yes deno@2.9.6 test --node-modules-dir=auto --allow-read --allow-env --allow-net tests/site-studio/finance-v2-affiliate-*-pglite.test.ts tests/site-studio/finance-v2-refund-net-withdrawal-draft-pglite.test.ts
+      - name: Build application bundle with synthetic configuration
+        env:
+          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: synthetic-public-test-key-not-a-real-credential
+        run: ./node_modules/.bin/vite build --base /
+      - name: Install pinned browser runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Customer and owner affiliate browser acceptance (synthetic only)
+        env:
+          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+          VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW: "true"
+          VITE_SITE_AFFILIATE_TEST_ENABLED: "true"
+          VITE_FINANCE_V2_REFUNDS_ENABLED: "false"
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/affiliate-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4178/tests/affiliate-v2-browser/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/affiliate-v2-browser/run.mjs || { cat /tmp/affiliate-vite.log; exit 1; }
+      - name: Retain synthetic mobile and desktop screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: affiliate-interior-visual-evidence
+          path: artifacts/affiliate/*.png
+          if-no-files-found: warn
+          retention-days: 3

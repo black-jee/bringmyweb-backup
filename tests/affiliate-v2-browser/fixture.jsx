@@ -12,6 +12,7 @@ const result=data=>{const p=Promise.resolve({data,error:null});p.abortSignal=()=
 const fail=()=>{const p=Promise.resolve({data:null,error:{message:"unavailable"}});p.abortSignal=()=>p;return p;};
 const overview=()=>({mode:"test",payable:false,minimum_minor:50000,referrals:credited?2:0,paid_referrals:credited?2:0,eligible_minor:credited&&!request?55000:0,pending_minor:0,uncalculated_count:0,reserved_minor:request&&["requested","approved"].includes(request.status)?55000:0,recorded_minor:request?.status==="recorded"?55000:0,standard_rate_min:1500,standard_rate_max:1500,personal_rate:null,destination,requests:request?[request]:[],open_request:request&&["requested","approved"].includes(request.status)?request:null});
 const client={rpc(name,args={}){
+ if(name==="finance_v2_withdrawal_capability")return result({target:"Testing001",mode:"test",payable:false,withdrawal_mode:new URLSearchParams(location.search).has("paused")?"paused":"legacy"});
  if(name==="bmw_affiliate_dashboard")return result(status?[{affiliate_status:status,referral_code:code}]:[]);
  if(name==="bmw_test_affiliate_my_identity")return result(status?identity():null);
  if(name==="bmw_test_affiliate_application_status")return result({application_submitted:!!application});
@@ -36,5 +37,5 @@ const client={rpc(name,args={}){
  if(name==="bmw_test_affiliate_request"||name.includes("finance_v2_owner_approve_test_payout")||name.includes("finance_v2_owner_record_test_payout")){stats.oldPayoutCalls++;return fail();}
  return fail();
 }};
-function Fixture(){const [role,setRole]=useState("customer");return <><nav><button onClick={()=>setRole("customer")}>Show customer</button><button onClick={()=>setRole("owner")}>Show owner</button></nav>{role==="customer"?<AffiliatePanel key="customer" enabled supabase={client} userId={user} origin="https://preview.example.invalid" financeV2/>:<AffiliateTestOwner key="owner" supabase={client} financeV2/>}</>;}
+function Fixture(){const [role,setRole]=useState("customer");return <><nav><button onClick={()=>setRole("customer")}>Show customer</button><button onClick={()=>setRole("owner")}>Show owner</button></nav>{role==="customer"?<AffiliatePanel key="customer" enabled supabase={client} userId={user} origin="https://preview.example.invalid" financeV2/>:<section className="bmw-affiliate"><AffiliateTestOwner key="owner" supabase={client} financeV2/></section>}</>;}
 createRoot(document.getElementById("root")).render(<Fixture/>);
