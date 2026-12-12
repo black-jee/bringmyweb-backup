@@ -2482,6 +2482,32 @@
       "dependency_constraints": 53,
       "state": "prepared_not_executed",
       "limitation": "Scoped synthetic intent and acquisition paths, not complete payment/affiliate/hosted proof."
+    },
+    "full_upgrade_activation_extension": {
+      "path": "tests/security-postgres/perfection-combined-financial-upgrade-activation.sql",
+      "triggers": 2,
+      "trigger_functions": 2,
+      "helper_functions": 5,
+      "dependency_tables": [
+        "commercial_test_upgrade_activation_release",
+        "commercial_test_upgrade_review_archives",
+        "commercial_test_upgrade_review_jobs",
+        "site_legal_acceptance_settings",
+        "site_legal_policy_bundles",
+        "site_legal_policy_texts",
+        "site_legal_acceptances",
+        "site_drafts",
+        "site_customer_support_tickets"
+      ],
+      "dependency_constraints": 47,
+      "state": "prepared_not_executed",
+      "limitation": "Synthetic scoped direct dependency replay, not hosted provider or complete parent trigger parity."
+    },
+    "trigger_attachment_source_coverage": {
+      "prepared": 52,
+      "total": 52,
+      "state": "prepared_not_executed",
+      "limitation": "Separated savepoint phases; full simultaneous dependency parity and actual execution remain unverified."
     }
   }
 }

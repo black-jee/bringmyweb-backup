@@ -452,14 +452,16 @@ begin
  update private.site_test_payment_orders set status='requesting' where id=o;
  update private.site_test_payment_orders set status='created',provider_order_id='order_fixture_acquisition' where id=o;
  insert into private.commercial_test_settlements(order_id,provider_order_id,provider_payment_id,version_id,duration_days,starts_at,expires_at,paid_at,coverage_starts_at) values(o,'order_fixture_acquisition','pay_fixture_acquisition',v,90,paid,paid+interval '2160 hours',paid,paid);
- insert into private.site_test_payment_webhook_events(provider_event_id,order_id,provider_payment_id,payload_sha256,event_created_at,processing_status,verification_source) values('evt_fixture_acquisition',o,'pay_fixture_acquisition',repeat('d',64),paid,'processed','webhook');
- update private.site_test_payment_orders set status='paid',provider_payment_id='pay_fixture_acquisition',verification_status='verified',paid_at=paid where id=o;
+ insert into private.site_test_payment_webhook_events(provider_event_id,order_id,provider_payment_id,payload_sha256,event_created_at,processing_status,verification_source,processed_at) values('evt_fixture_acquisition',o,'pay_fixture_acquisition',repeat('d',64),paid,'processed','webhook',paid);
+ update private.site_test_payment_orders set status='paid',provider_payment_id='pay_fixture_acquisition',verification_status='verified',webhook_status='processed',paid_at=paid,finalized_version_id=v,finalized_published_at=paid where id=o;
  if not exists(select 1 from private.commercial_test_acquisitions a where a.account_id=u and a.order_id=o and a.purchase_kind='publish' and a.captured_affiliate_id=affiliate and not a.needs_review and a.paid_at=paid) then raise exception 'First verified purchase acquisition absent';end if;
  if not exists(select 1 from private.commercial_test_affiliate_snapshots s where s.order_id=o and s.rate_bps=3500 and s.exception_rate_id=rate_id) then raise exception 'Frozen attribution changed after revocation';end if;
  begin
   update private.site_test_payment_orders set status='pending',paid_at=null where id=o;
   raise exception 'Terminal base order reopened';
  exception when object_not_in_prerequisite_state then if sqlerrm<>'commercial_terminal_intent_cannot_reopen' then raise;end if;end;
+ -- Isolate competing legacy acquisition case; retain clean source for full activation replay.
+ begin
  insert into private.site_test_payment_upgrade_orders(id,project_id,owner_user_id,client_request_id,source_plan_id,source_amount_minor,source_period_start,source_period_end,source_razorpay_order_id,source_razorpay_payment_id,target_plan_id,target_amount_minor,target_duration_days,unused_credit_minor,amount_due_minor,quote_as_of,quote_expires_at,package_id,package_version,schema_version,published_version_id,receipt) values(up,p,u,gen_random_uuid(),'publish_1_month',30000,now()-interval '1 day',now()+interval '29 days','order_fixture_acq_old','pay_fixture_acq_old','publish_3_months',70000,90,10000,60000,now(),now()+interval '5 minutes',pkg,'1.0.0',1,v,'fixture-acquisition-upgrade');
  begin
   insert into private.site_test_payment_orders(project_id,owner_user_id,client_request_id,plan_id,amount_minor,duration_days,receipt) values(p,u,gen_random_uuid(),'publish_1_month',30000,30,'fixture-intent-upgrade-open');
@@ -472,6 +474,9 @@ begin
   update private.site_test_payment_upgrade_orders set status='reserved',paid_at=null where id=up;
   raise exception 'Terminal upgrade reopened';
  exception when object_not_in_prerequisite_state then if sqlerrm<>'commercial_terminal_intent_cannot_reopen' then raise;end if;end;
+ raise exception using errcode='P7101',message='rollback competing synthetic upgrade';
+ exception when sqlstate 'P7101' then null;end;
+ if not exists(select 1 from private.commercial_test_acquisitions a where a.account_id=u and a.order_id=o and not a.needs_review) or exists(select 1 from private.site_test_payment_upgrade_orders where id=up) then raise exception 'Competing acquisition fixture failed to roll back';end if;
 end $intent_acquisition$;
 -- Independent Testing001 authorization parity, catalog-only evidence.
 -- Assert the replay has no implicit PUBLIC, application-role, or column grants.
@@ -502,5 +507,6 @@ begin
   end loop;
  end loop;
 end $intent_acl$;
+\ir perfection-combined-financial-upgrade-activation.sql
 rollback to savepoint intent_acquisition_guard_replay;
 \echo INTENT_FREEZE_AND_ACQUISITION_GUARDS_PREPARED
