@@ -81,6 +81,52 @@ try{
  assert.deepEqual(await fallback.evaluate(()=>window.mySitesFixture.calls.at(-1)),["billing","b"]);
  console.log("PASS missing-draft payment review routes to existing account billing");
  }finally{await fallback.close();}
+
+ for(const [width,height] of [[390,844],[1440,1000]]){
+  const context=await browser.newContext({viewport:{width,height},reducedMotion:"reduce"}),page=await context.newPage(),errors=[],external=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await context.route("**/*",r=>{const q=r.request();if(new URL(q.url()).origin!==base||!["GET","HEAD","OPTIONS"].includes(q.method())){external.push(q.url());return r.abort();}return r.continue();});
+  try{
+   await page.goto(base+"/tests/my-sites-browser/index.html?scenario=interiors");
+   await page.getByRole("heading",{name:"Template and management fixture"}).waitFor();
+   await page.getByRole("button",{name:/Open full preview of/}).click();
+   await page.getByText("Preview selected",{exact:true}).waitFor();
+   await page.getByRole("button",{name:/Create a website with/}).click();
+   await page.getByText("Template selected",{exact:true}).waitFor();
+   assert.equal(await page.evaluate(()=>window.mySitesFixture.calls.at(-1)[1]),"tpl_biostudio_v1");
+   await page.getByRole("button",{name:"Open rename",exact:true}).click();
+   await page.getByRole("dialog").getByLabel("Website name").fill("Renamed example");
+   await page.getByRole("button",{name:"Save name"}).click();
+   await page.getByText("Fixture renamed",{exact:true}).waitFor();
+   await page.getByRole("button",{name:"Open make private"}).click();
+   await page.getByRole("dialog").getByRole("button",{name:"Make private",exact:true}).click();
+   await page.getByText("Fixture made private",{exact:true}).waitFor();
+   await page.getByRole("button",{name:"Open protected deletion"}).click();
+   await page.getByRole("heading",{name:"Your website has an active plan"}).waitFor();
+   assert.equal(await page.getByRole("button",{name:"Delete draft",exact:true}).count(),0);
+   await capture(page,width+"-protected-deletion");
+   await page.getByRole("button",{name:"Keep website"}).click();
+   await page.getByRole("button",{name:"Open unavailable deletion"}).click();
+   await page.getByRole("button",{name:"Check again"}).waitFor();
+   assert.equal(await page.getByRole("button",{name:"Delete draft",exact:true}).count(),0);
+   await page.getByRole("button",{name:"Keep website"}).click();
+   await page.getByRole("button",{name:"Open stale draft deletion"}).click();
+   await page.getByRole("button",{name:"Delete draft",exact:true}).click();
+   await page.getByText("This draft has changed. Review its current details before deleting.",{exact:true}).waitFor();
+   assert.equal(await page.getByRole("button",{name:"Delete draft",exact:true}).count(),0);
+   await page.getByRole("button",{name:"Keep website"}).click();
+   await page.getByRole("button",{name:"Open unused draft deletion"}).click();
+   await page.getByRole("heading",{name:"Delete this draft?"}).waitFor();
+   await capture(page,width+"-eligible-deletion");
+   await page.getByRole("button",{name:"Delete draft",exact:true}).click();
+   await page.getByText("Fixture draft deleted",{exact:true}).waitFor();
+   const deletes=await page.evaluate(()=>window.mySitesFixture.calls.filter(c=>c[0]==="delete_my_unpublished_site"));
+   assert.equal(deletes.length,2);
+   assert.deepEqual(deletes[1][1],{p_project_id:"b",p_expected_revision:3,p_confirmation_name:"The Learning Studio"});
+   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+   console.log("PASS interiors",width,height,"template selection, rename, unpublish, protected/unavailable/stale/eligible deletion (fixture only)");
+  }finally{await context.close();}
+ }
  await writeFile(dir+"/results.json",JSON.stringify(result,null,2));console.log("My Sites responsive synthetic browser matrix passed",result.length);
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:"reduce"});
  const page=await context.newPage(),errors=[],blocked=[];
