@@ -1,0 +1,18 @@
+name: Testing001 Assist live connection probe
+on:
+  push:
+    branches: ["work/master-integration-20261212"]
+    paths: [".github/workflows/assist-live-preflight.yml"]
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Check approved Preview origin without invoking Gemini
+        run: |
+          set -eu
+          code=$(curl --max-time 15 --silent --show-error --output /dev/null --write-out '%{http_code}' -X OPTIONS -H 'Origin: https://bringmyweb-backup-hrshoj9m1-black-jee.vercel.app' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: authorization, apikey, content-type, x-client-info' https://vctyqqzedytovfsayqae.supabase.co/functions/v1/support-provider)
+          echo "LIVE_TESTING001_PREFLIGHT=$code"
+          test "$code" = 204
