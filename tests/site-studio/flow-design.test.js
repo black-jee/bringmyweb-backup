@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import bio from "../../src/site-studio/packages/bio-studio/default-data.json" with {type:"json"};
+import skill from "../../src/site-studio/packages/skillbridge-education/default-data.json" with {type:"json"};
+import {applyBioStyle,applyBioDesign} from "../../src/site-studio/packages/bio-studio/design-presets.js";
+import {applySkillStyle,applySkillPalette} from "../../src/site-studio/packages/skillbridge-education/design-presets.js";
+import {captureFlowLook,restoreFlowLook,commitFlowPreview,flowLookEqual} from "../../src/site-studio/editor/flow-design.js";
+const B="tpl_biostudio_v1",S="tpl_skillbridge_education_v1",clone=x=>JSON.parse(JSON.stringify(x));
+const section=(d,t)=>d.sections.find(s=>s.type===t);
+const content=d=>d.sections.map(({props,...s})=>({...s,props:Object.fromEntries(Object.entries(props).filter(([k])=>k!=="layoutVariant"))}));
+test("BioStudio style and palette remain preview-only until apply",()=>{const before=clone(bio);const proposed=applyBioDesign(applyBioStyle(bio,"bento"),{palette:"sage"});const candidate=restoreFlowLook(B,bio,captureFlowLook(B,proposed));assert.deepEqual(bio,before);assert.deepEqual(content(candidate),content(bio));assert.equal(candidate.metadata.theme.preset,"sage");assert.equal(candidate.metadata.bioDesign.products,"bento");assert.equal(commitFlowPreview(bio,{base:bio,candidate}),candidate);});
+test("SkillBridge styles retain all form copy, settings and item data",()=>{const candidate=restoreFlowLook(S,skill,captureFlowLook(S,applySkillPalette(applySkillStyle(skill,"mentor"),"sage")));assert.deepEqual(content(candidate),content(skill));assert.equal(section(candidate,"hero").props.layoutVariant,"image-left");assert.equal(candidate.metadata.theme.preset,"sage");});
+test("restoring a look never restores old text, prices, visibility or deleted sections",()=>{const look=captureFlowLook(B,applyBioStyle(bio,"creator"));const d=clone(bio);section(d,"header").props.brandName="Current brand";section(d,"products").props.items[0].price="₹777";section(d,"products").enabled=false;d.sections=d.sections.filter(s=>s.type!=="about");d.metadata.customFlag=true;const restored=restoreFlowLook(B,d,look);assert.deepEqual(content(restored),content(d));assert.equal(restored.metadata.customFlag,true);assert.equal(restored.metadata.bioDesign.products,"wide");});
+test("cross-template saved looks are ignored",()=>{assert.equal(restoreFlowLook(S,skill,captureFlowLook(B,bio)),skill);assert.equal(captureFlowLook("unknown",bio),null);});
+test("a stale preview cannot overwrite a changed draft",()=>{const changed=clone(bio);section(changed,"header").props.brandName="New name";assert.equal(commitFlowPreview(changed,{base:bio,candidate:applyBioStyle(bio,"bento")}),changed);assert.equal(commitFlowPreview(bio,null),bio);});
+test("snapshot is independent and preserves exact design when restored",()=>{const d=applyBioDesign(bio,{palette:"ocean"});const look=captureFlowLook(B,d);d.metadata.theme.preset="sage";assert.equal(look.metadata.theme.preset,"ocean");const restored=restoreFlowLook(B,d,look);assert.ok(flowLookEqual(captureFlowLook(B,restored),look));});

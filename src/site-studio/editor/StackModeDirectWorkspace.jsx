@@ -14,6 +14,7 @@ import { ABOUT_DESIGNS, applyAboutDesign } from "../parts-library/about-designs.
 import { SERVICES_DESIGNS, applyServicesDesign } from "../parts-library/services-designs.js";
 import { applyCarouselDesignPreset } from "../parts-library/carousel-parts.js";
 import "./stack-mode-direct.css";
+import {supportsFlowDesign,captureFlowLook,restoreFlowLook,flowLookEqual,commitFlowPreview} from "./flow-design.js";
 import ActualLayoutCover from "./ActualLayoutCover.jsx";
 import StackModeCarouselManager from "./StackModeCarouselManager.jsx";
 import { createNativeSection, listAddableNativeSections } from "../parts-library/native-section-library.js";
@@ -222,6 +223,19 @@ export default function StackModeDirectWorkspace({
   const setSelectedId = id => {if(!isBio){setLocalSelectedId(id);return;}if(id){bioNav.navigate("section:"+id);}else if(selectedId){bioNav.back();}};
   const bioToolOpen = isBio && bioPanel !== "hub" && !bioPanel.startsWith("section:");
   const bioBusy = Boolean(bioTools?.busy);
+  const flowDesignEnabled=isBio&&supportsFlowDesign(manifest?.packageId);
+  const flowDesignOpen=flowDesignEnabled&&(bioPanel==="styles"||bioPanel==="colours");
+  const [flowPreview,setFlowPreview]=useState(null);
+  const [flowCompare,setFlowCompare]=useState(false);
+  const activeFlowPreview=flowDesignOpen&&flowPreview?.base===document?flowPreview:null;
+  const flowCandidate=activeFlowPreview?.candidate||document;
+  const flowChanged=Boolean(activeFlowPreview&&!flowLookEqual(captureFlowLook(manifest.packageId,document),captureFlowLook(manifest.packageId,flowCandidate)));
+  const cancelFlowDesign=()=>{setFlowPreview(null);setFlowCompare(false);};
+  useEffect(()=>{if(!flowDesignOpen||flowPreview?.base!==document){setFlowPreview(null);setFlowCompare(false);}},[flowDesignOpen,document,flowPreview?.base]);
+  const stageFlowDesign=update=>{if(bioBusy||!flowDesignOpen)return;setFlowCompare(false);setFlowPreview(previous=>{const current=previous?.base===document?previous.candidate:document;const next=typeof update==="function"?update(current):update;return {base:document,candidate:restoreFlowLook(manifest.packageId,current,captureFlowLook(manifest.packageId,next))};});};
+  const applyFlowDesign=()=>{if(bioBusy||!flowChanged)return;setDocument(current=>commitFlowPreview(current,activeFlowPreview));cancelFlowDesign();};
+  const saveFlowLook=()=>{if(bioBusy||!flowDesignOpen)return;bioTools?.onSaveLook?.(captureFlowLook(manifest.packageId,flowCandidate));};
+  const restoreSavedFlowLook=()=>{if(bioBusy||!bioTools?.savedLook)return;stageFlowDesign(current=>restoreFlowLook(manifest.packageId,current,bioTools.savedLook));};
   // committedDesign is the applied page choice; previewDesign is transient browsing state.
   const [committedDesign, setCommittedDesign] = useState(null);
   const [previewDesign, setPreviewDesign] = useState(null);
@@ -279,6 +293,7 @@ export default function StackModeDirectWorkspace({
     ? previewDesign.designId
     : committedDesignId;
   const previewDocument = useMemo(() => {
+    if(flowDesignOpen)return flowCompare?document:flowCandidate;
     if (!selectedSection || !activeDesignId || activeDesignId === currentDesignId || previewDesign?.sectionId !== selectedSection.id) return document;
     if(bioDesignMode)return applyBioStackDesign(document,selectedSection.id,activeDesignId);
     return {
@@ -287,7 +302,7 @@ export default function StackModeDirectWorkspace({
         section.id === selectedSection.id ? applyManifestDesign(section, activeDesignId, manifest) : section
       )
     };
-  }, [document, sections, selectedSection, activeDesignId, currentDesignId, previewDesign, manifest, isBio, bioDesignMode]);
+  }, [document, sections, selectedSection, activeDesignId, currentDesignId, previewDesign, manifest, isBio, bioDesignMode,flowDesignOpen,flowCompare,flowCandidate]);
 
   const sampleDisplay = useMemo(() => buildSamplePreview(manifest?.packageId, previewDocument, assetUrls, showSampleImages), [manifest?.packageId, previewDocument, assetUrls, showSampleImages]);
 
@@ -360,7 +375,7 @@ export default function StackModeDirectWorkspace({
   };
 
   const handleSectionDragStart = (event) => {
-    if(bioBusy){event.preventDefault();return;}
+    if(bioBusy||flowDesignOpen){event.preventDefault();return;}
     const node = event.target.closest?.("[data-section-id]");
     const section = sections.find((item) => item.id === node?.getAttribute("data-section-id"));
     if (!section || ["header", "footer"].includes(section.type) || !event.dataTransfer) { event.preventDefault(); return; }
@@ -380,7 +395,7 @@ export default function StackModeDirectWorkspace({
   };
 
   const handleSectionDrop = (event) => {
-    if(bioBusy){event.preventDefault();return;}
+    if(bioBusy||flowDesignOpen){event.preventDefault();return;}
     const node = event.target.closest?.("[data-section-id]");
     const targetId = node?.getAttribute("data-section-id");
     const sourceId = event.dataTransfer?.getData("text/plain");
@@ -410,6 +425,7 @@ export default function StackModeDirectWorkspace({
   const handleCanvasClick = (event) => {
     event.preventDefault();
     event.stopPropagation();
+    if(flowDesignOpen)return;
     const sectionNode = event.target.closest?.("[data-section-id]");
     if (sectionNode) chooseSection(sectionNode.getAttribute("data-section-id"));
   };
@@ -420,6 +436,7 @@ export default function StackModeDirectWorkspace({
     if (!sectionNode) return;
     event.preventDefault();
     event.stopPropagation();
+    if(flowDesignOpen)return;
     chooseSection(sectionNode.getAttribute("data-section-id"));
   };
 
@@ -541,7 +558,7 @@ export default function StackModeDirectWorkspace({
     return () => window.removeEventListener("popstate", handlePopState);
   }, [isBio]);
   useEffect(()=>{if(!isBio||!selectedId)return;const canvas=canvasRef.current;const node=Array.from(canvas?.querySelectorAll("[data-section-id]")||[]).find(n=>n.dataset.sectionId===selectedId);if(node)canvas.scrollTop=Math.max(0,node.getBoundingClientRect().top-canvas.getBoundingClientRect().top+canvas.scrollTop);},[isBio,selectedId]);
-  const openBioTool=panel=>{if(bioBusy)return;setPreviewDesign(null);bioNav.navigate(panel);};
+  const openBioTool=panel=>{if(bioBusy)return;setPreviewDesign(null);if(panel!=="styles"&&panel!=="colours")cancelFlowDesign();bioNav.navigate(panel);};
   useEffect(()=>{if(!isBio||!bioToolOpen)return;const type=bioPanel==="products"||bioPanel.startsWith("product:")?(isSkill?"services":"products"):bioPanel==="settings"?"contact_info":bioPanel==="styles"?"header":"";if(!type)return;const canvas=canvasRef.current,section=canvas?.querySelector("[data-section-type=\""+type+"\"]");if(!canvas||!section)return;const item=bioPanel.startsWith("product:")?Array.from(section.querySelectorAll("[data-bio-item-id]")).find(n=>n.dataset.bioItemId===bioPanel.slice(8)):null;const node=item||section;if(item)item.setAttribute("data-bio-editing","true");const frame=requestAnimationFrame(()=>{canvas.scrollTop=Math.max(0,node.getBoundingClientRect().top-canvas.getBoundingClientRect().top+canvas.scrollTop-8);});return()=>{cancelAnimationFrame(frame);item?.removeAttribute("data-bio-editing");};},[isBio,bioPanel,bioToolOpen]);
 
   return <main className={"ss-direct-workspace"+(isBio?" bio-ps5":"")+(isSkill?" skillbridge-ps5":"") + (sections.some((item) => item.enabled === false) ? " ss-direct-workspace--has-hidden-sections" : "")} data-creative-device={isBio?previewDevice:undefined} data-editing-section={selectedSection?.type || "none"} aria-label="Change website layout">
@@ -652,7 +669,7 @@ export default function StackModeDirectWorkspace({
         <button type="button" onClick={() => { const definition = manifest?.sections?.find((item) => item.type === selectedSection.type); if (definition?.required) return; if (!window.confirm("Remove " + labelFor(selectedSection) + " from your website? You can undo this change in Easy Editing before saving.")) return; setDocument((current) => ({ ...current, sections: current.sections.filter((item) => item.id !== selectedSection.id) })); returnToPage(); }} disabled={manifest?.sections?.find((item) => item.type === selectedSection.type)?.required === true}>Remove section</button>
         <button type="button" className="ss-section-manage-done" disabled={bioBusy} onClick={returnToPage}>Done</button>
       </div>}
-    </section> : bioToolOpen ? <section className="ss-direct-context-menu bio-tool-dock" aria-label={isAcademy?"SkillBridge customization tools":isSkill?"Business customization tools":"BioStudio customization tools"}><div className="ss-direct-context-head"><div className="ss-direct-context-title"><span className="ss-direct-context-kicker">CREATIVE STUDIO</span><strong>{bioPanel.startsWith("product:")?(isAcademy?"Course details":isSkill?"Service details":"Product details"):({styles:"Website styles",colours:"Colours and typography",products:isAcademy?"Your courses":isSkill?"Your services":"Your products",settings:isAcademy?"Academy settings":"Business settings"}[bioPanel]||"Customize")}</strong></div><button type="button" className="ss-direct-context-close" disabled={bioBusy} onClick={()=>{setPreviewDesign(null);bioNav.home();}} aria-label="Close tool">×</button></div>{isSkill?<SkillStackTools document={document} setDocument={setDocument} assetUrls={assetUrls} panel={bioPanel} navigate={bioNav.navigate} back={bioNav.back} Renderer={Renderer} manifest={manifest} {...bioTools}/>:<BioStackTools document={document} setDocument={setDocument} assetUrls={assetUrls} panel={bioPanel} navigate={bioNav.navigate} back={bioNav.back} Renderer={Renderer} manifest={manifest} {...bioTools}/>} {!bioPanel.startsWith("product:")&&<div className="ss-tool-finish"><small>{bioPanel==="styles"||bioPanel==="colours"?"Design changes are applied to your draft.":"Keep your changes in the draft."}</small><button type="button" disabled={bioBusy} onClick={()=>{setPreviewDesign(null);bioNav.back();}}>Done</button></div>}</section> : isBio ? <div className="bio-ps5-home-hint">Tap any website section to change its layout</div> : <div className="ss-direct-idle-hint" aria-live="polite"><span className="ss-direct-idle-dot"/> Tap any part of your website to customize it</div>}
+    </section> : bioToolOpen ? <section className="ss-direct-context-menu bio-tool-dock" aria-label={isAcademy?"SkillBridge customization tools":isSkill?"Business customization tools":"BioStudio customization tools"}><div className="ss-direct-context-head"><div className="ss-direct-context-title"><span className="ss-direct-context-kicker">CREATIVE STUDIO</span><strong>{bioPanel.startsWith("product:")?(isAcademy?"Course details":isSkill?"Service details":"Product details"):({styles:"Website styles",colours:"Colours and typography",products:isAcademy?"Your courses":isSkill?"Your services":"Your products",settings:isAcademy?"Academy settings":"Business settings"}[bioPanel]||"Customize")}</strong></div><button type="button" className="ss-direct-context-close" disabled={bioBusy} onClick={()=>{setPreviewDesign(null);bioNav.home();}} aria-label="Close tool">×</button></div>{isSkill?<SkillStackTools document={flowDesignOpen?flowCandidate:document} setDocument={flowDesignOpen?stageFlowDesign:setDocument} assetUrls={assetUrls} panel={bioPanel} navigate={bioNav.navigate} back={bioNav.back} Renderer={Renderer} manifest={manifest} {...bioTools}/>:<BioStackTools document={flowDesignOpen?flowCandidate:document} setDocument={flowDesignOpen?stageFlowDesign:setDocument} assetUrls={assetUrls} panel={bioPanel} navigate={bioNav.navigate} back={bioNav.back} Renderer={Renderer} manifest={manifest} {...bioTools}/>} {flowDesignOpen?<div className="flow-design-actions"><p role="status">{flowCompare?"Showing previously applied design":flowChanged?"Preview only · Apply to keep this look":"Current draft design"}</p><div className="flow-design-compare"><button type="button" disabled={bioBusy||!flowChanged} aria-pressed={flowCompare} onClick={()=>setFlowCompare(value=>!value)}>{flowCompare?"Show new look":"Before & after"}</button><button type="button" disabled={bioBusy||!bioTools?.onSaveLook} onClick={saveFlowLook}>Save this look</button>{bioTools?.savedLook&&<button type="button" disabled={bioBusy} onClick={restoreSavedFlowLook}>Restore saved look</button>}</div><small>Saved look is available during this editing session. Text, photos, forms and items are not copied. Leaving Design discards unapplied changes.</small><div className="flow-design-confirm"><button type="button" disabled={bioBusy||!flowChanged} onClick={cancelFlowDesign}>Cancel</button><button type="button" disabled={bioBusy||!flowChanged} onClick={applyFlowDesign}>Apply design</button></div></div>:!bioPanel.startsWith("product:")&&<div className="ss-tool-finish"><small>{bioPanel==="styles"||bioPanel==="colours"?"Design changes are applied to your draft.":"Keep your changes in the draft."}</small><button type="button" disabled={bioBusy} onClick={()=>{setPreviewDesign(null);bioNav.back();}}>Done</button></div>}</section> : isBio ? <div className="bio-ps5-home-hint">Tap any website section to change its layout</div> : <div className="ss-direct-idle-hint" aria-live="polite"><span className="ss-direct-idle-dot"/> Tap any part of your website to customize it</div>}
     {isBio&&(bioTools?.busy||bioTools?.recoveryWarning||bioTools?.isDirty)&&<div className="bio-recovery-status" role="status">{bioTools.busy?(bioTools.saving?"Saving draft…":"Preparing photo…"):bioTools.recoveryWarning||(bioTools.recoveryProtected?"Draft protected on this tab · Save to account in Easy Editing":"Unsaved changes · Save in Easy Editing")}</div>}
     {isBio&&<nav className="bio-ps5-dock" aria-label="Creative Studio tools">{[["styles","Design",LayoutTemplate],["colours","Colours",Palette],["products",isAcademy?"Courses":isSkill?"Services":"Products",ShoppingBag],["settings","Settings",Settings]].map(([id,label,Icon])=><button type="button" key={id} disabled={bioBusy} data-tool={id} aria-pressed={bioPanel===id||(id==="products"&&bioPanel.startsWith("product:"))} onClick={()=>openBioTool(id)}><Icon size={22}/><span>{label}</span></button>)}<div className="bio-ps5-history"><button type="button" onClick={()=>{setPreviewDesign(null);bioTools?.undo?.();}} disabled={bioBusy||!bioTools?.canUndo}>Undo</button><button type="button" onClick={()=>{setPreviewDesign(null);bioTools?.redo?.();}} disabled={bioBusy||!bioTools?.canRedo}>Redo</button></div></nav>}
     {formCustomizerOpen && selectedSection?.type === "universal_form" ? <div className="ss-form-customizer-backdrop" role="presentation" onClick={() => setFormCustomizerOpen(false)}>

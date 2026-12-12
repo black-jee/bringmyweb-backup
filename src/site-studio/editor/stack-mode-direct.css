@@ -571,3 +571,14 @@
 .ss-direct-context-menu .ss-direct-design{min-height:215px}
 @media(max-width:760px){.ss-direct-context-menu .bmw-actual-layout-cover{height:120px}.ss-direct-context-menu .ss-direct-design{min-height:195px}}
 @media(max-height:460px){.ss-direct-context-menu .bmw-actual-layout-cover{height:92px}.ss-direct-context-menu .ss-direct-design{min-height:165px}}
+
+/* Phase 05: non-destructive design exploration, scoped to editor controls. */
+.bio-ps5 .flow-design-actions{position:sticky;bottom:0;z-index:3;display:grid;gap:7px;background:#F8FAFF;border-top:1px solid #B8C8DF;padding:9px 0 max(7px,env(safe-area-inset-bottom));color:#25344E}
+.flow-design-actions p{margin:0;font:650 12px/1.4 system-ui}
+.flow-design-actions small{font:500 11px/1.4 system-ui;color:#536580}
+.flow-design-compare,.flow-design-confirm{display:flex;gap:6px;flex-wrap:wrap}
+.bio-ps5 .flow-design-actions button{flex:1;min-height:40px;border:1px solid #B8C8DF;border-radius:9px;background:#fff;color:#25344E;font:600 12px system-ui;padding:7px 10px;cursor:pointer}
+.bio-ps5 .flow-design-actions button[aria-pressed=true]{border-color:#4169C9;background:#DCE4EF}
+.bio-ps5 .flow-design-confirm button:last-child{background:#4169C9;color:#fff;border-color:#4169C9}
+.bio-ps5 .flow-design-actions button:disabled{opacity:.5;cursor:not-allowed}
+.bio-ps5 .flow-design-actions button:focus-visible{outline:2px solid #4169C9;outline-offset:2px}
