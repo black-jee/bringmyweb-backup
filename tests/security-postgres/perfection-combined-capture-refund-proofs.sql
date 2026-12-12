@@ -766,6 +766,41 @@ do $legacy$ declare p uuid:='20000000-0000-4000-8000-000000000001';u uuid:='1000
  update private.site_test_payment_upgrade_webhook_events set processed_at=now()+interval '1 hour' where upgrade_order_id=up;
  if private.test_billing_has_verified_capture(p,u,now()) then raise exception 'Future upgrade evidence accepted';end if;
 end $legacy$;
+-- Additional synthetic read-proof scenarios; intentionally separate from write constraints.
+do $overlap$ declare p uuid:='20000000-0000-4000-8000-000000000001';u uuid:='10000000-0000-4000-8000-000000000002';v uuid:='30000000-0000-4000-8000-000000000001';o uuid:='82000000-0000-4000-8000-000000000001';other uuid:='85000000-0000-4000-8000-000000000001';up uuid:='85000000-0000-4000-8000-000000000002';req uuid:=gen_random_uuid();pkg text:='tpl_skillbridge_education_v1';s timestamptz:=now()-interval '1 day';e timestamptz:=now()+interval '89 days';begin
+ update public.site_billing_accounts set pricing_version='bmw-commercial-test-v1',billing_status='active',billing_plan_id='commercial_test_90d',amount_minor=90000,billing_period_start=s,billing_period_end=e,last_payment_at=s,razorpay_order_id='fixture-commercial-order',razorpay_payment_id='fixture-commercial-payment' where project_id=p;
+ update private.commercial_test_refund_entitlement_release set enabled=true;
+ if not private.commercial_test_full_refund_read_hold(u,p,now()) then raise exception 'Expected single fully refunded hold';end if;
+ insert into private.site_test_payment_orders(id,project_id,owner_user_id,client_request_id,plan_id,amount_minor,duration_days,receipt,provider_order_id,provider_payment_id,status,verification_status,paid_at,finalized_version_id,finalized_published_at,commercial_terms_id) values(other,p,u,req,'commercial_test_90d',90000,90,'fixture-overlap-receipt','fixture-overlap-order','fixture-overlap-payment','paid','verified',s,v,s,other);
+ insert into private.commercial_test_settlements(order_id,provider_order_id,provider_payment_id,version_id,duration_days,starts_at,expires_at,paid_at,coverage_starts_at) values(other,'fixture-overlap-order','fixture-overlap-payment',v,90,s,e,s,s);
+ if private.commercial_test_full_refund_read_hold(u,p,now()) then raise exception 'Unknown overlapping ordinary evidence incorrectly held';end if;
+ insert into private.commercial_test_order_terms(order_id,reservation_id,quote_id,request_id,account_id,project_id,draft_id,package_id,revision,plan_id,duration_days,amount_minor,renewal_minor,currency,payment_mode,price_reason,frozen_at) values(other,gen_random_uuid(),gen_random_uuid(),req,u,p,v,pkg,1,'commercial_test_90d',90,90000,90000,'INR','test','standard',s);
+ if private.commercial_test_full_refund_read_hold(u,p,now()) then raise exception 'Independent overlapping segment incorrectly held';end if;
+ insert into private.commercial_test_verified_refunds(refund_id,order_id,provider_payment_id,amount_minor,currency,provider_created_at,first_verified_at) values('fixture-overlap-full',other,'fixture-overlap-payment',90000,'INR',s,s);
+ if not private.commercial_test_full_refund_read_hold(u,p,now()) then raise exception 'All overlapping ordinary segments refunded but not held';end if;
+ insert into private.commercial_test_upgrade_settlements(reservation_id,account_id,project_id,package_id,source_order_id,target_days,target_revision,target_amount_minor,consumed_credit_minor,captured_minor,provider_order_id,provider_payment_id,currency,starts_at,expires_at,recorded_at) values(up,u,p,pkg,o,90,1,90000,30000,60000,'fixture-upgrade-order','fixture-upgrade-payment','INR',s,e,s);
+ insert into private.commercial_test_upgrade_activations(reservation_id,clearance_id,activated_at) values(up,gen_random_uuid(),s);
+ if private.commercial_test_full_refund_read_hold(u,p,now()) then raise exception 'Unknown overlapping upgrade incorrectly held';end if;
+ update public.site_billing_accounts set razorpay_order_id='fixture-upgrade-order',razorpay_payment_id='fixture-upgrade-payment' where project_id=p;
+ if private.test_billing_has_verified_capture(p,u,now()) then raise exception 'Upgrade without capture accepted';end if;
+ insert into private.commercial_test_upgrade_provider_orders(reservation_id,provider_order_id,amount_minor,currency,recorded_at) values(up,'fixture-upgrade-order',60000,'INR',s);
+ insert into private.commercial_test_upgrade_captures(reservation_id,provider_payment_id,amount_minor,currency,provider_captured_at,verified_at) values(up,'fixture-upgrade-payment',60000,'INR',s,s);
+ if not private.test_billing_has_verified_capture(p,u,now()) then raise exception 'Verified commercial upgrade denied';end if;
+ update private.commercial_test_upgrade_captures set amount_minor=59999 where reservation_id=up;
+ if private.test_billing_has_verified_capture(p,u,now()) then raise exception 'Mismatched upgrade capture accepted';end if;
+ update private.commercial_test_upgrade_captures set amount_minor=60000 where reservation_id=up;
+ update private.commercial_test_upgrade_activations set activated_at=now()+interval '1 hour' where reservation_id=up;
+ if private.test_billing_has_verified_capture(p,u,now()) then raise exception 'Future activation accepted';end if;
+end $overlap$;
+do $trial_bridge$ declare p uuid:='20000000-0000-4000-8000-000000000001';u uuid:='10000000-0000-4000-8000-000000000002';o uuid:='80000000-0000-4000-8000-000000000001';pkg text:='tpl_skillbridge_education_v1';s timestamptz:=now()-interval '12 hours';e timestamptz:=now()+interval '12 hours';begin
+ update private.site_account_trial_claims set claimed_at=s,trial_ends_at=e where owner_user_id=u and claimed_project_id=p;
+ update public.site_billing_accounts set pricing_version='bmw-finance-v2-test',first_published_at=s,trial_ends_at=e,cancelled_at=null where project_id=p;
+ update private.finance_v2_settlements set starts_at=e,expires_at=e+interval '90 days' where order_id=o;
+ if not private.finance_v2_refund_publication_gate(u,p,pkg,now()) then raise exception 'Exact trial bridge denied';end if;
+ if private.finance_v2_refund_publication_gate(u,p,'tpl_biostudio_v1',now()) or private.finance_v2_refund_publication_gate(u,p,pkg,e) then raise exception 'Wrong-package or ended trial bridge accepted';end if;
+ update public.site_billing_accounts set first_published_at=s-interval '1 second' where project_id=p;
+ if private.finance_v2_refund_publication_gate(u,p,pkg,now()) then raise exception 'Mismatched trial bridge accepted';end if;
+end $trial_bridge$;
 \ir perfection-combined-financial-constraints.sql
 rollback to savepoint capture_refund_read_replay;
 \echo ACTUAL_CAPTURE_REFUND_READ_PROOFS_PASSED
