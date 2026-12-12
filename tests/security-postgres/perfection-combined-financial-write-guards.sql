@@ -175,3 +175,89 @@ do $gates$ declare u uuid:='10000000-0000-4000-8000-000000000002';p uuid:='20000
  if exists(select 1 from private.finance_v2_orders where id=o) then raise exception 'Denied order persisted';end if;
 end $gates$;
 \echo SCOPED_FINANCIAL_WRITE_GUARDS_PREPARED
+
+-- Exact installed legacy financial retention function, owner-only execute ACL.
+CREATE OR REPLACE FUNCTION private.guard_test_financial_association_retention()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare previous jsonb:=to_jsonb(old); proposed jsonb:=to_jsonb(new); col text; changed boolean:=false;
+begin
+ foreach col in array tg_argv loop
+   if proposed->col is distinct from previous->col then
+     -- First successful base finalization assigns its version exactly once.
+     -- A detached or already paid order can never use this exception.
+     if tg_table_name='site_test_payment_orders' and col='finalized_version_id'
+        and previous->col='null'::jsonb and proposed->col is distinct from 'null'::jsonb
+        and old.status='created' and new.status='paid'
+        and new.owner_user_id is not null and new.project_id is not null
+        and (new.owner_user_id,new.project_id)=(old.owner_user_id,old.project_id)
+        and exists(select 1 from public.site_versions v
+          where v.id=(proposed->>col)::uuid and v.owner_user_id=new.owner_user_id and v.project_id=new.project_id)
+     then continue;end if;
+     if proposed->col is distinct from 'null'::jsonb then
+       raise exception 'financial_association_immutable' using errcode='23514';
+     end if;
+     changed:=true;
+   end if;
+ end loop;
+ if changed then
+   if old.status not in ('paid','failed') or new.status is distinct from old.status then
+     raise exception 'site_payment_resolution_required_before_deletion' using errcode='55000';end if;
+   if previous-tg_argv is distinct from proposed-tg_argv then
+     raise exception 'financial_facts_must_survive_detachment' using errcode='23514';end if;
+ end if;
+ return new;
+end;$function$;
+revoke all on function private.guard_test_financial_association_retention() from public,anon,authenticated,service_role;
+CREATE TRIGGER site_test_order_retention_guard BEFORE UPDATE ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.guard_test_financial_association_retention('owner_user_id', 'project_id', 'finalized_version_id');
+CREATE TRIGGER site_test_upgrade_retention_guard BEFORE UPDATE ON private.site_test_payment_upgrade_orders FOR EACH ROW EXECUTE FUNCTION private.guard_test_financial_association_retention('owner_user_id', 'project_id', 'published_version_id');
+-- All rows below are synthetic. Test the actual trigger's specific rejection,
+-- rather than treating an unrelated FK/check failure as a successful denial.
+do $retention$
+declare
+ u uuid:='10000000-0000-4000-8000-000000000002';
+ other uuid:='10000000-0000-4000-8000-000000000003';
+ p uuid:='20000000-0000-4000-8000-000000000001';
+ v uuid:='30000000-0000-4000-8000-000000000001';
+ o uuid:='84000000-0000-4000-8000-000000000010';
+ up uuid:='84000000-0000-4000-8000-000000000011';
+begin
+ insert into private.site_test_payment_orders(id,project_id,owner_user_id,client_request_id,plan_id,amount_minor,duration_days,receipt)
+ values(o,p,u,gen_random_uuid(),'publish_1_month',30000,30,'fixture-retention-base');
+ insert into private.site_test_payment_upgrade_orders(id,project_id,owner_user_id,client_request_id,source_plan_id,source_amount_minor,source_period_start,source_period_end,source_razorpay_order_id,source_razorpay_payment_id,target_plan_id,target_amount_minor,target_duration_days,unused_credit_minor,amount_due_minor,quote_as_of,quote_expires_at,package_id,package_version,schema_version,published_version_id,receipt)
+ values(up,p,u,gen_random_uuid(),'publish_1_month',30000,now()-interval '1 day',now()+interval '29 days','order_fixture_retention','pay_fixture_retention','publish_3_months',70000,90,10000,60000,now(),now()+interval '5 minutes','tpl_skillbridge_education_v1','1.0.0',1,v,'fixture-retention-upgrade');
+ begin
+  update private.site_test_payment_orders set owner_user_id=other where id=o;
+  raise exception 'Ordinary financial owner rebind accepted';
+ exception when check_violation then if sqlerrm<>'financial_association_immutable' then raise;end if;end;
+ begin
+  update private.site_test_payment_upgrade_orders set owner_user_id=other where id=up;
+  raise exception 'Upgrade financial owner rebind accepted';
+ exception when check_violation then if sqlerrm<>'financial_association_immutable' then raise;end if;end;
+ begin
+  update private.site_test_payment_orders set owner_user_id=null where id=o;
+  raise exception 'Unresolved ordinary order detached';
+ exception when object_not_in_prerequisite_state then if sqlerrm<>'site_payment_resolution_required_before_deletion' then raise;end if;end;
+ begin
+  update private.site_test_payment_upgrade_orders set published_version_id=null where id=up;
+  raise exception 'Unresolved upgrade detached';
+ exception when object_not_in_prerequisite_state then if sqlerrm<>'site_payment_resolution_required_before_deletion' then raise;end if;end;
+ update private.site_test_payment_orders set status='failed' where id=o;
+ update private.site_test_payment_upgrade_orders set status='failed' where id=up;
+ begin
+  update private.site_test_payment_orders set owner_user_id=null,receipt='changed-receipt' where id=o;
+  raise exception 'Ordinary detachment rewrote financial facts';
+ exception when check_violation then if sqlerrm<>'financial_facts_must_survive_detachment' then raise;end if;end;
+ begin
+  update private.site_test_payment_upgrade_orders set owner_user_id=null,receipt='changed-receipt' where id=up;
+  raise exception 'Upgrade detachment rewrote financial facts';
+ exception when check_violation then if sqlerrm<>'financial_facts_must_survive_detachment' then raise;end if;end;
+ update private.site_test_payment_orders set owner_user_id=null,project_id=null where id=o;
+ update private.site_test_payment_upgrade_orders set owner_user_id=null,project_id=null,published_version_id=null where id=up;
+ if not exists(select 1 from private.site_test_payment_orders where id=o and owner_user_id is null and project_id is null and status='failed' and amount_minor=30000 and receipt='fixture-retention-base') then raise exception 'Ordinary terminal evidence not retained';end if;
+ if not exists(select 1 from private.site_test_payment_upgrade_orders where id=up and owner_user_id is null and project_id is null and published_version_id is null and status='failed' and amount_due_minor=60000 and receipt='fixture-retention-upgrade') then raise exception 'Upgrade terminal evidence not retained';end if;
+end $retention$;
+\echo LEGACY_FINANCIAL_RETENTION_GUARDS_PREPARED

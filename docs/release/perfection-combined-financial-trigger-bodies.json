@@ -275,7 +275,9 @@
     "commercial_test_guard_exception_release",
     "commercial_test_guard_flex_release",
     "commercial_test_guard_monthly_release",
-    "commercial_test_protect_order_terms"
+    "commercial_test_protect_order_terms",
+    "site_test_order_retention_guard",
+    "site_test_upgrade_retention_guard"
   ],
   "unattached": [
     {
@@ -384,11 +386,6 @@
       "function": "commercial_test_resolve_offer_hold"
     },
     {
-      "name": "site_test_order_retention_guard",
-      "relation": "site_test_payment_orders",
-      "function": "guard_test_financial_association_retention"
-    },
-    {
       "name": "site_test_payment_order_schema_readiness",
       "relation": "site_test_payment_orders",
       "function": "guard_site_studio_payment_order_creation"
@@ -412,11 +409,6 @@
       "name": "commercial_test_guard_new_order",
       "relation": "site_test_payment_upgrade_orders",
       "function": "commercial_test_guard_new_order"
-    },
-    {
-      "name": "site_test_upgrade_retention_guard",
-      "relation": "site_test_payment_upgrade_orders",
-      "function": "guard_test_financial_association_retention"
     }
   ]
 }
