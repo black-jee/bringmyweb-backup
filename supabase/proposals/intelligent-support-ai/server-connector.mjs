@@ -2,7 +2,7 @@
 import {createActivationHandler,providerGate} from "./activation-boundary.mjs";
 import {createGeminiAdapter} from "./gemini-adapter.mjs";
 import {createAuthVerifier} from "./boundary.mjs";
-export function composeSupportProvider({authClient,serviceClient,accountActive,readConfig,readSecret,transport,diagnostic=(_code="")=>{}}={}){
+export function composeSupportProvider({authClient,serviceClient,accountActive,readConfig,readSecret,transport,diagnostic=(_code="")=>{}}){
  const authenticate=createAuthVerifier(authClient);
  return createActivationHandler({
  authenticate,accountActive,readConfig,
