@@ -43,7 +43,8 @@ try{
    assert.equal(typography.card.fontSize,phone?16:18);
    assert.equal(typography.description.fontSize,phone?14:16);
    assert.equal(typography.cta.fontSize,phone?15:16);
-   assert.equal(typography.hero.weight,"750");
+   assert.equal(typography.hero.weight,"650");
+   assert.equal(typography.card.weight,"600");
    assert.match(typography.hero.family,/system-ui/);
    assert.equal(typography.benefits.length,4);
    for(const b of typography.benefits)assert.ok(b.height<=b.lineHeight*2+1,"Benefit exceeds two lines: "+JSON.stringify(b));
@@ -51,6 +52,9 @@ try{
 
    const geometry=await page.evaluate(()=>{const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}};return {hero:rect(".bh-hero-copy"),heading:rect(".bh h1"),cta:rect(".bh-main-cta"),value:rect(".bh-value"),featured:rect(".bh-featured"),demo:rect(".bh-interactive"),public:rect(".bh-public-preview"),dashboard:rect(".bh-demo-dashboard"),nav:document.querySelectorAll(".bh nav a").length};});
    assert.equal(geometry.nav,2);
+   if(width===390){assert.ok(geometry.value.y+geometry.value.h<=740,"All four benefits should fit near the first screen");assert.ok(geometry.featured.y<height,"Featured section should begin in the first mobile viewport");}
+   if(width===1440){const controls=await page.locator(".bh-demo-controls").evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(" ").length);assert.equal(controls,2);}
+   console.log("PROPORTIONS "+width+" "+colorScheme+" "+JSON.stringify({benefitsBottom:Math.round(geometry.value.y+geometry.value.h),featuredTop:Math.round(geometry.featured.y),ctaTop:Math.round(geometry.cta.y)}));
    assert.ok(Math.abs(geometry.heading.x+geometry.heading.w/2-width/2)<3,"Hero not centered");
    assert.ok(geometry.cta.y<geometry.value.y&&geometry.value.y<geometry.featured.y&&geometry.featured.y<geometry.demo.y,"Incorrect section order");
    if(width>760)assert.ok(Math.abs(geometry.public.y-geometry.dashboard.y)<2&&geometry.dashboard.x>geometry.public.x,"Desktop dashboard must be beside public website");

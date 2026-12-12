@@ -334,3 +334,16 @@ test("instant understanding copy has four concise benefits, short hero and expli
  assert.match(words(terms),/saved draft remains available/);
  assert.match(words(terms),/No automatic renewal/);
 });
+
+test("compact demo groups all existing controls and keeps all customer detail fields and disclosures",()=>{
+ const render=harness();let tree=render(),all=nodes(tree);
+ const controls=all.find(n=>n.props.className==="bh-demo-controls");
+ assert.ok(controls);
+ assert.equal(nodes(controls).filter(n=>n.type==="button").length,5);
+ assert.equal(nodes(controls).filter(n=>n.props["aria-pressed"]===true).length,2);
+ click(render,"I teach or coach");click(render,"Try a course enquiry");tree=click(render,"View customer details");
+ const details=nodes(tree).find(n=>n.props.className==="bh-demo-detail-list");
+ assert.deepEqual(nodes(details).filter(n=>n.type==="dt").map(words),["Name","Email","Interested in","Message"]);
+ assert.match(words(details),/priya@example.com/);
+ assert.equal(nodes(tree).filter(n=>n.type==="a"&&n.props.href.startsWith("/signup?")).length,4);
+});
