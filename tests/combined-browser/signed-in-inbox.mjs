@@ -23,7 +23,7 @@ const browser=await chromium.launch({headless:true});await mkdir("artifacts/comb
 try{
 for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],[1024,600],[1280,800],[1440,900],[1920,1080],[844,390]]){
  const primary=width===390||width===1440,ctx=await browser.newContext({viewport:{width,height},serviceWorkers:"block",reducedMotion:"reduce"});
- const legacy=[],responses=[],requests=[],unexpected=[],errors=[],names={[a]:"Owner A",[b]:"Owner B"};let published=doc,createdProject=null,createdDraft=null,createAttempts=0,expectedCreation=null,saveAttempts=0,savePayload=null;
+ const legacy=[],responses=[],requests=[],loadedDrafts=[],unexpected=[],errors=[],names={[a]:"Owner A",[b]:"Owner B"};let published=doc,createdProject=null,createdDraft=null,createAttempts=0,expectedCreation=null,saveAttempts=0,savePayload=null;
  try{
  await ctx.route("**/*",async route=>{
   const q=route.request(),u=new URL(q.url()),method=q.method(),path=u.pathname;
@@ -70,7 +70,10 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
     createdDraft={id:"70000000-0000-4000-8000-000000000001",project_id:createdProject.id,owner_user_id:b,updated_at:stamp,package_id:packageId,package_version:body.p_package_version,schema_version:body.p_schema_version,document:structuredClone(body.p_document),revision:1};
     return reply(200,[{site_draft_id:createdDraft.id,project_id:createdProject.id}]);
    }
-   if(name==="load_site_draft")return reply(200,actor===a&&body.p_site_draft_id===d?[{site_draft_id:d,revision:1,package_id:pkg,package_version:manifest.packageVersion,schema_version:manifest.documentSchemaVersion,document:starter}]:actor===b&&createdDraft&&body.p_site_draft_id===createdDraft.id?[{site_draft_id:createdDraft.id,revision:createdDraft.revision,package_id:createdDraft.package_id,package_version:createdDraft.package_version,schema_version:createdDraft.schema_version,document:createdDraft.document}]:[]);
+   if(name==="load_site_draft"){
+    assert.deepEqual(Object.keys(body),["p_site_draft_id"]);loadedDrafts.push({actor,id:body.p_site_draft_id});
+    return reply(200,actor===a&&body.p_site_draft_id===d?[{site_draft_id:d,revision:1,package_id:pkg,package_version:manifest.packageVersion,schema_version:manifest.documentSchemaVersion,document:starter}]:actor===b&&createdDraft&&body.p_site_draft_id===createdDraft.id?[{site_draft_id:createdDraft.id,revision:createdDraft.revision,package_id:createdDraft.package_id,package_version:createdDraft.package_version,schema_version:createdDraft.schema_version,document:createdDraft.document}]:[]);
+   }
    if(name==="save_site_draft"){
     assert.equal(actor,b);assert.ok(createdDraft);assert.equal(body.p_site_draft_id,createdDraft.id);
     assert.equal(body.p_expected_revision,createdDraft.revision);
@@ -95,7 +98,7 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
   }
   unexpected.push(method+" "+path);return route.abort();
  });
- const page=await ctx.newPage();page.on("pageerror",e=>errors.push(e.message));
+ let page=await ctx.newPage();page.on("pageerror",e=>errors.push(e.message));
  const fit=async label=>{assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"overflow "+label+" "+width);assert.equal(await page.locator(".public-entry-error").count(),0);await page.screenshot({path:"artifacts/combined-journey/"+label+"-"+width+"x"+height+".png",fullPage:true,animations:"disabled"});};
  const login=async(session,target,ref=false)=>{
   await page.goto(origin+"/login?next="+encodeURIComponent(target)+(ref?"&ref=COMBINEDTEST01":""));
@@ -250,6 +253,29 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
  assert.ok(requests.slice(creationOffset).some(r=>r.actor===b&&r.path.endsWith("/load_site_draft")));
  await page.goto(origin+"/studio?page=profile");await page.getByRole("heading",{name:"Profile & security",exact:true}).waitFor();
  await logout();
+ // Exercise the saved private draft on a new tab with no tab recovery state.
+ // Account A must fail at the owner-scoped project lookup, not load B's draft.
+ await page.close();page=await ctx.newPage();page.on("pageerror",e=>errors.push(e.message));
+ const privateRoute="/studio?page=editor-mode&project="+createdProject.id;
+ const foreignOffset=requests.length,foreignLoadOffset=loadedDrafts.length;
+ await login(A,privateRoute);
+ await page.getByText("This website is unavailable in your workspace.",{exact:false}).first().waitFor();
+ assert.equal(await canvas.count(),0);assert.equal(await guided.count(),0);
+ assert.ok(!(await page.locator("body").innerText()).includes("Combined fixture business"));
+ assert.ok(requests.slice(foreignOffset).some(r=>r.actor===a&&r.path.endsWith("/site_projects")&&new URLSearchParams(r.query).get("id")==="eq."+createdProject.id));
+ assert.ok(!loadedDrafts.slice(foreignLoadOffset).some(r=>r.id===createdDraft.id));
+ await page.goto(origin+"/site/"+createdProject.slug);await page.getByRole("heading",{name:"Website unavailable"}).waitFor();assert.equal(await page.locator(".bio-studio,.skillbridge-template").count(),0);
+ await page.goto(origin+"/studio?page=profile");await page.getByRole("heading",{name:"Profile & security",exact:true}).waitFor();await logout();
+ await page.close();page=await ctx.newPage();page.on("pageerror",e=>errors.push(e.message));
+ const ownerLoadOffset=loadedDrafts.length;
+ await login(B,privateRoute);await canvas.waitFor();assert.equal(await guided.count(),0);
+ const restored=canvas.getByRole("region",{name:"Website preview"});
+ await restored.getByText("Combined fixture business",{exact:true}).first().waitFor();
+ await restored.getByText("A synthetic introduction for draft acceptance.",{exact:true}).first().waitFor();
+ assert.ok(loadedDrafts.slice(ownerLoadOffset).some(r=>r.actor===b&&r.id===createdDraft.id));
+ assert.equal(createdDraft.revision,2);assert.equal(createAttempts,2);assert.equal(saveAttempts,2);
+ await fit("fresh-tab-draft-owner-"+selected);
+ await page.goto(origin+"/studio?page=profile");await page.getByRole("heading",{name:"Profile & security",exact:true}).waitFor();await logout();
  assert.ok(requests.some(r=>r.actor===a&&r.path.endsWith("/bmw_affiliate_attribute")));assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);console.log("PASS signed-in and synthetic inbox",width,height,primary);
  }finally{await ctx.close();}
 }
