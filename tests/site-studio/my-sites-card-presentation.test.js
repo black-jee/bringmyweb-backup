@@ -23,6 +23,8 @@ test("payment attention is project bound, positive only and overrides renewal wi
  assert.equal(view(draft,expired,p.a,now).label,"Check payment status");
  assert.match(view(draft,expired,p.a,now).attention,/Do not pay again/);
  assert.equal(view(live,null,p.b,now).label,"Review payment status");
+ assert.equal(view(live,null,{status:"late_payment_review"},now).action,"billing");
+ assert.equal(view(live,null,{status:"late_payment_review"},now).label,"Review payment history");
  assert.equal(view(draft,null,{status:"reserved"},now).label,"Review existing checkout");
  assert.deepEqual(attention([{project_id:"a",status:"fulfilled"},{project_id:"a",status:"cancelled"}],["a"]),{});
  assert.match(view(draft,null,null,now).attention,/Already paid/);

@@ -185,7 +185,7 @@ test("Effortless card layout supports long names, isolated real preview frames, 
 test("Effortless next actions preserve the fixed Edit slot and protected existing destinations",async()=>{
  const [card,workspace]=await Promise.all([readFile(cardPath,"utf8"),readFile(workspacePath,"utf8")]);
  assert.ok(card.indexOf('onClick={()=>onEdit(site)}')<card.indexOf('className="effortless-next-action"'));
- assert.match(card,/onManage\(site\):view.action==="refresh"&&onRefreshStatus\?onRefreshStatus\(\):onPreview\(site\)/);
+ assert.match(card,/view.action==="billing"\?onBilling\(site\):view.action==="manage"&&onManage\?onManage\(site\):view.action==="refresh"&&onRefreshStatus\?onRefreshStatus\(\):onPreview\(site\)/);
  assert.match(card,/onClick=\{\(\)=>onPreview\(site\)\}/);
  assert.match(workspace,/onManage=\{selectedSite=>void openSite\(selectedSite,"publish-plans"\)\}/);
  assert.match(workspace,/onRefreshStatus=\{\(\)=>void loadSites\(\)\}/);
