@@ -66,7 +66,7 @@ body:has(.bh){margin:0;background:#f8fafc;background-image:radial-gradient(ellip
 .bh .bh-experience-head{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:18px;padding:22px 24px;background:var(--accent-soft)}
 .bh .bh-goal-wrap{min-width:0;display:grid;gap:5px;flex:0 1 320px}
 .bh .bh-goal-label{font-size:.72rem;color:var(--ink-soft);font-weight:700}
-.bh .bh-goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.bh .bh-goals{grid-template-columns:repeat(2,minmax(0,1fr));display:grid;gap:7px}
 .bh .bh-goals button{display:flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:1px solid var(--line-strong);background:white;border-radius:10px;padding:8px;text-align:left;min-width:0}
 .bh .bh-goal-top{display:flex;align-items:center;flex:none}
 .bh .bh-goal-icon{color:var(--accent);display:grid;place-items:center}
