@@ -1,0 +1,41 @@
+name: Perfection 09 disposable PostgreSQL security validation
+on:
+  push:
+    branches: ["work/perfection-09-support-security-infrastructure-20261212"]
+    paths: [".github/workflows/perfection-09-postgres-validation.yml"]
+permissions:
+  contents: read
+jobs:
+  disposable-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_fixture_only
+          POSTGRES_DB: bringmyweb_acl_fixture
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bringmyweb_acl_fixture"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Reproduce original ACL and validate synthetic correction
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -X -U postgres -d bringmyweb_acl_fixture -v ON_ERROR_STOP=1 < tests/security-postgres/perfection-09-truncate-fixture.sql
+          echo ORIGINAL_ACL_FIXTURE_PASSED
+      - name: Reproduce exact table grant shapes and support owner assurance
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker cp tests/security-postgres/perfection-09-exact-boundaries.sql "$PG_CONTAINER":/tmp/perfection-09-exact-boundaries.sql
+          docker cp tests/security-postgres/perfection-09-security-candidate.sql "$PG_CONTAINER":/tmp/perfection-09-security-candidate.sql
+          docker exec "$PG_CONTAINER" psql -X -U postgres -d bringmyweb_acl_fixture -v ON_ERROR_STOP=1 -f /tmp/perfection-09-exact-boundaries.sql
