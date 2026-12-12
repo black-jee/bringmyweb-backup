@@ -180,3 +180,30 @@
  .studio-my-sites-shell .effortless-overview-bar {gap:0}
  .studio-my-sites-shell .effortless-filters {gap:0 8px}
 }
+
+/* Final responsive polish verified by the browser matrix. */
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .bmw-library-actions.effortless-attention-action>.effortless-next-action {background:var(--effortless-gradient)!important;color:#fff!important;border-color:transparent!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .bmw-library-actions.effortless-attention-action>.bmw-library-edit {background:#fff!important;color:#0F172A!important;border:1px solid #CBD5E1!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .effortless-first-website :is(.studio-empty-icon,.effortless-create,.effortless-empty-refresh) {box-shadow:none!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .effortless-first-website .effortless-empty-refresh {background:#fff!important;color:#475569!important;border:1px solid #E2E8F0!important;border-radius:12px!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .effortless-first-website:not(:has(.effortless-create)) .effortless-empty-refresh {background:var(--effortless-gradient)!important;color:#fff!important;border-color:transparent!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .effortless-site-card .bmw-library-actions {margin-top:0}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .effortless-site-card .bmw-library-support-actions {margin-top:auto}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-header-tools {justify-content:flex-end!important}
+@media(max-width:600px){
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .effortless-overview {margin:14px 0 10px!important;gap:10px}
+ .studio-my-sites-shell .effortless-heading {gap:8px}
+ .studio-my-sites-shell .effortless-overview-bar {gap:3px;padding-bottom:4px}
+ .studio-my-sites-shell .effortless-filters {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;width:100%}
+ .studio-my-sites-shell .effortless-filter {justify-content:center;text-align:center;gap:4px;padding:6px 2px;font-size:12px}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-my-sites-library-heading {margin:8px 0 12px!important;gap:8px!important}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-reference-list-tools {grid-template-columns:auto minmax(0,1fr) auto;gap:6px}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-reference-list-tools .studio-reference-sort {grid-column:2;grid-row:1;width:100%;padding:0 4px!important;gap:0}
+ .studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools .studio-reference-sort>span {display:none}
+ .studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools .studio-reference-sort select {width:100%;font-size:12px;padding:0 2px!important}
+ .studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools .bmw-library-view {grid-column:1;grid-row:1;padding:2px;gap:0}
+ .studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools .studio-reference-refresh {grid-column:3;grid-row:1;min-width:44px;padding:0 8px!important;justify-content:center}
+}
+@media(max-width:380px){
+ .studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools .studio-reference-refresh>span {display:none}
+}

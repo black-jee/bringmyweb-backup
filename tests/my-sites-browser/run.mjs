@@ -35,6 +35,10 @@ try{
  await page.locator(".effortless-site-card").first().waitFor();await page.waitForTimeout(500);
  assert.equal(await page.locator(".effortless-site-card").count(),3);
  await noOverflow(page,label+" grid");
+ const firstTop=await page.locator(".effortless-site-card").first().evaluate(el=>el.getBoundingClientRect().top);
+ if(width<=412)assert.ok(firstTop<490,label+" toolbar takes too much first-screen space "+firstTop);
+ const priority=page.locator('[data-site-id="c"] .effortless-next-action');
+ assert.ok((await priority.evaluate(el=>getComputedStyle(el).backgroundImage)).includes("linear-gradient"),label+" priority gradient missing");
  await capture(page,label+"-grid",true);
  await captureCard(page,label+"-card");
  const first=page.locator('[data-site-id="a"]'),second=page.locator('[data-site-id="b"]');
