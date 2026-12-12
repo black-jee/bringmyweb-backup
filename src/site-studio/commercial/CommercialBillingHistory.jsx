@@ -1,6 +1,7 @@
 import React,{useEffect,useRef,useState} from "react";
 import "./commercial-price-showcase.css";
 import {billingSiteIdentity} from "../finance-v2/billing-website-focus.js";
+import {passDate} from "../finance-v2/publishing-pass-model.js";
 import {groupHistory} from "../finance-v2/billing-history-presentation.js";
 import {fetchHistoryPage,historyKey,historyPresentation} from "./commercial-test-history.js";
 const money=v=>(v/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
@@ -34,6 +35,7 @@ export function CommercialBillingHistory({client,projectId=null,sites=[],onManag
   }
  }
  const locked=disabled||Boolean(checking);
+ const displayDate=value=>{const formatted=billingIdentity?passDate(value):null;return formatted?formatted.day+" · "+formatted.time:date(value);};
  const grouped=groupHistory(page?.rows??[],{legacy:true});
  const attention=grouped.groups.find(g=>g.id==="attention")?.rows.length??0;
  useEffect(()=>{onBillingAttention?.(attention);},[onBillingAttention,attention]);
@@ -50,17 +52,17 @@ export function CommercialBillingHistory({client,projectId=null,sites=[],onManag
       <span className="bmw-billing-record__site">{billingIdentity?billingSiteIdentity(site,row.project_id).label:site?.name||"Saved website"}</span>
       <strong>{p.term}</strong>
       <div className="bmw-money-history-total"><strong>{money(row.quoted_amount_minor)}</strong><span>{row.payment_status==="paid"?"Verified payment amount":row.payment_status==="historical_recorded_paid"?"Historical recorded amount":"Order amount · "+p.status}</span></div>
-      <p>{p.mode} · Ordered {date(row.order_created_at)}</p>
+      <p>{p.mode} · Ordered {displayDate(row.order_created_at)}</p>
       {row.payment_status==="captured_pending_fulfillment"&&<p className="bmw-money-info" role="status">Payment evidence recorded. Do not pay again while publishing is confirmed.</p>}
       {row.payment_status==="payment_review"&&<p className="bmw-money-info" role="status">Payment evidence needs review. Do not create another order.</p>}
       {p.refundLabel&&<p className="bmw-money-info">{p.refundLabel}</p>}
-      {p.showPeriod&&<p>Access period: {date(row.purchased_starts_at)} – {date(row.purchased_expires_at)}</p>}
+      {p.showPeriod&&<p>Access period: {displayDate(row.purchased_starts_at)} – {displayDate(row.purchased_expires_at)}</p>}
       <details className="bmw-money-record-details"><summary>Order and verification details</summary>
       <p>Quoted amount: {money(row.quoted_amount_minor)}{row.price_reason?" · "+row.price_reason+" price":""}</p>
       {row.captured_amount_minor!==null&&<p>Amount with capture evidence: {money(row.captured_amount_minor)}</p>}
       {p.paidLabel&&<p>{p.paidLabel}: {money(row.recorded_paid_amount_minor)}</p>}
-      {row.fulfilled_at&&<p>Fulfillment recorded: {date(row.fulfilled_at)}</p>}
-      {p.showPeriod?<><p>Purchased period starts: {date(row.purchased_starts_at)}</p><p>Purchased period ends: {date(row.purchased_expires_at)}</p></>:<p>Purchased dates not confirmed for this record.</p>}
+      {row.fulfilled_at&&<p>Fulfillment recorded: {displayDate(row.fulfilled_at)}</p>}
+      {p.showPeriod?<><p>Purchased period starts: {displayDate(row.purchased_starts_at)}</p><p>Purchased period ends: {displayDate(row.purchased_expires_at)}</p></>:<p>Purchased dates not confirmed for this record.</p>}
       {row.is_current_billing_order&&<p>Order linked to current billing record. Check website access for current publication status.</p>}
       {row.receipt_reference&&<p>Receipt: {row.receipt_reference}</p>}
       {row.provider_order_reference_masked&&<p>Order: {row.provider_order_reference_masked}</p>}

@@ -1,4 +1,6 @@
 import React,{useEffect,useRef,useState} from "react";
+import {ReceiptText} from "lucide-react";
+import {passDate} from "./publishing-pass-model.js";
 import {validatePaymentDocuments,printablePaymentDocument} from "./payment-document-model.js";
 const money=n=>(n/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 function BillingReceiptReference({reference,disabled}){
@@ -26,6 +28,7 @@ export default function PaymentDocuments({client,order,disabled=false,billingVie
  <button type="button" className="studio-secondary" aria-expanded={open} disabled={disabled} onClick={()=>setOpen(v=>!v)}>{open?"Hide payment documents":"Receipts & documents"}</button>
  {open&&<div className="fv2-document-body">
  {error?<><p role="alert">Payment documents could not be confirmed. Refresh the records before downloading.</p><button type="button" className="studio-secondary" disabled={disabled} onClick={()=>setRevision(v=>v+1)}>Retry documents</button></>:!result?<p role="status">Checking verified payment documents…</p>:!data?<p>No verified payment receipt is available for this order.</p>:<>
+ {billingView&&<header className="bmw-receipt-heading"><ReceiptText size={23} aria-hidden="true"/><div><strong>Payment evidence</strong><span>{data.plan_label} · {data.duration_days} days</span><small>Recorded {passDate(data.recorded_at)?.day} · {passDate(data.recorded_at)?.time}</small></div></header>}
  <p className="fv2-document-note">Test Mode documents only. Not tax invoices or credit notes.</p>
  {!data.billing&&<p>Earlier payment: billing details were not recorded at purchase.</p>}
  <div className="fv2-document-summary"><span>Verified amount paid</span><strong>{money(data.paid_minor)}</strong>{data.refunded_minor>0&&<><span>Verified refunds</span><strong>{money(data.refunded_minor)}</strong><span>Net recorded payment</span><strong>{money(data.net_paid_minor)}</strong></>}</div>
