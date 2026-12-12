@@ -21,7 +21,7 @@ import { isLegalOperatorPreviewRoute } from "./legal/operator-client.js";
 import "./site-studio-design-system.css";
 import "./site-studio-lavender-refresh.css";
 import "./familiar-flow-system.css";
-import { AUTH_RETURN_TO_KEY, getOAuthCallbackError, getSafeSiteStudioReturnTo, getSiteStudioAuthMode, isPasswordRecoveryCallback } from "./auth/auth-routing.js";
+import { AUTH_RETURN_TO_KEY, getOAuthCallbackError, getSafeSiteStudioReturnTo, getSiteStudioAuthMode, isPasswordRecoveryCallback, getRecoveryCallbackAccessToken } from "./auth/auth-routing.js";
 
 const BusinessHome = lazy(() => import("./commercial/BusinessHome.jsx"));
 import {readFeaturedReleaseRows} from "./commercial/landing-featured-templates.js";
@@ -51,6 +51,9 @@ export default function SiteStudioApp() {
   const [accessMessage, setAccessMessage] = useState("");
   const [ownerMfaUser, setOwnerMfaUser] = useState(null);
   const [passwordRecovery, setPasswordRecovery] = useState(() => isPasswordRecoveryCallback(window.location));
+  // A URL marker is only an intent, not proof of a recovery session. Keep the
+  // callback credential in memory only, until the SDK resolves the first session.
+  const recoveryBinding = React.useRef({ accessToken: getRecoveryCallbackAccessToken(window.location), userId: null });
   const [callbackNotice, setCallbackNotice] = useState(() => getOAuthCallbackError(window.location.search, window.location.hash));
   const authResolutionRef = React.useRef(0);
   const signOutInFlight = React.useRef(false);
@@ -138,7 +141,6 @@ export default function SiteStudioApp() {
     if (!canResolveAuth || isPublicRoute || isPublicHomeRoute) return;
     let active = true;
     let recoveryDetected = passwordRecovery;
-    let recoveryUserId = null;
     let authSubscription = null;
 
     const resolveAccess = async (nextUser) => {
@@ -255,7 +257,7 @@ export default function SiteStudioApp() {
           authResolutionRef.current += 1;
           verifiedAccount.current = null;
           recoveryDetected = true;
-          recoveryUserId = session?.user?.id || null;
+          recoveryBinding.current = { accessToken: "", userId: session?.user?.id || null };
           setPasswordRecovery(true);
           setUser(session?.user || null);
           setAuthStatus("recovery");
@@ -264,7 +266,7 @@ export default function SiteStudioApp() {
         if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
         if (event === "SIGNED_OUT") {
           recoveryDetected = false;
-          recoveryUserId = null;
+          recoveryBinding.current = { accessToken: "", userId: null };
           setPasswordRecovery(false);
           authResolutionRef.current += 1;
           verifiedAccount.current = null;
@@ -278,8 +280,8 @@ export default function SiteStudioApp() {
         // an unrelated session or send it into the normal access resolver.
         if (recoveryDetected) {
           const recoveryUser = session?.user || null;
-          if (!recoveryUserId || recoveryUser?.id !== recoveryUserId) {
-            recoveryUserId = null;
+          if (!recoveryBinding.current.userId || recoveryUser?.id !== recoveryBinding.current.userId) {
+            recoveryBinding.current = { accessToken: "", userId: null };
             setUser(null);
           } else {
             setUser(recoveryUser);
@@ -309,8 +311,12 @@ export default function SiteStudioApp() {
       subscribeToAuthChanges();
       if (!active || signOutInFlight.current || initialVersion !== authResolutionRef.current) return;
       if (recoveryDetected) {
-        const recoveryUser = error || callbackNotice ? null : data?.session?.user || null;
-        recoveryUserId = recoveryUser?.id || null;
+        const session = data?.session;
+        const binding = recoveryBinding.current;
+        const matchesCallback = Boolean(binding.accessToken && session?.access_token === binding.accessToken);
+        const matchesRecoveryEvent = Boolean(binding.userId && session?.user?.id === binding.userId);
+        const recoveryUser = !error && !callbackNotice && (matchesCallback || matchesRecoveryEvent) ? session?.user || null : null;
+        recoveryBinding.current = { accessToken: "", userId: recoveryUser?.id || null };
         setUser(recoveryUser);
         setAuthStatus("recovery");
       } else if (error) {

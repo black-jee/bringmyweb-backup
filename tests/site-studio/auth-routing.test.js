@@ -7,6 +7,7 @@ import {
   getSiteStudioReturnToFromSearch,
   getSiteStudioAuthReturnTo,
   isPasswordRecoveryCallback,
+  getRecoveryCallbackAccessToken,
 } from "../../src/site-studio/auth/auth-routing.js";
 
 const origin = "https://company-001.vercel.app";
@@ -87,4 +88,11 @@ test("callback errors in the URL fragment are surfaced without treating normal a
   assert.equal(getOAuthCallbackError("", "#error=access_denied&error_description=Expired%20link"), "Expired link");
   assert.equal(getOAuthCallbackError("?error=access_denied&error_description=Query", "#error=access_denied&error_description=Fragment"), "Query");
   assert.equal(getOAuthCallbackError("", "#content"), "");
+});
+
+
+test("recovery callback intent requires complete implicit credentials, and no provider error",()=>{
+ const valid="#type=recovery&access_token=fixture&refresh_token=fixture-refresh&expires_in=3600&token_type=bearer";
+ assert.equal(getRecoveryCallbackAccessToken({hash:valid}),"fixture");
+ for(const location of [{search:"?type=recovery"},{hash:"#type=recovery&access_token=fixture"},{hash:valid,search:"?type=signup"},{hash:valid,search:"?error_code=otp_expired"},{hash:valid+"&error_description=expired"}]) assert.equal(getRecoveryCallbackAccessToken(location),"");
 });

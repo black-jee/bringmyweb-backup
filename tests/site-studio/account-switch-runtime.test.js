@@ -11,7 +11,7 @@ function extract(start,end){
  assert.ok(a>=0&&b>a,"Auth orchestration boundary missing");
  return source.slice(a,b);
 }
-function authHarness(recovery=false, callbackNotice=""){
+function authHarness(recovery=false, callbackNotice="", recoveryBinding={current:{accessToken:"",userId:null}}){
  const initial=deferred(),timeout=deferred(),queries=[],timers=[],state={status:"checking",user:null,message:"",subscription:0};
  let listener;
  const refs={authResolutionRef:{current:0},verifiedAccount:{current:null},signOutInFlight:{current:false}};
@@ -20,9 +20,9 @@ function authHarness(recovery=false, callbackNotice=""){
  const restoreAuthSession=fn=>Promise.race([Promise.resolve().then(fn),timeout.promise]);
  class FakeAbort {signal={};abort(){}}
  const effect=extract("    let active = true;\n    let recoveryDetected","\n    return () => {");
- const run=new Function("supabase","window","restoreAuthSession","authResolutionRef","verifiedAccount","signOutInFlight","passwordRecovery","callbackNotice","deploymentEnvironment","setUser","setOwnerMfaUser","setAccessMessage","setAuthStatus","setPasswordRecovery","canPlatformOwnerEnterSiteStudio","AUTH_RETURN_TO_KEY","AbortController",effect);
- run(supabase,window,restoreAuthSession,refs.authResolutionRef,refs.verifiedAccount,refs.signOutInFlight,recovery,callbackNotice,"preview",u=>state.user=u,()=>{},m=>state.message=m,m=>state.status=m,()=>{},(u,p)=>p?.platform_role==="member","return",FakeAbort);
- return {initial,timeout,queries,timers,state,event:(name,user)=>listener(name,user?{user}:null)};
+ const run=new Function("supabase","window","restoreAuthSession","authResolutionRef","verifiedAccount","signOutInFlight","passwordRecovery","callbackNotice","recoveryBinding","deploymentEnvironment","setUser","setOwnerMfaUser","setAccessMessage","setAuthStatus","setPasswordRecovery","canPlatformOwnerEnterSiteStudio","AUTH_RETURN_TO_KEY","AbortController",effect);
+ run(supabase,window,restoreAuthSession,refs.authResolutionRef,refs.verifiedAccount,refs.signOutInFlight,recovery,callbackNotice,recoveryBinding,"preview",u=>state.user=u,()=>{},m=>state.message=m,m=>state.status=m,()=>{},(u,p)=>p?.platform_role==="member","return",FakeAbort);
+ return {initial,timeout,queries,timers,state,recoveryBinding,event:(name,user)=>listener(name,user?{user}:null)};
 }
 test("pending session timeout never installs an early listener; late session can recover safely",async()=>{
  const h=authHarness();await flush();
@@ -63,8 +63,8 @@ test("an unconfirmed logout keeps access blocked rather than opening a new accou
 
 
 test("successful password recovery retains its account and screen after SDK user update or same-account sign-in",async()=>{
- const h=authHarness(true);
- h.initial.resolve({data:{session:{user:{id:"A"}}},error:null});await flush();
+ const h=authHarness(true,"",{current:{accessToken:"callback-A",userId:null}});
+ h.initial.resolve({data:{session:{user:{id:"A"},access_token:"callback-A"}},error:null});await flush();
  assert.equal(h.state.status,"recovery");assert.equal(h.state.user.id,"A");
  h.event("USER_UPDATED",{id:"A"});await flush();
  assert.equal(h.state.status,"recovery");assert.equal(h.state.user.id,"A");
@@ -72,8 +72,8 @@ test("successful password recovery retains its account and screen after SDK user
  assert.equal(h.state.status,"recovery");assert.equal(h.queries.length,0);assert.equal(h.timers.length,0);
 });
 test("recovery cannot rebind to another account through an ordinary SDK event",async()=>{
- const h=authHarness(true);
- h.initial.resolve({data:{session:{user:{id:"A"}}},error:null});await flush();
+ const h=authHarness(true,"",{current:{accessToken:"callback-A",userId:null}});
+ h.initial.resolve({data:{session:{user:{id:"A"},access_token:"callback-A"}},error:null});await flush();
  h.event("SIGNED_IN",{id:"B"});await flush();
  assert.equal(h.state.status,"recovery");assert.equal(h.state.user,null);
  h.event("USER_UPDATED",{id:"B"});await flush();
@@ -94,4 +94,25 @@ test("a real recovery event fences a pending access lookup",async()=>{
  h.queries[0].resolve({data:{platform_role:"member"},error:null});await flush();
  assert.equal(h.state.status,"recovery");assert.equal(h.state.user.id,"B");
  h.event("USER_UPDATED",{id:"B"});await flush();assert.equal(h.state.status,"recovery");assert.equal(h.state.user.id,"B");
+});
+
+
+test("a bare recovery marker or mismatched callback cannot authorize a restored password form",async()=>{
+ for(const token of ["","different-callback"]){
+  const h=authHarness(true,"",{current:{accessToken:token,userId:null}});
+  h.initial.resolve({data:{session:{user:{id:"existing"},access_token:"stored-session"}},error:null});await flush();
+  assert.equal(h.state.status,"recovery");assert.equal(h.state.user,null);
+  assert.equal(h.recoveryBinding.current.accessToken,"");
+  h.event("SIGNED_IN",{id:"existing"});await flush();assert.equal(h.state.user,null);
+ }
+});
+test("verified recovery event survives effect restart only for its original account",async()=>{
+ const first=authHarness();first.initial.resolve({data:{session:null},error:null});await flush();
+ first.event("PASSWORD_RECOVERY",{id:"A"});assert.equal(first.recoveryBinding.current.userId,"A");
+ const same=authHarness(true,"",first.recoveryBinding);
+ same.initial.resolve({data:{session:{user:{id:"A"},access_token:"refreshed-token"}},error:null});await flush();
+ assert.equal(same.state.user.id,"A");assert.equal(same.state.status,"recovery");
+ const different=authHarness(true,"",first.recoveryBinding);
+ different.initial.resolve({data:{session:{user:{id:"B"},access_token:"another-token"}},error:null});await flush();
+ assert.equal(different.state.user,null);assert.equal(different.recoveryBinding.current.userId,null);
 });

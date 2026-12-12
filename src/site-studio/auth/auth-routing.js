@@ -70,3 +70,16 @@ export function getSiteStudioAuthReturnTo(locationLike) {
   if (params.has("next")) return getSafeSiteStudioReturnTo(params.get("next"), origin);
   return getSafeSiteStudioReturnTo(pathname + search + hash, origin);
 }
+
+// Auth-js 2.71.1 implicit callbacks require these four parameters; query values
+// take precedence over fragment values. A bare type=recovery is not a callback.
+// This credential is used only for an in-memory comparison to the restored
+// SDK session, never as a new session, persisted value or authorization claim.
+export function getRecoveryCallbackAccessToken(locationLike) {
+  const params = new URLSearchParams(String(locationLike?.hash || "").replace(/^#/, ""));
+  new URLSearchParams(locationLike?.search || "").forEach((value, key) => params.set(key, value));
+  if (params.get("type") !== "recovery" ||
+      ["error", "error_code", "error_description"].some(key => params.has(key))) return "";
+  if (!["access_token", "refresh_token", "expires_in", "token_type"].every(key => params.get(key))) return "";
+  return params.get("access_token");
+}

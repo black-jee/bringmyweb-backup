@@ -39,3 +39,9 @@ test("password recovery uses its verified session rather than a hidden email inp
   assert.match(source, /if \(password !== confirmPassword\)/);
   assert.match(source, /supabase\.auth\.updateUser\(\{ password \}\)/);
 });
+
+
+test("recovery forms and expired-link messages keep the same heading spacing as login navigation",async()=>{
+  const css=await readFile(cssPath,"utf8");
+  assert.match(css,/\.studio-auth-heading \+ \.studio-auth-form,\.studio-auth-heading \+ \.studio-auth-message\{margin-top:22px\}/);
+});
