@@ -103,7 +103,7 @@ test("support mutations require confirmed results, refresh counts and distinguis
   assert.match(status,/setNotificationRefresh\(v=>v\+1\)/);
   assert.match(status,/nextStatus!=="in_progress"/);
   assert.match(note,/Number\.isSafeInteger\(data\)&&data>0/);
-  assert.match(note,/setSupportNoteDraft\("");\s*try \{/);
+  assert.match(note,/setSupportNoteDraft\(""\);\s*try \{/);
   assert.match(note,/The note was saved, but the note list could not refresh/);
   assert.match(note,/Reopen the ticket and check its notes before retrying/);
 });
