@@ -148,6 +148,8 @@ jobs:
         env:
           VITE_SITE_PUBLIC_ENQUIRIES_ENABLED: "true"
           VITE_SITE_PUBLIC_FORMS_ENABLED: "true"
+          VITE_SITE_AFFILIATE_ENABLED: "true"
+          VITE_FINANCE_V2_REFUNDS_ENABLED: "false"
         run: |
           set -euo pipefail
           ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/combined-auth-public.log 2>&1 &
@@ -157,6 +159,7 @@ jobs:
           curl --fail --silent http://127.0.0.1:4178/login >/dev/null
           node tests/combined-browser/auth-sdk.mjs
           node tests/combined-browser/public-renderer.mjs
+          node tests/combined-browser/signed-in-inbox.mjs
       # Full signed-in workspace, form-to-inbox and exact target-schema cases
       # still require reviewed runners; preflight remains blocked.
       - name: Retain synthetic evidence only
