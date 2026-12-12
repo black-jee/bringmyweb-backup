@@ -30,6 +30,7 @@ jobs:
           VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
           VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
           VITE_SITE_SUPPORT_INTELLIGENCE_ENABLED: "true"
+          VITE_SITE_SUPPORT_THREADS_ENABLED: "true"
         run: |
           set -euo pipefail
           for enabled in false true; do
