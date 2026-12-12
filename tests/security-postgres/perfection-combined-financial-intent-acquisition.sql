@@ -408,7 +408,7 @@ CREATE TRIGGER commercial_test_guard_new_order BEFORE INSERT OR UPDATE OF status
 insert into private.site_studio_schema_installation_state(singleton,ready,verified_at,verification_reference) values(true,true,now(),'disposable fixture');
 do $intent_acquisition$
 declare
- u uuid:='10000000-0000-4000-8000-000000000003';other uuid:='10000000-0000-4000-8000-000000000002';partner_owner uuid:='10000000-0000-4000-8000-000000000001';
+ u uuid:='10000000-0000-4000-8000-000000000003';other uuid:='10000000-0000-4000-8000-000000000002';partner_owner uuid:='10000000-0000-4000-8000-000000000004';
  p uuid:='20000000-0000-4000-8000-000000000002';foreign_project uuid:='20000000-0000-4000-8000-000000000001';v uuid:='30000000-0000-4000-8000-000000000002';pkg text:='tpl_biostudio_v1';
  affiliate uuid:='84000000-0000-4000-8000-000000000050';rate_id uuid:='84000000-0000-4000-8000-000000000051';o uuid:='84000000-0000-4000-8000-000000000052';up uuid:='84000000-0000-4000-8000-000000000053';
  q uuid:=gen_random_uuid();r uuid:=gen_random_uuid();req uuid:=gen_random_uuid();paid timestamptz:=now();prior_paid timestamptz:=now()-interval '1 minute';
@@ -421,6 +421,11 @@ begin
   insert into private.site_test_payment_orders(project_id,owner_user_id,client_request_id,plan_id,amount_minor,duration_days,receipt) values(foreign_project,other,gen_random_uuid(),'publish_1_month',30000,30,'fixture-intent-open-upgrade');
   raise exception 'Unresolved submitted upgrade did not block new order';
  exception when object_not_in_prerequisite_state then if sqlerrm<>'commercial_upgrade_submission_requires_resolution' then raise;end if;end;
+ -- The earlier owner-authorization fixture deliberately suspended actor 001.
+ -- Keep that denial state intact and use a distinct active synthetic partner.
+ if not exists(select 1 from auth.users where id='10000000-0000-4000-8000-000000000001' and raw_app_meta_data->>'account_suspended'='true') then raise exception 'Suspended owner fixture not preserved';end if;
+ insert into auth.users(id,raw_app_meta_data) values(partner_owner,'{}'::jsonb);
+ if not exists(select 1 from auth.users where id=partner_owner and banned_until is null and coalesce(raw_app_meta_data->>'account_suspended','false')='false') or exists(select 1 from private.account_deletion_jobs where user_id=partner_owner) then raise exception 'Active referral partner fixture unavailable';end if;
  insert into private.bmw_affiliate_program_settings(singleton,enabled) values(true,true);
  insert into private.bmw_affiliates(id,owner_user_id,referral_code,status) values(affiliate,partner_owner,'SYNTHETICFIXTURE50','active');
  insert into private.bmw_affiliate_attributions(referred_user_id,affiliate_id,attributed_at,expires_at) values(u,affiliate,now()-interval '1 day',now()+interval '1 day');
