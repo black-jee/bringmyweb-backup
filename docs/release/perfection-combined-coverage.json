@@ -53,9 +53,12 @@
         "tests/combined-browser/owner-nested.mjs",
         "tests/combined-browser/growth-finance-fixture.jsx",
         "tests/combined-browser/growth-finance.html",
-        "tests/combined-browser/growth-finance.mjs"
+        "tests/combined-browser/growth-finance.mjs",
+        "tests/combined-browser/finance-review-fixture.jsx",
+        "tests/combined-browser/finance-review.html",
+        "tests/combined-browser/finance-review.mjs"
       ],
-      "remaining": "Ten widths for actual signed-in profile, auth and default public routes, primary mobile/desktop linked inbox; full nested customer/owner matrix remains open. Owner review moderation and consultation status/schedule runner added; all nested financial actions remain open. Signed-in template preview and back navigation added for ten viewport configurations. Restored existing actual-component financial owner runner (plan, offer, affiliate rate, test payout/checkout controls), still remaining untested growth/retention/reconciliation interiors. Actual Growth Studio with OwnerFinanceAccess component wrapper and synthetic RPC state: AAL1 denied, wrong/right MFA, fixed/monthly/Flex revision and error recovery, campaign overlap/stop and complimentary pass issue/revoke. Four viewport configurations. Unexecuted; remaining retention/reconciliation and all other nested workflow audit open. Added ten-width first-time customer gallery/start/back navigation."
+      "remaining": "Ten widths for actual signed-in profile, auth and default public routes, primary mobile/desktop linked inbox; full nested customer/owner matrix remains open. Owner review moderation and consultation status/schedule runner added; all nested financial actions remain open. Signed-in template preview and back navigation added for ten viewport configurations. Restored existing actual-component financial owner runner (plan, offer, affiliate rate, test payout/checkout controls), still remaining untested growth/retention/reconciliation interiors. Actual Growth Studio with OwnerFinanceAccess component wrapper and synthetic RPC state: AAL1 denied, wrong/right MFA, fixed/monthly/Flex revision and error recovery, campaign overlap/stop and complimentary pass issue/revoke. Four viewport configurations. Unexecuted; remaining retention/reconciliation and all other nested workflow audit open. Added ten-width first-time customer gallery/start/back navigation. MFA-wrapped retention aggregate validation/refresh, diagnostic readiness invalid/retry and pagination, evidence review invalid queue/revision conflict/note preserving active hold runner prepared at four widths. Actual execution and remaining nested affiliate/financial workflows open."
     }
   ],
   "existing_runners": "workflow includes already reviewed isolated suites, settled-colours and owner-settled evidence-only scripts, and representative disposable concurrency. No execution yet.",
