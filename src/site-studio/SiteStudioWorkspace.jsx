@@ -345,7 +345,15 @@ function SiteStudioPublicPage({ slug }) {
   const templatePackage = getSiteStudioTemplate(publishedPackageId);
   if (!templatePackage) return <main className="studio-state"><h1>Website template unavailable</h1><p>This published website uses a template release that is not installed in this Site Studio build.</p></main>;
   const PublicRenderer = templatePackage.Renderer;
-  return <div className="studio-public-site"><PublicRenderer document={record.document} preview={false} onSubmitEnquiry={submitEnquiry} assetUrls={assetUrls} /></div>;
+  // Use the immutable, version-bound privacy snapshots from the published RPC.
+  // Do not activate new structured intake on Production or unrelated templates.
+  const structuredReady=LEGAL_ACCEPTANCE_PREVIEW&&publishedPackageId===SKILL_PACKAGE;
+  const publicDocument=structuredReady?{...record.document,privacyConfig:record.privacy_configs&&typeof record.privacy_configs==="object"&&!Array.isArray(record.privacy_configs)?record.privacy_configs:{}}:record.document;
+  const submitUnifiedForm=structuredReady?async payload=>{
+    const {data,error}=await supabase.rpc("submit_site_form",{p_slug:slug,p_submission:payload});
+    if(error||typeof data!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data))throw new Error("Your response could not be confirmed. Please retry the same response.");
+  }:undefined;
+  return <div className="studio-public-site"><PublicRenderer document={publicDocument} preview={false} onSubmitEnquiry={publishedPackageId===BIO_PACKAGE?undefined:submitEnquiry} onSubmitUnifiedForm={submitUnifiedForm} assetUrls={assetUrls} /></div>;
 }
 
 class AdvancedEditorErrorBoundary extends React.Component {
