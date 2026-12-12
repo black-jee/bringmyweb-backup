@@ -1,0 +1,85 @@
+name: Perfection 05 isolated publishing validation (no deployment)
+on:
+  push:
+    branches: ["work/perfection-05-publishing-subscription-20261212"]
+    paths: [".github/workflows/perfection-05-publishing-validation.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: perfection-05-publishing
+  cancel-in-progress: true
+jobs:
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_PASSWORD: disposable_fixture_only
+          POSTGRES_DB: publishing_fixture
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres -d publishing_fixture" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Disposable PostgreSQL 17 competing reservation and replay
+        run: python tests/site-studio/perfection-05-pg17-concurrency.py
+      - name: Disposable entitlement, expiry, upgrade and recovery fixtures
+        run: npx --yes deno@2.9.6 test --node-modules-dir=auto --allow-read --allow-env --allow-net tests/site-studio/entitlement-pglite.test.ts tests/site-studio/expired-trial-publication-lifecycle-pglite.test.ts tests/site-studio/site-test-payment-upgrade-quote-pglite.test.ts tests/site-studio/site-test-payment-upgrade-order-pglite.test.ts tests/site-studio/test-payment-webhook-evidence-fulfillment-pglite.test.ts tests/site-studio/finance-v2-site-scoped-integration-pglite.test.ts tests/site-studio/finance-v2-site-scoped-phase-two-pglite.test.ts tests/site-studio/finance-v2-paid-republish-integration-pglite.test.ts tests/site-studio/finance-v2-captured-draft-recovery-pglite.test.ts tests/site-studio/finance-v2-service-webhook-context-pglite.test.ts
+  frontend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - name: Verify deployment exclusion
+        run: node -e 'if(require("./vercel.json").git.deploymentEnabled["work/perfection-05-publishing-subscription-20261212"]!==false)process.exit(1)'
+      - run: npm ci --no-audit --no-fund
+      - name: Targeted publishing and payment safety regression
+        run: node --test tests/site-studio/entitlement-ui.test.js tests/site-studio/perfection-05-expiry-consistency.test.js tests/site-studio/billing-website-presentation.test.js tests/site-studio/publishing-pass-model.test.js tests/site-studio/finance-v2-website-access.test.js tests/site-studio/finance-v2-publish-route.test.js tests/site-studio/test-mode-publish-flow-contract.test.js tests/site-studio/site-test-payment-upgrade-contract.test.js tests/site-studio/razorpay-test-mode-core.test.js tests/site-studio/razorpay-provider-core.test.js tests/site-studio/billing-interior.test.js
+      - name: Build application bundle with synthetic configuration
+        env:
+          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: synthetic-public-test-key-not-a-real-credential
+        run: ./node_modules/.bin/vite build --base /
+      - name: Install pinned browser runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Publishing passes, renewal, extension, recovery and checkout (synthetic only)
+        env:
+          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+          VITE_FINANCE_V2_REFUNDS_ENABLED: "true"
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/publishing-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4178/tests/finance-v2-browser/identity.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/finance-v2-browser/run-publishing-pass.mjs
+          node tests/finance-v2-browser/run-billing-interior.mjs
+          node tests/finance-v2-browser/run-identity.mjs
+      - name: Retain actual rendered synthetic evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: perfection-05-publishing-screenshots
+          path: test-results/publishing-pass/*.png
+          if-no-files-found: warn
+          retention-days: 3
