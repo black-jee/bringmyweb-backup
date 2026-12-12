@@ -30,3 +30,7 @@ Concurrent heads observed: Chat 01 4226ae943da63b0ac760fbe345a0b87ca9550c21; Cha
 8. Freeze validated commit and prepare master handoff; no merge or deployment.
 
 Current limits: source inspection plus historical CI only; installed behavior, current checkout, actual authenticated browser and fresh regression not yet verified. No defect declared fixed. No payment, refund, migration, activation, deployment, Production change or CI dispatch. Exclude this branch before creating its ref; Render manifest targets another branch.
+
+## Executed local evidence
+- Node v22.16.0: node --test tests/site-studio/entitlement-ui.test.js — 17 passed, 0 failed, 0 skipped. Both reconstructed local file blobs matched remote Git hashes before execution: source 9d9fdd99cee51a63f34d4005e1acc42a06477b6c, test 81141e0a58434871a20969c9170a86dc43db2ce1. Tests cover eligibility gate, trial republish, exact expiry, stale active status, paid status, malformed responses, project identity and unsafe routes. This is UI logic only, not a live authorization test.
+- Initial branch commit 1e719d1532e415e688e35850f649f1db0029880f verified remotely, only audit document and Vercel config changed; deploymentEnabled=false verified and Vercel branch deployment count 0. No new CI dispatch or runtime backend write. No defect fixed or full release certification claimed.
