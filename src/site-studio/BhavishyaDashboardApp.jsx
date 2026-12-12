@@ -15,6 +15,7 @@ import OwnerFinanceAccess from "./commercial/OwnerFinanceAccess.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { supabase } from "../services/supabase/client.js";
 import { restoreAuthSession } from "./auth/session-restore.js";
+import { readOwnerSupportAccess, supportAccessQueues } from "./owner-support-access.js";
 import WebsiteSubscriptionsPanel from "./WebsiteSubscriptionsPanel.jsx";
 import TemplateRequestsPanel from "./TemplateRequestsPanel.jsx";
 import AffiliateOperatorPanel from "./affiliate/AffiliateOperatorPanel.jsx";
@@ -63,13 +64,17 @@ export default function BhavishyaDashboardApp() {
   const [supportTickets, setSupportTickets] = useState([]);
   const [supportTicket, setSupportTicket] = useState(null);
   const [supportNotes, setSupportNotes] = useState([]);
+  const [supportAccess, setSupportAccess] = useState("checking");
+  const supportAccessRef = useRef("checking");
+  const supportAccessEpoch = useRef(0);
+  const [supportAccessRevision, setSupportAccessRevision] = useState(0);
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [notificationCountState,setNotificationCountState]=useState(null);
   const rawNotificationCounts=verifiedOwnerId&&notificationCountState?.owner===verifiedOwnerId?notificationCountState.counts:{};
-  const notificationCounts={...rawNotificationCounts,templateRequests:rawNotificationCounts.template_requests};
+  const notificationCounts={...rawNotificationCounts,support:supportAccess==="verified"?rawNotificationCounts.support:null,templateRequests:rawNotificationCounts.template_requests};
   const notificationCountsSummary=summarizeOwnerQueueCounts(OWNER_NOTIFICATION_QUEUES,notificationCounts);
   const [notificationActivity,setNotificationActivity]=useState(null);
-  const notificationItems=verifiedOwnerId&&notificationActivity?.owner===verifiedOwnerId?notificationActivity.items:[];
+  const notificationItems=verifiedOwnerId&&notificationActivity?.owner===verifiedOwnerId?notificationActivity.items.filter(item=>item.kind!=="feedback"||supportAccess==="verified"):[];
   const [notificationLoading, setNotificationLoading] = useState(false);
   const [notificationError, setNotificationError] = useState("");
   const [notificationRefresh, setNotificationRefresh] = useState(0);
@@ -127,6 +132,42 @@ export default function BhavishyaDashboardApp() {
     setSupportNotes([]);
     setSupportNoteDraft("");
   };
+
+  const invalidateSupportAccess = () => {
+    supportAccessEpoch.current += 1;
+    supportAccessRef.current = "checking";
+    setSupportAccess("checking");
+    supportListRequest.current += 1;
+    setSupportListBusy(false);
+    setSupportTickets([]);
+    closeSupportTicket();
+    setSupportError("");
+    setNotificationActivity(null);
+    setNotificationCountState(null);
+    lastQueueCountsRef.current=null;
+    setNotificationMessage("");
+  };
+  const retrySupportAccess = () => {
+    invalidateSupportAccess();
+    setSupportAccessRevision(v=>v+1);
+  };
+  useEffect(() => {
+    if (!CUSTOMER_SUPPORT_ENABLED || status!=="owner" || !verifiedOwnerId) return;
+    const epoch=supportAccessEpoch.current;
+    let active=true;
+    void readOwnerSupportAccess(supabase,verifiedOwnerId).then(result=>{
+      if(!active||epoch!==supportAccessEpoch.current)return;
+      supportAccessRef.current=result;
+      setSupportAccess(result);
+    });
+    return()=>{active=false;};
+  },[status,verifiedOwnerId,supportAccessRevision]);
+
+  useEffect(() => {
+    if(supportAccess!=="verified")return;
+    if(dashboardView==="support")void loadSupportTickets();
+    else if(dashboardView==="reviews")void loadSupportTickets("all");
+  },[supportAccess]);
 
   useEffect(() => {
     const goBack = () => {
@@ -204,7 +245,7 @@ export default function BhavishyaDashboardApp() {
 
     const verifyOwner = async (user) => {
       const request = ++requestRef.current;
-      if (active) setVerifiedOwnerId(null);
+      if (active) { invalidateSupportAccess(); setVerifiedOwnerId(null); }
       if (!user) {
         if (active && request === requestRef.current) setStatus("signed-out");
         return;
@@ -244,6 +285,7 @@ export default function BhavishyaDashboardApp() {
         if (isInitialOwner) setPasswordSetupOpen(true);
         setVerifiedOwnerId(user.id);
         setStatus("owner");
+        setSupportAccessRevision(v=>v+1);
       } catch {
         if (active && request === requestRef.current) {
           setError("Owner verification is temporarily unavailable. Please reload and try again.");
@@ -256,11 +298,13 @@ export default function BhavishyaDashboardApp() {
       if (!active) return;
       const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
         if (!active) return;
+        if (!["SIGNED_IN", "SIGNED_OUT", "TOKEN_REFRESHED", "USER_UPDATED", "MFA_CHALLENGE_VERIFIED"].includes(event)) return;
+        requestRef.current += 1;
+        invalidateSupportAccess();
         if (event === "SIGNED_OUT" && deniedUnauthorisedAccountRef.current) {
           setStatus("denied");
           return;
         }
-        if (!["SIGNED_IN", "SIGNED_OUT", "TOKEN_REFRESHED", "USER_UPDATED"].includes(event)) return;
         window.setTimeout(() => { if (active) void verifyOwner(session?.user || null); }, 0);
       });
       subscription = listener.subscription;
@@ -401,6 +445,7 @@ export default function BhavishyaDashboardApp() {
     const request = ++supportListRequest.current;
     const session = requestRef.current;
     if (!CUSTOMER_SUPPORT_ENABLED) { setSupportTickets([]); closeSupportTicket(); setSupportListBusy(false); return; }
+    if (supportAccessRef.current!=="verified") return;
     setSupportListBusy(true);
     setSupportError("");
     try {
@@ -413,7 +458,7 @@ export default function BhavishyaDashboardApp() {
       if (requestError || !Array.isArray(data)) throw new Error("unavailable");
       setSupportTickets(data);
     } catch {
-      if (request === supportListRequest.current && session === requestRef.current) setSupportError("The private support inbox is temporarily unavailable.");
+      if (request === supportListRequest.current && session === requestRef.current) { setSupportTickets([]); closeSupportTicket(); setSupportError("The private support inbox is temporarily unavailable. Check access or retry."); }
     } finally {
       if (request === supportListRequest.current) setSupportListBusy(false);
     }
@@ -421,7 +466,7 @@ export default function BhavishyaDashboardApp() {
 
   const openSupportTicket = async (ticketId) => {
     if (!CUSTOMER_SUPPORT_ENABLED || !ticketId) return;
-    if (supportMutationLock.current) return;
+    if (supportAccessRef.current!=="verified" || supportMutationLock.current) return;
     const request = ++supportDetailRequest.current;
     const session = requestRef.current;
     setSupportDetailBusy(true);
@@ -446,9 +491,11 @@ export default function BhavishyaDashboardApp() {
   };
 
   const updateSupportStatus = async (nextStatus) => {
-    if (!supportTicket || supportBusy || supportMutationLock.current || nextStatus===supportTicket.status) return;
+    if (supportAccessRef.current!=="verified" || !supportTicket || supportBusy || supportMutationLock.current || nextStatus===supportTicket.status) return;
     if (!["new","in_progress","resolved","closed"].includes(nextStatus) || (["resolved","closed"].includes(supportTicket.status)&&nextStatus!=="in_progress")) return;
     const ticketId=supportTicket.ticket_id;
+    const epoch=supportAccessEpoch.current,session=requestRef.current,selection=supportDetailRequest.current;
+    const stillCurrent=()=>supportAccessRef.current==="verified"&&epoch===supportAccessEpoch.current&&session===requestRef.current&&selection===supportDetailRequest.current;
     supportMutationLock.current=true;
     setSupportBusy(true);
     setSupportError("");
@@ -457,13 +504,14 @@ export default function BhavishyaDashboardApp() {
         p_ticket_id: ticketId,
         p_status: nextStatus
       });
+      if(!stillCurrent())return;
       const confirmed=Array.isArray(data)&&data.length===1?data[0]:null;
       if (requestError || confirmed?.ticket_id!==ticketId || confirmed.status!==nextStatus || !Number.isFinite(Date.parse(confirmed.updated_at))) throw new Error("unconfirmed");
       setSupportTicket(current=>current?.ticket_id===ticketId?{...current,status:confirmed.status,updated_at:confirmed.updated_at}:current);
       setNotificationRefresh(v=>v+1);
       await loadSupportTickets();
     } catch {
-      setSupportError("The status change could not be confirmed. Refresh the ticket before retrying.");
+      if(stillCurrent())setSupportError("The status change could not be confirmed. Refresh the ticket before retrying.");
     } finally {
       supportMutationLock.current=false;
       setSupportBusy(false);
@@ -472,8 +520,10 @@ export default function BhavishyaDashboardApp() {
 
   const addSupportInternalNote = async (event) => {
     event.preventDefault();
-    if (!supportTicket || !supportNoteDraft.trim() || supportBusy || supportMutationLock.current) return;
+    if (supportAccessRef.current!=="verified" || !supportTicket || !supportNoteDraft.trim() || supportBusy || supportMutationLock.current) return;
     const ticketId=supportTicket.ticket_id;
+    const epoch=supportAccessEpoch.current,session=requestRef.current,selection=supportDetailRequest.current;
+    const stillCurrent=()=>supportAccessRef.current==="verified"&&epoch===supportAccessEpoch.current&&session===requestRef.current&&selection===supportDetailRequest.current;
     supportMutationLock.current=true;
     setSupportBusy(true);
     setSupportError("");
@@ -482,19 +532,21 @@ export default function BhavishyaDashboardApp() {
         p_ticket_id: ticketId,
         p_note: supportNoteDraft.trim()
       });
+      if(!stillCurrent())return;
       if (requestError||!((Number.isSafeInteger(data)&&data>0)||(typeof data==="string"&&/^[1-9][0-9]*$/.test(data)))) throw new Error("unconfirmed");
       setSupportNoteDraft("");
       try {
         const { data:notes, error: notesError } = await supabase.rpc("list_site_customer_support_internal_notes", {
           p_ticket_id: ticketId
         });
+        if(!stillCurrent())return;
         if(notesError||!Array.isArray(notes))throw new Error("unavailable");
         setSupportNotes(notes);
       }catch{
-        setSupportError("The note was saved, but the note list could not refresh. Reopen the ticket to view it.");
+        if(stillCurrent())setSupportError("The note was saved, but the note list could not refresh. Reopen the ticket to view it.");
       }
     } catch {
-      setSupportError("The note could not be confirmed. Reopen the ticket and check its notes before retrying.");
+      if(stillCurrent())setSupportError("The note could not be confirmed. Reopen the ticket and check its notes before retrying.");
     } finally {
       supportMutationLock.current=false;
       setSupportBusy(false);
@@ -510,7 +562,8 @@ export default function BhavishyaDashboardApp() {
       const request=new AbortController();controller=request;
       timer=setTimeout(()=>request.abort(),10000);
       try{
-        const counts=FINANCE_V2_PREVIEW?await readOwnerQueueCounts(supabase, OWNER_NOTIFICATION_QUEUES,request.signal):await readLegacyOwnerQueueCounts(supabase,OWNER_NOTIFICATION_QUEUES,request.signal);
+        const queues=supportAccessQueues(OWNER_NOTIFICATION_QUEUES,supportAccessRef.current);
+        const counts=FINANCE_V2_PREVIEW?await readOwnerQueueCounts(supabase, queues,request.signal):await readLegacyOwnerQueueCounts(supabase,queues,request.signal);
         if(!active)return;
         const summary=summarizeOwnerQueueCounts(OWNER_NOTIFICATION_QUEUES,counts),last=lastQueueCountsRef.current;
         if(!summary.unknown&&last?.owner===verifiedOwnerId&&!last.summary.unknown&&summary.total>last.summary.total)setNotificationMessage("Outstanding customer tasks increased to "+summary.total+".");
@@ -521,7 +574,7 @@ export default function BhavishyaDashboardApp() {
     void refreshNotifications();
     const interval = window.setInterval(() => { void refreshNotifications(); }, 30000);
     return()=>{active=false;controller?.abort();clearTimeout(timer);window.clearInterval(interval);};
-  },[status,verifiedOwnerId,notificationRefresh]);
+  },[status,verifiedOwnerId,notificationRefresh,supportAccess]);
 
   useEffect(() => {
     if (status !== "owner" || !verifiedOwnerId || !notificationOpen) {setNotificationActivity(null);setNotificationLoading(false);setNotificationError("");return undefined;}
@@ -532,7 +585,7 @@ export default function BhavishyaDashboardApp() {
       setNotificationLoading(true);
       setNotificationError("");
       const requests = [];
-      if (CUSTOMER_SUPPORT_ENABLED) requests.push(supabase.rpc("list_site_customer_support_tickets", { p_status: null, p_limit: 8, p_before: null }));
+      if (CUSTOMER_SUPPORT_ENABLED && supportAccessRef.current==="verified") requests.push(supabase.rpc("list_site_customer_support_tickets", { p_status: null, p_limit: 8, p_before: null }));
       else requests.push(Promise.resolve({ data: [], error: null }));
       if (import.meta.env.VITE_SITE_PUBLIC_REVIEWS_ENABLED === "true") {
         requests.push(supabase.rpc("list_site_customer_reviews", { p_status: "pending", p_limit: 8 }));
@@ -558,7 +611,9 @@ export default function BhavishyaDashboardApp() {
     void refreshNotifications();
     const interval = window.setInterval(() => { void refreshNotifications(); }, 30000);
     return () => { active = false; controller?.abort();clearTimeout(timer);window.clearInterval(interval); };
-  }, [status, verifiedOwnerId, notificationOpen, notificationRefresh]);
+  }, [status, verifiedOwnerId, notificationOpen, notificationRefresh, supportAccess]);
+
+  const supportAccessPrompt = <section className="bhavishya-review-card" aria-label="Private support verification"><h2>{supportAccess==="checking"?"Checking support access":supportAccess==="required"?"Verify to access private support":"Support access could not be verified"}</h2><p>{supportAccess==="checking"?"Checking your current owner session.":supportAccess==="required"?"Private customer messages require an authenticator-verified session. Open Settings & security to verify, then return here.":"Check your connection or owner session and retry. Private messages are not displayed until access is verified."}</p>{supportAccess!=="checking"&&<div className="bhavishya-notification-actions"><button type="button" className="bhavishya-primary" onClick={()=>{setNotificationOpen(false);setDashboardView("security");}}>Open security settings</button><button type="button" className="bhavishya-secondary" onClick={retrySupportAccess}>Retry access check</button></div>}</section>;
 
   const openNotification = (item) => {
     setNotificationOpen(false);
@@ -625,7 +680,7 @@ export default function BhavishyaDashboardApp() {
     </header>
     {notificationMessage ? <p className="bhavishya-notification-toast" role="status">{notificationMessage}</p> : null}
     {refundAttentionMessage&&<div className="bhavishya-notification-toast" role="status">{refundAttentionMessage} <button type="button" className="bhavishya-secondary" onClick={openRefunds}>Review refunds</button></div>}
-    {notificationOpen ? <section className="bhavishya-notification-panel" aria-label="Dashboard notifications"><div className="bhavishya-notification-heading"><div><span className="bhavishya-kicker">LIVE WORKSPACE ACTIVITY</span><strong>Notifications</strong><small>New submissions are checked automatically every 30 seconds.</small></div><div className="bhavishya-notification-heading-actions"><button type="button" className="bhavishya-secondary" onClick={() => {setNotificationRefresh(value => value + 1);refreshRefundAttention();}} disabled={notificationLoading}>{notificationLoading ? "Checking…" : "Refresh"}</button><button type="button" className="bhavishya-notification-close" aria-label="Close notifications" onClick={() => setNotificationOpen(false)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div></div><div className="bhavishya-notification-summary">{FINANCE_V2_PREVIEW&&<button className={"bhavishya-refund-notification"+(refundOpenCount>0?" has-attention":"")} type="button" onClick={openRefunds}><strong>{refundOpenCount??"—"}</strong><small>Refund requests · outstanding</small><small>{refundAttention?.error?"Status unverified · open to check access":refundAttention?.data?refundAttention.data.awaitingReview+" awaiting review · "+refundAttention.data.awaitingCompletion+" approved, not completed":"Checking refund status…"}</small><b>Open refunds →</b></button>}{affiliateAttentionEnabled&&<button type="button" className={"bhavishya-refund-notification"+(affiliateOpenCount>0?" has-attention":"")} onClick={openAffiliates}><strong>{affiliateOpenCount??"—"}</strong><small>Affiliate tasks · outstanding</small><small>{affiliateAttention?.error?"Status unverified · open to check access":affiliateAttention?.data?affiliateAttention.data.applications+" applications · "+affiliateAttention.data.destinations+" payout accounts · "+(affiliateAttention.data.earlierWithdrawals+affiliateAttention.data.v2LegacyWithdrawals+affiliateAttention.data.v2NetWithdrawals)+" withdrawal records":"Checking affiliate status…"}</small><b>Open affiliates →</b></button>}{CUSTOMER_SUPPORT_ENABLED&&<button type="button" className={"bhavishya-refund-notification"+(notificationCounts.support>0?" has-attention":"")} onClick={()=>{setNotificationOpen(false);setSupportStatusFilter("all");closeSupportTicket();setDashboardView("support");void loadSupportTickets("all");}}><strong>{notificationCounts.support??"—"}</strong><small>Open Help feedback</small><b>Open support →</b></button>}{PUBLIC_REVIEWS_ENABLED&&<button type="button" className={"bhavishya-refund-notification"+(notificationCounts.reviews>0?" has-attention":"")} onClick={()=>{setNotificationOpen(false);setReviewStatusFilter("pending");setDashboardView("reviews");void loadCustomerReviews("pending");}}><strong>{notificationCounts.reviews??"—"}</strong><small>Pending site reviews</small><b>Open reviews →</b></button>}{FINANCE_V2_PREVIEW&&<button type="button" className={"bhavishya-refund-notification"+(notificationCounts.reports>0?" has-attention":"")} onClick={()=>{setNotificationOpen(false);setDashboardView("reports");}}><strong>{notificationCounts.reports??"—"}</strong><small>Open website problem reports</small><b>Open reports →</b></button>}{TEMPLATE_ON_DEMAND_ENABLED&&<button type="button" className={"bhavishya-refund-notification"+(notificationCounts.templateRequests>0?" has-attention":"")} onClick={()=>{setNotificationOpen(false);setDashboardView("template-requests");}}><strong>{notificationCounts.templateRequests??"—"}</strong><small>New template requests</small><b>Open requests →</b></button>}</div>{notificationCountsUnknown&&<p className="bhavishya-notification-error" role="status">Some counts are not verified. The bell shows verified items only; open the relevant inbox or refresh.</p>}{notificationError ? <p className="bhavishya-notification-error" role="alert">{notificationError}</p> : null}{notificationLoading && !notificationItems.length ? <p className="bhavishya-notification-empty">Checking for recent activity…</p> : notificationItems.length ? <ul className="bhavishya-notification-list">{notificationItems.map(item => <li key={item.id}><button type="button" className="bhavishya-notification-item" onClick={() => openNotification(item)}><span className={"bhavishya-notification-kind is-" + item.kind}>{item.kind === "feedback" ? "Help" : item.kind === "template" ? "Template" : "Review"}</span><div><strong>{item.title}</strong><small>{item.detail} · {String(item.status || "unknown").replaceAll("_", " ")}</small><time dateTime={item.createdAt}>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Recently received"}</time></div></button></li>)}</ul> : <p className="bhavishya-notification-empty">No recent submissions in the loaded activity list. Check the outstanding counts above.</p>}<div className="bhavishya-notification-actions">{FINANCE_V2_PREVIEW&&<button type="button" className="bhavishya-primary" onClick={openRefunds}>Open refund requests</button>}<button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setSupportStatusFilter("all"); setDashboardView("reviews"); void loadSupportTickets("all"); void loadCustomerReviews(); }}>Open reviews</button>{CUSTOMER_SUPPORT_ENABLED ? <button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setSupportStatusFilter("new"); closeSupportTicket(); setDashboardView("support"); void loadSupportTickets("new"); }}>Open support inbox</button> : null}{TEMPLATE_ON_DEMAND_ENABLED ? <button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setDashboardView("template-requests"); }}>Open template requests</button> : null}</div></section> : null}
+    {notificationOpen ? <section className="bhavishya-notification-panel" aria-label="Dashboard notifications"><div className="bhavishya-notification-heading"><div><span className="bhavishya-kicker">LIVE WORKSPACE ACTIVITY</span><strong>Notifications</strong><small>New submissions are checked automatically every 30 seconds.</small></div><div className="bhavishya-notification-heading-actions"><button type="button" className="bhavishya-secondary" onClick={() => {setNotificationRefresh(value => value + 1);refreshRefundAttention();}} disabled={notificationLoading}>{notificationLoading ? "Checking…" : "Refresh"}</button><button type="button" className="bhavishya-notification-close" aria-label="Close notifications" onClick={() => setNotificationOpen(false)}><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div></div><div className="bhavishya-notification-summary">{FINANCE_V2_PREVIEW&&<button className={"bhavishya-refund-notification"+(refundOpenCount>0?" has-attention":"")} type="button" onClick={openRefunds}><strong>{refundOpenCount??"—"}</strong><small>Refund requests · outstanding</small><small>{refundAttention?.error?"Status unverified · open to check access":refundAttention?.data?refundAttention.data.awaitingReview+" awaiting review · "+refundAttention.data.awaitingCompletion+" approved, not completed":"Checking refund status…"}</small><b>Open refunds →</b></button>}{affiliateAttentionEnabled&&<button type="button" className={"bhavishya-refund-notification"+(affiliateOpenCount>0?" has-attention":"")} onClick={openAffiliates}><strong>{affiliateOpenCount??"—"}</strong><small>Affiliate tasks · outstanding</small><small>{affiliateAttention?.error?"Status unverified · open to check access":affiliateAttention?.data?affiliateAttention.data.applications+" applications · "+affiliateAttention.data.destinations+" payout accounts · "+(affiliateAttention.data.earlierWithdrawals+affiliateAttention.data.v2LegacyWithdrawals+affiliateAttention.data.v2NetWithdrawals)+" withdrawal records":"Checking affiliate status…"}</small><b>Open affiliates →</b></button>}{CUSTOMER_SUPPORT_ENABLED&&<button type="button" className={"bhavishya-refund-notification"+(notificationCounts.support>0?" has-attention":"")} onClick={()=>{setNotificationOpen(false);setSupportStatusFilter("all");closeSupportTicket();setDashboardView("support");void loadSupportTickets("all");}}><strong>{notificationCounts.support??"—"}</strong><small>{supportAccess==="verified"?"Open Help feedback":"Private support · verification required"}</small><b>{supportAccess==="verified"?"Open support →":"Check support access →"}</b></button>}{PUBLIC_REVIEWS_ENABLED&&<button type="button" className={"bhavishya-refund-notification"+(notificationCounts.reviews>0?" has-attention":"")} onClick={()=>{setNotificationOpen(false);setReviewStatusFilter("pending");setDashboardView("reviews");void loadCustomerReviews("pending");}}><strong>{notificationCounts.reviews??"—"}</strong><small>Pending site reviews</small><b>Open reviews →</b></button>}{FINANCE_V2_PREVIEW&&<button type="button" className={"bhavishya-refund-notification"+(notificationCounts.reports>0?" has-attention":"")} onClick={()=>{setNotificationOpen(false);setDashboardView("reports");}}><strong>{notificationCounts.reports??"—"}</strong><small>Open website problem reports</small><b>Open reports →</b></button>}{TEMPLATE_ON_DEMAND_ENABLED&&<button type="button" className={"bhavishya-refund-notification"+(notificationCounts.templateRequests>0?" has-attention":"")} onClick={()=>{setNotificationOpen(false);setDashboardView("template-requests");}}><strong>{notificationCounts.templateRequests??"—"}</strong><small>New template requests</small><b>Open requests →</b></button>}</div>{notificationCountsUnknown&&<p className="bhavishya-notification-error" role="status">Some counts are not verified. The bell shows verified items only; open the relevant inbox or refresh.</p>}{notificationError ? <p className="bhavishya-notification-error" role="alert">{notificationError}</p> : null}{notificationLoading && !notificationItems.length ? <p className="bhavishya-notification-empty">Checking for recent activity…</p> : notificationItems.length ? <ul className="bhavishya-notification-list">{notificationItems.map(item => <li key={item.id}><button type="button" className="bhavishya-notification-item" onClick={() => openNotification(item)}><span className={"bhavishya-notification-kind is-" + item.kind}>{item.kind === "feedback" ? "Help" : item.kind === "template" ? "Template" : "Review"}</span><div><strong>{item.title}</strong><small>{item.detail} · {String(item.status || "unknown").replaceAll("_", " ")}</small><time dateTime={item.createdAt}>{item.createdAt ? new Date(item.createdAt).toLocaleString() : "Recently received"}</time></div></button></li>)}</ul> : <p className="bhavishya-notification-empty">No recent submissions in the loaded activity list. Check the outstanding counts above.</p>}<div className="bhavishya-notification-actions">{FINANCE_V2_PREVIEW&&<button type="button" className="bhavishya-primary" onClick={openRefunds}>Open refund requests</button>}<button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setSupportStatusFilter("all"); setDashboardView("reviews"); void loadSupportTickets("all"); void loadCustomerReviews(); }}>Open reviews</button>{CUSTOMER_SUPPORT_ENABLED ? <button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setSupportStatusFilter("new"); closeSupportTicket(); setDashboardView("support"); void loadSupportTickets("new"); }}>Open support inbox</button> : null}{TEMPLATE_ON_DEMAND_ENABLED ? <button type="button" className="bhavishya-secondary" onClick={() => { setNotificationOpen(false); setDashboardView("template-requests"); }}>Open template requests</button> : null}</div></section> : null}
     {passwordSetupNotice ? <p className="bhavishya-success" role="status">{passwordSetupNotice}</p> : null}
     {passwordSetupOpen ? <section className="bhavishya-password-setup" aria-labelledby="bhavishya-password-setup-title">
       <div><p className="bhavishya-kicker">ACCOUNT SECURITY</p><h2 id="bhavishya-password-setup-title">Set your dashboard password</h2><p>Choose a password now. You can then sign in with username <strong>bhavishya</strong> instead of using Google.</p></div>
@@ -720,7 +775,7 @@ export default function BhavishyaDashboardApp() {
       <section className="bhavishya-reports bhavishya-review-inbox" aria-labelledby="bhavishya-reviews-title">
         <button className="bhavishya-back" type="button" onClick={() => setDashboardView("overview")}>← Back to overview</button>
         <div className="bhavishya-reports-heading"><div><p className="bhavishya-kicker">CUSTOMER TRUST</p><h1 id="bhavishya-reviews-title">Reviews &amp; Feedback</h1><p>New reviews stay private until you approve them. Only approved reviews appear on published websites.</p></div><span className="bhavishya-preview-label">OWNER MODERATION</span></div>
-        {CUSTOMER_SUPPORT_ENABLED ? <section className="bhavishya-platform-feedback" aria-label="Help-page feedback submissions"><div className="bhavishya-section-heading"><div><p className="bhavishya-kicker">PLATFORM FEEDBACK</p><h2>Help-page reviews &amp; messages</h2></div><span>{supportTickets.filter(ticket => ticket.category === "general_feedback").length} submission(s)</span></div><p>Ratings and feedback sent through the website Help page appear here. These are separate from reviews left on individual published websites.</p>{supportError ? <p className="bhavishya-error" role="alert">{supportError}</p> : null}{supportTickets.filter(ticket => ticket.category === "general_feedback").length ? <div className="bhavishya-support-list">{supportTickets.filter(ticket => ticket.category === "general_feedback").map(ticket => <button type="button" key={ticket.ticket_id} disabled={supportBusy} className={supportTicket?.ticket_id === ticket.ticket_id ? "is-selected" : ""} onClick={() => void openSupportTicket(ticket.ticket_id)}><strong>{ticket.subject}</strong><span>{ticket.customer_email}</span><small>{ticket.status.replaceAll("_", " ")} · {new Date(ticket.created_at).toLocaleString()}</small></button>)}</div> : <p>No Help-page feedback submissions found.</p>}{supportTicket?.category === "general_feedback" ? <article className="bhavishya-review-card"><strong>{supportTicket.subject}</strong><small>{supportTicket.customer_email} · {new Date(supportTicket.created_at).toLocaleString()}</small><p>{supportTicket.message}</p></article> : null}</section> : null}
+        {CUSTOMER_SUPPORT_ENABLED ? <section className="bhavishya-platform-feedback" aria-label="Help-page feedback submissions"><div className="bhavishya-section-heading"><div><p className="bhavishya-kicker">PLATFORM FEEDBACK</p><h2>Help-page reviews &amp; messages</h2></div><span>{supportAccess==="verified"&&!supportError?supportTickets.filter(ticket => ticket.category === "general_feedback").length+" submission(s)":"—"}</span></div><p>Ratings and feedback sent through the website Help page appear here. These are separate from reviews left on individual published websites.</p>{supportAccess!=="verified"?supportAccessPrompt:<>{supportError ? <p className="bhavishya-error" role="alert">{supportError}</p> : null}{supportTickets.filter(ticket => ticket.category === "general_feedback").length ? <div className="bhavishya-support-list">{supportTickets.filter(ticket => ticket.category === "general_feedback").map(ticket => <button type="button" key={ticket.ticket_id} disabled={supportBusy} className={supportTicket?.ticket_id === ticket.ticket_id ? "is-selected" : ""} onClick={() => void openSupportTicket(ticket.ticket_id)}><strong>{ticket.subject}</strong><span>{ticket.customer_email}</span><small>{ticket.status.replaceAll("_", " ")} · {new Date(ticket.created_at).toLocaleString()}</small></button>)}</div> : !supportError&&!supportListBusy?<p>No Help-page feedback submissions found.</p>:null}{supportTicket?.category === "general_feedback" ? <article className="bhavishya-review-card"><strong>{supportTicket.subject}</strong><small>{supportTicket.customer_email} · {new Date(supportTicket.created_at).toLocaleString()}</small><p>{supportTicket.message}</p></article> : null}</>}</section> : null}
         {import.meta.env.VITE_SITE_PUBLIC_REVIEWS_ENABLED !== "true" ? <div className="bhavishya-report-empty"><h2>Review moderation is not activated</h2><p>The review interface is ready in Preview source. The isolated SQL proposal must be reviewed and approved before customer submissions or moderation can go live.</p></div> : <>
           <div className="bhavishya-support-toolbar"><label>Review status<select value={reviewStatusFilter} onChange={event => {setReviewStatusFilter(event.target.value);void loadCustomerReviews(event.target.value);}}><option value="pending">Pending approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="all">All reviews</option></select></label><button type="button" className="bhavishya-secondary" disabled={reviewBusy} onClick={() => void loadCustomerReviews()}>Refresh reviews</button></div>
           {reviewError ? <p className="bhavishya-error" role="alert">{reviewError}</p> : null}
@@ -749,7 +804,7 @@ export default function BhavishyaDashboardApp() {
       CUSTOMER_SUPPORT_ENABLED ? <section className="bhavishya-reports bhavishya-support-inbox" aria-labelledby="bhavishya-support-title">
         <button className="bhavishya-back" type="button" onClick={() => { closeSupportTicket(); setDashboardView("overview"); }}>← Back to overview</button>
         <div className="bhavishya-reports-heading"><div><p className="bhavishya-kicker">PRIVATE CUSTOMER SUPPORT</p><h1 id="bhavishya-support-title">Customer Help &amp; Feedback</h1><p>Customer messages and private team notes. Access is checked again by each server action.</p></div><span className="bhavishya-preview-label">OWNER ONLY</span></div>
-        <>
+        {supportAccess!=="verified"?supportAccessPrompt:<>
           <div className="bhavishya-support-toolbar">
             <label>Ticket status
               <select value={supportStatusFilter} disabled={supportBusy} onChange={(event) => { setSupportStatusFilter(event.target.value); void loadSupportTickets(event.target.value); }}>
@@ -763,7 +818,7 @@ export default function BhavishyaDashboardApp() {
           {SUPPORT_THREADS_ENABLED&&verifiedOwnerId&&<SupportActivity key={verifiedOwnerId} client={supabase} accountId={verifiedOwnerId} disabled={supportBusy} onOpen={openSupportTicket}/>}
           <div className="bhavishya-support-layout">
             <section className="bhavishya-support-list" aria-label="Support tickets">
-              {supportBusy && !supportTickets.length ? <p>Loading private inbox…</p> : supportTickets.length ? supportTickets.map((ticket) => <button type="button" key={ticket.ticket_id} className={supportTicket?.ticket_id === ticket.ticket_id ? "is-selected" : ""} disabled={supportMutationBusy} onClick={() => void openSupportTicket(ticket.ticket_id)}><strong>{ticket.subject}</strong><span>{ticket.customer_email}</span><small>{ticket.project_name || "General question"} · {ticket.status.replaceAll("_", " ")}</small></button>) : <p>No tickets in this view.</p>}
+              {supportBusy && !supportTickets.length ? <p>Loading private inbox…</p> : supportTickets.length ? supportTickets.map((ticket) => <button type="button" key={ticket.ticket_id} className={supportTicket?.ticket_id === ticket.ticket_id ? "is-selected" : ""} disabled={supportMutationBusy} onClick={() => void openSupportTicket(ticket.ticket_id)}><strong>{ticket.subject}</strong><span>{ticket.customer_email}</span><small>{ticket.project_name || "General question"} · {ticket.status.replaceAll("_", " ")}</small></button>) : supportError?null:<p>No tickets in this view.</p>}
             </section>
             <section className="bhavishya-support-detail" aria-label="Selected support ticket">
               {supportTicket ? <>
@@ -783,7 +838,7 @@ export default function BhavishyaDashboardApp() {
               </> : <p role="status">{supportDetailBusy ? "Loading selected ticket…" : "Select a ticket to review its private details."}</p>}
             </section>
           </div>
-        </>
+        </>}
       </section> : <section className="bhavishya-report-empty" role="status"><h2>Customer support is not activated</h2><p>This private inbox remains unavailable until its Production release gates are approved.</p></section>
     )}
     <footer className="bhavishya-footer">BHAVISHYA · PRIVATE ACCESS</footer>
