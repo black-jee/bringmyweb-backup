@@ -83,6 +83,12 @@ try{
    assert.equal(await page.locator(".bh-demo-count").innerText(),"1");
    await page.getByRole("button",{name:"View customer details"}).click();
    assert.match(await page.locator(".bh-demo-detail-list").innerText(),/priya@example.com/);
+   const labels=await page.locator(".bh-demo-detail-list dt").evaluateAll(els=>els.map(el=>{const range=document.createRange();range.selectNodeContents(el);return {label:el.textContent,lines:range.getClientRects().length};}));
+   assert.equal(labels.length,4);
+   for(const label of labels)assert.equal(label.lines,1,"Broken detail label: "+label.label);
+   const steps=await page.locator(".bh-steps article p").evaluateAll(els=>els.map(el=>({height:el.getBoundingClientRect().height,lineHeight:parseFloat(getComputedStyle(el).lineHeight)})));
+   if(width<=620){assert.equal(steps.length,3);for(const step of steps)assert.ok(step.height<=step.lineHeight*2+1,"Mobile step copy exceeds two lines");}
+   console.log("PASS readable detail labels and mobile step copy "+width);
    if(colorScheme==="light"&&(width===390||width===1440)){
     await page.locator(".bh-interactive").screenshot({path:"landing-screenshots/"+width+"-connected.png",animations:"disabled"});
     const shot=await page.locator(".bh-interactive").screenshot({type:"jpeg",quality:42,animations:"disabled"});

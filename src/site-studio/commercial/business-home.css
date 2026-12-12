@@ -294,8 +294,8 @@ body:has(.bh){margin:0;background:#f8fafc;background-image:radial-gradient(ellip
 .bh .bh-demo-pair{padding:12px;gap:10px}
 .bh .bh-demo-dashboard{padding:12px;gap:8px}
 .bh .bh-demo-inbox,.bh .bh-demo-whatsapp{padding:10px;gap:6px}
-.bh .bh-demo-detail-list{grid-template-columns:minmax(0,90px) minmax(0,1fr);gap:6px 9px}
-.bh .bh-demo-detail-list dt{font-weight:600}
+.bh .bh-demo-detail-list{grid-template-columns:max-content minmax(0,1fr);gap:6px 9px}
+.bh .bh-demo-detail-list dt{font-weight:600;overflow-wrap:normal;word-break:normal}
 .bh .bh-demo-detail-list dd{margin:0}
 .bh .bh-demo-management{gap:5px}
 .bh .bh-demo-management li{padding:7px;font-weight:600}
@@ -318,9 +318,24 @@ body:has(.bh){margin:0;background:#f8fafc;background-image:radial-gradient(ellip
  .bh .bh-value,.bh .bh-featured,.bh .bh-interactive,.bh .bh-difference,.bh .bh-simple{margin-bottom:22px}
  .bh .bh-experience-head{padding:12px}
  .bh .bh-demo-pair{padding:9px;gap:7px}
- .bh .bh-demo-detail-list{grid-template-columns:minmax(0,74px) minmax(0,1fr)}
+ .bh .bh-demo-detail-list{grid-template-columns:max-content minmax(0,1fr)}
  .bh .bh-demo-dashboard{padding:10px}
  .bh .bh-demo-next{gap:5px}
  .bh .bh-free{padding:14px}
 }
 @media(max-width:360px){.bh .bh-demo-detail-list{grid-template-columns:minmax(0,1fr)}}
+
+/* Screenshot review: avoid narrow text columns on phones. */
+@media(max-width:620px){
+ .bh .bh-steps{grid-template-columns:minmax(0,1fr);gap:0;border:1px solid var(--line);border-radius:14px;background:white;overflow:hidden}
+ .bh .bh-steps article{grid-template-columns:58px minmax(0,1fr);align-items:center;gap:10px;padding:10px 12px;border:0;border-radius:0}
+ .bh .bh-steps article+article{border-top:1px solid var(--line)}
+ .bh .bh-steps h3{font-size:16px;line-height:1.3}
+ .bh .bh-steps p{font-size:14px;line-height:1.45;margin-top:2px}
+ .bh .bh-step-top{gap:4px}
+ .bh .bh-step-icon{width:32px;height:32px;flex:none}
+ .bh .bh-step-icon svg{width:18px;height:18px}
+ .bh .bh-step-num{font-size:12px}
+ .bh .bh-comparison{grid-template-columns:minmax(0,1fr)}
+ .bh .bh-comparison>div{padding:12px 14px}
+}
