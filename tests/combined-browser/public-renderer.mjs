@@ -51,7 +51,7 @@ const browser=await chromium.launch({headless:true});await mkdir("artifacts/comb
 let count=0;
 try{
  for(const [width,height] of [[390,844],[1440,900],[320,700],[360,800],[412,915],[768,1024],[1024,600],[1280,800],[1920,1080],[844,390]]){
-  const ctx=await browser.newContext({viewport:{width,height},serviceWorkers:"block",reducedMotion:"reduce"});let current,deny=false,rejectSubmission=false;const requests=[],unexpected=[],errors=[];
+  const ctx=await browser.newContext({viewport:{width,height},serviceWorkers:"block",reducedMotion:"reduce"});let current,deny=false,availability="available",rejectSubmission=false;const requests=[],unexpected=[],errors=[];
   try{
    await ctx.route("**/*",async route=>{
     const q=route.request(),u=new URL(q.url()),method=q.method();
@@ -61,7 +61,8 @@ try{
     if(method==="OPTIONS")return route.fulfill({status:204,headers});
     const payload=q.postDataJSON();requests.push({path:u.pathname,method,payload});
     const reply=(status,data)=>route.fulfill({status,headers,body:JSON.stringify(data)});
-    if(method==="POST"&&u.pathname==="/rest/v1/rpc/get_published_site")return reply(200,deny?[]:[{project_id:project,document:current,privacy_configs:{}}]);
+    if(method==="POST"&&u.pathname==="/rest/v1/rpc/get_public_site_availability"){assert.deepEqual(payload,{p_slug:slug});return reply(200,availability);}
+    if(method==="POST"&&u.pathname==="/rest/v1/rpc/get_published_site"){assert.deepEqual(payload,{p_slug:slug});return reply(200,deny?[]:[{project_id:project,document:current,privacy_configs:{}}]);}
     if(method==="POST"&&u.pathname==="/rest/v1/rpc/submit_site_enquiry")return rejectSubmission?reply(403,{code:"42501",message:"Synthetic denied"}):reply(200,null);
     unexpected.push(method+" "+u.pathname);return route.abort();
    });
@@ -135,8 +136,14 @@ try{
     await form.locator('button[type="submit"]').click();await form.getByRole("status").filter({hasText:skill.sections.find(s=>s.type==="enquiry_form").props.successMessage}).waitFor();assert.equal(submitted().length,deniedBefore+2);
    }
    for(const state of ["expired","held","unpublished"]){
-    deny=true;const prior=submitted().length;await open(skill,state);await page.getByRole("heading",{name:"Website unavailable"}).waitFor();
-    assert.equal(await page.locator("form").count(),0);assert.equal(submitted().length,prior);deny=false;
+    deny=true;availability=state==="expired"?"expired":"unavailable";
+    const prior=submitted().length,offset=requests.length;
+    await open(skill,state);
+    await page.getByRole("heading",{name:state==="expired"?"Publishing period ended":"Website unavailable",exact:true}).waitFor();
+    assert.equal(await page.locator("form,.bio-studio,.skillbridge-template").count(),0);assert.equal(submitted().length,prior);
+    const publicReads=requests.slice(offset).filter(x=>/\/(get_public_site_availability|get_published_site)$/.test(x.path)).map(x=>x.path.split("/").at(-1));
+    assert.deepEqual(publicReads,state==="expired"?["get_public_site_availability"]:["get_public_site_availability","get_published_site"]);
+    await fit(state);deny=false;availability="available";
    }
    assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
    console.log("PASS public fixture viewport",width,height);
