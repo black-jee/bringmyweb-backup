@@ -254,6 +254,7 @@ jobs:
           set -euo pipefail
           docker cp tests/security-postgres/perfection-combined-catalog-roles.sql "$PG_CONTAINER":/tmp/perfection-combined-catalog-roles.sql
           docker cp tests/security-postgres/perfection-combined-structured-rpc.sql "$PG_CONTAINER":/tmp/perfection-combined-structured-rpc.sql
+          docker cp tests/security-postgres/perfection-combined-trial-pass-proofs.sql "$PG_CONTAINER":/tmp/perfection-combined-trial-pass-proofs.sql
           docker exec "$PG_CONTAINER" psql -X -U postgres -d bringmyweb_acl_fixture -v ON_ERROR_STOP=1 -f /tmp/perfection-combined-catalog-roles.sql
       - name: Support concurrency and privacy limits
         env:

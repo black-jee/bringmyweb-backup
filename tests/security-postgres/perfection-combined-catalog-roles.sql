@@ -694,4 +694,5 @@ do $$begin
 end$$;
 \echo CATALOG_SCOPED_ROLE_AND_ENTITLEMENT_REPLAY_PASSED
 \ir perfection-combined-structured-rpc.sql
+\ir perfection-combined-trial-pass-proofs.sql
 rollback;
