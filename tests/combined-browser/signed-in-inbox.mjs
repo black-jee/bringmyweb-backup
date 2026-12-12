@@ -35,7 +35,7 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
   const rows=rs=>reply(200,q.headers().accept?.includes("vnd.pgrst.object+json")?(rs[0]??null):rs,{"content-range":rs.length?"0-"+(rs.length-1)+"/"+rs.length:"*/0"});
   const deny=()=>reply(403,{code:"42501",message:"Synthetic access denied"});
   if(path==="/auth/v1/token"&&method==="POST"&&query.get("grant_type")==="password")return body.email===A.user.email?reply(200,A):body.email===B.user.email?reply(200,B):deny();
-  if(path==="/auth/v1/user"&&actor&&["GET","PUT"].includes(method))return reply(200,actor===a?A.user:B.user);
+  if(path==="/auth/v1/user"&&actor&&["GET","PUT"].includes(method)){if(method==="PUT"){assert.equal(actor,a);assert.deepEqual(body,{password:"FixtureNewPassword123!"});}return reply(200,actor===a?A.user:B.user);}
   if(path==="/auth/v1/logout"&&actor&&method==="POST")return reply(204,null);
   if(path==="/rest/v1/rpc/get_published_site"&&method==="POST")return reply(200,body.p_slug===slug?[{project_id:p,document:published,privacy_configs:published===structured?privacy:{}}]:[]);
   if(path==="/rest/v1/rpc/submit_site_enquiry"&&method==="POST"){
@@ -105,8 +105,10 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
  }
  await login(A,"/studio?page=profile",!primary);await page.getByRole("heading",{name:"Profile & security",exact:true}).waitFor();
  const details=page.getByRole("region",{name:"Account details"});await details.getByLabel("Full name").fill("Owner A revised");await details.getByRole("button",{name:/save/i}).click();await details.getByRole("status").filter({hasText:"Account name saved."}).waitFor();assert.equal(names[a],"Owner A revised");assert.equal(names[b],"Owner B");
- await page.locator("#studio-profile-new-password").fill("FixtureNewPassword123!");await page.locator("#studio-profile-confirm-password").fill("DifferentPassword123!");await page.getByRole("button",{name:"Update password",exact:true}).click();await page.getByRole("alert").filter({hasText:"The passwords do not match."}).waitFor();assert.equal(requests.filter(r=>r.method==="PUT"&&r.path==="/auth/v1/user").length,0);await fit("profile");
- await logout();await login(B,"/studio?page=profile");await page.getByRole("heading",{name:"Profile & security",exact:true}).waitFor();const bname=page.getByRole("region",{name:"Account details"}).getByLabel("Full name");await bname.waitFor();assert.equal(await bname.inputValue(),"Owner B");assert.ok(!(await page.locator("body").innerText()).includes(A.user.email));await fit("account-switch");await logout();
+ await page.locator("#studio-profile-new-password").fill("FixtureNewPassword123!");await page.locator("#studio-profile-confirm-password").fill("DifferentPassword123!");await page.getByRole("button",{name:"Update password",exact:true}).click();await page.getByRole("alert").filter({hasText:"The passwords do not match."}).waitFor();assert.equal(requests.filter(r=>r.method==="PUT"&&r.path==="/auth/v1/user").length,0);
+ await page.locator("#studio-profile-confirm-password").fill("FixtureNewPassword123!");await page.getByRole("button",{name:"Update password",exact:true}).click();await page.getByText("Your password has been updated.",{exact:true}).waitFor();assert.equal(requests.filter(r=>r.method==="PUT"&&r.path==="/auth/v1/user"&&r.actor===a).length,1);await fit("profile");
+ await logout();await login(B,"/studio?page=profile");await page.getByRole("heading",{name:"Profile & security",exact:true}).waitFor();const bname=page.getByRole("region",{name:"Account details"}).getByLabel("Full name");await bname.waitFor();assert.equal(await bname.inputValue(),"Owner B");assert.ok(!(await page.locator("body").innerText()).includes(A.user.email));await fit("account-switch");
+ await page.goto(origin+"/studio");await page.getByRole("heading",{name:"Create your first website",exact:true}).waitFor();assert.equal(await page.getByText("Combined Learning",{exact:true}).count(),0);await fit("new-account-empty");await logout();
  assert.ok(requests.some(r=>r.actor===a&&r.path.endsWith("/bmw_affiliate_attribute")));assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);console.log("PASS signed-in and synthetic inbox",width,height,primary);
  }finally{await ctx.close();}
 }

@@ -148,6 +148,7 @@ jobs:
         env:
           VITE_SITE_PUBLIC_ENQUIRIES_ENABLED: "true"
           VITE_SITE_PUBLIC_FORMS_ENABLED: "true"
+          VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY: "true"
           VITE_SITE_AFFILIATE_ENABLED: "true"
           VITE_FINANCE_V2_REFUNDS_ENABLED: "false"
         run: |
@@ -160,6 +161,13 @@ jobs:
           node tests/combined-browser/auth-sdk.mjs
           node tests/combined-browser/public-renderer.mjs
           node tests/combined-browser/signed-in-inbox.mjs
+          kill "$server"
+          wait "$server" || true
+          VITE_SITE_AFFILIATE_ENABLED=false VITE_SITE_PUBLIC_REVIEWS_ENABLED=true VITE_SITE_TEMPLATE_ON_DEMAND_ENABLED=true ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/combined-owner-nested.log 2>&1 &
+          server=$!
+          for i in $(seq 1 30); do curl --fail --silent http://127.0.0.1:4178/tests/combined-browser/owner-nested.html >/dev/null && break; sleep 1; done
+          curl --fail --silent http://127.0.0.1:4178/tests/combined-browser/owner-nested.html >/dev/null
+          node tests/combined-browser/owner-nested.mjs
       # Full signed-in workspace, form-to-inbox and exact target-schema cases
       # still require reviewed runners; preflight remains blocked.
       - name: Retain synthetic evidence only
