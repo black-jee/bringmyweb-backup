@@ -21,7 +21,7 @@ try{for(const width of [390,1440]){
  await page.getByText("MFA verified for this session",{exact:true}).waitFor();
  await page.getByRole("button",{name:"Support inbox",exact:true}).click();
  await page.getByRole("button",{name:/Synthetic private ticket/}).click();await page.getByText("Synthetic private message",{exact:true}).waitFor();
- await page.getByLabel("Ticket status").selectOption("all");await page.getByLabel("Update status").selectOption("in_progress");await page.getByRole("button",{name:"Refresh inbox",exact:true}).waitFor();
+ await page.getByLabel("Ticket status").selectOption("all");await page.getByLabel("Update status").selectOption("in_progress");await page.waitForFunction(()=>{const b=[...document.querySelectorAll("button")].find(x=>x.textContent==="Refresh inbox");return b&&!b.disabled;});
  await page.getByLabel("Add internal note").fill("Synthetic internal note");await page.getByRole("button",{name:"Save internal note"}).click();await page.getByText("Synthetic internal note",{exact:true}).waitFor();await capture("support-aal2-ticket");
  await page.getByRole("button",{name:/^Notifications,/}).click();await page.getByText("Synthetic private ticket",{exact:true}).first().waitFor();await page.getByRole("button",{name:"Close notifications"}).click();
  await page.evaluate(()=>{window.ownerSupportFixture.holdDetail=true;});await page.getByRole("button",{name:/Synthetic private ticket/}).click();await page.waitForFunction(()=>window.ownerSupportFixture.detailPending);
