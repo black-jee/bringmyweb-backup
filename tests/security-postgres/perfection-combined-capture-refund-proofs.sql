@@ -293,7 +293,7 @@ create table private."commercial_test_dispute_events" (
 "payload_sha256" text not null,
 "recorded_at" timestamp with time zone default clock_timestamp() not null
 );
-create view private.commercial_test_entitlement_reconciliation_segments as
+create view private.commercial_test_entitlement_reconciliation_segments with (security_invoker=true) as
 SELECT 'ordinary'::text AS lane,
     s.order_id AS purchase_id,
     o.owner_user_id AS account_id,
@@ -632,6 +632,67 @@ AS $function$
  end
 $function$;
 revoke all on function private.finance_v2_refund_publication_gate(p_owner uuid, p_project uuid, p_package text, p_at timestamp with time zone) from public,anon,authenticated,service_role;
+
+-- Scoped proof relation ACL parity: observed owner-only grants, RLS without
+-- direct policies. Only the disposable fixture, not a schema installation.
+alter table private."commercial_test_settlements" enable row level security;
+revoke all on table private."commercial_test_settlements" from public,anon,authenticated,service_role;
+alter table private."commercial_test_refund_entitlement_release" enable row level security;
+revoke all on table private."commercial_test_refund_entitlement_release" from public,anon,authenticated,service_role;
+alter table private."site_test_payment_orders" enable row level security;
+revoke all on table private."site_test_payment_orders" from public,anon,authenticated,service_role;
+alter table private."commercial_test_upgrade_settlements" enable row level security;
+revoke all on table private."commercial_test_upgrade_settlements" from public,anon,authenticated,service_role;
+alter table private."commercial_test_upgrade_activations" enable row level security;
+revoke all on table private."commercial_test_upgrade_activations" from public,anon,authenticated,service_role;
+alter table private."finance_v2_orders" enable row level security;
+revoke all on table private."finance_v2_orders" from public,anon,authenticated,service_role;
+alter table private."finance_v2_refunds" enable row level security;
+revoke all on table private."finance_v2_refunds" from public,anon,authenticated,service_role;
+alter table private."finance_v2_settlements" enable row level security;
+revoke all on table private."finance_v2_settlements" from public,anon,authenticated,service_role;
+alter table private."site_test_payment_webhook_events" enable row level security;
+revoke all on table private."site_test_payment_webhook_events" from public,anon,authenticated,service_role;
+alter table private."site_test_payment_upgrade_orders" enable row level security;
+revoke all on table private."site_test_payment_upgrade_orders" from public,anon,authenticated,service_role;
+alter table private."site_test_payment_upgrade_webhook_events" enable row level security;
+revoke all on table private."site_test_payment_upgrade_webhook_events" from public,anon,authenticated,service_role;
+alter table private."commercial_test_order_terms" enable row level security;
+revoke all on table private."commercial_test_order_terms" from public,anon,authenticated,service_role;
+alter table private."commercial_test_upgrade_credit_consumptions" enable row level security;
+revoke all on table private."commercial_test_upgrade_credit_consumptions" from public,anon,authenticated,service_role;
+alter table private."finance_v2_captures" enable row level security;
+revoke all on table private."finance_v2_captures" from public,anon,authenticated,service_role;
+alter table private."finance_v2_provider_orders" enable row level security;
+revoke all on table private."finance_v2_provider_orders" from public,anon,authenticated,service_role;
+alter table private."commercial_test_upgrade_captures" enable row level security;
+revoke all on table private."commercial_test_upgrade_captures" from public,anon,authenticated,service_role;
+alter table private."commercial_test_upgrade_provider_orders" enable row level security;
+revoke all on table private."commercial_test_upgrade_provider_orders" from public,anon,authenticated,service_role;
+alter table private."finance_v2_refund_access_adjustments" enable row level security;
+revoke all on table private."finance_v2_refund_access_adjustments" from public,anon,authenticated,service_role;
+alter table private."commercial_test_verified_refunds" enable row level security;
+revoke all on table private."commercial_test_verified_refunds" from public,anon,authenticated,service_role;
+alter table private."commercial_test_upgrade_verified_refunds" enable row level security;
+revoke all on table private."commercial_test_upgrade_verified_refunds" from public,anon,authenticated,service_role;
+alter table private."commercial_test_dispute_events" enable row level security;
+revoke all on table private."commercial_test_dispute_events" from public,anon,authenticated,service_role;
+revoke all on table private.commercial_test_entitlement_reconciliation_segments from public,anon,authenticated,service_role;
+do $proof_acl$ declare relation_name text; role_name text; privilege_name text; begin
+ foreach relation_name in array array['private.commercial_test_settlements','private.commercial_test_refund_entitlement_release','private.site_test_payment_orders','private.commercial_test_upgrade_settlements','private.commercial_test_upgrade_activations','private.finance_v2_orders','private.finance_v2_refunds','private.finance_v2_settlements','private.site_test_payment_webhook_events','private.site_test_payment_upgrade_orders','private.site_test_payment_upgrade_webhook_events','private.commercial_test_order_terms','private.commercial_test_upgrade_credit_consumptions','private.finance_v2_captures','private.finance_v2_provider_orders','private.commercial_test_upgrade_captures','private.commercial_test_upgrade_provider_orders','private.finance_v2_refund_access_adjustments','private.commercial_test_verified_refunds','private.commercial_test_upgrade_verified_refunds','private.commercial_test_dispute_events'] loop
+  if not exists(select 1 from pg_class where oid=relation_name::regclass and relrowsecurity and not relforcerowsecurity) then raise exception 'Proof RLS mismatch: %',relation_name;end if;
+  if exists(select 1 from pg_policy where polrelid=relation_name::regclass) then raise exception 'Unexpected proof policy: %',relation_name;end if;
+  foreach role_name in array array['anon','authenticated','service_role'] loop
+   foreach privilege_name in array array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'] loop
+    if has_table_privilege(role_name,relation_name,privilege_name) then raise exception 'Unexpected proof privilege: % % %',role_name,relation_name,privilege_name;end if;
+   end loop;
+  end loop;
+ end loop;
+ if not exists(select 1 from pg_class where oid='private.commercial_test_entitlement_reconciliation_segments'::regclass and 'security_invoker=true'=any(reloptions)) then raise exception 'Reconciliation view invocation mismatch';end if;
+ foreach role_name in array array['anon','authenticated','service_role'] loop
+  if has_table_privilege(role_name,'private.commercial_test_entitlement_reconciliation_segments','SELECT') then raise exception 'Direct reconciliation view read granted: %',role_name;end if;
+ end loop;
+end $proof_acl$;
 update private.site_billing_enforcement_settings set public_enforcement_enabled=true;
 do $proofs$ declare p uuid:='20000000-0000-4000-8000-000000000001';u uuid:='10000000-0000-4000-8000-000000000002';v uuid:='30000000-0000-4000-8000-000000000001';o uuid:='80000000-0000-4000-8000-000000000001';pl uuid:='80000000-0000-4000-8000-000000000002';pkg text:='tpl_skillbridge_education_v1';s timestamptz:=now()-interval '1 day';e timestamptz:=now()+interval '89 days';req uuid:=gen_random_uuid();begin
  update public.site_billing_accounts set billing_status='active',cancelled_at=null,trial_ends_at=null,first_published_at=null,pricing_version='bmw-finance-v2-test',billing_plan_id='fv2_'||replace(pl::text,'-',''),amount_minor=90000,currency='INR',razorpay_order_id='fixture-fv2-order',razorpay_payment_id='fixture-fv2-payment',billing_period_start=s,billing_period_end=e,last_payment_at=s where project_id=p;
