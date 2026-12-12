@@ -97,6 +97,7 @@ export default function BhavishyaDashboardApp() {
   const [supportBusy, setSupportBusy] = useState(false);
   const [supportError, setSupportError] = useState("");
   const [supportNoteDraft, setSupportNoteDraft] = useState("");
+  const supportMutationLock=useRef(false);
   const [customerReviews, setCustomerReviews] = useState([]);
   const [reviewStatusFilter, setReviewStatusFilter] = useState("pending");
   const [reviewBusy, setReviewBusy] = useState(false);
@@ -419,44 +420,57 @@ export default function BhavishyaDashboardApp() {
   };
 
   const updateSupportStatus = async (nextStatus) => {
-    if (!supportTicket || supportBusy) return;
+    if (!supportTicket || supportBusy || supportMutationLock.current || nextStatus===supportTicket.status) return;
+    if (!["new","in_progress","resolved","closed"].includes(nextStatus) || (["resolved","closed"].includes(supportTicket.status)&&nextStatus!=="in_progress")) return;
+    const ticketId=supportTicket.ticket_id;
+    supportMutationLock.current=true;
     setSupportBusy(true);
     setSupportError("");
     try {
-      const { error: requestError } = await supabase.rpc("update_site_customer_support_ticket_status", {
-        p_ticket_id: supportTicket.ticket_id,
+      const { data,error: requestError } = await supabase.rpc("update_site_customer_support_ticket_status", {
+        p_ticket_id: ticketId,
         p_status: nextStatus
       });
-      if (requestError) throw requestError;
-      await openSupportTicket(supportTicket.ticket_id);
+      const confirmed=Array.isArray(data)&&data.length===1?data[0]:null;
+      if (requestError || confirmed?.ticket_id!==ticketId || confirmed.status!==nextStatus || !Number.isFinite(Date.parse(confirmed.updated_at))) throw new Error("unconfirmed");
+      setSupportTicket(current=>current?.ticket_id===ticketId?{...current,status:confirmed.status,updated_at:confirmed.updated_at}:current);
+      setNotificationRefresh(v=>v+1);
       await loadSupportTickets();
     } catch {
-      setSupportError("The ticket status could not be updated.");
+      setSupportError("The status change could not be confirmed. Refresh the ticket before retrying.");
     } finally {
+      supportMutationLock.current=false;
       setSupportBusy(false);
     }
   };
 
   const addSupportInternalNote = async (event) => {
     event.preventDefault();
-    if (!supportTicket || !supportNoteDraft.trim() || supportBusy) return;
+    if (!supportTicket || !supportNoteDraft.trim() || supportBusy || supportMutationLock.current) return;
+    const ticketId=supportTicket.ticket_id;
+    supportMutationLock.current=true;
     setSupportBusy(true);
     setSupportError("");
     try {
-      const { error: requestError } = await supabase.rpc("add_site_customer_support_internal_note", {
-        p_ticket_id: supportTicket.ticket_id,
+      const {data,error: requestError } = await supabase.rpc("add_site_customer_support_internal_note", {
+        p_ticket_id: ticketId,
         p_note: supportNoteDraft.trim()
       });
-      if (requestError) throw requestError;
-      const { data, error: notesError } = await supabase.rpc("list_site_customer_support_internal_notes", {
-        p_ticket_id: supportTicket.ticket_id
-      });
-      if (notesError) throw notesError;
-      setSupportNotes(Array.isArray(data) ? data : []);
+      if (requestError||!((Number.isSafeInteger(data)&&data>0)||(typeof data==="string"&&/^[1-9][0-9]*$/.test(data)))) throw new Error("unconfirmed");
       setSupportNoteDraft("");
+      try {
+        const { data:notes, error: notesError } = await supabase.rpc("list_site_customer_support_internal_notes", {
+          p_ticket_id: ticketId
+        });
+        if(notesError||!Array.isArray(notes))throw new Error("unavailable");
+        setSupportNotes(notes);
+      }catch{
+        setSupportError("The note was saved, but the note list could not refresh. Reopen the ticket to view it.");
+      }
     } catch {
-      setSupportError("The internal note could not be saved.");
+      setSupportError("The note could not be confirmed. Reopen the ticket and check its notes before retrying.");
     } finally {
+      supportMutationLock.current=false;
       setSupportBusy(false);
     }
   };
@@ -680,7 +694,7 @@ export default function BhavishyaDashboardApp() {
       <section className="bhavishya-reports bhavishya-review-inbox" aria-labelledby="bhavishya-reviews-title">
         <button className="bhavishya-back" type="button" onClick={() => setDashboardView("overview")}>← Back to overview</button>
         <div className="bhavishya-reports-heading"><div><p className="bhavishya-kicker">CUSTOMER TRUST</p><h1 id="bhavishya-reviews-title">Reviews &amp; Feedback</h1><p>New reviews stay private until you approve them. Only approved reviews appear on published websites.</p></div><span className="bhavishya-preview-label">OWNER MODERATION</span></div>
-        {CUSTOMER_SUPPORT_ENABLED ? <section className="bhavishya-platform-feedback" aria-label="Help-page feedback submissions"><div className="bhavishya-section-heading"><div><p className="bhavishya-kicker">PLATFORM FEEDBACK</p><h2>Help-page reviews &amp; messages</h2></div><span>{supportTickets.filter(ticket => ticket.category === "general_feedback").length} submission(s)</span></div><p>Ratings and feedback sent through the website Help page appear here. These are separate from reviews left on individual published websites.</p>{supportError ? <p className="bhavishya-error" role="alert">{supportError}</p> : null}{supportTickets.filter(ticket => ticket.category === "general_feedback").length ? <div className="bhavishya-support-list">{supportTickets.filter(ticket => ticket.category === "general_feedback").map(ticket => <button type="button" key={ticket.ticket_id} className={supportTicket?.ticket_id === ticket.ticket_id ? "is-selected" : ""} onClick={() => void openSupportTicket(ticket.ticket_id)}><strong>{ticket.subject}</strong><span>{ticket.customer_email}</span><small>{ticket.status.replaceAll("_", " ")} · {new Date(ticket.created_at).toLocaleString()}</small></button>)}</div> : <p>No Help-page feedback submissions found.</p>}{supportTicket?.category === "general_feedback" ? <article className="bhavishya-review-card"><strong>{supportTicket.subject}</strong><small>{supportTicket.customer_email} · {new Date(supportTicket.created_at).toLocaleString()}</small><p>{supportTicket.message}</p></article> : null}</section> : null}
+        {CUSTOMER_SUPPORT_ENABLED ? <section className="bhavishya-platform-feedback" aria-label="Help-page feedback submissions"><div className="bhavishya-section-heading"><div><p className="bhavishya-kicker">PLATFORM FEEDBACK</p><h2>Help-page reviews &amp; messages</h2></div><span>{supportTickets.filter(ticket => ticket.category === "general_feedback").length} submission(s)</span></div><p>Ratings and feedback sent through the website Help page appear here. These are separate from reviews left on individual published websites.</p>{supportError ? <p className="bhavishya-error" role="alert">{supportError}</p> : null}{supportTickets.filter(ticket => ticket.category === "general_feedback").length ? <div className="bhavishya-support-list">{supportTickets.filter(ticket => ticket.category === "general_feedback").map(ticket => <button type="button" key={ticket.ticket_id} disabled={supportBusy} className={supportTicket?.ticket_id === ticket.ticket_id ? "is-selected" : ""} onClick={() => void openSupportTicket(ticket.ticket_id)}><strong>{ticket.subject}</strong><span>{ticket.customer_email}</span><small>{ticket.status.replaceAll("_", " ")} · {new Date(ticket.created_at).toLocaleString()}</small></button>)}</div> : <p>No Help-page feedback submissions found.</p>}{supportTicket?.category === "general_feedback" ? <article className="bhavishya-review-card"><strong>{supportTicket.subject}</strong><small>{supportTicket.customer_email} · {new Date(supportTicket.created_at).toLocaleString()}</small><p>{supportTicket.message}</p></article> : null}</section> : null}
         {import.meta.env.VITE_SITE_PUBLIC_REVIEWS_ENABLED !== "true" ? <div className="bhavishya-report-empty"><h2>Review moderation is not activated</h2><p>The review interface is ready in Preview source. The isolated SQL proposal must be reviewed and approved before customer submissions or moderation can go live.</p></div> : <>
           <div className="bhavishya-support-toolbar"><label>Review status<select value={reviewStatusFilter} onChange={event => {setReviewStatusFilter(event.target.value);void loadCustomerReviews(event.target.value);}}><option value="pending">Pending approval</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="all">All reviews</option></select></label><button type="button" className="bhavishya-secondary" disabled={reviewBusy} onClick={() => void loadCustomerReviews()}>Refresh reviews</button></div>
           {reviewError ? <p className="bhavishya-error" role="alert">{reviewError}</p> : null}
@@ -712,7 +726,7 @@ export default function BhavishyaDashboardApp() {
         <>
           <div className="bhavishya-support-toolbar">
             <label>Ticket status
-              <select value={supportStatusFilter} onChange={(event) => { setSupportStatusFilter(event.target.value); void loadSupportTickets(event.target.value); }}>
+              <select value={supportStatusFilter} disabled={supportBusy} onChange={(event) => { setSupportStatusFilter(event.target.value); void loadSupportTickets(event.target.value); }}>
                 <option value="new">New</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option><option value="closed">Closed</option><option value="all">All tickets</option>
               </select>
             </label>
@@ -731,7 +745,7 @@ export default function BhavishyaDashboardApp() {
                 <p className="bhavishya-support-message">{supportTicket.message}</p>
                 <label>Update status
                   <select value={supportTicket.status} disabled={supportBusy} onChange={(event) => void updateSupportStatus(event.target.value)}>
-                    <option value="new">New</option><option value="in_progress">In progress</option><option value="resolved">Resolved</option><option value="closed">Closed</option>
+                    {[["new","New"],["in_progress","In progress"],["resolved","Resolved"],["closed","Closed"]].map(([value,label])=><option key={value} value={value} disabled={["resolved","closed"].includes(supportTicket.status)&&value!==supportTicket.status&&value!=="in_progress"}>{label}</option>)}
                   </select>
                 </label>
                 <h3>Internal notes (BHAVISHYA only)</h3>
