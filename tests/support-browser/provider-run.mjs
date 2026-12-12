@@ -16,16 +16,18 @@ try{
  await page.getByRole("button",{name:"Edit my website"}).click();
  await page.locator(".bmw-assist-reply").getByText(/Open your saved website/).waitFor();
  await query.fill("what next");await ask.click();
- assert.equal(await page.locator(".bmw-assist-turn").count(),2);
+ await page.locator(".bmw-assist-turn").nth(1).waitFor();assert.equal(await page.locator(".bmw-assist-turn").count(),2);
+ assert.notEqual(await page.locator(".bmw-assist-reply p").nth(0).textContent(),await page.locator(".bmw-assist-reply p").nth(1).textContent());
  if(enabled){
  await consent.check();await query.fill("layout preview");await ask.click();await page.waitForFunction(()=>window.pending.length===1);
  await page.getByRole("button",{name:"Switch website"}).click();await page.evaluate(()=>window.pending.shift()());
- assert.equal(await consent.isChecked(),false);assert.equal(await page.locator(".bmw-assist-turn").count(),0);
+ await page.waitForFunction(()=>!document.querySelector(".bmw-assist-consent input").checked&&document.querySelectorAll(".bmw-assist-turn").length===0);assert.equal(await consent.isChecked(),false);assert.equal(await page.locator(".bmw-assist-turn").count(),0);
  await consent.check();await query.fill("layout preview");await ask.click();await page.waitForFunction(()=>window.pending.length===1);await page.evaluate(()=>window.pending.shift()());
  await page.locator(".bmw-assist-reply").getByText(/Open your saved website/).waitFor();assert.equal(await count(),2);
  }else assert.equal(await consent.count(),0);
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ assert.match(await page.locator(".bmw-assist").evaluate(el=>getComputedStyle(el).fontFamily),/Inter|sans-serif/);
  await page.screenshot({path:"assist-"+width+"-"+enabled+".png",fullPage:true});
  console.log("ASSIST_BROWSER passed width="+width+" enabled="+enabled);
  await page.close();
