@@ -1,0 +1,36 @@
+name: Intelligent Support disposable PostgreSQL concurrency
+on:
+  push:
+    branches: ["work/intelligent-support-20261212"]
+    paths:
+      - ".github/workflows/intelligent-support-concurrency.yml"
+      - "tests/support-postgres/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: intelligent-support-concurrency
+  cancel-in-progress: true
+jobs:
+  concurrency:
+    if: github.ref_name == 'work/intelligent-support-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_PASSWORD: synthetic-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Real PostgreSQL multi-session tests with synthetic records
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash tests/support-postgres/run.sh
