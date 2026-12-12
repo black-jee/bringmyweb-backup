@@ -1,0 +1,105 @@
+// Actual published-site app and renderers, with intercepted synthetic PostgREST.
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {mkdir} from "node:fs/promises";
+import {chromium} from "playwright";
+import {BIO_PALETTES,BIO_STYLES,BIO_HEADERS,BIO_PRODUCTS,BIO_FONTS,BIO_BUTTONS,BIO_CONTACTS,BIO_FOOTERS,BIO_SECTION_LAYOUTS,applyBioDesign,applyBioStyle,applyBioSectionLayout,resolveBioDesign} from "../../src/site-studio/packages/bio-studio/design-presets.js";
+import {SKILL_PALETTES,SKILL_STYLES,applySkillPalette,applySkillStyle} from "../../src/site-studio/packages/skillbridge-education/design-presets.js";
+const origin="http://127.0.0.1:4178",host="vctyqqzedytovfsayqae.supabase.co";
+const bioId="tpl_biostudio_v1",skillId="tpl_skillbridge_education_v1",project="10000000-0000-4000-8000-000000000010",slug="fixture-learning";
+const load=async name=>JSON.parse(await readFile("src/site-studio/packages/"+name+"/default-data.json","utf8"));
+const bio=await load("bio-studio"),skill=await load("skillbridge-education");
+bio.metadata.templatePackageId=bioId;skill.metadata.templatePackageId=skillId;
+bio.sections.find(s=>s.type==="contact_info").props.whatsapp="+12025550123";
+const variants=[];
+const add=(kind,name,doc)=>variants.push({kind,name,doc});
+add("bio","default",bio);add("skill","default",skill);
+for(const id of Object.keys(BIO_STYLES))add("bio","style-"+id,applyBioStyle(bio,id));
+for(const id of Object.keys(BIO_PALETTES))add("bio","palette-"+id,applyBioDesign(bio,{palette:id}));
+for(const [key,values] of Object.entries({header:BIO_HEADERS,products:BIO_PRODUCTS,font:BIO_FONTS,button:BIO_BUTTONS,contact:BIO_CONTACTS,footer:BIO_FOOTERS}))for(const id of values)add("bio",key+"-"+id,applyBioDesign(bio,{[key]:id}));
+for(const [type,layouts] of Object.entries(BIO_SECTION_LAYOUTS))for(const id of layouts){
+ const d=applyBioSectionLayout(bio,type,id);
+ d.sections=d.sections.map(s=>s.type===type?{...s,enabled:true}:s);
+ add("bio",type+"-layout-"+id,d);
+}
+for(const id of Object.keys(SKILL_STYLES))add("skill","style-"+id,applySkillStyle(skill,id));
+for(const id of Object.keys(SKILL_PALETTES))add("skill","palette-"+id,applySkillPalette(skill,id));
+const schema=JSON.parse(await readFile("src/site-studio/packages/skillbridge-education/schema.json","utf8"));
+for(const sec of schema.sections||[]){
+ const layouts=sec.propsSchema?.properties?.layoutVariant?.enum||[];
+ if(!skill.sections.some(s=>s.type===sec.type))continue;
+ for(const id of layouts){const d=structuredClone(skill);const section=d.sections.find(s=>s.type===sec.type);section.enabled=true;section.props.layoutVariant=id;add("skill",sec.type+"-layout-"+id,d);}
+}
+const browser=await chromium.launch({headless:true});await mkdir("artifacts/combined-public",{recursive:true});
+let count=0;
+try{
+ for(const [width,height] of [[390,844],[1440,900],[320,700],[768,1024],[1024,600],[844,390]]){
+  const ctx=await browser.newContext({viewport:{width,height},serviceWorkers:"block",reducedMotion:"reduce"});let current,deny=false,rejectSubmission=false;const requests=[],unexpected=[],errors=[];
+  try{
+   await ctx.route("**/*",async route=>{
+    const q=route.request(),u=new URL(q.url()),method=q.method();
+    if(u.origin===origin&&["GET","HEAD"].includes(method))return route.continue();
+    if(u.hostname!==host){if(["image","font","stylesheet"].includes(q.resourceType()))return route.abort();unexpected.push(method+" "+u.origin+u.pathname);return route.abort();}
+    const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":q.headers()["access-control-request-headers"]||"authorization,apikey,x-client-info,content-type","content-type":"application/json"};
+    if(method==="OPTIONS")return route.fulfill({status:204,headers});
+    const payload=q.postDataJSON();requests.push({path:u.pathname,method,payload});
+    const reply=(status,data)=>route.fulfill({status,headers,body:JSON.stringify(data)});
+    if(method==="POST"&&u.pathname==="/rest/v1/rpc/get_published_site")return reply(200,deny?[]:[{project_id:project,document:current,privacy_configs:{}}]);
+    if(method==="POST"&&u.pathname==="/rest/v1/rpc/submit_site_enquiry")return rejectSubmission?reply(403,{code:"42501",message:"Synthetic denied"}):reply(200,null);
+    unexpected.push(method+" "+u.pathname);return route.abort();
+   });
+   const page=await ctx.newPage();page.on("pageerror",e=>errors.push(e.message));
+   const open=async(doc,name)=>{current=doc;await page.goto(origin+"/site/"+slug+"?case="+encodeURIComponent(name));};
+   const fit=async name=>{assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"public horizontal overflow "+name+" "+width);};
+   const submitted=()=>requests.filter(x=>x.path.endsWith("/submit_site_enquiry"));
+   // Every enumerated one-factor variant at both primary widths; all default
+   // templates also at the extra device/landscape widths.
+   for(const v of (width===390||width===1440?variants:variants.filter(x=>x.name==="default"))){
+    const prior=submitted().length;
+    await open(v.doc,v.kind+"-"+v.name);
+    const root=page.locator(v.kind==="bio"?".bio-studio":".skillbridge-template");
+    await root.waitFor();await fit(v.name);
+    if(v.kind==="bio"){
+     assert.equal(await root.locator("form").count(),0);
+     assert.ok(await root.locator('a[href^="https://wa.me/"]').count()>0,"BioStudio WhatsApp missing");
+     const design=resolveBioDesign(v.doc);
+     for(const key of ["header","products","font","button","contact","footer"])assert.equal(await root.getAttribute("data-bio-"+key),design[key]);
+    }else{
+     assert.equal(await root.getAttribute("data-skill-palette"),v.doc.metadata?.theme?.preset||"academy");
+     assert.equal(await root.locator('form input[name="name"]').count(),1);
+    }
+    assert.equal(submitted().length,prior);
+    if(v.name==="default")await page.screenshot({path:"artifacts/combined-public/"+v.kind+"-"+width+"x"+height+".png",fullPage:true,animations:"disabled"});
+    count++;
+   }
+   if(width===390||width===1440){
+    for(const [mode,email,phone] of [["email",true,false],["phone",false,true],["both",true,true],["legacy-hidden",false,false]]){
+     const d=structuredClone(skill);const s=d.sections.find(x=>x.type==="enquiry_form");Object.assign(s.props,{showEmail:email,showPhone:phone});
+     await open(d,mode);const form=page.locator('[data-section-type="enquiry_form"] form');await form.waitFor();
+     const e=form.locator('input[name="email"]'),p=form.locator('input[name="phone"]');
+     assert.equal(await e.count(),Number(email||!phone));assert.equal(await p.count(),Number(phone));
+     const before=submitted().length;
+     await form.locator('input[name="name"]').fill("Synthetic learner");await form.locator('textarea[name="message"]').fill("Synthetic question");
+     if(await e.count()){await e.fill("invalid@");await form.locator('button[type="submit"]').click();assert.equal(submitted().length,before);await e.fill("learner@example.test");}
+     if(phone)await p.fill("+12025550123");
+     await form.locator('button[type="submit"]').click();
+     await form.getByRole("status").filter({hasText:s.props.successMessage}).waitFor();
+     assert.equal(submitted().length,before+1);
+     assert.deepEqual(submitted().at(-1).payload,{p_slug:slug,p_sender_name:"Synthetic learner",p_sender_email:email||!phone?"learner@example.test":null,p_sender_phone:phone?"+12025550123":null,p_message:"Synthetic question"});
+    }
+    rejectSubmission=true;
+    await open(skill,"denied-submit");const form=page.locator('[data-section-type="enquiry_form"] form');await form.waitFor();
+    await form.locator('input[name="name"]').fill("Synthetic learner");await form.locator('input[name="email"]').fill("learner@example.test");await form.locator('textarea[name="message"]').fill("Synthetic denied message");
+    await form.locator('button[type="submit"]').click();await form.getByRole("alert").filter({hasText:"We couldn't send your enquiry"}).waitFor();
+    assert.equal(await form.getByRole("status").count(),0);rejectSubmission=false;
+   }
+   for(const state of ["expired","held","unpublished"]){
+    deny=true;const prior=submitted().length;await open(skill,state);await page.getByRole("heading",{name:"Website unavailable"}).waitFor();
+    assert.equal(await page.locator("form").count(),0);assert.equal(submitted().length,prior);deny=false;
+   }
+   assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);
+   console.log("PASS public fixture viewport",width,height);
+  }finally{await ctx.close();}
+ }
+ console.log("PUBLIC renderer cases",count,"one-factor variants",variants.length);
+}finally{await browser.close();}

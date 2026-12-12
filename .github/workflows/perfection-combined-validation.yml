@@ -144,8 +144,21 @@ jobs:
             wait "$server" || true
             trap - EXIT
           done
-      # Add reviewed full React/SDK auth and published renderer/form-to-inbox
-      # runners here before closing the corresponding preflight coverage gates.
+      - name: Actual app authentication and published renderer cases (synthetic network only)
+        env:
+          VITE_SITE_PUBLIC_ENQUIRIES_ENABLED: "true"
+          VITE_SITE_PUBLIC_FORMS_ENABLED: "true"
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/combined-auth-public.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl --fail --silent http://127.0.0.1:4178/login >/dev/null && break; sleep 1; done
+          curl --fail --silent http://127.0.0.1:4178/login >/dev/null
+          node tests/combined-browser/auth-sdk.mjs
+          node tests/combined-browser/public-renderer.mjs
+      # Full signed-in workspace, form-to-inbox and exact target-schema cases
+      # still require reviewed runners; preflight remains blocked.
       - name: Retain synthetic evidence only
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -193,6 +206,13 @@ jobs:
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: bash tests/support-postgres/run.sh
+      - name: Actual repository Support RPCs paired with review-only assurance correction
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker cp tests/security-postgres/perfection-combined-support-rpcs.sql "$PG_CONTAINER":/tmp/perfection-combined-support-rpcs.sql
+          docker exec "$PG_CONTAINER" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/perfection-combined-support-rpcs.sql
   publishing-postgres:
     needs: preflight
     runs-on: ubuntu-24.04
