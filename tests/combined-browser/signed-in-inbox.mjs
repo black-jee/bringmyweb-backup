@@ -219,7 +219,7 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
  await create.evaluate(button=>{button.click();button.click();});
  await page.waitForURL(u=>u.searchParams.get("page")==="editor-mode"&&u.searchParams.get("project")==="60000000-0000-4000-8000-000000000001");
  assert.equal(createAttempts,2);assert.equal(createdProject.status,"draft");assert.equal(createdDraft.owner_user_id,b);
- const guided=page.getByRole("region",{name:"Website setup"}),canvas=page.locator("[data-easy-editing-root]");
+ let guided=page.getByRole("region",{name:"Website setup"}),canvas=page.locator("[data-easy-editing-root]");
  await guided.or(canvas).first().waitFor();
  await guided.waitFor();await fit("first-time-guided-"+selected);
  // Exercise skip and reopen on the actual editor, retaining zero-write checks before editing.
@@ -256,6 +256,7 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
  // Exercise the saved private draft on a new tab with no tab recovery state.
  // Account A must fail at the owner-scoped project lookup, not load B's draft.
  await page.close();page=await ctx.newPage();page.on("pageerror",e=>errors.push(e.message));
+ guided=page.getByRole("region",{name:"Website setup"});canvas=page.locator("[data-easy-editing-root]");
  const privateRoute="/studio?page=editor-mode&project="+createdProject.id;
  const foreignOffset=requests.length,foreignLoadOffset=loadedDrafts.length;
  await login(A,privateRoute);
@@ -267,6 +268,7 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
  await page.goto(origin+"/site/"+createdProject.slug);await page.getByRole("heading",{name:"Website unavailable"}).waitFor();assert.equal(await page.locator(".bio-studio,.skillbridge-template").count(),0);
  await page.goto(origin+"/studio?page=profile");await page.getByRole("heading",{name:"Profile & security",exact:true}).waitFor();await logout();
  await page.close();page=await ctx.newPage();page.on("pageerror",e=>errors.push(e.message));
+ guided=page.getByRole("region",{name:"Website setup"});canvas=page.locator("[data-easy-editing-root]");
  const ownerLoadOffset=loadedDrafts.length;
  await login(B,privateRoute);await canvas.waitFor();assert.equal(await guided.count(),0);
  const restored=canvas.getByRole("region",{name:"Website preview"});
