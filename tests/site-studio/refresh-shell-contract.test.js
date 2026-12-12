@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { publicationPresentation } from "../../src/site-studio/legal/publication-recovery.js";
+import { mySitesCardPresentation } from "../../src/site-studio/refresh/my-sites-card-presentation.js";
 
 const shellPath = new URL("../../src/site-studio/refresh/StudioRefreshShell.jsx", import.meta.url);
 const shellCssPath = new URL("../../src/site-studio/refresh/studio-refresh-shell.css", import.meta.url);
@@ -65,12 +66,16 @@ test("My Sites uses a reusable site card without dropping site actions", async (
   for (const action of ["onEdit={openSite}", "onPreview={openPreview}", "onCopyLink={copyPublicLink}", "onOpenEnquiries={openEnquiries}", "onUnpublish={unpublish}"]) {
     assert.ok(workspace.includes(action), "missing site action callback: " + action);
   }
-  for (const token of ["Edit website", "Preview", "Open website", "Copy link", "Open enquiries for", "onUnpublish(site)", "Make website private", "publicationPresentation(site)", "presentation.label", "Review & republish"]) {
+  for (const token of ["Edit website", "Preview", "Open website", "Copy link", "Open enquiries for", "onUnpublish(site)", "Make website private", "publicationPresentation(site)", "presentation.label", "mySitesCardPresentation(site,access,payment)", "view.label"]) {
     assert.ok(card.includes(token), "missing site card behavior: " + token);
   }
   assert.equal(publicationPresentation({status:"draft"}).label,"Draft");
   assert.equal(publicationPresentation({status:"published"}).label,"Live");
   assert.equal(publicationPresentation({status:"published",legalPublicationStatus:"held"}).live,false);
+  const held=mySitesCardPresentation({status:"published",legalPublicationStatus:"held"});
+  assert.equal(held.label,"Review & republish");
+  assert.equal(held.action,"preview");
+  assert.equal(held.emphasize,true);
 });
 
 test("Template Gallery uses a reusable card and retains live preview and creation callbacks", async () => {

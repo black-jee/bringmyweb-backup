@@ -30,7 +30,7 @@ export function writeFlowContext(storage,scope,context,doc){
 // Read only the exact recovery record; never merge a stale revision into a newer draft.
 export function readConflictCopy(storage,scope,validate){
  if(!scope)return null;
- try{const r=JSON.parse(storage.getItem(scope));return r?.version===1&&r.scope===scope&&r.document&&validate(r.document)?r.document:null;}catch{return null;}
+ try{const r=JSON.parse(storage.getItem(scope));return r?.version===1&&r.scope===scope&&r.document&&typeof r.document==="object"&&!Array.isArray(r.document)&&validate(r.document)?r.document:null;}catch{return null;}
 }
 
 // Explicit navigation restoration, never triggered by selecting a canvas field.

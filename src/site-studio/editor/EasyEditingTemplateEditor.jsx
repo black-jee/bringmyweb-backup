@@ -131,7 +131,7 @@ export default function EasyEditingTemplateEditor({
   useEffect(()=>{try{setSmartStartDismissed(Boolean(recoveryScope&&bioTabStorage()?.getItem("bmw-smart-start-v1:"+recoveryScope)==="1"));}catch{setSmartStartDismissed(false);}},[recoveryScope]);
   const setSmartStartVisibility=visible=>{setSmartStartDismissed(!visible);try{if(recoveryScope){const storage=bioTabStorage();if(visible)storage?.removeItem("bmw-smart-start-v1:"+recoveryScope);else storage?.setItem("bmw-smart-start-v1:"+recoveryScope,"1");}}catch{}};
   const [recoveryWarning,setRecoveryWarning]=useState(recoveryStatus==="conflict"?"A newer saved draft exists. Older local edits were not automatically restored.":recoveryStatus==="invalid"||recoveryStatus==="unavailable"?"Local draft recovery is unavailable. Save changes before refreshing.":"");
-  const [flowConflict,setFlowConflict]=useState(flowEnabled&&recoveryStatus==="conflict"?"stored":"");
+  const [flowConflict,setFlowConflict]=useState(flowEnabled&&["conflict","invalid"].includes(recoveryStatus)?"stored":"");
   const conflictRef=useRef(flowConflict);conflictRef.current=flowConflict;
   const [flowSaveFailed,setFlowSaveFailed]=useState(false);
   const [flowOnline,setFlowOnline]=useState(()=>typeof navigator==="undefined"||navigator.onLine!==false);
@@ -380,7 +380,7 @@ export default function EasyEditingTemplateEditor({
     restoreEditorViewport(window,c.scroll);
   };
   const exportFlowRecovery=()=>{
-    const copy=flowConflict==="stored"?readConflictCopy(bioTabStorage(),recoveryScope,d=>validateSiteDocument(d,manifest).length===0):document;
+    const copy=flowConflict==="stored"?readConflictCopy(bioTabStorage(),recoveryScope,d=>Boolean(d&&typeof d==="object"&&!Array.isArray(d))):document;
     if(!copy){setError("Recovery copy could not be read.");return;}
     const url=URL.createObjectURL(new Blob([JSON.stringify(copy,null,2)],{type:"application/json"}));const link=window.document.createElement("a");link.href=url;link.download="bringmyweb-draft-recovery.json";link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
@@ -448,7 +448,7 @@ export default function EasyEditingTemplateEditor({
   const openFlowSections = () => { if (flowBusy) return; setFlowPreview(false); clearCanvasSelection(); setSelection(null); setPanelMode("sections"); setPanelOpen(true); };
   const customerScrollRef=useRef(0);
   const toggleFlowPreview = () => { if (flowBusy) return; if(!flowPreview){customerScrollRef.current=window.scrollY;setFlowPreview(true);}else{setFlowPreview(false);restoreEditorViewport(window,customerScrollRef.current);} };
-  if(flowEnabled&&flowConflict==="stored")return <main className="easy-editing" data-flow-edition="true"><section className="flow-conflict-panel" role="region" aria-label="Draft conflict"><h1>A newer saved version exists.</h1><p>Your older tab recovery copy has not been applied. Download it before continuing if you want to keep those edits.</p><button type="button" onClick={exportFlowRecovery}>Download older draft copy</button><button type="button" onClick={resolveStoredConflict}>Continue with newer saved version</button><button type="button" onClick={onExit}>Exit editor</button>{error&&<p role="alert">{error}</p>}</section></main>;
+  if(flowEnabled&&flowConflict==="stored")return <main className="easy-editing" data-flow-edition="true"><section className="flow-conflict-panel" role="region" aria-label="Draft conflict"><h1>{recoveryStatus==="invalid"?"A recovery copy needs review.":"A newer saved version exists."}</h1><p>{recoveryStatus==="invalid"?"Your tab recovery copy could not be safely loaded. It has not been replaced. Download it before continuing if you want to keep those edits.":"Your older tab recovery copy has not been applied. Download it before continuing if you want to keep those edits."}</p><button type="button" onClick={exportFlowRecovery}>Download older draft copy</button><button type="button" onClick={resolveStoredConflict}>Continue with newer saved version</button><button type="button" onClick={onExit}>Exit editor</button>{error&&<p role="alert">{error}</p>}</section></main>;
   if(flowEnabled&&flowPublishReview)return <FlowPublishReview templateName={templateName} brand={document.sections.find(s=>s.type==="header")?.props?.brandName} review={publishReview({packageId:manifest.packageId,document,definitions:sectionDefinitions,issues,online:flowOnline,conflict:Boolean(flowConflict),busy:flowBusy})} changes={sessionChangeSummary(publishSessionStart.current,document)} busy={flowBusy} error={error} onClose={()=>{if(!operationRef.current)setFlowPublishReview(false);}} onFix={type=>{if(operationRef.current)return;setFlowPublishReview(false);openStackEditing(type);}} onContinue={publish}/>;
   if(flowEnabled&&flowPreview&&Renderer)return <FlowCustomerView document={document} assetUrls={assetUrls} Renderer={Renderer} packageId={manifest.packageId} initialDevice={previewDevice} onClose={toggleFlowPreview}/>;
   return <main className="easy-editing" data-flow-edition={flowEnabled ? "true" : undefined} data-flow-preview={flowEnabled && flowPreview ? "true" : undefined} data-easy-editing-root data-theme="light" data-creative-device={isBio?previewDevice:undefined} data-creative-tour={tourStep||undefined}>

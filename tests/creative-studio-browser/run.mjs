@@ -44,4 +44,110 @@ try{
   console.log("PASS",template,viewport.width,"preview, local journey, publication review, no live service calls");
   await context.close();
  }
+
+ // Additional integrated interactions use fresh, entirely synthetic drafts.
+ for(const template of ["bio","skill"]){
+  const context=await browser.newContext({viewport:{width:1280,height:900}});
+  const page=await context.newPage(),errors=[],external=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await context.route("**/*",route=>{const url=route.request().url();if(url.startsWith("http://127.0.0.1:4178/"))return route.continue();external.push(url);return route.abort();});
+  const start=performance.now();
+  await page.goto("http://127.0.0.1:4178/tests/creative-studio-browser/index.html?template="+template);
+  await page.locator(".flow-smart-start").waitFor();
+  await page.getByRole("button",{name:"Hide website setup"}).click();
+  await page.getByRole("button",{name:"Website setup",exact:true}).click();
+  await page.locator(".flow-smart-start").waitFor();
+  await page.locator(".ss-editor-content-action").click();
+  await page.locator(".flow-content-list button").filter({hasText:template==="bio"?"Business name":"Academy name"}).click();
+  const name=page.locator(".easy-editing__panel .easy-editing__field input[type=text]").first();
+  const original=await name.inputValue();
+  await page.getByRole("checkbox",{name:"Update matching footer text with my name"}).check();
+  await name.fill("Synthetic business");
+  await page.getByRole("button",{name:"Close editing panel"}).click();
+  await page.getByRole("button",{name:"Undo",exact:true}).click();
+  await page.locator(".ss-editor-content-action").click();
+  await page.locator(".flow-content-list button").filter({hasText:template==="bio"?"Business name":"Academy name"}).click();
+  assert.equal(await name.inputValue(),original);
+  await page.getByRole("button",{name:"Close editing panel"}).click();
+  await page.getByRole("button",{name:"Redo",exact:true}).click();
+  await page.getByRole("button",{name:"Save changes",exact:true}).click();
+  await page.waitForFunction(()=>window.flowFixture.document?.sections.find(s=>s.type==="header")?.props.brandName==="Synthetic business");
+  assert.ok((await page.evaluate(()=>window.flowFixture.document.sections.find(s=>s.type==="footer").props.copyrightText)).includes("Synthetic business"));
+  // Whole-site design staging: cancel once, then apply one reversible look.
+  await page.locator(".ss-editor-layout-action").click();
+  await page.locator('.bio-ps5-dock [data-tool="styles"]').click();
+  const choice=page.locator('.bio-style-rail button[aria-pressed="false"]').first();
+  await choice.click();
+  await page.getByRole("button",{name:"Before & after",exact:true}).click();
+  await page.getByRole("button",{name:"Show new look",exact:true}).click();
+  await page.locator(".flow-design-confirm").getByRole("button",{name:"Cancel",exact:true}).click();
+  assert.equal(await page.getByRole("button",{name:"Apply design",exact:true}).isDisabled(),true);
+  await choice.click();
+  await page.getByRole("button",{name:"Save this look",exact:true}).click();
+  await page.getByRole("button",{name:"Apply design",exact:true}).click();
+  await page.locator(".bio-ps5-done").click();
+  await page.locator(".ss-editor-content-action").waitFor();
+  // Restore an existing hidden section (never delete it).
+  await page.getByRole("button",{name:"Sections Manage your site"}).click();
+  await page.locator(".flow-section-filter button").filter({hasText:"Hidden"}).click();
+  const before=await page.locator(".flow-section-row").count();
+  await page.locator(".flow-section-title").first().click();
+  await page.getByRole("button",{name:"Restore section",exact:true}).click();
+  assert.equal(await page.locator(".flow-section-row").count(),before-1);
+  await page.getByRole("button",{name:"Close editing panel"}).click();
+  // Shared catalogue, flexible price, real crop UI and mocked failed upload.
+  await page.locator(".ss-editor-content-action").click();
+  await page.locator(".flow-content-list button").filter({hasText:template==="bio"?"Your products":"Your courses"}).click();
+  const noun=template==="bio"?"product":"course";
+  await page.locator(".flow-items-heading").getByRole("button",{name:"Add "+noun}).click();
+  await page.locator(".flow-item-add-form input").fill("Synthetic "+noun);
+  await page.locator(".flow-item-add-form").getByRole("button",{name:"Continue",exact:true}).click();
+  await page.locator(".flow-item-live").waitFor();
+  await page.locator(".bio-tool-card label").filter({hasText:template==="bio"?"Price · Optional":"Fee or course details"}).locator("input").fill("On request");
+  const png=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=64;c.height=64;const g=c.getContext("2d");g.fillStyle="#456789";g.fillRect(0,0,64,64);return c.toDataURL("image/png").split(",")[1];});
+  await page.locator('.flow-items input[type="file"]').setInputFiles({name:"fixture.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
+  const crop=page.getByRole("dialog",{name:"Adjust photo"});
+  await crop.waitFor();
+  await crop.getByRole("button",{name:"Fit whole photo"}).click();
+  await crop.getByRole("button",{name:"Apply photo"}).click();
+  await page.getByText(/Synthetic upload failure/).first().waitFor();
+  await page.locator(".bio-product-complete").getByRole("button",{name:"Save "+noun}).click();
+  await page.locator(".flow-item-grid").waitFor();
+  const saved=await page.evaluate(()=>window.flowFixture.document);
+  const added=saved.sections.find(s=>s.type===(template==="bio"?"products":"services")).props.items.find(i=>i.title==="Synthetic "+noun);
+  assert.equal(added[template==="bio"?"price":"priceOrMeta"],"On request");assert.equal(added.assetId,"");
+  await page.locator(".bio-ps5-done").click();
+  await page.locator(".ss-editor-content-action").waitFor();
+  if(template==="skill"){
+   await page.locator(".ss-editor-content-action").click();
+   await page.locator(".flow-content-list button").filter({hasText:"Edit form"}).click();
+   const fields=page.locator(".flow-form-field input[type=checkbox]");
+   await fields.nth(2).uncheck();assert.equal(await fields.nth(1).isDisabled(),true);await fields.nth(2).check();
+   await page.getByRole("button",{name:"Close editing panel"}).click();
+  }
+  // Offline guard retains dirty data; reconnect and acknowledge only the saved snapshot.
+  await page.locator(".ss-editor-content-action").click();
+  await page.locator(".flow-content-list button").filter({hasText:template==="bio"?"Business name":"Academy name"}).click();
+  await name.fill("Offline preserved name");
+  await context.setOffline(true);
+  await page.getByText(/Offline · Draft retained in this tab/).first().waitFor();
+  assert.equal(await page.getByRole("button",{name:"Save changes",exact:true}).isDisabled(),true);
+  await context.setOffline(false);
+  await page.getByRole("button",{name:"Close editing panel"}).click();
+  await page.getByRole("button",{name:"Save changes",exact:true}).click();
+  await page.waitForFunction(()=>window.flowFixture.document?.sections.find(s=>s.type==="header")?.props.brandName==="Offline preserved name");
+  assert.deepEqual(errors,[]);assert.equal(external.filter(url=>/supabase\.co|razorpay\.com|wa\.me/.test(url)).length,0);
+  console.log("PASS integrated editor",template,"setup, content sync, undo/redo, staged design, section restore, collection and failed crop upload, offline recovery",Math.round(performance.now()-start)+"ms");
+  await context.close();
+ }
+ const recoveryContext=await browser.newContext({acceptDownloads:true});
+ const recoveryPage=await recoveryContext.newPage();
+ await recoveryPage.goto("http://127.0.0.1:4178/tests/creative-studio-browser/index.html?template=bio&recovery=invalid");
+ await recoveryPage.getByRole("heading",{name:"A recovery copy needs review."}).waitFor();
+ assert.equal(await recoveryPage.getByRole("button",{name:"Save changes",exact:true}).count(),0);
+ const [download]=await Promise.all([recoveryPage.waitForEvent("download"),recoveryPage.getByRole("button",{name:"Download older draft copy"}).click()]);
+ assert.equal(download.suggestedFilename(),"bringmyweb-draft-recovery.json");
+ assert.equal(await recoveryPage.evaluate(()=>window.flowFixture.saves),0);
+ await recoveryContext.close();
+ console.log("PASS invalid scoped recovery copy export; no save or automatic overwrite");
 }finally{await browser.close();}
