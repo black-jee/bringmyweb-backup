@@ -1581,17 +1581,17 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     setEnquirySearch(""); setEnquiryTypeFilter("all"); setEnquiryContactFilter("all"); setEnquirySort("newest"); setSubmissionStatusFilter("all");
     try {
       try {
-        const { data: draftMeta, error: draftMetaError } = await supabase
+        const { data: draftMeta, error: draftMetaError } = await withWorkspaceRequestTimeout(supabase
           .from("site_drafts")
           .select("id")
           .eq("project_id", site.id)
           .eq("owner_user_id", user.id)
           .order("updated_at", { ascending: false })
           .limit(1)
-          .maybeSingle();
+          .maybeSingle(),"Finding your enquiry template");
         if (draftMetaError) throw draftMetaError;
-        if (draftMeta?.id) {
-          const draftRecord = await loadRegisteredTemplateDraft(adapter, draftMeta.id);
+        if (draftMeta?.id && requestId === inboxRequestRef.current) {
+          const draftRecord = await withWorkspaceRequestTimeout(loadRegisteredTemplateDraft(adapter, draftMeta.id),"Loading your enquiry template");
           if (requestId === inboxRequestRef.current) setInboxPackageId(draftRecord?.packageId || "");
         }
       } catch {
@@ -1599,15 +1599,15 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       }
       if (requestId !== inboxRequestRef.current) return;
       const [{ data, count:legacyTotal,error: queryError }, { data: structuredRows,count:structuredTotal,error: structuredError }] = await Promise.all([
-        supabase.from("site_enquiries")
+        withWorkspaceRequestTimeout(supabase.from("site_enquiries")
           .select("id,sender_name,sender_email,sender_phone,message,created_at",{count:"exact"})
           .eq("project_id", site.id)
           .eq("owner_user_id", user.id)
-          .order("created_at", { ascending: false }),
-        supabase.from("site_form_submissions")
+          .order("created_at", { ascending: false }),"Loading your enquiries"),
+        withWorkspaceRequestTimeout(supabase.from("site_form_submissions")
           .select("id,form_id,form_version,form_title_snapshot,answers_snapshot,summary_snapshot,status,submitted_at,expires_at,retention_anchor_pending",{count:"exact"})
           .eq("project_id", site.id)
-          .order("submitted_at", { ascending: false })
+          .order("submitted_at", { ascending: false }),"Loading your form responses")
       ]);
       if (queryError) throw queryError;
       if (structuredError) throw structuredError;
