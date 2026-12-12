@@ -1,0 +1,60 @@
+name: Support visual evidence only (no deployment)
+on:
+  push:
+    branches: ["work/master-integration-20261212"]
+    paths:
+      - ".github/workflows/master-support-visual-evidence.yml"
+      - "tests/support-browser/visual.mjs"
+permissions:
+  contents: read
+concurrency:
+  group: master-support-visual-evidence
+  cancel-in-progress: true
+jobs:
+  evidence:
+    if: github.ref_name == 'work/master-integration-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - name: Verify exact green application tree
+        run: |
+          git diff --exit-code f3059fa641d11faa89ebfa4ddad59645e315e6b4 HEAD -- . ':(exclude).github/workflows/master-support-visual-evidence.yml' ':(exclude)tests/support-browser/visual.mjs'
+          node --input-type=module -e 'import fs from "node:fs"; if(JSON.parse(fs.readFileSync("vercel.json","utf8")).git.deploymentEnabled["work/master-integration-20261212"]!==false) process.exit(1)'
+      - name: Install locked dependencies and pinned Chromium
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Capture synthetic Support screens and preserve existing assertions
+        env:
+          VITE_SITE_SUPPORT_THREADS_ENABLED: "true"
+          VITE_SITE_SUPPORT_INTELLIGENCE_ENABLED: "true"
+          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4179 --strictPort >/tmp/support-visual.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4179/tests/support-browser/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/support-browser/visual.mjs
+          test "$(find artifacts/support-visual -name '*.png' | wc -l)" -eq 10
+      - name: Retain actual Support render evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: support-visual-evidence
+          path: artifacts/support-visual/*.png
+          if-no-files-found: error
+          retention-days: 5
