@@ -7,6 +7,7 @@ try{
   page.on("pageerror",e=>errors.push(e.message));
   await context.route("**/*",route=>{const url=route.request().url();if(url.startsWith("http://127.0.0.1:4178/"))return route.continue();network.push(url);return route.abort();});
   await page.goto("http://127.0.0.1:4178/tests/creative-studio-browser/index.html?template="+template);
+  if(await page.locator(".guided-question").count())await page.getByRole("button",{name:"Skip setup",exact:true}).click();
   await page.getByRole("button",{name:"Preview",exact:true}).waitFor({timeout:15000});
   await page.getByRole("button",{name:"Preview",exact:true}).click();
   await page.getByRole("button",{name:"Test website",exact:true}).click();
@@ -53,10 +54,10 @@ try{
   await context.route("**/*",route=>{const url=route.request().url();if(url.startsWith("http://127.0.0.1:4178/"))return route.continue();external.push(url);return route.abort();});
   const start=performance.now();
   await page.goto("http://127.0.0.1:4178/tests/creative-studio-browser/index.html?template="+template);
-  await page.locator(".flow-smart-start").waitFor();
-  await page.getByRole("button",{name:"Hide website setup"}).click();
+  if(await page.locator(".guided-question").count())await page.getByRole("button",{name:"Skip setup",exact:true}).click();
   await page.getByRole("button",{name:"Website setup",exact:true}).click();
-  await page.locator(".flow-smart-start").waitFor();
+  await page.locator(".guided-question").waitFor();
+  await page.getByRole("button",{name:"Skip setup",exact:true}).click();
   await page.locator(".ss-editor-content-action").click();
   await page.locator(".flow-content-list button").filter({hasText:template==="bio"?"Business name":"Academy name"}).click();
   const name=page.locator(".easy-editing__panel .easy-editing__field input[type=text]").first();
@@ -150,4 +151,33 @@ try{
  assert.equal(await recoveryPage.evaluate(()=>window.flowFixture.saves),0);
  await recoveryContext.close();
  console.log("PASS invalid scoped recovery copy export; no save or automatic overwrite");
+
+ for(const template of ["bio","skill"])for(const viewport of [{width:390,height:844},{width:1280,height:900}]){
+  const ctx=await browser.newContext({viewport}),page=await ctx.newPage(),errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await ctx.route("**/*",route=>route.request().url().startsWith("http://127.0.0.1:4178/")?route.continue():route.abort());
+  await page.goto("http://127.0.0.1:4178/tests/creative-studio-browser/index.html?template="+template);
+  if(await page.locator(".guided-question").count()===0)await page.getByRole("button",{name:"Website setup",exact:true}).click();
+  await page.locator(".guided-question").waitFor();
+  const preview=page.locator(".guided-preview-site"),question=page.locator(".guided-question");
+  const p=await preview.boundingBox(),q=await question.boundingBox();assert.ok(viewport.width===390?q.y>p.y:q.x>p.x);
+  await page.locator("#guided-answer").fill("Guided synthetic brand");
+  await preview.getByText("Guided synthetic brand",{exact:true}).first().waitFor();
+  await page.getByRole("button",{name:"Continue",exact:true}).click();
+  await page.locator("#guided-answer").fill("Guided synthetic introduction");
+  await page.getByRole("button",{name:"Continue",exact:true}).click();
+  await page.locator("#guided-answer").fill("123");assert.equal(await page.getByRole("button",{name:"Continue",exact:true}).isDisabled(),true);
+  await page.locator("#guided-answer").fill("+91 98765 43210");
+  await page.getByRole("button",{name:"Continue",exact:true}).click();
+  await page.getByRole("button",{name:"Botanical",exact:true}).click();
+  await page.getByRole("button",{name:"Finish setup",exact:true}).click();
+  await page.locator(".guided-primary").click();
+  await page.getByRole("button",{name:"Save changes",exact:true}).click();
+  await page.waitForFunction(()=>window.flowFixture.document?.sections.find(s=>s.type==="header")?.props.brandName==="Guided synthetic brand");
+  assert.equal(await page.evaluate(()=>window.flowFixture.document.metadata.theme.preset),"sage");
+  assert.equal(await page.evaluate(()=>window.flowFixture.publications),0);
+  assert.deepEqual(errors,[]);
+  console.log("PASS approved guided experience",template,viewport.width,"live answers, palette, existing draft save");
+  await ctx.close();
+ }
 }finally{await browser.close();}

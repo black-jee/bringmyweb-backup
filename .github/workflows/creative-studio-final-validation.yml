@@ -1,7 +1,7 @@
 name: Creative Studio independent validation (no deployment)
 on:
   push:
-    branches: ["work/editor-flow-phase01-20261212"]
+    branches: ["work/editor-guided-premium-20261212"]
     paths:
       - ".github/workflows/creative-studio-final-validation.yml"
       - "src/site-studio/editor/**"
@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   validate:
-    if: github.ref_name == 'work/editor-flow-phase01-20261212'
+    if: github.ref_name == 'work/editor-guided-premium-20261212'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -28,7 +28,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - name: Verify deployment exclusion
-        run: node --input-type=module -e 'import {readFileSync} from "node:fs"; if(JSON.parse(readFileSync("vercel.json","utf8")).git.deploymentEnabled["work/editor-flow-phase01-20261212"]!==false) process.exit(1)'
+        run: node --input-type=module -e 'import {readFileSync} from "node:fs"; if(JSON.parse(readFileSync("vercel.json","utf8")).git.deploymentEnabled["work/editor-guided-premium-20261212"]!==false) process.exit(1)'
       - name: Complete build and existing prebuild suite
         run: npm run build
       - name: Install pinned synthetic browser test runner
