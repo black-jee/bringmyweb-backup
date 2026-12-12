@@ -137,6 +137,20 @@ body:has(.bh){margin:0;background:#f8fafc;background-image:radial-gradient(at 88
 .bh .bh-value-connection strong{display:block;color:var(--ink);font-size:.9rem;line-height:1.4;margin-bottom:3px}
 .bh .bh-value-note{color:var(--ink-soft);font-size:.78rem;line-height:1.5}
 @media(max-width:760px){.bh .bh-value-panel{grid-template-columns:minmax(0,1fr);gap:12px}.bh .bh-value-site{gap:18px}.bh .bh-value-dashboard{padding:16px}.bh .bh-value-item{gap:10px}.bh .bh-value-icon{width:38px;height:38px}}
+/* Compact featured catalogue, independent of sample renderer. */
+.bh .bh-featured{padding:0 0 clamp(32px,5vw,56px)}
+.bh .bh-featured-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.bh .bh-featured-heading h2{color:var(--ink);-webkit-text-fill-color:var(--ink);font-size:clamp(1.55rem,3vw,2.35rem);line-height:1.2;letter-spacing:-.03em;font-weight:800}
+.bh .bh-featured-heading p{margin-top:6px;color:var(--ink-soft);font-size:.95rem}
+.bh .bh-featured-browse,.bh .bh-featured-card a{display:inline-flex;align-items:center;gap:7px;min-height:44px;color:var(--accent);font-weight:700;font-size:.9rem}
+.bh .bh-featured-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.bh .bh-featured-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-width:0;padding:18px;border:1px solid var(--line);border-radius:var(--radius-lg);background:white;box-shadow:var(--shadow-sm)}
+.bh .bh-featured-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--accent-soft);color:var(--accent)}
+.bh .bh-featured-card small,.bh .bh-featured-note{color:var(--muted);font-size:.79rem}
+.bh .bh-featured-card h3{color:var(--ink);-webkit-text-fill-color:var(--ink);font-size:1.12rem;line-height:1.35;font-weight:750;overflow-wrap:anywhere}
+.bh .bh-featured-card p{color:var(--ink-soft);font-size:.9rem;line-height:1.5;flex:1}
+.bh .bh-featured-connection{color:var(--accent);font-size:.8rem;font-weight:650}
+.bh .bh-featured-note{margin-top:10px}
 .bh-simple{padding:48px 0;border-top:1px solid var(--line);scroll-margin:135px}
 .bh-section-heading{display:grid;gap:10px;margin-bottom:28px}
 .bh h2{font-size:clamp(1.7rem,3.2vw,2.45rem);font-weight:800;letter-spacing:-.04em;line-height:1.15}

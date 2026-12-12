@@ -3,18 +3,19 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {runInNewContext} from "node:vm";
 import ts from "typescript";
+import * as featuredModel from "../../src/site-studio/commercial/landing-featured-templates.js";
 
 // Execute the real component's event handlers with a minimal deterministic hook harness.
 // This is component-logic coverage, not a DOM/browser or backend integration test.
 const source=readFileSync(new URL("../../src/site-studio/commercial/BusinessHome.jsx",import.meta.url),"utf8");
 const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.React,module:ts.ModuleKind.CommonJS,esModuleInterop:true}}).outputText;
-function harness(legalPreview=false,affiliateEnabled=false,supportEnabled=false){
+function harness(legalPreview=false,affiliateEnabled=false,supportEnabled=false,featuredReleases=[]){
   const state=[];let cursor=0;
   const react={createElement:(type,props,...children)=>({type,props:props||{},children}),useState(initial){const index=cursor++;if(!(index in state))state[index]=initial;return [state[index],value=>{state[index]=typeof value==="function"?value(state[index]):value;}];}};
   const exports={};
   const denied=()=>{throw new Error("Public sample attempted an external side effect");};
-  runInNewContext(compiled,{exports,URL,encodeURIComponent,require:id=>{if(id==="react")return react;if(id==="./business-home.css")return {};if(id==="lucide-react")return new Proxy({},{get:(_,name)=>String(name)});return denied();},fetch:denied,XMLHttpRequest:denied,navigator:{sendBeacon:denied},window:{open:denied,location:{assign:denied,replace:denied}},localStorage:{setItem:denied},sessionStorage:{setItem:denied}});
-  return ()=>{cursor=0;return exports.default({legalPreview,affiliateEnabled,supportEnabled});};
+  runInNewContext(compiled,{exports,URL,encodeURIComponent,require:id=>{if(id==="react")return react;if(id==="./business-home.css")return {};if(id==="./landing-featured-templates.js")return featuredModel;if(id==="lucide-react")return new Proxy({},{get:(_,name)=>String(name)});return denied();},fetch:denied,XMLHttpRequest:denied,navigator:{sendBeacon:denied},window:{open:denied,location:{assign:denied,replace:denied}},localStorage:{setItem:denied},sessionStorage:{setItem:denied}});
+  return ()=>{cursor=0;return exports.default({legalPreview,affiliateEnabled,supportEnabled,featuredReleases});};
 }
 function nodes(x){return Array.isArray(x)?x.flatMap(nodes):x&&typeof x==="object"&&x.type?[x,...nodes(x.children)]:[];}
 function words(x){return Array.isArray(x)?x.map(words).join(""):x&&typeof x==="object"?words(x.children):typeof x==="string"?x:"";}
@@ -166,4 +167,29 @@ test("value panel remains scoped to the landing page and collapses to one column
  assert.match(css,/@media\(max-width:760px\)\{\.bh \.bh-value-panel\{grid-template-columns:minmax\(0,1fr\)/);
  assert.match(css,/\.bh \.bh-value-heading h2\{color:var\(--ink\);-webkit-text-fill-color:var\(--ink\)/);
  assert.match(css,/\.bh \.bh-value-dashboard\{[^}]*background:var\(--accent-soft\)/);
+});
+
+test("featured section hides without authoritative releases while original sample path remains",()=>{
+ const tree=harness()();
+ assert.ok(!nodes(tree).some(n=>n.props.className==="bh-featured"));
+ assert.equal(nodes(tree).filter(n=>n.type==="a"&&n.props.href.startsWith("/signup?")).length,3);
+});
+test("featured links retain release identity, order and capability distinction independently of sample selection",()=>{
+ const rows=featuredModel.FEATURED_TEMPLATE_CATALOGUE.map(c=>({package_id:c.packageId,package_version:c.packageVersion,schema_version:c.schemaVersion,is_active:true}));
+ const render=harness(false,false,false,rows);
+ for(const tree of [render(),click(render,"I teach or coach")]){
+  const section=nodes(tree).find(n=>n.props.className==="bh-featured");
+  assert.ok(section);assert.match(words(section),/Featured Templates/);assert.doesNotMatch(words(section),/trending/i);
+  const cards=nodes(section).filter(n=>n.props.className==="bh-featured-card");
+  assert.deepEqual(cards.map(n=>n.props["data-package-id"]),Array.from(featuredModel.FEATURED_TEMPLATE_ORDER));
+  for(const card of cards){
+   const a=nodes(card).find(n=>n.type==="a"),url=new URL(a.props.href,"https://example.invalid");
+   assert.equal(url.pathname,"/signup");assert.equal(url.searchParams.get("next"),"/studio?page=template-preview&template="+card.props["data-package-id"]);
+  }
+  assert.ok(nodes(section).some(n=>n.type==="a"&&n.props.href===featuredModel.templateGallerySignupHref));
+  assert.match(words(cards[0]),/WhatsApp contact/);assert.doesNotMatch(words(cards[0]),/Enquiry management/);
+  assert.match(words(cards[1]),/Enquiry management/);
+  assert.ok(!nodes(section).some(n=>n.type==="form"||n.props.onSubmit));
+ }
+ assert.ok(!nodes(harness(false,false,false,rows.map(r=>({...r,package_version:"wrong"})))()).some(n=>n.props.className==="bh-featured"));
 });

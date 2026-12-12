@@ -6,6 +6,12 @@ on:
       - "src/site-studio/commercial/BusinessHome.jsx"
       - "src/site-studio/commercial/business-home.css"
       - "tests/site-studio/business-home-interactions.test.js"
+      - "tests/site-studio/landing-featured-templates.test.js"
+      - "tests/site-studio/public-homepage-entry.test.js"
+      - "src/site-studio/commercial/landing-featured-templates.js"
+      - "src/site-studio/SiteStudioApp.jsx"
+      - "src/site-studio/packages/registry.js"
+      - "src/site-studio/packages/**/schema.json"
       - ".github/workflows/landing-intelligence-validation.yml"
 permissions:
   contents: read
@@ -29,7 +35,7 @@ jobs:
       - name: Verify deployment exclusion
         run: node --input-type=module -e 'import fs from "node:fs"; import assert from "node:assert/strict"; assert.equal(JSON.parse(fs.readFileSync("vercel.json","utf8")).git.deploymentEnabled["work/landing-intelligence-20261212"],false)'
       - name: Focused landing and authentication regression
-        run: node --test tests/site-studio/business-home-interactions.test.js tests/site-studio/public-homepage-entry.test.js tests/site-studio/auth-routing.test.js
+        run: node --test tests/site-studio/business-home-interactions.test.js tests/site-studio/landing-featured-templates.test.js tests/site-studio/public-homepage-entry.test.js tests/site-studio/auth-routing.test.js
       - name: Existing release contracts
         run: npm run test:release
       - name: Existing full JavaScript regression suite

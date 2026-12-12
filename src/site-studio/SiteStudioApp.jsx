@@ -24,6 +24,7 @@ import "./familiar-flow-system.css";
 import { AUTH_RETURN_TO_KEY, getOAuthCallbackError, getSafeSiteStudioReturnTo, getSiteStudioAuthMode, isPasswordRecoveryCallback } from "./auth/auth-routing.js";
 
 const BusinessHome = lazy(() => import("./commercial/BusinessHome.jsx"));
+import {readFeaturedReleaseRows} from "./commercial/landing-featured-templates.js";
 
 function SiteStudioLoading({ title = "Opening your workspace", message = "Preparing your secure workspace…" }) {
   return <StudioLoadingState title={title} description={message} variant="cards" count={3}/>;
@@ -65,6 +66,17 @@ export default function SiteStudioApp() {
   });
   const canOpenSiteStudio = deploymentAccess.allowed;
   const canResolveAuth = canOpenSiteStudio || deploymentAccess.status === "production-schema-pending";
+  const [featuredReleases,setFeaturedReleases]=useState([]);
+  const showFeaturedCatalogue=isPublicHomeRoute&&canOpenSiteStudio&&!callbackNotice&&!passwordRecovery&&!canShowLegalDraft(deploymentAccess,window.location.search)&&!isCommercialReviewRoute({environment:deploymentEnvironment,supabaseUrl:SUPABASE_URL,allowed:deploymentAccess.allowed,search:window.location.search});
+  useEffect(()=>{
+    setFeaturedReleases([]);
+    if(!showFeaturedCatalogue)return;
+    const controller=new AbortController();
+    const timeout=setTimeout(()=>controller.abort(),5000);
+    let active=true;
+    readFeaturedReleaseRows(supabase,controller.signal).then(rows=>{if(active&&!controller.signal.aborted)setFeaturedReleases(rows);}).finally(()=>clearTimeout(timeout));
+    return()=>{active=false;clearTimeout(timeout);controller.abort();};
+  },[showFeaturedCatalogue]);
 
   const signOut = async () => {
     if (signOutInFlight.current) return;
@@ -328,7 +340,7 @@ export default function SiteStudioApp() {
   if (isPublicHomeRoute && isCommercialReviewRoute({environment:deploymentEnvironment,supabaseUrl:SUPABASE_URL,allowed:deploymentAccess.allowed,search:window.location.search})) return <Suspense fallback={<SiteStudioLoading title="Opening pricing review"/>}><LazyCommercialReview/></Suspense>;
   if (isPublicHomeRoute && canShowLegalDraft(deploymentAccess, window.location.search)) return <Suspense fallback={<SiteStudioLoading title="Opening policy drafts"/>}><LazyLegalDraftCentre/></Suspense>;
   if (isPublicHomeRoute && callbackNotice) return <SiteStudioAuthExperience mode="signup" notice={callbackNotice}/>;
-  if (isPublicHomeRoute) return <Suspense fallback={<SiteStudioLoading title="Opening Bring My Web"/>}><BusinessHome affiliateEnabled={canOpenSiteStudio&&AFFILIATE_ENABLED} supportEnabled={canOpenSiteStudio&&import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED==="true"} legalPreview={canShowLegalDraft(deploymentAccess,"?legal-preview=1")}/></Suspense>;
+  if (isPublicHomeRoute) return <Suspense fallback={<SiteStudioLoading title="Opening Bring My Web"/>}><BusinessHome affiliateEnabled={canOpenSiteStudio&&AFFILIATE_ENABLED} supportEnabled={canOpenSiteStudio&&import.meta.env.VITE_SITE_CUSTOMER_SUPPORT_ENABLED==="true"} legalPreview={canShowLegalDraft(deploymentAccess,"?legal-preview=1")} featuredReleases={showFeaturedCatalogue?featuredReleases:[]}/></Suspense>;
   if (!canResolveAuth || isPublicRoute) {
     const productionPending = deploymentAccess.status === "production-schema-pending";
     const title = productionPending ? "Production Site Studio setup pending" : "Site Studio is safely paused";

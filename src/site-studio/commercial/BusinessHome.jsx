@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { ArrowRight, ArrowUpRight, Check, Globe2, GraduationCap, ShoppingBag, MessageCircle, BookOpen, Link2, Palette, Headphones, Handshake, Monitor, Smartphone, X, LayoutDashboard, PencilLine, Users } from "lucide-react";
 import "./business-home.css";
+import {selectFeaturedTemplates,featuredSignupHref,templateGallerySignupHref} from "./landing-featured-templates.js";
 
 // All content below is illustrative. Never use these data to create a draft or send an enquiry.
 const photo=(id,slug,alt,fallback)=>({id,src:"https://images.pexels.com/photos/"+id+"/pexels-photo-"+id+".jpeg?auto=compress&cs=tinysrgb&w=640",credit:"https://www.pexels.com/photo/"+slug+"-"+id+"/",alt,fallback:"/sample-content/"+fallback+".svg"});
@@ -13,13 +14,14 @@ const helpHref="/login?next="+encodeURIComponent("/studio?page=help");
 const affiliateHref="/login?next="+encodeURIComponent("/studio?page=affiliate");
 const startHref=goal=>"/signup?next="+encodeURIComponent("/studio?page=template-preview&template="+businesses[goal].packageId);
 
-export default function BusinessHome({legalPreview=false,affiliateEnabled=false,supportEnabled=false}){
+export default function BusinessHome({legalPreview=false,affiliateEnabled=false,supportEnabled=false,featuredReleases=[]}){
  const [goal,setGoal]=useState("sell");
  const [theme,setTheme]=useState(0);
  const [mobile,setMobile]=useState(false);
  const [enquiry,setEnquiry]=useState(false);
  const [failedPhotos,setFailedPhotos]=useState({});
  const seller=goal==="sell",business=businesses[goal],colour=colours[theme];
+ const featured=selectFeaturedTemplates(undefined,undefined,featuredReleases);
  function chooseGoal(next){setGoal(next);setEnquiry(false);}
  const renderPhoto=(p,hero=false)=>failedPhotos[p.id]===2?<div className="bh-photo-fallback" role="img" aria-label={p.alt}>{seller?<ShoppingBag size={38}/>:<GraduationCap size={38}/>}<small>{p.alt}</small></div>:<img key={p.id} src={failedPhotos[p.id]===1?p.fallback:p.src} alt={p.alt} width={320} height={240} loading={hero?"eager":"lazy"} decoding="async" referrerPolicy="no-referrer" onError={()=>setFailedPhotos(v=>({...v,[p.id]:Math.min(2,(v[p.id]||0)+1)}))}/>;
  return <div className="bh">
@@ -34,7 +36,7 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
        <span className="bh-hero-eyebrow">Website &amp; management platform</span>
        <h1>Your website.<br/><em>Your personal dashboard.</em></h1>
        <p className="bh-lead">Create a professional website, update it yourself and connect with customers. Manage your content and supported customer enquiries in your private dashboard.</p>
-       <div className="bh-goal-wrap"><div className="bh-goal-label">Choose a website to get started</div><div className="bh-goals" role="group" aria-label="Your business goal">
+       <div className="bh-goal-wrap"><div className="bh-goal-label">Try a sample website</div><div className="bh-goals" role="group" aria-label="Your business goal">
          {Object.entries(businesses).map(([key,item])=>{const Icon=key==="sell"?ShoppingBag:GraduationCap;return <button key={key} type="button" aria-pressed={goal===key} onClick={()=>chooseGoal(key)}><span className="bh-goal-top"><span className="bh-goal-icon"><Icon size={20}/></span><span className="bh-goal-check" aria-hidden="true"><Check size={14}/></span></span><span className="bh-goal-copy"><strong>{item.choice}</strong><small>{item.detail}</small></span></button>;})}
        </div></div>
        <div className="bh-cta-stack"><a className="bh-primary bh-main-cta" href={startHref(goal)}>Create my website — free <ArrowRight size={20}/></a>
@@ -83,6 +85,11 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
       </div>
      </div>
     </section>
+    {featured.length>0&&<section className="bh-featured" aria-labelledby="bh-featured-title">
+     <div className="bh-featured-heading"><div><h2 id="bh-featured-title">Featured Templates</h2><p>Choose a design for your business. Sign up to explore the full collection.</p></div><a className="bh-featured-browse" href={templateGallerySignupHref}>Explore all templates <ArrowRight size={16} aria-hidden="true"/></a></div>
+     <div className="bh-featured-grid">{featured.map(item=>{const Icon=item.icon==="shop"?ShoppingBag:item.icon==="education"?GraduationCap:Globe2;return <article className="bh-featured-card" key={item.packageId} data-package-id={item.packageId}><span className="bh-featured-icon"><Icon size={24} aria-hidden="true"/></span><small>{item.category}</small><h3>{item.name}</h3><p>{item.description}</p><span className="bh-featured-connection">{item.connection}</span><a href={featuredSignupHref(item.packageId)}>Choose {item.name} <ArrowRight size={15} aria-hidden="true"/></a></article>;})}</div>
+     <p className="bh-featured-note">Template previews open after sign-in. Publishing availability and plans are checked in your workspace.</p>
+    </section>}
     <section id="why-us" className="bh-simple" aria-label="How it works"><div className="bh-section-heading"><span className="bh-kicker">THREE SIMPLE STEPS</span><h2>From an idea to your own link.</h2></div>
      <div className="bh-steps">{[[Palette,"01","Make it yours.","Choose a design and add your content. Edit and save free."],[Globe2,"02","Go online.","Try free publishing if eligible, or choose your publishing period."],[Link2,"03","Share one link.","Put your website in your bio, send it to customers or students."]].map(([Icon,num,title,detail])=><article key={num}><div className="bh-step-top"><span className="bh-step-icon"><Icon size={22}/></span><span className="bh-step-num">{num}</span></div><div><h3>{title}</h3><p>{detail}</p></div></article>)}</div>
     </section>
