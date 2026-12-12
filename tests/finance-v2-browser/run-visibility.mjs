@@ -22,6 +22,11 @@ try{for(const width of [390,1440]){
  assert.equal(await page.evaluate(()=>window.visibilityFixture.unexpected),0);
  await go("reports");await page.getByRole("button",{name:/Form or enquiry issue/}).click();
  await page.getByText("Synthetic form report",{exact:true}).waitFor();
+ await page.getByRole("button",{name:"Start or reopen review",exact:true}).click();
+ await page.getByText("Report status confirmed: Reviewing.",{exact:true}).waitFor();
+ await page.getByRole("button",{name:/Form or enquiry issue/}).click();
+ await page.getByRole("button",{name:"Mark resolved",exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>window.visibilityFixture.calls.filter(x=>x==="update_platform_problem_report_status").length),1);
  assert.equal(await page.evaluate(()=>window.visibilityFixture.unexpected),0);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
