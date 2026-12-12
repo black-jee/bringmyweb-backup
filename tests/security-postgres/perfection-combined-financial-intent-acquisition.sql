@@ -190,6 +190,7 @@ alter table private."commercial_test_quotes" add constraint "commercial_quote_re
 alter table private."commercial_test_quotes" add constraint "commercial_test_quotes_account_id_fkey" FOREIGN KEY (account_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table private."commercial_test_reservations" add constraint "commercial_test_reservations_account_id_fkey" FOREIGN KEY (account_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 alter table private."commercial_test_reservations" add constraint "commercial_test_reservations_quote_id_fkey" FOREIGN KEY (quote_id) REFERENCES private.commercial_test_quotes(id) ON DELETE CASCADE;
+CREATE UNIQUE INDEX commercial_test_one_reservation ON private.commercial_test_reservations USING btree (account_id) WHERE (status = 'reserved'::text);
 CREATE OR REPLACE FUNCTION private.commercial_test_assert_new_intent(p_owner uuid, p_project uuid, p_reservation uuid DEFAULT NULL::uuid)
  RETURNS void
  LANGUAGE plpgsql
