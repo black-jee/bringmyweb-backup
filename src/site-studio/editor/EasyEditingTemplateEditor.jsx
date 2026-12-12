@@ -17,6 +17,7 @@ import {
   updateSimpleEditorCollectionItem
 } from "./simple-editor-collections.js";
 import "./easy-editing.css";
+import {getSmartStartSteps} from "./smart-start.js";
 import StackModeDirectWorkspace from "./StackModeDirectWorkspace.jsx";
 import SampleReviewNotice from "./SampleReviewNotice.jsx";
 import EditorPreviewMode from "./EditorPreviewMode.jsx";
@@ -109,6 +110,9 @@ export default function EasyEditingTemplateEditor({
   const isSkill=isBio&&manifest.packageId!=="tpl_biostudio_v1";
   const flowEnabled = manifest.packageId === "tpl_biostudio_v1" || manifest.packageId === SKILL_PACKAGE;
   const [flowPreview, setFlowPreview] = useState(false);
+  const [smartStartDismissed,setSmartStartDismissed]=useState(()=>{try{return Boolean(recoveryScope&&bioTabStorage()?.getItem("bmw-smart-start-v1:"+recoveryScope)==="1");}catch{return false;}});
+  useEffect(()=>{try{setSmartStartDismissed(Boolean(recoveryScope&&bioTabStorage()?.getItem("bmw-smart-start-v1:"+recoveryScope)==="1"));}catch{setSmartStartDismissed(false);}},[recoveryScope]);
+  const setSmartStartVisibility=visible=>{setSmartStartDismissed(!visible);try{if(recoveryScope){const storage=bioTabStorage();if(visible)storage?.removeItem("bmw-smart-start-v1:"+recoveryScope);else storage?.setItem("bmw-smart-start-v1:"+recoveryScope,"1");}}catch{}};
   const [recoveryWarning,setRecoveryWarning]=useState(recoveryStatus==="conflict"?"A newer saved draft exists. Older local edits were not automatically restored.":recoveryStatus==="invalid"||recoveryStatus==="unavailable"?"Local draft recovery is unavailable. Save changes before refreshing.":"");
   const { document, setDocument, isDirty, markSaved, canUndo, canRedo, undo, redo } = useSimpleEditorDocument(initialDocument,{recoveredDocument:isBio?recoveredDocument:undefined,onChange:isBio&&recoveryScope?state=>{const ok=state.isDirty?writeBioRecovery(bioTabStorage(),recoveryScope,recoveryRevision,state.document):clearBioRecovery(bioTabStorage(),recoveryScope);setRecoveryWarning(ok?"":"Local recovery is unavailable. Save changes before refreshing.");}:undefined});
   const editingContract = useMemo(() => createUniversalSimpleEditingManifest(manifest, initialDocument), [manifest, initialDocument]);
@@ -140,6 +144,9 @@ export default function EasyEditingTemplateEditor({
   const [notice, setNotice] = useState("");
   const issues = useMemo(() => validateSiteDocument(document, manifest), [document, manifest]);
   const sectionDefinitions = editingContract.sections || [];
+  const smartSteps = useMemo(()=>flowEnabled?getSmartStartSteps(manifest.packageId,document,editingContract.sections):[],[flowEnabled,manifest.packageId,document,editingContract]);
+  const smartCompleted = smartSteps.filter(step=>step.complete).length;
+  const smartNext = smartSteps.find(step=>!step.complete);
   const sectionLabels = useMemo(() => new Map((manifest.showcase?.slides || []).map((item) => [item.sectionType, item.label])), [manifest]);
   const labelForSection = (definition) => sectionLabels.get(definition.type) || humanize(definition.type);
   const selectedSection = document.sections.find((section) => section.type === selection?.sectionType);
@@ -386,6 +393,12 @@ export default function EasyEditingTemplateEditor({
     {isBio&&!bioCustomizing&&!flowPreview&&!introOpen&&tourStep===0&&<button type="button" className="creative-help-link" onClick={()=>setIntroOpen(true)}>Need help editing?</button>}
     {introOpen&&!bioCustomizing&&!flowPreview&&<div className="creative-intro" role="region" aria-label="Getting started with editing"><strong>Make your website yours</strong><p>Start with Design, choose a section layout, customize your content, then save your changes. Desktop preview gives you a wider canvas; mobile editing is always available.</p><div><button type="button" onClick={()=>finishIntro("desktop")}>Use desktop preview</button><button type="button" onClick={()=>finishIntro("mobile")}>Continue on mobile</button><button type="button" onClick={()=>finishIntro()}>Skip</button></div></div>}
     {error && !bioCustomizing && <p className="easy-editing__error" role="alert">{error}</p>}
+    {flowEnabled && !bioCustomizing && !flowPreview && !panelOpen && !introOpen && !tourStep && smartSteps.length>0 && (smartStartDismissed ? <button type="button" className="flow-start-resume" disabled={flowBusy} onClick={()=>setSmartStartVisibility(true)}>Website setup</button> : <section className="flow-smart-start" aria-label="Website setup">
+      <div className="flow-smart-start-heading"><div><strong>{smartNext?"Let’s make it yours.":"Basic setup complete"}</strong><small>{smartCompleted} of {smartSteps.length} setup details complete</small></div><button type="button" className="easy-editing__secondary" aria-label="Hide website setup" onClick={()=>setSmartStartVisibility(false)}>×</button></div>
+      <progress aria-label="Website setup progress" max={smartSteps.length} value={smartCompleted}/>
+      {smartNext?<div className="flow-smart-start-next"><div><small>Suggested next step</small><strong>{smartNext.detail}</strong></div><button type="button" className="flow-start-primary" disabled={flowBusy} onClick={()=>openStackEditing(smartNext.target)}>{smartNext.action}</button></div>:<p>Your basic details are in place. Review any remaining starter content before publishing.</p>}
+      <button type="button" className="flow-start-skip" onClick={()=>setSmartStartVisibility(false)}>{smartNext?"I’ll explore on my own":"Hide setup guide"}</button>
+    </section>)}
     {!bioCustomizing && <section className="easy-editing__canvas" aria-label="Website preview">
       <div className="easy-editing__canvas-hint">{flowEnabled&&flowPreview?"WEBSITE PREVIEW":"YOUR WEBSITE PREVIEW"} <span>{flowEnabled&&flowPreview?"Read-only preview · Return to editing to make changes":"Tap content to edit · Save your draft before leaving"}</span></div>
       {supportsSampleContent(manifest.packageId) && <EditorPreviewMode sample={showSampleImages} onChange={setShowSampleImages} disabled={saving||Boolean(uploading)}/>}

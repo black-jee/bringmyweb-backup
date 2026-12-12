@@ -152,3 +152,21 @@
 .flow-section-row>div{flex:1;min-width:100px;display:grid;gap:3px;color:#25344E;font-size:13px}
 .flow-section-row small{color:#536580;font-weight:400;font-size:11px}
 .flow-section-row button{min-height:44px;padding:6px 10px;border-radius:9px}
+
+/* Phase 02: optional guidance, outside the customer website renderer. */
+.flow-smart-start{box-sizing:border-box;width:min(760px,calc(100% - 24px));align-self:center;display:grid;gap:10px;margin:8px auto;padding:14px;background:#F8FAFF;border:1px solid #B8C8DF;border-radius:16px;color:#25344E;font:500 13px/1.45 system-ui}
+.flow-smart-start-heading,.flow-smart-start-next{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.flow-smart-start-heading>div,.flow-smart-start-next>div{flex:1;min-width:140px;display:grid;gap:3px}
+.flow-smart-start-heading strong{font-size:15px}
+.flow-smart-start small{font-size:11px;color:#536580}
+.flow-smart-start progress{width:100%;height:7px;accent-color:#4169C9}
+.flow-smart-start-next{padding:10px;background:#fff;border:1px solid #DCE4EF;border-radius:11px}
+.flow-smart-start p{margin:0;color:#536580}
+.flow-start-primary,.flow-start-resume,.flow-start-skip{min-height:44px;padding:8px 12px;font:600 12px/1.4 system-ui;cursor:pointer;border-radius:10px}
+.flow-start-primary{background:#4169C9;color:#fff;border:1px solid #4169C9}
+.flow-start-resume,.flow-start-skip{background:transparent;color:#344F85;border:0}
+.flow-start-resume{align-self:center}
+.flow-start-skip{justify-self:center}
+.flow-smart-start button:focus-visible,.flow-start-resume:focus-visible{outline:2px solid #4169C9;outline-offset:2px}
+.flow-start-primary:disabled,.flow-start-resume:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:460px){.flow-smart-start-next .flow-start-primary{width:100%}}
