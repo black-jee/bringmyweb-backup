@@ -273,3 +273,25 @@ body:has(.guided-studio){margin:0}
 @media(min-width:1100px){.easy-editing[data-flow-edition="true"]:has(>.easy-editing__panel)>.easy-editing__canvas{width:min(1440px,calc(100% - 414px));margin-left:0;margin-right:auto}}
 @media(max-width:760px){.easy-editing[data-flow-edition="true"]>.easy-editing__panel{border-radius:20px 20px 0 0;padding:16px 18px calc(16px + env(safe-area-inset-bottom))}.easy-editing[data-flow-edition="true"] .easy-editing__panel-title h2{font-size:22px}.easy-editing[data-flow-edition="true"] .bio-ps5 .ss-direct-context-menu{max-height:min(56dvh,500px);padding:14px}.easy-editing[data-flow-edition="true"] .bio-ps5 .ss-direct-context-title strong{font-size:21px}.easy-editing[data-flow-edition="true"] .bio-crop-sheet{padding:16px}.easy-editing[data-flow-edition="true"] .bio-crop-sheet .bio-crop-actions{bottom:-16px}}
 @media(max-height:460px){.easy-editing[data-flow-edition="true"] .bio-crop-sheet .bio-crop-actions{bottom:0}.easy-editing[data-flow-edition="true"] .bio-ps5 .ss-direct-context-menu{max-height:52dvh}}
+
+/* Phase 02: repair contrast and chrome-only typography seen in browser evidence.
+   Do not set fonts on the website render or its layout covers. */
+.easy-editing[data-flow-edition="true"] .bio-ps5 :is(.ss-direct-topbar,.ss-direct-context-head,.bio-tool-heading,.flow-items,.flow-design-actions,.bio-ps5-dock,.ss-tool-finish),
+.easy-editing[data-flow-edition="true"] .bio-crop-sheet{font-family:system-ui,sans-serif}
+.easy-editing[data-flow-edition="true"] .bio-ps5 .ss-direct-context-menu .ss-direct-context-title strong{color:#263448}
+.easy-editing[data-flow-edition="true"] .bio-ps5 .ss-direct-context-menu :is(.ss-direct-context-kicker,.ss-direct-rail-heading small){color:#536580}
+.easy-editing[data-flow-edition="true"] .bio-ps5 .ss-direct-context-menu :is(.ss-direct-rail-heading>span,.ss-direct-coming-soon strong){color:#263448}
+.easy-editing[data-flow-edition="true"] .bio-ps5 .ss-direct-context-menu .ss-direct-coming-soon{background:#F9FAFC;border-color:#D5DCE7}
+.easy-editing[data-flow-edition="true"] .bio-ps5 .ss-direct-context-menu .flow-items-heading>button{font:600 13px/1.35 system-ui,sans-serif;background:#F9FAFC;color:#263448;border:1px solid #D5DCE7;border-radius:10px;padding:8px 12px}
+.easy-editing[data-flow-edition="true"] .bio-ps5 .ss-direct-context-menu .flow-items-heading>button.flow-item-primary{background:#4169C9;color:#fff;border-color:#4169C9}
+.easy-editing[data-flow-edition="true"] .bio-ps5 .ss-direct-context-menu:has(.flow-item-live){scroll-padding-block:12px 86px}
+.easy-editing[data-flow-edition="true"] .bio-ps5 .flow-items .flow-item-photo{width:min(100%,104px)}
+.easy-editing[data-flow-edition="true"] .bio-ps5 .flow-items .bio-product-complete{background:#fff;border-color:#D5DCE7}
+.easy-editing[data-flow-edition="true"] .bio-crop-sheet :is(button,input){font-family:inherit}
+.easy-editing[data-flow-edition="true"] .bio-crop-sheet button{font-weight:600}
+@media(min-width:761px){.easy-editing[data-flow-edition="true"] .bio-ps5 .ss-direct-context-menu:has(.flow-item-live){max-height:min(62dvh,560px)}}
+@media(max-width:760px){
+ .easy-editing[data-flow-edition="true"] .bio-ps5 .ss-direct-context-menu:has(.flow-item-live){max-height:min(66dvh,580px)}
+ .easy-editing[data-flow-edition="true"]>.easy-editing__panel:has(.flow-form-editor){max-height:min(82dvh,720px)}
+ .easy-editing[data-flow-edition="true"]>.easy-editing__panel.is-stack-mode:has(.flow-form-editor){height:min(82dvh,720px)}
+}
