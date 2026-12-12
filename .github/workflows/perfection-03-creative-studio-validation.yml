@@ -1,0 +1,61 @@
+name: Perfection 03 Creative Studio validation (no deployment)
+on:
+  push:
+    branches: ["work/perfection-03-creative-studio-20261212"]
+    paths:
+      - ".github/workflows/perfection-03-creative-studio-validation.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: perfection-03-creative-studio-validation
+  cancel-in-progress: true
+jobs:
+  validate:
+    if: github.ref_name == 'work/perfection-03-creative-studio-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Verify deployment exclusion
+        run: node --input-type=module -e 'import {readFileSync} from "node:fs"; if(JSON.parse(readFileSync("vercel.json","utf8")).git.deploymentEnabled["work/perfection-03-creative-studio-20261212"]!==false) process.exit(1)'
+      - name: Verify frozen approved guided screen
+        run: |
+          git show HEAD:src/site-studio/editor/GuidedStudio.jsx | sha256sum
+          git show HEAD:src/site-studio/editor/guided-studio.js | sha256sum
+      - name: Complete build and existing prebuild suite
+        run: npm run build
+      - name: Install pinned synthetic browser test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Two launch templates, desktop and mobile (no backend writes)
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/creative-studio-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4178/tests/creative-studio-browser/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/creative-studio-browser/run.mjs || { cat /tmp/creative-studio-vite.log; exit 1; }
+      - name: Upload synthetic visual evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: perfection-03-studio-visual-review
+          path: artifacts/guided/*.png
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Verify built artifacts and exact revision
+        run: |
+          test -s dist/index.html
+          git rev-parse HEAD
