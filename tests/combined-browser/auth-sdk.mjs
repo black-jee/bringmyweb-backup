@@ -31,7 +31,7 @@ for(const [width,height] of viewports){
     const headers={"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,PUT,DELETE,OPTIONS","access-control-allow-headers":q.headers()["access-control-request-headers"]||"authorization,apikey,x-client-info,content-type","content-type":"application/json"};
     if(method==="OPTIONS")return route.fulfill({status:204,headers});
     const path=u.pathname;
-    requests.push({method,path,body:q.postDataJSON?.()??null});
+    requests.push({method,path,query:u.search,body:q.postDataJSON?.()??null});
     const reply=(status,data)=>route.fulfill({status,headers,body:JSON.stringify(data)});
     if(path==="/auth/v1/user"&&method==="GET"){if(delayUser){userPending=true;await hold;}return reply(200,user);}
     if(path==="/auth/v1/user"&&method==="PUT")return reply(200,user);
@@ -39,6 +39,7 @@ for(const [width,height] of viewports){
     if(path==="/auth/v1/signup"&&method==="POST")return reply(200,user);
     if(path==="/auth/v1/token"&&method==="POST")return reply(400,{code:"invalid_credentials",message:"Synthetic invalid credentials",error_description:"Synthetic invalid credentials"});
     if(path==="/auth/v1/logout"&&method==="POST")return reply(200,{});
+    if(path==="/auth/v1/authorize"&&method==="GET")return route.fulfill({status:200,contentType:"text/html",body:"<h1>Intercepted OAuth initiation</h1>"});
     unexpected.push(method+" "+path);return route.abort();
    });
    const page=await ctx.newPage();page.on("pageerror",e=>errors.push(e.message));
@@ -72,13 +73,15 @@ for(const [width,height] of viewports){
   await page.locator("#confirm-password").fill("FixturePassword123!");
   await page.getByRole("button",{name:"Create account",exact:true}).click();
   await page.getByRole("status").filter({hasText:"Check your email for a confirmation link"}).waitFor();
-  assert.equal(requests.filter(x=>x.path==="/auth/v1/signup").length,1);await check();
+  assert.equal(requests.filter(x=>x.path==="/auth/v1/signup").length,1);
+  assert.equal(new URLSearchParams(requests.find(x=>x.path==="/auth/v1/signup").query).get("redirect_to"),origin+"/studio");await check();
  });
  await run("forgot-neutral",async({page,requests,check})=>{
   await page.goto(origin+"/forgot-password");await page.locator("#email").fill(user.email);
   await page.getByRole("button",{name:"Send reset link",exact:true}).click();
   await page.getByRole("status").filter({hasText:"If an account exists for this email"}).waitFor();
-  assert.equal(requests.filter(x=>x.path==="/auth/v1/recover").length,1);await check();
+  assert.equal(requests.filter(x=>x.path==="/auth/v1/recover").length,1);
+  assert.equal(new URLSearchParams(requests.find(x=>x.path==="/auth/v1/recover").query).get("redirect_to"),origin+"/studio");await check();
  });
  await run("marker-only",async({page,requests,check})=>{
   await page.goto(origin+"/reset-password?type=recovery");
@@ -106,9 +109,20 @@ for(const [width,height] of viewports){
   await page.getByRole("status").filter({hasText:"Your password has been updated."}).waitFor();
   assert.equal(requests.filter(x=>x.path==="/auth/v1/user"&&x.method==="PUT").length,1);
   assert.ok(!page.url().includes("access_token="),"callback credential remains in URL");
-  assert.equal(await page.evaluate(()=>sessionStorage.getItem("company001:site-studio-auth-return-to")),null);
+  // The mounted auth form persists the sanitized return path, not callback credentials.
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem("company001:site-studio-auth-return-to")),"/studio");
   await check();
  },{delayUser:true});
+ await run("google-initiation",async({page,requests})=>{
+  await page.goto(origin+"/login?next="+encodeURIComponent("/studio?page=templates"));
+  await page.getByRole("heading",{name:"Welcome back."}).waitFor();
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem("company001:site-studio-auth-return-to")),"/studio?page=templates");
+  await page.getByRole("button",{name:"Continue with Google",exact:true}).click();
+  await page.getByRole("heading",{name:"Intercepted OAuth initiation"}).waitFor();
+  const matches=requests.filter(x=>x.path==="/auth/v1/authorize");
+  assert.equal(matches.length,1);const query=new URLSearchParams(matches[0].query);
+  assert.equal(query.get("provider"),"google");assert.equal(query.get("redirect_to"),origin+"/studio");assert.equal(query.get("prompt"),"select_account");
+ });
 }
 console.log("AUTH-SDK scoped cases completed:",cases.length);
 }finally{await browser.close();}

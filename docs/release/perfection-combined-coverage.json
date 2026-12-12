@@ -9,7 +9,7 @@
       "paths": [
         "tests/combined-browser/auth-sdk.mjs"
       ],
-      "remaining": "Execute real SDK callback cases; add signed-in customer profile/onboarding, account switch/signout, mismatched callback identity, Google redirect and affiliate preservation/CAPTCHA negative cases. No hosted sends."
+      "remaining": "Review and execute real SDK callbacks and intercepted Google initiation; add signed-in profile/onboarding, account switch/signout, mismatched callback identity, affiliate preservation/CAPTCHA negative cases. No hosted sends."
     },
     {
       "id": "PUBLIC-FORM",
@@ -18,7 +18,7 @@
       "paths": [
         "tests/combined-browser/public-renderer.mjs"
       ],
-      "remaining": "Review/run actual renderer one-factor variants and real UI request payloads; add missing optional sections and form styles, actual owner inbox with same synthetic record, project isolation and actual disposable entitlement submission role tests. Mock denied responses are not entitlement enforcement proof."
+      "remaining": "Review/execute actual one-factor and 96 style/palette combinations, application-level invalid email and UI payloads; add optional sections/form styles, actual owner inbox linked to same record, project isolation, structured forms and disposable entitlement submission role tests. Mock denial is not entitlement enforcement."
     },
     {
       "id": "COMBINED-ROLE",
@@ -27,7 +27,7 @@
       "paths": [
         "tests/security-postgres/perfection-combined-support-rpcs.sql"
       ],
-      "remaining": "New exact review SQL against real repository support RPCs and representative setup, not whole target schema replay. Add actual catalog-derived full role fixture, legacy finance/storage checks and paired frontend integration."
+      "remaining": "Paired repository support RPC fixture now checks denied AAL1 state unchanged; execute it, add exact catalog-derived schema role replay, legacy finance/storage semantics and paired frontend integration."
     },
     {
       "id": "MATRIX",
@@ -48,5 +48,5 @@
     "authorized storage, real provider reconciliation and performance",
     "explicit SQL installation and release approval"
   ],
-  "preparation": "Additional executable source drafted; NOT executed. Preserve all required gates. No CI approval yet."
+  "preparation": "Source-only review; runners added and assertions refined, none executed. All four dispatch gates remain open. Approval to run is conditional on closing them."
 }

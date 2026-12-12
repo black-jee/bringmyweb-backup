@@ -44,6 +44,15 @@ do $deny$ declare stmt text; t uuid:=current_setting('bmw.fixture.ticket')::uuid
   begin execute stmt;raise exception 'AAL1 RPC accepted: %',stmt;exception when insufficient_privilege then null;end;
  end loop;
 end $deny$;
+reset role;
+do $ declare t uuid:=current_setting('bmw.fixture.ticket')::uuid; begin
+ if exists(select 1 from private.site_customer_support_internal_notes where ticket_id=t)
+ or exists(select 1 from private.site_customer_support_ticket_events where ticket_id=t)
+ or not exists(select 1 from private.site_customer_support_tickets where id=t and status='new') then
+  raise exception 'Denied AAL1 request changed private state';
+ end if;
+end $;
+set local role authenticated;
 select set_config('request.jwt.claim.aal','aal2',true);
 do $allow$ declare t uuid:=current_setting('bmw.fixture.ticket')::uuid; begin
  if not exists(select 1 from public.list_site_customer_support_tickets(null,50,null) where ticket_id=t) then raise exception 'AAL2 list failed';end if;

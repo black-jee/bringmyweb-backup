@@ -24,6 +24,13 @@ for(const [type,layouts] of Object.entries(BIO_SECTION_LAYOUTS))for(const id of 
 }
 for(const id of Object.keys(SKILL_STYLES))add("skill","style-"+id,applySkillStyle(skill,id));
 for(const id of Object.keys(SKILL_PALETTES))add("skill","palette-"+id,applySkillPalette(skill,id));
+// Cross-product covers the 96 supported style/palette combinations; skip
+// duplicate serialized documents already exercised by the one-factor cases.
+let combinations=0;
+function addPair(kind,name,doc){combinations++;if(!variants.some(v=>v.kind===kind&&JSON.stringify(v.doc)===JSON.stringify(doc)))add(kind,name,doc);}
+for(const style of Object.keys(BIO_STYLES))for(const palette of Object.keys(BIO_PALETTES))addPair("bio","pair-"+style+"-"+palette,applyBioDesign(applyBioStyle(bio,style),{palette}));
+for(const style of Object.keys(SKILL_STYLES))for(const palette of Object.keys(SKILL_PALETTES))addPair("skill","pair-"+style+"-"+palette,applySkillPalette(applySkillStyle(skill,style),palette));
+assert.equal(combinations,96);
 const schema=JSON.parse(await readFile("src/site-studio/packages/skillbridge-education/schema.json","utf8"));
 for(const sec of schema.sections||[]){
  const layouts=sec.propsSchema?.properties?.layoutVariant?.enum||[];
@@ -80,7 +87,16 @@ try{
      assert.equal(await e.count(),Number(email||!phone));assert.equal(await p.count(),Number(phone));
      const before=submitted().length;
      await form.locator('input[name="name"]').fill("Synthetic learner");await form.locator('textarea[name="message"]').fill("Synthetic question");
-     if(await e.count()){await e.fill("invalid@");await form.locator('button[type="submit"]').click();assert.equal(submitted().length,before);await e.fill("learner@example.test");}
+     if(await e.count()){
+      await e.fill("invalid@");await form.locator('button[type="submit"]').click();assert.equal(submitted().length,before);
+      // A non-dotted domain is accepted by the HTML email field, but must
+      // be rejected by SkillBridge's application validation.
+      await e.fill("learner@example");
+      assert.equal(await e.evaluate(el=>el.validity.valid),true);
+      await form.locator('button[type="submit"]').click();
+      await form.getByRole("alert").filter({hasText:"Please enter a valid email address"}).waitFor();
+      assert.equal(submitted().length,before);await e.fill("learner@example.test");
+     }
      if(phone)await p.fill("+12025550123");
      await form.locator('button[type="submit"]').click();
      await form.getByRole("status").filter({hasText:s.props.successMessage}).waitFor();
