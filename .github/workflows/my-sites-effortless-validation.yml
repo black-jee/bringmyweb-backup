@@ -1,0 +1,37 @@
+name: Effortless My Sites isolated validation (no deployment)
+on:
+  push:
+    branches: ["work/my-sites-effortless-20261212"]
+    paths:
+      - "src/site-studio/SiteStudioWorkspace.jsx"
+      - "src/site-studio/refresh/StudioSitesOverview.jsx"
+      - "src/site-studio/refresh/effortless-my-sites.css"
+      - "tests/site-studio/my-sites-dashboard.test.js"
+      - "tests/site-studio/workspace-interactions.test.js"
+      - ".github/workflows/my-sites-effortless-validation.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: my-sites-effortless-validation
+  cancel-in-progress: true
+jobs:
+  validate:
+    if: github.ref_name == 'work/my-sites-effortless-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Verify deployment exclusion and theme boundaries
+        run: |
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; if(JSON.parse(readFileSync("vercel.json","utf8")).git.deploymentEnabled["work/my-sites-effortless-20261212"]!==false) process.exit(1)'
+          node scripts/check-site-studio-theme-isolation.mjs
+      - name: Full existing Site Studio regression suite
+        run: npm run test:site-studio

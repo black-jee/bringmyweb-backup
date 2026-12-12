@@ -8,18 +8,15 @@ const cardPath = new URL("../../src/site-studio/refresh/StudioSiteCard.jsx", imp
 const themePath = new URL("../../src/site-studio/refresh/everyday-flow-theme.css", import.meta.url);
 const workspacePath = new URL("../../src/site-studio/SiteStudioWorkspace.jsx", import.meta.url);
 
-test("Reconstructed overview uses real recent sites and retains live dashboard controls", async () => {
+test("Effortless overview uses one heading and retains live dashboard controls", async () => {
   const source = await readFile(overviewPath, "utf8");
-  assert.match(source, /Continue Building/);
-  assert.match(source, /Pick up where you left off/);
-  assert.match(source, /Start new site/);
-  assert.match(source, /Choose a template/);
-  assert.match(source, /recent = useMemo\(\(\) => \[\.\.\.sites\]\.sort/);
-  assert.match(source, /<Preview site=\{site\} loadPreview=\{loadPreview\} previewRevision=\{previewRevision\}\/>/);
-  assert.doesNotMatch(source, /yourbrand\.site|YOUR NEXT BIG THING|All in one place/);
+  assert.match(source, /<h1>My Sites<\/h1>/);
+  assert.match(source, /Create website/);
+  assert.match(source, /totalSites>0&&<button/);
+  assert.doesNotMatch(source, /bmw-showcase-strip|bmw-showcase-tile|<Preview|yourbrand\.site/);
   assert.match(source, /onFilterChange\(siteFilter===id&&id!=="all"\?"all":id\)/);
-  assert.match(source, /onClick=\{onBrowseTemplates\}/);
-  assert.match(source, /totalEnquiries/);
+  assert.match(source, /onClick=\{onBrowseTemplates\} disabled=\{busy\}/);
+  assert.match(source, /totalEnquiries==null\?"Unavailable"/);
   assert.match(source, /aria-pressed=\{siteFilter===id\}/);
 });
 
@@ -95,13 +92,16 @@ test("Familiar Flow refinement protects narrow mobile layouts and improves works
 });
 
 
-test("Reconstructed dashboard avoids duplicate hero destinations and clarifies enquiry summary", async () => {
+test("Effortless dashboard keeps one creation destination and clarifies enquiry summary", async () => {
   const source = await readFile(overviewPath, "utf8");
-  assert.match(source, /Icon:Inbox/);
+  const workspace = await readFile(workspacePath, "utf8");
   assert.match(source, /Across your websites/);
-  assert.match(source, /Start new site/);
+  assert.match(source, /Total enquiries:/);
   assert.equal((source.match(/onClick=\{onBrowseTemplates\}/g) || []).length, 1);
-  assert.doesNotMatch(source, /Explore templates/);
+  assert.doesNotMatch(source, /Explore templates|Start new site/);
+  const page=workspace.slice(workspace.indexOf('return <StudioRefreshShell className="studio-my-sites-shell'));
+  assert.doesNotMatch(page, /primaryAction=/);
+  assert.match(page, /<h2>Create your first website<\/h2>/);
 });
 
 test("Familiar Flow card menus escape card clipping and mobile navigation prioritizes destinations", async () => {
@@ -121,17 +121,16 @@ test("Familiar Flow success feedback is not duplicated between the page and upda
 test("My Sites reports only templates that users can actually start with", async () => {
   const source = await readFile(workspacePath, "utf8");
   assert.match(source, /const availableTemplatePackages = activeTemplatePackages\.filter\(\(item\) => item\.manifest\.packageId !== "tpl_imported_website_v1"\)/);
-  assert.match(source, /templateCount=\{availableTemplatePackages\.length\}/);
+  assert.doesNotMatch(source.slice(source.indexOf('return <StudioRefreshShell className="studio-my-sites-shell')), /templateCount=\{/);
   assert.match(source, /const galleryTemplatePackages = availableTemplatePackages/);
 });
 
 
-test("My Sites recent-site showcase uses real owner-scoped previews instead of fabricated website artwork", async () => {
-  const [overview, workspace] = await Promise.all([readFile(overviewPath, "utf8"), readFile(workspacePath, "utf8")]);
-  assert.match(overview, /Preview && selected\?\.id===site\.id/);
-  assert.match(overview, /<Preview site=\{site\} loadPreview=\{loadPreview\} previewRevision=\{previewRevision\}\/>/);
-  assert.match(overview, /aria-pressed=\{selected\?\.id===site\.id\}/);
-  assert.match(workspace, /<StudioSitesOverview sites=\{sites\}/);
+test("My Sites single library uses real owner-scoped previews instead of fabricated website artwork", async () => {
+  const [overview, workspace, card] = await Promise.all([readFile(overviewPath, "utf8"), readFile(workspacePath, "utf8"), readFile(cardPath, "utf8")]);
+  assert.doesNotMatch(overview, /<Preview|bmw-showcase-tile/);
+  assert.match(card, /<Preview site=\{site\} loadPreview=\{loadPreview\} previewRevision=\{previewRevision\}\/>/);
+  assert.match(workspace, /sortedSites\.map\(site=><StudioSiteCard key=\{site\.id\}/);
   assert.match(workspace, /Preview=\{SiteCardLivePreview\} loadPreview=\{loadSiteThumbnail\}/);
   assert.match(workspace, /function SiteCardLivePreview\(\{ site, loadPreview, previewRevision \}\)/);
   assert.match(workspace, /\.from\("site_drafts"\)[\s\S]*?\.eq\("owner_user_id", user\.id\)/);
@@ -140,3 +139,16 @@ test("My Sites recent-site showcase uses real owner-scoped previews instead of f
 
 
  test("form-capable site cards have a dedicated cover bell, not an editing action",async()=>{const card=await readFile(cardPath,"utf8"),workspace=await readFile(workspacePath,"utf8");assert.match(card,/showEnquiries&&onOpenEnquiries&&<button type="button" className="bmw-art-enquiries"/);assert.ok(card.indexOf('className="bmw-art-enquiries"')<card.indexOf('className="bmw-library-body"'));assert.match(workspace,/onOpenEnquiries=\{openEnquiries\} showEnquiries=\{showSiteResponseInbox\(siteDraftIndex/);});
+
+
+test("Effortless overrides are loaded last and scoped to My Sites without styling renderer internals", async () => {
+  const source = await readFile(workspacePath, "utf8");
+  const css = await readFile(new URL("../../src/site-studio/refresh/effortless-my-sites.css", import.meta.url), "utf8");
+  assert.ok(source.indexOf('import "./refresh/effortless-my-sites.css"')>source.indexOf('import "./reconstruction/private-preview.css"'));
+  assert.match(css,/linear-gradient\(135deg,#4338CA,#2563EB\)/);
+  assert.match(css,/min-height:48px/);
+  assert.match(css,/prefers-reduced-motion:reduce/);
+  assert.match(css,/@media\(max-width:600px\)/);
+  assert.doesNotMatch(css,/\.studio-customer-site-renderer|\.studio-public-site|\.studio-site-thumbnail-preview/);
+  for(const line of css.split("\n").filter(l=>l.trim().startsWith("."))) assert.ok(line.trim().startsWith(".studio-my-sites-shell"),line);
+});

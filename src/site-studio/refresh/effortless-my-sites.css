@@ -1,0 +1,52 @@
+/* Effortless: only My Sites chrome, never customer website renderer internals. */
+.studio-my-sites-shell.studio-everyday-flow-shell {
+  --effortless-accent:#4338CA;--effortless-blue:#2563EB;--effortless-ink:#0F172A;--effortless-muted:#64748B;--effortless-line:#E2E8F0;
+  --effortless-gradient:linear-gradient(135deg,#4338CA,#2563EB);
+}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main {
+  background:radial-gradient(ellipse at 88% 4%,#6366f124 0,transparent 48%),radial-gradient(ellipse at 10% 24%,#38bdf81c 0,transparent 45%),#F8FAFC!important;
+}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-topbar {background:#FFFFFF!important;border-color:#E2E8F0!important;box-shadow:none!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-sidebar .studio-refresh-brand-mark {background:var(--effortless-gradient)!important;color:#fff!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-sidebar .studio-refresh-nav button.is-active {background:#EEF2FF!important;color:#4338CA!important}
+.studio-my-sites-shell .studio-my-sites-page .effortless-overview {display:grid;gap:18px;margin:24px 0 20px;color:var(--effortless-ink)}
+.studio-my-sites-shell .effortless-heading {display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.studio-my-sites-shell .effortless-heading>div {min-width:0}
+.studio-my-sites-shell .effortless-heading h1 {margin:0;color:#0F172A!important;font:750 clamp(28px,4vw,38px)/1.15 var(--bmw-heading,system-ui,sans-serif);letter-spacing:-.045em}
+.studio-my-sites-shell .effortless-heading p {margin:6px 0 0;color:#64748B;font-size:14px;line-height:1.5}
+.studio-my-sites-shell .effortless-create {
+  box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;max-width:100%;padding:12px 20px;
+  background:var(--effortless-gradient)!important;border:0!important;border-radius:12px!important;color:#fff!important;
+  font:650 14px/1.4 var(--bmw-body,system-ui,sans-serif);box-shadow:0 3px 9px #4338CA20;cursor:pointer;white-space:normal;
+}
+.studio-my-sites-shell .effortless-create:disabled {opacity:.6;cursor:not-allowed}
+.studio-my-sites-shell .effortless-overview-bar {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-bottom:1px solid #E2E8F0;padding-bottom:6px}
+.studio-my-sites-shell .effortless-filters {display:flex;flex-wrap:wrap;gap:4px 12px;min-width:0}
+.studio-my-sites-shell .effortless-filter {min-height:44px;padding:9px 4px;display:inline-flex;align-items:center;gap:6px;background:transparent;border:0;border-bottom:3px solid transparent;border-radius:0;color:#475569;font:600 13px/1.4 var(--bmw-body,system-ui,sans-serif);text-align:left;cursor:pointer;white-space:normal}
+.studio-my-sites-shell .effortless-filter span {font-variant-numeric:tabular-nums;font-size:12px;color:#64748B}
+.studio-my-sites-shell .effortless-filter.is-selected {color:#4338CA;border-bottom-color:#4338CA}
+.studio-my-sites-shell .effortless-filter.is-selected span {color:#4338CA}
+.studio-my-sites-shell .effortless-enquiry-total {font-size:12px;line-height:1.5;color:#64748B}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-reference-list-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 16px;padding:0!important;border:0!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .effortless-library-summary p {margin:0;color:#64748B!important;font-size:13px}
+.studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools {display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.studio-my-sites-shell .studio-my-sites-page .studio-reference-sort select {max-width:100%;min-height:44px}
+.studio-my-sites-shell .studio-my-sites-page .studio-reference-refresh {min-height:44px}
+.studio-my-sites-shell .studio-my-sites-page .bmw-library-card {border-radius:20px;border-color:#E2E8F0;background:#FFFFFF;box-shadow:0 2px 12px #0F172A08}
+.studio-my-sites-shell .studio-my-sites-page .bmw-library-actions>.bmw-library-edit {background:var(--effortless-gradient);color:white;border-color:transparent}
+.studio-my-sites-shell .studio-my-sites-page .bmw-library-actions>button {border-radius:12px;min-height:48px}
+.studio-my-sites-shell .studio-my-sites-page .studio-empty {border-radius:20px}
+.studio-my-sites-shell .effortless-overview :focus-visible,.studio-my-sites-shell .effortless-create:focus-visible {outline:3px solid #4338CA!important;outline-offset:3px}
+@media(max-width:600px) {
+  .studio-my-sites-shell .studio-my-sites-page .effortless-overview {margin-top:18px;gap:14px}
+  .studio-my-sites-shell .effortless-heading {align-items:stretch;gap:12px}
+  .studio-my-sites-shell .effortless-heading>div {flex:1 0 100%}
+  .studio-my-sites-shell .effortless-heading>.effortless-create {width:100%}
+  .studio-my-sites-shell .effortless-filters {gap:3px 10px}
+  .studio-my-sites-shell .effortless-filter {font-size:12px}
+  .studio-my-sites-shell .effortless-overview-bar {gap:4px}
+  .studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools {width:100%}
+}
+@media(prefers-reduced-motion:reduce) {
+  .studio-my-sites-shell .effortless-create,.studio-my-sites-shell .effortless-filter {transition:none!important;animation:none!important}
+}
