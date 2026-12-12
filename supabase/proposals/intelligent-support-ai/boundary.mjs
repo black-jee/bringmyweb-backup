@@ -1,5 +1,5 @@
 // Unregistered server handler proposal. No Deno.serve, environment secrets or live client setup.
-import {classifyQuestion} from "./intent.mjs";
+import {classifyQuestion,resolveSelection} from "./intent.mjs";
 import {boundedJson,withDeadline} from "./gemini-adapter.mjs";
 import {safeLocale,retrieveAnswer} from "../../../src/site-studio/intelligent-support/knowledge-engine.js";
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -22,7 +22,7 @@ export function createSupportHandler({authenticate,accountActive,reserveUsage,re
   if(!auth||auth[1].length>8192)return json({error:"authentication_required"},401);
   let actor;
   try{actor=await withDeadline(()=>authenticate(auth[1]),3000);if(!actor||!uuid.test(actor.id)||await withDeadline(()=>accountActive(actor.id),3000)!==true)return json({error:"authentication_required"},401);}catch{return json({error:"authentication_required"},401);}
-  let body;try{body=await withDeadline(()=>boundedJson(request,8192),3000);}catch{return json({error:"invalid_request"},400);}
+  let body;try{body=await withDeadline(signal=>boundedJson(request,8192,signal),3000);}catch{return json({error:"invalid_request"},400);}
   if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).sort().join(",")!=="locale,question"||typeof body.question!=="string"||body.question.length>1000||!body.question.trim()||!["en","hi","hinglish"].includes(body.locale))return json({error:"invalid_request"},400);
   const result=classifyQuestion(body.question,body.locale);
   const fallback=()=>json({answer:result.answer,route:result.answer.kind==="verified_guidance"?"local":"human"});
@@ -34,7 +34,6 @@ export function createSupportHandler({authenticate,accountActive,reserveUsage,re
    if(!mockGate(await withDeadline(()=>readConfig(),2000)))return fallback();
    // The mock returns only a selection, never an answer or account information.
    const selection=await withDeadline(()=>selectMock(result.request),3000);
-   const {resolveSelection}=await import("./intent.mjs");
    const answer=resolveSelection(result.request,selection);
    if(!answer)return fallback();
    return json({answer,route:"synthetic_mock"});
