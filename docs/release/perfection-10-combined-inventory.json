@@ -1,0 +1,474 @@
+{
+  "status": "planning-only-no-assembly-or-ci-authorization",
+  "master_base": "3e6059e63875dc0ab1d23fb10f7f433bfe805b1b",
+  "coordination_parent": "43143e307a9a1dd5b284cae280e507ac3aa9de14",
+  "verified_source_inventory": [
+    {
+      "workstream": "01",
+      "status": "provisional",
+      "source_ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "path": "src/site-studio/SiteStudioApp.jsx",
+      "source_blob": "d25b8068724a5522eddc2c2128a84cab51125e1f",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "01",
+      "status": "provisional",
+      "source_ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "path": "src/site-studio/auth/SiteStudioAuthExperience.jsx",
+      "source_blob": "dbcfa8d91ae949cbfe141a2255a7df36887c2e4d",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "01",
+      "status": "provisional",
+      "source_ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "path": "src/site-studio/auth/auth-routing.js",
+      "source_blob": "a2023fff14fabec36c3dd097cf2963d841727fa3",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "01",
+      "status": "provisional",
+      "source_ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "path": "src/site-studio/auth/site-studio-auth.css",
+      "source_blob": "63f1175f4fdeb44584c6690f45c14b6da794c552",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "01",
+      "status": "provisional",
+      "source_ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "path": "tests/site-studio/account-switch-runtime.test.js",
+      "source_blob": "c981a6e7829f93fbf83d8e63b59e3687c009f329",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "01",
+      "status": "provisional",
+      "source_ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "path": "tests/site-studio/auth-lavender-refresh.test.js",
+      "source_blob": "9d965e3c5245d9c2520733b1834dfbe619fa3cbb",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "01",
+      "status": "provisional",
+      "source_ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "path": "tests/site-studio/auth-return-boundary.test.js",
+      "source_blob": "0a348dd8e1db313e961a203675a02e068969dc6e",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "01",
+      "status": "provisional",
+      "source_ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "path": "tests/site-studio/auth-routing.test.js",
+      "source_blob": "0fd3f264b9c24fa5ca3da7a1d2b53952d27a86cc",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "01",
+      "status": "provisional",
+      "source_ref": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "path": "tests/site-studio/auth-ui-lifecycle.test.js",
+      "source_blob": "9a337d8cadd35a648178e61a433f7c0f5847a492",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "02",
+      "status": "scoped-frozen",
+      "source_ref": "2945431e9bacc6bd17c86b104ab37413fb859534",
+      "path": "src/site-studio/SiteStudioWorkspace.jsx",
+      "source_blob": "460ce98807de1ffa07cb2e547cb5b6e5b1ef5dca",
+      "apply": "reviewed-hunks-only; preserve master publishing URL guard and Assist"
+    },
+    {
+      "workstream": "02",
+      "status": "scoped-frozen",
+      "source_ref": "2945431e9bacc6bd17c86b104ab37413fb859534",
+      "path": "src/site-studio/refresh/StudioSitesOverview.jsx",
+      "source_blob": "cb5ad67cf18d87308ad7c8c2ee9c8e08d6d957e1",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "02",
+      "status": "scoped-frozen",
+      "source_ref": "2945431e9bacc6bd17c86b104ab37413fb859534",
+      "path": "src/site-studio/refresh/my-sites-read-lifecycle.js",
+      "source_blob": "313c97b182773598a6631c6f8e19ff5f715eee1d",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "02",
+      "status": "scoped-frozen",
+      "source_ref": "2945431e9bacc6bd17c86b104ab37413fb859534",
+      "path": "tests/my-sites-browser/fixture.jsx",
+      "source_blob": "60a1c708de19bf82944fc63a1e2ffab551f06933",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "02",
+      "status": "scoped-frozen",
+      "source_ref": "2945431e9bacc6bd17c86b104ab37413fb859534",
+      "path": "tests/my-sites-browser/run.mjs",
+      "source_blob": "5a86804f92076c331832677d92d820d62908d933",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "02",
+      "status": "scoped-frozen",
+      "source_ref": "2945431e9bacc6bd17c86b104ab37413fb859534",
+      "path": "tests/site-studio/my-sites-read-lifecycle.test.js",
+      "source_blob": "52f12fb18d4519c8f107681141620a4d4bb2d7f7",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "03",
+      "status": "scoped-frozen",
+      "source_ref": "3a3e0911926eb034a4f0c668fea7175da81b13dd",
+      "path": "src/site-studio/editor/FlowCustomerView.jsx",
+      "source_blob": "473e54a9c0b352b6a74c71d8dd782184202dcda3",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "03",
+      "status": "scoped-frozen",
+      "source_ref": "3a3e0911926eb034a4f0c668fea7175da81b13dd",
+      "path": "src/site-studio/editor/flow-customer-view.js",
+      "source_blob": "2bc10025369f55180eda2d0ea9ab065cc5a191d2",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "03",
+      "status": "scoped-frozen",
+      "source_ref": "3a3e0911926eb034a4f0c668fea7175da81b13dd",
+      "path": "tests/creative-studio-browser/fixture.jsx",
+      "source_blob": "51138a5eac3ba4dcbff9f75ec4db5a30fef6eda9",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "03",
+      "status": "scoped-frozen",
+      "source_ref": "3a3e0911926eb034a4f0c668fea7175da81b13dd",
+      "path": "tests/creative-studio-browser/run.mjs",
+      "source_blob": "030d3624e53ce5870d29cb01e00c1250c17971c9",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "03",
+      "status": "scoped-frozen",
+      "source_ref": "3a3e0911926eb034a4f0c668fea7175da81b13dd",
+      "path": "tests/site-studio/flow-customer-view.test.js",
+      "source_blob": "05853aac4be2185a7e3804835669e29b05b4c9e1",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "04",
+      "status": "provisional",
+      "source_ref": "7a90b13f9d2d3c6c3d99352ca1ed5265a7526bfc",
+      "path": "src/site-studio/packages/skillbridge-education/flow-form.js",
+      "source_blob": "6edd0ce947b434116d9a6faeb04cc3e3a709c5d2",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "04",
+      "status": "provisional",
+      "source_ref": "7a90b13f9d2d3c6c3d99352ca1ed5265a7526bfc",
+      "path": "tests/site-studio/perfection-04-skillbridge-email.test.js",
+      "source_blob": "9ceb1bde48d91ef08f22197d0ceabb78a3761120",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "05",
+      "status": "scoped-frozen",
+      "source_ref": "823fcc666cdc6eb76ab92ee8951cec80f6d67a5c",
+      "path": "src/site-studio/finance-v2/billing-website-presentation.js",
+      "source_blob": "a328d4ca6aa7eb2fd983e42b702d3b9a7ecddbd4",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "05",
+      "status": "scoped-frozen",
+      "source_ref": "823fcc666cdc6eb76ab92ee8951cec80f6d67a5c",
+      "path": "src/site-studio/finance-v2/publishing-access-label.js",
+      "source_blob": "f84874d578502ee762a8702cc547d4bce54ff419",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "05",
+      "status": "scoped-frozen",
+      "source_ref": "823fcc666cdc6eb76ab92ee8951cec80f6d67a5c",
+      "path": "tests/site-studio/perfection-05-expiry-consistency.test.js",
+      "source_blob": "bab82b366d440c9a47d1854da74e9327035d70b8",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "05",
+      "status": "scoped-frozen",
+      "source_ref": "823fcc666cdc6eb76ab92ee8951cec80f6d67a5c",
+      "path": "tests/site-studio/perfection-05-pg17-concurrency.py",
+      "source_blob": "8b3240e33e1eebeb28358b6db999dad98c96566e",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "06",
+      "status": "scoped-frozen",
+      "source_ref": "65cbc3c7718e0666eb90d90fb08b3d3b18e31e88",
+      "path": "src/site-studio/commercial/commercial-test-history.js",
+      "source_blob": "34568bce7404fab0722f6c243427999c751844e3",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "06",
+      "status": "scoped-frozen",
+      "source_ref": "65cbc3c7718e0666eb90d90fb08b3d3b18e31e88",
+      "path": "src/site-studio/finance-v2/refund-api.js",
+      "source_blob": "3a9c040776d7e402d892ffebf2619a9982378a89",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "06",
+      "status": "scoped-frozen",
+      "source_ref": "65cbc3c7718e0666eb90d90fb08b3d3b18e31e88",
+      "path": "tests/site-studio/commercial-test-history.test.js",
+      "source_blob": "c8e14c124f3353edea23d77785b7b77de0d2c3bb",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "06",
+      "status": "scoped-frozen",
+      "source_ref": "65cbc3c7718e0666eb90d90fb08b3d3b18e31e88",
+      "path": "tests/site-studio/finance-v2-refund-read-deadline.test.js",
+      "source_blob": "d7bcf6255f2e0705bb2627907c058993767ae93d",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "07",
+      "status": "scoped-frozen",
+      "source_ref": "dd6de2f347800fd83621ba3849309292fe6a9a9a",
+      "path": "src/site-studio/affiliate/AffiliateManualDestination.jsx",
+      "source_blob": "a8b90f8dfe6f0cb18dac6d6d604c0e6df0352e34",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "07",
+      "status": "scoped-frozen",
+      "source_ref": "dd6de2f347800fd83621ba3849309292fe6a9a9a",
+      "path": "src/site-studio/affiliate/AffiliateManualTransfer.jsx",
+      "source_blob": "39645e0b2dd849c9baeed53dd1121b9b9b8adbf8",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "07",
+      "status": "scoped-frozen",
+      "source_ref": "dd6de2f347800fd83621ba3849309292fe6a9a9a",
+      "path": "src/site-studio/affiliate/affiliate-client.js",
+      "source_blob": "60f64506c17666711a0a488926d232a1fc78fa4f",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "07",
+      "status": "scoped-frozen",
+      "source_ref": "dd6de2f347800fd83621ba3849309292fe6a9a9a",
+      "path": "tests/affiliate-v2-browser/fixture.jsx",
+      "source_blob": "e41d4d7f01929d4ab8225efa1168e067d41ce1d5",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "07",
+      "status": "scoped-frozen",
+      "source_ref": "dd6de2f347800fd83621ba3849309292fe6a9a9a",
+      "path": "tests/affiliate-v2-browser/run.mjs",
+      "source_blob": "3cfaf790da2da1fedefee91d118c1d7c9fdd371a",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "07",
+      "status": "scoped-frozen",
+      "source_ref": "dd6de2f347800fd83621ba3849309292fe6a9a9a",
+      "path": "tests/site-studio/affiliate-client.test.js",
+      "source_blob": "30f545dd67b96b32ee1180b3afcffb8ab0aa3a8c",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "07",
+      "status": "scoped-frozen",
+      "source_ref": "dd6de2f347800fd83621ba3849309292fe6a9a9a",
+      "path": "tests/site-studio/manual-affiliate-ui-state.test.js",
+      "source_blob": "c9fc483ebeac544de064ed068e1fc27c30697780",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "08",
+      "status": "scoped-frozen",
+      "source_ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "path": "src/site-studio/BhavishyaDashboardApp.jsx",
+      "source_blob": "ffe3da15745f3bc274571b1546bceea7a3305079",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "08",
+      "status": "scoped-frozen",
+      "source_ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "path": "src/site-studio/WebsiteSubscriptionsPanel.jsx",
+      "source_blob": "41c9c2c3b14ddb104779caa8ab11e2dc6bf5ac26",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "08",
+      "status": "scoped-frozen",
+      "source_ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "path": "src/site-studio/owner-support-access.js",
+      "source_blob": "e724458d27ba48be34c4c1250e311b0704af7ce3",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "08",
+      "status": "scoped-frozen",
+      "source_ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "path": "tests/owner-perfection-browser/fixture.jsx",
+      "source_blob": "d6819168774d437370b3f37073ef162196acfe47",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "08",
+      "status": "scoped-frozen",
+      "source_ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "path": "tests/owner-perfection-browser/index.html",
+      "source_blob": "281e1c989e10eaa355cddf4ddcbf4ab2024c6849",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "08",
+      "status": "scoped-frozen",
+      "source_ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "path": "tests/owner-perfection-browser/run-support.mjs",
+      "source_blob": "8a40eb2c8af90d68f9c3cc2ef0b0f4801a341c04",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "08",
+      "status": "scoped-frozen",
+      "source_ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "path": "tests/owner-perfection-browser/run.mjs",
+      "source_blob": "7047f90eaf74c60c59ac1c775604c9341b92337d",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "08",
+      "status": "scoped-frozen",
+      "source_ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "path": "tests/owner-perfection-browser/support-fixture.jsx",
+      "source_blob": "2d3df7434722b5f021d3944f61710871cf6f8f1e",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "08",
+      "status": "scoped-frozen",
+      "source_ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "path": "tests/owner-perfection-browser/support.html",
+      "source_blob": "7fdd01e5c52e86a35401193c5cc4c0788bb2bef0",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "08",
+      "status": "scoped-frozen",
+      "source_ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "path": "tests/site-studio/affiliate-owner-dashboard.test.js",
+      "source_blob": "3411ec1a755f25ab4c38a8f50bc605878de4e1e8",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "08",
+      "status": "scoped-frozen",
+      "source_ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "path": "tests/site-studio/bhavishya-support-inbox.test.js",
+      "source_blob": "5c7454bcc42a75c93bddaa5eb7bed89d88c2613f",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "08",
+      "status": "scoped-frozen",
+      "source_ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "path": "tests/site-studio/owner-inbox-request-order.test.js",
+      "source_blob": "8bb9294d3c6f3f3a38fae045d0ddc3f6b85d1183",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "08",
+      "status": "scoped-frozen",
+      "source_ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "path": "tests/site-studio/owner-subscription-request-lifecycle.test.js",
+      "source_blob": "fd1c90b8ccf2d893d742b7d362cc76d41fd0cfca",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "08",
+      "status": "scoped-frozen",
+      "source_ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "path": "tests/site-studio/owner-support-access.test.js",
+      "source_blob": "dd1d8a59ac65cf45bff5bf6173a67ee317f117ff",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "09",
+      "status": "scoped-frozen",
+      "source_ref": "668c08b08a12475a7ff573d80f4963fea8ff55a8",
+      "path": "src/site-studio/intelligent-support/customer-help.css",
+      "source_blob": "dd65c1d411244bebe21f723f906f3e593fbf539e",
+      "apply": "review against current master before selection"
+    },
+    {
+      "workstream": "09",
+      "status": "scoped-frozen",
+      "source_ref": "668c08b08a12475a7ff573d80f4963fea8ff55a8",
+      "path": "tests/support-browser/perfection-09-header.py",
+      "source_blob": "5380196b8b5ee60bb2e6f1de253a928a9947c33d",
+      "apply": "review against current master before selection"
+    }
+  ],
+  "review_only_sql": [
+    {
+      "path": "supabase/proposals/perfection-09-targeted-security-hardening.sql",
+      "source_ref": "668c08b08a12475a7ff573d80f4963fea8ff55a8",
+      "source_blob": "3ae264e216460cfed1a4bfd2138281455999cd1f"
+    },
+    {
+      "path": "tests/security-postgres/perfection-09-security-candidate.sql",
+      "source_ref": "668c08b08a12475a7ff573d80f4963fea8ff55a8",
+      "source_blob": "3ae264e216460cfed1a4bfd2138281455999cd1f"
+    },
+    {
+      "path": "tests/security-postgres/perfection-09-exact-boundaries.sql",
+      "source_ref": "668c08b08a12475a7ff573d80f4963fea8ff55a8",
+      "source_blob": "b360589a78c3f69a05b08188ed49e626982d779f"
+    },
+    {
+      "path": "tests/security-postgres/perfection-09-truncate-fixture.sql",
+      "source_ref": "668c08b08a12475a7ff573d80f4963fea8ff55a8",
+      "source_blob": "049343fffae5fda3b74b8be5ffb290b6070c561a"
+    }
+  ],
+  "separate_evidence_only": [
+    {
+      "path": "tests/owner-perfection-browser/run-settled-acceptance.mjs",
+      "source_ref": "15d0d3b266e072e59e6e157a0355a598ffa9f50b",
+      "source_blob": "3d6eeb94aafc65e12c8b7b995114f9b1893c8e9f",
+      "status": "not-run"
+    },
+    {
+      "path": "tests/creative-studio-browser/settled-colours.mjs",
+      "source_ref": "3a3e0911926eb034a4f0c668fea7175da81b13dd",
+      "source_blob": "313c8398bb5643655470d3d9c859cdc3e6e8e807",
+      "status": "prior-scoped-pass"
+    }
+  ],
+  "restrictions": [
+    "No branch assembly, merge or CI without explicit approval",
+    "Source blobs are not combined candidate output hashes; require base-blob and hunk verification before assembly",
+    "Exclude specialist workflows, audit docs and redundant vercel.json; union all deployment exclusions plus future candidate exclusion",
+    "No hosted database writes or installation; disposable only",
+    "No deployment, financial operation, activation or Production modification"
+  ]
+}
