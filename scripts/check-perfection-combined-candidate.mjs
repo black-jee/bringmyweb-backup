@@ -48,6 +48,18 @@ for(const fk of catalog.replay.external_foreign_keys_pending)assert.ok(tableCons
 assert.equal(bodies.unattached.length,0);
 assert.equal(bodies.functions.length,30);assert.equal(bodies.helper_functions.length,11);
 for(const f of [...bodies.functions,...bodies.helper_functions])assert.ok(Object.values(sql).some(source=>source.includes(f.definition.trim())),"Missing captured function body: "+f.name);
+assert.equal(bodies.constraint_helper_functions?.length,1,"Missing constraint dependency capture");
+const exceptionPrice=bodies.constraint_helper_functions[0];
+assert.equal(exceptionPrice.name,"commercial_test_exception_price");
+assert.equal(exceptionPrice.acl,"{postgres=X/postgres}");
+assert.equal(exceptionPrice.required_by,"commercial_test_exception_offers_check2");
+assert.ok(sql["financial-write-guards"].includes(exceptionPrice.definition.trim()),"Missing exact constraint helper body");
+assert.ok(sql["financial-write-guards"].indexOf(exceptionPrice.definition.trim())<sql["financial-write-guards"].indexOf('add constraint "commercial_test_exception_offers_check2"'),"Constraint helper must exist before CHECK");
+const reservationIndex="CREATE UNIQUE INDEX commercial_test_one_reservation ON private.commercial_test_reservations USING btree (account_id) WHERE (status = 'reserved'::text);";
+for(const name of ["financial-write-guards","financial-intent-acquisition"])assert.ok(sql[name].includes(reservationIndex),"Missing exact reservation uniqueness: "+name);
+assert.ok(sql["financial-write-guards"].includes("as bmw_quote_replay_ddl from statements\n\\gset"),"Missing phase DDL capture");
+assert.ok(sql["financial-upgrade-activation"].includes(":'bmw_quote_replay_ddl'::jsonb"),"Missing simultaneous catalog restoration");
+assert.ok(sql["financial-upgrade-activation"].includes("$simultaneous_financial_catalog$"),"Missing simultaneous trigger/authorization assertions");
 const includeEdges=[["catalog-roles","structured-rpc"],["catalog-roles","trial-pass-proofs"],["trial-pass-proofs","capture-refund-proofs"],["capture-refund-proofs","financial-constraints"],["financial-constraints","financial-parents"],["financial-constraints","financial-write-guards"],["financial-constraints","financial-intent-acquisition"],["financial-intent-acquisition","financial-upgrade-activation"]];
 for(const [parent,child] of includeEdges)assert.ok(sql[parent].split("\n").some(line=>line.trim()==="\\ir perfection-combined-"+child+".sql"),"Missing replay include: "+parent+" -> "+child);
 const workflow=readFileSync(".github/workflows/perfection-combined-validation.yml","utf8");
