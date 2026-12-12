@@ -625,5 +625,6 @@ begin
  if to_regclass('private.commercial_test_one_reservation') is null or to_regclass('private.commercial_test_one_active_offer_hold') is null then raise exception 'Simultaneous financial parent unique index missing';end if;
 end $simultaneous_financial_catalog$;
 \echo EXACT_SIMULTANEOUS_FINANCIAL_TRIGGER_CATALOG_AND_ACL_PASSED
+\ir perfection-combined-publication-write-proofs.sql
 rollback to savepoint full_upgrade_activation_guard_replay;
 \echo EXACT_UPGRADE_ACTIVATION_AND_SETTLEMENT_GUARDS_PREPARED

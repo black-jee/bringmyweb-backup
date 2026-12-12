@@ -1,0 +1,2269 @@
+{
+  "source": "Testing001 read-only catalog",
+  "roots": [
+    "private.create_site_billing_trial_on_first_publication",
+    "private.hold_site_publication_without_acceptance"
+  ],
+  "captures": {
+    "private.create_site_billing_trial_on_first_publication": {
+      "key": "private.create_site_billing_trial_on_first_publication",
+      "kind": "function",
+      "definition": "CREATE OR REPLACE FUNCTION private.create_site_billing_trial_on_first_publication()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_claim record;\n  v_pass uuid;\n  v_package text;\n  v_existing_status text;\n  v_existing_first_published_at timestamptz;\n  v_existing_trial_ends_at timestamptz;\n  v_existing_period_start timestamptz;\n  v_existing_period_end timestamptz;\n  v_existing_grace_ends_at timestamptz;\n  v_existing_last_payment_at timestamptz;\n  v_existing_subscription_id text;\n  v_existing_order_id text;\n  v_existing_payment_id text;\n  v_existing_owner uuid;\n  v_result_owner uuid;\n  v_result_status text;\n  v_result_first_published_at timestamptz;\n  v_result_trial_ends_at timestamptz;\n  v_result_period_start timestamptz;\n  v_result_period_end timestamptz;\n  v_result_grace_ends_at timestamptz;\n  v_result_last_payment_at timestamptz;\n  v_result_subscription_id text;\n  v_result_order_id text;\n  v_result_payment_id text;\n  v_is_service_role boolean := coalesce(auth.jwt()->>'role', '') = 'service_role';\nbegin\n  if tg_op = 'INSERT' then\n    if (not v_is_service_role and new.owner_user_id is distinct from auth.uid())\n       or not exists (\n         select 1 from public.site_projects project\n          where project.id = new.project_id\n            and project.owner_user_id = new.owner_user_id\n       ) or not exists (\n         select 1 from public.site_versions version\n          where version.id = new.version_id\n            and version.project_id = new.project_id\n            and version.owner_user_id = new.owner_user_id\n       ) then\n      raise exception 'site_operation_not_authorized' using errcode = '42501';\n    end if;\n  elsif tg_op = 'UPDATE'\n        and (\n          new.project_id is distinct from old.project_id\n          or new.owner_user_id is distinct from old.owner_user_id\n        ) then\n    raise exception 'site_publication_identity_immutable'\n      using errcode = '23514';\n  elsif new.is_published is true then\n    if not exists (\n      select 1 from public.site_projects project\n       where project.id = new.project_id\n         and project.owner_user_id = new.owner_user_id\n    ) or not exists (\n      select 1 from public.site_versions version\n       where version.id = new.version_id\n         and version.project_id = new.project_id\n         and version.owner_user_id = new.owner_user_id\n    ) then\n      raise exception 'site_operation_not_authorized' using errcode = '42501';\n    end if;\n    if not v_is_service_role and new.owner_user_id is distinct from auth.uid() then\n      raise exception 'site_operation_not_authorized' using errcode = '42501';\n    end if;\n  end if;\n\n  if new.is_published is true then\n    -- Trusted payment finalizers keep their existing paid proof path.\n    if not v_is_service_role and new.owner_user_id=auth.uid() then\n      select v.package_id into strict v_package from public.site_versions v where v.id=new.version_id and v.project_id=new.project_id and v.owner_user_id=new.owner_user_id;\n      if exists(select 1 from private.commercial_test_access_bindings b where b.account_id=new.owner_user_id and (b.project_id,b.package_id) is distinct from (new.project_id,v_package)) and not private.finance_v2_verified_paid_republish(new.owner_user_id,new.project_id,v_package,clock_timestamp()) then\n        raise exception 'access_account_already_bound' using errcode='55000';\n      end if;\n      if private.commercial_test_has_access_pass(new.owner_user_id,new.project_id,v_package,clock_timestamp()) then return new;end if;\n      if exists(select 1 from private.commercial_test_access_publish_release where singleton and enabled) then\n        select c.pass_id into v_pass from private.commercial_test_access_claims c\n        where c.account_id=new.owner_user_id and c.project_id=new.project_id and c.package_id=v_package\n        and not exists(select 1 from private.commercial_test_access_revocations r where r.pass_id=c.pass_id)\n        and not exists(select 1 from private.commercial_test_access_periods t where t.pass_id=c.pass_id)\n        order by c.claimed_at desc,c.pass_id limit 1;\n        if v_pass is not null then\n          perform private.commercial_test_require_access_release();\n          perform private.commercial_test_assert_new_intent(new.owner_user_id,new.project_id,null);\n          if not exists(select 1 from public.site_versions v join public.site_drafts d on d.project_id=v.project_id and d.owner_user_id=v.owner_user_id\n            where v.id=new.version_id and (v.package_id,v.package_version,v.schema_version,v.document)=(d.package_id,d.package_version,d.schema_version,d.document)\n            and private.site_legal_action_allowed(d.owner_user_id,d.project_id,d.id,d.revision))\n          then raise exception 'access_publication_not_verified';end if;\n          perform private.commercial_test_activate_access_pass(v_pass,new.version_id);\n          return new;\n        end if;\n      end if;\n    end if;\n    select b.owner_user_id, b.billing_status, b.first_published_at,\n           b.trial_ends_at, b.billing_period_start, b.billing_period_end,\n           b.grace_ends_at, b.last_payment_at,\n           b.razorpay_subscription_id,\n           b.razorpay_order_id, b.razorpay_payment_id\n      into v_existing_owner, v_existing_status, v_existing_first_published_at,\n           v_existing_trial_ends_at, v_existing_period_start, v_existing_period_end,\n           v_existing_grace_ends_at, v_existing_last_payment_at, v_existing_subscription_id,\n           v_existing_order_id, v_existing_payment_id\n      from public.site_billing_accounts b\n     where b.project_id = new.project_id\n     for update;\n\n    if found then\n      if v_existing_owner is distinct from new.owner_user_id then\n        raise exception 'site_operation_not_authorized' using errcode = '42501';\n      end if;\n      if tg_op = 'UPDATE' and v_existing_status = 'trialing' then\n        select c.claimed_project_id, c.claimed_at, c.trial_ends_at\n          into v_claim\n          from private.site_account_trial_claims c\n         where c.owner_user_id = new.owner_user_id\n         for update;\n        if found\n           and v_claim.claimed_project_id = new.project_id\n           and v_claim.claimed_at = v_existing_first_published_at\n           and v_claim.trial_ends_at = v_existing_trial_ends_at\n           and v_claim.trial_ends_at = v_claim.claimed_at + interval '24 hours'\n           and v_claim.trial_ends_at > statement_timestamp() then\n          return new;\n        end if;\n        raise exception 'account_trial_reconciliation_required'\n          using errcode = '55000';\n      end if;\n\n      if (\n        v_existing_status = 'active'\n        and v_existing_period_start is not null\n        and v_existing_period_end is not null\n        and v_existing_period_end > v_existing_period_start\n        and v_existing_period_end > statement_timestamp()\n        and v_existing_last_payment_at is not null\n        and v_existing_subscription_id is null\n        and v_existing_order_id is not null\n        and v_existing_payment_id is not null\n      ) or (\n        v_existing_status = 'grace'\n        and v_existing_period_start is not null\n        and v_existing_period_end is not null\n        and v_existing_period_end > v_existing_period_start\n        and v_existing_grace_ends_at is not null\n        and v_existing_grace_ends_at > statement_timestamp()\n        and v_existing_last_payment_at is not null\n        and v_existing_subscription_id is null\n        and v_existing_order_id is not null\n        and v_existing_payment_id is not null\n      ) then\n        return new;\n      end if;\n      raise exception 'account_trial_reconciliation_required'\n        using errcode = '55000';\n    end if;\n\n    if tg_op = 'UPDATE' and old.is_published is true then\n      raise exception 'account_trial_reconciliation_required'\n        using errcode = '55000';\n    end if;\n\n    -- A trusted Test Mode payment finalizer publishes only after a captured\n    -- payment is independently verified and durably recorded. Its service-role\n    -- JWT has no auth.uid(); skip the interactive free-trial claim only when\n    -- an exact owner/project/plan payment-evidence row is already present.\n    if v_is_service_role and exists (\n      select 1\n        from private.site_test_payment_orders paid_order\n        join private.site_test_payment_webhook_events payment_event\n          on payment_event.order_id = paid_order.id\n       where paid_order.project_id = new.project_id\n         and paid_order.owner_user_id = new.owner_user_id\n         and paid_order.status = 'created'\n         and paid_order.verification_status = 'pending'\n         and paid_order.provider_order_id is not null\n         and paid_order.currency = 'INR'\n         and (\n           (paid_order.plan_id = 'publish_1_month' and paid_order.amount_minor = 30000 and paid_order.duration_days = 30)\n           or (paid_order.plan_id = 'publish_3_months' and paid_order.amount_minor = 70000 and paid_order.duration_days = 90)\n           or (paid_order.plan_id = 'publish_6_months' and paid_order.amount_minor = 120000 and paid_order.duration_days = 180)\n         )\n         and payment_event.provider_payment_id is not null\n         and payment_event.processing_status = 'received'\n         and payment_event.verification_source in ('webhook', 'checkout_api', 'reconciliation_api')\n    ) then\n      return new;\n    end if;\n\n    select c.claimed_project_id, c.claimed_at, c.trial_ends_at\n      into v_claim\n      from private.claim_site_account_trial(new.project_id) c;\n\n    if not found\n       or v_claim.claimed_project_id is distinct from new.project_id\n       or v_claim.claimed_at is null\n       or v_claim.trial_ends_at is null then\n      raise exception 'account_trial_claim_unavailable' using errcode = '55000';\n    end if;\n    if v_claim.trial_ends_at <= statement_timestamp() then\n      raise exception 'publishing_entitlement_expired' using errcode = '55000';\n    end if;\n\n    insert into public.site_billing_accounts (\n      project_id, owner_user_id, billing_status, first_published_at, trial_ends_at\n    ) values (\n      new.project_id, new.owner_user_id, 'trialing', v_claim.claimed_at, v_claim.trial_ends_at\n    )\n    on conflict (project_id) do nothing;\n\n    select b.owner_user_id, b.billing_status, b.first_published_at,\n           b.trial_ends_at, b.billing_period_start, b.billing_period_end,\n           b.grace_ends_at, b.last_payment_at,\n           b.razorpay_subscription_id, b.razorpay_order_id,\n           b.razorpay_payment_id\n      into v_result_owner, v_result_status, v_result_first_published_at,\n           v_result_trial_ends_at, v_result_period_start, v_result_period_end,\n           v_result_grace_ends_at, v_result_last_payment_at, v_result_subscription_id,\n           v_result_order_id, v_result_payment_id\n      from public.site_billing_accounts b\n     where b.project_id = new.project_id\n     for update;\n\n    if not found\n       or v_result_owner is distinct from new.owner_user_id then\n      raise exception 'site_billing_entitlement_unavailable'\n        using errcode = '55000';\n    end if;\n\n    if not coalesce((\n      (\n        v_result_status = 'trialing'\n        and v_result_first_published_at = v_claim.claimed_at\n        and v_result_trial_ends_at = v_claim.trial_ends_at\n        and v_result_trial_ends_at = v_result_first_published_at + interval '24 hours'\n        and v_result_trial_ends_at > statement_timestamp()\n      )\n      or (\n        v_result_status = 'active'\n        and v_result_period_start is not null\n        and v_result_period_end is not null\n        and v_result_period_end > v_result_period_start\n        and v_result_period_end > statement_timestamp()\n        and v_result_last_payment_at is not null\n        and v_result_subscription_id is null\n        and v_result_order_id is not null\n        and v_result_payment_id is not null\n      )\n      or (\n        v_result_status = 'grace'\n        and v_result_period_start is not null\n        and v_result_period_end is not null\n        and v_result_period_end > v_result_period_start\n        and v_result_grace_ends_at is not null\n        and v_result_grace_ends_at > statement_timestamp()\n        and v_result_last_payment_at is not null\n        and v_result_subscription_id is null\n        and v_result_order_id is not null\n        and v_result_payment_id is not null\n      )\n    ), false) then\n      raise exception 'account_trial_reconciliation_required'\n        using errcode = '55000';\n    end if;\n  end if;\n\n  return new;\nend;\n$function$\n",
+      "args": "",
+      "acl": "{postgres=X/postgres}"
+    },
+    "private.hold_site_publication_without_acceptance": {
+      "key": "private.hold_site_publication_without_acceptance",
+      "kind": "function",
+      "definition": "CREATE OR REPLACE FUNCTION private.hold_site_publication_without_acceptance()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare v_enabled boolean;v_match boolean:=false;\nbegin\n if new.is_published is distinct from true then return new;end if;\n if tg_op='UPDATE' then\n  if old.is_published is true and old.version_id is not distinct from new.version_id then return new;end if;\n end if;\n select enabled into v_enabled from private.site_legal_acceptance_settings where singleton for share;\n if found and v_enabled is false then return new;end if;\n -- Exact document and package identity must match the currently accepted draft.\n -- For the existing payment finalizer the draft is already locked. Owner/project\n -- mutexes precede publication writes in the supported publication paths.\n select exists(select 1 from public.site_versions v join public.site_drafts d\n on d.project_id=v.project_id and d.owner_user_id=v.owner_user_id\n where v.id=new.version_id and v.project_id=new.project_id and v.owner_user_id=new.owner_user_id\n and (v.package_id,v.package_version,v.schema_version,v.document)=(d.package_id,d.package_version,d.schema_version,d.document)\n and private.site_legal_action_allowed(d.owner_user_id,d.project_id,d.id,d.revision)) into v_match;\n if not coalesce(v_match,false) then\n  insert into private.site_legal_publication_holds(version_id,project_id,reason)\n  values(new.version_id,new.project_id,'acceptance_not_confirmed') on conflict(version_id) do nothing;\n end if;\n return new;\nend $function$\n",
+      "args": "",
+      "acl": "{postgres=X/postgres}"
+    },
+    "private.finance_v2_verified_paid_republish": {
+      "key": "private.finance_v2_verified_paid_republish",
+      "kind": "function",
+      "definition": "CREATE OR REPLACE FUNCTION private.finance_v2_verified_paid_republish(p_owner uuid, p_project uuid, p_package text, p_at timestamp with time zone)\n RETURNS boolean\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n select exists(select 1 from public.site_billing_accounts b\n join public.site_projects p on p.id=b.project_id and p.owner_user_id=b.owner_user_id\n join public.site_publications pub on pub.project_id=b.project_id and pub.owner_user_id=b.owner_user_id\n join public.site_versions v on v.id=pub.version_id and v.project_id=b.project_id and v.owner_user_id=b.owner_user_id\n where b.project_id=p_project and b.owner_user_id=p_owner and v.package_id=p_package\n and p.status in ('draft','published') and b.pricing_version='bmw-finance-v2-test' and b.billing_status='active'\n and b.cancelled_at is null and b.billing_period_end>p_at\n and private.finance_v2_has_verified_capture(p_project,p_owner,p_at)\n and private.finance_v2_refund_publication_gate(p_owner,p_project,p_package,p_at)\n and not private.commercial_test_full_refund_read_hold(p_owner,p_project,p_at)\n -- Only the new binding exception is restricted by Finance V2 review evidence.\n -- A different website's review must not remove this website's proven access.\n and not exists(select 1 from private.finance_v2_orders o\n   where o.account_id=p_owner and o.project_id=p_project\n   and (exists(select 1 from private.finance_v2_payment_review r where r.order_id=o.id and r.review_required)\n     or exists(select 1 from private.finance_v2_provider_review_observations r where r.order_id=o.id)\n     or exists(select 1 from private.finance_v2_pending_disputes r where r.order_id=o.id)))\n and private.site_legal_public_access_allowed(p_project))\n$function$\n",
+      "args": "p_owner uuid, p_project uuid, p_package text, p_at timestamp with time zone",
+      "acl": "{postgres=X/postgres}"
+    },
+    "private.commercial_test_access_publish_release": {
+      "key": "private.commercial_test_access_publish_release",
+      "kind": "relation",
+      "definition": null,
+      "args": null,
+      "acl": "{postgres=arwdDxtm/postgres}"
+    },
+    "private.commercial_test_require_access_release": {
+      "key": "private.commercial_test_require_access_release",
+      "kind": "function",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_test_require_access_release()\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n if not coalesce(private.site_preview_publishing_release_ready(),false) or not coalesce(private.site_studio_schema_installation_ready(),false) then raise exception 'access_publication_not_released' using errcode='55000';end if;\n perform 1 from private.commercial_test_access_publish_release where singleton and enabled for share;\n if not found then raise exception 'access_publication_not_released' using errcode='55000';end if;\nend $function$\n",
+      "args": "",
+      "acl": "{postgres=X/postgres}"
+    },
+    "private.commercial_test_activate_access_pass": {
+      "key": "private.commercial_test_activate_access_pass",
+      "kind": "function",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_test_activate_access_pass(p_pass uuid, p_version uuid)\n RETURNS timestamp with time zone\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare actor uuid:=auth.uid(); c private.commercial_test_access_claims%rowtype; p private.commercial_test_access_passes%rowtype; t timestamptz; prior timestamptz;\nbegin\n if actor is null or not coalesce(private.is_active_account_for_write(),false) then raise exception 'access_account_unavailable' using errcode='42501'; end if;\n if current_setting('transaction_isolation')<>'read committed' then raise exception 'access_requires_read_committed' using errcode='40001'; end if;\n perform pg_advisory_xact_lock(hashtextextended(actor::text,0));\n select * into strict c from private.commercial_test_access_claims where pass_id=p_pass and account_id=actor;\n select * into strict p from private.commercial_test_access_passes where id=c.pass_id;\n perform pg_advisory_xact_lock(hashtextextended('commercial-access-email:'||p.recipient_email,0));\n if exists(select 1 from private.commercial_test_access_revocations where pass_id=p_pass) then raise exception 'access_pass_revoked'; end if;\n if not exists(select 1 from public.site_projects s join public.site_publications x on x.project_id=s.id and x.owner_user_id=actor and x.is_published\n join public.site_versions v on v.id=x.version_id and v.project_id=s.id and v.owner_user_id=actor\n where s.id=c.project_id and s.owner_user_id=actor and v.id=p_version and v.package_id=c.package_id\n and private.site_legal_version_access_allowed(s.id,v.id) and private.site_legal_public_access_allowed(s.id))\n then raise exception 'access_publication_not_verified'; end if;\n select expires_at into prior from private.commercial_test_access_periods where pass_id=p_pass and kind='activation';\n if found then return prior; end if;\n t:=clock_timestamp();\n insert into private.commercial_test_access_periods(pass_id,request_id,kind,starts_at,expires_at,duration_hours,recorded_by,recorded_at,reason)\n values(p_pass,p_pass,'activation',t,t+make_interval(hours=>p.duration_hours),p.duration_hours,actor,t,'First successful publication');\n return t+make_interval(hours=>p.duration_hours);\nend $function$\n",
+      "args": "p_pass uuid, p_version uuid",
+      "acl": "{postgres=X/postgres}"
+    },
+    "private.claim_site_account_trial": {
+      "key": "private.claim_site_account_trial",
+      "kind": "function",
+      "definition": "CREATE OR REPLACE FUNCTION private.claim_site_account_trial(p_project_id uuid)\n RETURNS TABLE(claimed_project_id uuid, claimed_at timestamp with time zone, trial_ends_at timestamp with time zone, created_now boolean)\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare\n  v_owner uuid := auth.uid();\n  v_project_owner uuid;\n  v_inserted integer := 0;\n  v_claim private.site_account_trial_claims%rowtype;\nbegin\n  if v_owner is null then\n    raise exception 'site_authentication_required' using errcode = '28000';\n  end if;\n  if p_project_id is null then\n    raise exception 'publishing_project_required' using errcode = '22023';\n  end if;\n\n  -- Preserve the existing publishing release gate while moving the owner\n  -- barrier ahead of every claim lookup/return path.\n  if not coalesce((select private.site_preview_publishing_release_ready()), false) then\n    raise exception 'site_publishing_entitlements_not_released' using errcode = '42501';\n  end if;\n\n  -- This helper takes the per-owner advisory transaction lock before checking\n  -- deletion/suspension state. Keep it before BOTH existing and new claim paths.\n  if not coalesce((select private.is_active_account_for_write()), false) then\n    raise exception 'account_unavailable' using errcode = '42501';\n  end if;\n\n  select p.owner_user_id into v_project_owner\n    from public.site_projects p\n   where p.id = p_project_id;\n  if not found or v_project_owner is distinct from v_owner then\n    raise exception 'site_operation_not_authorized' using errcode = '42501';\n  end if;\n\n  select c.* into v_claim\n    from private.site_account_trial_claims c\n   where c.owner_user_id = v_owner\n   for update;\n  if found then\n    if v_claim.claimed_project_id is distinct from p_project_id then\n      raise exception 'account_trial_already_claimed_for_another_site'\n        using errcode = '55000';\n    end if;\n    return query select v_claim.claimed_project_id, v_claim.claimed_at,\n                        v_claim.trial_ends_at, false;\n    return;\n  end if;\n\n  if exists(select 1 from private.commercial_test_access_bindings b where b.account_id=v_owner) then\n    raise exception 'account_trial_unavailable_after_access_pass' using errcode='55000';\n  end if;\n  if exists(select 1 from private.site_test_payment_orders o where o.owner_user_id=v_owner and o.status in ('pending','requesting','provider_unknown','created','paid'))\n  or exists(select 1 from private.site_test_payment_upgrade_orders o where o.owner_user_id=v_owner and o.status in ('reserved','provider_unknown','created','paid'))\n  or exists(select 1 from private.site_publishing_orders o where o.owner_user_id=v_owner and o.status in ('pending','requesting','provider_unknown','created','paid')) then raise exception 'account_trial_reconciliation_required' using errcode='55000'; end if;\n  -- Any existing billing row OR any other published project means this\n  -- account has history that requires explicit reconciliation.\n  if exists (\n    select 1 from public.site_billing_accounts b\n     where b.owner_user_id = v_owner\n  ) or exists (\n    select 1\n      from public.site_projects project\n      join public.site_publications publication\n        on publication.project_id = project.id\n     where project.owner_user_id = v_owner\n       and project.id <> p_project_id\n  ) then\n    raise exception 'account_trial_reconciliation_required' using errcode = '55000';\n  end if;\n\n  insert into private.site_account_trial_claims (\n    owner_user_id, claimed_project_id, claimed_at, trial_ends_at\n  )\n  values (v_owner, p_project_id, now(), now() + interval '24 hours')\n  on conflict (owner_user_id) do nothing;\n  get diagnostics v_inserted = row_count;\n\n  select c.* into v_claim\n    from private.site_account_trial_claims c\n   where c.owner_user_id = v_owner\n   for update;\n  if not found then\n    raise exception 'account_trial_claim_unavailable' using errcode = '55000';\n  end if;\n  if v_claim.claimed_project_id is distinct from p_project_id then\n    raise exception 'account_trial_already_claimed_for_another_site'\n      using errcode = '55000';\n  end if;\n\n  return query select v_claim.claimed_project_id, v_claim.claimed_at,\n                      v_claim.trial_ends_at, (v_inserted = 1);\nend;\n$function$\n",
+      "args": "p_project_id uuid",
+      "acl": "{postgres=X/postgres}"
+    },
+    "private.finance_v2_payment_review": {
+      "key": "private.finance_v2_payment_review",
+      "kind": "view",
+      "definition": " SELECT order_id,\n    captured_minor,\n    refunded_minor,\n    remaining_minor,\n    refund_count,\n    review_status,\n    (EXISTS ( SELECT 1\n           FROM private.finance_v2_dispute_events d\n          WHERE d.order_id = r.order_id)) AS has_dispute_history,\n    refund_count > 0 AND NOT private.finance_v2_refund_review_reconciled(order_id) OR (EXISTS ( SELECT 1\n           FROM private.finance_v2_dispute_events d\n          WHERE d.order_id = r.order_id)) AS review_required\n   FROM private.finance_v2_refund_totals r;",
+      "args": "security_invoker=true",
+      "acl": "{postgres=arwdDxtm/postgres}"
+    },
+    "private.finance_v2_provider_review_observations": {
+      "key": "private.finance_v2_provider_review_observations",
+      "kind": "relation",
+      "definition": null,
+      "args": null,
+      "acl": "{postgres=arwdDxtm/postgres}"
+    },
+    "private.finance_v2_pending_disputes": {
+      "key": "private.finance_v2_pending_disputes",
+      "kind": "relation",
+      "definition": null,
+      "args": null,
+      "acl": "{postgres=arwdDxtm/postgres}"
+    },
+    "private.site_preview_publishing_release_ready": {
+      "key": "private.site_preview_publishing_release_ready",
+      "kind": "function",
+      "definition": "CREATE OR REPLACE FUNCTION private.site_preview_publishing_release_ready()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n select coalesce((select settings.private_asset_delivery_enabled\n   and settings.preview_publishing_enabled\n   and bucket.public is false\n   and bucket.file_size_limit=3145728\n   and bucket.allowed_mime_types @> array['image/jpeg','image/png','image/webp','image/avif']::text[]\n   from private.site_billing_enforcement_settings settings\n   join storage.buckets bucket on bucket.id='site-studio-assets-private'\n   where settings.singleton=true),false);\n$function$\n",
+      "args": "",
+      "acl": "{postgres=X/postgres}"
+    },
+    "private.finance_v2_dispute_events": {
+      "key": "private.finance_v2_dispute_events",
+      "kind": "relation",
+      "definition": null,
+      "args": null,
+      "acl": "{postgres=arwdDxtm/postgres}"
+    },
+    "private.finance_v2_refund_review_reconciled": {
+      "key": "private.finance_v2_refund_review_reconciled",
+      "kind": "function",
+      "definition": "CREATE OR REPLACE FUNCTION private.finance_v2_refund_review_reconciled(p_order uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n select exists(\n select 1 from private.finance_v2_orders o\n join private.finance_v2_captures c on c.order_id=o.id and c.amount_minor=o.amount_minor and c.currency='INR'\n join private.finance_v2_settlements s on s.order_id=o.id and s.account_id=o.account_id and s.project_id=o.project_id and s.package_id=o.package_id\n cross join lateral(select count(*) n,coalesce(sum(f.amount_minor),0) total from private.finance_v2_refunds f where f.order_id=o.id) f\n join lateral(select x.* from private.finance_v2_refund_completions x where x.order_id=o.id order by x.cumulative_minor desc limit 1) done on true\n join lateral(select x.* from private.finance_v2_refund_access_adjustments x where x.order_id=o.id order by x.revision desc limit 1) ar on true\n where o.id=p_order and o.payment_mode='test' and o.status='fulfilled' and o.currency='INR'\n and f.n>0 and f.total between 1 and c.amount_minor and done.cumulative_minor=f.total\n and ar.revision=done.access_revision and ar.refunded_minor=f.total\n and ar.original_start=s.starts_at and ar.original_end=s.expires_at\n and ar.retained_end between s.starts_at and s.expires_at\n and (f.total<c.amount_minor or ar.retained_end=s.starts_at)\n and not private.finance_v2_refund_request_hold(o.id)\n and not exists(select 1 from private.finance_v2_refunds vf where vf.order_id=o.id and not exists(\n  select 1 from private.finance_v2_refund_completions x\n  join private.finance_v2_refund_requests r on r.id=x.request_id and r.order_id=o.id and r.account_id=o.account_id and r.status='processed'\n  where x.order_id=o.id and x.provider_refund=vf.refund_id and x.refunded_minor=vf.amount_minor\n ))\n and (not exists(select 1 from private.finance_v2_first_acquisitions a where a.order_id=o.id and a.eligibility='referred')\n or exists(select 1 from private.finance_v2_refund_commission_adjustments x\n   where x.order_id=o.id and x.revision=done.commission_revision and x.refunded_minor=f.total\n   and x.revision=(select max(y.revision) from private.finance_v2_refund_commission_adjustments y where y.order_id=o.id)\n   and x.cost_revision=(select max(y.revision) from private.finance_v2_commission_cost_reviews y where y.order_id=o.id)))\n )\n$function$\n",
+      "args": "p_order uuid",
+      "acl": "{postgres=X/postgres}"
+    },
+    "private.finance_v2_refund_totals": {
+      "key": "private.finance_v2_refund_totals",
+      "kind": "view",
+      "definition": " SELECT c.order_id,\n    c.amount_minor AS captured_minor,\n    COALESCE(sum(r.amount_minor), 0::bigint) AS refunded_minor,\n    c.amount_minor - COALESCE(sum(r.amount_minor), 0::bigint) AS remaining_minor,\n    count(r.refund_id) AS refund_count,\n        CASE\n            WHEN count(r.refund_id) = 0 THEN 'no_recorded_refund'::text\n            WHEN sum(r.amount_minor) = c.amount_minor THEN 'fully_refunded_review'::text\n            ELSE 'partially_refunded_review'::text\n        END AS review_status\n   FROM private.finance_v2_captures c\n     LEFT JOIN private.finance_v2_refunds r ON r.order_id = c.order_id\n  GROUP BY c.order_id, c.amount_minor;",
+      "args": "security_invoker=true",
+      "acl": "{postgres=arwdDxtm/postgres}"
+    },
+    "storage.buckets": {
+      "key": "storage.buckets",
+      "kind": "relation",
+      "definition": null,
+      "args": null,
+      "acl": "{supabase_storage_admin=a*r*w*d*D*x*t*m*/supabase_storage_admin,service_role=arwdDxtm/supabase_storage_admin,authenticated=arwd/supabase_storage_admin,anon=arwd/supabase_storage_admin,postgres=a*r*w*d*D*x*t*m*/supabase_storage_admin}"
+    },
+    "private.finance_v2_refund_completions": {
+      "key": "private.finance_v2_refund_completions",
+      "kind": "relation",
+      "definition": null,
+      "args": null,
+      "acl": "{postgres=arwdDxtm/postgres}"
+    },
+    "private.finance_v2_refund_request_hold": {
+      "key": "private.finance_v2_refund_request_hold",
+      "kind": "function",
+      "definition": "CREATE OR REPLACE FUNCTION private.finance_v2_refund_request_hold(p_order uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n select exists(select 1 from private.finance_v2_refund_requests where order_id=p_order and status in ('requested','approved'))\n$function$\n",
+      "args": "p_order uuid",
+      "acl": "{postgres=X/postgres}"
+    },
+    "private.finance_v2_refund_requests": {
+      "key": "private.finance_v2_refund_requests",
+      "kind": "relation",
+      "definition": null,
+      "args": null,
+      "acl": "{postgres=arwdDxtm/postgres}"
+    },
+    "private.finance_v2_first_acquisitions": {
+      "key": "private.finance_v2_first_acquisitions",
+      "kind": "relation",
+      "definition": null,
+      "args": null,
+      "acl": "{postgres=arwdDxtm/postgres}"
+    },
+    "private.finance_v2_refund_commission_adjustments": {
+      "key": "private.finance_v2_refund_commission_adjustments",
+      "kind": "relation",
+      "definition": null,
+      "args": null,
+      "acl": "{postgres=arwdDxtm/postgres}"
+    },
+    "private.finance_v2_commission_cost_reviews": {
+      "key": "private.finance_v2_commission_cost_reviews",
+      "kind": "relation",
+      "definition": null,
+      "args": null,
+      "acl": "{postgres=arwdDxtm/postgres}"
+    }
+  },
+  "meta": [
+    {
+      "key": "private.commercial_test_access_bindings",
+      "relkind": "r",
+      "rls": true,
+      "force_rls": false,
+      "acl": "{postgres=arwdDxtm/postgres}",
+      "owner": "postgres",
+      "cols": [
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "project_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "package_id",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "bound_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        }
+      ],
+      "constraints": [
+        {
+          "fk": null,
+          "def": "UNIQUE (account_id, project_id, package_id)",
+          "name": "commercial_test_access_bindin_account_id_project_id_package_key",
+          "type": "u"
+        },
+        {
+          "fk": null,
+          "def": "PRIMARY KEY (account_id)",
+          "name": "commercial_test_access_bindings_pkey",
+          "type": "p"
+        }
+      ],
+      "triggers": [
+        "CREATE TRIGGER aaa_finance_v2_legacy_access_binding_guard BEFORE INSERT ON private.commercial_test_access_bindings FOR EACH ROW EXECUTE FUNCTION private.finance_v2_guard_legacy_initiation('access')",
+        "CREATE TRIGGER access_binding_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_access_bindings FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()"
+      ],
+      "indexes": null,
+      "policy_count": 0
+    },
+    {
+      "key": "private.commercial_test_access_passes",
+      "relkind": "r",
+      "rls": true,
+      "force_rls": false,
+      "acl": "{postgres=arwdDxtm/postgres}",
+      "owner": "postgres",
+      "cols": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "recipient_email",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "allowed_package",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "generated": ""
+        },
+        {
+          "name": "duration_hours",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "claim_by",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": false,
+          "generated": ""
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "created_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        }
+      ],
+      "constraints": [
+        {
+          "fk": null,
+          "def": "CHECK ((allowed_package = ANY (ARRAY['tpl_biostudio_v1'::text, 'tpl_skillbridge_education_v1'::text])))",
+          "name": "commercial_test_access_passes_allowed_package_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((claim_by IS NULL) OR (claim_by > created_at)))",
+          "name": "commercial_test_access_passes_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((duration_hours >= 1) AND (duration_hours <= 8760)))",
+          "name": "commercial_test_access_passes_duration_hours_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "PRIMARY KEY (id)",
+          "name": "commercial_test_access_passes_pkey",
+          "type": "p"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((length(btrim(reason)) >= 8) AND (length(btrim(reason)) <= 500)))",
+          "name": "commercial_test_access_passes_reason_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((recipient_email = lower(btrim(recipient_email))) AND ((length(recipient_email) >= 3) AND (length(recipient_email) <= 254)) AND (POSITION(('@'::text) IN (recipient_email)) > 1)))",
+          "name": "commercial_test_access_passes_recipient_email_check",
+          "type": "c"
+        }
+      ],
+      "triggers": [
+        "CREATE TRIGGER access_pass_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_access_passes FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()"
+      ],
+      "indexes": null,
+      "policy_count": 0
+    },
+    {
+      "key": "private.commercial_test_access_publish_release",
+      "relkind": "r",
+      "rls": true,
+      "force_rls": false,
+      "acl": "{postgres=arwdDxtm/postgres}",
+      "owner": "postgres",
+      "cols": [
+        {
+          "name": "singleton",
+          "type": "boolean",
+          "default": "true",
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "enabled",
+          "type": "boolean",
+          "default": "false",
+          "notnull": true,
+          "generated": ""
+        }
+      ],
+      "constraints": [
+        {
+          "fk": null,
+          "def": "PRIMARY KEY (singleton)",
+          "name": "commercial_test_access_publish_release_pkey",
+          "type": "p"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (singleton)",
+          "name": "commercial_test_access_publish_release_singleton_check",
+          "type": "c"
+        }
+      ],
+      "triggers": null,
+      "indexes": null,
+      "policy_count": 0
+    },
+    {
+      "key": "private.finance_v2_commission_cost_reviews",
+      "relkind": "r",
+      "rls": true,
+      "force_rls": false,
+      "acl": "{postgres=arwdDxtm/postgres}",
+      "owner": "postgres",
+      "cols": [
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "captured_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "sales_tax_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "gateway_cost_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "rate_bps",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "net_base_minor",
+          "type": "integer",
+          "default": "((captured_minor - sales_tax_minor) - gateway_cost_minor)",
+          "notnull": false,
+          "generated": "s"
+        },
+        {
+          "name": "commission_minor",
+          "type": "bigint",
+          "default": "(((((captured_minor - sales_tax_minor) - gateway_cost_minor))::bigint * rate_bps) / 10000)",
+          "notnull": false,
+          "generated": "s"
+        },
+        {
+          "name": "evidence_reference",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "reviewed_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone",
+          "default": "clock_timestamp()",
+          "notnull": true,
+          "generated": ""
+        }
+      ],
+      "constraints": [
+        {
+          "fk": null,
+          "def": "CHECK ((captured_minor > 0))",
+          "name": "finance_v2_commission_cost_reviews_captured_minor_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((((sales_tax_minor)::bigint + gateway_cost_minor) <= captured_minor))",
+          "name": "finance_v2_commission_cost_reviews_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((length(evidence_reference) >= 5) AND (length(evidence_reference) <= 180)))",
+          "name": "finance_v2_commission_cost_reviews_evidence_reference_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((gateway_cost_minor >= 0))",
+          "name": "finance_v2_commission_cost_reviews_gateway_cost_minor_check",
+          "type": "c"
+        },
+        {
+          "fk": "private.finance_v2_first_acquisitions",
+          "def": "FOREIGN KEY (order_id) REFERENCES private.finance_v2_first_acquisitions(order_id)",
+          "name": "finance_v2_commission_cost_reviews_order_id_fkey",
+          "type": "f"
+        },
+        {
+          "fk": null,
+          "def": "PRIMARY KEY (order_id, revision)",
+          "name": "finance_v2_commission_cost_reviews_pkey",
+          "type": "p"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((rate_bps >= 1) AND (rate_bps <= 5000)))",
+          "name": "finance_v2_commission_cost_reviews_rate_bps_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((length(reason) >= 8) AND (length(reason) <= 500)))",
+          "name": "finance_v2_commission_cost_reviews_reason_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((revision > 0))",
+          "name": "finance_v2_commission_cost_reviews_revision_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((sales_tax_minor >= 0))",
+          "name": "finance_v2_commission_cost_reviews_sales_tax_minor_check",
+          "type": "c"
+        }
+      ],
+      "triggers": [
+        "CREATE TRIGGER finance_v2_commission_cost_immutable BEFORE DELETE OR UPDATE ON private.finance_v2_commission_cost_reviews FOR EACH ROW EXECUTE FUNCTION private.finance_v2_refund_immutable()",
+        "CREATE TRIGGER finance_v2_guard_approved_cost BEFORE INSERT ON private.finance_v2_commission_cost_reviews FOR EACH ROW EXECUTE FUNCTION private.finance_v2_guard_approved_cost()"
+      ],
+      "indexes": null,
+      "policy_count": 0
+    },
+    {
+      "key": "private.finance_v2_dispute_events",
+      "relkind": "r",
+      "rls": true,
+      "force_rls": false,
+      "acl": "{postgres=arwdDxtm/postgres}",
+      "owner": "postgres",
+      "cols": [
+        {
+          "name": "event_id",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "dispute_id",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "provider_payment_id",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "disputed_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "deducted_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "event_kind",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "provider_status",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "provider_event_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "payload_sha256",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "default": "clock_timestamp()",
+          "notnull": true,
+          "generated": ""
+        }
+      ],
+      "constraints": [
+        {
+          "fk": null,
+          "def": "CHECK ((((event_kind = ANY (ARRAY['created'::text, 'action_required'::text])) AND (provider_status = 'open'::text)) OR ((event_kind = 'under_review'::text) AND (provider_status = 'under_review'::text)) OR ((event_kind = 'won'::text) AND (provider_status = 'won'::text)) OR ((event_kind = 'lost'::text) AND (provider_status = 'lost'::text)) OR ((event_kind = 'closed'::text) AND (provider_status = 'closed'::text))))",
+          "name": "finance_v2_dispute_events_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((currency = 'INR'::text))",
+          "name": "finance_v2_dispute_events_currency_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((deducted_minor >= 0))",
+          "name": "finance_v2_dispute_events_deducted_minor_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((dispute_id ~ '^disp_[A-Za-z0-9_-]{1,120}$'::text))",
+          "name": "finance_v2_dispute_events_dispute_id_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((disputed_minor > 0))",
+          "name": "finance_v2_dispute_events_disputed_minor_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((length(event_id) >= 1) AND (length(event_id) <= 200)))",
+          "name": "finance_v2_dispute_events_event_id_check",
+          "type": "c"
+        },
+        {
+          "fk": "private.finance_v2_captures",
+          "def": "FOREIGN KEY (order_id) REFERENCES private.finance_v2_captures(order_id)",
+          "name": "finance_v2_dispute_events_order_id_fkey",
+          "type": "f"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((payload_sha256 ~ '^[a-f0-9]{64}$'::text))",
+          "name": "finance_v2_dispute_events_payload_sha256_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "PRIMARY KEY (event_id)",
+          "name": "finance_v2_dispute_events_pkey",
+          "type": "p"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (isfinite(provider_event_at))",
+          "name": "finance_v2_dispute_events_provider_event_at_check",
+          "type": "c"
+        }
+      ],
+      "triggers": [
+        "CREATE TRIGGER finance_v2_dispute_immutable BEFORE DELETE OR UPDATE ON private.finance_v2_dispute_events FOR EACH ROW EXECUTE FUNCTION private.finance_v2_refund_immutable()"
+      ],
+      "indexes": [
+        "CREATE INDEX finance_v2_dispute_order ON private.finance_v2_dispute_events USING btree (order_id)",
+        "CREATE INDEX finance_v2_dispute_identity ON private.finance_v2_dispute_events USING btree (dispute_id)"
+      ],
+      "policy_count": 0
+    },
+    {
+      "key": "private.finance_v2_first_acquisitions",
+      "relkind": "r",
+      "rls": true,
+      "force_rls": false,
+      "acl": "{postgres=arwdDxtm/postgres}",
+      "owner": "postgres",
+      "cols": [
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "affiliate_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "generated": ""
+        },
+        {
+          "name": "rate_bps",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "eligibility",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "captured_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "capture_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "default": "clock_timestamp()",
+          "notnull": true,
+          "generated": ""
+        }
+      ],
+      "constraints": [
+        {
+          "fk": null,
+          "def": "CHECK ((captured_minor > 0))",
+          "name": "finance_v2_first_acquisitions_captured_minor_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((((eligibility = 'referred'::text) AND (affiliate_id IS NOT NULL)) OR ((eligibility = ANY (ARRAY['direct'::text, 'prior_purchase'::text])) AND (affiliate_id IS NULL) AND (rate_bps = 0))))",
+          "name": "finance_v2_first_acquisitions_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((eligibility = ANY (ARRAY['direct'::text, 'referred'::text, 'prior_purchase'::text])))",
+          "name": "finance_v2_first_acquisitions_eligibility_check",
+          "type": "c"
+        },
+        {
+          "fk": "private.finance_v2_captures",
+          "def": "FOREIGN KEY (order_id) REFERENCES private.finance_v2_captures(order_id)",
+          "name": "finance_v2_first_acquisitions_order_id_fkey",
+          "type": "f"
+        },
+        {
+          "fk": null,
+          "def": "UNIQUE (order_id)",
+          "name": "finance_v2_first_acquisitions_order_id_key",
+          "type": "u"
+        },
+        {
+          "fk": null,
+          "def": "PRIMARY KEY (account_id)",
+          "name": "finance_v2_first_acquisitions_pkey",
+          "type": "p"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((rate_bps >= 0) AND (rate_bps <= 5000)))",
+          "name": "finance_v2_first_acquisitions_rate_bps_check",
+          "type": "c"
+        }
+      ],
+      "triggers": [
+        "CREATE TRIGGER finance_v2_first_acquisition_immutable BEFORE DELETE OR UPDATE ON private.finance_v2_first_acquisitions FOR EACH ROW EXECUTE FUNCTION private.finance_v2_refund_immutable()"
+      ],
+      "indexes": null,
+      "policy_count": 0
+    },
+    {
+      "key": "private.finance_v2_pending_disputes",
+      "relkind": "r",
+      "rls": true,
+      "force_rls": false,
+      "acl": "{postgres=arwdDxtm/postgres}",
+      "owner": "postgres",
+      "cols": [
+        {
+          "name": "event_id",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "dispute_id",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "provider_order_id",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "provider_payment_id",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "captured_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "disputed_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "deducted_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "currency",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "event_kind",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "provider_status",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "provider_event_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "payload_sha256",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "default": "clock_timestamp()",
+          "notnull": true,
+          "generated": ""
+        }
+      ],
+      "constraints": [
+        {
+          "fk": null,
+          "def": "CHECK ((captured_minor > 0))",
+          "name": "finance_v2_pending_disputes_captured_minor_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((disputed_minor >= 1) AND (disputed_minor <= captured_minor)))",
+          "name": "finance_v2_pending_disputes_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((deducted_minor >= 0) AND (deducted_minor <= captured_minor)))",
+          "name": "finance_v2_pending_disputes_check1",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((((event_kind = ANY (ARRAY['created'::text, 'action_required'::text])) AND (provider_status = 'open'::text)) OR ((event_kind = 'under_review'::text) AND (provider_status = 'under_review'::text)) OR ((event_kind = 'won'::text) AND (provider_status = 'won'::text)) OR ((event_kind = 'lost'::text) AND (provider_status = 'lost'::text)) OR ((event_kind = 'closed'::text) AND (provider_status = 'closed'::text))))",
+          "name": "finance_v2_pending_disputes_check2",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((currency = 'INR'::text))",
+          "name": "finance_v2_pending_disputes_currency_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((dispute_id ~ '^disp_[A-Za-z0-9_-]{1,120}$'::text))",
+          "name": "finance_v2_pending_disputes_dispute_id_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((length(event_id) >= 1) AND (length(event_id) <= 200)))",
+          "name": "finance_v2_pending_disputes_event_id_check",
+          "type": "c"
+        },
+        {
+          "fk": "private.finance_v2_orders",
+          "def": "FOREIGN KEY (order_id) REFERENCES private.finance_v2_orders(id)",
+          "name": "finance_v2_pending_disputes_order_id_fkey",
+          "type": "f"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((payload_sha256 ~ '^[a-f0-9]{64}$'::text))",
+          "name": "finance_v2_pending_disputes_payload_sha256_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "PRIMARY KEY (event_id)",
+          "name": "finance_v2_pending_disputes_pkey",
+          "type": "p"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (isfinite(provider_event_at))",
+          "name": "finance_v2_pending_disputes_provider_event_at_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((provider_order_id ~ '^order_[A-Za-z0-9_-]{1,120}$'::text))",
+          "name": "finance_v2_pending_disputes_provider_order_id_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((provider_payment_id ~ '^pay_[A-Za-z0-9_-]{1,120}$'::text))",
+          "name": "finance_v2_pending_disputes_provider_payment_id_check",
+          "type": "c"
+        }
+      ],
+      "triggers": [
+        "CREATE TRIGGER finance_v2_pending_disputes_immutable BEFORE DELETE OR UPDATE ON private.finance_v2_pending_disputes FOR EACH ROW EXECUTE FUNCTION private.finance_v2_refund_immutable()"
+      ],
+      "indexes": [
+        "CREATE INDEX finance_v2_pending_disputes_order ON private.finance_v2_pending_disputes USING btree (order_id)",
+        "CREATE INDEX finance_v2_pending_disputes_identity ON private.finance_v2_pending_disputes USING btree (dispute_id)"
+      ],
+      "policy_count": 0
+    },
+    {
+      "key": "private.finance_v2_provider_review_observations",
+      "relkind": "r",
+      "rls": true,
+      "force_rls": false,
+      "acl": "{postgres=arwdDxtm/postgres}",
+      "owner": "postgres",
+      "cols": [
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "evidence_sha256",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "observed_at",
+          "type": "timestamp with time zone",
+          "default": "clock_timestamp()",
+          "notnull": true,
+          "generated": ""
+        }
+      ],
+      "constraints": [
+        {
+          "fk": null,
+          "def": "CHECK ((evidence_sha256 ~ '^[a-f0-9]{64}$'::text))",
+          "name": "finance_v2_provider_review_observations_evidence_sha256_check",
+          "type": "c"
+        },
+        {
+          "fk": "private.finance_v2_captures",
+          "def": "FOREIGN KEY (order_id) REFERENCES private.finance_v2_captures(order_id)",
+          "name": "finance_v2_provider_review_observations_order_id_fkey",
+          "type": "f"
+        },
+        {
+          "fk": null,
+          "def": "PRIMARY KEY (order_id, reason, evidence_sha256)",
+          "name": "finance_v2_provider_review_observations_pkey",
+          "type": "p"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((reason = ANY (ARRAY['refund_reported'::text, 'refund_status_unconfirmed'::text, 'competing_attempt'::text])))",
+          "name": "finance_v2_provider_review_observations_reason_check",
+          "type": "c"
+        }
+      ],
+      "triggers": [
+        "CREATE TRIGGER finance_v2_provider_review_immutable BEFORE DELETE OR UPDATE ON private.finance_v2_provider_review_observations FOR EACH ROW EXECUTE FUNCTION private.finance_v2_refund_immutable()"
+      ],
+      "indexes": null,
+      "policy_count": 0
+    },
+    {
+      "key": "private.finance_v2_refund_commission_adjustments",
+      "relkind": "r",
+      "rls": true,
+      "force_rls": false,
+      "acl": "{postgres=arwdDxtm/postgres}",
+      "owner": "postgres",
+      "cols": [
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "revision",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "cost_revision",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "refunded_minor",
+          "type": "bigint",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "captured_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "retained_tax_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": false,
+          "generated": ""
+        },
+        {
+          "name": "retained_gateway_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": false,
+          "generated": ""
+        },
+        {
+          "name": "rate_bps",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "original_commission_minor",
+          "type": "bigint",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "corrected_commission_minor",
+          "type": "bigint",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "evidence_reference",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "reviewed_by",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "recorded_at",
+          "type": "timestamp with time zone",
+          "default": "clock_timestamp()",
+          "notnull": true,
+          "generated": ""
+        }
+      ],
+      "constraints": [
+        {
+          "fk": null,
+          "def": "CHECK ((original_commission_minor >= 0))",
+          "name": "finance_v2_refund_commission_ad_original_commission_minor_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((retained_gateway_minor >= 0))",
+          "name": "finance_v2_refund_commission_adjus_retained_gateway_minor_check",
+          "type": "c"
+        },
+        {
+          "fk": "private.finance_v2_commission_cost_reviews",
+          "def": "FOREIGN KEY (order_id, cost_revision) REFERENCES private.finance_v2_commission_cost_reviews(order_id, revision)",
+          "name": "finance_v2_refund_commission_adjust_order_id_cost_revision_fkey",
+          "type": "f"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((char_length(evidence_reference) >= 5) AND (char_length(evidence_reference) <= 180)))",
+          "name": "finance_v2_refund_commission_adjustmen_evidence_reference_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((retained_tax_minor >= 0))",
+          "name": "finance_v2_refund_commission_adjustmen_retained_tax_minor_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((captured_minor > 0))",
+          "name": "finance_v2_refund_commission_adjustments_captured_minor_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((corrected_commission_minor >= 0) AND (corrected_commission_minor <= original_commission_minor)))",
+          "name": "finance_v2_refund_commission_adjustments_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((refunded_minor <= captured_minor))",
+          "name": "finance_v2_refund_commission_adjustments_check1",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((((retained_tax_minor)::bigint + retained_gateway_minor) <= captured_minor))",
+          "name": "finance_v2_refund_commission_adjustments_check2",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((corrected_commission_minor = LEAST(original_commission_minor, ((GREATEST((0)::bigint, ((((captured_minor)::bigint - refunded_minor) - retained_tax_minor) - retained_gateway_minor)) * rate_bps) / 10000))))",
+          "name": "finance_v2_refund_commission_adjustments_check3",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((cost_revision > 0))",
+          "name": "finance_v2_refund_commission_adjustments_cost_revision_check",
+          "type": "c"
+        },
+        {
+          "fk": "private.finance_v2_orders",
+          "def": "FOREIGN KEY (order_id) REFERENCES private.finance_v2_orders(id)",
+          "name": "finance_v2_refund_commission_adjustments_order_id_fkey",
+          "type": "f"
+        },
+        {
+          "fk": null,
+          "def": "PRIMARY KEY (order_id, revision)",
+          "name": "finance_v2_refund_commission_adjustments_pkey",
+          "type": "p"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((rate_bps >= 0) AND (rate_bps <= 5000)))",
+          "name": "finance_v2_refund_commission_adjustments_rate_bps_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((char_length(reason) >= 8) AND (char_length(reason) <= 1000)))",
+          "name": "finance_v2_refund_commission_adjustments_reason_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((refunded_minor > 0))",
+          "name": "finance_v2_refund_commission_adjustments_refunded_minor_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((revision > 0))",
+          "name": "finance_v2_refund_commission_adjustments_revision_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((((retained_tax_minor IS NOT NULL) AND (retained_gateway_minor IS NOT NULL)) OR ((retained_tax_minor IS NULL) AND (retained_gateway_minor IS NULL) AND (refunded_minor = captured_minor) AND (corrected_commission_minor = 0) AND (evidence_reference = 'verified-full-refund-costs-not-assessed'::text))))",
+          "name": "finance_v2_refund_cost_basis",
+          "type": "c"
+        }
+      ],
+      "triggers": [
+        "CREATE TRIGGER finance_v2_refund_commission_immutable BEFORE DELETE OR UPDATE ON private.finance_v2_refund_commission_adjustments FOR EACH ROW EXECUTE FUNCTION private.finance_v2_refund_commission_immutable()"
+      ],
+      "indexes": null,
+      "policy_count": 0
+    },
+    {
+      "key": "private.finance_v2_refund_completions",
+      "relkind": "r",
+      "rls": true,
+      "force_rls": false,
+      "acl": "{postgres=arwdDxtm/postgres}",
+      "owner": "postgres",
+      "cols": [
+        {
+          "name": "request_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "provider_refund",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "refunded_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "cumulative_minor",
+          "type": "bigint",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "commission_revision",
+          "type": "integer",
+          "default": null,
+          "notnull": false,
+          "generated": ""
+        },
+        {
+          "name": "access_revision",
+          "type": "integer",
+          "default": null,
+          "notnull": false,
+          "generated": ""
+        },
+        {
+          "name": "actor",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "default": "clock_timestamp()",
+          "notnull": true,
+          "generated": ""
+        }
+      ],
+      "constraints": [
+        {
+          "fk": null,
+          "def": "CHECK ((cumulative_minor >= refunded_minor))",
+          "name": "finance_v2_refund_completions_check",
+          "type": "c"
+        },
+        {
+          "fk": "private.finance_v2_orders",
+          "def": "FOREIGN KEY (order_id) REFERENCES private.finance_v2_orders(id)",
+          "name": "finance_v2_refund_completions_order_id_fkey",
+          "type": "f"
+        },
+        {
+          "fk": null,
+          "def": "PRIMARY KEY (request_id)",
+          "name": "finance_v2_refund_completions_pkey",
+          "type": "p"
+        },
+        {
+          "fk": null,
+          "def": "UNIQUE (provider_refund)",
+          "name": "finance_v2_refund_completions_provider_refund_key",
+          "type": "u"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((refunded_minor > 0))",
+          "name": "finance_v2_refund_completions_refunded_minor_check",
+          "type": "c"
+        },
+        {
+          "fk": "private.finance_v2_refund_execution_intents",
+          "def": "FOREIGN KEY (request_id) REFERENCES private.finance_v2_refund_execution_intents(request_id)",
+          "name": "finance_v2_refund_completions_request_id_fkey",
+          "type": "f"
+        }
+      ],
+      "triggers": [
+        "CREATE TRIGGER finance_v2_refund_completion_immutable BEFORE DELETE OR UPDATE ON private.finance_v2_refund_completions FOR EACH ROW EXECUTE FUNCTION private.finance_v2_refund_commission_immutable()"
+      ],
+      "indexes": null,
+      "policy_count": 0
+    },
+    {
+      "key": "private.finance_v2_refund_requests",
+      "relkind": "r",
+      "rls": true,
+      "force_rls": false,
+      "acl": "{postgres=arwdDxtm/postgres}",
+      "owner": "postgres",
+      "cols": [
+        {
+          "name": "id",
+          "type": "uuid",
+          "default": "gen_random_uuid()",
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "account_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "request_key",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "details",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "policy_version",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "capture_recorded_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "standard_deadline",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "requested_at",
+          "type": "timestamp with time zone",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "within_window",
+          "type": "boolean",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "captured_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "remaining_at_request_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "default": "'requested'::text",
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "mobile_number",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "generated": ""
+        }
+      ],
+      "constraints": [
+        {
+          "fk": null,
+          "def": "CHECK (((mobile_number IS NULL) OR (mobile_number ~ '^[+]?[0-9]{10,15}$'::text)))",
+          "name": "finance_v2_refund_mobile_format",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "UNIQUE (account_id, request_key)",
+          "name": "finance_v2_refund_requests_account_id_request_key_key",
+          "type": "u"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((captured_minor > 0))",
+          "name": "finance_v2_refund_requests_captured_minor_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((remaining_at_request_minor >= 1) AND (remaining_at_request_minor <= captured_minor)))",
+          "name": "finance_v2_refund_requests_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((standard_deadline = (capture_recorded_at + '72:00:00'::interval)))",
+          "name": "finance_v2_refund_requests_check1",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((within_window = (requested_at <= standard_deadline)))",
+          "name": "finance_v2_refund_requests_check2",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((char_length(details) >= 5) AND (char_length(details) <= 2000)))",
+          "name": "finance_v2_refund_requests_details_check",
+          "type": "c"
+        },
+        {
+          "fk": "private.finance_v2_orders",
+          "def": "FOREIGN KEY (order_id) REFERENCES private.finance_v2_orders(id)",
+          "name": "finance_v2_refund_requests_order_id_fkey",
+          "type": "f"
+        },
+        {
+          "fk": null,
+          "def": "PRIMARY KEY (id)",
+          "name": "finance_v2_refund_requests_pkey",
+          "type": "p"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((policy_version = ANY (ARRAY['refund-v1-72h'::text, 'refund-v2-72h-owner-exception'::text, 'legacy-manual-review'::text])))",
+          "name": "finance_v2_refund_requests_policy_version_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((reason = ANY (ARRAY['changed_mind'::text, 'accidental_purchase'::text, 'duplicate_charge'::text, 'incorrect_charge'::text, 'service_not_delivered'::text, 'technical_failure'::text, 'legal_exception'::text, 'other'::text])))",
+          "name": "finance_v2_refund_requests_reason_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((status = ANY (ARRAY['requested'::text, 'approved'::text, 'rejected'::text, 'processed'::text])))",
+          "name": "finance_v2_refund_requests_status_check",
+          "type": "c"
+        }
+      ],
+      "triggers": [
+        "CREATE TRIGGER finance_v2_new_refund_mobile BEFORE INSERT ON private.finance_v2_refund_requests FOR EACH ROW EXECUTE FUNCTION private.finance_v2_require_new_refund_mobile()",
+        "CREATE TRIGGER finance_v2_refund_notification_event AFTER INSERT OR UPDATE OF status ON private.finance_v2_refund_requests FOR EACH ROW EXECUTE FUNCTION private.finance_v2_enqueue_refund_notification()"
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX finance_v2_one_open_refund_request ON private.finance_v2_refund_requests USING btree (order_id) WHERE (status = ANY (ARRAY['requested'::text, 'approved'::text]))"
+      ],
+      "policy_count": 0
+    },
+    {
+      "key": "storage.buckets",
+      "relkind": "r",
+      "rls": true,
+      "force_rls": false,
+      "acl": "{supabase_storage_admin=a*r*w*d*D*x*t*m*/supabase_storage_admin,service_role=arwdDxtm/supabase_storage_admin,authenticated=arwd/supabase_storage_admin,anon=arwd/supabase_storage_admin,postgres=a*r*w*d*D*x*t*m*/supabase_storage_admin}",
+      "owner": "supabase_storage_admin",
+      "cols": [
+        {
+          "name": "id",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "owner",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "generated": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": false,
+          "generated": ""
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "default": "now()",
+          "notnull": false,
+          "generated": ""
+        },
+        {
+          "name": "public",
+          "type": "boolean",
+          "default": "false",
+          "notnull": false,
+          "generated": ""
+        },
+        {
+          "name": "avif_autodetection",
+          "type": "boolean",
+          "default": "false",
+          "notnull": false,
+          "generated": ""
+        },
+        {
+          "name": "file_size_limit",
+          "type": "bigint",
+          "default": null,
+          "notnull": false,
+          "generated": ""
+        },
+        {
+          "name": "allowed_mime_types",
+          "type": "text[]",
+          "default": null,
+          "notnull": false,
+          "generated": ""
+        },
+        {
+          "name": "owner_id",
+          "type": "text",
+          "default": null,
+          "notnull": false,
+          "generated": ""
+        },
+        {
+          "name": "type",
+          "type": "storage.buckettype",
+          "default": "'STANDARD'::storage.buckettype",
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "versioning_status",
+          "type": "text",
+          "default": "'DISABLED'::text",
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "lifecycle_configuration",
+          "type": "jsonb",
+          "default": null,
+          "notnull": false,
+          "generated": ""
+        },
+        {
+          "name": "lifecycle_configuration_generation",
+          "type": "uuid",
+          "default": null,
+          "notnull": false,
+          "generated": ""
+        }
+      ],
+      "constraints": [
+        {
+          "fk": null,
+          "def": "CHECK (((lifecycle_configuration IS NULL) = (lifecycle_configuration_generation IS NULL)))",
+          "name": "buckets_lifecycle_configuration_pair_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((lifecycle_configuration IS NULL) OR ((jsonb_typeof(lifecycle_configuration) = 'object'::text) AND (lifecycle_configuration ? 'rules'::text) AND\nCASE\n    WHEN (jsonb_typeof((lifecycle_configuration -> 'rules'::text)) = 'array'::text) THEN ((jsonb_array_length((lifecycle_configuration -> 'rules'::text)) >= 1) AND (jsonb_array_length((lifecycle_configuration -> 'rules'::text)) <= 1000))\n    ELSE false\nEND)))",
+          "name": "buckets_lifecycle_configuration_shape_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((type = 'STANDARD'::storage.buckettype) OR ((lifecycle_configuration IS NULL) AND (lifecycle_configuration_generation IS NULL))))",
+          "name": "buckets_lifecycle_configuration_standard_only_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "PRIMARY KEY (id)",
+          "name": "buckets_pkey",
+          "type": "p"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((type = 'STANDARD'::storage.buckettype) OR (versioning_status = 'DISABLED'::text)))",
+          "name": "buckets_versioning_standard_only_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((versioning_status = ANY (ARRAY['DISABLED'::text, 'ENABLED'::text, 'SUSPENDED'::text])))",
+          "name": "buckets_versioning_status_check",
+          "type": "c"
+        }
+      ],
+      "triggers": [
+        "CREATE TRIGGER enforce_bucket_name_length_trigger BEFORE INSERT OR UPDATE OF name ON storage.buckets FOR EACH ROW EXECUTE FUNCTION storage.enforce_bucket_name_length()",
+        "CREATE TRIGGER enforce_versioning_status_transition BEFORE UPDATE OF versioning_status ON storage.buckets FOR EACH ROW EXECUTE FUNCTION storage.enforce_versioning_status_transition()",
+        "CREATE TRIGGER protect_active_lifecycle_states BEFORE DELETE ON storage.buckets FOR EACH ROW EXECUTE FUNCTION storage.protect_active_lifecycle_states()",
+        "CREATE TRIGGER protect_bucket_control_insert BEFORE INSERT ON storage.buckets FOR EACH ROW EXECUTE FUNCTION storage.protect_bucket_control_columns('service_role')",
+        "CREATE TRIGGER protect_bucket_control_update BEFORE UPDATE OF lifecycle_configuration, lifecycle_configuration_generation ON storage.buckets FOR EACH ROW EXECUTE FUNCTION storage.protect_bucket_control_columns()",
+        "CREATE TRIGGER protect_bucket_control_update_role AFTER UPDATE OF lifecycle_configuration, lifecycle_configuration_generation ON storage.buckets FOR EACH ROW EXECUTE FUNCTION storage.enforce_bucket_lifecycle_service_role('service_role')",
+        "CREATE TRIGGER protect_buckets_delete BEFORE DELETE ON storage.buckets FOR EACH STATEMENT EXECUTE FUNCTION storage.protect_delete()",
+        "CREATE TRIGGER wake_lifecycle_on_policy_write AFTER INSERT OR UPDATE OF lifecycle_configuration_generation ON storage.buckets FOR EACH ROW EXECUTE FUNCTION storage.wake_lifecycle_state()",
+        "CREATE TRIGGER wake_lifecycle_on_versioning_enable AFTER UPDATE OF versioning_status ON storage.buckets FOR EACH ROW WHEN ((new.lifecycle_configuration IS NOT NULL)) EXECUTE FUNCTION storage.wake_lifecycle_state()"
+      ],
+      "indexes": [
+        "CREATE UNIQUE INDEX bname ON storage.buckets USING btree (name)"
+      ],
+      "policy_count": 0
+    },
+    {
+      "key": "private.finance_v2_refund_execution_intents",
+      "relkind": "r",
+      "rls": true,
+      "force_rls": false,
+      "acl": "{postgres=arwdDxtm/postgres}",
+      "owner": "postgres",
+      "cols": [
+        {
+          "name": "request_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "order_id",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "provider_order",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "provider_payment",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "amount_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "captured_minor",
+          "type": "integer",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "baseline_refunded_minor",
+          "type": "bigint",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "receipt",
+          "type": "text",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "default": "clock_timestamp()",
+          "notnull": true,
+          "generated": ""
+        },
+        {
+          "name": "actor",
+          "type": "uuid",
+          "default": null,
+          "notnull": true,
+          "generated": ""
+        }
+      ],
+      "constraints": [
+        {
+          "fk": null,
+          "def": "CHECK ((amount_minor >= 100))",
+          "name": "finance_v2_refund_execution_intents_amount_minor_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((captured_minor >= amount_minor))",
+          "name": "finance_v2_refund_execution_intents_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK (((baseline_refunded_minor >= 0) AND ((baseline_refunded_minor + amount_minor) <= captured_minor)))",
+          "name": "finance_v2_refund_execution_intents_check1",
+          "type": "c"
+        },
+        {
+          "fk": "private.finance_v2_orders",
+          "def": "FOREIGN KEY (order_id) REFERENCES private.finance_v2_orders(id)",
+          "name": "finance_v2_refund_execution_intents_order_id_fkey",
+          "type": "f"
+        },
+        {
+          "fk": null,
+          "def": "PRIMARY KEY (request_id)",
+          "name": "finance_v2_refund_execution_intents_pkey",
+          "type": "p"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((provider_order ~ '^order_[A-Za-z0-9_-]{1,120}$'::text))",
+          "name": "finance_v2_refund_execution_intents_provider_order_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((provider_payment ~ '^pay_[A-Za-z0-9_-]{1,120}$'::text))",
+          "name": "finance_v2_refund_execution_intents_provider_payment_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "CHECK ((receipt ~ '^fvr_[a-f0-9]{32}$'::text))",
+          "name": "finance_v2_refund_execution_intents_receipt_check",
+          "type": "c"
+        },
+        {
+          "fk": null,
+          "def": "UNIQUE (receipt)",
+          "name": "finance_v2_refund_execution_intents_receipt_key",
+          "type": "u"
+        },
+        {
+          "fk": "private.finance_v2_refund_requests",
+          "def": "FOREIGN KEY (request_id) REFERENCES private.finance_v2_refund_requests(id)",
+          "name": "finance_v2_refund_execution_intents_request_id_fkey",
+          "type": "f"
+        }
+      ],
+      "triggers": [
+        "CREATE TRIGGER finance_v2_refund_intent_immutable BEFORE DELETE OR UPDATE ON private.finance_v2_refund_execution_intents FOR EACH ROW EXECUTE FUNCTION private.finance_v2_refund_commission_immutable()"
+      ],
+      "indexes": null,
+      "policy_count": 0
+    }
+  ],
+  "missing": [],
+  "ambiguous": [],
+  "remaining": [],
+  "parent_triggers": [
+    {
+      "relation": "private.commercial_test_access_claims",
+      "tgname": "aaa_finance_v2_legacy_access_claim_guard",
+      "definition": "CREATE TRIGGER aaa_finance_v2_legacy_access_claim_guard BEFORE INSERT ON private.commercial_test_access_claims FOR EACH ROW EXECUTE FUNCTION private.finance_v2_guard_legacy_initiation('access')",
+      "proname": "finance_v2_guard_legacy_initiation",
+      "fn": "CREATE OR REPLACE FUNCTION private.finance_v2_guard_legacy_initiation()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare actor uuid; mode text:=tg_argv[0]; r private.commercial_test_upgrade_reservations%rowtype; block_old boolean;\nbegin\n if mode='order' then\n  actor:=new.owner_user_id;\n  if tg_op='UPDATE' then\n   -- Recovery can attach existing references, reconcile, fail or finalize.\n   -- Only an unstarted base-order transition to provider submission is new.\n   if old.status is distinct from 'pending' or new.status is distinct from 'requesting' then return new;end if;\n  end if;\n elsif mode='reservation' or mode='access' then actor:=new.account_id;\n elsif mode='upgrade_submission' then\n  select * into strict r from private.commercial_test_upgrade_reservations where id=new.reservation_id;\n  actor:=r.account_id;\n elsif mode='trial' then actor:=new.owner_user_id;\n else raise exception 'finance_v2_invalid_legacy_guard';end if;\n if actor is null then raise exception 'finance_v2_legacy_identity_required' using errcode='23514';end if;\n if current_setting('transaction_isolation')<>'read committed' then raise exception 'finance_v2_requires_read_committed' using errcode='40001';end if;\n perform pg_advisory_xact_lock(hashtextextended(actor::text,0));\n -- Serialize with changing the release flags; the account lock is shared with V2 reservation.\n select legacy_new_orders_retired or global_customer_checkout or (cutover_ready and pilot_account_id=actor) into strict block_old from private.finance_v2_checkout_release where singleton for share;\n if exists(select 1 from private.finance_v2_orders o where o.account_id=actor and o.status in ('reserved','fulfilled')) then\n  raise exception 'finance_v2_legacy_initiation_blocked' using errcode='55000';\n end if;\n -- Trial and complimentary access are separately reviewed entitlements.\n -- Do not disable them globally merely because old paid checkout is retired.\n if mode not in ('trial','access') and coalesce(block_old,false) then\n  raise exception 'finance_v2_legacy_checkout_retired' using errcode='55000';\n end if;\n return new;\nend $function$\n",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "relation": "private.commercial_test_access_claims",
+      "tgname": "access_claim_immutable",
+      "definition": "CREATE TRIGGER access_claim_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_access_claims FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()",
+      "proname": "commercial_test_immutable_evidence",
+      "fn": "CREATE OR REPLACE FUNCTION private.commercial_test_immutable_evidence()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nbegin\n raise exception 'commercial_frozen_evidence_immutable' using errcode='55000';\nend $function$\n",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "relation": "private.commercial_test_access_periods",
+      "tgname": "access_period_immutable",
+      "definition": "CREATE TRIGGER access_period_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_access_periods FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()",
+      "proname": "commercial_test_immutable_evidence",
+      "fn": "CREATE OR REPLACE FUNCTION private.commercial_test_immutable_evidence()\n RETURNS trigger\n LANGUAGE plpgsql\n SET search_path TO ''\nAS $function$\nbegin\n raise exception 'commercial_frozen_evidence_immutable' using errcode='55000';\nend $function$\n",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "relation": "private.site_account_trial_claims",
+      "tgname": "aaa_finance_v2_legacy_trial_guard",
+      "definition": "CREATE TRIGGER aaa_finance_v2_legacy_trial_guard BEFORE INSERT ON private.site_account_trial_claims FOR EACH ROW EXECUTE FUNCTION private.finance_v2_guard_legacy_initiation('trial')",
+      "proname": "finance_v2_guard_legacy_initiation",
+      "fn": "CREATE OR REPLACE FUNCTION private.finance_v2_guard_legacy_initiation()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare actor uuid; mode text:=tg_argv[0]; r private.commercial_test_upgrade_reservations%rowtype; block_old boolean;\nbegin\n if mode='order' then\n  actor:=new.owner_user_id;\n  if tg_op='UPDATE' then\n   -- Recovery can attach existing references, reconcile, fail or finalize.\n   -- Only an unstarted base-order transition to provider submission is new.\n   if old.status is distinct from 'pending' or new.status is distinct from 'requesting' then return new;end if;\n  end if;\n elsif mode='reservation' or mode='access' then actor:=new.account_id;\n elsif mode='upgrade_submission' then\n  select * into strict r from private.commercial_test_upgrade_reservations where id=new.reservation_id;\n  actor:=r.account_id;\n elsif mode='trial' then actor:=new.owner_user_id;\n else raise exception 'finance_v2_invalid_legacy_guard';end if;\n if actor is null then raise exception 'finance_v2_legacy_identity_required' using errcode='23514';end if;\n if current_setting('transaction_isolation')<>'read committed' then raise exception 'finance_v2_requires_read_committed' using errcode='40001';end if;\n perform pg_advisory_xact_lock(hashtextextended(actor::text,0));\n -- Serialize with changing the release flags; the account lock is shared with V2 reservation.\n select legacy_new_orders_retired or global_customer_checkout or (cutover_ready and pilot_account_id=actor) into strict block_old from private.finance_v2_checkout_release where singleton for share;\n if exists(select 1 from private.finance_v2_orders o where o.account_id=actor and o.status in ('reserved','fulfilled')) then\n  raise exception 'finance_v2_legacy_initiation_blocked' using errcode='55000';\n end if;\n -- Trial and complimentary access are separately reviewed entitlements.\n -- Do not disable them globally merely because old paid checkout is retired.\n if mode not in ('trial','access') and coalesce(block_old,false) then\n  raise exception 'finance_v2_legacy_checkout_retired' using errcode='55000';\n end if;\n return new;\nend $function$\n",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "relation": "private.site_account_trial_claims",
+      "tgname": "commercial_test_guard_new_trial",
+      "definition": "CREATE TRIGGER commercial_test_guard_new_trial BEFORE INSERT ON private.site_account_trial_claims FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_new_trial()",
+      "proname": "commercial_test_guard_new_trial",
+      "fn": "CREATE OR REPLACE FUNCTION private.commercial_test_guard_new_trial()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n -- Existing trial claim retries use the installed lookup path, not a new INSERT.\n perform private.commercial_test_assert_new_intent(new.owner_user_id,new.claimed_project_id,null);\n return new;\nend $function$\n",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "relation": "private.site_account_trial_claims",
+      "tgname": "site_trial_claim_retention_guard",
+      "definition": "CREATE TRIGGER site_trial_claim_retention_guard BEFORE UPDATE ON private.site_account_trial_claims FOR EACH ROW EXECUTE FUNCTION private.guard_test_trial_claim_retention()",
+      "proname": "guard_test_trial_claim_retention",
+      "fn": "CREATE OR REPLACE FUNCTION private.guard_test_trial_claim_retention()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n if (new.owner_user_id,new.claimed_at,new.trial_ends_at,new.created_at) is distinct from (old.owner_user_id,old.claimed_at,old.trial_ends_at,old.created_at)\n or (new.claimed_project_id is not null and new.claimed_project_id is distinct from old.claimed_project_id)\n then raise exception 'trial_claim_immutable' using errcode='23514';end if;\n return new;\nend;$function$\n",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "relation": "public.site_billing_accounts",
+      "tgname": "commercial_test_guard_billing",
+      "definition": "CREATE TRIGGER commercial_test_guard_billing BEFORE INSERT OR UPDATE ON public.site_billing_accounts FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_billing()",
+      "proname": "commercial_test_guard_billing",
+      "fn": "CREATE OR REPLACE FUNCTION private.commercial_test_guard_billing()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n if new.pricing_version='bmw-commercial-test-v1' and not coalesce(private.commercial_test_billing_matches_settlement(new),false) then\n   raise exception 'commercial_billing_settlement_mismatch' using errcode='23514';\n end if;\n return new;\nend $function$\n",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "relation": "public.site_billing_accounts",
+      "tgname": "finance_v2_guard_billing",
+      "definition": "CREATE TRIGGER finance_v2_guard_billing BEFORE INSERT OR UPDATE ON public.site_billing_accounts FOR EACH ROW EXECUTE FUNCTION private.finance_v2_guard_billing()",
+      "proname": "finance_v2_guard_billing",
+      "fn": "CREATE OR REPLACE FUNCTION private.finance_v2_guard_billing()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n if tg_op='UPDATE' and old.pricing_version='bmw-finance-v2-test' and new.pricing_version is distinct from old.pricing_version then raise exception 'finance_v2_billing_version_immutable' using errcode='23514';end if;\n if new.pricing_version='bmw-finance-v2-test' and not private.finance_v2_billing_matches(new) then raise exception 'finance_v2_billing_evidence_mismatch' using errcode='23514';end if;\n return new;\nend $function$\n",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "relation": "public.site_billing_accounts",
+      "tgname": "site_billing_trial_timestamps_immutable",
+      "definition": "CREATE TRIGGER site_billing_trial_timestamps_immutable BEFORE UPDATE ON public.site_billing_accounts FOR EACH ROW EXECUTE FUNCTION private.prevent_site_billing_trial_reset()",
+      "proname": "prevent_site_billing_trial_reset",
+      "fn": "CREATE OR REPLACE FUNCTION private.prevent_site_billing_trial_reset()\n RETURNS trigger\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\nbegin\n  if old.first_published_at is distinct from new.first_published_at\n     or old.trial_ends_at is distinct from new.trial_ends_at then\n    raise exception 'site_billing_trial_timestamps_immutable'\n      using errcode = '23514';\n  end if;\n  return new;\nend;\n$function$\n",
+      "acl": "{postgres=X/postgres}"
+    }
+  ],
+  "publication_triggers": [
+    "CREATE TRIGGER site_billing_trial_on_first_publication AFTER INSERT OR UPDATE OF is_published, project_id, owner_user_id, version_id ON public.site_publications FOR EACH ROW EXECUTE FUNCTION private.create_site_billing_trial_on_first_publication()",
+    "CREATE TRIGGER site_legal_hold_unaccepted_publication AFTER INSERT OR UPDATE OF is_published, version_id ON public.site_publications FOR EACH ROW EXECUTE FUNCTION private.hold_site_publication_without_acceptance()"
+  ],
+  "billing": {
+    "key": "public.site_billing_accounts",
+    "rls": true,
+    "force_rls": false,
+    "acl": "{postgres=arwdDxtm/postgres,authenticated=r/postgres}",
+    "cols": [
+      {
+        "name": "project_id",
+        "type": "uuid",
+        "default": null,
+        "notnull": true
+      },
+      {
+        "name": "owner_user_id",
+        "type": "uuid",
+        "default": null,
+        "notnull": true
+      },
+      {
+        "name": "billing_status",
+        "type": "text",
+        "default": null,
+        "notnull": true
+      },
+      {
+        "name": "first_published_at",
+        "type": "timestamp with time zone",
+        "default": null,
+        "notnull": false
+      },
+      {
+        "name": "trial_ends_at",
+        "type": "timestamp with time zone",
+        "default": null,
+        "notnull": false
+      },
+      {
+        "name": "amount_minor",
+        "type": "integer",
+        "default": "30000",
+        "notnull": true
+      },
+      {
+        "name": "currency",
+        "type": "text",
+        "default": "'INR'::text",
+        "notnull": true
+      },
+      {
+        "name": "pricing_version",
+        "type": "text",
+        "default": "'dimw-monthly-300-v1'::text",
+        "notnull": true
+      },
+      {
+        "name": "tax_treatment",
+        "type": "text",
+        "default": "'unconfirmed'::text",
+        "notnull": true
+      },
+      {
+        "name": "razorpay_subscription_id",
+        "type": "text",
+        "default": null,
+        "notnull": false
+      },
+      {
+        "name": "razorpay_plan_id",
+        "type": "text",
+        "default": null,
+        "notnull": false
+      },
+      {
+        "name": "razorpay_subscription_status",
+        "type": "text",
+        "default": null,
+        "notnull": false
+      },
+      {
+        "name": "billing_period_start",
+        "type": "timestamp with time zone",
+        "default": null,
+        "notnull": false
+      },
+      {
+        "name": "billing_period_end",
+        "type": "timestamp with time zone",
+        "default": null,
+        "notnull": false
+      },
+      {
+        "name": "grace_ends_at",
+        "type": "timestamp with time zone",
+        "default": null,
+        "notnull": false
+      },
+      {
+        "name": "cancel_at_period_end",
+        "type": "boolean",
+        "default": "false",
+        "notnull": true
+      },
+      {
+        "name": "cancellation_requested_at",
+        "type": "timestamp with time zone",
+        "default": null,
+        "notnull": false
+      },
+      {
+        "name": "cancelled_at",
+        "type": "timestamp with time zone",
+        "default": null,
+        "notnull": false
+      },
+      {
+        "name": "last_payment_at",
+        "type": "timestamp with time zone",
+        "default": null,
+        "notnull": false
+      },
+      {
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "default": "now()",
+        "notnull": true
+      },
+      {
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "default": "now()",
+        "notnull": true
+      },
+      {
+        "name": "last_webhook_event_at",
+        "type": "timestamp with time zone",
+        "default": null,
+        "notnull": false
+      },
+      {
+        "name": "last_webhook_event_id",
+        "type": "text",
+        "default": null,
+        "notnull": false
+      },
+      {
+        "name": "last_webhook_event_priority",
+        "type": "smallint",
+        "default": "0",
+        "notnull": true
+      },
+      {
+        "name": "completed_at",
+        "type": "timestamp with time zone",
+        "default": null,
+        "notnull": false
+      },
+      {
+        "name": "billing_plan_id",
+        "type": "text",
+        "default": null,
+        "notnull": false
+      },
+      {
+        "name": "razorpay_order_id",
+        "type": "text",
+        "default": null,
+        "notnull": false
+      },
+      {
+        "name": "razorpay_payment_id",
+        "type": "text",
+        "default": null,
+        "notnull": false
+      }
+    ],
+    "constraints": [
+      {
+        "def": "CHECK ((((pricing_version <> 'bmw-finance-v2-test'::text) AND (((pricing_version <> 'bmw-commercial-test-v1'::text) AND (amount_minor = ANY (ARRAY[30000, 70000, 120000]))) OR ((pricing_version = 'bmw-commercial-test-v1'::text) AND (billing_plan_id = ANY (ARRAY['commercial_test_90d'::text, 'commercial_test_365d'::text])) AND ((amount_minor >= 5000) AND (amount_minor <= 10000000))) OR ((pricing_version = 'bmw-commercial-test-v1'::text) AND (billing_plan_id = 'commercial_test_flex'::text) AND ((amount_minor >= 1000) AND (amount_minor <= 300000))) OR ((pricing_version = 'bmw-commercial-test-v1'::text) AND (billing_plan_id = 'commercial_test_monthly'::text) AND ((amount_minor >= 1000) AND (amount_minor <= 10000000))))) OR ((pricing_version = 'bmw-finance-v2-test'::text) AND ((amount_minor >= 1000) AND (amount_minor <= 10000000)))))",
+        "name": "site_billing_accounts_amount_minor_check",
+        "type": "c"
+      },
+      {
+        "def": "CHECK ((billing_status = ANY (ARRAY['trialing'::text, 'authorization_required'::text, 'authorized'::text, 'active'::text, 'grace'::text, 'paused'::text, 'cancelled'::text, 'completed'::text, 'legacy_review'::text])))",
+        "name": "site_billing_accounts_billing_status_check",
+        "type": "c"
+      },
+      {
+        "def": "CHECK ((currency = 'INR'::text))",
+        "name": "site_billing_accounts_currency_check",
+        "type": "c"
+      },
+      {
+        "def": "FOREIGN KEY (owner_user_id) REFERENCES auth.users(id) ON DELETE CASCADE",
+        "name": "site_billing_accounts_owner_user_id_fkey",
+        "type": "f"
+      },
+      {
+        "def": "PRIMARY KEY (project_id)",
+        "name": "site_billing_accounts_pkey",
+        "type": "p"
+      },
+      {
+        "def": "CHECK ((((pricing_version <> 'bmw-finance-v2-test'::text) AND (((pricing_version <> 'bmw-commercial-test-v1'::text) AND ((billing_plan_id IS NULL) OR (billing_plan_id = ANY (ARRAY['publish_1_month'::text, 'publish_3_months'::text, 'publish_6_months'::text])))) OR ((pricing_version = 'bmw-commercial-test-v1'::text) AND (billing_plan_id IS NOT NULL) AND (billing_plan_id = ANY (ARRAY['commercial_test_90d'::text, 'commercial_test_365d'::text, 'commercial_test_flex'::text]))) OR ((pricing_version = 'bmw-commercial-test-v1'::text) AND (billing_plan_id = 'commercial_test_monthly'::text)))) OR ((pricing_version = 'bmw-finance-v2-test'::text) AND (billing_plan_id IS NOT NULL) AND (billing_plan_id ~ '^fv2_[0-9a-f]{32}$'::text))))",
+        "name": "site_billing_accounts_plan_id_check",
+        "type": "c"
+      },
+      {
+        "def": "FOREIGN KEY (project_id) REFERENCES site_projects(id) ON DELETE CASCADE",
+        "name": "site_billing_accounts_project_id_fkey",
+        "type": "f"
+      },
+      {
+        "def": "UNIQUE (razorpay_subscription_id)",
+        "name": "site_billing_accounts_razorpay_subscription_id_key",
+        "type": "u"
+      },
+      {
+        "def": "CHECK ((tax_treatment = ANY (ARRAY['unconfirmed'::text, 'inclusive'::text, 'exclusive'::text])))",
+        "name": "site_billing_accounts_tax_treatment_check",
+        "type": "c"
+      },
+      {
+        "def": "CHECK ((((billing_status = 'legacy_review'::text) AND (first_published_at IS NULL) AND (trial_ends_at IS NULL)) OR ((billing_status = 'active'::text) AND (billing_period_end IS NOT NULL) AND (((first_published_at IS NULL) AND (trial_ends_at IS NULL)) OR ((first_published_at IS NOT NULL) AND (trial_ends_at = (first_published_at + '24:00:00'::interval))))) OR ((billing_status = 'trialing'::text) AND (first_published_at IS NOT NULL) AND (trial_ends_at = (first_published_at + '24:00:00'::interval))) OR ((billing_status <> ALL (ARRAY['legacy_review'::text, 'active'::text, 'trialing'::text])) AND (((first_published_at IS NULL) AND (trial_ends_at IS NULL)) OR ((first_published_at IS NOT NULL) AND (trial_ends_at = (first_published_at + '24:00:00'::interval)))))))",
+        "name": "site_billing_trial_window_check",
+        "type": "c"
+      }
+    ],
+    "policies": [
+      {
+        "cmd": "SELECT",
+        "name": "site owners read their billing account",
+        "qual": "(( SELECT auth.uid() AS uid) = owner_user_id)",
+        "check": null,
+        "roles": [
+          "authenticated"
+        ],
+        "permissive": "PERMISSIVE"
+      }
+    ]
+  },
+  "replay_scope": {
+    "managed_storage": "synthetic read-only bucket boundary",
+    "auth": "existing synthetic JWT/user fixture",
+    "read_only_review_parents": [
+      "private.finance_v2_commission_cost_reviews",
+      "private.finance_v2_dispute_events",
+      "private.finance_v2_first_acquisitions",
+      "private.finance_v2_pending_disputes",
+      "private.finance_v2_provider_review_observations",
+      "private.finance_v2_refund_commission_adjustments",
+      "private.finance_v2_refund_completions",
+      "private.finance_v2_refund_requests",
+      "private.finance_v2_refund_execution_intents"
+    ],
+    "installed_attached_triggers": [
+      "CREATE TRIGGER aaa_finance_v2_legacy_access_binding_guard BEFORE INSERT ON private.commercial_test_access_bindings FOR EACH ROW EXECUTE FUNCTION private.finance_v2_guard_legacy_initiation('access')",
+      "CREATE TRIGGER access_binding_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_access_bindings FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()",
+      "CREATE TRIGGER access_pass_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_access_passes FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()",
+      "CREATE TRIGGER aaa_finance_v2_legacy_access_claim_guard BEFORE INSERT ON private.commercial_test_access_claims FOR EACH ROW EXECUTE FUNCTION private.finance_v2_guard_legacy_initiation('access')",
+      "CREATE TRIGGER access_claim_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_access_claims FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()",
+      "CREATE TRIGGER access_period_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_access_periods FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()",
+      "CREATE TRIGGER aaa_finance_v2_legacy_trial_guard BEFORE INSERT ON private.site_account_trial_claims FOR EACH ROW EXECUTE FUNCTION private.finance_v2_guard_legacy_initiation('trial')",
+      "CREATE TRIGGER commercial_test_guard_new_trial BEFORE INSERT ON private.site_account_trial_claims FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_new_trial()",
+      "CREATE TRIGGER site_trial_claim_retention_guard BEFORE UPDATE ON private.site_account_trial_claims FOR EACH ROW EXECUTE FUNCTION private.guard_test_trial_claim_retention()",
+      "CREATE TRIGGER commercial_test_guard_billing BEFORE INSERT OR UPDATE ON public.site_billing_accounts FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_billing()",
+      "CREATE TRIGGER finance_v2_guard_billing BEFORE INSERT OR UPDATE ON public.site_billing_accounts FOR EACH ROW EXECUTE FUNCTION private.finance_v2_guard_billing()",
+      "CREATE TRIGGER site_billing_trial_timestamps_immutable BEFORE UPDATE ON public.site_billing_accounts FOR EACH ROW EXECUTE FUNCTION private.prevent_site_billing_trial_reset()",
+      "CREATE TRIGGER site_billing_trial_on_first_publication AFTER INSERT OR UPDATE OF is_published, project_id, owner_user_id, version_id ON public.site_publications FOR EACH ROW EXECUTE FUNCTION private.create_site_billing_trial_on_first_publication()",
+      "CREATE TRIGGER site_legal_hold_unaccepted_publication AFTER INSERT OR UPDATE OF is_published, version_id ON public.site_publications FOR EACH ROW EXECUTE FUNCTION private.hold_site_publication_without_acceptance()"
+    ],
+    "source": "exact installed function/constraint metadata; behavior pending disposable PostgreSQL execution"
+  }
+}

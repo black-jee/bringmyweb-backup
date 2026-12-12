@@ -280,6 +280,7 @@ jobs:
           docker cp tests/security-postgres/perfection-combined-financial-write-guards.sql "$PG_CONTAINER":/tmp/perfection-combined-financial-write-guards.sql
           docker cp tests/security-postgres/perfection-combined-financial-intent-acquisition.sql "$PG_CONTAINER":/tmp/perfection-combined-financial-intent-acquisition.sql
           docker cp tests/security-postgres/perfection-combined-financial-upgrade-activation.sql "$PG_CONTAINER":/tmp/perfection-combined-financial-upgrade-activation.sql
+          docker cp tests/security-postgres/perfection-combined-publication-write-proofs.sql "$PG_CONTAINER":/tmp/perfection-combined-publication-write-proofs.sql
           docker exec "$PG_CONTAINER" psql -X -U postgres -d bringmyweb_acl_fixture -v ON_ERROR_STOP=1 -f /tmp/perfection-combined-catalog-roles.sql
           BMW_SQL_OFFLINE
 

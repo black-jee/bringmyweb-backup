@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readFileSync} from "node:fs";
 import {execFileSync} from "node:child_process";
 const json=p=>JSON.parse(readFileSync(p,"utf8"));
+const jsonFromGit=ref=>JSON.parse(git("show",ref));
 const git=(...args)=>execFileSync("git",args,{encoding:"utf8"}).trim();
 const m=json("docs/release/perfection-combined-candidate.json");
 assert.equal(process.env.GITHUB_ACTIONS,"true");
@@ -20,7 +21,7 @@ for(const f of m.review_only){assert.equal(f.install,false);assert.equal(git("re
 const cfg=json("vercel.json").git.deploymentEnabled;
 assert.equal(cfg[m.branch],false);
 assert.equal(Object.entries(cfg).filter(([k,v])=>k.startsWith("work/perfection-")&&v===false).length,11);
-const allowed=new Set(["tests/security-postgres/perfection-combined-financial-upgrade-activation.sql","tests/security-postgres/perfection-combined-financial-intent-acquisition.sql","tests/security-postgres/perfection-combined-financial-parents.sql","tests/security-postgres/perfection-combined-financial-write-guards.sql","docs/release/perfection-combined-financial-trigger-bodies.json","scripts/combined-local-psql.py","tests/security-postgres/perfection-combined-financial-constraints.sql","docs/release/perfection-combined-financial-catalog.json","tests/security-postgres/perfection-combined-capture-refund-proofs.sql","scripts/run-combined-postgres-offline.sh","tests/combined-browser/affiliate-manual-owner-fixture.jsx","tests/combined-browser/affiliate-manual-owner.html","tests/combined-browser/affiliate-manual-owner.mjs","tests/security-postgres/perfection-combined-trial-pass-proofs.sql","tests/combined-browser/finance-review-fixture.jsx","tests/combined-browser/finance-review.html","tests/combined-browser/finance-review.mjs","tests/combined-browser/growth-finance-fixture.jsx","tests/combined-browser/growth-finance.html","tests/combined-browser/growth-finance.mjs","scripts/cache-combined-deno.mjs","tests/security-postgres/perfection-combined-structured-rpc.sql","tests/combined-browser/preview-zero-write.jsx","tests/combined-browser/preview-zero-write.html","tests/combined-browser/preview-zero-write.mjs","tests/combined-browser/auth-captcha.mjs","scripts/run-combined-browser-offline.sh","tests/security-postgres/perfection-combined-catalog-roles.sql","tests/combined-browser/owner-nested-fixture.jsx","tests/combined-browser/owner-nested.html","tests/combined-browser/owner-nested.mjs","tests/combined-browser/signed-in-inbox.mjs","tests/combined-browser/auth-sdk.mjs","tests/combined-browser/public-renderer.mjs","tests/security-postgres/perfection-combined-support-rpcs.sql",...m.files.map(x=>x.path),...m.review_only.map(x=>x.path),"vercel.json","docs/release/perfection-combined-candidate.json","docs/release/perfection-combined-coverage.json","docs/release/perfection-combined-validation-plan.md","scripts/check-perfection-combined-candidate.mjs",".github/workflows/perfection-combined-validation.yml",".github/workflows/manual-validation.yml","scripts/check-perfection-infrastructure-qualification.mjs","scripts/run-perfection-infrastructure-qualification.sh","tests/creative-studio-browser/settled-colours.mjs","tests/owner-perfection-browser/run-settled-acceptance.mjs"]);
+const allowed=new Set(["tests/security-postgres/perfection-combined-financial-upgrade-activation.sql","tests/security-postgres/perfection-combined-publication-write-proofs.sql","docs/release/perfection-combined-publication-catalog.json","tests/security-postgres/perfection-combined-financial-intent-acquisition.sql","tests/security-postgres/perfection-combined-financial-parents.sql","tests/security-postgres/perfection-combined-financial-write-guards.sql","docs/release/perfection-combined-financial-trigger-bodies.json","scripts/combined-local-psql.py","tests/security-postgres/perfection-combined-financial-constraints.sql","docs/release/perfection-combined-financial-catalog.json","tests/security-postgres/perfection-combined-capture-refund-proofs.sql","scripts/run-combined-postgres-offline.sh","tests/combined-browser/affiliate-manual-owner-fixture.jsx","tests/combined-browser/affiliate-manual-owner.html","tests/combined-browser/affiliate-manual-owner.mjs","tests/security-postgres/perfection-combined-trial-pass-proofs.sql","tests/combined-browser/finance-review-fixture.jsx","tests/combined-browser/finance-review.html","tests/combined-browser/finance-review.mjs","tests/combined-browser/growth-finance-fixture.jsx","tests/combined-browser/growth-finance.html","tests/combined-browser/growth-finance.mjs","scripts/cache-combined-deno.mjs","tests/security-postgres/perfection-combined-structured-rpc.sql","tests/combined-browser/preview-zero-write.jsx","tests/combined-browser/preview-zero-write.html","tests/combined-browser/preview-zero-write.mjs","tests/combined-browser/auth-captcha.mjs","scripts/run-combined-browser-offline.sh","tests/security-postgres/perfection-combined-catalog-roles.sql","tests/combined-browser/owner-nested-fixture.jsx","tests/combined-browser/owner-nested.html","tests/combined-browser/owner-nested.mjs","tests/combined-browser/signed-in-inbox.mjs","tests/combined-browser/auth-sdk.mjs","tests/combined-browser/public-renderer.mjs","tests/security-postgres/perfection-combined-support-rpcs.sql",...m.files.map(x=>x.path),...m.review_only.map(x=>x.path),"vercel.json","docs/release/perfection-combined-candidate.json","docs/release/perfection-combined-coverage.json","docs/release/perfection-combined-validation-plan.md","scripts/check-perfection-combined-candidate.mjs",".github/workflows/perfection-combined-validation.yml",".github/workflows/manual-validation.yml","scripts/check-perfection-infrastructure-qualification.mjs","scripts/run-perfection-infrastructure-qualification.sh","tests/creative-studio-browser/settled-colours.mjs","tests/owner-perfection-browser/run-settled-acceptance.mjs"]);
 for(const path of git("diff","--name-only",m.base,"HEAD").split("\n"))assert.ok(allowed.has(path),"Unexpected path "+path);
 // Independently audit the captured financial source inventory, not a runtime
 // claim. Keep this check separate from coverage/registration/isolation approval.
@@ -64,12 +65,72 @@ const includeEdges=[["catalog-roles","structured-rpc"],["catalog-roles","trial-p
 for(const [parent,child] of includeEdges)assert.ok(sql[parent].split("\n").some(line=>line.trim()==="\\ir perfection-combined-"+child+".sql"),"Missing replay include: "+parent+" -> "+child);
 const workflow=readFileSync(".github/workflows/perfection-combined-validation.yml","utf8");
 for(const name of sqlNames)assert.ok(workflow.includes("docker cp tests/security-postgres/perfection-combined-"+name+".sql "),"Missing offline workflow staging: "+name);
+// Additional publication write replay: exact source capture, independent of the frozen 52-trigger inventory.
+const pubPath="tests/security-postgres/perfection-combined-publication-write-proofs.sql";
+const pubCatalogPath="docs/release/perfection-combined-publication-catalog.json";
+const pubSql=readFileSync(pubPath,"utf8"),pub=json(pubCatalogPath);
+assert.equal(pub.missing.length,0);assert.equal(pub.ambiguous.length,0);assert.equal(pub.remaining.length,0);
+const pubDefs=Object.values(pub.captures).filter(x=>x.kind==="function");
+assert.equal(pubDefs.length,9);
+const parentDefs=[...new Map(pub.parent_triggers.filter(x=>!["finance_v2_guard_legacy_initiation","commercial_test_immutable_evidence"].includes(x.proname)).map(x=>[x.proname,x.fn])).values()];
+assert.equal(parentDefs.length,5);
+for(const body of [...pubDefs.map(x=>x.definition),...parentDefs])assert.ok(pubSql.includes(body.trim()),"Missing installed publication/helper body");
+const pubViews=Object.values(pub.captures).filter(x=>x.kind==="view");
+assert.equal(pubViews.length,2);
+for(const view of pubViews)assert.ok(pubSql.includes(view.definition.trim()),"Missing exact publication read view");
+assert.equal(pub.publication_triggers.length,2);
+assert.equal(pub.replay_scope.installed_attached_triggers.length,14);
+for(const t of pub.replay_scope.installed_attached_triggers)assert.equal(pubSql.split("\n").filter(l=>l.trim()===t+";").length,1,"Missing or duplicate publication attachment");
+assert.ok(sql["financial-upgrade-activation"].includes("\\ir perfection-combined-publication-write-proofs.sql"));
+assert.ok(workflow.includes("docker cp "+pubPath+" "));
+assert.ok(pubSql.includes("rollback to savepoint publication_write_proofs;"));
+assert.ok(pubSql.includes("EXACT_PUBLICATION_TRIAL_LEGAL_AND_PASS_WRITE_PROOFS_PASSED"));
+const exactPreparationBlobs={
+ [pubPath]:"683e10449e5b490f3f39a7c43dc0b1af18787ff1",
+ [pubCatalogPath]:"56f3643f4cb463ca56bde5809ef89b5dfa730a18",
+ "tests/security-postgres/perfection-combined-financial-upgrade-activation.sql":"e5d5f76b7f3d383be23ff1d4336e892a3265af92",
+ "tests/combined-browser/signed-in-inbox.mjs":"93f971103a8b510b0df6c85ca8463d5059b272fb",
+ "tests/combined-browser/public-renderer.mjs":"00702eae6c63a386a4e57a9b244f120a43db94c1"
+};
+for(const [path,hash] of Object.entries(exactPreparationBlobs))assert.equal(git("rev-parse","HEAD:"+path),hash,"Unreviewed preparation source "+path);
+assert.equal(git("status","--porcelain"),"","Dirty candidate checkout");
 const coverage=json("docs/release/perfection-combined-coverage.json");
 assert.equal(coverage.status,"ready_for_dispatch","Coverage not ready; do not consume CI minutes");
 assert.ok(Array.isArray(coverage.required_before_dispatch),"Required gate list missing");
 assert.deepEqual(coverage.required_before_dispatch.map(x=>x.id).sort(),["AUTH-SDK","COMBINED-ROLE","MATRIX","PUBLIC-FORM"],"Missing, duplicate or unexpected mandatory gates");
 assert.ok(coverage.required_before_dispatch.every(x=>x.state==="reviewed_ready"),"Open required coverage gates");
 assert.equal(coverage.network_isolation?.state,"reviewed_ready","Network isolation review incomplete");
+// Owner-approved phase separation. Ready for controlled execution is NOT acceptance.
+const frozen=jsonFromGit("8e90cc4c532d09db5ad28705273444ed02cf76ad:docs/release/perfection-combined-coverage.json");
+const mandatory=g=>g.map(({id,requirement,paths})=>({id,requirement,paths}));
+assert.deepEqual(mandatory(coverage.required_before_dispatch),mandatory(frozen.required_before_dispatch),"Original mandatory requirements changed");
+assert.deepEqual(coverage.separate_hosted_gates,frozen.separate_hosted_gates,"Hosted release gates changed");
+assert.equal(coverage.master_readiness_review.state,"reviewed_ready_for_execution");
+const acceptance=coverage.post_execution_acceptance;
+assert.equal(acceptance?.state,"pending_actual_acceptance");
+assert.equal(acceptance.release_authorized,false);
+assert.deepEqual(mandatory(acceptance.required),mandatory(frozen.required_before_dispatch),"Original acceptance requirements missing");
+assert.ok(acceptance.required.every(g=>g.state==="pending_execution"),"Premature application acceptance");
+assert.deepEqual(acceptance.separate_hosted_gates,frozen.separate_hosted_gates);
+assert.deepEqual(acceptance.additional_required.map(g=>g.id).sort(),["EXACT-TARGET-PARITY","RENDERED-MATRIX-REVIEW","RUNTIME-EACH-JOB"]);
+assert.ok(acceptance.additional_required.every(g=>g.state==="pending_evidence"),"Premature additional acceptance");
+const qualification=coverage.infrastructure_qualification;
+assert.equal(qualification.state,"completed_passed_no_retry_authorized");
+assert.equal(qualification.execution.repository,"black-jee/bringmyweb-backup");
+assert.equal(qualification.execution.source_sha,"fc0f7d0ea734ccee44df2a594809d85b9e81cf48");
+assert.equal(qualification.execution.workflow_id,435020170);
+assert.equal(qualification.execution.run_id,49025799264);
+assert.equal(qualification.execution.job_id,150797873767);
+assert.equal(qualification.execution.attempt,1);
+assert.equal(qualification.execution.conclusion,"success");
+assert.equal(qualification.execution.primary_steps,"8/8");
+assert.equal(qualification.execution.combined_jobs,"6/6 skipped");
+const qualified="fc0f7d0ea734ccee44df2a594809d85b9e81cf48";
+for(const path of ["scripts/run-combined-browser-offline.sh","scripts/run-combined-postgres-offline.sh","scripts/combined-local-psql.py","scripts/cache-combined-deno.mjs","package.json","package-lock.json","vercel.json","scripts/check-perfection-infrastructure-qualification.mjs","scripts/run-perfection-infrastructure-qualification.sh"])assert.equal(git("rev-parse","HEAD:"+path),git("rev-parse",qualified+":"+path),"Qualification prerequisite drift: "+path);
+// Only one additional disposable SQL staging operation is permitted in the
+// qualified workflow. Original six combined jobs and qualification mode remain intact.
+const qualifiedWorkflow=git("show",qualified+":.github/workflows/perfection-combined-validation.yml");
+assert.equal(workflow.replace("          docker cp tests/security-postgres/perfection-combined-publication-write-proofs.sql \"$PG_CONTAINER\":/tmp/perfection-combined-publication-write-proofs.sql\n","").trimEnd(),qualifiedWorkflow.trimEnd(),"Qualified workflow execution boundaries changed");
 const dispatch=coverage.dispatch_registration;
 assert.equal(dispatch?.state,"reviewed_ready","Dispatch registration not independently approved");
 assert.equal(dispatch.repository,"black-jee/bringmyweb-backup","Wrong approved validation repository");
@@ -77,7 +138,7 @@ assert.equal(dispatch.workflow_id,435020170,"Wrong registered workflow ID");
 assert.equal(process.env.GITHUB_REPOSITORY,dispatch.repository,"Wrong validation repository");
 assert.equal(dispatch.workflow_path,".github/workflows/manual-validation.yml","Wrong registered workflow path");
 assert.equal(dispatch.source_workflow_path,".github/workflows/perfection-combined-validation.yml","Wrong canonical workflow path");
-assert.equal(dispatch.workflow_blob,"e2c539e7fb0b194aaf0c596966b944faf0442532","Unreviewed workflow blob");
+assert.equal(dispatch.workflow_blob,"1b5791e19ac43490da897c8fc9b4d2c5b0391b62","Unreviewed workflow blob");
 assert.equal(git("rev-parse","HEAD:"+dispatch.source_workflow_path),dispatch.workflow_blob,"Canonical workflow blob changed");
 assert.equal(git("rev-parse","HEAD:"+dispatch.workflow_path),dispatch.workflow_blob,"Registered workflow blob changed");
 assert.equal(readFileSync(dispatch.workflow_path,"utf8"),workflow,"Registered workflow bytes differ");

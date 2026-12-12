@@ -70,9 +70,9 @@ try{
    const open=async(doc,name)=>{current=doc;await page.goto(origin+"/site/"+slug+"?case="+encodeURIComponent(name));};
    const fit=async name=>{assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"public horizontal overflow "+name+" "+width);};
    const submitted=()=>requests.filter(x=>x.path.endsWith("/submit_site_enquiry"));
-   // Every enumerated one-factor variant at both primary widths; all default
-   // templates also at the extra device/landscape widths.
-   for(const v of (width===390||width===1440?variants:variants.filter(x=>x.name==="default"))){
+   // All individual layouts, palettes, form styles and optional sections at all ten widths.
+   // Keep every existing deduplicated style/palette combination at both primary widths.
+   for(const v of (width===390||width===1440?variants:variants.filter(x=>!x.name.startsWith("pair-")))){
     const prior=submitted().length;
     await open(v.doc,v.kind+"-"+v.name);
     const root=page.locator(v.kind==="bio"?".bio-studio":".skillbridge-template");
@@ -103,7 +103,8 @@ try{
     if(v.name==="default")await page.screenshot({path:"artifacts/combined-public/"+v.kind+"-"+width+"x"+height+".png",fullPage:true,animations:"disabled"});
     count++;
    }
-   if(width===390||width===1440){
+   // Full positive, invalid, hidden/optional and denial/retry form cases at every viewport.
+   {
     for(const [mode,email,phone] of [["email",true,false],["phone",false,true],["both",true,true],["legacy-hidden",false,false]]){
      const d=structuredClone(skill);const s=d.sections.find(x=>x.type==="enquiry_form");Object.assign(s.props,{showEmail:email,showPhone:phone});
      await open(d,mode);const form=page.locator('[data-section-type="enquiry_form"] form');await form.waitFor();
