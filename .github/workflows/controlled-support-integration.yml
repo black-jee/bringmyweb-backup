@@ -1,4 +1,4 @@
-name: Controlled Support integration validation
+name: Final controlled master integration validation (no deployment)
 on:
   push:
     branches: ["work/master-integration-20261212"]
@@ -14,7 +14,7 @@ jobs:
   verify:
     if: github.ref_name == 'work/master-integration-20261212'
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:17.11
@@ -43,8 +43,33 @@ jobs:
         run: bash tests/support-postgres/run.sh
       - name: Install locked app dependencies
         run: npm ci --no-audit --no-fund
-      - name: Full application build and existing prebuild regression
-        run: npm run build
+      - name: Focused refund and customer billing contracts
+        run: node --test tests/site-studio/billing-interior.test.js tests/site-studio/publishing-pass-model.test.js tests/site-studio/billing-website-focus.test.js tests/site-studio/billing-workspace-phase02.test.js tests/site-studio/billing-website-presentation.test.js tests/site-studio/billing-transaction-view.test.js tests/site-studio/billing-experience-phase05.test.js tests/site-studio/finance-v2-history-route.test.js tests/site-studio/finance-v2-website-access.test.js tests/site-studio/public-report-intake.test.js tests/site-studio/support-request-key.test.js tests/site-studio/owner-queue-counts.test.js tests/site-studio/bhavishya-support-inbox.test.js tests/site-studio/owner-affiliate-attention.test.js tests/site-studio/owner-refund-attention.test.js tests/site-studio/customer-refund-discoverability.test.js tests/site-studio/site-response-discoverability.test.js tests/site-studio/customer-billing-deletion-notice.test.js tests/site-studio/billing-retention-model.test.js tests/site-studio/legal-draft-release.test.js tests/site-studio/customer-identity-model.test.js tests/site-studio/payment-document-model.test.js tests/site-studio/customer-discovery-model.test.js tests/site-studio/finance-v2-publish-route.test.js tests/site-studio/finance-v2-refund-*.test.js tests/site-studio/finance-v2-simple-refund-orchestration.test.mjs
+      - name: Focused landing and authentication regression
+        run: node --test tests/site-studio/business-home-interactions.test.js tests/site-studio/landing-featured-templates.test.js tests/site-studio/public-homepage-entry.test.js tests/site-studio/auth-routing.test.js tests/site-studio/affiliate-client.test.js tests/site-studio/commercial-discovery-ui.test.js tests/site-studio/legal-draft-release.test.js
+      - name: Guided Studio focused contracts
+        run: node --test tests/site-studio/guided-studio.test.js
+      - name: Complete application build and all required prebuild checks (synthetic Preview configuration)
+        env:
+          VERCEL: "1"
+          VERCEL_ENV: preview
+          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: synthetic-public-test-key-not-a-real-credential
+          VITE_SITE_STUDIO_PRIVATE_ASSET_DELIVERY: "true"
+          VITE_SITE_PUBLIC_ENTITLEMENT_ENFORCEMENT_ENABLED: "true"
+          VITE_SITE_TRIAL_ACTIVATION_ENABLED: "false"
+          VITE_SITE_TEST_PAYMENT_LANE_ENABLED: "false"
+          VITE_SITE_ENTITLEMENT_NOTIFICATIONS_ENABLED: "false"
+          VITE_SITE_STUDIO_PRODUCTION_SCHEMA_READY: "false"
+          VITE_SITE_R2_READ_ENABLED: "false"
+          VITE_SITE_R2_UPLOAD_ENABLED: "false"
+        run: |
+          npm run build -- --base /
+          test -s dist/index.html
+          test -s dist/serene-studio-preview.html
+          test -s dist/bhavishya/index.html
+          test -s dist/404.html
       - name: Install pinned synthetic browser runner
         run: |
           npm install --no-save --package-lock=false playwright@1.57.0
@@ -68,7 +93,7 @@ jobs:
       - name: Verify built artifacts and branch exclusion
         run: |
           test -s dist/index.html
-          node --input-type=module -e 'import {readFileSync} from "node:fs"; const g=JSON.parse(readFileSync("vercel.json","utf8")).git.deploymentEnabled; if(g["work/intelligent-support-20261212"]!==false || g["work/master-integration-20261212"]!==false) process.exit(1)'
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; const g=JSON.parse(readFileSync("vercel.json","utf8")).git.deploymentEnabled; if(["work/intelligent-support-20261212","work/master-integration-20261212","work/my-sites-effortless-20261212","work/billing-ui-phase02-20261212","work/editor-guided-premium-20261212","work/landing-intelligence-20261212"].some(k=>g[k]!==false)) process.exit(1)'
           git rev-parse HEAD
       - name: Responsive My Sites browser matrix (synthetic data, no deployment)
         run: |
@@ -89,3 +114,89 @@ jobs:
           path: artifacts/my-sites/
           if-no-files-found: ignore
           retention-days: 5
+      - name: Mobile and desktop refund, billing and identity acceptance (synthetic only)
+        env:
+          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+          VITE_FINANCE_V2_REFUNDS_ENABLED: "true"
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/refund-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4178/tests/finance-v2-browser/refund.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/finance-v2-browser/run-refund.mjs || { cat /tmp/refund-vite.log; exit 1; }
+          node tests/finance-v2-browser/run-billing.mjs || { cat /tmp/refund-vite.log; exit 1; }
+          node tests/finance-v2-browser/run-billing-compact.mjs || { cat /tmp/refund-vite.log; exit 1; }
+          node tests/finance-v2-browser/run-billing-wallet.mjs || { cat /tmp/refund-vite.log; exit 1; }
+          node tests/finance-v2-browser/run-publishing-pass.mjs || { cat /tmp/refund-vite.log; exit 1; }
+          node tests/finance-v2-browser/run-identity.mjs || { cat /tmp/refund-vite.log; exit 1; }
+          node tests/finance-v2-browser/run-discovery.mjs || { cat /tmp/refund-vite.log; exit 1; }
+          node tests/finance-v2-browser/run-visibility.mjs || { cat /tmp/refund-vite.log; exit 1; }
+      - name: Capture customer renewal and existing-order screens
+        env:
+          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+          VITE_FINANCE_V2_REFUNDS_ENABLED: "true"
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/billing-interior-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4178/tests/finance-v2-browser/identity.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/finance-v2-browser/run-billing-interior.mjs
+      - name: Upload synthetic publishing pass screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: publishing-pass-screenshots
+          path: test-results/publishing-pass/*.png
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Two launch templates, desktop and mobile (no backend writes)
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/creative-studio-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4178/tests/creative-studio-browser/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/creative-studio-browser/run.mjs || { cat /tmp/creative-studio-vite.log; exit 1; }
+      - name: Upload synthetic visual evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: guided-studio-visual-review
+          path: artifacts/guided/*.png
+          if-no-files-found: ignore
+          retention-days: 3
+      - name: Built landing browser validation (all external traffic mocked)
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite preview --base / --host 127.0.0.1 --port 4178 --strictPort > /tmp/landing-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4178/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:4178/ >/dev/null
+          node tests/landing-browser/run.mjs || { cat /tmp/landing-vite.log; exit 1; }
+      - name: Retain actual rendered design screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: landing-design-fidelity-screenshots
+          path: landing-screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Verify provider types
+        run: npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/finance-v2-provider/index.ts

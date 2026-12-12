@@ -3,6 +3,7 @@ import {REFUND_POLICY_VERSION,REFUND_POLICY_COPY,validateCheckoutRefundPolicy} f
 import React,{useEffect,useRef,useState} from "react";
 import {CheckCircle2,Globe2,ShieldCheck,ArrowRight} from "lucide-react";
 import "./finance-v2-publish.css";
+import "./publishing-interior.css";
 import {checkSiteLegacyPayments} from "./site-payment-recovery.mjs";
 import CustomerIdentityPanel,{customerIdentityPreview} from "./CustomerIdentityPanel.jsx";
 import {validateBillingCapability,billingPurchaseRevision} from "./customer-identity-model.js";
@@ -108,7 +109,7 @@ export default function FinancePublish({client,projectId,draftId,packageId,templ
  const renewing=entitlementStatus==="expired"&&Boolean(expiry)&&!hasExistingAccess;
  const purchaseAction=hasExistingAccess?" & Extend":renewing?" & Renew":" & Publish";
  const continuePayment=()=>run(async()=>{if(!matching||order.provider_status!=="created"||!state.payment_enabled||orderDraftChanged||resumeOrder!==order.id)throw Error("resume");if(!await reviewPolicies()||!alive.current)return false;if(!await confirmPayment("Continue same Test Mode payment",money(order.amount_minor)+" for "+order.days+" days. No new order.")||!alive.current)return false;return await openPayment(order,"resume");});
- return <section className="fv2-publish" aria-label="Finance V2 publishing" aria-busy={busy||(!state&&!error)}>
+ return <section className="fv2-publish bmw-renewal-interior" aria-label="Finance V2 publishing" aria-busy={busy||(!state&&!error)}>
  <header className="fv2-hero"><div className="fv2-hero-top"><span className="fv2-kicker"><Globe2 size={15} aria-hidden="true"/> Publishing</span><span className="fv2-mode">Test Mode</span></div><h1>{hasExistingAccess?"Manage publishing":renewing?"Renew publishing":"Publish your website"}</h1><p className="fv2-site-name">{templateName}</p><div className="fv2-benefits" aria-label="Included with publishing"><span><CheckCircle2 size={15} aria-hidden="true"/> Hosting included</span><span><CheckCircle2 size={15} aria-hidden="true"/> Unlimited updates while active</span><span><CheckCircle2 size={15} aria-hidden="true"/> No automatic renewal</span></div></header>
  {message&&<p role="status" className="fv2-info">{message}</p>}
  {showExistingAccess&&order&&<div className="fv2-access"><div><span className="fv2-access-label"><CheckCircle2 size={16} aria-hidden="true"/> Active access</span><strong>Your publishing access is active</strong>{expiry&&<p>Valid until {expiry}</p>}<p>Publish changes at no extra charge. Your pending extension is separate; check it below before making another payment.</p></div><button type="button" className="studio-primary" disabled={locked} onClick={onTrial}>Publish changes</button></div>}

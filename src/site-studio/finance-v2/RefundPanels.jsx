@@ -1,13 +1,15 @@
 import OwnerRefundExecution from "./OwnerRefundExecution.jsx";
 import {decideAndStartRefund} from "./simple-refund-orchestration.mjs";
 import React,{useEffect,useId,useRef,useState} from "react";
+import {CheckCircle2,Clock3,AlertCircle} from "lucide-react";
+import {passDate} from "./publishing-pass-model.js";
 import {refundReasons,refundStatuses,refundId,validateRefundTracking,validateRefundOwnerRows,supportRefundRequestInput,refundDecisionInput,refundRequestAvailability} from "./refund-ui-model.js";
 import "./refund-ui.css";
 const money=n=>(n/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
 const date=v=>new Date(v).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});
 // Inactive unless the host passes an explicitly released authenticated adapter.
 // Never accept provider IDs, gateway credentials or client-generated refund amounts.
-export function CustomerRefundPanel({order,api,disabled=false}){
+export function CustomerRefundPanel({order,api,disabled=false,billingView=false}){
  const [open,setOpen]=useState(false),[rows,setRows]=useState(null),[reason,setReason]=useState("technical_failure"),[details,setDetails]=useState(""),[mobile,setMobile]=useState(""),[revision,setRevision]=useState(0),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
  const lock=useRef(false),attempt=useRef(null),alive=useRef(false),field=useId();
  const ready=api?.released===true&&refundId(order?.id)&&typeof api.list==="function"&&typeof api.request==="function";
@@ -33,7 +35,7 @@ export function CustomerRefundPanel({order,api,disabled=false}){
  {open&&<><h3>Refunds for this payment</h3><p>Submit within 72 hours of verified payment for standard review. Later requests may be approved as an exception. Duplicate charges, service failures and applicable consumer rights remain reviewable.</p>
  {notice&&<p role="status">{notice}</p>}{error&&<p role="alert">{error}</p>}
  {rows===null&&!error&&<p role="status">Checking refund history…</p>}
- {rows?.map(r=><article className="fv2-refund-record" key={r.id}><strong>{refundStatuses[r.status]}</strong><span>{refundReasons[r.reason]} · {date(r.requested_at)}</span>{r.approved_minor!==null&&r.approved_minor>0&&<span>Approved amount: {money(r.approved_minor)}</span>}{r.status==="processed"&&<small>Your payment provider may take additional time to credit the amount.</small>}</article>)}
+ {rows?.map(r=><article className="fv2-refund-record" key={r.id}>{billingView?<ol className="bmw-refund-timeline" aria-label="Recorded refund progress"><li><CheckCircle2 size={18} aria-hidden="true"/><div><strong>Request recorded</strong><span>{passDate(r.requested_at)?.day} · {passDate(r.requested_at)?.time}</span></div></li><li className={"refund-step-"+r.status}>{r.status==="processed"?<CheckCircle2 size={18} aria-hidden="true"/>:r.status==="rejected"||r.status==="review_required"?<AlertCircle size={18} aria-hidden="true"/>:<Clock3 size={18} aria-hidden="true"/>}<div><strong>{refundStatuses[r.status]}</strong><span>Current recorded status</span></div></li></ol>:<strong>{refundStatuses[r.status]}</strong>}<span>{refundReasons[r.reason]}{billingView?"":" · "+date(r.requested_at)}</span>{r.approved_minor!==null&&r.approved_minor>0&&<span>Approved amount: {money(r.approved_minor)}</span>}{r.status==="processed"&&<small>Your payment provider may take additional time to credit the amount.</small>}</article>)}
  {rows&&!hasOpen&&availability==="available"&&<form onSubmit={submit} className="fv2-refund-form"><label htmlFor={field}>Reason</label><select id={field} value={reason} disabled={busy||disabled||!!attempt.current} onChange={e=>setReason(e.target.value)}>{Object.entries(refundReasons).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select>
  <label>Mobile number<input type="tel" autoComplete="tel" inputMode="tel" required maxLength={24} value={mobile} disabled={busy||disabled||!!attempt.current} onChange={e=>setMobile(e.target.value)} placeholder="Enter your contact number"/></label><label>Reason details<textarea required rows={3} minLength={5} maxLength={2000} value={details} disabled={busy||disabled||!!attempt.current} onChange={e=>setDetails(e.target.value)}/></label><small>Do not include passwords, OTPs, or card details.</small><button type="submit" className="studio-primary" disabled={!input||busy||disabled}>{busy?"Submitting…":attempt.current?"Retry same request":"Request refund"}</button></form>}
  {rows&&!hasOpen&&availability==="exhausted"&&<p role="status">This payment has already been fully refunded. No further refundable balance remains.</p>}

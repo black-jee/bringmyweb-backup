@@ -75,3 +75,11 @@ jobs:
           done
           curl --fail --silent http://127.0.0.1:4178/ >/dev/null
           node tests/landing-browser/run.mjs || { cat /tmp/landing-vite.log; exit 1; }
+      - name: Retain actual rendered design screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: landing-design-fidelity-screenshots
+          path: landing-screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 7

@@ -58,6 +58,8 @@ import "./forms/unified-responses-inbox.css";
 import "./reconstruction/customer-pages.css";
 import "./reconstruction/billing-workspace.css";
 import BillingWebsiteFocus from "./finance-v2/BillingWebsiteFocus.jsx";
+import BillingPaymentCentre from "./finance-v2/BillingPaymentCentre.jsx";
+import {BillingPane,BillingSupportEntry} from "./finance-v2/BillingInterior.jsx";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Bell, CheckCircle2, ChevronRight, CreditCard, ExternalLink, Globe2, LayoutDashboard, LayoutGrid, List, LogOut, Plus, RefreshCw, Search, Settings, ShieldCheck, Sparkles, X } from "lucide-react";
 import { supabase } from "../services/supabase/client.js";
 import { SUPABASE_URL } from "../services/supabase/config.js";
@@ -942,7 +944,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [workspaceUpdatesOpen, setWorkspaceUpdatesOpen] = useState(false);
   const [workspaceProfileOpen, setWorkspaceProfileOpen] = useState(false);
   const refundUpdates=useCustomerRefundUpdates(supabase,user.id,workspaceUpdatesOpen);
-  const openRefundHistory=()=>{setWorkspaceUpdatesOpen(false);setWorkspaceProfileOpen(false);setFinanceRecoveryRequested(false);setScreen("billing");};
+  const [billingRefundRequest,setBillingRefundRequest]=useState(0);
+  useEffect(()=>{if(screen!=="billing")setBillingRefundRequest(0);},[screen]);
+  const openRefundHistory=()=>{setWorkspaceUpdatesOpen(false);setWorkspaceProfileOpen(false);setFinanceRecoveryRequested(false);if(COMMERCIAL_PRICING_PREVIEW)setBillingRefundRequest(n=>n+1);setScreen("billing");};
   const accountRefundProps={refundUpdates,onOpenRefunds:openRefundHistory};
 
   const cardStatus=useMySitesCardStatus({client:supabase,ownerId:user.id,sites,revision:previewRevision,enabled:screen==="sites"&&!loading,readAccess:COMMERCIAL_PRICING_PREVIEW||(!IS_PRODUCTION_DEPLOYMENT||SITE_PRODUCTION_ENTITLEMENT_STATUS_READY)&&(ACCESS_PASS_UI||SITE_TRIAL_ACTIVATION_ENABLED||SITE_PRODUCTION_PAYMENT_LANE_ENABLED||SITE_TEST_PAYMENT_LANE_ENABLED),readPayments:COMMERCIAL_PRICING_PREVIEW,validateHistory:validateFinanceHistory});
@@ -2695,7 +2699,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     {paymentConsent && <PaymentConsentDialog key={paymentConsent.id} request={paymentConsent} onResolve={resolvePaymentConsent}/>}
     {legalReview && legalReview.scope===currentLegalScope && <PolicyAcceptanceDialog key={legalReview.scope+":"+legalReview.state.version} client={supabase} state={legalReview.state} onResolve={resolveLegalReview}/>}
     <section className="studio-dashboard" ref={checkoutPageRef} tabIndex={-1}>
-      <button type="button" className="studio-back" onClick={()=>setScreen("site-preview")}><ArrowLeft size={16}/> Back to website</button>
+      <div className="bmw-publish-return"><button type="button" className="studio-back" onClick={()=>setScreen("site-preview")}><ArrowLeft size={16}/> Back to website</button><button type="button" className="studio-secondary" disabled={checkoutBusy||trialActivationBusy||upgradeBusy} onClick={()=>setScreen("billing")}>Back to Billing</button></div>
       {error&&<p role="alert" className="studio-alert">{error}</p>}
       {ACCESS_PASS_UI && activeDraft?.draftId && <AccessPassPanel key={user.id+":"+activeDraft.draftId} client={supabase} projectId={activeDraft.projectId} draftId={activeDraft.draftId} disabled={checkoutBusy||trialActivationBusy||upgradeBusy||Boolean(upgradePendingOrder)||Boolean(blockedPlanOrder&&blockedPlanOrder.order_status!=="paid")} refreshKey={entitlementRefresh} onBusy={setTrialActivationBusy} onClaimed={()=>setEntitlementRefresh(v=>v+1)}/>}
       <FinancePublish key={user.id+":"+activeDraft.draftId} client={supabase} projectId={activeDraft.projectId} draftId={activeDraft.draftId} packageId={activeDraft.packageId} templateName={getSiteStudioTemplate(activeDraft.packageId)?.metadata.name} disabled={trialActivationBusy||upgradeBusy} trialAction={currentTrialAction||currentComplimentaryAction} activeAccess={currentPaidAccess||currentComplimentaryAction==="republish"} accessExpiresAt={trialEntitlement.expiresAt} entitlementStatus={trialEntitlement.status} entitlementType={trialEntitlement.type} onTrial={()=>void startTrialActivation()} onBilling={()=>setScreen("test-payments")} onAccountBilling={()=>{setFinanceRecoveryRequested(true);setScreen("billing");}} onMySites={()=>{setScreen("sites");void loadSites();}} loadCheckout={loadRazorpayCheckout} reviewPolicies={()=>reviewPublishingPolicies(activeDraft)} confirmPayment={requestPaymentConsent} onBusy={setCheckoutBusy} onVerified={async()=>{setEntitlementRefresh(v=>v+1);await loadSites();await loadTestPaymentTransactions();}}/>
@@ -2836,25 +2840,32 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   </StudioRefreshShell>;
 
   if (screen === "billing" && COMMERCIAL_PRICING_PREVIEW) return <StudioRefreshShell className="studio-billing-page" activeScreen="billing" breadcrumb={financeRecoveryRequested?"Payment recovery":"Billing"} onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} {...accountRefundProps} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
-    <section className="studio-dashboard bmw-billing-layout bmw-billing-v2 bmw-billing-fresh">
-      <div className="bmw-page-heading bmw-billing-heading"><h1>{financeRecoveryRequested?"Payment recovery":"Billing"}</h1><p>{financeRecoveryRequested?"Check the original payment before starting another checkout.":"Your websites, payments and refunds."}</p></div>
+    <section className="studio-dashboard bmw-billing-layout bmw-billing-v2 bmw-billing-fresh bmw-publishing-pass">
+      <div className="bmw-page-heading bmw-billing-heading"><h1>{financeRecoveryRequested?"Payment recovery":"Billing"}</h1><p>{financeRecoveryRequested?"Check the original payment before starting another checkout.":"Your publishing passes and payments."}</p></div>
       {error&&<div className="studio-alert bmw-billing-page-error" role="alert">{error}</div>}
+      <BillingWebsiteFocus key={user.id} sites={sites} publishingPass recoveryOnly={financeRecoveryRequested} refundRequest={billingRefundRequest}>{({scope,setAll,onAttention,attentionRequest,view,setView,openPayment,tabRequest,onLegacyAttention,onLegacyUnavailable,onHistoryUnavailable})=><>
       {financeRecoveryRequested?<button type="button" className="studio-secondary" disabled={Boolean(reconcilingTransactionId)} onClick={()=>setFinanceRecoveryRequested(false)}>Back to billing overview</button>:<>
-        <BillingWebsiteFocus sites={sites}>{({selected,selectSite,scope,setAll,onAttention,attentionRequest})=><div className="bmw-billing-columns">
+        <div className="bmw-billing-columns">
+          <div className="bmw-billing-overview" id="billing-overview-panel" tabIndex={-1} hidden={Boolean(view)} style={view?{display:"none"}:undefined}>
           <div className="bmw-billing-sites">
-            <FinanceWebsiteAccess key={user.id} billingView focusedSiteId={selected} onSelectSite={selectSite} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} client={supabase} sites={sites} sitesLoading={loading} sitesUnconfirmed={Boolean(error)&&sites.length===0} onReloadSites={()=>void loadSites()} disabled={busy} onManage={site=>void openSite(site,"publish-plans")} onCreate={()=>setScreen("templates")}/>
-            {sites.length>0&&<p className="bmw-billing-recovery-hint">Already tried paying? <a href="#billing-payment-activity" onClick={event=>{const target=document.getElementById("billing-payment-activity");if(target){event.preventDefault();target.focus({preventScroll:true});target.scrollIntoView({block:"start"});}}}>Check payment history</a> before paying again.</p>}
+            <FinanceWebsiteAccess key={user.id} billingView publishingPass billingAccounts={billingAccounts} billingAccountsConfirmed={!billingLoading&&!billingError} onRefreshAccounts={()=>void loadBillingStatuses()} onPassPayments={id=>openPayment(id)} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} client={supabase} sites={sites} sitesLoading={loading} sitesUnconfirmed={Boolean(error)&&sites.length===0} onReloadSites={()=>void loadSites()} disabled={busy} onManage={site=>void openSite(site,"publish-plans")} onCreate={()=>setScreen("templates")}/>
+            {sites.length>0&&<p className="bmw-billing-recovery-hint">Already tried paying? <a href="#billing-payment-activity" onClick={event=>{const target=document.getElementById("billing-payment-activity");if(target){event.preventDefault();openPayment();if(!target.hidden){target.focus({preventScroll:true});target.scrollIntoView({block:"start"});}}}}>Check payment history</a> before paying again.</p>}
           </div>
-          <div className="bmw-billing-activity" id="billing-payment-activity" tabIndex={-1} role="region" aria-label="Transactions and payment recovery">
-            <FinanceHistory key={user.id+":all"} billingView billingScope={scope} onBillingScopeAll={setAll} onAttention={onAttention} attentionRequest={attentionRequest} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")}/>
+          <BillingPaymentCentre openPayment={openPayment} onIdentity={customerIdentityPreview?()=>setView(view==="identity"?"":"identity"):undefined} onSupport={CUSTOMER_SUPPORT_ENABLED?()=>setView("support"):undefined} disabled={busy}/>
+          <button type="button" className="studio-secondary bmw-interior-archive-link" onClick={()=>setView("legacy")}>Earlier payment records</button>
+          </div>
+          <BillingPane id="billing-payment-activity" tabIndex={-1} active={view==="transactions"} label="Transactions and payment recovery" className="bmw-billing-activity" onBack={()=>setView("")}>
+            <FinanceHistory key={user.id+":all"} billingView passMode tabRequest={tabRequest} onHistoryUnavailable={onHistoryUnavailable} billingScope={scope} onBillingScopeAll={setAll} onAttention={onAttention} attentionRequest={attentionRequest} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")}/>
             {refundUpdatesPreview&&CUSTOMER_SUPPORT_ENABLED&&<div className="fv2-card fv2-refund-shortcut"><div><h2>Refund help</h2><p>Open the existing refund support screen.</p></div><button type="button" className="studio-secondary" disabled={busy} onClick={()=>{setSupportProjectId("");setSupportInitialKind("refund");setScreen("help");}}>Open refund requests</button></div>}
-          </div>
-        </div>}</BillingWebsiteFocus>
-        {customerIdentityPreview&&<CustomerIdentityPanel key={user.id+":billing-identity"} client={supabase} disabled={busy}/> }
-        {CUSTOMER_SUPPORT_ENABLED&&<section className="fv2-card bmw-billing-support" aria-label="Payment support"><div className="fv2-section-heading"><h2>Payment support</h2><p>Need help with a charge, receipt or earlier payment?</p></div><button className="studio-secondary" type="button" disabled={busy} onClick={()=>{setSupportProjectId("");setSupportInitialKind("message");setScreen("help");}}>Contact support</button></section>}
+          </BillingPane>
+        </div>
+        {customerIdentityPreview&&<BillingPane id="billing-profile-panel" active={view==="identity"} label="Billing information" onBack={()=>setView("")}><CustomerIdentityPanel key={user.id+":billing-identity"} client={supabase} disabled={busy}/></BillingPane> }
+        {CUSTOMER_SUPPORT_ENABLED&&<BillingPane id="billing-support-panel" active={view==="support"} label="Payment support" onBack={()=>setView("")}><BillingSupportEntry onPayments={()=>openPayment()} onRefunds={()=>openPayment("all","refunds")} disabled={busy} onSupport={()=>{setSupportProjectId("");setSupportInitialKind("message");setScreen("help");}}/></BillingPane>}
+        {CUSTOMER_SUPPORT_ENABLED&&<section className="bmw-pass-support-link" aria-label="Payment support" hidden={Boolean(view)}><p className="bmw-pass-recovery-note">Use Payment support for payment concerns.</p></section>}
       </>}
-      <LegacyHistoryArchive archive needsRecovery={financeRecoveryRequested}><CommercialBillingHistory key={user.id+":all"} billingIdentity client={supabase} sites={sites} disabled={busy||Boolean(reconcilingTransactionId)} onManage={site=>void openSite(site,"publish-plans")} onReconcile={reconcileTestPaymentTransaction} onRefreshAccess={()=>void loadBillingStatuses()}/></LegacyHistoryArchive>
-      <p className="bmw-billing-footnote">Test Mode only. Test payments never activate Production access.</p>
+      <div id="billing-legacy-panel" tabIndex={-1} className="bmw-interior" hidden={!financeRecoveryRequested&&view!=="legacy"} style={!financeRecoveryRequested&&view!=="legacy"?{display:"none"}:undefined}>{!financeRecoveryRequested&&<button type="button" className="studio-secondary bmw-pass-back bmw-interior-back" onClick={()=>setView("")}><ArrowLeft size={16} aria-hidden="true"/>Back to payment centre</button>}<LegacyHistoryArchive archive needsRecovery={financeRecoveryRequested}><CommercialBillingHistory key={user.id+":all"} billingIdentity onBillingAttention={onLegacyAttention} onBillingUnavailable={onLegacyUnavailable} client={supabase} sites={sites} disabled={busy||Boolean(reconcilingTransactionId)} onManage={site=>void openSite(site,"publish-plans")} onReconcile={reconcileTestPaymentTransaction} onRefreshAccess={()=>void loadBillingStatuses()}/></LegacyHistoryArchive></div>
+      <p className="bmw-billing-footnote">Prepaid publishing · No automatic charges. Test Mode only. Test payments never activate Production access.</p>
+      </>}</BillingWebsiteFocus>
     </section>
   </StudioRefreshShell>;
 

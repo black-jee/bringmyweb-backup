@@ -1,0 +1,17 @@
+/* Finance V2 customer publishing only, not owner, catalogue or legacy checkout. */
+.fv2-publish.bmw-renewal-interior { --fv2-accent:#246e5d; --fv2-ink:#193d35; --fv2-muted:#496e63; background:#f0f7f5; padding:16px; border-radius:20px; }
+.bmw-renewal-interior .fv2-hero { background:linear-gradient(125deg,#fff,#e4f3ec); border-color:#dce8e2; box-shadow:none; }
+.bmw-renewal-interior .fv2-hero :is(.fv2-kicker,.fv2-site-name,.fv2-benefits,.fv2-mode) { color:#246e5d!important; }
+.bmw-renewal-interior .fv2-hero .fv2-benefits { border-color:#dce8e2; }
+.bmw-renewal-interior .fv2-hero .fv2-benefits svg { color:#246e5d; }
+.bmw-renewal-interior :is(.fv2-card,.fv2-access,.fv2-info,.fv2-plan,.fv2-identity-panel,.fv2-identity-email,.fv2-identity-summary) { border-color:#dce8e2; box-shadow:none; }
+.bmw-renewal-interior .fv2-plan.is-selected { background:#e4f3ec; border-color:#246e5d; box-shadow:0 0 0 1px #246e5d; }
+.bmw-renewal-interior .fv2-plan input { accent-color:#246e5d; }
+.bmw-renewal-interior .fv2-info { color:#805314; background:#fff7e9; border-color:#ebd5ad; }
+.bmw-renewal-interior .studio-primary:not(:disabled) { background:#246e5d!important; border-color:#246e5d!important; color:#fff!important; }
+.bmw-renewal-interior .studio-secondary { background:#fff!important; border:1px solid #cbded4!important; color:#246e5d!important; padding:10px 14px; }
+.bmw-renewal-interior :is(button,input,select,.fv2-plan):focus-visible,.bmw-renewal-interior .fv2-plan:focus-within { outline:3px solid #287f6b; outline-offset:3px; }
+.bmw-renewal-interior .fv2-identity-form :is(input,select) { min-height:44px; font-size:16px; border-color:#cbded4; }
+.bmw-publish-return { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; }
+.bmw-publish-return button { min-height:44px; }
+@media(max-width:540px){.fv2-publish.bmw-renewal-interior{padding:10px;border-radius:16px}}

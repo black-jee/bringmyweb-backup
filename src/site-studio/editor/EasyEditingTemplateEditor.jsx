@@ -21,6 +21,8 @@ import {getSmartStartSteps} from "./smart-start.js";
 import {isDraftRevisionConflict} from "../drafts/draft-service.js";
 import {canAutoSave,flowSaveStatus,readFlowContext,writeFlowContext,readConflictCopy,restoreEditorViewport} from "./flow-reliability.js";
 import FlowFormEditor from "./FlowFormEditor.jsx";
+import GuidedStudio from "./GuidedStudio.jsx";
+import {shouldStartGuided,applyGuidedAnswer,applyGuidedPalette} from "./guided-studio.js";
 import FlowCustomerView from "./FlowCustomerView.jsx";
 import FlowPublishReview from "./FlowPublishReview.jsx";
 import {publishReview,sessionChangeSummary} from "./flow-publishing.js";
@@ -140,6 +142,7 @@ export default function EasyEditingTemplateEditor({
   if(Number.isSafeInteger(recoveryRevision)&&recoveryRevision>=1&&(!Number.isSafeInteger(revisionRef.current)||recoveryRevision>revisionRef.current))revisionRef.current=recoveryRevision;
   const { document, setDocument, isDirty, markSaved, canUndo, canRedo, undo, redo } = useSimpleEditorDocument(initialDocument,{recoveredDocument:isBio?recoveredDocument:undefined,onChange:isBio&&recoveryScope?state=>{if(flowEnabled&&conflictRef.current==="stored")return;const ok=state.isDirty?writeBioRecovery(bioTabStorage(),recoveryScope,flowEnabled?revisionRef.current:recoveryRevision,state.document):clearBioRecovery(bioTabStorage(),recoveryScope);setRecoveryWarning(ok?"":"Local recovery is unavailable. Save changes before refreshing.");}:undefined});
   const [resumeContext,setResumeContext]=useState(()=>flowEnabled?readFlowContext(bioTabStorage(),recoveryScope,recoveredDocument||initialDocument):null);
+  const [guidedOpen,setGuidedOpen]=useState(()=>flowEnabled&&!smartStartDismissed&&!recoveredDocument&&!resumeContext&&recoveryStatus==="none"&&shouldStartGuided(manifest.packageId,initialDocument,manifest));
   const editingContract = useMemo(() => createUniversalSimpleEditingManifest(manifest, initialDocument), [manifest, initialDocument]);
   const bioNav = useBioPanelNavigation(isBio,recoveryScope,document);
   const bioCustomizing = isBio && Boolean(bioNav.panel);
@@ -170,8 +173,6 @@ export default function EasyEditingTemplateEditor({
   const issues = useMemo(() => validateSiteDocument(document, manifest), [document, manifest]);
   const sectionDefinitions = editingContract.sections || [];
   const smartSteps = useMemo(()=>flowEnabled?getSmartStartSteps(manifest.packageId,document,editingContract.sections):[],[flowEnabled,manifest.packageId,document,editingContract]);
-  const smartCompleted = smartSteps.filter(step=>step.complete).length;
-  const smartNext = smartSteps.find(step=>!step.complete);
   const quickContent=useMemo(()=>flowEnabled?contentShortcuts(manifest.packageId,document,editingContract.sections):[],[flowEnabled,manifest.packageId,document,editingContract]);
   const footerCanSync=flowEnabled&&Boolean(brandFooterMatch(manifest.packageId,document));
   const sectionLabels = useMemo(() => new Map((manifest.showcase?.slides || []).map((item) => [item.sectionType, item.label])), [manifest]);
@@ -360,18 +361,18 @@ export default function EasyEditingTemplateEditor({
 
   const latestSave=useRef(save);latestSave.current=save;
   useEffect(()=>{
-    if(!canAutoSave({enabled:flowEnabled,scope:Number.isSafeInteger(recoveryRevision)&&recoveryRevision>=1?recoveryScope:"",dirty:isDirty,online:flowOnline,busy:saving||Boolean(uploading),invalid:issues.length>0,blocked:Boolean(flowConflict)||flowSaveFailed,panelOpen,customizing:bioCustomizing,preview:flowPreview||flowPublishReview}))return;
+    if(!canAutoSave({enabled:flowEnabled,scope:Number.isSafeInteger(recoveryRevision)&&recoveryRevision>=1?recoveryScope:"",dirty:isDirty,online:flowOnline,busy:saving||Boolean(uploading),invalid:issues.length>0,blocked:Boolean(flowConflict)||flowSaveFailed,panelOpen,customizing:bioCustomizing,preview:flowPreview||flowPublishReview||guidedOpen}))return;
     const timeout=window.setTimeout(()=>{if(!operationRef.current&&navigator.onLine!==false&&!conflictRef.current)void latestSave.current();},4000);
     return()=>window.clearTimeout(timeout);
-  },[flowEnabled,recoveryScope,recoveryRevision,document,isDirty,flowOnline,saving,uploading,issues.length,flowConflict,flowSaveFailed,panelOpen,bioCustomizing,flowPreview,flowPublishReview]);
+  },[flowEnabled,recoveryScope,recoveryRevision,document,isDirty,flowOnline,saving,uploading,issues.length,flowConflict,flowSaveFailed,panelOpen,bioCustomizing,flowPreview,flowPublishReview,guidedOpen]);
   useEffect(()=>{
-    if(!flowEnabled||!recoveryScope||resumeContext||flowConflict||flowPreview||flowPublishReview)return;
+    if(!flowEnabled||!recoveryScope||resumeContext||flowConflict||flowPreview||flowPublishReview||guidedOpen)return;
     const record=()=>writeFlowContext(bioTabStorage(),recoveryScope,{device:previewDevice,section:panelOpen?(selection?.sectionType||stackSectionType):"",panel:bioNav.panel,scroll:bioCustomizing?0:window.scrollY},document);
     record();
     let timer;const scroll=()=>{window.clearTimeout(timer);timer=window.setTimeout(record,200);};
     if(!bioCustomizing)window.addEventListener("scroll",scroll,{passive:true});
     return()=>{window.clearTimeout(timer);window.removeEventListener("scroll",scroll);};
-  },[flowEnabled,recoveryScope,resumeContext,flowConflict,flowPreview,flowPublishReview,previewDevice,panelOpen,selection,stackSectionType,bioNav.panel,bioCustomizing,document]);
+  },[flowEnabled,recoveryScope,resumeContext,flowConflict,flowPreview,flowPublishReview,guidedOpen,previewDevice,panelOpen,selection,stackSectionType,bioNav.panel,bioCustomizing,document]);
   const restoreFlowContext=()=>{
     if(!resumeContext||saving||uploading)return;
     const c=resumeContext;setResumeContext(null);setPreviewDevice(c.device);
@@ -407,10 +408,10 @@ export default function EasyEditingTemplateEditor({
     const height = drag.rect.height;
     const nextX = drag.startOffset.x + event.clientX - drag.startX;
     const nextY = drag.startOffset.y + event.clientY - drag.startY;
-    const minX = 8 - drag.rect.left;
-    const maxX = window.innerWidth - width - 8 - drag.rect.left;
-    const minY = 8 - drag.rect.top;
-    const maxY = window.innerHeight - height - 8 - drag.rect.top;
+    const minX = drag.startOffset.x + 8 - drag.rect.left;
+    const maxX = drag.startOffset.x + window.innerWidth - width - 8 - drag.rect.left;
+    const minY = drag.startOffset.y + 8 - drag.rect.top;
+    const maxY = drag.startOffset.y + window.innerHeight - height - 8 - drag.rect.top;
     setPanelOffset({ x: Math.min(maxX, Math.max(minX, nextX)), y: Math.min(maxY, Math.max(minY, nextY)) });
   };
   const stopPanelDrag = (event) => {
@@ -449,12 +450,13 @@ export default function EasyEditingTemplateEditor({
   const customerScrollRef=useRef(0);
   const toggleFlowPreview = () => { if (flowBusy) return; if(!flowPreview){customerScrollRef.current=window.scrollY;setFlowPreview(true);}else{setFlowPreview(false);restoreEditorViewport(window,customerScrollRef.current);} };
   if(flowEnabled&&flowConflict==="stored")return <main className="easy-editing" data-flow-edition="true"><section className="flow-conflict-panel" role="region" aria-label="Draft conflict"><h1>{recoveryStatus==="invalid"?"A recovery copy needs review.":"A newer saved version exists."}</h1><p>{recoveryStatus==="invalid"?"Your tab recovery copy could not be safely loaded. It has not been replaced. Download it before continuing if you want to keep those edits.":"Your older tab recovery copy has not been applied. Download it before continuing if you want to keep those edits."}</p><button type="button" onClick={exportFlowRecovery}>Download older draft copy</button><button type="button" onClick={resolveStoredConflict}>Continue with newer saved version</button><button type="button" onClick={onExit}>Exit editor</button>{error&&<p role="alert">{error}</p>}</section></main>;
+  if(flowEnabled&&guidedOpen&&!flowConflict&&!bioCustomizing&&!flowPreview&&!flowPublishReview)return <GuidedStudio manifest={manifest} document={document} display={buildSamplePreview(manifest.packageId,document,assetUrls,true)} Renderer={Renderer} device={previewDevice} onDevice={setPreviewDevice} busy={flowBusy} status={flowSaveStatus({online:flowOnline,dirty:isDirty,protectedDraft:Boolean(recoveryScope)&&!recoveryWarning,busy:saving,conflict:flowConflict,failed:flowSaveFailed})} error={error} canSave={isDirty&&!issues.length&&flowOnline&&!flowConflict} onSave={save} onAnswer={(id,value)=>{if(!operationRef.current)setDocument(current=>applyGuidedAnswer(manifest.packageId,current,manifest,id,value));}} onPalette={id=>{if(!operationRef.current)setDocument(current=>applyGuidedPalette(manifest.packageId,current,id));}} onDone={()=>{if(operationRef.current)return;setGuidedOpen(false);setSmartStartVisibility(false);}}/>;
   if(flowEnabled&&flowPublishReview)return <FlowPublishReview templateName={templateName} brand={document.sections.find(s=>s.type==="header")?.props?.brandName} review={publishReview({packageId:manifest.packageId,document,definitions:sectionDefinitions,issues,online:flowOnline,conflict:Boolean(flowConflict),busy:flowBusy})} changes={sessionChangeSummary(publishSessionStart.current,document)} busy={flowBusy} error={error} onClose={()=>{if(!operationRef.current)setFlowPublishReview(false);}} onFix={type=>{if(operationRef.current)return;setFlowPublishReview(false);openStackEditing(type);}} onContinue={publish}/>;
   if(flowEnabled&&flowPreview&&Renderer)return <FlowCustomerView document={document} assetUrls={assetUrls} Renderer={Renderer} packageId={manifest.packageId} initialDevice={previewDevice} onClose={toggleFlowPreview}/>;
   return <main className="easy-editing" data-flow-edition={flowEnabled ? "true" : undefined} data-flow-preview={flowEnabled && flowPreview ? "true" : undefined} data-easy-editing-root data-theme="light" data-creative-device={isBio?previewDevice:undefined} data-creative-tour={tourStep||undefined}>
     <header className="easy-editing__bar">
       <button type="button" className="easy-editing__back" onClick={onExit} disabled={saving || Boolean(uploading)}>← Exit editor</button>
-      <div className="easy-editing__identity"><span>BRING MY WEB</span><strong>{flowEnabled ? "Creative Studio" : "Easy Editing"}</strong><small>{templateName}</small></div>
+      <div className="easy-editing__identity"><span>BRING MY WEB</span><strong>{flowEnabled ? "Studio." : "Easy Editing"}</strong><small>{templateName}</small></div>
       <div className="easy-editing__status" role="status" aria-live="polite">{uploading ? "Uploading image…" : saving ? "Saving…" : flowEnabled?flowSaveStatus({online:flowOnline,dirty:isDirty,protectedDraft:Boolean(recoveryScope)&&!recoveryWarning,busy:saving,conflict:flowConflict,failed:flowSaveFailed}):isDirty ? (isBio&&recoveryScope&&!recoveryWarning?"Draft protected on this tab · Save to account":"Unsaved changes") : notice || "All changes saved"}</div>
       <div className="easy-editing__actions">
         <button type="button" onClick={undo} disabled={!canUndo || saving || Boolean(uploading)}>Undo</button>
@@ -468,17 +470,12 @@ export default function EasyEditingTemplateEditor({
       </div>
       {issues.length>0&&<p className="easy-editing__action-hint" role="status">Fix the highlighted content issues before saving or publishing.</p>}
     </header>
-    {isBio&&!bioCustomizing&&!flowPreview&&!introOpen&&tourStep===0&&<button type="button" className="creative-help-link" onClick={()=>setIntroOpen(true)}>Need help editing?</button>}
+    {isBio&&!flowEnabled&&!bioCustomizing&&!flowPreview&&!introOpen&&tourStep===0&&<button type="button" className="creative-help-link" onClick={()=>setIntroOpen(true)}>Need help editing?</button>}
     {introOpen&&!bioCustomizing&&!flowPreview&&<div className="creative-intro" role="region" aria-label="Getting started with editing"><strong>Make your website yours</strong><p>Start with Design, choose a section layout, customize your content, then save your changes. Desktop preview gives you a wider canvas; mobile editing is always available.</p><div><button type="button" onClick={()=>finishIntro("desktop")}>Use desktop preview</button><button type="button" onClick={()=>finishIntro("mobile")}>Continue on mobile</button><button type="button" onClick={()=>finishIntro()}>Skip</button></div></div>}
     {error && !bioCustomizing && <p className="easy-editing__error" role="alert">{error}</p>}
     {flowEnabled&&!bioCustomizing&&flowConflict==="current"&&<section className="flow-conflict-panel" role="region" aria-label="Draft conflict"><strong>Review newer changes</strong><p>Saving and publishing are paused. Download your current draft copy, then reload to review the newer saved version.</p><button type="button" onClick={exportFlowRecovery}>Download my draft copy</button><button type="button" disabled={flowBusy||Boolean(recoveryWarning)} onClick={()=>window.location.reload()}>Reload and review</button></section>}
     {flowEnabled&&!bioCustomizing&&!flowConflict&&resumeContext&&<div className="flow-resume-panel"><span>Welcome back. Continue where you left off.</span><button type="button" disabled={flowBusy} onClick={restoreFlowContext}>Continue editing</button><button type="button" onClick={()=>setResumeContext(null)}>Dismiss</button></div>}
-    {flowEnabled && !bioCustomizing && !flowPreview && !panelOpen && !introOpen && !tourStep && smartSteps.length>0 && (smartStartDismissed ? <button type="button" className="flow-start-resume" disabled={flowBusy} onClick={()=>setSmartStartVisibility(true)}>Website setup</button> : <section className="flow-smart-start" aria-label="Website setup">
-      <div className="flow-smart-start-heading"><div><strong>{smartNext?"Let’s make it yours.":"Basic setup complete"}</strong><small>{smartCompleted} of {smartSteps.length} setup details complete</small></div><button type="button" className="easy-editing__secondary" aria-label="Hide website setup" onClick={()=>setSmartStartVisibility(false)}>×</button></div>
-      <progress aria-label="Website setup progress" max={smartSteps.length} value={smartCompleted}/>
-      {smartNext?<div className="flow-smart-start-next"><div><small>Suggested next step</small><strong>{smartNext.detail}</strong></div><button type="button" className="flow-start-primary" disabled={flowBusy} onClick={()=>smartNext.target===flowItemType&&flowHasItems?openFlowItems():openStackEditing(smartNext.target)}>{smartNext.action}</button></div>:<p>Your basic details are in place. Review any remaining starter content before publishing.</p>}
-      <button type="button" className="flow-start-skip" onClick={()=>setSmartStartVisibility(false)}>{smartNext?"I’ll explore on my own":"Hide setup guide"}</button>
-    </section>)}
+    {flowEnabled&&!bioCustomizing&&!flowPreview&&!panelOpen&&!introOpen&&!tourStep&&!flowConflict&&smartSteps.length>0&&<button type="button" className="flow-start-resume guided-reopen" disabled={flowBusy} onClick={()=>{setSmartStartVisibility(true);setGuidedOpen(true);}}>Website setup <span aria-hidden="true">→</span></button>}
     {!bioCustomizing && <section className="easy-editing__canvas" aria-label="Website preview">
       <div className="easy-editing__canvas-hint">{flowEnabled&&flowPreview?"WEBSITE PREVIEW":"YOUR WEBSITE PREVIEW"} <span>{flowEnabled&&flowPreview?"Read-only preview · Return to editing to make changes":"Tap content to edit · Save your draft before leaving"}</span></div>
       {supportsSampleContent(manifest.packageId) && <EditorPreviewMode sample={showSampleImages} onChange={setShowSampleImages} disabled={saving||Boolean(uploading)}/>}
