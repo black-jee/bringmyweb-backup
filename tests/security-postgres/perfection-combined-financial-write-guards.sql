@@ -261,3 +261,204 @@ begin
  if not exists(select 1 from private.site_test_payment_upgrade_orders where id=up and owner_user_id is null and project_id is null and published_version_id is null and status='failed' and amount_due_minor=60000 and receipt='fixture-retention-upgrade') then raise exception 'Upgrade terminal evidence not retained';end if;
 end $retention$;
 \echo LEGACY_FINANCIAL_RETENTION_GUARDS_PREPARED
+
+-- Exact catalog collision, lifecycle and refunded-activation guard extension.
+CREATE OR REPLACE FUNCTION private.commercial_test_guard_legacy_upgrade_collision()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare check_order boolean; check_payment boolean;
+begin
+ if tg_op='INSERT' then
+   check_order:=new.provider_order_id is not null;
+   check_payment:=new.provider_payment_id is not null;
+ else
+   check_order:=new.provider_order_id is not null and new.provider_order_id is distinct from old.provider_order_id;
+   check_payment:=new.provider_payment_id is not null and new.provider_payment_id is distinct from old.provider_payment_id;
+ end if;
+ if not check_order and not check_payment then return new;end if;
+ if current_setting('transaction_isolation')<>'read committed' then
+   raise exception 'commercial_requires_read_committed' using errcode='40001';
+ end if;
+ if check_order then
+   perform pg_advisory_xact_lock(hashtextextended('commercial-test-provider-order:'||new.provider_order_id,0));
+   if exists(select 1 from private.commercial_test_upgrade_provider_orders o where o.provider_order_id=new.provider_order_id)
+   then raise exception 'commercial_upgrade_provider_order_collision' using errcode='23514';end if;
+ end if;
+ if check_payment then
+   perform pg_advisory_xact_lock(hashtextextended('commercial-test-provider-payment:'||new.provider_payment_id,0));
+   if exists(select 1 from private.commercial_test_upgrade_captures c where c.provider_payment_id=new.provider_payment_id)
+   then raise exception 'commercial_upgrade_provider_payment_collision' using errcode='23514';end if;
+ end if;
+ return new;
+end $function$;
+revoke all on function private.commercial_test_guard_legacy_upgrade_collision() from public,anon,authenticated,service_role;
+CREATE OR REPLACE FUNCTION private.commercial_test_guard_order_lifecycle()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+ if old.commercial_terms_id is null then
+   if tg_op='DELETE' then return old; end if;
+   return new;
+ end if;
+ if tg_op='DELETE' then raise exception 'commercial_order_retained'; end if;
+ if new.replaced_by is distinct from old.replaced_by then raise exception 'commercial_order_replacement_requires_reconciliation'; end if;
+ if old.provider_order_id is not null and new.provider_order_id is distinct from old.provider_order_id
+ or old.provider_payment_id is not null and new.provider_payment_id is distinct from old.provider_payment_id
+ or old.paid_at is not null and new.paid_at is distinct from old.paid_at then raise exception 'commercial_provider_identity_immutable'; end if;
+ if new.status=old.status then return new; end if;
+ if old.status='pending' and new.status='failed' then
+   if old.provider_order_id is not null or new.provider_order_id is not null
+      or old.provider_payment_id is not null or new.provider_payment_id is not null
+      or old.provider_order_created_at is not null or new.provider_order_created_at is not null
+      or old.checkout_verified_at is not null or new.checkout_verified_at is not null
+      or old.paid_at is not null or new.paid_at is not null
+      or exists(select 1 from private.site_test_payment_webhook_events e where e.order_id=old.id)
+   then raise exception 'commercial_order_requires_reconciliation'; end if;
+   return new;
+ end if;
+ if (old.status='pending' and new.status='requesting')
+ or (old.status='requesting' and new.status in ('provider_unknown','created'))
+ or (old.status='provider_unknown' and new.status='created') then return new; end if;
+ if old.status='created' and new.status='paid' and exists(
+   select 1 from private.commercial_test_settlements s where s.order_id=new.id
+    and s.provider_order_id=new.provider_order_id and s.provider_payment_id=new.provider_payment_id
+    and s.paid_at=new.paid_at)
+ and exists(select 1 from private.site_test_payment_webhook_events e where e.order_id=new.id
+    and e.provider_payment_id=new.provider_payment_id and e.processing_status in ('received','processed')
+    and e.verification_source in ('webhook','checkout_api','reconciliation_api'))
+ then return new; end if;
+ raise exception 'commercial_order_requires_reconciliation';
+end $function$;
+revoke all on function private.commercial_test_guard_order_lifecycle() from public,anon,authenticated,service_role;
+CREATE OR REPLACE FUNCTION private.commercial_test_guard_refunded_upgrade_activation()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare r private.commercial_test_upgrade_reservations%rowtype;
+begin
+ select * into strict r from private.commercial_test_upgrade_reservations where id=new.reservation_id;
+ perform pg_advisory_xact_lock(hashtextextended(r.account_id::text,0));
+ perform pg_advisory_xact_lock(hashtextextended('site-test-payment:'||r.project_id::text,0));
+ if exists(select 1 from private.commercial_test_upgrade_verified_refunds f where f.reservation_id=r.id) then raise exception 'commercial_upgrade_refund_review_required';end if;
+ return new;
+end $function$;
+revoke all on function private.commercial_test_guard_refunded_upgrade_activation() from public,anon,authenticated,service_role;
+CREATE OR REPLACE FUNCTION private.commercial_test_guard_upgrade_provider_evidence()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare r private.commercial_test_upgrade_reservations%rowtype;
+begin
+ if current_setting('transaction_isolation')<>'read committed' then raise exception 'commercial_requires_read_committed' using errcode='40001';end if;
+ select * into strict r from private.commercial_test_upgrade_reservations where id=new.reservation_id;
+ perform pg_advisory_xact_lock(hashtextextended(r.account_id::text,0));
+ perform pg_advisory_xact_lock(hashtextextended('site-test-payment:'||r.project_id::text,0));
+ if new.amount_minor is distinct from r.amount_due_minor or new.currency is distinct from 'INR'
+ then raise exception 'commercial_upgrade_provider_amount_mismatch' using errcode='23514';end if;
+ if tg_table_name='commercial_test_upgrade_provider_orders' then
+   perform pg_advisory_xact_lock(hashtextextended('commercial-test-provider-order:'||new.provider_order_id,0));
+   if exists(select 1 from private.site_test_payment_orders o where o.provider_order_id=new.provider_order_id)
+   or exists(select 1 from private.site_test_payment_upgrade_orders o where o.provider_order_id=new.provider_order_id)
+   then raise exception 'commercial_upgrade_provider_order_collision' using errcode='23514';end if;
+ else
+   perform pg_advisory_xact_lock(hashtextextended('commercial-test-provider-payment:'||new.provider_payment_id,0));
+   if exists(select 1 from private.site_test_payment_orders o where o.provider_payment_id=new.provider_payment_id)
+   or exists(select 1 from private.site_test_payment_upgrade_orders o where o.provider_payment_id=new.provider_payment_id)
+   then raise exception 'commercial_upgrade_provider_payment_collision' using errcode='23514';end if;
+ end if;
+ return new;
+end $function$;
+revoke all on function private.commercial_test_guard_upgrade_provider_evidence() from public,anon,authenticated,service_role;
+CREATE TRIGGER commercial_upgrade_refunded_activation_guard BEFORE INSERT ON private.commercial_test_upgrade_activations FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_refunded_upgrade_activation();
+CREATE TRIGGER commercial_upgrade_capture_guard BEFORE INSERT ON private.commercial_test_upgrade_captures FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_upgrade_provider_evidence();
+CREATE TRIGGER commercial_upgrade_provider_order_guard BEFORE INSERT ON private.commercial_test_upgrade_provider_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_upgrade_provider_evidence();
+CREATE TRIGGER commercial_legacy_test_upgrade_collision_guard BEFORE INSERT OR UPDATE OF provider_order_id, provider_payment_id ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_legacy_upgrade_collision();
+CREATE TRIGGER commercial_test_guard_order_lifecycle BEFORE DELETE OR UPDATE ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_order_lifecycle();
+CREATE TRIGGER commercial_legacy_upgrade_collision_guard BEFORE INSERT OR UPDATE OF provider_order_id, provider_payment_id ON private.site_test_payment_upgrade_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_legacy_upgrade_collision();
+-- Synthetic evidence chain. No provider, hosted project or real payment.
+do $upgrade_guards$
+declare
+ u uuid:='10000000-0000-4000-8000-000000000002';
+ p uuid:='20000000-0000-4000-8000-000000000001';
+ v uuid:='30000000-0000-4000-8000-000000000001';
+ o uuid:='84000000-0000-4000-8000-000000000020';
+ r uuid:='84000000-0000-4000-8000-000000000021';
+ clearance uuid:='84000000-0000-4000-8000-000000000022';
+ req uuid:=gen_random_uuid();
+ pkg text:='tpl_skillbridge_education_v1';
+begin
+ insert into private.commercial_test_checkout_release(singleton,enabled) values(true,true);
+ insert into private.commercial_price_revisions(package_id,days,revision,standard_minor,first_minor) values(pkg,365,1,120000,120000);
+ insert into private.commercial_test_order_terms(order_id,reservation_id,quote_id,request_id,account_id,project_id,draft_id,package_id,revision,plan_id,duration_days,amount_minor,renewal_minor,currency,payment_mode,price_reason,frozen_at)
+ values(o,gen_random_uuid(),gen_random_uuid(),req,u,p,v,pkg,1,'commercial_test_90d',90,90000,90000,'INR','test','standard',now());
+ insert into private.site_test_payment_orders(id,project_id,owner_user_id,client_request_id,plan_id,amount_minor,duration_days,receipt,commercial_terms_id)
+ values(o,p,u,req,'commercial_test_90d',90000,90,'fixture-guard-source',o);
+ set constraints private.commercial_test_order_terms_order_id_fkey immediate;
+ begin
+  update private.site_test_payment_orders set status='paid',provider_order_id='order_fixture_guard_fake',provider_payment_id='pay_fixture_guard_fake',verification_status='verified',paid_at=now() where id=o;
+  raise exception 'Unproved commercial payment accepted';
+ exception when raise_exception then if sqlerrm<>'commercial_order_requires_reconciliation' then raise;end if;end;
+ update private.site_test_payment_orders set status='requesting' where id=o;
+ update private.site_test_payment_orders set status='created',provider_order_id='order_fixture_guard_source' where id=o;
+ begin
+  update private.site_test_payment_orders set provider_order_id='order_fixture_guard_rewrite' where id=o;
+  raise exception 'Commercial provider identity rewritten';
+ exception when raise_exception then if sqlerrm<>'commercial_provider_identity_immutable' then raise;end if;end;
+ begin
+  delete from private.site_test_payment_orders where id=o;
+  raise exception 'Commercial order deleted';
+ exception when raise_exception then if sqlerrm<>'commercial_order_retained' then raise;end if;end;
+ insert into private.commercial_test_upgrade_reservations(id,account_id,project_id,request_id,source_order_id,package_id,target_days,target_revision,target_amount_minor,credit_minor,amount_due_minor,review,created_at,expires_at)
+ values(r,u,p,gen_random_uuid(),o,pkg,365,1,120000,30000,90000,'{}',now(),now()+interval '5 minutes');
+ insert into private.commercial_test_upgrade_submission_intents(reservation_id) values(r);
+ begin
+  insert into private.commercial_test_upgrade_provider_orders(reservation_id,provider_order_id,amount_minor,currency) values(r,'order_fixture_guard_upgrade',89999,'INR');
+  raise exception 'Wrong upgrade provider order amount accepted';
+ exception when check_violation then if sqlerrm<>'commercial_upgrade_provider_amount_mismatch' then raise;end if;end;
+ begin
+  insert into private.commercial_test_upgrade_provider_orders(reservation_id,provider_order_id,amount_minor,currency) values(r,'order_fixture_guard_source',90000,'INR');
+  raise exception 'Upgrade provider order reused from ordinary lane';
+ exception when check_violation then if sqlerrm<>'commercial_upgrade_provider_order_collision' then raise;end if;end;
+ insert into private.commercial_test_upgrade_provider_orders(reservation_id,provider_order_id,amount_minor,currency) values(r,'order_fixture_guard_upgrade',90000,'INR');
+ begin
+  insert into private.commercial_test_upgrade_captures(reservation_id,provider_payment_id,amount_minor,currency,provider_captured_at) values(r,'pay_fixture_guard_upgrade',89999,'INR',now());
+  raise exception 'Wrong upgrade capture amount accepted';
+ exception when check_violation then if sqlerrm<>'commercial_upgrade_provider_amount_mismatch' then raise;end if;end;
+ insert into private.commercial_test_upgrade_captures(reservation_id,provider_payment_id,amount_minor,currency,provider_captured_at) values(r,'pay_fixture_guard_upgrade',90000,'INR',now());
+ begin
+  update private.site_test_payment_orders set provider_order_id='order_fixture_guard_upgrade' where id='84000000-0000-4000-8000-000000000010';
+  raise exception 'Ordinary legacy order reused upgrade provider order';
+ exception when check_violation then if sqlerrm<>'commercial_upgrade_provider_order_collision' then raise;end if;end;
+ begin
+  update private.site_test_payment_orders set provider_payment_id='pay_fixture_guard_upgrade' where id='84000000-0000-4000-8000-000000000010';
+  raise exception 'Ordinary legacy order reused upgrade capture';
+ exception when check_violation then if sqlerrm<>'commercial_upgrade_provider_payment_collision' then raise;end if;end;
+ begin
+  update private.site_test_payment_upgrade_orders set provider_order_id='order_fixture_guard_upgrade' where id='84000000-0000-4000-8000-000000000011';
+  raise exception 'Legacy upgrade reused commercial upgrade provider order';
+ exception when check_violation then if sqlerrm<>'commercial_upgrade_provider_order_collision' then raise;end if;end;
+ begin
+  update private.site_test_payment_upgrade_orders set provider_payment_id='pay_fixture_guard_upgrade' where id='84000000-0000-4000-8000-000000000011';
+  raise exception 'Legacy upgrade reused commercial upgrade capture';
+ exception when check_violation then if sqlerrm<>'commercial_upgrade_provider_payment_collision' then raise;end if;end;
+ insert into private.commercial_test_upgrade_clearances(id,reservation_id,verified_at,facts,evidence_digest) values(clearance,r,now(),'[]',repeat('a',64));
+ insert into private.commercial_test_upgrade_verified_refunds(refund_id,reservation_id,provider_payment_id,amount_minor,currency,provider_created_at) values('rfnd_fixture_guard_upgrade',r,'pay_fixture_guard_upgrade',100,'INR',now());
+ begin
+  insert into private.commercial_test_upgrade_activations(reservation_id,clearance_id,activated_at) values(r,clearance,now());
+  raise exception 'Refunded upgrade activated';
+ exception when raise_exception then if sqlerrm<>'commercial_upgrade_refund_review_required' then raise;end if;end;
+ if not exists(select 1 from private.site_test_payment_orders where id=o and status='created' and provider_order_id='order_fixture_guard_source') then raise exception 'Original order evidence changed';end if;
+ if not exists(select 1 from private.commercial_test_upgrade_captures where reservation_id=r and provider_payment_id='pay_fixture_guard_upgrade' and amount_minor=90000) then raise exception 'Expected upgrade capture absent';end if;
+ if exists(select 1 from private.commercial_test_upgrade_activations where reservation_id=r) then raise exception 'Denied activation persisted';end if;
+end $upgrade_guards$;
+\echo COMMERCIAL_UPGRADE_COLLISION_AND_LIFECYCLE_GUARDS_PREPARED

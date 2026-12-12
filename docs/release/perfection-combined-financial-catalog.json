@@ -2317,10 +2317,10 @@
     },
     "write_guard_extension": {
       "path": "tests/security-postgres/perfection-combined-financial-write-guards.sql",
-      "functions": 11,
-      "triggers": 14,
+      "functions": 15,
+      "triggers": 20,
       "state": "prepared_not_executed",
-      "limitation": "Refund-policy, missing-snapshot and both legacy association retention guards have direct behavioral assertions; other attachments require separate coverage. No runtime execution."
+      "limitation": "Refund-policy, missing-snapshot, legacy association retention, ordinary order lifecycle, provider collision/amount and refunded upgrade activation have direct behavioral assertions; remaining attachments require separate coverage. No runtime execution."
     }
   }
 }

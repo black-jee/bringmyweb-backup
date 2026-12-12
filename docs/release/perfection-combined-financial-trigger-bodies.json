@@ -277,7 +277,13 @@
     "commercial_test_guard_monthly_release",
     "commercial_test_protect_order_terms",
     "site_test_order_retention_guard",
-    "site_test_upgrade_retention_guard"
+    "site_test_upgrade_retention_guard",
+    "commercial_upgrade_refunded_activation_guard",
+    "commercial_upgrade_capture_guard",
+    "commercial_upgrade_provider_order_guard",
+    "commercial_legacy_test_upgrade_collision_guard",
+    "commercial_test_guard_order_lifecycle",
+    "commercial_legacy_upgrade_collision_guard"
   ],
   "unattached": [
     {
@@ -321,24 +327,9 @@
       "function": "commercial_test_guard_upgrade_financial_hold"
     },
     {
-      "name": "commercial_upgrade_refunded_activation_guard",
-      "relation": "commercial_test_upgrade_activations",
-      "function": "commercial_test_guard_refunded_upgrade_activation"
-    },
-    {
-      "name": "commercial_upgrade_capture_guard",
-      "relation": "commercial_test_upgrade_captures",
-      "function": "commercial_test_guard_upgrade_provider_evidence"
-    },
-    {
       "name": "commercial_upgrade_credit_complete",
       "relation": "commercial_test_upgrade_credit_consumptions",
       "function": "commercial_test_upgrade_ledger_constraint"
-    },
-    {
-      "name": "commercial_upgrade_provider_order_guard",
-      "relation": "commercial_test_upgrade_provider_orders",
-      "function": "commercial_test_guard_upgrade_provider_evidence"
     },
     {
       "name": "commercial_upgrade_settlement_complete",
@@ -361,11 +352,6 @@
       "function": "finance_v2_guard_legacy_initiation"
     },
     {
-      "name": "commercial_legacy_test_upgrade_collision_guard",
-      "relation": "site_test_payment_orders",
-      "function": "commercial_test_guard_legacy_upgrade_collision"
-    },
-    {
       "name": "commercial_test_first_publish",
       "relation": "site_test_payment_orders",
       "function": "commercial_record_test_acquisition"
@@ -374,11 +360,6 @@
       "name": "commercial_test_guard_new_order",
       "relation": "site_test_payment_orders",
       "function": "commercial_test_guard_new_order"
-    },
-    {
-      "name": "commercial_test_guard_order_lifecycle",
-      "relation": "site_test_payment_orders",
-      "function": "commercial_test_guard_order_lifecycle"
     },
     {
       "name": "commercial_test_resolve_offer_hold",
@@ -394,11 +375,6 @@
       "name": "aaa_finance_v2_legacy_upgrade_guard",
       "relation": "site_test_payment_upgrade_orders",
       "function": "finance_v2_guard_legacy_initiation"
-    },
-    {
-      "name": "commercial_legacy_upgrade_collision_guard",
-      "relation": "site_test_payment_upgrade_orders",
-      "function": "commercial_test_guard_legacy_upgrade_collision"
     },
     {
       "name": "commercial_test_first_upgrade",
