@@ -1,4 +1,5 @@
 import React from "react";
+import {CustomerPreviewLink} from "../../editor/CustomerPreviewLink.jsx";
 import { recoverSampleImage, sampleImageFallback } from "../sample-preview.js";
 import {resolveBioDesign,bioThemeVariables} from "./design-presets.js";
 import { whatsappLink } from "./whatsapp.js";
@@ -9,7 +10,7 @@ const safeHref = value => {
   if(/^#sec_[a-z0-9_-]+$/i.test(value))return value;
   try{const u=new URL(value);return u.protocol==="https:"&&!u.username&&!u.password?u.href:"";}catch{return "";}
 };
-function Link({href,children,...props}){return href?<a href={href} {...props}>{children}</a>:<span {...props}>{children}</span>;}
+function Link({href,children,...props}){return href?<CustomerPreviewLink href={href} {...props}>{children}</CustomerPreviewLink>:<span {...props}>{children}</span>;}
 function Photo({id,alt,path,urls,profile=false}){const src=urls[id];return <div className={"bio-photo"+(profile?" bio-avatar":"")} {...bind(path)}>{src?<img key={src} src={src} onError={event=>recoverSampleImage(event,id)} data-sample-fallback={sampleImageFallback(id)} referrerPolicy="no-referrer" alt={alt||""} loading={profile?"eager":"lazy"} decoding="async"/>:<span>{profile?"Your logo":"Add photo"}</span>}</div>;}
 export default function BioStudioTemplate({document,assetUrls={},preview=true,onSubmitEnquiry,previewContextDocument}){
  const sections=(document?.sections||[]).filter(s=>s&&s.enabled!==false);

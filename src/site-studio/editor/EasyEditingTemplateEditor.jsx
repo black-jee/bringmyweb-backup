@@ -21,6 +21,7 @@ import {getSmartStartSteps} from "./smart-start.js";
 import {isDraftRevisionConflict} from "../drafts/draft-service.js";
 import {canAutoSave,flowSaveStatus,readFlowContext,writeFlowContext,readConflictCopy} from "./flow-reliability.js";
 import FlowFormEditor from "./FlowFormEditor.jsx";
+import FlowCustomerView from "./FlowCustomerView.jsx";
 import {updateSkillForm} from "../packages/skillbridge-education/flow-form.js";
 import {flowSectionState,moveFlowSection,changeFlowSectionVisibility} from "./flow-sections.js";
 import {brandFooterMatch,updateFlowBrand,contentShortcuts} from "./flow-content.js";
@@ -437,8 +438,10 @@ export default function EasyEditingTemplateEditor({
   const flowHasItems=flowEnabled&&document.sections.some(section=>section.type===flowItemType);
   const flowHasForm=manifest.packageId===SKILL_PACKAGE&&document.sections.some(section=>section.type==="enquiry_form");
   const openFlowSections = () => { if (flowBusy) return; setFlowPreview(false); clearCanvasSelection(); setSelection(null); setPanelMode("sections"); setPanelOpen(true); };
-  const toggleFlowPreview = () => { if (flowBusy) return; closePanel(); setIntroOpen(false); setFlowPreview(value => !value); };
+  const customerScrollRef=useRef(0);
+  const toggleFlowPreview = () => { if (flowBusy) return; if(!flowPreview){customerScrollRef.current=window.scrollY;setFlowPreview(true);}else{setFlowPreview(false);window.requestAnimationFrame(()=>window.scrollTo({top:customerScrollRef.current,behavior:"instant"}));} };
   if(flowEnabled&&flowConflict==="stored")return <main className="easy-editing" data-flow-edition="true"><section className="flow-conflict-panel" role="region" aria-label="Draft conflict"><h1>A newer saved version exists.</h1><p>Your older tab recovery copy has not been applied. Download it before continuing if you want to keep those edits.</p><button type="button" onClick={exportFlowRecovery}>Download older draft copy</button><button type="button" onClick={resolveStoredConflict}>Continue with newer saved version</button><button type="button" onClick={onExit}>Exit editor</button>{error&&<p role="alert">{error}</p>}</section></main>;
+  if(flowEnabled&&flowPreview&&Renderer)return <FlowCustomerView document={document} assetUrls={assetUrls} Renderer={Renderer} packageId={manifest.packageId} initialDevice={previewDevice} onClose={toggleFlowPreview}/>;
   return <main className="easy-editing" data-flow-edition={flowEnabled ? "true" : undefined} data-flow-preview={flowEnabled && flowPreview ? "true" : undefined} data-easy-editing-root data-theme="light" data-creative-device={isBio?previewDevice:undefined} data-creative-tour={tourStep||undefined}>
     <header className="easy-editing__bar">
       <button type="button" className="easy-editing__back" onClick={onExit} disabled={saving || Boolean(uploading)}>← Exit editor</button>

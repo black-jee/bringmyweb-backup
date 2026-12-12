@@ -1,3 +1,4 @@
+import {CustomerPreviewLink} from "../../editor/CustomerPreviewLink.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { recoverSampleImage, sampleImageFallback } from "../sample-preview.js";
 import UniversalFormSection from "../../forms/UniversalFormSection.jsx";
@@ -52,20 +53,20 @@ function Header({ section, assetUrls }) {
   const p = section.props || {};
   const nav = (p.navItems || []).filter(item => item && item.id && item.title);
   return <header className="dimw-header" id={section.id} data-section-id={section.id} data-section-type="header" data-layout-variant={p.layoutVariant || ""} data-bmw-id="section-header">
-    <a className="dimw-brand" href="#sec_hero" aria-label={p.brandName || "Home"}>
+    <CustomerPreviewLink className="dimw-brand" href="#sec_hero" aria-label={p.brandName || "Home"}>
       {asset(p.logoAssetId,assetUrls) ? <img src={asset(p.logoAssetId,assetUrls)} alt={p.logoAltText || ""} {...bind("props.logoAssetId","header-logo")} /> : null}
       <span {...bind("props.brandName","header-brand-name")}>{p.brandName}</span>
       <span hidden {...bind("props.logoAltText","header-logo-alt")} />
-    </a>
+    </CustomerPreviewLink>
     <nav className="dimw-nav" aria-label="Main navigation">
-      {nav.map(item => <a key={item.id} href={safeHref(item.url)} {...bind("props.navItems.@"+item.id+".title","nav-"+item.id)}>{item.title}<span hidden {...bind("props.navItems.@"+item.id+".url")} /></a>)}
+      {nav.map(item => <CustomerPreviewLink key={item.id} href={safeHref(item.url)} {...bind("props.navItems.@"+item.id+".title","nav-"+item.id)}>{item.title}<span hidden {...bind("props.navItems.@"+item.id+".url")} /></CustomerPreviewLink>)}
     </nav>
     <span hidden {...bind("props.showCta")} />
     <div className="dimw-header-actions">
-      {p.showCta ? <a className="dimw-button dimw-button--small" href={safeHref(p.ctaHref)} {...bind("props.ctaLabel","header-cta")}>{p.ctaLabel}<span hidden {...bind("props.ctaHref")} /></a> : null}
+      {p.showCta ? <CustomerPreviewLink className="dimw-button dimw-button--small" href={safeHref(p.ctaHref)} {...bind("props.ctaLabel","header-cta")}>{p.ctaLabel}<span hidden {...bind("props.ctaHref")} /></CustomerPreviewLink> : null}
       <button className="dimw-menu-toggle" type="button" aria-label={menuOpen ? "Close menu" : "Open menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen(v => !v)}><span /><span /><span /></button>
     </div>
-    {menuOpen ? <nav className="dimw-mobile-nav" aria-label="Mobile navigation">{nav.map(item => <a key={item.id} href={safeHref(item.url)} onClick={() => setMenuOpen(false)}>{item.title}</a>)}</nav> : null}
+    {menuOpen ? <nav className="dimw-mobile-nav" aria-label="Mobile navigation">{nav.map(item => <CustomerPreviewLink key={item.id} href={safeHref(item.url)} onClick={() => setMenuOpen(false)}>{item.title}</CustomerPreviewLink>)}</nav> : null}
   </header>;
 }
 function Hero({ section, assetUrls }) {
@@ -77,8 +78,8 @@ function Hero({ section, assetUrls }) {
       <h1 {...bind("props.headline","hero-headline")}>{p.headline}</h1>
       <p {...bind("props.subheadline","hero-subheadline")}>{p.subheadline}</p>
       <div className="dimw-hero-actions">
-        <a className="dimw-button" href={safeHref(p.primaryCtaHref)} {...bind("props.primaryCtaLabel","hero-primary-cta")}>{p.primaryCtaLabel}<span hidden {...bind("props.primaryCtaHref")} /></a>
-        {p.secondaryCtaLabel ? <a className="dimw-button dimw-button--quiet" href={safeHref(p.secondaryCtaHref)} {...bind("props.secondaryCtaLabel","hero-secondary-cta")}>{p.secondaryCtaLabel}<span hidden {...bind("props.secondaryCtaHref")} /></a> : null}
+        <CustomerPreviewLink className="dimw-button" href={safeHref(p.primaryCtaHref)} {...bind("props.primaryCtaLabel","hero-primary-cta")}>{p.primaryCtaLabel}<span hidden {...bind("props.primaryCtaHref")} /></CustomerPreviewLink>
+        {p.secondaryCtaLabel ? <CustomerPreviewLink className="dimw-button dimw-button--quiet" href={safeHref(p.secondaryCtaHref)} {...bind("props.secondaryCtaLabel","hero-secondary-cta")}>{p.secondaryCtaLabel}<span hidden {...bind("props.secondaryCtaHref")} /></CustomerPreviewLink> : null}
       </div>
     </div>
     <span hidden {...bind("props.layoutVariant")} />
@@ -110,7 +111,7 @@ function Services({ section, assetUrls }) {
     <h3 {...bind("props.items.@"+item.id+".title")}>{item.title}</h3>
     <p {...bind("props.items.@"+item.id+".description")}>{item.description}</p>
     {item.priceOrMeta ? <span className="dimw-card-meta" {...bind("props.items.@"+item.id+".priceOrMeta")}>{item.priceOrMeta}</span> : null}
-    <a className="dimw-inline-link" href={safeHref(item.ctaHref)} {...bind("props.items.@"+item.id+".ctaHref")}>Course details <span aria-hidden="true">↗</span></a>
+    <CustomerPreviewLink className="dimw-inline-link" href={safeHref(item.ctaHref)} {...bind("props.items.@"+item.id+".ctaHref")}>Course details <span aria-hidden="true">↗</span></CustomerPreviewLink>
   </article>)}</div>
  </section>;
 }
@@ -120,7 +121,7 @@ function Products({section,assetUrls}) {
   <SectionHeading title={p.title} subtitle={p.subtitle} base="products"/>
   <div className="dimw-card-grid">{(p.items||[]).map(item=><article className="dimw-product-card" key={item.id} data-bmw-id={"product-"+item.id}>
     <ImageSlot assetId={item.assetId} alt={item.altText} assetUrls={assetUrls} fieldPath={"props.items.@"+item.id+".assetId"} altPath={"props.items.@"+item.id+".altText"} label="Product image" className="dimw-card-image"/>
-    <div className="dimw-product-copy"><h3 {...bind("props.items.@"+item.id+".title")}>{item.title}</h3><p {...bind("props.items.@"+item.id+".description")}>{item.description}</p><strong {...bind("props.items.@"+item.id+".price")}>{item.price}</strong><small {...bind("props.items.@"+item.id+".priceNote")}>{item.priceNote}</small><a href={safeHref(item.ctaHref)} {...bind("props.items.@"+item.id+".ctaLabel")}>{item.ctaLabel}<span hidden {...bind("props.items.@"+item.id+".ctaHref")}/></a></div>
+    <div className="dimw-product-copy"><h3 {...bind("props.items.@"+item.id+".title")}>{item.title}</h3><p {...bind("props.items.@"+item.id+".description")}>{item.description}</p><strong {...bind("props.items.@"+item.id+".price")}>{item.price}</strong><small {...bind("props.items.@"+item.id+".priceNote")}>{item.priceNote}</small><CustomerPreviewLink href={safeHref(item.ctaHref)} {...bind("props.items.@"+item.id+".ctaLabel")}>{item.ctaLabel}<span hidden {...bind("props.items.@"+item.id+".ctaHref")}/></CustomerPreviewLink></div>
   </article>)}</div>
  </section>;
 }
@@ -132,7 +133,7 @@ function Pricing({section}) {
     <h3 {...bind("props.items.@"+item.id+".title")}>{item.title}</h3><div className="dimw-price"><strong {...bind("props.items.@"+item.id+".price")}>{item.price}</strong><span {...bind("props.items.@"+item.id+".period")}>{item.period}</span></div>
     <p {...bind("props.items.@"+item.id+".description")}>{item.description}</p>
     <ul>{String(item.features||"").split(/\r?\n/).filter(Boolean).map((feature,index)=><li key={index}>{feature}</li>)}</ul>
-    <a className="dimw-button" href={safeHref(item.ctaHref)} {...bind("props.items.@"+item.id+".ctaLabel")}>{item.ctaLabel}<span hidden {...bind("props.items.@"+item.id+".ctaHref")}/></a>
+    <CustomerPreviewLink className="dimw-button" href={safeHref(item.ctaHref)} {...bind("props.items.@"+item.id+".ctaLabel")}>{item.ctaLabel}<span hidden {...bind("props.items.@"+item.id+".ctaHref")}/></CustomerPreviewLink>
     <span hidden {...bind("props.items.@"+item.id+".featured")}/>
   </article>)}</div>
  </section>;
@@ -181,15 +182,15 @@ function Contact({section}) {
    <p className="dimw-contact-note" {...bind("props.noteTitle","contact-note-title")}>{p.noteTitle}</p><p {...bind("props.noteBody","contact-note-body")}>{p.noteBody}</p>
   </div><div className="dimw-contact-details">
    <p><span>Address</span><strong {...bind("props.addressLine")}>{p.addressLine}</strong></p>
-   {p.phone ? <p><span>Phone</span><a href={phoneDigits ? "tel:"+phoneDigits : "#"} {...bind("props.phone")}>{p.phone}</a></p> : null}
-   {p.email ? <p><span>Email</span><a href={emailHref} {...bind("props.email")}>{p.email}</a></p> : null}
-   {whatsapp ? <p><span>WhatsApp</span><a href={"https://wa.me/"+whatsapp} target="_blank" rel="noreferrer" {...bind("props.whatsapp")}>{p.whatsapp}</a></p> : null}
-   {p.website ? <p><span>Website</span><a href={safeHref(p.website)} {...bind("props.website")}>{p.website}</a></p> : null}
+   {p.phone ? <p><span>Phone</span><CustomerPreviewLink href={phoneDigits ? "tel:"+phoneDigits : "#"} {...bind("props.phone")}>{p.phone}</CustomerPreviewLink></p> : null}
+   {p.email ? <p><span>Email</span><CustomerPreviewLink href={emailHref} {...bind("props.email")}>{p.email}</CustomerPreviewLink></p> : null}
+   {whatsapp ? <p><span>WhatsApp</span><CustomerPreviewLink href={"https://wa.me/"+whatsapp} target="_blank" rel="noreferrer" {...bind("props.whatsapp")}>{p.whatsapp}</CustomerPreviewLink></p> : null}
+   {p.website ? <p><span>Website</span><CustomerPreviewLink href={safeHref(p.website)} {...bind("props.website")}>{p.website}</CustomerPreviewLink></p> : null}
    {(p.businessHours||[]).map(item=><p key={item.id}><span {...bind("props.businessHours.@"+item.id+".days")}>{item.days}</span><strong {...bind("props.businessHours.@"+item.id+".hours")}>{item.hours}</strong></p>)}
   </div></div>
  </section>;
 }
-function Enquiry({section,preview,onSubmitEnquiry}) {
+function Enquiry({section,preview,onSubmitEnquiry,customerTest,onCustomerTest}) {
  const p=section.props||{};
  const fields=getSkillFormFields(p),email=fields.find(f=>f.key==="email"),phone=fields.find(f=>f.key==="phone");
  const [busy,setBusy]=useState(false),[success,setSuccess]=useState(""),[error,setError]=useState("");
@@ -207,18 +208,20 @@ function Enquiry({section,preview,onSubmitEnquiry}) {
   finally{submitLock.current=false;setBusy(false);}
  };
  const style=["minimal","modern","elegant","creative","corporate"].includes(p.formStyle)?p.formStyle:"modern";
- const unavailable=preview||typeof onSubmitEnquiry!=="function";
+ const localTest=preview===true&&customerTest===true;
+ const testSubmission=event=>{const form=event.currentTarget.form;if(!localTest||!form?.reportValidity())return;setError("");setSuccess("");const data=new FormData(form);try{skillFormPayload({name:data.get("name"),email:data.get("email"),phone:data.get("phone"),message:data.get("message")},p);setSuccess("Test passed. No enquiry was sent.");onCustomerTest?.();}catch(reason){setError(reason.message||"Please check your test details.");}};
+ const unavailable=!localTest&&(preview||typeof onSubmitEnquiry!=="function");
  return <section id={section.id} className="dimw-section dimw-enquiry" data-section-id={section.id} data-section-type="enquiry_form" data-form-style={style} data-layout-variant={p.layoutVariant || ""} data-bmw-id="section-enquiry">
   <div className={"dimw-form-card dimw-form-card--"+style}>
    <div className="dimw-form-intro"><span className="dimw-eyebrow">ADMISSION ENQUIRY</span><h2 {...bind("props.title")}>{p.title}</h2><p {...bind("props.description")}>{p.description}</p></div>
    <form onSubmit={submit}>
     <span hidden {...bind("props.formStyle")} /><span hidden {...bind("props.showEmail")} /><span hidden {...bind("props.showPhone")} /><span hidden {...bind("props.nameRequired")} /><span hidden {...bind("props.messageRequired")} />
-    <label><span {...bind("props.nameLabel")}>{p.nameLabel}</span><input name="name" type="text" autoComplete="name" placeholder={p.namePlaceholder} required maxLength={100} disabled={unavailable||busy} {...bind("props.namePlaceholder")}/></label>
-    {email.visible ? <label><span {...bind("props.emailLabel")}>{p.emailLabel}</span><input name="email" type="email" autoComplete="email" placeholder={p.emailPlaceholder} required={email.required} maxLength={254} disabled={unavailable||busy} {...bind("props.emailPlaceholder")}/></label> : null}
-    {phone.visible ? <label><span {...bind("props.phoneLabel")}>{p.phoneLabel}</span><input name="phone" type="tel" autoComplete="tel" placeholder={p.phonePlaceholder} required={phone.required} maxLength={30} disabled={unavailable||busy} {...bind("props.phonePlaceholder")}/></label> : null}
+    <label><span {...bind("props.nameLabel")}>{p.nameLabel}</span><input name="name" type="text" autoComplete={localTest?"off":"name"} placeholder={p.namePlaceholder} required maxLength={100} disabled={unavailable||busy} {...bind("props.namePlaceholder")}/></label>
+    {email.visible ? <label><span {...bind("props.emailLabel")}>{p.emailLabel}</span><input name="email" type="email" autoComplete={localTest?"off":"email"} placeholder={p.emailPlaceholder} required={email.required} maxLength={254} disabled={unavailable||busy} {...bind("props.emailPlaceholder")}/></label> : null}
+    {phone.visible ? <label><span {...bind("props.phoneLabel")}>{p.phoneLabel}</span><input name="phone" type="tel" autoComplete={localTest?"off":"tel"} placeholder={p.phonePlaceholder} required={phone.required} maxLength={30} disabled={unavailable||busy} {...bind("props.phonePlaceholder")}/></label> : null}
     <label className="dimw-form-message"><span {...bind("props.messageLabel")}>{p.messageLabel}</span><textarea name="message" rows={4} placeholder={p.messagePlaceholder} required maxLength={4000} disabled={unavailable||busy} {...bind("props.messagePlaceholder")}/></label>
-    <button className="dimw-button" type="submit" disabled={unavailable||busy} {...bind("props.submitButtonLabel")}>{busy?"Sending…":p.submitButtonLabel}</button>
-    {preview ? <p className="dimw-form-note">Enquiries are sent securely from the published website.</p> : null}
+    <button className="dimw-button" type={localTest?"button":"submit"} onClick={localTest?testSubmission:undefined} disabled={unavailable||busy} {...bind("props.submitButtonLabel")}>{localTest?"Test submission":busy?"Sending…":p.submitButtonLabel}</button>
+    {preview ? <p className="dimw-form-note">{localTest?"Use fictional details. This test never submits an enquiry.":"Enquiries are sent securely from the published website."}</p> : null}
     {unavailable&&!preview ? <p className="dimw-form-note">Enquiry delivery is not configured for this page yet.</p> : null}
     {success ? <p className="dimw-form-success" role="status" aria-live="polite">{success}</p> : null}
     {error ? <p className="dimw-form-error" role="alert">{error}</p> : null}
@@ -271,7 +274,7 @@ function Carousel({section,assetUrls}) {
        {slide.description?<p {...bind("props.slides.@"+slide.id+".description")}>{slide.description}</p>:null}
        {variant==="team"&&slide.authorRole?<small className="dimw-carousel-role" {...bind("props.slides.@"+slide.id+".authorRole")}>{slide.authorRole}</small>:null}
        {slide.price?<strong className="dimw-carousel-price" {...bind("props.slides.@"+slide.id+".price")}>{slide.price}</strong>:null}
-       {slide.href&&slide.buttonLabel?<a className="dimw-button dimw-button--small" href={safeHref(slide.href)} {...bind("props.slides.@"+slide.id+".buttonLabel")}>{slide.buttonLabel}<span hidden {...bind("props.slides.@"+slide.id+".href")}/></a>:null}
+       {slide.href&&slide.buttonLabel?<CustomerPreviewLink className="dimw-button dimw-button--small" href={safeHref(slide.href)} {...bind("props.slides.@"+slide.id+".buttonLabel")}>{slide.buttonLabel}<span hidden {...bind("props.slides.@"+slide.id+".href")}/></CustomerPreviewLink>:null}
       </>}
       {slide.imageAlt?<span hidden {...bind("props.slides.@"+slide.id+".imageAlt")}/>:null}
      </div>
@@ -285,25 +288,25 @@ function Carousel({section,assetUrls}) {
 
 function TrustBar({section}){const p=section.props||{};return <section id={section.id} className={"dimw-section dimw-trust-bar dimw-trust-bar--"+(p.layoutVariant||"capability-strip")} data-section-id={section.id} data-section-type="trust_bar" data-layout-variant={p.layoutVariant||""} data-bmw-id="section-trust-bar"><div className="dimw-section-heading"><span className="dimw-eyebrow" {...bind("props.eyebrow","trust-eyebrow")}>{p.eyebrow}</span><h2 {...bind("props.title","trust-title")}>{p.title}</h2></div><div className="dimw-trust-grid">{(p.items||[]).map((item,i)=><article key={item.id} className="dimw-trust-item" data-bmw-id={"trust-"+item.id}><span className="dimw-trust-index">{String(i+1).padStart(2,"0")}</span><strong {...bind("props.items.@"+item.id+".label")}>{item.label}</strong><p {...bind("props.items.@"+item.id+".detail")}>{item.detail}</p></article>)}</div></section>}
 function WhyChooseUs({section}){const p=section.props||{};return <section id={section.id} className={"dimw-section dimw-why dimw-why--"+(p.layoutVariant||"numbered-pillars")} data-section-id={section.id} data-section-type="why_choose_us" data-layout-variant={p.layoutVariant||""} data-bmw-id="section-why-choose-us"><SectionHeading title={p.title} subtitle={p.subtitle} base="why"/><div className="dimw-why-grid">{(p.items||[]).map((item,i)=><article key={item.id} className="dimw-why-card" data-bmw-id={"why-"+item.id}><span className="dimw-why-number">{String(i+1).padStart(2,"0")}</span><h3 {...bind("props.items.@"+item.id+".title")}>{item.title}</h3><p {...bind("props.items.@"+item.id+".description")}>{item.description}</p></article>)}</div></section>}
-function FinalCta({section}){const p=section.props||{};return <section id={section.id} className={"dimw-section dimw-final-cta dimw-final-cta--"+(p.layoutVariant||"emerald-banner")} data-section-id={section.id} data-section-type="final_cta" data-layout-variant={p.layoutVariant||""} data-bmw-id="section-final-cta"><div className="dimw-final-cta-card"><span className="dimw-eyebrow" {...bind("props.eyebrow","final-cta-eyebrow")}>{p.eyebrow}</span><h2 {...bind("props.title","final-cta-title")}>{p.title}</h2><p {...bind("props.description","final-cta-description")}>{p.description}</p><a className="dimw-button" href={safeHref(p.buttonHref)} {...bind("props.buttonLabel","final-cta-button")}>{p.buttonLabel}<span hidden {...bind("props.buttonHref")}/></a></div></section>}
+function FinalCta({section}){const p=section.props||{};return <section id={section.id} className={"dimw-section dimw-final-cta dimw-final-cta--"+(p.layoutVariant||"emerald-banner")} data-section-id={section.id} data-section-type="final_cta" data-layout-variant={p.layoutVariant||""} data-bmw-id="section-final-cta"><div className="dimw-final-cta-card"><span className="dimw-eyebrow" {...bind("props.eyebrow","final-cta-eyebrow")}>{p.eyebrow}</span><h2 {...bind("props.title","final-cta-title")}>{p.title}</h2><p {...bind("props.description","final-cta-description")}>{p.description}</p><CustomerPreviewLink className="dimw-button" href={safeHref(p.buttonHref)} {...bind("props.buttonLabel","final-cta-button")}>{p.buttonLabel}<span hidden {...bind("props.buttonHref")}/></CustomerPreviewLink></div></section>}
 
 function Footer({section,sections}) {
  const p=section.props||{}, brand=sections.find(s=>s.type==="header")?.props?.brandName||"Your Academy";
  return <footer id={section.id} className="dimw-footer" data-section-id={section.id} data-section-type="footer" data-layout-variant={p.layoutVariant || ""} data-bmw-id="section-footer">
   <div><strong>{brand}</strong><p {...bind("props.tagline")}>{p.tagline}</p></div>
-  <nav aria-label="Social links">{(p.socialLinks||[]).map(item=><a key={item.id} href={safeHref(item.url)} {...bind("props.socialLinks.@"+item.id+".title")}>{item.title}<span hidden {...bind("props.socialLinks.@"+item.id+".url")}/></a>)}</nav>
+  <nav aria-label="Social links">{(p.socialLinks||[]).map(item=><CustomerPreviewLink key={item.id} href={safeHref(item.url)} {...bind("props.socialLinks.@"+item.id+".title")}>{item.title}<span hidden {...bind("props.socialLinks.@"+item.id+".url")}/></CustomerPreviewLink>)}</nav>
   <small {...bind("props.copyrightText")}>{p.copyrightText}</small>
  </footer>;
 }
 const RENDERERS={universal_form:UniversalFormSection,gallery:Gallery,carousel:Carousel,hero:Hero,about:About,services:Services,pricing:Pricing,portfolio:Portfolio,testimonials:Testimonials,faq:FAQ,contact_info:Contact,enquiry_form:Enquiry,trust_bar:TrustBar,why_choose_us:WhyChooseUs,final_cta:FinalCta};
-export default function SkillBridgeEducationTemplate({document,preview=true,onSubmitEnquiry,onSubmitUnifiedForm,assetUrls={}}) {
+export default function SkillBridgeEducationTemplate({document,preview=true,onSubmitEnquiry,onSubmitUnifiedForm,assetUrls={},customerTest=false,onCustomerTest}) {
  const sections=Array.isArray(document?.sections)?document.sections.filter(Boolean):[];
  const header=sections.find(s=>s.type==="header"&&s.enabled!==false);
  const footer=sections.find(s=>s.type==="footer"&&s.enabled!==false);
  const content=sections.filter(s=>s.enabled!==false&&s.type!=="header"&&s.type!=="footer");
  return <div className="skillbridge-template" data-skill-palette={skillPalette(document)} style={skillThemeVariables(document)}>
   {header?<Header section={header} assetUrls={assetUrls}/>:null}
-  <main id="main-content">{content.map(section=>{const Component=RENDERERS[section.type];return Component?<Component key={section.id} section={section} assetUrls={assetUrls} preview={preview} onSubmitEnquiry={onSubmitEnquiry} onSubmitUnifiedForm={onSubmitUnifiedForm} privacyConfig={document?.privacyConfig}/>:null;})}</main>
+  <main id="main-content">{content.map(section=>{const Component=RENDERERS[section.type];return Component?<Component key={section.id} section={section} assetUrls={assetUrls} preview={preview} customerTest={preview===true&&customerTest===true&&section.type==="enquiry_form"} onCustomerTest={section.type==="enquiry_form"?onCustomerTest:undefined} onSubmitEnquiry={onSubmitEnquiry} onSubmitUnifiedForm={onSubmitUnifiedForm} privacyConfig={document?.privacyConfig}/>:null;})}</main>
   {footer?<Footer section={footer} sections={sections}/>:null}
  </div>;
 }
