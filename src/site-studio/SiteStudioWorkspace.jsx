@@ -45,6 +45,8 @@ import { StudioTemplateGalleryControls } from "./refresh/StudioTemplateGalleryCo
 import { StudioWorkspaceAccountMenu } from "./refresh/StudioWorkspaceAccountMenu.jsx";
 import {refundUpdatesPreview,useCustomerRefundUpdates} from "./finance-v2/useCustomerRefundUpdates.js";
 import {supportRequestKey,clearSupportRequestKey} from "./support-request-key.js";
+import PublicWebsiteReport from "./PublicWebsiteReport.jsx";
+import {reportIntakeReady} from "./public-report-intake.js";
 import EasyEditingTemplateEditor from "./editor/EasyEditingTemplateEditor.jsx";
 import SitePrivacySettings from "./forms/SitePrivacySettings.jsx";
 import "./forms/unified-responses-inbox.css";
@@ -354,9 +356,10 @@ function SiteStudioPublicPage({ slug }) {
     const {data,error}=await supabase.rpc("submit_site_form",{p_slug:slug,p_submission:payload});
     if(error||typeof data!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data))throw new Error("Your response could not be confirmed. Please retry the same response.");
   }:undefined;
+  const reportControl=reportIntakeReady({enabled:import.meta.env.VITE_SITE_REPORT_INTAKE_ENABLED,environment:SITE_STUDIO_DEPLOYMENT_ENVIRONMENT,supabaseUrl:SUPABASE_URL,siteKey:import.meta.env.VITE_SITE_REPORT_TURNSTILE_SITE_KEY,allowedOrigin:import.meta.env.VITE_SITE_REPORT_ALLOWED_ORIGIN,origin:window.location.origin})?<PublicWebsiteReport key={slug} slug={slug} siteKey={import.meta.env.VITE_SITE_REPORT_TURNSTILE_SITE_KEY} client={supabase}/>:null;
   // Preserve the original public document for every existing non-structured route.
-  if (!structuredReady) return <div className="studio-public-site"><PublicRenderer document={record.document} preview={false} onSubmitEnquiry={publishedPackageId===BIO_PACKAGE?undefined:submitEnquiry} assetUrls={assetUrls} /></div>;
-  return <div className="studio-public-site"><PublicRenderer document={publicDocument} preview={false} onSubmitEnquiry={submitEnquiry} onSubmitUnifiedForm={submitUnifiedForm} assetUrls={assetUrls} /></div>;
+  if (!structuredReady) return <div className="studio-public-site"><PublicRenderer document={record.document} preview={false} onSubmitEnquiry={publishedPackageId===BIO_PACKAGE?undefined:submitEnquiry} assetUrls={assetUrls} />{reportControl}</div>;
+  return <div className="studio-public-site"><PublicRenderer document={publicDocument} preview={false} onSubmitEnquiry={submitEnquiry} onSubmitUnifiedForm={submitUnifiedForm} assetUrls={assetUrls} />{reportControl}</div>;
 }
 
 class AdvancedEditorErrorBoundary extends React.Component {

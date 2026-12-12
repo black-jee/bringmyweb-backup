@@ -93,3 +93,17 @@ test("notification polling uses exact aggregate data and only reads recent detai
   assert.match(app,/notificationCountsUnknown/);
   assert.match(app,/setDashboardView\("reports"\)/);
 });
+
+test("support mutations require confirmed results, refresh counts and distinguish note storage from read failure",()=>{
+  const status=app.slice(app.indexOf("const updateSupportStatus = async"),app.indexOf("const addSupportInternalNote = async"));
+  const note=app.slice(app.indexOf("const addSupportInternalNote = async"),app.indexOf("useEffect(() => {",app.indexOf("const addSupportInternalNote = async")));
+  assert.match(status,/supportMutationLock\.current/);
+  assert.match(status,/confirmed\?\.ticket_id!==ticketId/);
+  assert.match(status,/confirmed\.status!==nextStatus/);
+  assert.match(status,/setNotificationRefresh\(v=>v\+1\)/);
+  assert.match(status,/nextStatus!=="in_progress"/);
+  assert.match(note,/Number\.isSafeInteger\(data\)&&data>0/);
+  assert.match(note,/setSupportNoteDraft\(""\);\s*try \{/);
+  assert.match(note,/The note was saved, but the note list could not refresh/);
+  assert.match(note,/Reopen the ticket and check its notes before retrying/);
+});
