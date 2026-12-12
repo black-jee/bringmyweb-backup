@@ -25,6 +25,7 @@ export function getSafeSiteStudioReturnTo(candidate, origin = "https://company-0
     const target = new URL(candidate, origin);
     const allowedPath = target.pathname === "/studio" || target.pathname.startsWith("/studio/");
     if (target.origin !== origin || !allowedPath || target.username || target.password) return fallback;
+    if (hasAuthCallbackParameters(target)) return fallback;
     return target.pathname + target.search + target.hash;
   } catch {
     return fallback;
@@ -50,15 +51,20 @@ export function isPasswordRecoveryCallback(locationLike) {
   return search.get("type") === "recovery" || hash.get("type") === "recovery";
 }
 
+// Apply the same credential exclusion to direct, explicit-next and stored return paths.
+function hasAuthCallbackParameters(locationLike) {
+  const params = new URLSearchParams(locationLike?.search || "");
+  const fragment = new URLSearchParams(String(locationLike?.hash || "").replace(/^#/, ""));
+  const callbackKeys = ["code", "access_token", "refresh_token", "provider_token", "provider_refresh_token", "token_type", "expires_in", "expires_at", "token_hash", "error", "error_code", "error_description"];
+  return callbackKeys.some(key => params.has(key) || fragment.has(key)) || isPasswordRecoveryCallback(locationLike);
+}
+
 // Preserve protected Studio deep links when the auth form is rendered in place.
 // Callback credentials and provider error parameters are not return destinations.
 export function getSiteStudioAuthReturnTo(locationLike) {
   const { pathname = "", search = "", hash = "", origin } = locationLike || {};
   const params = new URLSearchParams(search);
-  const fragment = new URLSearchParams(hash.replace(/^#/, ""));
-  const callbackKeys = ["code", "access_token", "refresh_token", "provider_token", "provider_refresh_token", "token_type", "expires_in", "expires_at", "error", "error_code", "error_description"];
-  if (callbackKeys.some(key => params.has(key) || fragment.has(key)) ||
-      isPasswordRecoveryCallback(locationLike)) return SITE_STUDIO_AUTH_PATHS.workspace;
+  if (hasAuthCallbackParameters(locationLike)) return SITE_STUDIO_AUTH_PATHS.workspace;
   if (params.has("next")) return getSafeSiteStudioReturnTo(params.get("next"), origin);
   return getSafeSiteStudioReturnTo(pathname + search + hash, origin);
 }
