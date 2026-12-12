@@ -18,7 +18,7 @@ export function withDeadline(task,ms){
  const controller=new AbortController();let timer;
  return Promise.race([Promise.resolve().then(()=>task(controller.signal)),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error("deadline"));},ms);})]).finally(()=>clearTimeout(timer));
 }
-export function createGeminiAdapter({transport,key,model,timeoutMs=4500,diagnostic=()=>{}}={}){
+export function createGeminiAdapter({transport,key,model,timeoutMs=4500,diagnostic=(_code="")=>{}}={}){
  if(typeof transport!=="function"||typeof key!=="string"||!key.trim()||!models.has(model)||!Number.isSafeInteger(timeoutMs)||timeoutMs<1||timeoutMs>5000)throw Error("provider_configuration_invalid");
  return async function select(request){
   if(!request||!Array.isArray(request.signals)||request.signals.length!==2||new Set(request.signals).size!==2||request.signals.some(s=>!canonicalSignals.has(s))||!Array.isArray(request.candidates)||request.candidates.length!==2||new Set(request.candidates.map(c=>c?.articleId)).size!==2||request.candidates.some(c=>!c||!ids.has(c.articleId)||c.revision!==1))throw Error("invalid_intent");
