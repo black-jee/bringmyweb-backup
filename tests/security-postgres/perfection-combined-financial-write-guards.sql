@@ -697,3 +697,107 @@ do $$begin begin perform 1 from private.finance_v2_captures;raise exception 'Une
 reset role;
 rollback to savepoint quote_cutover_guard_replay;
 \echo QUOTE_CUTOVER_AND_FINANCIAL_TABLE_ACL_REPLAY_PASSED
+
+-- Actual catalog affiliate evidence lock dependencies and trigger definitions.
+create table private."commercial_test_affiliate_snapshots" (
+"order_id" uuid not null,
+"account_id" uuid not null,
+"affiliate_id" uuid,
+"rate_bps" integer,
+"attribution_at" timestamp with time zone,
+"attribution_expires_at" timestamp with time zone,
+"frozen_at" timestamp with time zone not null,
+"eligibility" text not null,
+"exception_rate_id" uuid
+);
+alter table private."commercial_test_affiliate_snapshots" enable row level security;
+revoke all on private."commercial_test_affiliate_snapshots" from public,anon,authenticated,service_role;
+create table private."commercial_test_commission_simulations" (
+"order_id" uuid not null,
+"affiliate_id" uuid not null,
+"captured_minor" integer not null,
+"rate_bps" integer not null,
+"basis" text not null,
+"recorded_at" timestamp with time zone not null
+);
+alter table private."commercial_test_commission_simulations" enable row level security;
+revoke all on private."commercial_test_commission_simulations" from public,anon,authenticated,service_role;
+create table private."commercial_test_exception_rates" (
+"id" uuid default gen_random_uuid() not null,
+"affiliate_id" uuid not null,
+"rate_bps" integer not null,
+"reason" text not null,
+"created_by" uuid not null,
+"starts_at" timestamp with time zone not null,
+"ends_at" timestamp with time zone
+);
+alter table private."commercial_test_exception_rates" enable row level security;
+revoke all on private."commercial_test_exception_rates" from public,anon,authenticated,service_role;
+alter table private."commercial_test_affiliate_snapshots" add constraint "commercial_test_affiliate_snapshots_check" CHECK ((eligibility = 'referred'::text) = (affiliate_id IS NOT NULL));
+alter table private."commercial_test_affiliate_snapshots" add constraint "commercial_test_affiliate_snapshots_check1" CHECK (affiliate_id IS NULL AND rate_bps IS NULL AND attribution_at IS NULL AND attribution_expires_at IS NULL AND exception_rate_id IS NULL OR affiliate_id IS NOT NULL AND rate_bps IS NOT NULL AND (rate_bps >= 100 AND rate_bps <= 3000 AND exception_rate_id IS NULL OR rate_bps >= 3001 AND rate_bps <= 5000 AND exception_rate_id IS NOT NULL) AND attribution_at IS NOT NULL AND attribution_expires_at IS NOT NULL AND attribution_at <= frozen_at AND attribution_expires_at > frozen_at);
+alter table private."commercial_test_affiliate_snapshots" add constraint "commercial_test_affiliate_snapshots_eligibility_check" CHECK (eligibility = ANY (ARRAY['referred'::text, 'direct'::text, 'prior_purchase'::text]));
+alter table private."commercial_test_affiliate_snapshots" add constraint "commercial_test_affiliate_snapshots_pkey" PRIMARY KEY (order_id);
+alter table private."commercial_test_commission_simulations" add constraint "commercial_test_commission_simulation_order_id_affiliate_id_key" UNIQUE (order_id, affiliate_id);
+alter table private."commercial_test_commission_simulations" add constraint "commercial_test_commission_simulations_basis_check" CHECK (basis = 'gross_test_simulation_v1'::text);
+alter table private."commercial_test_commission_simulations" add constraint "commercial_test_commission_simulations_captured_minor_check" CHECK (captured_minor >= 1 AND captured_minor <= 10000000);
+alter table private."commercial_test_commission_simulations" add constraint "commercial_test_commission_simulations_pkey" PRIMARY KEY (order_id);
+alter table private."commercial_test_commission_simulations" add constraint "commercial_test_commission_simulations_rate_bps_check" CHECK (rate_bps >= 100 AND rate_bps <= 5000);
+alter table private."commercial_test_exception_rates" add constraint "commercial_test_exception_rates_check" CHECK (ends_at IS NULL OR isfinite(ends_at) AND ends_at > starts_at);
+alter table private."commercial_test_exception_rates" add constraint "commercial_test_exception_rates_pkey" PRIMARY KEY (id);
+alter table private."commercial_test_exception_rates" add constraint "commercial_test_exception_rates_rate_bps_check" CHECK (rate_bps >= 3001 AND rate_bps <= 5000);
+alter table private."commercial_test_exception_rates" add constraint "commercial_test_exception_rates_reason_check" CHECK (length(btrim(reason)) >= 8 AND length(btrim(reason)) <= 500);
+alter table private."commercial_test_affiliate_snapshots" add constraint "commercial_test_affiliate_snapshots_exception_rate_id_fkey" FOREIGN KEY (exception_rate_id) REFERENCES private.commercial_test_exception_rates(id);
+alter table private."commercial_test_affiliate_snapshots" add constraint "commercial_test_affiliate_snapshots_order_id_fkey" FOREIGN KEY (order_id) REFERENCES private.commercial_test_order_terms(order_id);
+alter table private."commercial_test_commission_simulations" add constraint "commercial_test_commission_simulations_order_id_fkey" FOREIGN KEY (order_id) REFERENCES private.commercial_test_order_terms(order_id);
+CREATE OR REPLACE FUNCTION private.commercial_test_lock_affiliate_evidence()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare purchase uuid; partner uuid;
+begin
+ if current_setting('transaction_isolation')<>'read committed' then
+  raise exception 'commercial_requires_read_committed';
+ end if;
+ if tg_table_name='commercial_test_dispute_events' then
+  if new.lane<>'ordinary' then return new; end if;
+  purchase:=new.purchase_id;
+ else
+  purchase:=new.order_id;
+ end if;
+ for partner in
+  select s.affiliate_id from private.commercial_test_affiliate_snapshots s where s.order_id=purchase and s.affiliate_id is not null
+  union
+  select c.affiliate_id from private.commercial_test_commission_simulations c where c.order_id=purchase
+  order by 1
+ loop
+  perform pg_advisory_xact_lock(hashtextextended('commercial-test-simulation:'||partner::text,0));
+ end loop;
+ return new;
+end $function$;
+revoke all on function private.commercial_test_lock_affiliate_evidence() from public,anon,authenticated,service_role;
+CREATE TRIGGER commercial_affiliate_dispute_lock BEFORE INSERT ON private.commercial_test_dispute_events FOR EACH ROW EXECUTE FUNCTION private.commercial_test_lock_affiliate_evidence();
+CREATE TRIGGER commercial_affiliate_refund_lock BEFORE INSERT ON private.commercial_test_verified_refunds FOR EACH ROW EXECUTE FUNCTION private.commercial_test_lock_affiliate_evidence();
+do $affiliate_lock_acl$ begin
+ if exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relname in ('commercial_test_affiliate_snapshots','commercial_test_commission_simulations','commercial_test_exception_rates') and (not c.relrowsecurity or has_table_privilege('anon',c.oid,'SELECT,INSERT,UPDATE,DELETE') or has_table_privilege('authenticated',c.oid,'SELECT,INSERT,UPDATE,DELETE') or has_table_privilege('service_role',c.oid,'SELECT,INSERT,UPDATE,DELETE'))) then raise exception 'Affiliate evidence direct ACL mismatch';end if;
+end $affiliate_lock_acl$;
+-- Both evidence triggers must obtain the exact partner advisory transaction
+-- lock. Distinct synthetic partners prevent a false pass from an earlier lock.
+do $affiliate_locks$ declare
+ o uuid:='84000000-0000-4000-8000-000000000020';u uuid:='10000000-0000-4000-8000-000000000002';p uuid:='20000000-0000-4000-8000-000000000001';
+ a uuid:='84000000-0000-4000-8000-000000000040';b uuid:='84000000-0000-4000-8000-000000000041';lock_key bigint;
+begin
+ insert into private.commercial_test_affiliate_snapshots(order_id,account_id,affiliate_id,rate_bps,attribution_at,attribution_expires_at,frozen_at,eligibility) values(o,u,a,1000,now()-interval '1 day',now()+interval '1 day',now(),'referred');
+ lock_key:=hashtextextended('commercial-test-simulation:'||a::text,0);
+ if exists(select 1 from pg_locks where locktype='advisory' and pid=pg_backend_pid() and granted and objsubid=1 and classid::bigint=((lock_key>>32)&4294967295) and objid::bigint=(lock_key&4294967295)) then raise exception 'Refund lock fixture already held';end if;
+ insert into private.commercial_test_verified_refunds(refund_id,order_id,provider_payment_id,amount_minor,currency,provider_created_at) values('rfnd_fixture_aff_lock',o,'pay_fixture_aff_lock',100,'INR',now());
+ if not exists(select 1 from pg_locks where locktype='advisory' and pid=pg_backend_pid() and granted and mode='ExclusiveLock' and objsubid=1 and classid::bigint=((lock_key>>32)&4294967295) and objid::bigint=(lock_key&4294967295)) then raise exception 'Refund did not take partner lock';end if;
+ insert into private.commercial_test_commission_simulations(order_id,affiliate_id,captured_minor,rate_bps,basis,recorded_at) values(o,b,90000,1000,'gross_test_simulation_v1',now());
+ lock_key:=hashtextextended('commercial-test-simulation:'||b::text,0);
+ if exists(select 1 from pg_locks where locktype='advisory' and pid=pg_backend_pid() and granted and objsubid=1 and classid::bigint=((lock_key>>32)&4294967295) and objid::bigint=(lock_key&4294967295)) then raise exception 'Dispute lock fixture already held';end if;
+ insert into private.commercial_test_dispute_events(event_id,dispute_id,lane,payment_id,provider_order_id,account_id,project_id,purchase_id,capture_minor,disputed_minor,deducted_minor,currency,event_kind,provider_status,provider_event_at,payload_sha256) values('fixture-aff-dispute','disp_fixture_aff_lock','ordinary','pay_fixture_aff_lock','order_fixture_guard_source',u,p,o,90000,100,0,'INR','created','open',now(),repeat('b',64));
+ if not exists(select 1 from pg_locks where locktype='advisory' and pid=pg_backend_pid() and granted and mode='ExclusiveLock' and objsubid=1 and classid::bigint=((lock_key>>32)&4294967295) and objid::bigint=(lock_key&4294967295)) then raise exception 'Dispute did not take simulation partner lock';end if;
+ if (select count(*) from private.commercial_test_verified_refunds where refund_id='rfnd_fixture_aff_lock')<>1 or (select count(*) from private.commercial_test_dispute_events where event_id='fixture-aff-dispute')<>1 then raise exception 'Evidence lock test rows absent';end if;
+end $affiliate_locks$;
+\echo AFFILIATE_EVIDENCE_LOCK_GUARDS_PREPARED

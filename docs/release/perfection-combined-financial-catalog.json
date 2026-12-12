@@ -2387,6 +2387,17 @@
       "direct_table_privileges": [],
       "state": "prepared_not_executed",
       "limitation": "Effective table ACLs only; ownership, schema/column grants, function execution and hosted identities not certified."
+    },
+    "affiliate_lock_extension": {
+      "triggers": 2,
+      "functions": 1,
+      "dependency_tables": [
+        "commercial_test_affiliate_snapshots",
+        "commercial_test_commission_simulations",
+        "commercial_test_exception_rates"
+      ],
+      "dependency_constraints": 16,
+      "state": "prepared_not_executed"
     }
   }
 }
