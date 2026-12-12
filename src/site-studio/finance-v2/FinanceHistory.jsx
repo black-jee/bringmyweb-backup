@@ -1,4 +1,5 @@
-import {groupHistory,paymentGroups,paymentAmountPresentation} from "./billing-history-presentation.js";
+import {groupHistory,paymentGroups,paymentAmountPresentation,paymentGroup} from "./billing-history-presentation.js";
+import {billingSiteIdentity,billingScopeMatches} from "./billing-website-focus.js";
 import {billingHistoryRowVisible,billingHistoryNeedsAttention} from "./billing-transaction-view.js";
 import {validateRefundPaymentHistory} from "./refund-payment-history-model.js";
 import RefundNotifications from "./RefundNotifications.jsx";
@@ -27,7 +28,7 @@ export function validateFinanceHistory(data,projectId){
 function BillingHistoryDetails({enabled,label,children,hidden=false}){
  return enabled?<details className="bmw-billing-disclosure" hidden={hidden} style={hidden?{display:"none"}:undefined}><summary>{label}</summary><div className="bmw-billing-disclosure-body">{children}</div></details>:<>{children}</>;
 }
-export default function FinanceHistory({client,projectId=null,sites=[],disabled=false,onRecover,onManage,refundApi=null,refundOnly=false,billingView=false}){
+export default function FinanceHistory({client,projectId=null,sites=[],disabled=false,onRecover,onManage,refundApi=null,refundOnly=false,billingView=false,billingScope,onBillingScopeAll,onAttention,attentionRequest=0}){
  const [billingTab,setBillingTab]=useState("payments");
  const discoveredRefundApi=useRefundApi(client);
  const activeRefundApi=refundApi??discoveredRefundApi;
@@ -54,20 +55,26 @@ export default function FinanceHistory({client,projectId=null,sites=[],disabled=
  const visibleRows=state?.rows.filter(r=>!refundOnly||refundableStatus(r))??[];
  const websiteIds=[...new Set(visibleRows.map(r=>r.project_id))];
  const siteName=id=>sites.find(s=>s.id===id)?.name||"Saved website · "+id.slice(-6);
- const effectiveWebsite=websiteIds.includes(website)?website:"all";
+ const focused=billingView&&!refundOnly&&!projectId&&billingScope!==undefined;
+ const effectiveWebsite=focused?billingScope:websiteIds.includes(website)?website:"all";
  const grouped=groupHistory(visibleRows,{filter:refundOnly?"all":filter,website:refundOnly?"all":effectiveWebsite,order:sort});
  const compact=billingView&&!refundOnly&&!projectId;
  // Keep the same mounted row and refund form when a tab or filter changes.
  const renderGroups=compact?groupHistory(visibleRows,{order:sort}).visible:grouped.visible;
- const showRow=row=>!compact||billingHistoryRowVisible(row,{tab:billingTab,filter,website:effectiveWebsite,refundEvidence:refundHistorySelected});
+ const showRow=row=>!compact||(!focused||billingScopeMatches(row,billingScope))&&billingHistoryRowVisible(row,{tab:billingTab,filter,website:effectiveWebsite,refundEvidence:refundHistorySelected});
  const attention=compact&&billingHistoryNeedsAttention(visibleRows);
  const matches=compact?visibleRows.filter(showRow).length:grouped.visible.reduce((n,g)=>n+g.rows.length,0);
- const showPayments=()=>{setBillingTab("payments");setFilter("all");setWebsite("all");};
+ const showPayments=()=>{setBillingTab("payments");setFilter("all");setWebsite("all");if(focused)onBillingScopeAll?.(true);};
+ const attentionCount=focused?visibleRows.filter(row=>paymentGroup(row)==="attention").length:0;
+ useEffect(()=>{if(focused)onAttention?.(attentionCount);},[focused,onAttention,attentionCount]);
+ useEffect(()=>{if(focused)setFilter("all");},[focused,billingScope]);
+ useEffect(()=>{if(focused&&attentionRequest>0){setBillingTab("payments");setFilter("all");}},[focused,attentionRequest]);
  const historyLoading=state===null&&!error;
  if(refundOnly&&activeRefundApi?.released!==true)return <p role="status">Refund requests are temporarily paused. In Help & Feedback, choose Ask a question or send feedback, then Billing question, to record your payment concern.</p>;
  return <section className="fv2-card fv2-history" aria-label="Finance V2 payment history"><header className="fv2-section-heading"><h2>{compact?"Transactions":refundOnly?"Choose a payment for refund":"Payment history"}</h2><p>{compact?"Your payments and refund activity.":refundOnly?"Select a verified payment to request a refund or check its status.":projectId?"Payments and publishing periods for this website.":"Payments and publishing periods across your websites."}</p></header>
  {refundOnly&&activeRefundApi?.executionReady===false&&<p role="status" className="fv2-info">You can submit a refund request now. Its submission time is recorded; approval and payment processing are temporarily paused.</p>}
  {notice&&<p role="status" className="fv2-info">{notice}</p>}
+ {focused&&<div className="bmw-billing-scope"><span>{billingScope==="all"?"All websites":billingSiteIdentity(sites.find(s=>s.id===billingScope),billingScope).label}</span>{sites.length>0&&<button type="button" className="studio-secondary" onClick={()=>{onBillingScopeAll?.(billingScope!=="all");setFilter("all");}}>{billingScope==="all"?"Selected website":"All websites"}</button>}</div>}
  {compact&&<><div className="bmw-billing-tabs" role="group" aria-label="Transaction view">
  <button type="button" aria-pressed={billingTab==="payments"} onClick={()=>setBillingTab("payments")}>Payments</button>
  <button type="button" aria-pressed={billingTab==="refunds"} onClick={()=>setBillingTab("refunds")}>Refunds</button>
@@ -79,17 +86,17 @@ export default function FinanceHistory({client,projectId=null,sites=[],disabled=
   <div className="fv2-billing-filters" role="group" aria-label="Filter payment records">
    {[{id:"all",label:"All payments"},...paymentGroups].map(g=><button key={g.id} type="button" className={"fv2-billing-filter"+(filter===g.id?" is-active":"")} aria-pressed={filter===g.id} onClick={()=>setFilter(g.id)}>{g.label} <span>{g.id==="all"?grouped.count:grouped.groups.find(x=>x.id===g.id).rows.length}</span></button>)}
   </div>
-  <div className="fv2-billing-selects">{!projectId&&<label>Website<select aria-label="Website" value={effectiveWebsite} onChange={e=>setWebsite(e.target.value)}><option value="all">All websites</option>{websiteIds.map(id=><option key={id} value={id}>{siteName(id)}</option>)}</select></label>}
+  <div className="fv2-billing-selects">{!projectId&&!focused&&<label>Website<select aria-label="Website" value={effectiveWebsite} onChange={e=>setWebsite(e.target.value)}><option value="all">All websites</option>{websiteIds.map(id=><option key={id} value={id}>{siteName(id)}</option>)}</select></label>}
   <label>Sort by date<select aria-label="Sort by date" value={sort} onChange={e=>setSort(e.target.value)}><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></label></div>
   <p className="fv2-billing-results" role="status">{grouped.visible.reduce((n,g)=>n+g.rows.length,0)} of {grouped.count} loaded records{state.has_more?" · latest 50 only":""}</p>
  </div></BillingHistoryDetails>}
- {compact&&state&&!error&&visibleRows.length>0&&matches===0&&<div className="fv2-empty"><strong>{billingTab==="refunds"?"No matching refund payments":"No matching payments"}</strong><p>{billingTab==="refunds"?"No captured payments or refund evidence in the loaded records.":"Choose another status or website."}</p><button type="button" className="studio-secondary" onClick={showPayments}>Show all payments</button></div>}
+ {compact&&state&&!error&&visibleRows.length>0&&matches===0&&<div className="fv2-empty"><strong>{focused&&billingScope!=="all"&&filter==="all"?(billingTab==="refunds"?"No refund payments for this website":"No payments for this website"):billingTab==="refunds"?"No matching refund payments":"No matching payments"}</strong><p>{billingTab==="refunds"?"No captured payments or refund evidence in the loaded records.":"Choose another status or website."}</p><button type="button" className="studio-secondary" onClick={showPayments}>Show all payments</button></div>}
  {error?compact?<div className="bmw-billing-history-error" role="alert"><strong>Payment history unavailable</strong><p>Refresh your history before relying on these records or paying again.</p></div>:<p role="alert">Payment history unavailable. Refresh before relying on this information.</p>:state===null?compact?<div className="bmw-billing-loading" role="status"><span aria-hidden="true" className="bmw-billing-skeleton"/><p>Checking payment history…</p></div>:<p role="status">Checking payment history…</p>:visibleRows.length===0?<div className="fv2-empty"><strong>{refundOnly||compact&&billingTab==="refunds"?"No verified payments found":"No orders yet"}</strong><p>{refundOnly||compact&&billingTab==="refunds"?"Only captured payments can be reviewed for refunds.":"Your publishing purchases will appear here."}</p></div>:!compact&&grouped.visible.length===0?<div className="fv2-empty"><strong>No matching payments</strong><p>Choose another status or website.</p><button type="button" className="studio-secondary" onClick={()=>{setFilter("all");setWebsite("all");}}>Show all payments</button></div>:renderGroups.map(group=><section key={group.id} className="fv2-billing-group" aria-label={group.label} hidden={compact&&!group.rows.some(showRow)} style={compact&&!group.rows.some(showRow)?{display:"none"}:undefined}>{!refundOnly&&<header className="fv2-billing-group-heading"><h3>{group.label} <span>{compact?group.rows.filter(showRow).length:group.rows.length}</span></h3>{(!compact||group.id==="attention")&&<p>{group.description}</p>}</header>}{group.rows.map(row=>{
   const site=sites.find(s=>s.id===row.project_id),recover=["reserved","reconciliation_required","payment_pending","captured_pending"].includes(row.status);
   const amount=paymentAmountPresentation(row,refundHistorySelected);
   const refundLabel=row.refund_state==="full"?"Full refund verified":row.refund_state==="partial"?"Partial refund verified":row.refund_state==="review_required"?"Refund evidence needs review":null;
   return <article className={"fv2-history-record fv2-billing-transaction group-"+group.id} key={row.id} hidden={compact&&!showRow(row)} style={compact&&!showRow(row)?{display:"none"}:undefined}>
-  <div className="fv2-billing-transaction-head"><div className="fv2-billing-identity"><span className="fv2-billing-site">{siteName(row.project_id)}</span><b>{row.label}</b><small>{row.days} {row.days===1?"day":"days"} · Order placed <time dateTime={row.created_at}>{date(row.created_at)}</time></small></div>
+  <div className="fv2-billing-transaction-head"><div className="fv2-billing-identity"><span className="fv2-billing-site">{focused?billingSiteIdentity(site,row.project_id).label:siteName(row.project_id)}</span><b>{row.label}</b><small>{row.days} {row.days===1?"day":"days"} · Order placed <time dateTime={row.created_at}>{date(row.created_at)}</time></small></div>
   <div className="fv2-billing-amount"><strong>{amount.amount===null?"Under review":money(amount.amount)}</strong><small>{amount.label}</small></div></div>
   <div className="fv2-history-meta"><span className={"fv2-history-status status-"+(refundLabel?row.refund_state:row.status)}>{refundLabel||labels[row.status]}</span>{refundLabel&&row.status!=="fulfilled"&&<small>{labels[row.status]}</small>}{!compact&&row.capture_recorded_at&&<small>Capture recorded <time dateTime={row.capture_recorded_at}>{date(row.capture_recorded_at)}</time></small>}</div><BillingHistoryDetails enabled={compact} label="Payment details">{compact&&<div className="bmw-billing-transaction-details"><p>Original order amount: {money(row.amount_minor)}</p>{row.capture_recorded_at&&<p>Capture recorded <time dateTime={row.capture_recorded_at}>{date(row.capture_recorded_at)}</time></p>}</div>}{row.status==="fulfilled"&&<div className="fv2-period fv2-billing-period"><div><span>Original start</span><strong>{date(row.starts_at)}</strong></div><div><span>Original end</span><strong>{date(row.expires_at)}</strong></div><small>Check Your websites for current publishing access.</small></div>}</BillingHistoryDetails>
   {refundHistorySelected&&row.refund_state!=="none"&&<div className="fv2-refund-record"><strong>{row.refund_state==="full"?"Full refund verified":row.refund_state==="partial"?"Partial refund verified":"Refund evidence needs review"}</strong><span>Verified refunds: {money(row.refunded_minor)}</span><span>Net payment: {row.net_paid_minor===null?"Under review":money(row.net_paid_minor)}</span>{row.status==="fulfilled"&&<span>{row.validity_review_required?"Retained validity awaiting review":Date.parse(row.retained_end)===Date.parse(row.starts_at)?"No paid validity remains from this payment":"Retained paid period ends: "+date(row.retained_end)}</span>}<small>Only this payment's validity is shown. Other valid purchases are separate. Bank credit timing may differ.</small></div>}
