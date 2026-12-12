@@ -16,7 +16,7 @@ import TemplateRequestsPanel from "./TemplateRequestsPanel.jsx";
 import AffiliateOperatorPanel from "./affiliate/AffiliateOperatorPanel.jsx";
 import { OwnerTemplateCatalogue, OwnerSecurityStatus, OwnerServiceStatus } from "./BhavishyaExistingModules.jsx";
 import { summarizeSiteEntitlements } from "./bhavishya-dashboard-summary.js";
-import {readOwnerQueueCounts,summarizeOwnerQueueCounts} from "./owner-queue-counts.js";
+import {readOwnerQueueCounts,readLegacyOwnerQueueCounts,summarizeOwnerQueueCounts} from "./owner-queue-counts.js";
 
 const TEMPLATE_ON_DEMAND_ENABLED = import.meta.env.VITE_SITE_TEMPLATE_ON_DEMAND_ENABLED === "true";
 const GROWTH_STUDIO_ENABLED = import.meta.env.VITE_GROWTH_STUDIO_ENABLED !== "false" && import.meta.env.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT === "preview" && import.meta.env.VITE_SUPABASE_URL === "https://vctyqqzedytovfsayqae.supabase.co";
@@ -64,7 +64,8 @@ export default function BhavishyaDashboardApp() {
   const rawNotificationCounts=verifiedOwnerId&&notificationCountState?.owner===verifiedOwnerId?notificationCountState.counts:{};
   const notificationCounts={...rawNotificationCounts,templateRequests:rawNotificationCounts.template_requests};
   const notificationCountsSummary=summarizeOwnerQueueCounts(OWNER_NOTIFICATION_QUEUES,notificationCounts);
-  const [notificationItems, setNotificationItems] = useState([]);
+  const [notificationActivity,setNotificationActivity]=useState(null);
+  const notificationItems=verifiedOwnerId&&notificationActivity?.owner===verifiedOwnerId?notificationActivity.items:[];
   const [notificationLoading, setNotificationLoading] = useState(false);
   const [notificationError, setNotificationError] = useState("");
   const [notificationRefresh, setNotificationRefresh] = useState(0);
@@ -75,8 +76,9 @@ export default function BhavishyaDashboardApp() {
   const affiliateAttention=useOwnerAffiliateAttention(supabase,affiliateAttentionEnabled&&status==="owner"?verifiedOwnerId:null,refundRefresh);
   const affiliateOpenCount=affiliateAttention?.data?.total??null;
   const openAffiliates=()=>{setNotificationOpen(false);setDashboardView("affiliates");};
-  const notificationTotal=notificationCountsSummary.total + (refundOpenCount??0) + (affiliateOpenCount??0);
-  const notificationCountsUnknown=notificationCountsSummary.unknown||(FINANCE_V2_PREVIEW&&refundOpenCount===null)||(affiliateAttentionEnabled&&affiliateOpenCount===null);
+  const combinedNotificationTotal=notificationCountsSummary.total + (refundOpenCount??0) + (affiliateOpenCount??0);
+  const notificationTotal=Number.isSafeInteger(combinedNotificationTotal)?combinedNotificationTotal:0;
+  const notificationCountsUnknown=!Number.isSafeInteger(combinedNotificationTotal)||notificationCountsSummary.unknown||(FINANCE_V2_PREVIEW&&refundOpenCount===null)||(affiliateAttentionEnabled&&affiliateOpenCount===null);
   const openRefunds=()=>{setNotificationOpen(false);setRefundAttentionMessage("");setDashboardView("refunds");};
   const refreshRefundAttention=()=>setRefundRefresh(v=>v+1);
   const lastRefundCount=useRef(null);
@@ -468,7 +470,7 @@ export default function BhavishyaDashboardApp() {
       const request=new AbortController();controller=request;
       timer=setTimeout(()=>request.abort(),10000);
       try{
-        const counts=await readOwnerQueueCounts(supabase, OWNER_NOTIFICATION_QUEUES,request.signal);
+        const counts=FINANCE_V2_PREVIEW?await readOwnerQueueCounts(supabase, OWNER_NOTIFICATION_QUEUES,request.signal):await readLegacyOwnerQueueCounts(supabase,OWNER_NOTIFICATION_QUEUES,request.signal);
         if(!active)return;
         const summary=summarizeOwnerQueueCounts(OWNER_NOTIFICATION_QUEUES,counts),last=lastQueueCountsRef.current;
         if(!summary.unknown&&last?.owner===verifiedOwnerId&&!last.summary.unknown&&summary.total>last.summary.total)setNotificationMessage("Outstanding customer tasks increased to "+summary.total+".");
@@ -482,9 +484,11 @@ export default function BhavishyaDashboardApp() {
   },[status,verifiedOwnerId,notificationRefresh]);
 
   useEffect(() => {
-    if (status !== "owner" || !verifiedOwnerId || !notificationOpen) {setNotificationItems([]);setNotificationLoading(false);setNotificationError("");return undefined;}
-    let active = true;
+    if (status !== "owner" || !verifiedOwnerId || !notificationOpen) {setNotificationActivity(null);setNotificationLoading(false);setNotificationError("");return undefined;}
+    let active = true,controller=null,timer=null;
     const refreshNotifications = async () => {
+      if(!active||controller)return;
+      const request=new AbortController();controller=request;timer=setTimeout(()=>request.abort(),10000);
       setNotificationLoading(true);
       setNotificationError("");
       const requests = [];
@@ -496,7 +500,8 @@ export default function BhavishyaDashboardApp() {
       if (TEMPLATE_ON_DEMAND_ENABLED) {
         requests.push(supabase.from("consultation_requests").select("id,name,email,status,created_at,request_kind").eq("request_kind", "template-on-demand").order("created_at", { ascending: false }).limit(8));
       } else requests.push(Promise.resolve({ data: [], error: null }));
-      const [feedbackResult, reviewsResult, templateRequestsResult] = await Promise.all(requests.map(request => Promise.resolve(request).catch(() => ({data: [], error: true}))));
+      const [feedbackResult, reviewsResult, templateRequestsResult] = await Promise.all(requests.map(query => Promise.resolve().then(()=>typeof query.abortSignal==="function"?query.abortSignal(request.signal):query).catch(() => ({data: [], error: true}))));
+      clearTimeout(timer);controller=null;
       if (!active) return;
       const feedback = !feedbackResult.error && Array.isArray(feedbackResult.data) ? feedbackResult.data : [];
       const reviews = !reviewsResult.error && Array.isArray(reviewsResult.data) ? reviewsResult.data : [];
@@ -507,12 +512,12 @@ export default function BhavishyaDashboardApp() {
         ...reviews.map(item => ({ id: "review:" + item.review_id, kind: "review", title: "Website review", detail: (item.author_name || "Customer") + " · " + (Number(item.rating) || 0) + "/5 stars", status: item.status || "pending", createdAt: item.created_at, reviewId: item.review_id })),
         ...templateRequests.map(item => ({ id: "template:" + item.id, kind: "template", title: "Custom template request", detail: item.name + " · " + (item.email || "Customer"), status: item.status || "new", createdAt: item.created_at, requestId: item.id }))
       ].sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime()).slice(0, 8);
-      setNotificationItems(recentItems);
+      setNotificationActivity({owner:verifiedOwnerId,items:recentItems});
       setNotificationLoading(false);
     };
     void refreshNotifications();
     const interval = window.setInterval(() => { void refreshNotifications(); }, 30000);
-    return () => { active = false; window.clearInterval(interval); };
+    return () => { active = false; controller?.abort();clearTimeout(timer);window.clearInterval(interval); };
   }, [status, verifiedOwnerId, notificationOpen, notificationRefresh]);
 
   const openNotification = (item) => {
