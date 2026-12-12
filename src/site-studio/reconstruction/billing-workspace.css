@@ -129,11 +129,11 @@
 .bmw-billing-v2.bmw-billing-fresh .bmw-billing-preview { height:100px; position:relative; overflow:hidden; background:#e4f3ec; pointer-events:none; }
 .bmw-billing-v2.bmw-billing-fresh .bmw-billing-preview .studio-site-thumbnail-preview { position:absolute; inset:0; width:100%; height:100%; }
 .bmw-billing-v2.bmw-billing-fresh .bmw-billing-preview-single { height:140px; border-radius:10px; max-width:360px; }
-.bmw-billing-v2.bmw-billing-fresh .bmw-billing-choice button { width:100%; min-height:76px; padding:10px; text-align:left; display:grid; gap:4px; background:#fff; color:#193d35; border:0; font:inherit; cursor:pointer; overflow-wrap:anywhere; }
-.bmw-billing-v2.bmw-billing-fresh .bmw-billing-choice button:focus-visible { outline-offset:-3px; }
-.bmw-billing-v2.bmw-billing-fresh .bmw-billing-choice button strong { font-size:.85rem; }
-.bmw-billing-v2.bmw-billing-fresh .bmw-billing-choice button small { font-size:.74rem; color:#496e63; }
-.bmw-billing-v2.bmw-billing-fresh .bmw-billing-choice button span { font-size:.72rem; font-weight:650; color:#246e5d; }
+.bmw-billing-v2.bmw-billing-fresh .bmw-billing-choice>button { width:100%; min-height:76px; padding:10px; text-align:left; display:grid; gap:4px; background:#fff; color:#193d35; border:0; font:inherit; cursor:pointer; overflow-wrap:anywhere; }
+.bmw-billing-v2.bmw-billing-fresh .bmw-billing-choice>button:focus-visible { outline-offset:-3px; }
+.bmw-billing-v2.bmw-billing-fresh .bmw-billing-choice>button strong { font-size:.85rem; }
+.bmw-billing-v2.bmw-billing-fresh .bmw-billing-choice>button small { font-size:.74rem; color:#496e63; }
+.bmw-billing-v2.bmw-billing-fresh .bmw-billing-choice>button span { font-size:.72rem; font-weight:650; color:#246e5d; }
 .bmw-billing-v2.bmw-billing-fresh .bmw-billing-site-mark { background:#e4f3ec; color:#246e5d; }
 .bmw-billing-v2.bmw-billing-fresh .bmw-billing-site-reference { overflow-wrap:anywhere; color:#246e5d; font-size:.82rem; margin:0; }
 .bmw-billing-v2.bmw-billing-fresh .bmw-billing-validity:not(.tone-soon):not(.tone-ended) { background:#e4f3ec; color:#193d35; }
@@ -154,6 +154,9 @@
 
 .bmw-billing-v2.bmw-billing-fresh { min-width:0; background:#f0f7f5; border-radius:18px; padding-inline:clamp(8px,2vw,22px); box-sizing:border-box; }
 .bmw-billing-v2.bmw-billing-fresh .bmw-billing-choice { position:relative; }
-.bmw-billing-v2.bmw-billing-fresh .bmw-billing-choice button::before { content:""; position:absolute; inset:0; }
-.bmw-billing-v2.bmw-billing-fresh .bmw-billing-choice button:focus-visible::before { outline:3px solid #246e5d; outline-offset:-4px; border-radius:12px; }
+.bmw-billing-v2.bmw-billing-fresh .bmw-billing-choice>button::before { content:""; position:absolute; inset:0; }
+.bmw-billing-v2.bmw-billing-fresh .bmw-billing-choice>button:focus-visible::before { outline:3px solid #246e5d; outline-offset:-4px; border-radius:12px; }
 .bmw-billing-v2.bmw-billing-fresh .bmw-billing-columns>* { min-width:0; }
+
+/* Saved website covers are decorative; their internal carousel controls are inert in Billing. */
+.bmw-billing-v2.bmw-billing-fresh .bmw-billing-preview :is(.studio-smart-showcase-controls,.studio-smart-showcase-actions) { opacity:0; pointer-events:none; }

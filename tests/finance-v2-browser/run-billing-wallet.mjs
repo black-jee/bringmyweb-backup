@@ -15,6 +15,8 @@ try{
    await waitCount(3);
    assert.equal(await active.count(),1);assert.equal(await picker.getByRole("button").count(),3);
    assert.equal(await picker.locator("[data-preview-id]").count(),3);
+   assert.equal(await picker.locator(".bmw-billing-preview[inert]").count(),3);
+   assert.equal(await picker.locator(".studio-smart-showcase-controls").first().evaluate(el=>getComputedStyle(el).opacity),"0");
    await active.getByText("beauty-studio",{exact:true}).waitFor();
    const paid=cards.filter({hasText:"Newer verified plan"});
    await paid.getByRole("button",{name:"Refund options & status"}).click();
