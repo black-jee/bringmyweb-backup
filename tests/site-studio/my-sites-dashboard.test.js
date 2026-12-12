@@ -231,3 +231,17 @@ test("Effortless copy feedback is website-bound and never claims success before 
  assert.match(card,/countReady\?enquiryCount\+" total enquiries":"Count unavailable"/);
  assert.match(workspace,/enquiryCount=\{loading\?null:enquiryCounts\[site.id\]\}/);
 });
+
+
+test("Effortless empty state keeps refresh and avoids irrelevant list controls",async()=>{
+ const source=await readFile(workspacePath,"utf8");
+ const page=source.slice(source.indexOf('return <StudioRefreshShell className="studio-my-sites-shell'));
+ assert.match(page,/search=\{\(sites.length>0\|\|siteSearch\|\|loading\)\?/);
+ assert.match(page,/\{sites.length>0&&<div className="studio-reference-list-heading studio-my-sites-library-heading">/);
+ assert.match(page,/effortless-first-website/);
+ assert.match(page,/<h2>Website list unavailable<\/h2>/);
+ assert.match(page,/effortless-empty-refresh" type="button" onClick=\{\(\)=>void loadSites\(\)\}/);
+ assert.match(page,/Clear search and filters/);
+ assert.match(page,/Sort websites/);
+ assert.match(page,/Grid view/);
+});

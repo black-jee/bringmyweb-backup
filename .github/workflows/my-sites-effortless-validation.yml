@@ -14,6 +14,7 @@ on:
       - "tests/site-studio/refresh-shell-contract.test.js"
       - "src/site-studio/reconstruction/WebsiteActionDialog.jsx"
       - "tests/site-studio/workspace-interactions.test.js"
+      - "tests/my-sites-browser/**"
       - ".github/workflows/my-sites-effortless-validation.yml"
   workflow_dispatch:
 permissions:
@@ -25,7 +26,7 @@ jobs:
   validate:
     if: github.ref_name == 'work/my-sites-effortless-20261212'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -41,3 +42,26 @@ jobs:
           node scripts/check-site-studio-theme-isolation.mjs
       - name: Full existing Site Studio regression suite
         run: npm run test:site-studio
+      - name: Install isolated pinned browser runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Responsive My Sites browser matrix (synthetic data, no deployment)
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort > /tmp/my-sites-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4178/tests/my-sites-browser/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/my-sites-browser/run.mjs
+      - name: Save responsive screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: my-sites-responsive-screenshots
+          path: artifacts/my-sites/
+          if-no-files-found: ignore
+          retention-days: 5
