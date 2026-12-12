@@ -8,7 +8,7 @@ export function billingWebsitePresentation(entry,now=Date.now()){
  const active=activeEntitlement(entry,now);
  const expires=Date.parse(entry?.expiresAt);
  const remaining=active?expires-now:0;
- const knownExpiry=!entry?.error&&["active","expired"].includes(entry?.status)&&Number.isFinite(expires);
+ const knownExpiry=!entry?.error&&["active","expired"].includes(entry?.status)&&Number.isFinite(expires)&&!(entry.status==="expired"&&expires>now);
  let timeLeft=null;
  if(active){
   if(remaining>=DAY)timeLeft=Math.floor(remaining/DAY)+(Math.floor(remaining/DAY)===1?" day":" days")+" left";
