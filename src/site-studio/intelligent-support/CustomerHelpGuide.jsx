@@ -4,24 +4,33 @@ import "./support-intelligence.css";
 import { HELP_CATEGORIES, helpContext } from "./help-articles.js";
 import { knowledgeContext, retrieveAnswer, searchKnowledge } from "./knowledge-engine.js";
 import "./customer-help.css";
+import {requestAssistedGuide} from "./provider-client.js";
+const PROVIDER_ENABLED=import.meta.env?.VITE_SITE_SUPPORT_PROVIDER_ENABLED==="true"&&import.meta.env?.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT==="preview"&&import.meta.env?.VITE_SUPABASE_URL==="https://vctyqqzedytovfsayqae.supabase.co";
 const labels={en:{title:"How can we help?",search:"Search help articles",ask:"Find verified answer",empty:"No matching articles. Try another search or contact support.",question:"Ask a product question"},hi:{title:"हम कैसे मदद करें?",search:"सहायता लेख खोजें",ask:"सत्यापित जवाब देखें",empty:"कोई लेख नहीं मिला। दूसरा सवाल खोजें या सहायता लें।",question:"अपना सवाल लिखें"},hinglish:{title:"Kaise madad karein?",search:"Help articles search karein",ask:"Verified answer dekhein",empty:"Koi article nahi mila. Dusra search karo ya support lo.",question:"Apna sawal likhein"}};
 export default function CustomerHelpGuide({ initialProjectId="", initialKind="", packageId=null, client=null, onContact, onHistory, busy=false }) {
   const [query,setQuery]=useState(""),[category,setCategory]=useState("All"),[locale,setLocale]=useState("en"),[submitted,setSubmitted]=useState(null);
   const [share,setShare]=useState(false),[event,setEvent]=useState(null),[feedback,setFeedback]=useState(""),[feedbackBusy,setFeedbackBusy]=useState(false);
+  const [consent,setConsent]=useState(false),[assisted,setAssisted]=useState(null);
+  const controller=useRef(null);
   const sequence=useRef(0),active=useRef(false),feedbackLock=useRef(false),askLock=useRef(false);
   const [asking,setAsking]=useState(false),[browse,setBrowse]=useState(false);
-  useEffect(()=>{active.current=true;return()=>{active.current=false;sequence.current++;};},[]);
-  const resetEvent=()=>{sequence.current++;setEvent(null);setFeedback("");};
+  useEffect(()=>{active.current=true;return()=>{active.current=false;sequence.current++;controller.current?.abort();};},[]);
+  const resetEvent=()=>{controller.current?.abort();setAssisted(null);sequence.current++;setEvent(null);setFeedback("");};
   const context=helpContext(initialProjectId,initialKind);
   const safe=knowledgeContext({packageId,entry:initialKind==="refund"?"refund":initialProjectId?"website":"general"});
-  const answer=submitted===null?null:retrieveAnswer(submitted,{locale,context:safe});
+  const scope=JSON.stringify([initialProjectId,initialKind,packageId,locale]);
+  useEffect(()=>{controller.current?.abort();sequence.current++;setAssisted(null);setConsent(false);},[client,initialProjectId,initialKind,packageId]);
+  const answer=submitted===null?null:assisted?.scope===scope&&assisted?.question===submitted&&assisted?.client===client&&consent?assisted.answer:retrieveAnswer(submitted,{locale,context:safe});
   const copy=labels[locale];
   const articles=searchKnowledge(query,{category,locale,context:safe});
   const clear=()=>{resetEvent();setQuery("");setCategory("All");setSubmitted(null);};
   async function ask(e){e.preventDefault();if(!query.trim()||askLock.current)return;resetEvent();const current=sequence.current;setSubmitted(query);setBrowse(false);
-   if(!INTELLIGENCE_ENABLED||!share||!client)return;
+   const useProvider=PROVIDER_ENABLED&&consent&&client&&context!=="Billing";
+   if(!useProvider&&(!INTELLIGENCE_ENABLED||!share||!client))return;
    askLock.current=true;setAsking(true);
-   try{const a=retrieveAnswer(query,{locale,context:safe});const payload=topicPayload(a,globalThis.crypto.randomUUID());const r=await client.rpc("record_support_question",payload);if(active.current&&sequence.current===current&&r.data===true&&!r.error)setEvent({id:payload.p_event,topic:payload.p_topic});}catch{/* guidance remains usable without analytics */}finally{askLock.current=false;if(active.current)setAsking(false);}
+   try{let a=retrieveAnswer(query,{locale,context:safe});
+   if(useProvider&&a.kind!=="verified_guidance"){const ctrl=new AbortController();controller.current=ctrl;a=await requestAssistedGuide({client,question:query,locale,context:safe,consent,enabled:PROVIDER_ENABLED,signal:ctrl.signal});if(!active.current||sequence.current!==current||ctrl.signal.aborted)return;setAssisted({scope,question:query,client,answer:a});}
+   if(!INTELLIGENCE_ENABLED||!share||!client)return;const payload=topicPayload(a,globalThis.crypto.randomUUID());const r=await client.rpc("record_support_question",payload);if(active.current&&sequence.current===current&&r.data===true&&!r.error)setEvent({id:payload.p_event,topic:payload.p_topic});}catch{/* guidance remains usable without analytics */}finally{askLock.current=false;if(active.current)setAsking(false);}
   }
   async function mark(solved){if(!event||event.topic!==answer?.articleId||feedbackLock.current||feedback)return;const current=sequence.current;feedbackLock.current=true;setFeedbackBusy(true);
    try{const r=await client.rpc("record_support_question_feedback",{p_event:event.id,p_solved:solved});if(r.error||r.data!==true)throw Error();if(active.current&&sequence.current===current)setFeedback(solved?"Marked solved. Thank you.":"Marked not solved. Contact our team if needed.");}catch{if(active.current&&sequence.current===current)setFeedback("Feedback not confirmed.");}finally{feedbackLock.current=false;if(active.current)setFeedbackBusy(false);}
@@ -40,6 +49,7 @@ export default function CustomerHelpGuide({ initialProjectId="", initialKind="",
       <label className="bmw-help-search" htmlFor="bmw-help-query">{copy.question}
         <input id="bmw-help-query" type="search" maxLength={160} value={query} onChange={e=>{resetEvent();setQuery(e.target.value);setSubmitted(null);}} placeholder="Try publishing, layout or payments"/>
       </label>
+      {PROVIDER_ENABLED&&client&&context!=="Billing"&&<label className="bmw-share-topic"><input type="checkbox" checked={consent} onChange={e=>{resetEvent();setConsent(e.target.checked);}}/>Allow optional AI-assisted guide selection. Only restricted topic signals are sent to Google; do not enter private information.</label>}
       {INTELLIGENCE_ENABLED&&client&&<label className="bmw-share-topic"><input type="checkbox" checked={share} onChange={e=>{resetEvent();setShare(e.target.checked);}}/>Share the topic and optional feedback with support to improve BringMyWeb. Your question text is not stored by this feature.</label>}
       <button className="studio-secondary" type="submit" disabled={!query.trim()||asking}>{copy.ask}</button>
     </form>
