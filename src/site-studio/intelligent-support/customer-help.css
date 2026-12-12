@@ -1,0 +1,19 @@
+.bmw-help-guide{display:grid;gap:1rem;margin:1.3rem 0;padding:clamp(1rem,3vw,1.75rem);border:1px solid #d9d5e9;border-radius:22px;background:#faf8ff;color:#29243d;min-width:0}
+.bmw-help-guide .bmw-help-hero{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+.bmw-help-guide h2{margin:.35rem 0;font-size:clamp(1.45rem,4vw,2rem);line-height:1.2;color:inherit}
+.bmw-help-guide p{margin:0;line-height:1.55;color:inherit}
+.bmw-help-guide .bmw-help-eyebrow{font-size:.72rem;font-weight:700;letter-spacing:.12em;color:#6750a4}
+.bmw-help-guide .bmw-help-actions,.bmw-help-guide .bmw-help-filters,.bmw-help-guide .bmw-help-context{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap}
+.bmw-help-guide .bmw-help-context{justify-content:space-between;padding:.75rem;border-radius:12px;background:#ede7fa}
+.bmw-help-guide .bmw-help-search{display:grid;gap:.4rem;font-weight:600}
+.bmw-help-guide input{width:100%;min-width:0;box-sizing:border-box;background:#fff;border:1px solid #b7b0cc;border-radius:12px;padding:.8rem;color:#29243d;font:inherit}
+.bmw-help-guide .bmw-help-filters button{border:1px solid #b7b0cc;background:#fff;color:#39304d;border-radius:999px;padding:.5rem .8rem;min-height:44px;font:inherit;font-size:.85rem;cursor:pointer}
+.bmw-help-guide .bmw-help-filters button[aria-pressed=true]{background:#6750a4;color:#fff;border-color:#6750a4}
+.bmw-help-guide .bmw-help-articles{display:grid;gap:.5rem}
+.bmw-help-guide details{background:#fff;border:1px solid #ded9e9;border-radius:12px;padding:.8rem;overflow-wrap:anywhere}
+.bmw-help-guide summary{cursor:pointer;font-weight:650;min-height:24px}
+.bmw-help-guide summary span{display:block;font-size:.75rem;font-weight:400;color:#605770;margin-top:.2rem}
+.bmw-help-guide details p{padding-top:.65rem}
+.bmw-help-guide .bmw-help-count,.bmw-help-guide .bmw-help-footnote{font-size:.82rem;color:#514963}
+.bmw-help-guide :is(button,input,summary):focus-visible{outline:3px solid #6750a4;outline-offset:3px}
+@media(max-width:540px){.bmw-help-guide .bmw-help-actions{width:100%}.bmw-help-guide .bmw-help-actions button{flex:1;min-width:0}.bmw-help-guide .bmw-help-context{align-items:flex-start}}

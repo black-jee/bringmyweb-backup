@@ -1,3 +1,4 @@
+import CustomerHelpGuide from "./intelligent-support/CustomerHelpGuide.jsx";
 import { TemplateStartReview, CommercialPriceShowcase } from "./commercial/CommercialPriceShowcase.jsx";
 import { CommercialCheckout } from "./commercial/CommercialCheckout.jsx";
 import { CommercialBillingHistory } from "./commercial/CommercialBillingHistory.jsx";
@@ -609,6 +610,7 @@ ${message.trim()}` : message.trim();
       <span className="studio-kicker">WE'RE HERE TO HELP</span>
       <h1>Help &amp; Feedback</h1>
       <p className="studio-support-intro">Tell us what you need help with or share an idea to improve Bring My Web.</p>
+      <CustomerHelpGuide initialProjectId={initialProjectId} initialKind={initialKind} busy={busy} onContact={()=>{if(!busy&&submissionKind!=="refund"&&!message.trim())setSubmissionKind("message");document.getElementById("studio-support-kind")?.focus();}} onHistory={()=>document.getElementById("studio-support-history-title")?.focus()}/>
       <>
         <div className="bmw-support-grid">
           <form className="bmw-support-card" onSubmit={submitTicket}>
@@ -668,7 +670,7 @@ ${message.trim()}` : message.trim();
           </form>
           {submissionKind === "refund" && <section className="bmw-support-card"><FinanceHistory client={supabase} sites={sites} refundOnly/></section>}
           <section className="bmw-support-card" aria-labelledby="studio-support-history-title">
-            <h2 id="studio-support-history-title">Your support history</h2>
+            <h2 id="studio-support-history-title" tabIndex={-1}>Your support history</h2>
             {historyError&&<p role="alert">{historyError}</p>}
             {loading ? <p role="status">Loading your messages…</p> : tickets.length ? <ul>
               {tickets.map((ticket) => <li key={ticket.ticket_id}>
