@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import {mkdir} from "node:fs/promises";
+import {chromium} from "playwright";
+const base="http://127.0.0.1:4178",browser=await chromium.launch({headless:true});
+await mkdir("test-results/publishing-pass",{recursive:true});
+try{
+ for(const [width,height] of [[320,800],[360,800],[390,844],[412,915],[844,390],[1024,768],[1280,800],[1440,900],[1920,1080]]){
+  const context=await browser.newContext({viewport:{width,height},serviceWorkers:"block"}),page=await context.newPage(),errors=[],external=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await context.route("**/*",r=>{const q=r.request();if(new URL(q.url()).origin!==base||!["GET","HEAD","OPTIONS"].includes(q.method())){external.push("blocked");return r.abort();}return r.continue();});
+  try{
+   await page.goto(base+"/tests/finance-v2-browser/billing.html?passes=1");
+   const section=page.getByRole("region",{name:"Website publishing access"}),cards=section.locator(".bmw-pass-ticket"),centre=page.getByRole("region",{name:"Payment centre"}),history=page.locator("#billing-payment-activity"),shown=history.locator(".fv2-billing-transaction:visible");
+   await section.getByText("3 confirmed active",{exact:true}).waitFor();
+   assert.equal(await cards.count(),4);assert.equal(await cards.filter({visible:true}).count(),3);
+   assert.equal(await cards.filter({hasText:"Website ID:"}).count(),0);
+   const paid=cards.filter({hasText:"beauty-studio"}),trial=cards.filter({hasText:"fashion-store"}),missing=cards.filter({hasText:"missing-start"});
+   assert.equal(await paid.getByRole("progressbar").getAttribute("aria-valuenow"),"80");
+   assert.equal(await trial.getByRole("progressbar").getAttribute("aria-valuenow"),"25");
+   assert.equal(await missing.getByRole("progressbar").count(),0);
+   assert.match(await paid.locator(".bmw-pass-expiry").innerText(),/[A-Za-z]+ 20\d{2}/);
+   assert.match(await paid.locator(".bmw-pass-expiry").innerText(),/IST/);
+   assert.equal(await history.isVisible(),false);
+   await page.getByRole("region",{name:"Payments needing attention"}).waitFor();
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"overview horizontal overflow");
+   await page.screenshot({path:"test-results/publishing-pass/"+width+"x"+height+".png",fullPage:true,animations:"disabled"});
+   await trial.locator("summary").click();
+   await trial.getByRole("button",{name:"Extend publishing"}).click();
+   assert.equal(await page.evaluate(()=>window.billingFixture.lastProject),"00000000-0000-4000-8000-000000000102");
+   await paid.locator("summary").click();
+   await paid.getByRole("button",{name:"View website payments"}).click();
+   await history.getByText("Newer verified plan",{exact:true}).waitFor();assert.equal(await shown.count(),3);
+   const order=history.locator(".fv2-billing-transaction").filter({hasText:"Newer verified plan"});
+   await order.getByRole("button",{name:"Refund options & status"}).click();await order.getByLabel("Reason details").fill("Retain this draft");
+   await history.getByRole("button",{name:"Back to payment centre"}).click();assert.equal(await history.isVisible(),false);
+   await centre.getByRole("button",{name:/Refunds/}).click();await history.getByRole("button",{name:"Refunds",exact:true}).waitFor();
+   await page.waitForFunction(()=>document.querySelectorAll(".fv2-billing-transaction:not([hidden])").length===6);
+   assert.equal(await order.getByLabel("Reason details").inputValue(),"Retain this draft");
+   await history.getByText("Deleted website payment",{exact:true}).waitFor();
+   await page.getByRole("region",{name:"Payments needing attention"}).getByRole("button",{name:"Check payments"}).click();await page.waitForFunction(()=>document.querySelectorAll(".fv2-billing-transaction:not([hidden])").length===8);
+   await history.getByText("Unpublished pending order",{exact:true}).waitFor();
+   assert.equal(await cards.filter({hasText:"Website ID:"}).count(),0);
+   assert.equal(await page.evaluate(()=>window.billingFixture.history),1);
+   assert.equal(await page.evaluate(()=>window.billingFixture.unexpected),0);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"transactions horizontal overflow");
+   assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+   console.log("PASS",width,height,"publishing pass visibility, verified timeline, duplicate identities, payment centre, global recovery, draft preservation, workspace shell");
+  }finally{await context.close();}
+ }
+}finally{await browser.close();}

@@ -2,31 +2,36 @@ import React,{useEffect,useState} from "react";
 import {normalizeEntitlement} from "../entitlement-ui.js";
 import {publishingAccessLabel} from "./publishing-access-label.js";
 import "./finance-v2-publish.css";
+import PublishingPasses from "./PublishingPasses.jsx";
+import {verifiedPassInterval} from "./publishing-pass-model.js";
 import {billingSiteIdentity} from "./billing-website-focus.js";
 import {billingWebsitePresentation} from "./billing-website-presentation.js";
 
 // Presentation only: never infer payment eligibility or active access from a raw billing row.
-export default function FinanceWebsiteAccess({client,sites=[],disabled=false,onManage,onCreate,billingView=false,sitesLoading=false,sitesUnconfirmed=false,onReloadSites,focusedSiteId,onSelectSite,Preview,loadPreview,previewRevision}){
+export default function FinanceWebsiteAccess({client,sites=[],disabled=false,onManage,onCreate,billingView=false,sitesLoading=false,sitesUnconfirmed=false,onReloadSites,focusedSiteId,onSelectSite,Preview,loadPreview,previewRevision,publishingPass=false,billingAccounts,billingAccountsConfirmed=false,onPassPayments,onRefreshAccounts}){
  const ids=JSON.stringify([...new Set(sites.map(s=>s.id))].sort());
  const [result,setResult]=useState({scope:"",rows:{}});
  const [revision,setRevision]=useState(0);
+ const [intervalResult,setIntervalResult]=useState({scope:"",rows:{}});
  useEffect(()=>{
   let live=true;const controller=new AbortController();const timeout=setTimeout(()=>controller.abort(),20000);
   const pending=JSON.parse(ids);let cursor=0;
   setResult({scope:ids,rows:{}});
+  if(publishingPass)setIntervalResult({scope:ids,rows:{}});
   async function worker(){
    while(live&&cursor<pending.length){
     const project=pending[cursor++];let value;
-    try{const r=await client.rpc("get_my_site_publishing_entitlement",{p_project_id:project}).abortSignal(controller.signal);value=normalizeEntitlement(r.data,r.error);}catch{value=normalizeEntitlement(null,true);}
+    try{const r=await client.rpc("get_my_site_publishing_entitlement",{p_project_id:project}).abortSignal(controller.signal);value=normalizeEntitlement(r.data,r.error);if(live&&publishingPass){const interval=verifiedPassInterval(r.data,value);setIntervalResult(previous=>previous.scope===ids?{scope:ids,rows:{...previous.rows,[project]:interval}}:previous);}}catch{value=normalizeEntitlement(null,true);}
     if(live)setResult(previous=>previous.scope===ids?{scope:ids,rows:{...previous.rows,[project]:value}}:previous);
    }
   }
   void Promise.all(Array.from({length:Math.min(4,pending.length)},()=>worker())).finally(()=>clearTimeout(timeout));
   return()=>{live=false;controller.abort();clearTimeout(timeout);};
- },[client,ids,revision]);
+ },[client,ids,revision,publishingPass]);
  const rows=result.scope===ids?result.rows:{};
  const [clock,setClock]=useState(()=>Date.now());
  useEffect(()=>{if(!billingView)return;setClock(Date.now());const timer=setInterval(()=>setClock(Date.now()),15000);return()=>clearInterval(timer);},[billingView]);
+ if(billingView&&publishingPass)return <PublishingPasses {...{sites,rows,clock,sitesLoading,sitesUnconfirmed,onReloadSites,disabled,onManage,Preview,loadPreview,previewRevision}} intervals={intervalResult.scope===ids?intervalResult.rows:{}} accounts={billingAccounts} accountsConfirmed={billingAccountsConfirmed} onPayments={onPassPayments} onRefresh={()=>{setRevision(v=>v+1);onRefreshAccounts?.();}}/>;
  return <section className="fv2-card fv2-history" aria-label="Website publishing access">
  <header className="fv2-section-heading"><h2>Your websites</h2><p>Every website has its own publishing access. Editing and saving are free.</p></header>
  {billingView&&onSelectSite&&sites.length>1&&<div className="bmw-billing-site-picker" role="group" aria-label="Choose your website">{sites.map(site=>{const identity=billingSiteIdentity(site);return <div className={"bmw-billing-choice"+(site.id===focusedSiteId?" is-selected":"")} key={site.id}>{Preview&&<div className="bmw-billing-preview" inert aria-hidden="true"><Preview site={site} loadPreview={loadPreview} previewRevision={previewRevision}/></div>}<button type="button" aria-pressed={site.id===focusedSiteId} onClick={()=>onSelectSite(site.id)}><strong>{identity.name}</strong><small>{identity.reference}</small><span>{site.id===focusedSiteId?"Selected":"Select website"}</span></button></div>;})}</div>}

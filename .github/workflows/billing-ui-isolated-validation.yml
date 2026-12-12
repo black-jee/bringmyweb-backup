@@ -28,7 +28,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Focused refund and customer billing contracts
-        run: node --test tests/site-studio/billing-website-focus.test.js tests/site-studio/billing-workspace-phase02.test.js tests/site-studio/billing-website-presentation.test.js tests/site-studio/billing-transaction-view.test.js tests/site-studio/billing-experience-phase05.test.js tests/site-studio/finance-v2-history-route.test.js tests/site-studio/finance-v2-website-access.test.js tests/site-studio/public-report-intake.test.js tests/site-studio/support-request-key.test.js tests/site-studio/owner-queue-counts.test.js tests/site-studio/bhavishya-support-inbox.test.js tests/site-studio/owner-affiliate-attention.test.js tests/site-studio/owner-refund-attention.test.js tests/site-studio/customer-refund-discoverability.test.js tests/site-studio/site-response-discoverability.test.js tests/site-studio/customer-billing-deletion-notice.test.js tests/site-studio/billing-retention-model.test.js tests/site-studio/legal-draft-release.test.js tests/site-studio/customer-identity-model.test.js tests/site-studio/payment-document-model.test.js tests/site-studio/customer-discovery-model.test.js tests/site-studio/finance-v2-publish-route.test.js tests/site-studio/finance-v2-refund-*.test.js tests/site-studio/finance-v2-simple-refund-orchestration.test.mjs
+        run: node --test tests/site-studio/publishing-pass-model.test.js tests/site-studio/billing-website-focus.test.js tests/site-studio/billing-workspace-phase02.test.js tests/site-studio/billing-website-presentation.test.js tests/site-studio/billing-transaction-view.test.js tests/site-studio/billing-experience-phase05.test.js tests/site-studio/finance-v2-history-route.test.js tests/site-studio/finance-v2-website-access.test.js tests/site-studio/public-report-intake.test.js tests/site-studio/support-request-key.test.js tests/site-studio/owner-queue-counts.test.js tests/site-studio/bhavishya-support-inbox.test.js tests/site-studio/owner-affiliate-attention.test.js tests/site-studio/owner-refund-attention.test.js tests/site-studio/customer-refund-discoverability.test.js tests/site-studio/site-response-discoverability.test.js tests/site-studio/customer-billing-deletion-notice.test.js tests/site-studio/billing-retention-model.test.js tests/site-studio/legal-draft-release.test.js tests/site-studio/customer-identity-model.test.js tests/site-studio/payment-document-model.test.js tests/site-studio/customer-discovery-model.test.js tests/site-studio/finance-v2-publish-route.test.js tests/site-studio/finance-v2-refund-*.test.js tests/site-studio/finance-v2-simple-refund-orchestration.test.mjs
       - name: Build with existing complete prebuild suite
         run: npm run build
       - name: Install pinned browser test runner
@@ -53,8 +53,17 @@ jobs:
           node tests/finance-v2-browser/run-billing.mjs || { cat /tmp/refund-vite.log; exit 1; }
           node tests/finance-v2-browser/run-billing-compact.mjs || { cat /tmp/refund-vite.log; exit 1; }
           node tests/finance-v2-browser/run-billing-wallet.mjs || { cat /tmp/refund-vite.log; exit 1; }
+          node tests/finance-v2-browser/run-publishing-pass.mjs || { cat /tmp/refund-vite.log; exit 1; }
           node tests/finance-v2-browser/run-identity.mjs || { cat /tmp/refund-vite.log; exit 1; }
           node tests/finance-v2-browser/run-discovery.mjs || { cat /tmp/refund-vite.log; exit 1; }
           node tests/finance-v2-browser/run-visibility.mjs || { cat /tmp/refund-vite.log; exit 1; }
+      - name: Upload synthetic publishing pass screenshots
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: publishing-pass-screenshots
+          path: test-results/publishing-pass/*.png
+          if-no-files-found: ignore
+          retention-days: 3
       - name: Verify provider types
         run: npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/finance-v2-provider/index.ts
