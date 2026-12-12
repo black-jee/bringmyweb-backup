@@ -192,6 +192,7 @@ jobs:
           for i in $(seq 1 30); do curl --fail --silent http://127.0.0.1:4178/tests/combined-browser/owner-nested.html >/dev/null && break; sleep 1; done
           curl --fail --silent http://127.0.0.1:4178/tests/combined-browser/owner-nested.html >/dev/null
           node tests/combined-browser/owner-nested.mjs
+          node tests/combined-browser/growth-finance.mjs
           kill "$server"
           wait "$server" || true
           VITE_AUTH_TURNSTILE_SITE_KEY=synthetic-fixture-only VITE_SITE_AFFILIATE_ENABLED=false ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/combined-captcha.log 2>&1 &
