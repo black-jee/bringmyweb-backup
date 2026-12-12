@@ -1,0 +1,15 @@
+.bmw-support-thread{display:grid;gap:.75rem;margin:1rem 0;padding:1rem;min-width:0;border:1px solid #d9d5e9;border-radius:16px;background:#faf8ff;color:#29243d}
+.bmw-support-thread header{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:.5rem}
+.bmw-support-thread h3,.bmw-support-thread p{margin:0;color:inherit;overflow-wrap:anywhere}
+.bmw-support-thread header p,.bmw-support-thread small,.bmw-support-thread time{font-size:.8rem;color:#514963}
+.bmw-support-thread button{min-height:42px;padding:.5rem .8rem;border:1px solid #b9b0cf;border-radius:9px;background:#fff;color:#42306e;font:inherit;cursor:pointer}
+.bmw-support-thread button[type=submit]{background:#6750a4;color:white;border-color:#6750a4}
+.bmw-support-thread button:disabled{opacity:.55;cursor:default}
+.bmw-support-thread form,.bmw-support-thread .bmw-thread-messages{display:grid;gap:.5rem;min-width:0}
+.bmw-support-thread textarea{width:100%;box-sizing:border-box;padding:.7rem;border:1px solid #b9b0cf;border-radius:9px;font:inherit;color:#29243d;background:#fff;resize:vertical}
+.bmw-support-thread .bmw-thread-message{display:grid;gap:.4rem;padding:.75rem;border-radius:12px;background:#fff;border:1px solid #e1ddeb;min-width:0}
+.bmw-support-thread .bmw-thread-message.is-owner{background:#ede7fa}
+.bmw-support-thread .bmw-thread-message p{white-space:pre-wrap;overflow-wrap:anywhere}
+.bmw-support-thread .bmw-thread-activity{display:grid;text-align:left;gap:.25rem;overflow-wrap:anywhere}
+.bmw-support-thread :is(button,textarea):focus-visible{outline:3px solid #6750a4;outline-offset:2px}
+@media(max-width:540px){.bmw-support-thread{padding:.75rem}.bmw-support-thread header button{width:100%}}

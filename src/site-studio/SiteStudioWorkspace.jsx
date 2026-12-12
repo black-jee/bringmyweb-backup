@@ -1,3 +1,6 @@
+import {SupportThread} from "./intelligent-support/SupportThread.jsx";
+import {SUPPORT_THREADS_ENABLED} from "./intelligent-support/support-thread-model.js";
+import CustomerHelpGuide from "./intelligent-support/CustomerHelpGuide.jsx";
 import { TemplateStartReview, CommercialPriceShowcase } from "./commercial/CommercialPriceShowcase.jsx";
 import { CommercialCheckout } from "./commercial/CommercialCheckout.jsx";
 import { CommercialBillingHistory } from "./commercial/CommercialBillingHistory.jsx";
@@ -493,7 +496,7 @@ function SiteCardLivePreview({ site, loadPreview, previewRevision }) {
 }
 
 
-function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialProjectId = "", initialKind = "review", actions }) {
+function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialProjectId = "", initialKind = "review", supportPackageId = null, actions }) {
   const [submissionKind, setSubmissionKind] = useState(initialKind==="refund"&&refundUpdatesPreview?"refund":initialKind==="message"||initialProjectId?"message":"review");
   const [rating, setRating] = useState(5);
   const [category, setCategory] = useState(initialProjectId?"technical_issue":"general_feedback");
@@ -501,6 +504,7 @@ function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialPr
   const [subject, setSubject] = useState("");
   const [message, setMessage] = useState("");
   const [tickets, setTickets] = useState([]);
+  const [threadTicket,setThreadTicket]=useState(null);
   const [historyError,setHistoryError]=useState("");
   const submissionLock=React.useRef(false);
   const [loading, setLoading] = useState(true);
@@ -610,6 +614,7 @@ ${message.trim()}` : message.trim();
       <span className="studio-kicker">WE'RE HERE TO HELP</span>
       <h1>Help &amp; Feedback</h1>
       <p className="studio-support-intro">Tell us what you need help with or share an idea to improve Bring My Web.</p>
+      <CustomerHelpGuide key={user.id} client={supabase} packageId={supportPackageId} initialProjectId={initialProjectId} initialKind={initialKind} busy={busy} onContact={()=>{if(!busy&&submissionKind!=="refund"&&!message.trim())setSubmissionKind("message");document.getElementById("studio-support-kind")?.focus();}} onHistory={()=>document.getElementById("studio-support-history-title")?.focus()}/>
       <>
         <div className="bmw-support-grid">
           <form className="bmw-support-card" onSubmit={submitTicket}>
@@ -669,14 +674,16 @@ ${message.trim()}` : message.trim();
           </form>
           {submissionKind === "refund" && <section className="bmw-support-card"><FinanceHistory client={supabase} sites={sites} refundOnly/></section>}
           <section className="bmw-support-card" aria-labelledby="studio-support-history-title">
-            <h2 id="studio-support-history-title">Your support history</h2>
+            <h2 id="studio-support-history-title" tabIndex={-1}>Your support history</h2>
             {historyError&&<p role="alert">{historyError}</p>}
             {loading ? <p role="status">Loading your messages…</p> : tickets.length ? <ul>
               {tickets.map((ticket) => <li key={ticket.ticket_id}>
                 <div><strong>{ticket.subject}</strong><small>{ticket.project_name || "General question"} · {ticket.category.replaceAll("_", " ")}</small></div>
                 <span className={"studio-support-status is-" + ticket.status}>{ticket.status.replaceAll("_", " ")}</span>
+                {SUPPORT_THREADS_ENABLED&&<button type="button" className="studio-secondary" aria-expanded={threadTicket===ticket.ticket_id} onClick={()=>setThreadTicket(v=>v===ticket.ticket_id?null:ticket.ticket_id)}>Conversation</button>}
               </li>)}
             </ul> : historyError?null:<p>No support messages yet. Your submitted requests will appear here.</p>}
+            {SUPPORT_THREADS_ENABLED&&threadTicket&&tickets.some(t=>t.ticket_id===threadTicket)&&<SupportThread key={user.id+":"+threadTicket} client={supabase} accountId={user.id} ticketId={threadTicket} onConfirmed={r=>setTickets(current=>current.map(t=>t.ticket_id===r.ticket_id?{...t,status:r.status}:t))}/>}
           </section>
         </div>
       </>
@@ -3058,7 +3065,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   </main>;
 
   if (screen === "help") return CUSTOMER_SUPPORT_ENABLED
-    ? <SiteCustomerSupportPage user={user} sites={sites} initialProjectId={supportProjectId} initialKind={supportInitialKind} onNavigate={next=>{setSupportInitialKind("review");setSupportProjectId("");setScreen(next);}} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} {...accountRefundProps} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen(v=>!v);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen(v=>!v);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setSupportInitialKind("review");setScreen("profile");}} onSignOut={onSignOut}/>}/>
+    ? <SiteCustomerSupportPage user={user} sites={sites} initialProjectId={supportProjectId} initialKind={supportInitialKind} supportPackageId={sites.some(s=>s.id===supportProjectId)?siteDraftIndex[supportProjectId]?.package_id:null} onNavigate={next=>{setSupportInitialKind("review");setSupportProjectId("");setScreen(next);}} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} {...accountRefundProps} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen(v=>!v);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen(v=>!v);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setSupportInitialKind("review");setScreen("profile");}} onSignOut={onSignOut}/>}/>
     : <StudioRefreshShell className="studio-help-disabled" activeScreen="sites" breadcrumb="My workspace" onNavigate={setScreen} onSignOut={onSignOut}><section className="studio-empty" role="status"><h1>Help &amp; Feedback is not activated</h1><p>Customer support remains unavailable until its Production release gates are approved.</p></section></StudioRefreshShell>;
 
   if (screen === "profile") return <StudioRefreshShell className="studio-profile-page" activeScreen="profile" breadcrumb="Profile & security" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} {...accountRefundProps} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>

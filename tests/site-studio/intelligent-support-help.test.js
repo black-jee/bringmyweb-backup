@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { HELP_ARTICLES, HELP_CATEGORIES, normalizeHelp, findHelpArticles, helpContext } from "../../src/site-studio/intelligent-support/help-articles.js";
+test("help article identities and categories are unique and complete",()=>{assert.equal(new Set(HELP_ARTICLES.map(a=>a.id)).size,HELP_ARTICLES.length);assert.ok(HELP_ARTICLES.every(a=>a.title&&a.body&&HELP_CATEGORIES.includes(a.category)));});
+test("empty search lists all articles",()=>assert.equal(findHelpArticles("  ").length,HELP_ARTICLES.length));
+test("search normalizes case and punctuation",()=>assert.equal(findHelpArticles("PAYMENT!")[0].id,"payment"));
+test("Hinglish query finds payment article",()=>assert.equal(findHelpArticles("paisa kat gaya")[0].id,"payment"));
+test("search and topic combine",()=>assert.deepEqual(findHelpArticles("refund","Editing"),[]));
+test("no match and non-string input are safe",()=>{assert.deepEqual(findHelpArticles("zzzzzzzz"),[]);assert.equal(normalizeHelp(null),"");});
+test("context does not infer payment or template status",()=>{assert.equal(helpContext("id","refund"),"Billing");assert.equal(helpContext("id","message"),"Publishing");assert.equal(helpContext("","review"),"All");});
+test("financial guidance never treats a debit as verified access",()=>{assert.match(HELP_ARTICLES.find(a=>a.id==="payment").body,/does not confirm publishing access/);assert.match(HELP_ARTICLES.find(a=>a.id==="refund").body,/does not approve or execute/);});
+test("guide mounts beside unchanged authorized ticket paths and refund component",async()=>{const s=await readFile(new URL("../../src/site-studio/SiteStudioWorkspace.jsx",import.meta.url),"utf8");assert.match(s,/<CustomerHelpGuide/);assert.match(s,/create_my_support_ticket_idempotent/);assert.match(s,/list_my_support_tickets/);assert.match(s,/<FinanceHistory client=\{supabase\} sites=\{sites\} refundOnly\/>/);});

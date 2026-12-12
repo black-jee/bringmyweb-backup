@@ -1,3 +1,7 @@
+import {SupportThread,SupportActivity} from "./intelligent-support/SupportThread.jsx";
+import OwnerSupportIntelligence from "./intelligent-support/OwnerSupportIntelligence.jsx";
+import {INTELLIGENCE_ENABLED} from "./intelligent-support/support-intelligence-model.js";
+import {SUPPORT_THREADS_ENABLED} from "./intelligent-support/support-thread-model.js";
 import FinanceLegacyOrderDiagnostic from "./finance-v2/FinanceLegacyOrderDiagnostic.jsx";
 import FinanceAdvancedControls from "./finance-v2/FinanceAdvancedControls.jsx";
 import FinanceReviewCentre from "./finance-v2/FinanceReviewCentre.jsx";
@@ -733,6 +737,8 @@ export default function BhavishyaDashboardApp() {
             <button type="button" className="bhavishya-secondary" disabled={supportBusy} onClick={() => void loadSupportTickets()}>Refresh inbox</button>
           </div>
           {supportError ? <p className="bhavishya-error" role="alert">{supportError}</p> : null}
+          {INTELLIGENCE_ENABLED&&verifiedOwnerId&&<OwnerSupportIntelligence key={verifiedOwnerId} client={supabase} ownerId={verifiedOwnerId} disabled={supportBusy} onOpen={openSupportTicket}/>}
+          {SUPPORT_THREADS_ENABLED&&verifiedOwnerId&&<SupportActivity key={verifiedOwnerId} client={supabase} accountId={verifiedOwnerId} disabled={supportBusy} onOpen={openSupportTicket}/>}
           <div className="bhavishya-support-layout">
             <section className="bhavishya-support-list" aria-label="Support tickets">
               {supportBusy && !supportTickets.length ? <p>Loading private inbox…</p> : supportTickets.length ? supportTickets.map((ticket) => <button type="button" key={ticket.ticket_id} className={supportTicket?.ticket_id === ticket.ticket_id ? "is-selected" : ""} onClick={() => void openSupportTicket(ticket.ticket_id)}><strong>{ticket.subject}</strong><span>{ticket.customer_email}</span><small>{ticket.project_name || "General question"} · {ticket.status.replaceAll("_", " ")}</small></button>) : <p>No tickets in this view.</p>}
@@ -748,6 +754,7 @@ export default function BhavishyaDashboardApp() {
                     {[["new","New"],["in_progress","In progress"],["resolved","Resolved"],["closed","Closed"]].map(([value,label])=><option key={value} value={value} disabled={["resolved","closed"].includes(supportTicket.status)&&value!==supportTicket.status&&value!=="in_progress"}>{label}</option>)}
                   </select>
                 </label>
+                {SUPPORT_THREADS_ENABLED&&verifiedOwnerId&&<SupportThread key={verifiedOwnerId+":"+supportTicket.ticket_id} client={supabase} accountId={verifiedOwnerId} ticketId={supportTicket.ticket_id} owner statusHint={supportTicket.status}/>}
                 <h3>Internal notes (BHAVISHYA only)</h3>
                 <ul className="bhavishya-support-notes">{supportNotes.map((note) => <li key={note.note_id}><p>{note.note}</p><small>{note.author_email || "Owner"} · {note.created_at}</small></li>)}</ul>
                 <form onSubmit={addSupportInternalNote}><label htmlFor="bhavishya-support-note">Add internal note</label><textarea id="bhavishya-support-note" rows={3} maxLength={2000} value={supportNoteDraft} onChange={(event) => setSupportNoteDraft(event.target.value)} disabled={supportBusy}/><button className="bhavishya-primary" type="submit" disabled={supportBusy || !supportNoteDraft.trim()}>Save internal note</button></form>
