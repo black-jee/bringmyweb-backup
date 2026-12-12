@@ -20,8 +20,12 @@ unset config
 assert_isolated(){
   test "$(sudo nsenter -t "$pid" -n -- ip -o link show | wc -l)" -eq 1
   sudo nsenter -t "$pid" -n -- ip -o link show lo | grep -q 'UP'
-  test -z "$(sudo nsenter -t "$pid" -n -- ip -4 route show default)"
-  test -z "$(sudo nsenter -t "$pid" -n -- ip -6 route show default)"
+  # Check command success separately from route-table emptiness.
+  local routes4 routes6
+  routes4=$(sudo nsenter -t "$pid" -n -- ip -4 route show default)
+  routes6=$(sudo nsenter -t "$pid" -n -- ip -6 route show default)
+  test -z "$routes4"
+  test -z "$routes6"
   if sudo nsenter -t "$pid" -n -- ip -4 route get 192.0.2.1 >/dev/null 2>&1; then echo 'External IPv4 route exists'; exit 1; fi
   if sudo nsenter -t "$pid" -n -- ip -6 route get 2001:db8::1 >/dev/null 2>&1; then echo 'External IPv6 route exists'; exit 1; fi
 }
