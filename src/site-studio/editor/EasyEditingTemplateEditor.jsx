@@ -22,6 +22,8 @@ import {isDraftRevisionConflict} from "../drafts/draft-service.js";
 import {canAutoSave,flowSaveStatus,readFlowContext,writeFlowContext,readConflictCopy} from "./flow-reliability.js";
 import FlowFormEditor from "./FlowFormEditor.jsx";
 import FlowCustomerView from "./FlowCustomerView.jsx";
+import FlowPublishReview from "./FlowPublishReview.jsx";
+import {publishReview,sessionChangeSummary} from "./flow-publishing.js";
 import {updateSkillForm} from "../packages/skillbridge-education/flow-form.js";
 import {flowSectionState,moveFlowSection,changeFlowSectionVisibility} from "./flow-sections.js";
 import {brandFooterMatch,updateFlowBrand,contentShortcuts} from "./flow-content.js";
@@ -117,6 +119,8 @@ export default function EasyEditingTemplateEditor({
   const isSkill=isBio&&manifest.packageId!=="tpl_biostudio_v1";
   const flowEnabled = manifest.packageId === "tpl_biostudio_v1" || manifest.packageId === SKILL_PACKAGE;
   const [flowPreview, setFlowPreview] = useState(false);
+  const [flowPublishReview,setFlowPublishReview]=useState(false);
+  const publishSessionStart=useRef(initialDocument);
   const [flowSectionFilter,setFlowSectionFilter]=useState("visible");
   const [expandedFlowSection,setExpandedFlowSection]=useState("");
   const [flowSavedLook,setFlowSavedLook]=useState(null);
@@ -352,10 +356,10 @@ export default function EasyEditingTemplateEditor({
 
   const latestSave=useRef(save);latestSave.current=save;
   useEffect(()=>{
-    if(!canAutoSave({enabled:flowEnabled,scope:Number.isSafeInteger(recoveryRevision)&&recoveryRevision>=1?recoveryScope:"",dirty:isDirty,online:flowOnline,busy:saving||Boolean(uploading),invalid:issues.length>0,blocked:Boolean(flowConflict)||flowSaveFailed,panelOpen,customizing:bioCustomizing,preview:flowPreview}))return;
+    if(!canAutoSave({enabled:flowEnabled,scope:Number.isSafeInteger(recoveryRevision)&&recoveryRevision>=1?recoveryScope:"",dirty:isDirty,online:flowOnline,busy:saving||Boolean(uploading),invalid:issues.length>0,blocked:Boolean(flowConflict)||flowSaveFailed,panelOpen,customizing:bioCustomizing,preview:flowPreview||flowPublishReview}))return;
     const timeout=window.setTimeout(()=>{if(!operationRef.current&&navigator.onLine!==false&&!conflictRef.current)void latestSave.current();},4000);
     return()=>window.clearTimeout(timeout);
-  },[flowEnabled,recoveryScope,recoveryRevision,document,isDirty,flowOnline,saving,uploading,issues.length,flowConflict,flowSaveFailed,panelOpen,bioCustomizing,flowPreview]);
+  },[flowEnabled,recoveryScope,recoveryRevision,document,isDirty,flowOnline,saving,uploading,issues.length,flowConflict,flowSaveFailed,panelOpen,bioCustomizing,flowPreview,flowPublishReview]);
   useEffect(()=>{
     if(!flowEnabled||!recoveryScope||resumeContext||flowConflict)return;
     const record=()=>writeFlowContext(bioTabStorage(),recoveryScope,{device:previewDevice,section:panelOpen?(selection?.sectionType||stackSectionType):"",panel:bioNav.panel,scroll:bioCustomizing?0:window.scrollY},document);
@@ -441,6 +445,7 @@ export default function EasyEditingTemplateEditor({
   const customerScrollRef=useRef(0);
   const toggleFlowPreview = () => { if (flowBusy) return; if(!flowPreview){customerScrollRef.current=window.scrollY;setFlowPreview(true);}else{setFlowPreview(false);window.requestAnimationFrame(()=>window.scrollTo({top:customerScrollRef.current,behavior:"instant"}));} };
   if(flowEnabled&&flowConflict==="stored")return <main className="easy-editing" data-flow-edition="true"><section className="flow-conflict-panel" role="region" aria-label="Draft conflict"><h1>A newer saved version exists.</h1><p>Your older tab recovery copy has not been applied. Download it before continuing if you want to keep those edits.</p><button type="button" onClick={exportFlowRecovery}>Download older draft copy</button><button type="button" onClick={resolveStoredConflict}>Continue with newer saved version</button><button type="button" onClick={onExit}>Exit editor</button>{error&&<p role="alert">{error}</p>}</section></main>;
+  if(flowEnabled&&flowPublishReview)return <FlowPublishReview templateName={templateName} brand={document.sections.find(s=>s.type==="header")?.props?.brandName} review={publishReview({packageId:manifest.packageId,document,definitions:sectionDefinitions,issues,online:flowOnline,conflict:Boolean(flowConflict),busy:flowBusy})} changes={sessionChangeSummary(publishSessionStart.current,document)} busy={flowBusy} error={error} onClose={()=>{if(!operationRef.current)setFlowPublishReview(false);}} onFix={type=>{if(operationRef.current)return;setFlowPublishReview(false);openStackEditing(type);}} onContinue={publish}/>;
   if(flowEnabled&&flowPreview&&Renderer)return <FlowCustomerView document={document} assetUrls={assetUrls} Renderer={Renderer} packageId={manifest.packageId} initialDevice={previewDevice} onClose={toggleFlowPreview}/>;
   return <main className="easy-editing" data-flow-edition={flowEnabled ? "true" : undefined} data-flow-preview={flowEnabled && flowPreview ? "true" : undefined} data-easy-editing-root data-theme="light" data-creative-device={isBio?previewDevice:undefined} data-creative-tour={tourStep||undefined}>
     <header className="easy-editing__bar">
@@ -455,7 +460,7 @@ export default function EasyEditingTemplateEditor({
         {!flowEnabled&&<button type="button" className="ss-editor-layout-action" data-creative-tour-target="layout" onClick={() => { if(isBio){closePanel();bioNav.navigate("hub");}else setStackModeOpen(true); }} disabled={saving || Boolean(uploading)}><LayoutTemplate size={16} aria-hidden="true"/>Change layout</button>}
         {flowEnabled&&<button type="button" aria-pressed={flowPreview} disabled={flowBusy} onClick={toggleFlowPreview}>{flowPreview?<EyeOff size={16} aria-hidden="true"/>:<Eye size={16} aria-hidden="true"/>}{flowPreview?"Edit website":"Preview"}</button>}
         <button type="button" className="easy-editing__save" data-dirty={isDirty} data-creative-tour-target="save" onClick={save} disabled={saving || Boolean(uploading) || issues.length > 0 || (flowEnabled&&(!flowOnline||Boolean(flowConflict)))}><Save size={16} aria-hidden="true"/>Save changes</button>
-        <button type="button" className="is-primary" onClick={publish} disabled={saving || Boolean(uploading) || issues.length > 0 || (flowEnabled&&(!flowOnline||Boolean(flowConflict)))}><Globe size={16} aria-hidden="true"/>Publish website</button>
+        <button type="button" className="is-primary" onClick={flowEnabled?()=>{if(operationRef.current)return;setError("");closePanel();setFlowPublishReview(true);}:publish} disabled={saving || Boolean(uploading) || (!flowEnabled&&issues.length > 0)}><Globe size={16} aria-hidden="true"/>Publish website</button>
       </div>
       {issues.length>0&&<p className="easy-editing__action-hint" role="status">Fix the highlighted content issues before saving or publishing.</p>}
     </header>

@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import bio from "../../src/site-studio/packages/bio-studio/default-data.json" with {type:"json"};
+import skill from "../../src/site-studio/packages/skillbridge-education/default-data.json" with {type:"json"};
+import {publishReview,sessionChangeSummary} from "../../src/site-studio/editor/flow-publishing.js";
+const clone=d=>JSON.parse(JSON.stringify(d));
+const args=(document,packageId="tpl_biostudio_v1")=>({document,packageId,definitions:document.sections.map(s=>({type:s.type,editor:Object.keys(s.props).map(k=>({path:"props."+k}))}))});
+test("starter content and missing WhatsApp are optional guidance, not new publish gates",()=>{const r=publishReview(args(bio));assert.equal(r.canContinue,true);assert.equal(r.blocking.length,0);assert.ok(r.suggestions.some(s=>s.target==="contact_info"));assert.ok(r.suggestions.some(s=>s.id.startsWith("sample-")));});
+test("existing validation errors block and resolve to section targets",()=>{const r=publishReview({...args(bio),issues:[{path:"$.sections[1].props.headline",message:"Invalid headline"}]});assert.equal(r.canContinue,false);assert.equal(r.blocking[0].target,bio.sections[1].type);});
+test("offline, conflict and busy never allow continuation",()=>{for(const patch of [{online:false},{conflict:true},{busy:true}])assert.equal(publishReview({...args(bio),...patch}).canContinue,false);});
+test("SkillBridge guidance uses native course and contact fields",()=>{const r=publishReview(args(skill,"tpl_skillbridge_education_v1"));assert.equal(r.canContinue,true);assert.ok(r.suggestions.some(s=>s.target==="services"));assert.ok(!r.suggestions.some(s=>s.id==="whatsapp"));});
+test("review never mutates customer draft",()=>{const d=clone(bio),before=clone(d);publishReview(args(d));assert.deepEqual(d,before);});
+test("session summary identifies changes without inventing published state",()=>{const d=clone(bio);assert.deepEqual(sessionChangeSummary(bio,d),[]);d.sections[0].props.brandName="My store";assert.ok(sessionChangeSummary(bio,d).includes("Section content, images or item details"));d.sections[1].enabled=false;assert.ok(sessionChangeSummary(bio,d).includes("Section order or visibility"));d.metadata.theme={preset:"sage"};assert.ok(sessionChangeSummary(bio,d).includes("Design or website settings"));});
