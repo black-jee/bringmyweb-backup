@@ -1,10 +1,11 @@
-import React,{useState} from "react";
+import React,{useRef,useState} from "react";
 import {Plus,Image as ImageIcon} from "lucide-react";
 import {flowCollection,searchFlowItems,changeFlowItem} from "./flow-items.js";
 import {bioFrameRatio} from "../packages/bio-studio/crop-geometry.js";
 import {creativeCropRatio} from "../packages/business-creative-presets.js";
 export default function FlowItemManager({document,manifest,setDocument,assetUrls,panel,navigate,back,uploadPhoto,busy,uploadError,onDoneItem,onEditContent}){
  const [query,setQuery]=useState(""),[adding,setAdding]=useState(false),[title,setTitle]=useState(""),[confirm,setConfirm]=useState(""),[localError,setLocalError]=useState("");
+ const addLock=useRef(false);
  const c=flowCollection(document,manifest);
  const change=action=>{if(!busy)setDocument(current=>changeFlowItem(current,manifest,action));};
  if(!c)return <div className="flow-items"><p>This collection is not available. Restore it from the Sections editor.</p>{onEditContent&&<button type="button" disabled={busy} onClick={()=>onEditContent(manifest.packageId==="tpl_biostudio_v1"?"products":"services")}>Edit website content</button>}</div>;
@@ -12,8 +13,8 @@ export default function FlowItemManager({document,manifest,setDocument,assetUrls
  const {items,definition,noun,price,section}=c,plural=noun+"s",idKey=definition.idKey||"id",id=panel.startsWith("product:")?panel.slice(8):"",item=items.find(i=>i[idKey]===id),limit=definition.maxItems;
  const shown=searchFlowItems(items,query,price),fieldFor=path=>definition.itemFields.find(f=>(f.path||f.id)===path);
  const edit=(path,value)=>{const f=fieldFor(path);if(f)change({type:"edit",id,field:f.id,value});};
- const startAdd=()=>{setTitle("");setAdding(true);setLocalError("");};
- const add=()=>{if(busy||!title.trim()||items.length>=limit)return;const newId=noun+"_"+crypto.randomUUID().replace(/-/g,"").slice(0,28);const action={type:"add",id:newId,title};if(changeFlowItem(document,manifest,action)===document){setLocalError("Could not add this item. Check the collection limit and try again.");return;}change(action);setAdding(false);setQuery("");navigate("product:"+newId);};
+ const startAdd=()=>{addLock.current=false;setTitle("");setAdding(true);setLocalError("");};
+ const add=()=>{if(addLock.current||busy||!title.trim()||items.length>=limit)return;const newId=noun+"_"+crypto.randomUUID().replace(/-/g,"").slice(0,28);const action={type:"add",id:newId,title};if(changeFlowItem(document,manifest,action)===document){setLocalError("Could not add this item. Check the collection limit and try again.");return;}addLock.current=true;change(action);setAdding(false);setQuery("");navigate("product:"+newId);};
  const photo=(row)=>assetUrls[row.assetId]?<img src={assetUrls[row.assetId]} alt={row.altText||row.title||noun}/>:<span className="bio-product-placeholder"><ImageIcon aria-hidden="true"/></span>;
  const basic=[["title",noun==="course"?"Course name":"Product name"],[price,noun==="course"?"Fee or course details":"Price · Optional"],["description","Description"]];
  const extra=definition.itemFields.filter(f=>!["title",price,"description","assetId"].includes(f.path||f.id));

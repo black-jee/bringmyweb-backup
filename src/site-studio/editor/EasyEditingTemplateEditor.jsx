@@ -361,13 +361,13 @@ export default function EasyEditingTemplateEditor({
     return()=>window.clearTimeout(timeout);
   },[flowEnabled,recoveryScope,recoveryRevision,document,isDirty,flowOnline,saving,uploading,issues.length,flowConflict,flowSaveFailed,panelOpen,bioCustomizing,flowPreview,flowPublishReview]);
   useEffect(()=>{
-    if(!flowEnabled||!recoveryScope||resumeContext||flowConflict)return;
+    if(!flowEnabled||!recoveryScope||resumeContext||flowConflict||flowPreview||flowPublishReview)return;
     const record=()=>writeFlowContext(bioTabStorage(),recoveryScope,{device:previewDevice,section:panelOpen?(selection?.sectionType||stackSectionType):"",panel:bioNav.panel,scroll:bioCustomizing?0:window.scrollY},document);
     record();
     let timer;const scroll=()=>{window.clearTimeout(timer);timer=window.setTimeout(record,200);};
     if(!bioCustomizing)window.addEventListener("scroll",scroll,{passive:true});
     return()=>{window.clearTimeout(timer);window.removeEventListener("scroll",scroll);};
-  },[flowEnabled,recoveryScope,resumeContext,flowConflict,previewDevice,panelOpen,selection,stackSectionType,bioNav.panel,bioCustomizing,document]);
+  },[flowEnabled,recoveryScope,resumeContext,flowConflict,flowPreview,flowPublishReview,previewDevice,panelOpen,selection,stackSectionType,bioNav.panel,bioCustomizing,document]);
   const restoreFlowContext=()=>{
     if(!resumeContext||saving||uploading)return;
     const c=resumeContext;setResumeContext(null);setPreviewDevice(c.device);

@@ -1,0 +1,16 @@
+import React from "react";
+import {createRoot} from "react-dom/client";
+import EasyEditingTemplateEditor from "../../src/site-studio/editor/EasyEditingTemplateEditor.jsx";
+import Bio from "../../src/site-studio/packages/bio-studio/Template.jsx";
+import Skill from "../../src/site-studio/packages/skillbridge-education/Template.jsx";
+import bm from "../../src/site-studio/packages/bio-studio/schema.json";
+import sm from "../../src/site-studio/packages/skillbridge-education/schema.json";
+import bd from "../../src/site-studio/packages/bio-studio/default-data.json";
+import sd from "../../src/site-studio/packages/skillbridge-education/default-data.json";
+import {bioRecoveryScope} from "../../src/site-studio/packages/bio-studio/draft-recovery.js";
+const skill=new URLSearchParams(location.search).get("template")==="skill";
+const manifest=skill?sm:bm,doc=structuredClone(skill?sd:bd);
+const contact=doc.sections.find(s=>s.type==="contact_info");if(!skill)contact.props.whatsapp="+919876543210";
+localStorage.setItem("bmw-creative-intro-v1","1");
+const calls=window.flowFixture={saves:0,publications:0,uploads:0,document:null};
+createRoot(document.getElementById("root")).render(<EasyEditingTemplateEditor manifest={manifest} Renderer={skill?Skill:Bio} templateName={skill?"SkillBridge":"BioStudio"} initialDocument={doc} recoveryScope={bioRecoveryScope("fixture-owner","fixture-project","fixture-draft")} recoveryRevision={1} onExit={()=>{}} onSave={async value=>{calls.saves++;calls.document=structuredClone(value);return {revision:1+calls.saves,draftId:"fixture-draft"};}} onPublish={async()=>{calls.publications++;}} onUploadImage={async()=>{calls.uploads++;throw new Error("Synthetic upload failure");}}/>);
