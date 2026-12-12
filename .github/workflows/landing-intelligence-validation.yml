@@ -8,6 +8,7 @@ on:
       - "tests/site-studio/business-home-interactions.test.js"
       - "tests/site-studio/landing-featured-templates.test.js"
       - "tests/site-studio/public-homepage-entry.test.js"
+      - "tests/site-studio/workspace-interactions.test.js"
       - "src/site-studio/commercial/landing-featured-templates.js"
       - "src/site-studio/SiteStudioApp.jsx"
       - "src/site-studio/packages/registry.js"

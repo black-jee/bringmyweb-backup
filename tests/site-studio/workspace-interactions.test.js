@@ -137,7 +137,7 @@ test("Easy Editing is bundled with the workspace instead of waiting for a deferr
 
 test("authentication entry defers the template workspace until a signed-in user is ready", () => {
   assert.match(authEntry, /import\("\.\/SiteStudioWorkspace\.jsx"\)/);
-  assert.match(authEntry, /if \(isPublicHomeRoute\) return <Suspense[^\n]+<BusinessHome\s+affiliateEnabled=\{canOpenSiteStudio&&AFFILIATE_ENABLED\}\s+supportEnabled=\{canOpenSiteStudio&&import\.meta\.env\.VITE_SITE_CUSTOMER_SUPPORT_ENABLED==="true"\}\s+legalPreview=\{canShowLegalDraft\(deploymentAccess,"\?legal-preview=1"\)\}\s*\/>/);
+  assert.match(authEntry, /if \(isPublicHomeRoute\) return <Suspense[^\n]+<BusinessHome\s+affiliateEnabled=\{canOpenSiteStudio&&AFFILIATE_ENABLED\}\s+supportEnabled=\{canOpenSiteStudio&&import\.meta\.env\.VITE_SITE_CUSTOMER_SUPPORT_ENABLED==="true"\}\s+legalPreview=\{canShowLegalDraft\(deploymentAccess,"\?legal-preview=1"\)\}\s+featuredReleases=\{showFeaturedCatalogue\?featuredReleases:\[\]\}\s*\/>/);
   assert.match(authEntry, /<LazySiteStudioWorkspace key=\{user\.id\} user=\{user\}/);
   assert.doesNotMatch(authEntry, /SITE_STUDIO_TEMPLATE_REGISTRY|createSupabaseDraftAdapter/);
   assert.match(workspace, /SITE_STUDIO_TEMPLATE_REGISTRY\.list\(\)/);
