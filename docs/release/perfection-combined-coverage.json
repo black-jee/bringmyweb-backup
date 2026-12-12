@@ -108,16 +108,16 @@
     ]
   },
   "dispatch_registration": {
-    "state": "blocked_default_workflow_absent",
+    "state": "prepared_pending_independent_review",
     "default_branch": "main",
-    "observed": "GitHub repository metadata and default-branch contents API: combined workflow absent (404). GitHub workflow_dispatch requires file on default branch.",
-    "resolution": "Do not edit main, change default branch, or introduce automatic triggers under current authorization. Separately approve a narrow isolated branch-only activation mechanism after coverage is ready; no dispatch now.",
+    "observed": "Active workflow ID 435020170; historical successful nondefault-branch manual runs 47062836536 and 47031178725. Canonical combined path absent on main.",
+    "resolution": "Owner-authorized branch-only staging; exact canonical bytes retained at registered path. No dispatch. Pending independent final review, coverage and network proof.",
     "reference": "https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow",
-    "workflow_path": ".github/workflows/perfection-combined-validation.yml",
-    "preflight": "Requires manual workflow_dispatch, independently reviewed registration, exact approved GITHUB_REPOSITORY and GITHUB_WORKFLOW_REF, existing exact SHA/branch/protected blob/coverage/network gates. Exact required gate IDs, unique 57 protected paths, 11 provisional files, event SHA and full branch ref also required. Controlled mock decision checks: 19/19. No registration change.",
-    "proposed_route": "Prefer already-active manual-validation.yml route described in existing_registered_path_option, only after separate approval and verified eligibility. Original combined workflow is unregistered; do not dispatch either existing path as-is. Disposable unconnected repository remains alternative requiring explicit approval, with Actions disabled on transfer, exact object history and audit of all workflows before any enable/dispatch.",
+    "workflow_path": ".github/workflows/manual-validation.yml",
+    "preflight": "Requires manual workflow_dispatch, independently reviewed registration, exact approved GITHUB_REPOSITORY and GITHUB_WORKFLOW_REF, existing exact SHA/branch/protected blob/coverage/network gates. Exact required gate IDs, unique 57 protected paths, 11 provisional files, event SHA and full branch ref also required. Controlled mock decision checks: 19/19. No registration change. Registered path/repository/workflow ID, canonical and registered blob/byte checks, workflow SHA and dispatch event input checks added; all previous gates retained.",
+    "proposed_route": "Existing registered manual-validation.yml path prepared on isolated candidate only; no alternative repository needed for this preparation. Do not dispatch until all mandatory gates and separate final approval.",
     "existing_registered_path_option": {
-      "state": "proposal_only_not_approved",
+      "state": "prepared_pending_independent_review",
       "repository": "black-jee/bringmyweb-backup",
       "workflow_id": 435020170,
       "workflow_path": ".github/workflows/manual-validation.yml",
@@ -126,15 +126,24 @@
       "default_sha": "5260ec5859a0e7506566bebe7976b759129c8cbd",
       "default_blob": "00ab7d2b5cad10756e964c2a02a525c002109384",
       "observed_candidate_blob": "2eba26a5b7f0aceeb20696aba02f503d4db434b6",
-      "limitation": "Default path active and workflow_dispatch exists; prior run history endpoint unavailable through connector and default version has no SHA input. Candidate path currently contains a different disposable migration/build workflow and MUST NOT be dispatched as-is. Branch input compatibility and exact registration authorization require independent review; no dispatch as a probe. Official manual-dispatch docs confirm nondefault ref and inputs generally, not branch-vs-default input-schema mismatch for this exact registered workflow. Current main and candidate commit workflow_dispatch history returned no runs; cannot infer prior successful registered-path dispatch from those two empty queries. No trial dispatch permitted.",
-      "proposal": "Prefer existing active manual path over creating another repository, subject to explicit separate approval. On only the deployment-excluded candidate branch, stage the exact reviewed combined workflow at this active path with required expected_sha input, retain existing combined source for cache/inventory checks, and update preflight to accept only explicitly approved exact repo/path/ref/expected SHA with byte-identical reviewed workflow content and existing mandatory network/coverage/protected blob checks. Preserve main and every other branch/settings. Reverify existing workflow state, required input handling, permissions, absence of hosted credentials/automatic triggers, exact branch and protected files, then request final single manual run approval. If any uncertainty persists, leave blocked and review isolated disposable repository alternative; no fallback dispatch.",
+      "limitation": "Official CLI selected-ref input collection and historical branch dispatch verified; live acceptance of new expected_sha input remains untested. No trial dispatch. Connector lacks new-run dispatch action.",
+      "proposal": "Exact canonical combined workflow staged at active path on candidate only. No dispatch or settings change.",
       "ref_input_evidence": {
         "state": "documented_not_dispatched",
         "cli_manual": "https://cli.github.com/manual/gh_workflow_run",
         "cli_source": "https://github.com/cli/cli/blob/trunk/pkg/cmd/workflow/run/run.go",
         "rest_docs": "https://docs.github.com/en/rest/actions/workflows",
         "finding": "Official CLI --ref selects workflow version; interactive runRun fetches workflow YAML via shared.GetWorkflowContent(client,repo,*workflow,ref), collects its inputs, then sends that ref and providedInputs to the resolved active workflow ID. This supports the registered-path proposal even though main's version lacks expected_sha. Actual server dispatch and prior successful run history are unverified. Connector exposes reads and reruns, not a new workflow dispatch action; if that remains true after explicit approvals, an authorized GitHub UI/CLI dispatch would be needed. No dispatch probe."
-      }
-    }
+      },
+      "historical_runs": [
+        47062836536,
+        47031178725
+      ],
+      "prepared_blob": "33c83f6b26bda0fc04d88ee809dbd9c761a1c571"
+    },
+    "repository": "black-jee/bringmyweb-backup",
+    "workflow_id": 435020170,
+    "source_workflow_path": ".github/workflows/perfection-combined-validation.yml",
+    "workflow_blob": "33c83f6b26bda0fc04d88ee809dbd9c761a1c571"
   }
 }
