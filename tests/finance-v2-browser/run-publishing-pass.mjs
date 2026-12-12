@@ -23,8 +23,13 @@ try{
    assert.equal(await history.isVisible(),false);
    await page.getByRole("region",{name:"Payments needing attention"}).waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"overview horizontal overflow");
+   const actions=[page.getByRole("region",{name:"Payments needing attention"}).getByRole("button",{name:"Check payments"}),section.getByRole("button",{name:"Refresh access"})];
+   for(const action of actions){const style=await action.evaluate(el=>{const cs=getComputedStyle(el);return {height:el.getBoundingClientRect().height,radius:parseFloat(cs.borderTopLeftRadius),color:cs.color};});assert.ok(style.height>=44,"touch target shorter than 44px");assert.ok(style.radius>=10,"unstyled browser button");assert.notEqual(style.color,"rgb(0, 0, 0)","native default action colour");}
+   assert.equal(await paid.locator(".bmw-pass-preview").evaluate(el=>Math.round(el.getBoundingClientRect().width)),76);
+   assert.equal(await paid.locator("summary").evaluate(el=>getComputedStyle(el).listStyleType),"none");
    await page.screenshot({path:"test-results/publishing-pass/"+width+"x"+height+".png",fullPage:true,animations:"disabled"});
    await trial.locator("summary").click();
+   assert.ok((await trial.getByRole("button",{name:"Extend publishing"}).boundingBox()).height>=44);
    await trial.getByRole("button",{name:"Extend publishing"}).click();
    assert.equal(await page.evaluate(()=>window.billingFixture.lastProject),"00000000-0000-4000-8000-000000000102");
    await paid.locator("summary").click();

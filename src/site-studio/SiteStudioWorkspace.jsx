@@ -2830,7 +2830,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           </div>
         </div>
         {customerIdentityPreview&&<div id="billing-profile-panel" tabIndex={-1} hidden={view!=="identity"} style={view!=="identity"?{display:"none"}:undefined}><button type="button" className="studio-secondary bmw-pass-back" onClick={()=>setView("")}>Back to payment centre</button><CustomerIdentityPanel key={user.id+":billing-identity"} client={supabase} disabled={busy}/></div> }
-        {CUSTOMER_SUPPORT_ENABLED&&<section className="bmw-pass-support-link" aria-label="Payment support"><p>Use Payment support for payment concerns.</p></section>}
+        {CUSTOMER_SUPPORT_ENABLED&&<section className="bmw-pass-support-link" aria-label="Payment support"><p className="bmw-pass-recovery-note">Use Payment support for payment concerns.</p></section>}
       </>}
       <div id="billing-legacy-panel" tabIndex={-1}><LegacyHistoryArchive archive needsRecovery={financeRecoveryRequested}><CommercialBillingHistory key={user.id+":all"} billingIdentity onBillingAttention={onLegacyAttention} client={supabase} sites={sites} disabled={busy||Boolean(reconcilingTransactionId)} onManage={site=>void openSite(site,"publish-plans")} onReconcile={reconcileTestPaymentTransaction} onRefreshAccess={()=>void loadBillingStatuses()}/></LegacyHistoryArchive></div>
       <p className="bmw-billing-footnote">Prepaid publishing · No automatic charges. Test Mode only. Test payments never activate Production access.</p>

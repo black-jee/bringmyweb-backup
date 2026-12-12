@@ -1,12 +1,13 @@
 import React from "react";
+import {Globe,RefreshCw} from "lucide-react";
 import {billingSiteIdentity} from "./billing-website-focus.js";
 import {publishingPass,passDate} from "./publishing-pass-model.js";
 function PassCard({site,pass,Preview,loadPreview,previewRevision,onManage,onPayments,disabled}){
  const identity=billingSiteIdentity(site),expiry=passDate(pass.expiry),start=passDate(pass.startsAt);
  return <article className={"bmw-pass-ticket tone-"+pass.tone} data-project-id={site.id}>
   <div className="bmw-pass-main">
-   <div className="bmw-pass-identity"><div className="bmw-billing-preview bmw-pass-preview" inert aria-hidden="true">{Preview?<Preview site={site} loadPreview={loadPreview} previewRevision={previewRevision}/>:<span>Preview unavailable</span>}</div><div><h3>{identity.name}</h3><p className="bmw-pass-reference">{identity.reference}</p><p className="bmw-pass-status">{pass.type} · {pass.active?(pass.title.includes("Ending soon")?"Ending soon":"Active"):pass.tone==="ended"?"Expired":"Access not confirmed"}</p></div></div>
-   <div className="bmw-pass-time"><strong>{pass.timeLeft||(pass.tone==="ended"?"Publishing access ended":"Check publishing access")}</strong>{pass.active&&<span>{pass.tone==="soon"?"Renewal approaching":"Publishing time remaining"}</span>}</div>
+   <div className="bmw-pass-identity"><div className="bmw-billing-preview bmw-pass-preview" inert aria-hidden="true">{Preview?<Preview site={site} loadPreview={loadPreview} previewRevision={previewRevision}/>:<span className="bmw-pass-preview-fallback"><Globe size={20}/><span>Preview unavailable</span></span>}</div><div><h3>{identity.name}</h3><p className="bmw-pass-reference">{identity.reference}</p><p className="bmw-pass-status">{pass.type} · {pass.active?(pass.title.includes("Ending soon")?"Ending soon":"Active"):pass.tone==="ended"?"Expired":"Access not confirmed"}</p></div></div>
+   <div className="bmw-pass-time"><strong>{pass.timeLeft||(pass.tone==="ended"?"Publishing access ended":"Check publishing access")}</strong>{pass.active&&<span>{pass.title.includes("Ending soon")?(pass.tone==="trial"?"Trial ending soon":"Renewal approaching"):"Publishing time remaining"}</span>}</div>
    {pass.percent!==null?<div className="bmw-pass-track" role="progressbar" aria-label="Publishing time remaining" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pass.percent)}><span style={{width:pass.percent+"%"}}/></div>:<p className="bmw-pass-unknown">Complete validity interval not confirmed.</p>}
    {expiry&&<div className="bmw-pass-expiry"><span>{pass.tone==="ended"?"Ended on":"Expires on"}</span><time dateTime={pass.expiry}><strong>{expiry.day}</strong><small>{expiry.time}</small></time></div>}
    {site.legalPublicationStatus==="held"&&<p className="fv2-info">Policy review required before public access. Check existing access before paying.</p>}
@@ -33,6 +34,6 @@ export default function PublishingPasses({sites,rows,intervals,accounts,accounts
   {!sitesLoading&&!pending&&passes.length===0&&<div className="bmw-pass-empty"><strong>{sitesUnconfirmed||failed||!accountsConfirmed?"Publishing passes not confirmed":"No publishing passes yet"}</strong><p>Draft websites stay in My Sites. Payments and earlier records are available below.</p></div>}
   {current.length>0&&<div className="bmw-pass-grid">{current.map(render)}</div>}
   {previous.length>0&&<details className="bmw-pass-previous"><summary>Previous publishing passes ({previous.length})</summary><div className="bmw-pass-grid">{previous.map(render)}</div></details>}
-  <div className="bmw-pass-refresh">{sitesUnconfirmed&&<button className="studio-secondary" type="button" disabled={disabled||sitesLoading} onClick={onReloadSites}>Retry websites</button>}{sites.length>0&&<button className="studio-secondary" type="button" disabled={disabled||pending} onClick={onRefresh}>Refresh access</button>}</div>
+  <div className="bmw-pass-refresh">{sitesUnconfirmed&&<button className="studio-secondary" type="button" disabled={disabled||sitesLoading} onClick={onReloadSites}>Retry websites</button>}{sites.length>0&&<button className="studio-secondary" type="button" disabled={disabled||pending} onClick={onRefresh}><RefreshCw size={15} aria-hidden="true"/>Refresh access</button>}</div>
  </section>;
 }
