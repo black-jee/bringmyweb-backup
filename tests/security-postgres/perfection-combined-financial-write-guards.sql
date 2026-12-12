@@ -812,10 +812,12 @@ do $acl$ declare t text;r text;priv text;begin
  foreach t in array array['commercial_test_flex_prices','commercial_test_monthly_catalogue','commercial_test_upgrade_clearances','commercial_test_upgrade_submission_intents','commercial_price_revisions','finance_v2_plan_revisions','commercial_test_upgrade_reservations','finance_v2_plans','commercial_test_checkout_release','commercial_test_exception_checkout_release','commercial_test_flex_release','commercial_test_monthly_release','finance_v2_billing_snapshot_release','finance_v2_billing_snapshots','finance_v2_refund_release','finance_v2_refund_policy_acceptances','commercial_test_settlements','commercial_test_refund_entitlement_release','site_test_payment_orders','commercial_test_upgrade_settlements','commercial_test_upgrade_activations','finance_v2_orders','finance_v2_refunds','finance_v2_settlements','site_test_payment_webhook_events','site_test_payment_upgrade_orders','site_test_payment_upgrade_webhook_events','commercial_test_order_terms','commercial_test_upgrade_credit_consumptions','finance_v2_captures','finance_v2_provider_orders','commercial_test_upgrade_captures','commercial_test_upgrade_provider_orders','finance_v2_refund_access_adjustments','commercial_test_verified_refunds','commercial_test_upgrade_verified_refunds','commercial_test_dispute_events','commercial_test_quotes','commercial_test_reservations','finance_v2_checkout_release'] loop
  execute format('alter table private.%I enable row level security',t);
  execute format('revoke all on table private.%I from public,anon,authenticated,service_role',t);
- if not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relname=t and c.relrowsecurity and not c.relforcerowsecurity) then raise exception 'RLS parity missing %',t;end if;
+ if not exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='private' and c.relname=t and c.relrowsecurity and not c.relforcerowsecurity and pg_get_userbyid(c.relowner)='postgres' and c.relacl::text='{postgres=arwdDxtm/postgres}') then raise exception 'Exact owner ACL/RLS parity missing %',t;end if;
+ if exists(select 1 from pg_attribute where attrelid=format('private.%I',t)::regclass and attnum>0 and not attisdropped and attacl is not null) then raise exception 'Unexpected column ACL %',t;end if;
  if exists(select 1 from pg_policies where schemaname='private' and tablename=t) then raise exception 'Unexpected policy %',t;end if;
  foreach r in array array['anon','authenticated','service_role'] loop
- foreach priv in array array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'] loop
+ if has_any_column_privilege(r,format('private.%I',t),'SELECT,INSERT,UPDATE,REFERENCES') then raise exception 'Unexpected direct column privilege % %',r,t;end if;
+ foreach priv in array array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'] loop
  if has_table_privilege(r,format('private.%I',t),priv) then raise exception 'Unexpected direct privilege % % %',r,t,priv;end if;
  end loop;end loop;
  end loop;
@@ -829,6 +831,21 @@ reset role;
 set local role service_role;
 do $$begin begin perform 1 from private.finance_v2_captures;raise exception 'Unexpected service-role direct read';exception when insufficient_privilege then null;end;end$$;
 reset role;
+-- Exact installed function authorization, independently verified in Testing001.
+do $financial_quote_fn_acl$
+declare n text; role_name text; obj oid; matches integer;
+begin
+ foreach n in array array['commercial_test_guard_access_bound_terms','commercial_test_guard_checkout_release','commercial_test_guard_exception_release','commercial_test_guard_flex_release','commercial_test_guard_monthly_release','commercial_test_guard_refund_lane','commercial_test_protect_order_terms','finance_v2_enforce_billing_snapshot','finance_v2_guard_order_refund_policy','commercial_test_assert_upgrade_activation_complete','guard_test_financial_association_retention','commercial_test_guard_legacy_upgrade_collision','commercial_test_guard_order_lifecycle','commercial_test_guard_refunded_upgrade_activation','commercial_test_guard_upgrade_provider_evidence','commercial_test_guard_exception_terms','commercial_test_guard_flex_terms','commercial_test_guard_monthly_terms','finance_v2_guard_legacy_initiation','commercial_test_hold_offer','commercial_test_resolve_offer_hold'] loop
+  select count(*) into matches from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='private' and p.proname=n;
+  if matches<>1 then raise exception 'Missing or ambiguous financial function: %',n;end if;
+  select p.oid into strict obj from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='private' and p.proname=n;
+  if not exists(select 1 from pg_proc p where p.oid=obj and pg_get_userbyid(p.proowner)='postgres' and p.proacl::text='{postgres=X/postgres}')
+  then raise exception 'Financial function ACL mismatch: %',n;end if;
+  foreach role_name in array array['anon','authenticated','service_role'] loop
+   if has_function_privilege(role_name,obj,'EXECUTE') then raise exception 'Financial function role privilege: % %',n,role_name;end if;
+  end loop;
+ end loop;
+end $financial_quote_fn_acl$;
 rollback to savepoint quote_cutover_guard_replay;
 \echo QUOTE_CUTOVER_AND_FINANCIAL_TABLE_ACL_REPLAY_PASSED
 
@@ -1129,3 +1146,18 @@ begin
 end $ledger_guard$;
 rollback to savepoint schema_ledger_guard_cases;
 \echo SCOPED_SCHEMA_READINESS_AND_DEFERRED_LEDGER_GUARDS_PREPARED
+-- Exact installed function authorization, independently verified in Testing001.
+do $financial_ledger_fn_acl$
+declare n text; role_name text; obj oid; matches integer;
+begin
+ foreach n in array array['commercial_test_lock_affiliate_evidence','commercial_test_assert_upgrade_financial_hold_clear','commercial_test_assert_upgrade_ledger_complete','site_studio_schema_installation_ready','commercial_test_guard_upgrade_financial_hold','commercial_test_upgrade_ledger_constraint','guard_site_studio_payment_order_creation'] loop
+  select count(*) into matches from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='private' and p.proname=n;
+  if matches<>1 then raise exception 'Missing or ambiguous financial function: %',n;end if;
+  select p.oid into strict obj from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='private' and p.proname=n;
+  if not exists(select 1 from pg_proc p where p.oid=obj and pg_get_userbyid(p.proowner)='postgres' and p.proacl::text='{postgres=X/postgres}')
+  then raise exception 'Financial function ACL mismatch: %',n;end if;
+  foreach role_name in array array['anon','authenticated','service_role'] loop
+   if has_function_privilege(role_name,obj,'EXECUTE') then raise exception 'Financial function role privilege: % %',n,role_name;end if;
+  end loop;
+ end loop;
+end $financial_ledger_fn_acl$;
