@@ -18,6 +18,7 @@ import {
 } from "./simple-editor-collections.js";
 import "./easy-editing.css";
 import {getSmartStartSteps} from "./smart-start.js";
+import {brandFooterMatch,updateFlowBrand,contentShortcuts} from "./flow-content.js";
 import StackModeDirectWorkspace from "./StackModeDirectWorkspace.jsx";
 import SampleReviewNotice from "./SampleReviewNotice.jsx";
 import EditorPreviewMode from "./EditorPreviewMode.jsx";
@@ -110,6 +111,8 @@ export default function EasyEditingTemplateEditor({
   const isSkill=isBio&&manifest.packageId!=="tpl_biostudio_v1";
   const flowEnabled = manifest.packageId === "tpl_biostudio_v1" || manifest.packageId === SKILL_PACKAGE;
   const [flowPreview, setFlowPreview] = useState(false);
+  const [syncBrandFooter,setSyncBrandFooter]=useState(false);
+  useEffect(()=>setSyncBrandFooter(false),[recoveryScope,manifest.packageId]);
   const [smartStartDismissed,setSmartStartDismissed]=useState(()=>{try{return Boolean(recoveryScope&&bioTabStorage()?.getItem("bmw-smart-start-v1:"+recoveryScope)==="1");}catch{return false;}});
   useEffect(()=>{try{setSmartStartDismissed(Boolean(recoveryScope&&bioTabStorage()?.getItem("bmw-smart-start-v1:"+recoveryScope)==="1"));}catch{setSmartStartDismissed(false);}},[recoveryScope]);
   const setSmartStartVisibility=visible=>{setSmartStartDismissed(!visible);try{if(recoveryScope){const storage=bioTabStorage();if(visible)storage?.removeItem("bmw-smart-start-v1:"+recoveryScope);else storage?.setItem("bmw-smart-start-v1:"+recoveryScope,"1");}}catch{}};
@@ -147,6 +150,8 @@ export default function EasyEditingTemplateEditor({
   const smartSteps = useMemo(()=>flowEnabled?getSmartStartSteps(manifest.packageId,document,editingContract.sections):[],[flowEnabled,manifest.packageId,document,editingContract]);
   const smartCompleted = smartSteps.filter(step=>step.complete).length;
   const smartNext = smartSteps.find(step=>!step.complete);
+  const quickContent=useMemo(()=>flowEnabled?contentShortcuts(manifest.packageId,document,editingContract.sections):[],[flowEnabled,manifest.packageId,document,editingContract]);
+  const footerCanSync=flowEnabled&&Boolean(brandFooterMatch(manifest.packageId,document));
   const sectionLabels = useMemo(() => new Map((manifest.showcase?.slides || []).map((item) => [item.sectionType, item.label])), [manifest]);
   const labelForSection = (definition) => sectionLabels.get(definition.type) || humanize(definition.type);
   const selectedSection = document.sections.find((section) => section.type === selection?.sectionType);
@@ -174,7 +179,8 @@ export default function EasyEditingTemplateEditor({
   useEffect(() => { onDirtyChange?.(isDirty); }, [isDirty, onDirtyChange]);
   useEffect(()=>{if(!isBio||(!uploading&&!saving&&!(isDirty&&(!recoveryScope||recoveryWarning))))return;const warn=event=>{event.preventDefault();event.returnValue="";};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);},[isBio,isDirty,recoveryScope,recoveryWarning,uploading,saving]);
 
-  const updateField = (sectionType, path, value) => { if (saving) return; setDocument((current) => ({
+  const updateBrand = value => { if (saving || operationRef.current) return; setDocument(current=>updateFlowBrand(manifest.packageId,current,value,syncBrandFooter)); };
+  const updateField = (sectionType, path, value) => { if (saving) return; if(flowEnabled&&sectionType==="header"&&path==="props.brandName"){updateBrand(value);return;} if(flowEnabled&&sectionType==="footer"&&path==="props.copyrightText")setSyncBrandFooter(false); setDocument((current) => ({
     ...current,
     sections: current.sections.map((section) => section.type === sectionType
       ? { ...section, props: writePath(section.props, path, value) }
@@ -350,6 +356,7 @@ export default function EasyEditingTemplateEditor({
     if (dragRef.current?.pointerId === event.pointerId) dragRef.current = null;
   };
 
+  const renderBrandSync = () => flowEnabled && <div className="flow-content-sync"><label><input type="checkbox" checked={syncBrandFooter&&footerCanSync} disabled={saving||Boolean(uploading)||!footerCanSync} onChange={event=>setSyncBrandFooter(event.target.checked)}/> Update matching footer text with my name</label><small>{footerCanSync?"Optional for this editing session. Turn off to keep the footer independent.":"Custom or unavailable footer text stays independent. Edit it separately."}</small></div>;
   const renderField = (definition, field, prefix = "stack") => (
     <div className="easy-editing__field" key={prefix + "-" + definition.type + "-" + field.id}>
       <label htmlFor={"easy-" + prefix + "-" + definition.type + "-" + field.id}>{field.label || humanize(field.id)}</label>
@@ -365,12 +372,14 @@ export default function EasyEditingTemplateEditor({
         onUpload={(event) => upload(definition.type, field.path, event)}
         onUploadCollection={(event, itemId, itemFieldId) => uploadCollection(definition.type, field.path, event, itemId, itemFieldId)}
       />
+      {definition.type==="header"&&field.path==="props.brandName"&&renderBrandSync()}
     </div>
   );
 
   const flowBusy = saving || Boolean(uploading);
   const openFlowDesign = () => { if (flowBusy) return; setFlowPreview(false); closePanel(); bioNav.navigate("hub"); };
-  const openFlowContent = () => { if (flowBusy) return; setFlowPreview(false); openStackEditing(); };
+  const openFlowContent = () => { if (flowBusy) return; if(!quickContent.length){setFlowPreview(false); openStackEditing();return;} setFlowPreview(false); clearCanvasSelection(); setSelection(null); setPanelMode("content"); setPanelOpen(true); };
+  const openQuickContent = entry => { if (flowBusy) return; const next=resolveSimpleEditorPreviewSelection(editingContract,document,entry.sectionId,entry.path); if(!next)return; clearCanvasSelection();setSelection(next);setPanelMode("element");setPanelOpen(true); };
   const openFlowSections = () => { if (flowBusy) return; setFlowPreview(false); clearCanvasSelection(); setSelection(null); setPanelMode("sections"); setPanelOpen(true); };
   const toggleFlowPreview = () => { if (flowBusy) return; closePanel(); setIntroOpen(false); setFlowPreview(value => !value); };
   return <main className="easy-editing" data-flow-edition={flowEnabled ? "true" : undefined} data-flow-preview={flowEnabled && flowPreview ? "true" : undefined} data-easy-editing-root data-theme="light" data-creative-device={isBio?previewDevice:undefined} data-creative-tour={tourStep||undefined}>
@@ -413,17 +422,19 @@ export default function EasyEditingTemplateEditor({
     {panelOpen && !bioCustomizing && <aside
       className={"easy-editing__panel" + (panelMode === "stack" ? " is-stack-mode" : "")}
       role="dialog"
-      aria-label={panelMode === "sections" ? "Manage website sections" : panelMode === "stack" ? "Stack editing panel" : "Edit selected website content"}
+      aria-label={panelMode === "content" ? "Edit website content" : panelMode === "sections" ? "Manage website sections" : panelMode === "stack" ? "Stack editing panel" : "Edit selected website content"}
       style={{ "--easy-panel-x": panelOffset.x + "px", "--easy-panel-y": panelOffset.y + "px" }}
     >
       <div className="easy-editing__panel-head" onPointerDown={startPanelDrag} onPointerMove={movePanelDrag} onPointerUp={stopPanelDrag} onPointerCancel={stopPanelDrag}>
-        <div className="easy-editing__panel-title"><span>{panelMode === "sections" ? "YOUR WEBSITE" : panelMode === "stack" ? "EDIT PAGE SECTION" : "EDIT SELECTED ITEM"}</span><h2>{panelMode === "sections" ? "Website sections" : panelMode === "stack" ? (activeStackDefinition ? labelForSection(activeStackDefinition) : "Website sections") : (selectedField ? elementTitle : "Select an item")}</h2><p>{panelMode === "sections" ? "Choose a section to edit, hide or restore." : panelMode === "stack" ? "Choose a part of your page to edit." : (selectedDefinition ? labelForSection(selectedDefinition) : "Tap an editable item on the website")}</p></div>
+        <div className="easy-editing__panel-title"><span>{panelMode === "content" ? "YOUR WEBSITE" : panelMode === "sections" ? "YOUR WEBSITE" : panelMode === "stack" ? "EDIT PAGE SECTION" : "EDIT SELECTED ITEM"}</span><h2>{panelMode === "content" ? "Edit content" : panelMode === "sections" ? "Website sections" : panelMode === "stack" ? (activeStackDefinition ? labelForSection(activeStackDefinition) : "Website sections") : (selectedField ? elementTitle : "Select an item")}</h2><p>{panelMode === "content" ? "Choose a detail to change." : panelMode === "sections" ? "Choose a section to edit, hide or restore." : panelMode === "stack" ? "Choose a part of your page to edit." : (selectedDefinition ? labelForSection(selectedDefinition) : "Tap an editable item on the website")}</p></div>
         <button type="button" aria-label="Close editing panel" onClick={closePanel}>×</button>
       </div>
-      {panelMode !== "sections" && <div className="easy-editing__mode-switch" role="tablist" aria-label="Easy Editing method">
+      {panelMode !== "sections" && panelMode !== "content" && <div className="easy-editing__mode-switch" role="tablist" aria-label="Easy Editing method">
         <button type="button" role="tab" aria-selected={panelMode === "element"} className={panelMode === "element" ? "is-active" : ""} onClick={() => setPanelMode("element")}>Selected item</button>
         <button type="button" role="tab" aria-selected={panelMode === "stack"} className={panelMode === "stack" ? "is-active" : ""} onClick={() => openStackEditing()}>Page sections</button>
       </div>}
+      {panelMode==="content"&&<div className="easy-editing__panel-body flow-content-list">{quickContent.map(entry=><button type="button" className="easy-editing__secondary" key={entry.type+entry.path} disabled={flowBusy} onClick={()=>openQuickContent(entry)}>{entry.label}<span aria-hidden="true">›</span></button>)}<button type="button" className="easy-editing__secondary" disabled={flowBusy} onClick={()=>openStackEditing()}>All content and photos<span aria-hidden="true">›</span></button></div>}
+      {flowEnabled && panelMode === "element" && <button type="button" className="easy-editing__text-button" onClick={openFlowContent} disabled={flowBusy}>← All content</button>}
       {flowEnabled && panelMode === "stack" && <button type="button" className="easy-editing__text-button" onClick={openFlowSections} disabled={flowBusy}>← All sections</button>}
       {panelMode === "sections" && <div className="easy-editing__panel-body flow-section-list">
         {sectionDefinitions.map(definition => {
@@ -456,6 +467,8 @@ export default function EasyEditingTemplateEditor({
               : upload(selection.sectionType, selectedField.path, event)}
             onUploadCollection={(event, itemId, itemFieldId) => uploadCollection(selection.sectionType, selectedField.path, event, itemId, itemFieldId)}
           />
+          {!selectedItemField&&selection.sectionType==="header"&&selectedField.path==="props.brandName"&&renderBrandSync()}
+          {!selectedItemField&&flowEnabled&&manifest.packageId==="tpl_biostudio_v1"&&selection.sectionType==="contact_info"&&selectedField.path==="props.whatsapp"&&<small className="easy-editing__note">Product and contact WhatsApp buttons use this number automatically.</small>}
         </div>
         <button type="button" className="easy-editing__text-button" onClick={() => openStackEditing(selection.sectionType)}>Edit full {labelForSection(selectedDefinition).toLowerCase()} section</button>
       </div>}
@@ -482,7 +495,7 @@ export default function EasyEditingTemplateEditor({
       </>}
       <footer className="easy-editing__panel-footer"><span>Done closes this panel. Save changes stores your draft.</span><button type="button" disabled={saving||Boolean(uploading)} onClick={closePanel}>Done</button></footer>
     </aside>}
-    {bioCustomizing && <StackModeErrorBoundary onClose={bioNav.exit}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onClose={bioNav.exit} previewDevice={previewDevice} onPreviewDeviceChange={setPreviewDevice} showSampleImages={showSampleImages} onShowSampleImagesChange={setShowSampleImages} bioNav={bioNav} bioTools={{onDoneItem:async()=>{if(await save())bioNav.back();},onEditContent:type=>{bioNav.exit();openStackEditing(type);},uploadPhoto:uploadBioPhoto,saving,busy:saving||Boolean(uploading),uploadError:error,canUndo,canRedo,undo,redo,isDirty,recoveryWarning,recoveryProtected:Boolean(recoveryScope)&&!recoveryWarning}}/></StackModeErrorBoundary>}
+    {bioCustomizing && <StackModeErrorBoundary onClose={bioNav.exit}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onClose={bioNav.exit} previewDevice={previewDevice} onPreviewDeviceChange={setPreviewDevice} showSampleImages={showSampleImages} onShowSampleImagesChange={setShowSampleImages} bioNav={bioNav} bioTools={{onEditBrand:flowEnabled?updateBrand:undefined,onDoneItem:async()=>{if(await save())bioNav.back();},onEditContent:type=>{bioNav.exit();openStackEditing(type);},uploadPhoto:uploadBioPhoto,saving,busy:saving||Boolean(uploading),uploadError:error,canUndo,canRedo,undo,redo,isDirty,recoveryWarning,recoveryProtected:Boolean(recoveryScope)&&!recoveryWarning}}/></StackModeErrorBoundary>}
     {tourStep>0&&!flowPreview&&!introOpen&&!(isBio&&bioNav.crop)&&<aside className="creative-tour" role="region" aria-label="Editing tutorial" aria-live="polite"><small>GETTING STARTED · {tourStep} OF 4</small><strong>{["","Start with Design","Explore your website","Return to Creative Studio","Save your changes"][tourStep]}</strong><p>{["","Open Design to see the customization workspace.","Tap a website section to explore layouts, or use the design tools. Changes are yours to keep or undo.","Choose Done when ready. Your selected preview device will remain the same.","Use Save changes to store your draft. Publishing is a separate action."][tourStep]}</p><div>{tourStep===1?<button type="button" disabled={saving||Boolean(uploading)} onClick={()=>{closePanel();bioNav.navigate("hub");}}>Open Design</button>:tourStep===2?<button type="button" onClick={()=>setTourStep(3)}>Next</button>:tourStep===3?<button type="button" disabled={saving||Boolean(uploading)} onClick={()=>bioNav.exit()}>Return to editor</button>:<button type="button" onClick={finishTour}>Finish tutorial</button>}<button type="button" onClick={finishTour}>Skip tutorial</button></div></aside>}
     {isBio && bioNav.crop && <BioPhotoEditor file={bioNav.crop.file} ratio={bioNav.crop.ratio} onCancel={()=>bioNav.finish(null)} onApply={file=>bioNav.finish(file)}/>}
     {stackModeOpen && <StackModeErrorBoundary onClose={() => setStackModeOpen(false)}><StackModeDirectWorkspace manifest={manifest} document={document} setDocument={setDocument} assetUrls={assetUrls} Renderer={Renderer} onUploadImage={onUploadImage} onAssetUploaded={(result) => setAssetUrls((current) => ({ ...current, [result.assetId]: result.publicUrl }))} onClose={() => setStackModeOpen(false)} /></StackModeErrorBoundary>}

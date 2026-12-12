@@ -170,3 +170,11 @@
 .flow-smart-start button:focus-visible,.flow-start-resume:focus-visible{outline:2px solid #4169C9;outline-offset:2px}
 .flow-start-primary:disabled,.flow-start-resume:disabled{opacity:.55;cursor:not-allowed}
 @media(max-width:460px){.flow-smart-start-next .flow-start-primary{width:100%}}
+
+/* Phase 03: compact manifest-backed content shortcuts and opt-in sync. */
+.flow-content-list{display:grid;gap:8px;align-content:start}
+.flow-content-list>button{justify-content:space-between;text-align:left;min-height:46px;background:#F8FAFF;border-color:#B8C8DF;color:#25344E}
+.flow-content-sync{display:grid;gap:6px;padding:10px;border:1px solid #B8C8DF;border-radius:10px;background:#E7EDF7;color:#25344E}
+.flow-content-sync label{display:flex;align-items:center;gap:8px;min-height:40px;font-size:12px}
+.flow-content-sync input{flex:none;width:20px;height:20px;accent-color:#4169C9}
+.flow-content-sync small{color:#536580;font:500 11px/1.5 system-ui}
