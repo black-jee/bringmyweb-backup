@@ -7,7 +7,7 @@ import { CommercialBillingHistory } from "./commercial/CommercialBillingHistory.
 import FinancePublish from "./finance-v2/FinancePublish.jsx";
 import FinanceHistory,{LegacyHistoryArchive,validateFinanceHistory} from "./finance-v2/FinanceHistory.jsx";
 import {useMySitesCardStatus} from "./refresh/use-my-sites-card-status.js";
-import {createLatestSiteRead,mapSiteReads,withSitePreviewDeadline} from "./refresh/my-sites-read-lifecycle.js";
+import {createLatestSiteRead,mapSiteReads,withSitePreviewDeadline,workspaceHistoryProject} from "./refresh/my-sites-read-lifecycle.js";
 import FinanceWebsiteAccess from "./finance-v2/FinanceWebsiteAccess.jsx";
 import CustomerIdentityPanel,{customerIdentityPreview} from "./finance-v2/CustomerIdentityPanel.jsx";
 import {CustomerDiscovery} from "./finance-v2/CustomerDiscovery.jsx";
@@ -768,7 +768,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const replaceTemplateStartHistory=React.useRef(false);
   const [showTemplateSamples, setShowTemplateSamples] = useState(true);
   const [templatePaletteSelections, setTemplatePaletteSelections] = useState({});
-  const [screen, setScreenState] = useState(() => { const params = new URLSearchParams(window.location.search); const requested = params.get("page"); if (["publish-plans","test-payments"].includes(requested) && !params.get("project")) return "sites"; const allowed = ["sites", "templates", "template-preview", ...(COMMERCIAL_PRICING_PREVIEW ? ["template-start"] : []), "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return requested === "affiliate" ? (AFFILIATE_ENABLED ? "affiliate" : "sites") : IS_PRODUCTION_DEPLOYMENT && requested === "test-payments" ? "sites" : allowed.includes(requested) ? requested : "sites"; });
+  const [screen, setScreenState] = useState(() => { const params = new URLSearchParams(window.location.search); const requested = params.get("page"); if (["publish-plans","test-payments","inbox"].includes(requested) && !params.get("project")) return "sites"; const allowed = ["sites", "templates", "template-preview", ...(COMMERCIAL_PRICING_PREVIEW ? ["template-start"] : []), "site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox", "profile", "billing", "test-payments", "help"]; return requested === "affiliate" ? (AFFILIATE_ENABLED ? "affiliate" : "sites") : IS_PRODUCTION_DEPLOYMENT && requested === "test-payments" ? "sites" : allowed.includes(requested) ? requested : "sites"; });
   const [activeDraft, setActiveDraft] = useState(null);
   useEffect(()=>{if(screen!=="billing")setFinanceRecoveryRequested(false);},[screen]);
   useEffect(()=>{if(screen!=="publish-plans")setCommercialSelection(null);
@@ -859,8 +859,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const r2ImageScope = useMemo(() => createR2ImageScope(), [user.id]);
   const activeImageLeaseRef = React.useRef(null);
   const workspaceLoadScope = useMemo(() => createWorkspaceLoadScope(r2ImageScope), [r2ImageScope]);
+  const inboxRequestRef = React.useRef(0);
   const setScreen = useCallback((next) => {
     if (next === "affiliate" && !AFFILIATE_ENABLED) return;
+    if (next !== "inbox") { ++inboxRequestRef.current; setInboxLoading(false); }
     if (workspaceLoadScope.isPending() || ["sites", "templates", "template-preview", "template-start", "profile", "billing", "help", "inbox", "affiliate"].includes(next)) {
       if (workspaceLoadScope.close()) { setBusy(false); setRouteRestoring(false); }
       activeImageLeaseRef.current = null;
@@ -880,6 +882,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         if (workspaceLoadScope.close()) { setBusy(false); setRouteRestoring(false); }
         activeImageLeaseRef.current = null;
         siteListRead.close();
+        ++inboxRequestRef.current;
         thumbnailPreviewCacheRef.current.clear();
         setAssetUrls({});
       }
@@ -888,6 +891,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       data?.subscription?.unsubscribe();
       workspaceLoadScope.close();
       siteListRead.close();
+      ++inboxRequestRef.current;
       thumbnailPreviewCacheRef.current.clear();
     };
   }, [workspaceLoadScope, user.id,siteListRead]);
@@ -919,7 +923,6 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [editorDirty, setEditorDirty] = useState(false);
   const screenRef = React.useRef(screen);
   const editorDirtyRef = React.useRef(editorDirty);
-  const inboxRequestRef = React.useRef(0);
   screenRef.current = screen;
   useEffect(() => {
     if (screen !== "publish-plans" && paymentConsentResolver.current) resolvePaymentConsent(false);
@@ -1331,24 +1334,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         if (siteError) throw siteError;
         if (!site) throw new Error("This website is unavailable in your workspace.");
         if (requestedPage === "inbox") {
-          const [{ data: rows, error: inboxError }, { data: structuredRows, error: structuredError }] = await Promise.all([
-            withWorkspaceRequestTimeout(
-              supabase.from("site_enquiries").select("id,sender_name,sender_email,sender_phone,message,created_at").eq("project_id", site.id).eq("owner_user_id", user.id).order("created_at", { ascending: false }),
-              "Restoring your enquiries"
-            ),
-            withWorkspaceRequestTimeout(
-              supabase.from("site_form_submissions").select("id,form_id,form_version,form_title_snapshot,answers_snapshot,summary_snapshot,status,submitted_at,expires_at,retention_anchor_pending").eq("project_id", site.id).order("submitted_at", { ascending: false }),
-              "Restoring your form responses"
-            )
-          ]);
-          if (inboxError) throw inboxError;
-          if (structuredError) throw structuredError;
           if (!active || !request.isCurrent()) return;
-          setInboxSite(site);
-          setEnquiries(rows || []);
-          setStructuredSubmissions(structuredRows || []);
-          setEnquiryCounts((current) => ({ ...current, [site.id]: (rows || []).length + (structuredRows || []).length }));
-          setInboxLoading(false);
+          // Reuse the normal inbox loader after owner-scoped project restoration.
+          await openEnquiries(site);
           return;
         }
         const { data: draft, error: draftError } = await withWorkspaceRequestTimeout(
@@ -1445,6 +1433,19 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           return;
         }
       }
+      // Inbox history must restore the exact owned project, not a stale draft or inbox.
+      if (next === "inbox") {
+        if (currentUrl.searchParams.get("project")) {
+          window.location.reload();
+          return;
+        }
+        currentUrl.searchParams.delete("page");
+        window.history.replaceState({siteStudioScreen:"sites"},"",currentUrl.href);
+        screenUrlRef.current=currentUrl.href;
+        setScreen("sites");
+        setInboxSite(null);
+        return;
+      }
       screenUrlRef.current = currentUrl.href;
       const templateId = currentUrl.searchParams.get("template");
       if (templateId && activeTemplatePackages.some((item) => item.manifest.packageId === templateId)) setSelectedTemplateId(templateId);
@@ -1466,7 +1467,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     if (screen === "sites") { url.searchParams.delete("page"); url.searchParams.delete("project"); url.searchParams.delete("template"); }
     else {
       url.searchParams.set("page", screen);
-      const projectId = activeDraft?.projectId || inboxSite?.id;
+      const projectId = workspaceHistoryProject(screen,activeDraft?.projectId,inboxSite?.id);
       if (["site-preview", "privacy-settings", "publish-plans", "test-payments", "editor-mode", "editor", "easy-editor", "advanced-editor", "professional-editor", "inbox"].includes(screen) && projectId) url.searchParams.set("project", projectId);
       else url.searchParams.delete("project");
       if (screen === "template-preview" || screen === "template-start") {
@@ -1596,6 +1597,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       } catch {
         // The private enquiry inbox remains available even if package metadata cannot be resolved.
       }
+      if (requestId !== inboxRequestRef.current) return;
       const [{ data, count:legacyTotal,error: queryError }, { data: structuredRows,count:structuredTotal,error: structuredError }] = await Promise.all([
         supabase.from("site_enquiries")
           .select("id,sender_name,sender_email,sender_phone,message,created_at",{count:"exact"})
@@ -1621,6 +1623,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
 
   const updateStructuredSubmissionStatus = async (submission, status) => {
     if (!inboxSite?.id || !submission?.id) return;
+    const requestId=inboxRequestRef.current;
     setError("");
     try {
       const { data, error: updateError } = await supabase
@@ -1632,9 +1635,9 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         .maybeSingle();
       if (updateError) throw updateError;
       if (!data?.id) throw new Error("This response could not be updated. Refresh the inbox and try again.");
-      setStructuredSubmissions(current => current.map(item => item.id === data.id ? { ...item, status: data.status } : item));
+      if (requestId === inboxRequestRef.current) setStructuredSubmissions(current => current.map(item => item.id === data.id ? { ...item, status: data.status } : item));
     } catch (reason) {
-      setError(reason.message || "Could not update this form response.");
+      if (requestId === inboxRequestRef.current) setError(reason.message || "Could not update this form response.");
     }
   };
 
