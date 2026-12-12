@@ -2,9 +2,9 @@
 import {createClient} from "npm:@supabase/supabase-js@2.57.0";
 import {composeSupportProvider} from "../../proposals/intelligent-support-ai/server-connector.mjs";
 const testing="https://vctyqqzedytovfsayqae.supabase.co";
-const env=(name:string)=>Deno.env.get(name);
+
 const disabled=()=>new Response(JSON.stringify({error:"support_provider_disabled"}),{status:503,headers:{"Content-Type":"application/json","Cache-Control":"no-store"}});
-Deno.serve(async request=>{
+export function createEndpoint({env,makeClient=createClient,transport=fetch}:{env:(name:string)=>string|undefined,makeClient?:typeof createClient,transport?:typeof fetch}){return async (request:Request)=>{
  const url=env("SUPABASE_URL");
  if(url!==testing||env("SUPPORT_PROVIDER_ENABLED")!=="true"||env("SUPPORT_PROVIDER_ENVIRONMENT")!=="preview")return disabled();
  const origin=request.headers.get("origin");
@@ -15,10 +15,11 @@ Deno.serve(async request=>{
  const anon=env("SUPABASE_ANON_KEY"),service=env("SUPABASE_SERVICE_ROLE_KEY");
  if(!anon||!service)return disabled();
  const options={auth:{persistSession:false,autoRefreshToken:false}};
- const authClient=createClient(url,anon,options),serviceClient=createClient(url,service,options);
+ const authClient=makeClient(url,anon,options),serviceClient=makeClient(url,service,options);
  const readConfig=()=>({deployment:env("SUPPORT_PROVIDER_ENVIRONMENT"),supabaseUrl:url,enabled:env("SUPPORT_PROVIDER_ENABLED")==="true",mode:"free_provider",eligibilityReviewed:env("SUPPORT_PROVIDER_ELIGIBILITY_REVIEWED")==="true",privacyReviewed:env("SUPPORT_PROVIDER_PRIVACY_REVIEWED")==="true",freeProjectVerified:env("SUPPORT_PROVIDER_FREE_PROJECT_VERIFIED")==="true",paidAuthorized:env("SUPPORT_PROVIDER_PAID_AUTHORIZED")!=="false",model:env("SUPPORT_PROVIDER_MODEL")});
- const handler=composeSupportProvider({authClient,serviceClient,accountActive:async(id:string)=>{const r=await serviceClient.rpc("is_account_active_for_user",{p_user_id:id});return !r.error&&r.data===true;},readConfig,readSecret:env,transport:fetch});
+ const handler=composeSupportProvider({authClient,serviceClient,accountActive:async(id:string)=>{const r=await serviceClient.rpc("is_account_active_for_user",{p_user_id:id});return !r.error&&r.data===true;},readConfig,readSecret:env,transport});
  const response=await handler(request);
  const merged=new Headers(response.headers);for(const [key,value] of Object.entries(headers))merged.set(key,value);
  return new Response(response.body,{status:response.status,headers:merged});
-});
+};}
+if(import.meta.main)Deno.serve(createEndpoint({env:name=>Deno.env.get(name)}));
