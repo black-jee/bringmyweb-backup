@@ -2,9 +2,10 @@ import React,{useEffect,useState} from "react";
 import {normalizeEntitlement} from "../entitlement-ui.js";
 import {publishingAccessLabel} from "./publishing-access-label.js";
 import "./finance-v2-publish.css";
+import {billingWebsitePresentation} from "./billing-website-presentation.js";
 
 // Presentation only: never infer payment eligibility or active access from a raw billing row.
-export default function FinanceWebsiteAccess({client,sites=[],disabled=false,onManage,onCreate}){
+export default function FinanceWebsiteAccess({client,sites=[],disabled=false,onManage,onCreate,billingView=false}){
  const ids=JSON.stringify([...new Set(sites.map(s=>s.id))].sort());
  const [result,setResult]=useState({scope:"",rows:{}});
  const [revision,setRevision]=useState(0);
@@ -23,10 +24,21 @@ export default function FinanceWebsiteAccess({client,sites=[],disabled=false,onM
   return()=>{live=false;controller.abort();clearTimeout(timeout);};
  },[client,ids,revision]);
  const rows=result.scope===ids?result.rows:{};
+ const [clock,setClock]=useState(()=>Date.now());
+ useEffect(()=>{if(!billingView)return;setClock(Date.now());const timer=setInterval(()=>setClock(Date.now()),15000);return()=>clearInterval(timer);},[billingView]);
  return <section className="fv2-card fv2-history" aria-label="Website publishing access">
  <header className="fv2-section-heading"><h2>Your websites</h2><p>Every website has its own publishing access. Editing and saving are free.</p></header>
  {sites.length===0?<div className="fv2-empty"><strong>No websites yet</strong><p>Create your first website to explore publishing.</p><button className="studio-primary" type="button" disabled={disabled} onClick={onCreate}>Browse templates</button></div>:sites.map(site=>{
   const entry=rows[site.id],presentation=publishingAccessLabel(entry);
+  if(billingView){
+   const v=billingWebsitePresentation(entry,clock),name=site.name||"Saved website";
+   return <article key={site.id} className="fv2-history-record bmw-billing-site-card">
+    <div className="bmw-billing-site-heading"><span className="bmw-billing-site-mark" aria-hidden="true">{Array.from(name.trim())[0]?.toUpperCase()||"W"}</span><div><h3>{name}</h3><p className={"bmw-billing-site-status tone-"+v.tone}>{v.title}</p></div></div>
+    {v.expiry?<div className={"bmw-billing-validity tone-"+v.tone}>{v.timeLeft&&<strong>{v.timeLeft}</strong>}<span>{v.expiryLabel} <time dateTime={v.expiry}>{new Date(v.expiry).toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"})}</time></span></div>:<p>{v.note}</p>}
+    {site.legalPublicationStatus==="held"&&<p role="status">Policy review required before public access. Check your existing access before paying.</p>}
+    <button type="button" className="studio-primary" disabled={disabled||!entry} onClick={()=>onManage(site)}>{v.action}</button>
+   </article>;
+  }
   return <article key={site.id} className="fv2-history-record"><div className="fv2-section-heading"><h3>{site.name||"Saved website"}</h3><strong>{presentation.title}</strong><p>{presentation.note}</p></div><button type="button" className="studio-primary" disabled={disabled||!entry} onClick={()=>onManage(site)}>{presentation.action}</button></article>;
  })}
  {sites.length>0&&<button className="studio-secondary" type="button" disabled={disabled} onClick={()=>setRevision(v=>v+1)}>Refresh access</button>}

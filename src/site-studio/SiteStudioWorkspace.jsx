@@ -2812,9 +2812,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       {financeRecoveryRequested?<button type="button" className="studio-secondary" disabled={Boolean(reconcilingTransactionId)} onClick={()=>setFinanceRecoveryRequested(false)}>Back to billing overview</button>:<>
         <div className="bmw-billing-columns">
           <div className="bmw-billing-sites">
-            <FinanceWebsiteAccess key={user.id} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")} onCreate={()=>setScreen("templates")}/>
+            <FinanceWebsiteAccess key={user.id} billingView client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")} onCreate={()=>setScreen("templates")}/>
+            {sites.length>0&&<p className="bmw-billing-recovery-hint">Already tried paying? <a href="#billing-payment-activity" onClick={event=>{event.preventDefault();document.getElementById("billing-payment-activity")?.scrollIntoView({block:"start"});}}>Check payment history</a> before paying again.</p>}
           </div>
-          <div className="bmw-billing-activity">
+          <div className="bmw-billing-activity" id="billing-payment-activity">
             {refundUpdatesPreview&&CUSTOMER_SUPPORT_ENABLED&&<div className="fv2-card fv2-refund-shortcut"><div><h2>Refund requests &amp; updates</h2><p>Request a refund for a verified payment or check an existing request.</p></div><button type="button" className="studio-secondary" disabled={busy} onClick={()=>{setSupportProjectId("");setSupportInitialKind("refund");setScreen("help");}}>Open refund requests</button></div>}
             <FinanceHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")}/>
           </div>
