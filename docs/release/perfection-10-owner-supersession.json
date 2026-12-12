@@ -1,0 +1,120 @@
+{
+  "version": 1,
+  "status": "prepared_not_applied",
+  "master_base": "3e6059e63875dc0ab1d23fb10f7f433bfe805b1b",
+  "prior_coordination": "7ce7a2e7eba08f86b59dbabab45c383281be9903",
+  "owner_supersession": {
+    "replaces": "40aaa828f9bc0f558c1026ea689e77b0a67d2b48",
+    "freeze": "e6f4a0731eee07e824d8622d2f218466a1d0e4e5",
+    "source": "9db73494356e1163bd0b6b63756096b199096895",
+    "ci_run": 48990881040,
+    "job": 150684872535,
+    "files": [
+      {
+        "path": "src/site-studio/BhavishyaDashboardApp.jsx",
+        "expected_base_blob": "07651dc5b39de37d466cda110ce8e9647c428eef",
+        "candidate_blob": "ffe3da15745f3bc274571b1546bceea7a3305079"
+      },
+      {
+        "path": "src/site-studio/WebsiteSubscriptionsPanel.jsx",
+        "expected_base_blob": "7aa276e1f3f4248b696dda1187216a756feea573",
+        "candidate_blob": "41c9c2c3b14ddb104779caa8ab11e2dc6bf5ac26"
+      },
+      {
+        "path": "src/site-studio/owner-support-access.js",
+        "expected_base_blob": null,
+        "candidate_blob": "e724458d27ba48be34c4c1250e311b0704af7ce3"
+      },
+      {
+        "path": "tests/owner-perfection-browser/fixture.jsx",
+        "expected_base_blob": null,
+        "candidate_blob": "d6819168774d437370b3f37073ef162196acfe47"
+      },
+      {
+        "path": "tests/owner-perfection-browser/index.html",
+        "expected_base_blob": null,
+        "candidate_blob": "281e1c989e10eaa355cddf4ddcbf4ab2024c6849"
+      },
+      {
+        "path": "tests/owner-perfection-browser/run-support.mjs",
+        "expected_base_blob": null,
+        "candidate_blob": "8a40eb2c8af90d68f9c3cc2ef0b0f4801a341c04"
+      },
+      {
+        "path": "tests/owner-perfection-browser/run.mjs",
+        "expected_base_blob": null,
+        "candidate_blob": "7047f90eaf74c60c59ac1c775604c9341b92337d"
+      },
+      {
+        "path": "tests/owner-perfection-browser/support-fixture.jsx",
+        "expected_base_blob": null,
+        "candidate_blob": "2d3df7434722b5f021d3944f61710871cf6f8f1e"
+      },
+      {
+        "path": "tests/owner-perfection-browser/support.html",
+        "expected_base_blob": null,
+        "candidate_blob": "7fdd01e5c52e86a35401193c5cc4c0788bb2bef0"
+      },
+      {
+        "path": "tests/site-studio/affiliate-owner-dashboard.test.js",
+        "expected_base_blob": "bef97ae6883369133941735b20c4979733e37fb4",
+        "candidate_blob": "3411ec1a755f25ab4c38a8f50bc605878de4e1e8"
+      },
+      {
+        "path": "tests/site-studio/bhavishya-support-inbox.test.js",
+        "expected_base_blob": "605382156aed4311c4dd671d8368944cad90cc58",
+        "candidate_blob": "5c7454bcc42a75c93bddaa5eb7bed89d88c2613f"
+      },
+      {
+        "path": "tests/site-studio/owner-inbox-request-order.test.js",
+        "expected_base_blob": null,
+        "candidate_blob": "8bb9294d3c6f3f3a38fae045d0ddc3f6b85d1183"
+      },
+      {
+        "path": "tests/site-studio/owner-subscription-request-lifecycle.test.js",
+        "expected_base_blob": null,
+        "candidate_blob": "fd1c90b8ccf2d893d742b7d362cc76d41fd0cfca"
+      },
+      {
+        "path": "tests/site-studio/owner-support-access.test.js",
+        "expected_base_blob": null,
+        "candidate_blob": "dd1d8a59ac65cf45bff5bf6173a67ee317f117ff"
+      }
+    ]
+  },
+  "counts": {
+    "scoped_validated": 42,
+    "provisional": 11,
+    "combined_candidate_if_authorized": 53,
+    "security_review_only": 4
+  },
+  "unchanged_packages": {
+    "reference": "docs/release/perfection-10-master-release.md",
+    "at": "7ce7a2e7eba08f86b59dbabab45c383281be9903",
+    "rule": "retain previously reviewed exact 28 non-owner application/test files"
+  },
+  "provisional": [
+    {
+      "chat": "01",
+      "head": "1dad9f392284eb9d03922edbeba7d588b1dc1e9b",
+      "handoff": "docs/release/perfection-01-final-gated-acceptance.md",
+      "files": 9
+    },
+    {
+      "chat": "04",
+      "head": "7a90b13f9d2d3c6c3d99352ca1ed5265a7526bfc",
+      "handoff": "docs/release/perfection-04-master-handoff.md",
+      "files": 2
+    }
+  ],
+  "security": {
+    "head": "668c08b08a12475a7ff573d80f4963fea8ff55a8",
+    "manifest": "docs/release/perfection-09-freeze.json",
+    "install": false
+  },
+  "config": {
+    "blob": "00306a2042dfebab63ec2e5f247000a0d0e2c321",
+    "rule": "preserve union and verify new candidate branch exclusion before any assembly"
+  },
+  "approval": "separate authorization for isolated candidate assembly including provisional paths for testing only; separate combined CI authorization; no hosted operations"
+}
