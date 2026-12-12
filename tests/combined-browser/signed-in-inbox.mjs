@@ -47,7 +47,7 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
   }
   if(path==="/rest/v1/rpc/submit_site_form"&&method==="POST"){
    const s=body.p_submission;if(body.p_slug!==slug||published!==structured||s?.privacyChoices?.respond_to_enquiry!==true)return deny();
-   assert.equal(s.formId,form.formId);assert.equal(s.formVersion,form.formVersion);assert.equal(s.noticeVersion,privacy.noticeVersion);assert.equal(actor,null);
+   assert.equal(s.formId,form.formId);assert.equal(s.formVersion,form.formVersion);assert.equal(s.privacyNoticeVersion,privacy.noticeVersion);assert.equal(actor,null);
    structuredAttempts.push(structuredClone(s));
    if(structuredAttempts.length===1){
     // Simulate accepted storage with a lost confirmation, not a second row.
