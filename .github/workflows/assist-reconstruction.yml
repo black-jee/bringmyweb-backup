@@ -69,3 +69,5 @@ jobs:
 # Explicit required connector dependencies prevent empty-options type inference.
 
 # Validate synchronous consent reset and refined follow-up/typography.
+
+# Verify safe composed answers and existing dashboard navigation.
