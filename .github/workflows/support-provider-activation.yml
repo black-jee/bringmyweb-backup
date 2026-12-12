@@ -1,0 +1,79 @@
+name: Support provider activation focused validation
+on:
+  push:
+    branches: ["work/intelligent-support-20261212", "work/master-integration-20261212"]
+    paths:
+      - ".github/workflows/support-provider-activation.yml"
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17.11
+        env:
+          POSTGRES_PASSWORD: synthetic-only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Provider and knowledge contracts
+        run: node --test tests/site-studio/intelligent-support-connectors.test.js tests/site-studio/intelligent-support-provider-activation.test.js tests/site-studio/intelligent-support-ai.test.js tests/site-studio/intelligent-support-knowledge.test.js
+      - name: Disposable database permissions and quota
+        if: always()
+        run: npx --yes deno@2.9.6 test --node-modules-dir=auto --allow-read tests/site-studio/intelligent-support-provider-pglite.test.ts
+      - name: Real PostgreSQL concurrent reservation
+        if: always()
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash tests/support-postgres/provider-run.sh
+      - name: Offline release package integrity
+        if: always()
+        run: |
+          set -euo pipefail
+          node -e 'if(require("./vercel.json").git.deploymentEnabled["work/intelligent-support-20261212"]!==false)process.exit(1)'
+          bash supabase/proposals/intelligent-support-activation/package.sh ./support-package
+          cd support-package
+          sha256sum -c SHA256SUMS
+          test "$(find . -name '*.sql' | wc -l)" = 7
+      - name: Full disposable SQL installation and rollback
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: bash supabase/proposals/intelligent-support-activation/rehearse.sh
+      - name: Actual Edge endpoint runtime and access gates
+        if: always()
+        run: npx --yes deno@2.9.6 test --node-modules-dir=auto supabase/functions/support-provider/index_test.ts
+      - name: Install locked frontend and synthetic browser runner
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Mounted provider mobile and desktop gates
+        env:
+          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+        run: |
+          set -euo pipefail
+          for enabled in false true; do
+            VITE_SITE_SUPPORT_PROVIDER_ENABLED="$enabled" ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4179 --strictPort >/tmp/provider-vite.log 2>&1 &
+            server=$!
+            trap 'kill "$server" 2>/dev/null || true' EXIT
+            for i in $(seq 1 30); do
+              if curl --fail --silent http://127.0.0.1:4179/tests/support-browser/provider.html >/dev/null; then break; fi
+              sleep 1
+            done
+            PROVIDER_TEST_ENABLED="$enabled" node tests/support-browser/provider-run.mjs || { cat /tmp/provider-vite.log; exit 1; }
+            kill "$server"
+            wait "$server" || true
+            trap - EXIT
+          done
