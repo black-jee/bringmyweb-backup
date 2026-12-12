@@ -170,7 +170,10 @@ try{
   if(viewport.width!==390)await page.getByRole("button",{name:"Desktop canvas",exact:true}).click();
   const geometry=await page.evaluate(()=>{const q=document.querySelector(".guided-question"),h=q.querySelector("h1"),c=q.querySelector(".guided-primary"),s=getComputedStyle(q);return {viewport:innerWidth,documentWidth:document.documentElement.scrollWidth,heading:parseFloat(getComputedStyle(h).fontSize),padding:parseFloat(s.paddingTop),gap:parseFloat(s.gap),button:c.getBoundingClientRect().height,background:getComputedStyle(document.querySelector(".guided-studio")).backgroundColor};});
   assert.ok(geometry.documentWidth<=geometry.viewport+1);assert.ok(geometry.heading>=24&&geometry.padding>=20&&geometry.gap>=12&&geometry.button>=44);assert.equal(geometry.background,"rgb(233, 237, 243)");
-  console.log("GUIDED VISUAL METRICS",template,viewport.width,JSON.stringify(geometry));
+  const fit=await page.locator(".guided-preview-scroll").evaluate(el=>{const r=el.getBoundingClientRect(),f=el.querySelector("iframe").getBoundingClientRect();return {height:r.height,frameHeight:f.height,frameBottom:f.bottom,boxBottom:r.bottom};});
+  assert.ok(Math.abs(fit.height-fit.frameHeight)<=2&&fit.frameBottom<=fit.boxBottom+1,"iframe fits visible preview, not clipped");
+  if(viewport.width===390)assert.ok(await page.locator(".guided-primary").evaluate(el=>el.getBoundingClientRect().bottom+scrollY<=innerHeight+1),"first question primary action fits mobile viewport");
+  console.log("GUIDED VISUAL METRICS",template,viewport.width,JSON.stringify({...geometry,previewHeight:fit.height,iframeHeight:fit.frameHeight}));
   mkdirSync("artifacts/guided",{recursive:true});await page.screenshot({path:"artifacts/guided/"+template+"-"+viewport.width+"-01-name.png",fullPage:true});
   await page.locator("#guided-answer").fill("Guided synthetic brand");
   await preview.getByText("Guided synthetic brand",{exact:true}).first().waitFor();
@@ -179,10 +182,12 @@ try{
   await page.getByRole("button",{name:"Back",exact:true}).click();assert.equal(await page.locator("#guided-answer").inputValue(),"Guided synthetic brand");
   await page.getByRole("button",{name:"Continue",exact:true}).click();assert.equal(await page.locator("#guided-answer").inputValue(),"Guided synthetic introduction");
   await page.getByRole("button",{name:"Continue",exact:true}).click();
+  const contactScroll=await preview.evaluate(()=>window.scrollY);assert.ok(contactScroll>0,"contact question directs preview to contact section");
   await page.locator("#guided-answer").fill("123");assert.equal(await page.getByRole("button",{name:"Continue",exact:true}).isDisabled(),true);
   await page.locator("#guided-answer").fill("+91 98765 43210");
   await page.getByRole("button",{name:"Continue",exact:true}).click();
   await page.getByRole("button",{name:"Botanical",exact:true}).click();assert.equal(await page.getByRole("button",{name:"Botanical",exact:true}).getAttribute("aria-pressed"),"true");
+  if(viewport.width===390)assert.ok(await page.locator(".guided-primary").evaluate(el=>el.getBoundingClientRect().bottom+scrollY<=innerHeight+1),"style primary action fits mobile viewport");
   assert.equal(await page.evaluate(()=>window.flowFixture.saves),0);await page.screenshot({path:"artifacts/guided/"+template+"-"+viewport.width+"-04-style.png",fullPage:true});
   await page.getByRole("button",{name:"Finish setup",exact:true}).click();
   await page.locator(".guided-primary").click();

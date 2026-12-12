@@ -202,3 +202,12 @@
 /* Keep the real responsive viewport independent from the host, fit it without horizontal page overflow. */
 .guided-preview-scroll{position:relative;overflow:hidden;min-height:0;max-height:none;display:grid;justify-items:center}.guided-frame-fit{position:relative;max-width:100%;overflow:hidden;border-radius:18px}.guided-preview-frame{display:block;border:0;position:absolute;top:0;left:0;transform-origin:top left;max-width:none;background:#fff}.guided-frame-status{position:absolute;inset:12px;display:grid;place-items:center;color:#536580;background:#F9FAFC;margin:0}.guided-devices button{min-width:44px;min-height:44px}.guided-kicker button,.guided-back,.guided-save button{min-height:44px}.guided-studio .guided-question{align-self:start}.guided-palettes button{min-height:44px}.guided-question input,.guided-question textarea{line-height:1.5}.guided-primary{background:#4169C9}.guided-preview-scroll[data-device=desktop] .guided-preview-site,.guided-preview-scroll[data-device=mobile] .guided-preview-site{min-width:0;width:100%}
 @media(max-width:760px){.guided-preview-scroll{max-height:44dvh}.guided-frame-fit{max-height:44dvh}.guided-preview-frame{height:var(--guided-mobile-frame-height,844px)}.guided-header{gap:8px}.guided-header>span{margin-left:auto}.guided-question{padding:22px}}
+
+/* Visual review: no clipped iframe; keep the primary action reachable on mobile. */
+body:has(.guided-studio){margin:0}
+.guided-preview-scroll{height:clamp(360px,calc(100dvh - 170px),680px);max-height:none;align-items:start}
+.guided-frame-fit{max-height:none}
+.guided-preview-frame{height:auto}
+.guided-preview>small{line-height:1.4}
+@media(max-width:760px){.guided-preview-scroll{height:clamp(180px,27dvh,250px);max-height:none}.guided-frame-fit{max-height:none}.guided-header{margin-bottom:12px}.guided-layout{gap:10px}.guided-preview{gap:6px}.guided-kicker{letter-spacing:.06em}.guided-question{padding:22px;gap:12px}.guided-question textarea{max-height:120px}.guided-preview>small{font-size:10px}.guided-header>strong{font-size:24px}}
+@media(max-width:340px){.guided-header{flex-wrap:wrap}.guided-header>span{margin-left:0}.guided-devices{margin-left:auto}}
