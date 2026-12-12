@@ -16,7 +16,7 @@ try{
      reads.push(url.pathname);
      return route.fulfill({status:200,contentType:"application/json",headers:{"access-control-allow-origin":"*"},body:JSON.stringify(rows)});
     }
-    if(url.hostname==="vctyqqzedytovfsayqae.supabase.co"&&url.pathname==="/rest/v1/site_package_releases"&&req.method()==="OPTIONS")return route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"GET, OPTIONS","access-control-allow-headers":"*"}});
+    if(url.hostname==="vctyqqzedytovfsayqae.supabase.co"&&url.pathname==="/rest/v1/site_package_releases"&&req.method()==="OPTIONS")return route.fulfill({status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"GET, OPTIONS","access-control-allow-headers":req.headers()["access-control-request-headers"]||"authorization,apikey,x-client-info,content-type"}});
     if(req.resourceType()==="image"||req.resourceType()==="font"||req.resourceType()==="stylesheet")return route.abort();
     forbidden.push(req.method()+" "+url.origin+url.pathname);return route.abort();
    });
