@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {mkdir} from "node:fs/promises";
 import {chromium} from "playwright";
-import {BIO_PALETTES,BIO_STYLES,BIO_HEADERS,BIO_PRODUCTS,BIO_FONTS,BIO_BUTTONS,BIO_CONTACTS,BIO_FOOTERS,BIO_SECTION_LAYOUTS,applyBioDesign,applyBioStyle,applyBioSectionLayout,resolveBioDesign} from "../../src/site-studio/packages/bio-studio/design-presets.js";
-import {SKILL_PALETTES,SKILL_STYLES,applySkillPalette,applySkillStyle} from "../../src/site-studio/packages/skillbridge-education/design-presets.js";
+import {BIO_PALETTES,BIO_STYLES,BIO_HEADERS,BIO_PRODUCTS,BIO_FONTS,BIO_BUTTONS,BIO_CONTACTS,BIO_FOOTERS,BIO_SECTION_LAYOUTS,applyBioDesign,applyBioStyle,applyBioSectionLayout,resolveBioDesign,bioThemeVariables} from "../../src/site-studio/packages/bio-studio/design-presets.js";
+import {SKILL_PALETTES,SKILL_STYLES,applySkillPalette,applySkillStyle,skillThemeVariables} from "../../src/site-studio/packages/skillbridge-education/design-presets.js";
 const origin="http://127.0.0.1:4178",host="vctyqqzedytovfsayqae.supabase.co";
 const bioId="tpl_biostudio_v1",skillId="tpl_skillbridge_education_v1",project="10000000-0000-4000-8000-000000000010",slug="fixture-learning";
 const load=async name=>JSON.parse(await readFile("src/site-studio/packages/"+name+"/default-data.json","utf8"));
@@ -76,6 +76,17 @@ try{
     await open(v.doc,v.kind+"-"+v.name);
     const root=page.locator(v.kind==="bio"?".bio-studio":".skillbridge-template");
     await root.waitFor();await fit(v.name);
+    // Assert the actual rendered section identity/layout, not just the document
+    // fed into the renderer. Hidden sections must remain absent.
+    for(const section of v.doc.sections){
+     const rendered=root.locator('[data-section-id="'+section.id+'"]');
+     if(section.enabled===false){assert.equal(await rendered.count(),0,"hidden section rendered: "+section.type);continue;}
+     assert.equal(await rendered.count(),1,"missing/duplicate section: "+section.type);
+     if(section.props?.layoutVariant)assert.equal(await rendered.getAttribute("data-layout-variant"),section.props.layoutVariant,"layout binding: "+v.name+" "+section.type);
+    }
+    const theme=v.kind==="bio"?bioThemeVariables(resolveBioDesign(v.doc).palette):skillThemeVariables(v.doc);
+    const vars=await root.evaluate((el,keys)=>Object.fromEntries(keys.map(key=>[key,el.style.getPropertyValue(key).trim()])),Object.keys(theme));
+    assert.deepEqual(vars,theme,"rendered palette tokens: "+v.name);
     if(v.kind==="bio"){
      assert.equal(await root.locator("form").count(),0);
      assert.ok(await root.locator('a[href^="https://wa.me/"]').count()>0,"BioStudio WhatsApp missing");
