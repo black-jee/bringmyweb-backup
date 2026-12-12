@@ -11,7 +11,7 @@ try{
  const count=()=>page.evaluate(()=>window.calls.filter(x=>x.name==="support-provider").length);
  const enabled=process.env.PROVIDER_TEST_ENABLED==="true";
  await query.fill("layout preview");await ask.click();
- await page.getByText("Let’s find another way",{exact:true}).waitFor();assert.equal(await count(),0);
+ await page.locator(".bmw-assist-reply").getByText(/Here are the steps:/).waitFor();assert.equal(await count(),0);
  await page.getByRole("button",{name:"New chat"}).click();
  await page.getByRole("button",{name:"Edit my website"}).click();
  await page.locator(".bmw-assist-reply").getByText(/Open your saved website/).waitFor();
@@ -24,7 +24,7 @@ try{
  await page.getByRole("button",{name:"Switch website"}).click();await page.evaluate(()=>window.pending.shift()());
  await page.waitForFunction(()=>!document.querySelector(".bmw-assist-consent input").checked&&document.querySelectorAll(".bmw-assist-turn").length===0);assert.equal(await consent.isChecked(),false);assert.equal(await page.locator(".bmw-assist-turn").count(),0);
  await consent.check();await query.fill("layout preview");await ask.click();await page.waitForFunction(()=>window.pending.length===1);await page.evaluate(()=>window.pending.shift()());
- await page.locator(".bmw-assist-reply").getByText(/Open your saved website/).waitFor();assert.equal(await count(),2);
+ await page.locator(".bmw-assist-reply").getByText(/Here are the steps:/).waitFor();await page.getByText("AI-assisted guidance",{exact:true}).waitFor();assert.equal(await count(),2);
  }else assert.equal(await consent.count(),0);
  assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
