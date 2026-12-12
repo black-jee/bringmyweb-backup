@@ -45,6 +45,8 @@ jobs:
           printf '\n127.0.0.1 vctyqqzedytovfsayqae.supabase.co gttcbcmwibafbvkebhhh.supabase.co api.razorpay.com generativelanguage.googleapis.com\n' | sudo tee -a /etc/hosts >/dev/null
       - name: Install locked dependencies once
         run: npm ci --no-audit --no-fund
+      - name: Warm pinned Deno module graphs before offline runtime
+        run: node scripts/cache-combined-deno.mjs
       - name: Full existing build including prebuild and postbuild checks
         env:
           VERCEL: "1"
@@ -61,17 +63,23 @@ jobs:
           VITE_SITE_R2_READ_ENABLED: "false"
           VITE_SITE_R2_UPLOAD_ENABLED: "false"
         run: |
+          bash scripts/run-combined-browser-offline.sh <<'BMW_OFFLINE'
+          set -euo pipefail
           npm run build -- --base /
           test -s dist/index.html
           test -s dist/bhavishya/index.html
           test -s dist/404.html
+          BMW_OFFLINE
       - name: Additional support and financial fixtures not covered by prebuild
         run: |
+          bash scripts/run-combined-browser-offline.sh <<'BMW_OFFLINE'
+          set -euo pipefail
           node --test tests/site-studio/commercial-test-dispute-verifier.test.mjs tests/site-studio/commercial-test-dispute-handler.test.mjs
           npx --yes deno@2.9.6 test --node-modules-dir=auto --allow-read tests/site-studio/intelligent-support-thread-pglite.test.ts tests/site-studio/intelligent-support-ai-pglite.test.ts tests/site-studio/intelligent-support-intelligence-pglite.test.ts tests/site-studio/intelligent-support-retention-pglite.test.ts tests/site-studio/intelligent-support-provider-pglite.test.ts
           npx --yes deno@2.9.6 test --node-modules-dir=auto --allow-read --allow-env --allow-net tests/site-studio/finance-v2-refund-net-withdrawal-draft-pglite.test.ts
           npx --yes deno@2.9.6 test --node-modules-dir=auto supabase/functions/support-provider/index_test.ts
-          npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/finance-v2-provider/index.ts
+          npx --yes deno@2.9.6 check --node-modules-dir=auto --cached-only supabase/functions/finance-v2-provider/index.ts
+          BMW_OFFLINE
       - name: Install pinned Chromium and local Python browser adapter
         run: |
           npm install --no-save --package-lock=false playwright@1.57.0
@@ -359,10 +367,21 @@ jobs:
           if psql "$db" -X -v ON_ERROR_STOP=1 -c 'set role bmw_affiliate_worker; select * from private.bmw_affiliate_commissions'; then echo 'worker direct table read accepted'; exit 1; fi
           if psql "$db" -X -v ON_ERROR_STOP=1 -c 'set role bmw_affiliate_worker; select private.bmw_affiliate_request_withdrawal()'; then echo 'worker withdrawal accepted'; exit 1; fi
 
+      - name: Warm affiliate worker dependency graph only
+        run: |
+          npx --yes deno@2.9.6 --version
+          npx --yes deno@2.9.6 install --entrypoint --node-modules-dir=auto supabase/functions/affiliate-reconciliation-worker/index.ts
+          git diff --exit-code -- package.json package-lock.json deno.json
       - name: Check hosted worker entrypoint and durable cursor boundary
+        env:
+          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: synthetic-public-test-key-not-a-real-credential
         run: |
           set -euo pipefail
-          npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/affiliate-reconciliation-worker/index.ts
+          bash scripts/run-combined-browser-offline.sh <<'BMW_OFFLINE'
+          set -euo pipefail
+          npx --yes deno@2.9.6 check --node-modules-dir=auto --cached-only supabase/functions/affiliate-reconciliation-worker/index.ts
+          BMW_OFFLINE
           db='postgresql://postgres:disposable_fixture_only@127.0.0.1:5432/affiliate_fixture'
           psql "$db" -X -v ON_ERROR_STOP=1 -f tests/site-studio/affiliate-worker-schedule-assertions.sql
 

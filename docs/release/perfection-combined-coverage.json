@@ -11,7 +11,7 @@
         "tests/combined-browser/signed-in-inbox.mjs",
         "tests/combined-browser/auth-captcha.mjs"
       ],
-      "remaining": "Signed-in profile/name update, password mismatch and confirmed password update, signout/account switch, referral and empty account runner added; needs execution, CAPTCHA, mismatched callback and complete onboarding acceptance. Synthetic sign-in challenge expiry/error/retry and one-use token runner prepared; not executed."
+      "remaining": "Signed-in profile/name update, password mismatch and confirmed password update, signout/account switch, referral and empty account runner added; needs execution, CAPTCHA, mismatched callback and complete onboarding acceptance. Synthetic sign-in challenge expiry/error/retry and one-use token runner prepared; not executed. Added real SDK rejected callback with a foreign cached identity, no reset action/no PUT; unexecuted."
     },
     {
       "id": "PUBLIC-FORM",
@@ -72,8 +72,8 @@
     ]
   },
   "network_isolation": {
-    "state": "prepared_review_pending",
+    "state": "runtime_prepared_review_pending",
     "browser": "Six browser steps invoke disposable Linux network namespace with loopback only, explicit nonsecret environment and no fallback; dependency installs remain outside. Not executed.",
-    "remaining": "Audit/isolate prebuild/native/Deno runtime network permissions and dependency cache before offline execution. Verify namespace creation and route assertions in CI."
+    "remaining": "Frontend prebuild/native/Deno, supplemental runtime and affiliate worker Deno check now wrapped in fail-closed loopback namespaces. Entry-point-only cache warming precedes offline execution; 76 frontend entrypoints derived from actual scripts, plus affiliate entrypoint. npm offline resolver; no hosted secrets. Verify cache sufficiency and namespace in authorized execution, review other local database job boundaries. No runtime executed."
   }
 }

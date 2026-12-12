@@ -18,7 +18,7 @@ const cases=[];
 try{
 for(const [width,height] of viewports){
  const label=width+"x"+height;
- async function run(name,body,{seed=null,delayUser=false}={}){
+ async function run(name,body,{seed=null,delayUser=false,rejectCallback=false}={}){
   const ctx=await browser.newContext({viewport:{width,height},serviceWorkers:"block",reducedMotion:"reduce"});
   const requests=[],unexpected=[],errors=[];let userPending=false,release;
   const hold=new Promise(resolve=>{release=resolve;});
@@ -33,7 +33,7 @@ for(const [width,height] of viewports){
     const path=u.pathname;
     requests.push({method,path,query:u.search});
     const reply=(status,data)=>route.fulfill({status,headers,body:JSON.stringify(data)});
-    if(path==="/auth/v1/user"&&method==="GET"){if(delayUser){userPending=true;await hold;}return reply(200,user);}
+    if(path==="/auth/v1/user"&&method==="GET"){if(delayUser){userPending=true;await hold;}if(rejectCallback){assert.equal(q.headers().authorization,"Bearer "+token);return reply(401,{code:"bad_jwt",message:"Synthetic invalid recovery token"});}return reply(200,user);}
     if(path==="/auth/v1/user"&&method==="PUT")return reply(200,user);
     if(path==="/auth/v1/recover"&&method==="POST")return reply(200,{});
     if(path==="/auth/v1/signup"&&method==="POST")return reply(200,user);
@@ -89,6 +89,14 @@ for(const [width,height] of viewports){
   assert.equal(await page.getByRole("button",{name:"Update password",exact:true}).count(),0);
   assert.equal(requests.filter(x=>x.method==="PUT").length,0);await check();
  },{seed:{...session,access_token:other,user:{...user,id:"10000000-0000-4000-8000-000000000002",email:"other-fixture@example.test"}}});
+ await run("failed-callback-with-foreign-cache",async({page,requests,check})=>{
+  await page.goto(origin+"/studio"+recovery);
+  await page.getByText("This password reset link is invalid or has expired.",{exact:false}).waitFor();
+  assert.equal(await page.getByRole("button",{name:"Update password",exact:true}).count(),0);
+  assert.ok(requests.some(x=>x.path==="/auth/v1/user"&&x.method==="GET"));
+  assert.equal(requests.filter(x=>x.method==="PUT").length,0);
+  await check();
+ },{seed:{...session,access_token:other,user:{...user,id:"10000000-0000-4000-8000-000000000002",email:"other-fixture@example.test"}},rejectCallback:true});
  await run("expired-callback",async({page,requests,check})=>{
   await page.goto(origin+"/reset-password?type=recovery&error=access_denied&error_code=otp_expired&error_description=Fixture%20expired");
   await page.getByText("This password reset link is invalid or has expired.",{exact:false}).waitFor();
