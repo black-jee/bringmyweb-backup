@@ -408,10 +408,10 @@ export default function EasyEditingTemplateEditor({
     const height = drag.rect.height;
     const nextX = drag.startOffset.x + event.clientX - drag.startX;
     const nextY = drag.startOffset.y + event.clientY - drag.startY;
-    const minX = 8 - drag.rect.left;
-    const maxX = window.innerWidth - width - 8 - drag.rect.left;
-    const minY = 8 - drag.rect.top;
-    const maxY = window.innerHeight - height - 8 - drag.rect.top;
+    const minX = drag.startOffset.x + 8 - drag.rect.left;
+    const maxX = drag.startOffset.x + window.innerWidth - width - 8 - drag.rect.left;
+    const minY = drag.startOffset.y + 8 - drag.rect.top;
+    const maxY = drag.startOffset.y + window.innerHeight - height - 8 - drag.rect.top;
     setPanelOffset({ x: Math.min(maxX, Math.max(minX, nextX)), y: Math.min(maxY, Math.max(minY, nextY)) });
   };
   const stopPanelDrag = (event) => {
@@ -456,7 +456,7 @@ export default function EasyEditingTemplateEditor({
   return <main className="easy-editing" data-flow-edition={flowEnabled ? "true" : undefined} data-flow-preview={flowEnabled && flowPreview ? "true" : undefined} data-easy-editing-root data-theme="light" data-creative-device={isBio?previewDevice:undefined} data-creative-tour={tourStep||undefined}>
     <header className="easy-editing__bar">
       <button type="button" className="easy-editing__back" onClick={onExit} disabled={saving || Boolean(uploading)}>← Exit editor</button>
-      <div className="easy-editing__identity"><span>BRING MY WEB</span><strong>{flowEnabled ? "Creative Studio" : "Easy Editing"}</strong><small>{templateName}</small></div>
+      <div className="easy-editing__identity"><span>BRING MY WEB</span><strong>{flowEnabled ? "Studio." : "Easy Editing"}</strong><small>{templateName}</small></div>
       <div className="easy-editing__status" role="status" aria-live="polite">{uploading ? "Uploading image…" : saving ? "Saving…" : flowEnabled?flowSaveStatus({online:flowOnline,dirty:isDirty,protectedDraft:Boolean(recoveryScope)&&!recoveryWarning,busy:saving,conflict:flowConflict,failed:flowSaveFailed}):isDirty ? (isBio&&recoveryScope&&!recoveryWarning?"Draft protected on this tab · Save to account":"Unsaved changes") : notice || "All changes saved"}</div>
       <div className="easy-editing__actions">
         <button type="button" onClick={undo} disabled={!canUndo || saving || Boolean(uploading)}>Undo</button>

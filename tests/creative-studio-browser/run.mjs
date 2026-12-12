@@ -49,12 +49,14 @@ try{
  }
 
  // Additional integrated interactions use fresh, entirely synthetic drafts.
- for(const template of ["bio","skill"]){
-  const context=await browser.newContext({viewport:{width:1280,height:900}});
+ for(const template of ["bio","skill"])for(const viewport of [{width:1280,height:900},{width:390,height:844}]){
+  const context=await browser.newContext({viewport});
   const page=await context.newPage(),errors=[],external=[];
   page.on("pageerror",e=>errors.push(e.message));
   await context.route("**/*",route=>{const url=route.request().url();if(url.startsWith("http://127.0.0.1:4178/"))return route.continue();external.push(url);return route.abort();});
   const start=performance.now();
+  mkdirSync("artifacts/guided",{recursive:true});
+  const capture=async(name,locator)=>{await locator.waitFor();const bounds=await locator.boundingBox();assert.ok(bounds&&bounds.width>0&&bounds.height>0&&bounds.x>=-1&&bounds.x+bounds.width<=viewport.width+1,"visible panel bounds "+name);await page.screenshot({path:"artifacts/guided/"+template+"-"+viewport.width+"-panel-"+name+".png",fullPage:false});};
   await page.goto("http://127.0.0.1:4178/tests/creative-studio-browser/index.html?template="+template);
   await page.locator(".guided-question, .ss-editor-content-action").first().waitFor();
   if(await page.locator(".guided-question").count())await page.getByRole("button",{name:"Skip setup",exact:true}).click();
@@ -65,6 +67,7 @@ try{
   await page.locator(".flow-content-list button").filter({hasText:template==="bio"?"Business name":"Academy name"}).click();
   const name=page.locator(".easy-editing__panel .easy-editing__field input[type=text]").first();
   const original=await name.inputValue();
+  await capture("content",page.locator(".easy-editing__panel"));
   await page.getByRole("checkbox",{name:"Update matching footer text with my name"}).check();
   await name.fill("Synthetic business");
   await page.getByRole("button",{name:"Close editing panel"}).click();
@@ -82,6 +85,7 @@ try{
   await page.locator('.bio-ps5-dock [data-tool="styles"]').click();
   const choice=page.locator('.bio-style-rail button[aria-pressed="false"]').first();
   await choice.click();
+  await capture("design",page.locator(".ss-direct-context-menu"));
   await page.getByRole("button",{name:"Before & after",exact:true}).click();
   await page.getByRole("button",{name:"Show new look",exact:true}).click();
   await page.locator(".flow-design-confirm").getByRole("button",{name:"Cancel",exact:true}).click();
@@ -95,6 +99,7 @@ try{
   await page.getByRole("button",{name:"Sections Manage your site"}).click();
   await page.locator(".flow-section-filter button").filter({hasText:"Hidden"}).click();
   const before=await page.locator(".flow-section-row").count();
+  await capture("sections",page.locator(".easy-editing__panel"));
   await page.locator(".flow-section-title").first().click();
   await page.getByRole("button",{name:"Restore section",exact:true}).click();
   assert.equal(await page.locator(".flow-section-row").count(),before-1);
@@ -107,12 +112,14 @@ try{
   await page.locator(".flow-item-add-form input").fill("Synthetic "+noun);
   await page.locator(".flow-item-add-form").getByRole("button",{name:"Continue",exact:true}).click();
   await page.locator(".flow-item-live").waitFor();
+  await capture("item",page.locator(".ss-direct-context-menu"));
   await page.locator(".bio-tool-card label").filter({hasText:template==="bio"?"Price · Optional":"Fee or course details"}).locator("input").fill("On request");
   const png=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=64;c.height=64;const g=c.getContext("2d");g.fillStyle="#456789";g.fillRect(0,0,64,64);return c.toDataURL("image/png").split(",")[1];});
   await page.locator('.flow-items input[type="file"]').setInputFiles({name:"fixture.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
   const crop=page.getByRole("dialog",{name:"Adjust photo"});
   await crop.waitFor();
   await crop.getByRole("button",{name:"Fit whole photo"}).click();
+  await capture("photo",crop.locator(".bio-crop-sheet"));
   await crop.getByRole("button",{name:"Apply photo"}).click();
   await page.getByText(/Synthetic upload failure/).first().waitFor();
   await page.locator(".bio-product-complete").getByRole("button",{name:"Save "+noun}).click();
@@ -125,6 +132,7 @@ try{
   if(template==="skill"){
    await page.locator(".ss-editor-content-action").click();
    await page.locator(".flow-content-list button").filter({hasText:"Edit form"}).click();
+   await capture("form",page.locator(".easy-editing__panel"));
    const fields=page.locator(".flow-form-field input[type=checkbox]");
    await fields.nth(2).uncheck();assert.equal(await fields.nth(1).isDisabled(),true);await fields.nth(2).check();
    await page.getByRole("button",{name:"Close editing panel"}).click();
@@ -141,7 +149,7 @@ try{
   await page.getByRole("button",{name:"Save changes",exact:true}).click();
   await page.waitForFunction(()=>window.flowFixture.document?.sections.find(s=>s.type==="header")?.props.brandName==="Offline preserved name");
   assert.deepEqual(errors,[]);assert.equal(external.filter(url=>/supabase\.co|razorpay\.com|wa\.me/.test(url)).length,0);
-  console.log("PASS integrated editor",template,"setup, content sync, undo/redo, staged design, section restore, collection and failed crop upload, offline recovery",Math.round(performance.now()-start)+"ms");
+  console.log("PASS integrated editor",template,viewport.width,"setup, content sync, undo/redo, staged design, section restore, collection and failed crop upload, offline recovery",Math.round(performance.now()-start)+"ms");
   await context.close();
  }
  const recoveryContext=await browser.newContext({acceptDownloads:true});

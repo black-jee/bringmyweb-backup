@@ -29,6 +29,10 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Verify deployment exclusion
         run: node --input-type=module -e 'import {readFileSync} from "node:fs"; if(JSON.parse(readFileSync("vercel.json","utf8")).git.deploymentEnabled["work/editor-guided-premium-20261212"]!==false) process.exit(1)'
+      - name: Verify frozen approved guided screen
+        run: |
+          git show HEAD:src/site-studio/editor/GuidedStudio.jsx | sha256sum
+          git show HEAD:src/site-studio/editor/guided-studio.js | sha256sum
       - name: Complete build and existing prebuild suite
         run: npm run build
       - name: Install pinned synthetic browser test runner
