@@ -1,0 +1,58 @@
+import { PGlite } from "npm:@electric-sql/pglite@0.3.14";
+import assert from "node:assert/strict";
+const a="10000000-0000-4000-8000-000000000001", b="10000000-0000-4000-8000-000000000002", o="10000000-0000-4000-8000-000000000003";
+const k=(i:number)=>"30000000-0000-4000-8000-"+String(i).padStart(12,"0");
+Deno.test("support intelligence: gates, distinct counts, feedback, owner review and deletion",async()=>{
+ const db=new PGlite() as any;
+ try{
+ await db.exec(`create role anon;create role authenticated;create role service_role;create schema auth;create schema private;
+ create table auth.users(id uuid primary key,email text,banned_until timestamptz,raw_app_meta_data jsonb);
+ create table private.account_deletion_jobs(user_id uuid primary key);
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+ create function private.is_active_account() returns boolean language sql stable security definer as $$select exists(select 1 from auth.users u where u.id=auth.uid() and not exists(select 1 from private.account_deletion_jobs j where j.user_id=u.id))$$;
+ create function private.is_active_account_for_write() returns boolean language sql stable security definer as $$select private.is_active_account()$$;
+ create function private.is_platform_owner_aal2() returns boolean language sql stable as $$select auth.uid()='${o}'::uuid and current_setting('request.jwt.claim.aal',true)='aal2'$$;
+ create table public.site_projects(id uuid primary key,owner_user_id uuid references auth.users(id),name text,slug text);
+ insert into auth.users(id,email) values('${a}','a@example.test'),('${b}','b@example.test'),('${o}','owner@example.test');`);
+ await db.exec(await Deno.readTextFile(new URL("../../supabase/validation/site_studio_customer_support_proposal.sql",import.meta.url)));
+ await db.exec("alter table private.site_customer_support_tickets add column test_refund_payment_id text; update private.site_customer_support_settings set enabled=true;");
+ await db.exec(await Deno.readTextFile(new URL("../../supabase/proposals/intelligent-support-threads.sql",import.meta.url)));
+
+ await db.exec(await Deno.readTextFile(new URL("../../supabase/proposals/intelligent-support-intelligence.sql",import.meta.url)));
+ const get=async(q:string,params:unknown[]=[]) => (await db.query(q,params)).rows[0]?.v;
+ const who=async(u:string,aal="aal1")=>{await db.exec("reset role; set role authenticated");await db.query("select set_config('request.jwt.claim.sub',$1,false),set_config('request.jwt.claim.aal',$2,false)",[u,aal]);};
+ const record=(i:number,topic:string)=>get("select public.record_support_question($1,$2,'2026-12-12.1') v",[k(i),topic]);
+ const summary=()=>get("select public.owner_support_intelligence() v");
+ await who(a);await assert.rejects(record(1,"edit"),/support_threads_disabled/);
+ await db.exec("reset role; update private.site_customer_support_settings set threads_enabled=true");
+ await who(a);await assert.rejects(record(1,"edit"),/support_intelligence_disabled/);
+ await db.exec("reset role; update private.site_customer_support_settings set intelligence_enabled=true");
+ assert.equal(await get("select has_table_privilege('authenticated','private.support_intelligence_questions','SELECT') v"),false);
+ assert.equal(await get("select has_function_privilege('anon','public.owner_support_intelligence()','EXECUTE') v"),false);
+ await who(a);assert.equal(await record(1,"edit"),true);assert.equal(await record(1,"edit"),true);await assert.rejects(record(1,"save"),/support_intelligence_conflict/);
+ assert.equal(await record(2,"edit"),true);assert.equal(await record(3,"unknown"),true);
+ assert.equal(await get("select public.record_support_question_feedback($1,true) v",[k(1)]),true);
+ assert.equal(await get("select public.record_support_question_feedback($1,false) v",[k(1)]),false);
+ await assert.rejects(get("select public.record_support_question_feedback($1,true) v",[k(3)]),/support_intelligence_unavailable/);
+ const ticket=await get("select public.create_my_support_ticket(null,'technical_issue','Synthetic layout','Initial request') v");
+ const second=await get("select public.create_my_support_ticket(null,'technical_issue','Synthetic save','Initial request') v");
+ const refund=await get("select public.create_my_support_ticket(null,'billing_question','Synthetic refund','Initial request') v");
+ await db.exec("reset role");await db.query("update private.site_customer_support_tickets set test_refund_payment_id='synthetic' where id=$1",[refund]);
+ await who(b);assert.equal(await record(4,"edit"),true);await assert.rejects(get("select public.record_support_question_feedback($1,true) v",[k(1)]),/support_intelligence_unavailable/);
+ await assert.rejects(get("select public.support_resolution_state($1) v",[ticket]),/support_thread_unavailable/);await assert.rejects(summary(),/Owner access required/);
+ await who(o);await assert.rejects(summary(),/Owner access required/);
+ await who(o,"aal2");let s=await summary();assert.equal(s.open_requests,2);assert.equal(s.open_customers,1);assert.equal(s.question_count,4);assert.equal(s.question_customers,2);assert.equal(s.topics.find((r:any)=>r.topic==="edit").customers,2);assert.equal(s.guide_confirmed,1);assert.equal(s.guide_feedback,1);assert.equal(s.ticket_confirmed,0);
+ assert.ok(!JSON.stringify(s).includes("Initial request"));assert.equal(s.priority.some((r:any)=>r.ticket_id===refund),false);
+ const review=(decision:string,blob:string="a9b557b47c7d51664f5a1e5def28f0be88168e20")=>get("select public.review_support_seed('edit',1,'2026-12-12.1',$1,$2) v",[blob,decision]);
+ await assert.rejects(review("approved","wrong"),/support_knowledge_revision_changed/);assert.equal(await review("approved"),true);assert.equal(await review("approved"),true);assert.equal(await review("changes_requested"),false);
+ await get("select public.update_site_customer_support_ticket_status($1,'resolved') v",[ticket]);
+ await who(a);const state=await get("select public.support_resolution_state($1) v",[ticket]);assert.equal(state.confirmed,false);
+ assert.equal(await get("select public.confirm_support_resolution($1,$2) v",[ticket,state.resolution_at]),true);
+ assert.equal(await get("select public.confirm_support_resolution($1,$2) v",[ticket,state.resolution_at]),true);
+ await who(o,"aal2");assert.equal((await summary()).ticket_confirmed,1);
+ await get("select public.update_site_customer_support_ticket_status($1,'in_progress') v",[ticket]);assert.equal((await summary()).ticket_confirmed,0);
+ await who(a);await assert.rejects(get("select public.confirm_support_resolution($1,$2) v",[ticket,state.resolution_at]),/support_resolution_changed/);
+ await db.exec("reset role");await db.query("delete from auth.users where id=$1",[a]);assert.equal(await get("select count(*)::int v from private.support_intelligence_questions where actor_id=$1",[a]),0);assert.equal(await get("select count(*)::int v from private.support_intelligence_confirmations where ticket_id=$1",[ticket]),0);
+ await who(o,"aal2");s=await summary();assert.equal(s.open_requests,0);assert.equal(s.question_customers,1);
+ }finally{await db.close();}
+});

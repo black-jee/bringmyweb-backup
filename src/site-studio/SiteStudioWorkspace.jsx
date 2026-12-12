@@ -613,7 +613,7 @@ ${message.trim()}` : message.trim();
       <span className="studio-kicker">WE'RE HERE TO HELP</span>
       <h1>Help &amp; Feedback</h1>
       <p className="studio-support-intro">Tell us what you need help with or share an idea to improve Bring My Web.</p>
-      <CustomerHelpGuide packageId={supportPackageId} initialProjectId={initialProjectId} initialKind={initialKind} busy={busy} onContact={()=>{if(!busy&&submissionKind!=="refund"&&!message.trim())setSubmissionKind("message");document.getElementById("studio-support-kind")?.focus();}} onHistory={()=>document.getElementById("studio-support-history-title")?.focus()}/>
+      <CustomerHelpGuide key={user.id} client={supabase} packageId={supportPackageId} initialProjectId={initialProjectId} initialKind={initialKind} busy={busy} onContact={()=>{if(!busy&&submissionKind!=="refund"&&!message.trim())setSubmissionKind("message");document.getElementById("studio-support-kind")?.focus();}} onHistory={()=>document.getElementById("studio-support-history-title")?.focus()}/>
       <>
         <div className="bmw-support-grid">
           <form className="bmw-support-card" onSubmit={submitTicket}>

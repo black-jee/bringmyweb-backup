@@ -1,6 +1,8 @@
 import React,{useEffect,useId,useRef,useState} from "react";
 import {isClosed,validateThread,validateReply,replyIntent,mergeThreadMessages,validateActivity,prepareReplyRequest,clearReplyRequest} from "./support-thread-model.js";
 import "./support-thread.css";
+import {INTELLIGENCE_ENABLED} from "./support-intelligence-model.js";
+import SupportResolution from "./SupportResolution.jsx";
 export function SupportThread({client,ticketId,accountId,owner=false,statusHint,onConfirmed}){
  const field=useId();
  const [page,setPage]=useState(null),[draft,setDraft]=useState(""),[readError,setReadError]=useState(""),[sendError,setSendError]=useState(""),[notice,setNotice]=useState(""),[reading,setReading]=useState(true),[sending,setSending]=useState(false);
@@ -37,6 +39,7 @@ export function SupportThread({client,ticketId,accountId,owner=false,statusHint,
    {page.next_before&&<button type="button" disabled={reading||sending} onClick={()=>void read(page.next_before)}>Load older replies</button>}
    <div className="bmw-thread-messages">{page.messages.map(m=><article key={m.id} className={"bmw-thread-message is-"+m.sender}><strong>{m.sender==="owner"?"BringMyWeb team":owner?"Customer":"You"}</strong><p>{m.body}</p><time>{new Date(m.created_at).toLocaleString()}</time></article>)}</div>
    {!page.messages.length&&!reading&&<p>No replies yet.</p>}
+   {!owner&&INTELLIGENCE_ENABLED&&<SupportResolution key={accountId+":"+ticketId} client={client} ticketId={ticketId} status={page.status} disabled={sending||reading}/> }
    {owner&&isClosed(page.status)?<p>Use the existing ticket status control to reopen before replying.</p>:<form onSubmit={send}>
     <label htmlFor={field}>{owner?"Customer-visible reply":isClosed(page.status)?"Message to reopen request":"Your reply"}</label>
     <textarea id={field} rows={3} maxLength={4000} value={draft} onChange={e=>setDraft(e.target.value)} disabled={sending}/>

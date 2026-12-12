@@ -1,4 +1,6 @@
 import {SupportThread,SupportActivity} from "./intelligent-support/SupportThread.jsx";
+import OwnerSupportIntelligence from "./intelligent-support/OwnerSupportIntelligence.jsx";
+import {INTELLIGENCE_ENABLED} from "./intelligent-support/support-intelligence-model.js";
 import {SUPPORT_THREADS_ENABLED} from "./intelligent-support/support-thread-model.js";
 import FinanceLegacyOrderDiagnostic from "./finance-v2/FinanceLegacyOrderDiagnostic.jsx";
 import FinanceAdvancedControls from "./finance-v2/FinanceAdvancedControls.jsx";
@@ -735,6 +737,7 @@ export default function BhavishyaDashboardApp() {
             <button type="button" className="bhavishya-secondary" disabled={supportBusy} onClick={() => void loadSupportTickets()}>Refresh inbox</button>
           </div>
           {supportError ? <p className="bhavishya-error" role="alert">{supportError}</p> : null}
+          {INTELLIGENCE_ENABLED&&verifiedOwnerId&&<OwnerSupportIntelligence key={verifiedOwnerId} client={supabase} ownerId={verifiedOwnerId} disabled={supportBusy} onOpen={openSupportTicket}/>}
           {SUPPORT_THREADS_ENABLED&&verifiedOwnerId&&<SupportActivity key={verifiedOwnerId} client={supabase} accountId={verifiedOwnerId} disabled={supportBusy} onOpen={openSupportTicket}/>}
           <div className="bhavishya-support-layout">
             <section className="bhavishya-support-list" aria-label="Support tickets">

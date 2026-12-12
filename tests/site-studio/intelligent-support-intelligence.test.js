@@ -1,0 +1,16 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFile} from "node:fs/promises";
+import {createHash} from "node:crypto";
+import {INTELLIGENCE_ENABLED,CATALOGUE_BLOB,topicPayload,validateSummary,reviewPayload,validateResolution} from "../../src/site-studio/intelligent-support/support-intelligence-model.js";
+import {SUPPORT_INTELLIGENCE_FIXTURE as fixture} from "../../src/site-studio/intelligent-support/support-intelligence-fixture.js";
+import {retrieveAnswer} from "../../src/site-studio/intelligent-support/knowledge-engine.js";
+const id="10000000-0000-4000-8000-000000000001";
+test("intelligence is disabled by default and synthetic fixtures validate",()=>{assert.equal(INTELLIGENCE_ENABLED,false);assert.equal(validateSummary(fixture),fixture);});
+test("question payload contains no raw question, account ID or sensitive data",()=>{assert.deepEqual(topicPayload(retrieveAnswer("paisa kat gaya"),id),{p_event:id,p_topic:"payment",p_version:"2026-12-12.1"});assert.equal(topicPayload(retrieveAnswer("my account 123 secret"),id).p_topic,"unknown");});
+test("unknown and inconsistent analytics fail closed",()=>{for(const v of [null,{...fixture,question_customers:4},{...fixture,guide_confirmed:3},{...fixture,topics:[]},{...fixture,priority:[]},{...fixture,reviews:[]}])assert.throws(()=>validateSummary(v));});
+test("counts are distinct per topic and not assumed to be disjoint",()=>{const s=structuredClone(fixture);s.question_customers=1;assert.equal(validateSummary(s).question_customers,1);});
+test("review exact immutable catalogue and reject stale or changed decisions",()=>{const r=fixture.reviews[0];assert.equal(reviewPayload(r,"approved").p_blob,CATALOGUE_BLOB);assert.throws(()=>reviewPayload({...r,revision:2},"approved"));assert.throws(()=>reviewPayload({...r,decision:"approved"},"changes_requested"));});
+test("catalogue blob fence matches actual Git content",async()=>{const b=await readFile(new URL("../../src/site-studio/intelligent-support/knowledge-catalogue.js",import.meta.url));assert.equal(createHash("sha1").update("blob "+b.length+"\\0".replace("\\0","\0")).update(b).digest("hex"),CATALOGUE_BLOB);});
+test("resolution confirmation must match ticket and exact timestamp",()=>{assert.equal(validateResolution({ticket_id:id,resolution_at:null,confirmed:false},id).confirmed,false);assert.throws(()=>validateResolution({ticket_id:id,resolution_at:null,confirmed:true},id));assert.throws(()=>validateResolution({ticket_id:"wrong",resolution_at:null,confirmed:false},id));});
+test("existing inbox and customer refund flow preserved, analytics opt-in",async()=>{const read=p=>readFile(new URL("../../"+p,import.meta.url),"utf8");const [o,c,g]=await Promise.all([read("src/site-studio/BhavishyaDashboardApp.jsx"),read("src/site-studio/SiteStudioWorkspace.jsx"),read("src/site-studio/intelligent-support/CustomerHelpGuide.jsx")]);assert.match(o,/INTELLIGENCE_ENABLED&&verifiedOwnerId&&<OwnerSupportIntelligence/);assert.match(o,/Internal notes \(BHAVISHYA only\)/);assert.match(c,/create_my_support_ticket_idempotent/);assert.match(c,/refundOnly/);assert.match(g,/\[share,setShare\]=useState\(false\)/);assert.doesNotMatch(o,/support-intelligence-fixture/);});
