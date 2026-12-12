@@ -194,6 +194,7 @@ jobs:
           node tests/combined-browser/owner-nested.mjs
           node tests/combined-browser/growth-finance.mjs
           node tests/combined-browser/finance-review.mjs
+          node tests/combined-browser/affiliate-manual-owner.mjs
           kill "$server"
           wait "$server" || true
           VITE_AUTH_TURNSTILE_SITE_KEY=synthetic-fixture-only VITE_SITE_AFFILIATE_ENABLED=false ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/combined-captcha.log 2>&1 &
