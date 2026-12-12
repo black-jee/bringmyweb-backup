@@ -36,18 +36,37 @@ case "${1:-run}" in
   assert_isolated
   version=$(docker exec "$PG_CONTAINER" psql -X -U postgres -d "$PG_DATABASE" -v ON_ERROR_STOP=1 -qAtc 'show server_version_num')
   [[ "$version" =~ ^17[0-9]{4}$ ]]
-  printf 'PG_CONTAINER=%s\nPG_DATABASE=%s\n' "$PG_CONTAINER" "$PG_DATABASE" >> "${GITHUB_ENV:?}"
+  stage=$(mktemp -d "$RUNNER_TEMP/bmw-pg-stage.XXXXXX")
+  mkdir -p "$stage/bin" "$stage/sql"
+  cp "$GITHUB_WORKSPACE/scripts/combined-local-psql.py" "$stage/bin/docker"
+  chmod 700 "$stage/bin/docker"
+  python3 -m py_compile "$stage/bin/docker"
+  printf 'PG_CONTAINER=%s\nPG_DATABASE=%s\nPG_FIXTURE_STAGE=%s\n' "$PG_CONTAINER" "$PG_DATABASE" "$stage" >> "${GITHUB_ENV:?}"
   ;;
  run)
   assert_isolated
   body=$(mktemp "$RUNNER_TEMP/bmw-pg.XXXXXX")
   trap 'rm -f "$body"' EXIT
   cat > "$body"; bash -n "$body"
+  : "${PG_FIXTURE_STAGE:?}"
+  stage=$(realpath "$PG_FIXTURE_STAGE")
+  [[ "$stage" == "$RUNNER_TEMP"/bmw-pg-stage.* ]]
+  test -x "$stage/bin/docker"
   cd "$GITHUB_WORKSPACE"
-  sudo nsenter -t "$pid" -n -- runuser -u "$(id -un)" -- env -i \
-    "PATH=$PATH" "HOME=$HOME" "USER=$(id -un)" "LANG=C.UTF-8" "CI=true" \
+  # The reviewed compatibility adapter routes psql to the service loopback.
+  # Mask the host Docker socket and disable privilege escalation in this runtime.
+  sudo nsenter -t "$pid" -n -- unshare --mount --propagation private bash -c '
+    set -euo pipefail
+    for socket in /run/docker.sock /var/run/docker.sock; do
+      if [ -S "$socket" ]; then mount --bind /dev/null "$socket"; fi
+      test ! -S "$socket"
+    done
+    exec runuser -u "$1" -- setpriv --no-new-privs env -i "${@:2}"
+  ' bmw-pg "$(id -un)" \
+    "PATH=$stage/bin:$PATH" "HOME=$HOME" "USER=$(id -un)" "LANG=C.UTF-8" "CI=true" \
     "GITHUB_ACTIONS=true" "GITHUB_REF_NAME=$GITHUB_REF_NAME" "GITHUB_WORKSPACE=$GITHUB_WORKSPACE" \
     "RUNNER_TEMP=$RUNNER_TEMP" "TMPDIR=$RUNNER_TEMP" "PG_CONTAINER=$PG_CONTAINER" "PG_DATABASE=$PG_DATABASE" \
+    "PG_FIXTURE_STAGE=$stage" "PGHOST=127.0.0.1" "PGPORT=5432" "PGPASSWORD=disposable_fixture_only" "PGCONNECT_TIMEOUT=5" "PGSSLMODE=disable" \
     bash "$body"
   assert_isolated
   ;;
