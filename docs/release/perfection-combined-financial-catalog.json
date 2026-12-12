@@ -2306,6 +2306,21 @@
         "function": "private.guard_test_financial_association_retention"
       }
     ],
-    "status": "prepared_not_executed"
+    "status": "prepared_not_executed",
+    "external_fk_extension": {
+      "path": "tests/security-postgres/perfection-combined-financial-parents.sql",
+      "original_external_foreign_keys": 12,
+      "parent_relations": 16,
+      "parent_constraints": 78,
+      "state": "prepared_not_executed",
+      "limitation": "Existing auth.users parent remains synthetic; parent trigger/RLS/ACL parity not complete."
+    },
+    "write_guard_extension": {
+      "path": "tests/security-postgres/perfection-combined-financial-write-guards.sql",
+      "functions": 10,
+      "triggers": 12,
+      "state": "prepared_not_executed",
+      "limitation": "Only the refund-policy and missing-snapshot guards have direct behavioral assertions in this extension; other attachments require separate coverage."
+    }
   }
 }

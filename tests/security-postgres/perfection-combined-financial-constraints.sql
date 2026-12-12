@@ -1,7 +1,7 @@
 -- DISPOSABLE PG17 only, invoked after the capture/refund read proof.
 -- Exact catalog checks, unique/PK and internal financial FKs, and immutable
--- evidence triggers. External parent FKs and other trigger trees are recorded
--- in the catalog manifest but intentionally NOT installed in this scoped phase.
+-- evidence triggers. External parent FKs and a scoped write-guard phase are included separately.
+-- Remaining trigger trees and exact auth schema are not fully replayed.
 do $$begin if current_database()<>'bringmyweb_acl_fixture' or current_setting('server_version_num')::int not between 170000 and 179999 or to_regclass('private.finance_v2_refunds') is null then raise exception 'Disposable financial parent required';end if;end$$;
 savepoint financial_constraints;
 truncate private."commercial_test_settlements",private."commercial_test_refund_entitlement_release",private."site_test_payment_orders",private."commercial_test_upgrade_settlements",private."commercial_test_upgrade_activations",private."finance_v2_orders",private."finance_v2_refunds",private."finance_v2_settlements",private."site_test_payment_webhook_events",private."site_test_payment_upgrade_orders",private."site_test_payment_upgrade_webhook_events",private."commercial_test_order_terms",private."commercial_test_upgrade_credit_consumptions",private."finance_v2_captures",private."finance_v2_provider_orders",private."commercial_test_upgrade_captures",private."commercial_test_upgrade_provider_orders",private."finance_v2_refund_access_adjustments",private."commercial_test_verified_refunds",private."commercial_test_upgrade_verified_refunds",private."commercial_test_dispute_events";
@@ -224,6 +224,7 @@ CREATE TRIGGER commercial_upgrade_verified_refunds_immutable BEFORE DELETE OR UP
 CREATE TRIGGER commercial_test_verified_refunds_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_verified_refunds FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence();
 CREATE TRIGGER finance_v2_refund_access_immutable BEFORE DELETE OR UPDATE ON private.finance_v2_refund_access_adjustments FOR EACH ROW EXECUTE FUNCTION private.finance_v2_refund_commission_immutable();
 CREATE TRIGGER finance_v2_refund_immutable BEFORE DELETE OR UPDATE ON private.finance_v2_refunds FOR EACH ROW EXECUTE FUNCTION private.finance_v2_refund_immutable();
+\ir perfection-combined-financial-parents.sql
 do $check$ declare o uuid:='84000000-0000-4000-8000-000000000001';u uuid:='10000000-0000-4000-8000-000000000002';p uuid:='20000000-0000-4000-8000-000000000001';v uuid:='30000000-0000-4000-8000-000000000001';begin
  insert into private.finance_v2_orders(id,account_id,project_id,draft_id,draft_revision,package_id,plan_id,plan_revision,request_id,plan_label,duration_days,amount_minor,regular_minor,price_reason,affiliate_bps,currency,payment_mode,status) values(o,u,p,v,1,'tpl_skillbridge_education_v1','84000000-0000-4000-8000-000000000002',1,gen_random_uuid(),'Synthetic plan',90,90000,90000,'regular',0,'INR','test','fulfilled');
  begin update private.finance_v2_orders set payment_mode='live' where id=o;raise exception 'Live mode constraint missing';exception when check_violation then null;end;
@@ -237,5 +238,6 @@ do $check$ declare o uuid:='84000000-0000-4000-8000-000000000001';u uuid:='10000
  begin delete from private.finance_v2_refunds where refund_id='rfnd_fixture_valid';raise exception 'Refund evidence deleted';exception when check_violation then if sqlerrm<>'finance_v2_refund_evidence_immutable' then raise;end if;end;
  if (select amount_minor from private.finance_v2_refunds where refund_id='rfnd_fixture_valid') is distinct from 100 then raise exception 'Evidence changed';end if;
 end $check$;
+\ir perfection-combined-financial-write-guards.sql
 rollback to savepoint financial_constraints;
 \echo SCOPED_FINANCIAL_CONSTRAINT_AND_IMMUTABILITY_REPLAY_PASSED
