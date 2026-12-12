@@ -185,7 +185,7 @@ test("Effortless card layout supports long names, isolated real preview frames, 
 test("Effortless next actions preserve the fixed Edit slot and protected existing destinations",async()=>{
  const [card,workspace]=await Promise.all([readFile(cardPath,"utf8"),readFile(workspacePath,"utf8")]);
  assert.ok(card.indexOf('onClick={()=>onEdit(site)}')<card.indexOf('className="effortless-next-action"'));
- assert.match(card,/view.action==="billing"\?showPaymentHistory\(\):view.action==="manage"&&onManage\?onManage\(site\):view.action==="refresh"&&onRefreshStatus\?onRefreshStatus\(\):onPreview\(site\)/);
+ assert.match(card,/view.action==="billing"\?showPaymentHistory\(\):view.action==="manage"\?showPlans\(\):view.action==="refresh"\?onRefreshStatus\?\.\(\):onPreview\(site\)/);
  assert.match(card,/onClick=\{\(\)=>onPreview\(site\)\}/);
  assert.match(workspace,/onManage=\{siteDraftIndex\[site.id\]\?\.id\?selectedSite=>void openSite\(selectedSite,"publish-plans"\):undefined\}/);
  assert.match(workspace,/onRefreshStatus=\{\(\)=>void loadSites\(\)\}/);
@@ -244,4 +244,11 @@ test("Effortless empty state keeps refresh and avoids irrelevant list controls",
  assert.match(page,/Clear search and filters/);
  assert.match(page,/Sort websites/);
  assert.match(page,/Grid view/);
+});
+
+test("A missing site-specific publishing route never redirects payment review into the editor preview",async()=>{
+ const card=await readFile(cardPath,"utf8");
+ assert.match(card,/view.action==="manage"\?showPlans\(\)/);
+ assert.match(card,/const showPlans=\(\)=>onManage\?onManage\(site\):onBilling\(site\)/);
+ assert.match(card,/statusLoading\|\|!onRefreshStatus/);
 });

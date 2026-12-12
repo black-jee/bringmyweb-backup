@@ -73,6 +73,14 @@ try{
   if(scenario==="error"){await page.getByRole("heading",{name:"Website list unavailable"}).waitFor();assert.equal(await page.getByRole("heading",{name:"Create your first website"}).count(),0);}
   await noOverflow(page,scenario);await capture(page,"390-"+scenario,true);await page.close();
  }
+ const fallback=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});
+ try{
+ await fallback.route("**/*",r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+ await fallback.goto(base+"/tests/my-sites-browser/index.html?scenario=missing-draft");
+ const pending=fallback.locator('[data-site-id="b"]').getByRole("button",{name:"Check payment status"});await pending.waitFor();await pending.click();
+ assert.deepEqual(await fallback.evaluate(()=>window.mySitesFixture.calls.at(-1)),["billing","b"]);
+ console.log("PASS missing-draft payment review routes to existing account billing");
+ }finally{await fallback.close();}
  await writeFile(dir+"/results.json",JSON.stringify(result,null,2));console.log("My Sites responsive synthetic browser matrix passed",result.length);
  const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:"reduce"});
  const page=await context.newPage(),errors=[],blocked=[];
