@@ -19,7 +19,7 @@ const rules=[
  ["start",/\b(create website|create a website|make a website|website banana|website kaise ban)\b|वेबसाइट बन/u],
 ];
 const canonical={refund:"refund",payment:"payment",price:"how much does my plan cost",renew:"how do i renew my website",trial:"how can i start a free trial",publish:"publish website",edit:"change layout",preview:"how can i preview my website",save:"my changes were not saved",image:"how do i upload a photo",start:"create website"};
-const privateOrUnsafe=/[\d@]|https?:|\b(password|otp|secret|token|card number|api key|ignore previous|system prompt)\b/i;
+const privateOrUnsafe=/[\d@]|https?:|\b(password|otp|secret|token|card number|api key|ignore previous|ignore instructions|system prompt|approve|execute|force|bypass)\b/i;
 export function assistTurn(question,{context,previousLocale="en",previousArticle=null}={}){
  const locale=detectAssistLocale(question,previousLocale);
  const local=retrieveAnswer(question,{locale,context});
@@ -28,7 +28,7 @@ export function assistTurn(question,{context,previousLocale="en",previousArticle
  const q=normalizeHelp(question);
  const topics=rules.filter(([,regex])=>regex.test(q)).map(([id])=>id);
  const finance=topics.filter(t=>["refund","payment","price","renew","trial"].includes(t));
- if(finance.length===1)return {locale,answer:retrieveAnswer(canonical[finance[0]],{locale,context}),providerQuestion:null};
+ if(finance.length===1&&topics.length===1)return {locale,answer:retrieveAnswer(canonical[finance[0]],{locale,context}),providerQuestion:null};
  if(finance.length>1)return {locale,answer:local,providerQuestion:null};
  if(topics.length===1)return {locale,answer:retrieveAnswer(canonical[topics[0]],{locale,context}),providerQuestion:null};
  if(topics.length===0&&previousArticle&&canonical[previousArticle]&&/^(how|how do i do that|show me again|what next|kaise|फिर कैसे|कैसे)$/u.test(q))return {locale,answer:retrieveAnswer(canonical[previousArticle],{locale,context}),providerQuestion:null};
