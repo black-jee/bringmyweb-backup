@@ -14,13 +14,14 @@ export function searchKnowledge(query,{category="All",locale="en",context={}}={}
  }).filter(x=>x.matched).sort((a,b)=>b.score-a.score).map(x=>x.view);
 }
 const enquiryAliases=new Set(["where are my customer enquiries","where are my enquiries","customer enquiries","enquiry inbox","enquiries","enquiry kahan hai","customer enquiry kahan hai","ग्राहक पूछताछ कहां है","पूछताछ कहां है"].map(normalizeHelp));
+const extraAliases=Object.freeze({"start":["how can i create a website","how to make a website","मैं वेबसाइट कैसे बनाऊं","website kaise banau"],"edit":["how can i change my layout","how can i change my layout please","how to change my website design","मैं लेआउट कैसे बदलूं","layout kaise change karu"],"publish":["how can i publish my website","how do i make my website live","मेरी वेबसाइट लाइव कैसे होगी","website live kaise karu"],"payment":["my money was deducted","money deducted but website not live","पैसे कट गए लेकिन वेबसाइट लाइव नहीं हुई","paise kat gaye website live nahi hui"],"refund":["how can i request a refund","रिफंड के लिए अनुरोध कैसे करें","refund request kaise karu"],"price":["how much does my plan cost","वर्तमान कीमत कैसे देखें","plan ka price kaise dekhu"],"renew":["how do i renew my website","वेबसाइट का प्लान कैसे रिन्यू करें","website renew kaise karu"],"trial":["how can i start a free trial","फ्री ट्रायल कैसे शुरू करें","trial kaise start karu"],"cancel":["i closed checkout","मैंने चेकआउट बंद कर दिया","checkout band kar diya"],"preview":["how can i preview my website","वेबसाइट का प्रीव्यू कैसे देखें","website preview kaise dekhu"],"save":["my changes were not saved","मेरे बदलाव सहेजे नहीं गए","changes save nahi hue"],"image":["how do i upload a photo","मैं फोटो कैसे अपलोड करूं","photo kaise upload karu"],"status":["how do i check payment status","भुगतान की स्थिति कैसे देखें","payment status kaise check karu"],"human":["i need human support","मुझे टीम से बात करनी है","mujhe support se baat karni hai"]});
 // Exact, curated intent matching only. Search matches are not authority to answer.
 // Unknown or mixed questions are deliberately not sent to a provider.
 export function retrieveAnswer(question,{locale="en",context={}}={}){
  const language=safeLocale(locale),q=normalizeHelp(question),safe=knowledgeContext(context);
  const fallback=()=>({kind:"unknown",locale:language,answer:FALLBACK[language],references:[],version:KNOWLEDGE_VERSION});
  if(typeof question!=="string"||question.length>1000||!q)return fallback();
- let matches=KNOWLEDGE_ARTICLES.filter(a=>Object.values(a.translations).some(t=>[t.title,...t.aliases].some(alias=>normalizeHelp(alias)===q)));
+ let matches=KNOWLEDGE_ARTICLES.filter(a=>Object.values(a.translations).some(t=>[t.title,...t.aliases].some(alias=>normalizeHelp(alias)===q))||(extraAliases[a.id]||[]).some(alias=>normalizeHelp(alias)===q));
  if(enquiryAliases.has(q))matches=KNOWLEDGE_ARTICLES.filter(a=>a.packageId&&a.packageId===safe.packageId);
  if(matches.length!==1)return fallback();
  const article=matches[0];

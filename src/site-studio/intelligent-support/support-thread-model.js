@@ -6,6 +6,7 @@ export const SUPPORT_THREADS_ENABLED=import.meta.env?.VITE_SITE_SUPPORT_THREADS_
 export const isClosed=status=>status==="resolved"||status==="closed";
 export function validateThread(data,ticket){
  if(!data||data.ticket_id!==ticket||!uuid.test(ticket)||!states.has(data.status)||typeof data.subject!=="string"||typeof data.original!=="string"||typeof data.original_at!=="string"||!Array.isArray(data.messages)||data.messages.length>50||!(data.next_before===null||typeof data.next_before==="string"&&id.test(data.next_before)))throw Error("invalid_support_thread");
+ if(data.resolution_at!==undefined&&data.resolution_at!==null&&(typeof data.resolution_at!=="string"||!Number.isFinite(Date.parse(data.resolution_at))))throw Error("invalid_support_thread");
  const seen=new Set();
  for(const m of data.messages){if(!m||typeof m.id!=="string"||!id.test(m.id)||seen.has(m.id)||!["customer","owner"].includes(m.sender)||typeof m.body!=="string"||typeof m.created_at!=="string")throw Error("invalid_support_thread");seen.add(m.id);}
  return data;

@@ -2,7 +2,7 @@
 // Supported generateContent REST interface; evaluate migration to Interactions before activation.
 import {resolveSelection} from "./intent.mjs";
 const endpoint="https://generativelanguage.googleapis.com/v1beta/models/";
-const models=new Set(["gemini-3.6-flash","gemini-3.8-flash"]);
+const models=new Set(["gemini-3.6-flash","gemini-3.8-flash","gemini-3.5-flash-lite"]);
 const canonicalSignals=new Set(["layout","preview","save","photo"]);
 const ids=new Set(["edit","preview","save","image"]);
 export async function boundedJson(response,maxBytes,signal){

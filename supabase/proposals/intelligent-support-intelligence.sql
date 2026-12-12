@@ -57,7 +57,9 @@ create function private.record_support_question(p_event uuid,p_topic text,p_vers
 declare actor uuid:=auth.uid(); old_topic text; old_version text;
 begin
  perform private.require_support_intelligence();
- if actor is null or not coalesce(private.is_active_account_for_write(),false) then raise exception 'support_intelligence_denied' using errcode='42501';end if;
+ if actor is null then raise exception 'support_intelligence_denied' using errcode='42501';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(actor::text,0));
+ if not coalesce(private.is_active_account_for_write(),false) then raise exception 'support_intelligence_denied' using errcode='42501';end if;
  if p_event is null or p_topic is null or p_topic not in ('start','edit','publish','payment','refund','bio','skill','human','price','renew','trial','cancel','preview','save','image','status','unknown') or p_version is distinct from '2026-12-12.1' then raise exception 'support_intelligence_invalid' using errcode='22023';end if;
  select topic,knowledge_version into old_topic,old_version from private.support_intelligence_questions where actor_id=actor and event_id=p_event;
  if found then
@@ -72,7 +74,9 @@ create function private.record_support_question_feedback(p_event uuid,p_solved b
 declare actor uuid:=auth.uid(); prior boolean;
 begin
  perform private.require_support_intelligence();
- if actor is null or not coalesce(private.is_active_account_for_write(),false) then raise exception 'support_intelligence_denied' using errcode='42501';end if;
+ if actor is null then raise exception 'support_intelligence_denied' using errcode='42501';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(actor::text,0));
+ if not coalesce(private.is_active_account_for_write(),false) then raise exception 'support_intelligence_denied' using errcode='42501';end if;
  if p_solved is null then raise exception 'support_intelligence_invalid' using errcode='22023';end if;
  select solved into prior from private.support_intelligence_questions where actor_id=actor and event_id=p_event and topic<>'unknown' and created_at>=clock_timestamp()-interval '30 days' for update;
  if not found then raise exception 'support_intelligence_unavailable' using errcode='42501';end if;
@@ -92,7 +96,9 @@ create function private.confirm_support_resolution(p_ticket uuid,p_resolution ti
 declare t private.site_customer_support_tickets%rowtype;
 begin
  perform private.require_support_intelligence();
- if auth.uid() is null or not coalesce(private.is_active_account_for_write(),false) then raise exception 'support_intelligence_denied' using errcode='42501';end if;
+ if auth.uid() is null then raise exception 'support_intelligence_denied' using errcode='42501';end if;
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(auth.uid()::text,0));
+ if not coalesce(private.is_active_account_for_write(),false) then raise exception 'support_intelligence_denied' using errcode='42501';end if;
  t:=private.support_thread_access(p_ticket,false);
  select * into t from private.site_customer_support_tickets s where s.id=p_ticket and s.owner_user_id=auth.uid() and (to_jsonb(s)->>'test_refund_payment_id') is null for update;
  if not found or p_resolution is null or t.status not in ('resolved','closed') or t.resolved_at is distinct from p_resolution then raise exception 'support_resolution_changed' using errcode='55000';end if;
@@ -126,6 +132,7 @@ create function private.review_support_seed(p_article text,p_revision integer,p_
 declare prior text;
 begin
  perform private.require_support_intelligence();perform private.require_site_customer_support_owner();
+ perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(auth.uid()::text,0));
  if not coalesce(private.is_active_account_for_write(),false) then raise exception 'support_intelligence_denied' using errcode='42501';end if;
  if p_decision is null or p_decision not in ('approved','changes_requested') then raise exception 'support_intelligence_invalid' using errcode='22023';end if;
  select decision into prior from private.support_intelligence_seed_reviews where article_id=p_article and revision=p_revision and knowledge_version=p_version and catalogue_blob=p_blob for update;

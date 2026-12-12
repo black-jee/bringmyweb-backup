@@ -66,7 +66,7 @@ begin
  select coalesce(jsonb_agg(jsonb_build_object('id',id::text,'sender',sender,'body',body,'created_at',created_at) order by id),'[]'::jsonb),
    min(id)::text,(select count(*)>50 from recent) into items,cursor_id,more from page;
  return jsonb_build_object('ticket_id',t.id,'subject',t.subject,'original',t.message,'original_at',t.created_at,
- 'status',t.status,'messages',items,'next_before',case when more then cursor_id else null end);
+ 'status',t.status,'resolution_at',t.resolved_at,'messages',items,'next_before',case when more then cursor_id else null end);
 end $$;
 revoke all on function private.read_support_thread(uuid,boolean,bigint) from public,anon,authenticated,service_role;
 grant execute on function private.read_support_thread(uuid,boolean,bigint) to authenticated;
