@@ -339,3 +339,61 @@ body:has(.bh){margin:0;background:#f8fafc;background-image:radial-gradient(ellip
  .bh .bh-comparison{grid-template-columns:minmax(0,1fr)}
  .bh .bh-comparison>div{padding:12px 14px}
 }
+
+/* Final visual refinement: clean, compact cards and a visible sample interaction. */
+.bh .bh-featured-heading{align-items:center;gap:6px 12px}
+.bh .bh-featured-heading>div{min-width:0}
+.bh .bh-featured-cover{overflow:hidden}
+.bh .bh-featured-card a{align-self:stretch;justify-content:space-between}
+.bh .bh-featured-card a svg{flex:none}
+.bh .bh-featured-card:focus-within{border-color:var(--accent)}
+.bh .bh-demo-banner{min-height:152px;align-items:center}
+.bh .bh-demo-banner::after{content:none}
+.bh .bh-sample-photo{inset:0 0 0 auto;width:36%;z-index:0}
+.bh .bh-demo-banner-copy{position:relative;max-width:64%;padding:12px 10px;z-index:1;min-width:0}
+.bh .bh-demo-banner h2{overflow-wrap:normal}
+.bh .bh-demo-action{margin:10px 10px 4px}
+.bh #bh-demo-feedback{margin:0 10px 4px}
+.bh .bh-demo-feedback{border-radius:8px}
+.bh .bh-collection-head{padding-top:10px}
+.bh .bh-demo-bridge{align-self:stretch}
+.bh .bh-access-stages li{grid-template-areas:"num title status" ". description description";column-gap:8px;row-gap:3px;align-items:start}
+.bh .bh-access-stages li>div{display:contents}
+.bh .bh-access-stages li>.bh-access-number{grid-area:num}
+.bh .bh-access-stages li h3{grid-area:title}
+.bh .bh-access-stages li p{grid-area:description;margin:0}
+.bh .bh-access-stages li>strong{grid-area:status;white-space:nowrap;justify-self:end;font-weight:650}
+.bh .bh-access-stages li h3{font-size:16px;line-height:1.3}
+.bh .bh-footer .bh-brand{gap:0}
+@media(max-width:620px){
+ .bh .bh-featured-heading{align-items:center}
+ .bh .bh-featured-heading .bh-featured-browse{font-size:14px}
+ .bh .bh-featured-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+ .bh .bh-featured-card{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);align-items:stretch}
+ .bh .bh-featured-cover{padding:8px;background:var(--accent-soft);display:grid;align-content:start}
+ .bh .bh-cover-chrome{padding:6px;gap:3px}
+ .bh .bh-cover-chrome span{font-size:11px}
+ .bh .bh-cover-site{grid-template-columns:minmax(0,1fr);min-height:0;border-radius:0 0 8px 8px;overflow:hidden;border-bottom:1px solid var(--line)}
+ .bh .bh-cover-photo{min-height:86px}
+ .bh .bh-cover-copy{padding:7px;gap:3px}
+ .bh .bh-cover-copy small{font-size:11px}
+ .bh .bh-cover-copy strong{font-size:13px;line-height:1.2}
+ .bh .bh-cover-copy span{display:none}
+ .bh .bh-featured-info{padding:10px 12px;gap:3px}
+ .bh .bh-featured-info p{flex:0}
+ .bh .bh-featured-info h3{font-size:16px}
+ .bh .bh-featured-connection{font-size:12px}
+ .bh .bh-featured-card a{margin-top:auto;font-size:14px}
+ .bh .bh-featured-note{font-size:13px}
+ .bh .bh-demo-banner h2{font-size:20px;line-height:1.2}
+ .bh .bh-access-stages li{grid-template-columns:26px minmax(0,1fr) auto;padding:10px 8px}
+ .bh .bh-access-stages li>strong{text-align:right;font-size:13px}
+ .bh .bh-access-stages li h3{font-size:15px}
+}
+@media(max-width:360px){
+ .bh .bh-featured-card{grid-template-columns:minmax(0,37%) minmax(0,1fr)}
+ .bh .bh-cover-chrome span{font-size:10px}
+ .bh .bh-cover-copy strong{font-size:12px}
+ .bh .bh-featured-info{padding:10px}
+ .bh .bh-access-stages li{grid-template-columns:24px minmax(0,1fr) auto;column-gap:6px}
+}

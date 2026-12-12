@@ -60,6 +60,15 @@ try{
    if(width>760)assert.ok(Math.abs(geometry.public.y-geometry.dashboard.y)<2&&geometry.dashboard.x>geometry.public.x,"Desktop dashboard must be beside public website");
    else assert.ok(geometry.dashboard.y>geometry.public.y,"Mobile dashboard must follow public website");
    assert.equal(await page.locator(".bh-featured-cover").count(),2);
+   const sampleLayout=await page.evaluate(()=>{
+    const rect=s=>{const r=document.querySelector(s).getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height}};
+    return {cover:rect(".bh-featured-cover"),info:rect(".bh-featured-info"),action:rect(".bh-demo-action"),collection:rect(".bh-collection-head"),photo:rect(".bh-demo-banner .bh-sample-photo"),copy:rect(".bh-demo-banner-copy"),status:rect(".bh-access-stages li>strong"),term:rect(".bh-access-stages li h3")};
+   });
+   assert.ok(sampleLayout.action.y<sampleLayout.collection.y,"Sample contact must appear before the catalogue");
+   assert.ok(sampleLayout.photo.w>0&&sampleLayout.photo.x>=sampleLayout.copy.x+sampleLayout.copy.w-1,"Sample photograph and text must not overlap");
+   assert.ok(Math.abs(sampleLayout.status.y-sampleLayout.term.y)<5,"Access status must align with its heading");
+   if(width<=620)assert.ok(sampleLayout.info.x>sampleLayout.cover.x&&Math.abs(sampleLayout.info.y-sampleLayout.cover.y)<2,"Mobile template cards must use readable horizontal rows");
+   console.log("PASS final conversion layout "+width+" "+colorScheme+" "+JSON.stringify(sampleLayout));
    if(colorScheme==="light"&&(width===390||width===1440)){
     await page.locator(".bh-featured-cover").first().waitFor({state:"visible"});
     await page.screenshot({path:"landing-screenshots/"+width+"-initial.png",fullPage:true,animations:"disabled"});

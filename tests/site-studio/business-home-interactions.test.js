@@ -347,3 +347,14 @@ test("compact demo groups all existing controls and keeps all customer detail fi
  assert.match(words(details),/priya@example.com/);
  assert.equal(nodes(tree).filter(n=>n.type==="a"&&n.props.href.startsWith("/signup?")).length,4);
 });
+
+test("final sample contact precedes the catalogue and retains public demo state without external submission",()=>{
+ const render=harness(),all=nodes(render());
+ assert.ok(all.findIndex(n=>n.props.className==="bh-demo-action")<all.findIndex(n=>n.props.className==="bh-collection-head"));
+ const footer=all.find(n=>n.type==="footer");
+ assert.match(words(footer),/BringMyWeb\./);
+ for(const label of ["Try a WhatsApp enquiry","Try a course enquiry"]){
+  if(label.includes("course"))click(render,"I teach or coach");
+  assert.match(words(status(click(render,label))),/Nothing was sent in this sample/);
+ }
+});
