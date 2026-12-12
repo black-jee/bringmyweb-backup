@@ -20,4 +20,5 @@ for(const path of git("diff","--name-only",m.base,"HEAD").split("\n"))assert.ok(
 const coverage=json("docs/release/perfection-combined-coverage.json");
 assert.equal(coverage.status,"ready_for_dispatch","Coverage not ready; do not consume CI minutes");
 assert.ok(coverage.required_before_dispatch.every(x=>x.state==="reviewed_ready"),"Open required coverage gates");
+assert.equal(coverage.network_isolation?.state,"reviewed_ready","Network isolation review incomplete");
 console.log("Exact candidate preflight passed; no deployment.");

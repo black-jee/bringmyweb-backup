@@ -61,6 +61,7 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
    if(name==="site_project_has_public_entitlement")return reply(200,actor===a&&body.p_project_id===p);
    if(name==="get_my_site_publishing_entitlement")return actor===a&&body.p_project_id===p?reply(200,{entitlement_status:"active",entitlement_type:"paid",expires_at:"2099-01-01T00:00:00Z"}):deny();
    if(name==="finance_v2_my_history")return deny();
+   if(name==="finance_v2_catalogue"){assert.equal(actor,b);assert.ok(["tpl_biostudio_v1",pkg].includes(body.p_package));return reply(200,{package_id:body.p_package,currency:"INR",plans:[{id:"fixture-plan",label:"Synthetic plan",days:30,amount_minor:50000}]});}
    if(name==="get_my_customer_identity")return reply(200,{display_name:names[actor],verified_email:actor===a?A.user.email:B.user.email,billing:null});
    if(name==="update_my_customer_display_name"){names[actor]=body.p_name;return reply(200,{display_name:names[actor]});}
    if(name==="bmw_affiliate_attribute"){assert.equal(body.p_code,"COMBINEDTEST01");return reply(200,true);}
@@ -132,7 +133,39 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
  await page.goto(origin+"/studio?page=profile");
  await page.getByRole("heading",{name:"Profile & security",exact:true}).waitFor();
  await logout();await login(B,"/studio?page=profile");await page.getByRole("heading",{name:"Profile & security",exact:true}).waitFor();const bname=page.getByRole("region",{name:"Account details"}).getByLabel("Full name");await bname.waitFor();assert.equal(await bname.inputValue(),"Owner B");assert.ok(!(await page.locator("body").innerText()).includes(A.user.email));await fit("account-switch");
- await page.goto(origin+"/studio");await page.getByRole("heading",{name:"Create your first website",exact:true}).waitFor();assert.equal(await page.getByText("Combined Learning",{exact:true}).count(),0);await fit("new-account-empty");await logout();
+ await page.goto(origin+"/studio");await page.getByRole("heading",{name:"Create your first website",exact:true}).waitFor();assert.equal(await page.getByText("Combined Learning",{exact:true}).count(),0);await fit("new-account-empty");
+ // Actual first-time account navigation; opening a design does not create or publish.
+ const onboardingOffset=requests.length;
+ await page.getByRole("button",{name:"Create website",exact:true}).click();
+ await page.getByRole("heading",{name:"Templates",exact:true}).waitFor();
+ const cards=page.locator(".bmw-template-card");
+ await cards.first().waitFor();
+ assert.deepEqual((await cards.evaluateAll(nodes=>nodes.map(n=>n.dataset.templateId))).sort(),["tpl_biostudio_v1",pkg].sort());
+ for(const packageId of ["tpl_biostudio_v1",pkg]){
+  const card=page.locator('.bmw-template-card[data-template-id="'+packageId+'"]');
+  const name=await card.getByRole("heading",{level:3}).innerText();
+  await card.getByRole("button",{name:"Open full preview of "+name,exact:true}).click();
+  await page.waitForURL(u=>u.searchParams.get("page")==="template-preview"&&u.searchParams.get("template")===packageId);
+  await page.locator(".studio-template-preview-frame").waitFor();
+  await page.getByRole("button",{name:"Use this template",exact:true}).click();
+  await page.waitForURL(u=>u.searchParams.get("page")==="template-start"&&u.searchParams.get("template")===packageId);
+  const start=page.getByRole("region",{name:"Start your website"});
+  await start.getByRole("heading",{name:"Create your website",exact:true}).waitFor();
+  assert.equal(await start.locator(".fv2-site-name").innerText(),name);
+  await start.getByText("Synthetic plan",{exact:false}).waitFor();
+  assert.equal(await start.getByRole("button",{name:"Start editing for free",exact:true}).isEnabled(),true);
+  assert.equal(await start.getByText("No payment or plan commitment required.",{exact:true}).count(),1);
+  await fit("first-time-template-start-"+packageId);
+  await start.getByRole("button",{name:/Back to designs/}).click();
+  await page.waitForURL(u=>u.searchParams.get("page")==="template-preview"&&u.searchParams.get("template")===packageId);
+  await page.getByRole("button",{name:"Templates",exact:true}).click();
+  await cards.first().waitFor();
+ }
+ assert.equal(requests.slice(onboardingOffset).filter(r=>r.method==="PATCH"||r.method==="PUT"||r.method==="DELETE"||/\/(create_site_draft|save_site_draft|publish_site_version|submit_site_enquiry|submit_site_form)$/.test(r.path)).length,0);
+ assert.deepEqual(requests.slice(onboardingOffset).filter(r=>r.path.endsWith("/finance_v2_catalogue")).map(r=>r.actor),[b,b]);
+ await page.getByRole("button",{name:"Back to My Sites",exact:true}).click();
+ await page.getByRole("heading",{name:"Create your first website",exact:true}).waitFor();
+ await logout();
  assert.ok(requests.some(r=>r.actor===a&&r.path.endsWith("/bmw_affiliate_attribute")));assert.deepEqual(unexpected,[]);assert.deepEqual(errors,[]);console.log("PASS signed-in and synthetic inbox",width,height,primary);
  }finally{await ctx.close();}
 }
