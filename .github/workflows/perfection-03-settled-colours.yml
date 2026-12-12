@@ -1,0 +1,54 @@
+name: Perfection 03 settled Colours (visual only)
+on:
+  push:
+    branches: ["work/perfection-03-creative-studio-20261212"]
+    paths: [".github/workflows/perfection-03-settled-colours.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: perfection-03-settled-colours
+  cancel-in-progress: true
+jobs:
+  capture:
+    if: github.ref_name == 'work/perfection-03-creative-studio-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - name: Verify deployment exclusion and frozen package
+        run: |
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; if(JSON.parse(readFileSync("vercel.json","utf8")).git.deploymentEnabled["work/perfection-03-creative-studio-20261212"]!==false)process.exit(1)'
+          test "$(git rev-parse HEAD:src/site-studio/editor/FlowCustomerView.jsx)" = 473e54a9c0b352b6a74c71d8dd782184202dcda3
+          test "$(git rev-parse HEAD:src/site-studio/editor/flow-customer-view.js)" = 2bc10025369f55180eda2d0ea9ab065cc5a191d2
+          test "$(git rev-parse HEAD:tests/site-studio/flow-customer-view.test.js)" = 05853aac4be2185a7e3804835669e29b05b4c9e1
+          test "$(git rev-parse HEAD:tests/creative-studio-browser/fixture.jsx)" = 51138a5eac3ba4dcbff9f75ec4db5a30fef6eda9
+          test "$(git rev-parse HEAD:tests/creative-studio-browser/run.mjs)" = 030d3624e53ce5870d29cb01e00c1250c17971c9
+      - run: npm ci --no-audit --no-fund
+      - run: |
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Capture settled panels on both templates and sizes
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/creative-studio-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4178/tests/creative-studio-browser/index.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/creative-studio-browser/settled-colours.mjs
+          git rev-parse HEAD
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: perfection-03-settled-colours
+          path: artifacts/settled-colours/*.png
+          if-no-files-found: ignore
+          retention-days: 3
