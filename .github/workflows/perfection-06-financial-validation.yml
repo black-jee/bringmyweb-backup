@@ -1,0 +1,68 @@
+name: Perfection 06 financial validation (no deployment)
+on:
+  push:
+    branches: ["work/perfection-06-payments-billing-refunds-20261212"]
+    paths:
+      - ".github/workflows/perfection-06-financial-validation.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: perfection-06-financial-validation
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.ref_name == 'work/perfection-06-payments-billing-refunds-20261212'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+      VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+      VITE_FINANCE_V2_REFUNDS_ENABLED: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+      - name: Verify branch deployment exclusion
+        run: node --input-type=module -e 'import fs from "node:fs"; const c=JSON.parse(fs.readFileSync("vercel.json")); if(c.git.deploymentEnabled["work/perfection-06-payments-billing-refunds-20261212"]!==false) process.exit(1)'
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Exact timeout repair regression
+        run: node --test tests/site-studio/commercial-test-history.test.js tests/site-studio/finance-v2-refund-read-deadline.test.js
+      - name: Full existing build and prebuild regression (synthetic)
+        run: npm run build
+      - name: Install pinned browser test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Existing isolated billing and refund browser acceptance
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/perfection-06-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4178/tests/finance-v2-browser/billing.html >/dev/null; then break; fi
+            sleep 1
+          done
+          node tests/finance-v2-browser/run-refund.mjs
+          node tests/finance-v2-browser/run-billing.mjs
+          node tests/finance-v2-browser/run-billing-compact.mjs
+          node tests/finance-v2-browser/run-billing-wallet.mjs
+          node tests/finance-v2-browser/run-publishing-pass.mjs
+          node tests/finance-v2-browser/run-identity.mjs
+          node tests/finance-v2-browser/run-billing-interior.mjs
+          node tests/finance-v2-browser/run-discovery.mjs
+          node tests/finance-v2-browser/run-visibility.mjs
+      - name: Retain rendered synthetic billing evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: perfection-06-billing-screenshots
+          path: test-results/publishing-pass/*.png
+          if-no-files-found: ignore
+          retention-days: 3
