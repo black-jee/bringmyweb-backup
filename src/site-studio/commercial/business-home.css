@@ -116,6 +116,27 @@ body:has(.bh){margin:0;background:#f8fafc;background-image:radial-gradient(at 88
 .bh-swatches button[aria-pressed=true]{box-shadow:0 0 0 2.5px var(--ink)}
 .bh-photo-credit{padding:0 20px 14px;color:var(--muted);font-size:.67rem}
 .bh-photo-credit a{text-decoration:underline;text-underline-offset:2px}
+/* One compact benefits panel; no additional interactive or data-loading surfaces. */
+.bh .bh-value{padding:0 0 clamp(32px,5vw,56px)}
+.bh .bh-value-heading{display:grid;gap:8px;margin-bottom:22px}
+.bh .bh-value-heading h2{color:var(--ink);-webkit-text-fill-color:var(--ink);font-size:clamp(1.65rem,3.2vw,2.55rem);line-height:1.18;letter-spacing:-.035em;font-weight:800}
+.bh .bh-value-heading p{color:var(--ink-soft);max-width:64ch;font-size:1rem}
+.bh .bh-value-panel{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);gap:clamp(16px,3vw,36px);padding:clamp(14px,3vw,30px);border:1px solid var(--line);border-radius:var(--radius-xl);background:white;box-shadow:var(--shadow-sm)}
+.bh .bh-value-site{display:grid;align-content:start;gap:24px;padding:clamp(6px,1vw,14px)}
+.bh .bh-value-item{display:flex;align-items:flex-start;gap:12px;min-width:0}
+.bh .bh-value-icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:12px;background:var(--accent-soft);color:var(--accent)}
+.bh .bh-value-item h3{color:var(--ink);-webkit-text-fill-color:var(--ink);font-size:1.05rem;line-height:1.4;font-weight:750;margin-bottom:5px}
+.bh .bh-value-item p,.bh .bh-value-connection p{color:var(--ink-soft);font-size:.9rem;line-height:1.55;overflow-wrap:anywhere}
+.bh .bh-value-dashboard{min-width:0;display:grid;gap:18px;padding:clamp(14px,2.5vw,24px);border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--accent-soft)}
+.bh .bh-value-dashboard .bh-value-icon{background:white}
+.bh .bh-value-dashboard .bh-value-item h3{color:var(--accent);-webkit-text-fill-color:var(--accent);font-size:1.2rem}
+.bh .bh-value-connections{display:grid;gap:12px;padding-top:15px;border-top:1px solid var(--line-strong)}
+.bh .bh-value-connections h4{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:.9rem;font-weight:750;margin:0}
+.bh .bh-value-connections h4 svg,.bh .bh-value-connection svg{color:var(--accent);flex:none}
+.bh .bh-value-connection{display:flex;align-items:flex-start;gap:10px}
+.bh .bh-value-connection strong{display:block;color:var(--ink);font-size:.9rem;line-height:1.4;margin-bottom:3px}
+.bh .bh-value-note{color:var(--ink-soft);font-size:.78rem;line-height:1.5}
+@media(max-width:760px){.bh .bh-value-panel{grid-template-columns:minmax(0,1fr);gap:12px}.bh .bh-value-site{gap:18px}.bh .bh-value-dashboard{padding:16px}.bh .bh-value-item{gap:10px}.bh .bh-value-icon{width:38px;height:38px}}
 .bh-simple{padding:48px 0;border-top:1px solid var(--line);scroll-margin:135px}
 .bh-section-heading{display:grid;gap:10px;margin-bottom:28px}
 .bh h2{font-size:clamp(1.7rem,3.2vw,2.45rem);font-weight:800;letter-spacing:-.04em;line-height:1.15}

@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ArrowRight, ArrowUpRight, Check, Globe2, GraduationCap, ShoppingBag, MessageCircle, BookOpen, Link2, Palette, Headphones, Handshake, Monitor, Smartphone, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Globe2, GraduationCap, ShoppingBag, MessageCircle, BookOpen, Link2, Palette, Headphones, Handshake, Monitor, Smartphone, X, LayoutDashboard, PencilLine, Users } from "lucide-react";
 import "./business-home.css";
 
 // All content below is illustrative. Never use these data to create a draft or send an enquiry.
@@ -61,6 +61,28 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
        <p className="bh-photo-credit">Sample photographs: {[business.hero,...business.items.map(x=>x.photo)].map((p,i)=><span key={p.id}>{i>0&&" · "}<a href={p.credit} target="_blank" rel="noopener noreferrer">Pexels {i+1}</a></span>)}</p>
      </section>
     </header>
+    <section className="bh-value" aria-labelledby="bh-value-title">
+     <div className="bh-value-heading">
+      <span className="bh-hero-eyebrow">What you get</span>
+      <h2 id="bh-value-title">More than just a website.</h2>
+      <p>Your customers see your business. You manage it from your own private workspace.</p>
+     </div>
+     <div className="bh-value-panel">
+      <div className="bh-value-site">
+       <div className="bh-value-item"><span className="bh-value-icon"><Globe2 size={22} aria-hidden="true"/></span><div><h3>Your professional website</h3><p>Show what you offer and share a single link with customers.</p></div></div>
+       <div className="bh-value-item"><span className="bh-value-icon"><PencilLine size={22} aria-hidden="true"/></span><div><h3>Update it yourself</h3><p>Change your design and content, including products or courses where supported, without needing a developer for each update.</p></div></div>
+      </div>
+      <div className="bh-value-dashboard">
+       <div className="bh-value-item"><span className="bh-value-icon"><LayoutDashboard size={24} aria-hidden="true"/></span><div><h3>Your personal dashboard</h3><p>Manage your website, business content and publishing from your signed-in workspace.</p></div></div>
+       <div className="bh-value-connections">
+        <h4><Users size={17} aria-hidden="true"/> Customer connections</h4>
+        <div className="bh-value-connection"><MessageCircle size={19} aria-hidden="true"/><div><strong>Direct WhatsApp contact</strong><p>BioStudio lets customers contact you on WhatsApp. Conversations stay in WhatsApp, not a BringMyWeb enquiry inbox.</p></div></div>
+        <div className="bh-value-connection"><BookOpen size={19} aria-hidden="true"/><div><strong>Enquiries in your dashboard</strong><p>SkillBridge lets you view submitted customer details, such as name, contact information and message, when supplied through enabled enquiry forms.</p></div></div>
+        <p className="bh-value-note">Available tools depend on your template and enabled features.</p>
+       </div>
+      </div>
+     </div>
+    </section>
     <section id="why-us" className="bh-simple" aria-label="How it works"><div className="bh-section-heading"><span className="bh-kicker">THREE SIMPLE STEPS</span><h2>From an idea to your own link.</h2></div>
      <div className="bh-steps">{[[Palette,"01","Make it yours.","Choose a design and add your content. Edit and save free."],[Globe2,"02","Go online.","Try free publishing if eligible, or choose your publishing period."],[Link2,"03","Share one link.","Put your website in your bio, send it to customers or students."]].map(([Icon,num,title,detail])=><article key={num}><div className="bh-step-top"><span className="bh-step-icon"><Icon size={22}/></span><span className="bh-step-num">{num}</span></div><div><h3>{title}</h3><p>{detail}</p></div></article>)}</div>
     </section>

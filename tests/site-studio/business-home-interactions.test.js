@@ -126,3 +126,44 @@ test("landing headings have explicit readable brand colours without transparent 
  assert.match(css,/color-scheme:light/);
  assert.doesNotMatch(css,/-webkit-text-fill-color:\s*transparent/);
 });
+
+test("value presentation explains a website, independent editing and the private dashboard without overstating template capabilities",()=>{
+ const render=harness();
+ for(const tree of [render(),click(render,"I teach or coach"),click(render,"I sell products")]){
+  const all=nodes(tree);
+  const section=all.find(n=>n.props.className==="bh-value");
+  assert.ok(section);
+  assert.equal(section.type,"section");
+  assert.equal(section.props["aria-labelledby"],"bh-value-title");
+  assert.ok(nodes(section).some(n=>n.type==="h2"&&n.props.id==="bh-value-title"));
+  assert.match(words(section),/Your professional website/);
+  assert.match(words(section),/Update it yourself/);
+  assert.match(words(section),/products or courses where supported/);
+  assert.match(words(section),/Your personal dashboard/);
+  assert.match(words(section),/signed-in workspace/);
+  assert.match(words(section),/Available tools depend on your template and enabled features/);
+  assert.ok(!nodes(section).some(n=>["form","input","button","a"].includes(n.type)||n.props.onSubmit));
+ }
+});
+
+test("value copy separates WhatsApp conversations from submitted form details",()=>{
+ const render=harness();
+ const connections=tree=>nodes(tree).find(n=>n.props.className==="bh-value-connections");
+ for(const tree of [render(),click(render,"I teach or coach")]){
+  const rows=nodes(connections(tree)).filter(n=>n.props.className==="bh-value-connection");
+  assert.equal(rows.length,2);
+  assert.match(words(rows[0]),/BioStudio lets customers contact you on WhatsApp/);
+  assert.match(words(rows[0]),/Conversations stay in WhatsApp, not a BringMyWeb enquiry inbox/);
+  assert.doesNotMatch(words(rows[0]),/view submitted customer details/);
+  assert.match(words(rows[1]),/SkillBridge lets you view submitted customer details/);
+  assert.match(words(rows[1]),/when supplied through enabled enquiry forms/);
+ }
+});
+
+test("value panel remains scoped to the landing page and collapses to one column on narrow screens",()=>{
+ const css=readFileSync(new URL("../../src/site-studio/commercial/business-home.css",import.meta.url),"utf8");
+ assert.match(css,/\.bh \.bh-value-panel\{[^}]*grid-template-columns:minmax\(0,\.85fr\) minmax\(0,1\.15fr\)/);
+ assert.match(css,/@media\(max-width:760px\)\{\.bh \.bh-value-panel\{grid-template-columns:minmax\(0,1fr\)/);
+ assert.match(css,/\.bh \.bh-value-heading h2\{color:var\(--ink\);-webkit-text-fill-color:var\(--ink\)/);
+ assert.match(css,/\.bh \.bh-value-dashboard\{[^}]*background:var\(--accent-soft\)/);
+});
