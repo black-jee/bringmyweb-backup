@@ -1,65 +1,54 @@
-import React, { useState,useRef,useEffect } from "react";
+import React,{useState,useRef,useEffect} from "react";
 import {INTELLIGENCE_ENABLED,topicPayload} from "./support-intelligence-model.js";
-import "./support-intelligence.css";
-import { HELP_CATEGORIES, helpContext } from "./help-articles.js";
-import { knowledgeContext, retrieveAnswer, searchKnowledge } from "./knowledge-engine.js";
-import "./customer-help.css";
+import {HELP_CATEGORIES,helpContext} from "./help-articles.js";
+import {knowledgeContext,searchKnowledge} from "./knowledge-engine.js";
+import {assistTurn} from "./assist-conversation.js";
 import {requestAssistedGuide} from "./provider-client.js";
+import "./customer-help.css";
+import "./support-intelligence.css";
 const PROVIDER_ENABLED=import.meta.env?.VITE_SITE_SUPPORT_PROVIDER_ENABLED==="true"&&import.meta.env?.VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT==="preview"&&import.meta.env?.VITE_SUPABASE_URL==="https://vctyqqzedytovfsayqae.supabase.co";
-const labels={en:{title:"How can we help?",search:"Search help articles",ask:"Find verified answer",empty:"No matching articles. Try another search or contact support.",question:"Ask a product question"},hi:{title:"हम कैसे मदद करें?",search:"सहायता लेख खोजें",ask:"सत्यापित जवाब देखें",empty:"कोई लेख नहीं मिला। दूसरा सवाल खोजें या सहायता लें।",question:"अपना सवाल लिखें"},hinglish:{title:"Kaise madad karein?",search:"Help articles search karein",ask:"Verified answer dekhein",empty:"Koi article nahi mila. Dusra search karo ya support lo.",question:"Apna sawal likhein"}};
-export default function CustomerHelpGuide({ initialProjectId="", initialKind="", packageId=null, client=null, onContact, onHistory, busy=false }) {
-  const [query,setQuery]=useState(""),[category,setCategory]=useState("All"),[locale,setLocale]=useState("en"),[submitted,setSubmitted]=useState(null);
-  const [share,setShare]=useState(false),[event,setEvent]=useState(null),[feedback,setFeedback]=useState(""),[feedbackBusy,setFeedbackBusy]=useState(false);
-  const [consent,setConsent]=useState(false),[assisted,setAssisted]=useState(null);
-  const controller=useRef(null);
-  const sequence=useRef(0),active=useRef(false),feedbackLock=useRef(false),askLock=useRef(false);
-  const [asking,setAsking]=useState(false),[browse,setBrowse]=useState(false);
-  useEffect(()=>{active.current=true;return()=>{active.current=false;sequence.current++;controller.current?.abort();};},[]);
-  const resetEvent=()=>{controller.current?.abort();setAssisted(null);sequence.current++;setEvent(null);setFeedback("");};
-  const context=helpContext(initialProjectId,initialKind);
-  const safe=knowledgeContext({packageId,entry:initialKind==="refund"?"refund":initialProjectId?"website":"general"});
-  const scope=JSON.stringify([initialProjectId,initialKind,packageId,locale]);
-  useEffect(()=>{controller.current?.abort();sequence.current++;setAssisted(null);setConsent(false);},[client,initialProjectId,initialKind,packageId]);
-  const answer=submitted===null?null:assisted?.scope===scope&&assisted?.question===submitted&&assisted?.client===client&&consent?assisted.answer:retrieveAnswer(submitted,{locale,context:safe});
-  const copy=labels[locale];
-  const articles=searchKnowledge(query,{category,locale,context:safe});
-  const clear=()=>{resetEvent();setQuery("");setCategory("All");setSubmitted(null);};
-  async function ask(e){e.preventDefault();if(!query.trim()||askLock.current)return;resetEvent();const current=sequence.current;setSubmitted(query);setBrowse(false);
-   const useProvider=PROVIDER_ENABLED&&consent&&client&&context!=="Billing";
-   if(!useProvider&&(!INTELLIGENCE_ENABLED||!share||!client))return;
-   askLock.current=true;setAsking(true);
-   try{let a=retrieveAnswer(query,{locale,context:safe});
-   if(useProvider&&a.kind!=="verified_guidance"){const ctrl=new AbortController();controller.current=ctrl;a=await requestAssistedGuide({client,question:query,locale,context:safe,consent,enabled:PROVIDER_ENABLED,signal:ctrl.signal});if(!active.current||sequence.current!==current||ctrl.signal.aborted)return;setAssisted({scope,question:query,client,answer:a});}
-   if(!INTELLIGENCE_ENABLED||!share||!client)return;const payload=topicPayload(a,globalThis.crypto.randomUUID());const r=await client.rpc("record_support_question",payload);if(active.current&&sequence.current===current&&r.data===true&&!r.error)setEvent({id:payload.p_event,topic:payload.p_topic});}catch{/* guidance remains usable without analytics */}finally{askLock.current=false;if(active.current)setAsking(false);}
-  }
-  async function mark(solved){if(!event||event.topic!==answer?.articleId||feedbackLock.current||feedback)return;const current=sequence.current;feedbackLock.current=true;setFeedbackBusy(true);
-   try{const r=await client.rpc("record_support_question_feedback",{p_event:event.id,p_solved:solved});if(r.error||r.data!==true)throw Error();if(active.current&&sequence.current===current)setFeedback(solved?"Marked solved. Thank you.":"Marked not solved. Contact our team if needed.");}catch{if(active.current&&sequence.current===current)setFeedback("Feedback not confirmed.");}finally{feedbackLock.current=false;if(active.current)setFeedbackBusy(false);}
-  }
-  return <section className="bmw-help-guide" aria-labelledby="bmw-help-title">
-    <div className="bmw-help-hero">
-      <div><span className="bmw-help-eyebrow">BRINGMYWEB HELP CENTRE</span><h2 id="bmw-help-title">{copy.title}</h2><p>Find a quick answer or talk to our team. You're always in control.</p></div>
-      <div className="bmw-help-actions">
-        <button className="studio-primary" type="button" disabled={busy} onClick={onContact}>Contact support</button>
-        <button className="studio-secondary" type="button" onClick={onHistory}>My requests</button>
-      </div>
-    </div>
-    <label className="bmw-help-language">Answer language <select value={locale} onChange={e=>{resetEvent();setLocale(e.target.value);setSubmitted(null);}}><option value="en">English</option><option value="hi">हिन्दी</option><option value="hinglish">Hinglish</option></select></label>
-    {context!=="All"&&<div className="bmw-help-context"><span>{context==="Billing"?"Looking for billing or refund help?":safe.packageId==="tpl_biostudio_v1"?"BioStudio guidance is available.":safe.packageId==="tpl_skillbridge_education_v1"?"SkillBridge guidance is available.":"Need help with your selected website?"}</span><button type="button" className="studio-secondary" onClick={()=>{clear();setCategory(safe.packageId&&context!=="Billing"?"Website enquiries":context);setBrowse(true);}}>See relevant guidance</button></div>}
-    <form className="bmw-help-question" onSubmit={ask}>
-      <label className="bmw-help-search" htmlFor="bmw-help-query">{copy.question}
-        <input id="bmw-help-query" type="search" maxLength={160} value={query} onChange={e=>{resetEvent();setQuery(e.target.value);setSubmitted(null);}} placeholder="Try publishing, layout or payments"/>
-      </label>
-      {PROVIDER_ENABLED&&client&&context!=="Billing"&&<label className="bmw-share-topic"><input type="checkbox" checked={consent} onChange={e=>{resetEvent();setConsent(e.target.checked);}}/>Allow optional AI-assisted guide selection. Only restricted topic signals are sent to Google; do not enter private information.</label>}
-      {INTELLIGENCE_ENABLED&&client&&<label className="bmw-share-topic"><input type="checkbox" checked={share} onChange={e=>{resetEvent();setShare(e.target.checked);}}/>Share the topic and optional feedback with support to improve BringMyWeb. Your question text is not stored by this feature.</label>}
-      <button className="studio-secondary" type="submit" disabled={!query.trim()||asking}>{copy.ask}</button>
-    </form>
-    {answer&&<article className="bmw-help-answer" aria-live="polite"><strong>{answer.kind==="verified_guidance"?"Verified product guide":"More help needed"}</strong><p>{answer.answer}</p>{answer.kind==="verified_guidance"?<><small>Guide {answer.articleId} · Revision {answer.revision}</small>{event?.topic===answer.articleId&&!feedback&&<div className="bmw-help-feedback"><span>Did this solve your issue?</span><button type="button" className="studio-secondary" disabled={feedbackBusy} onClick={()=>void mark(true)}>Yes</button><button type="button" className="studio-secondary" disabled={feedbackBusy} onClick={()=>void mark(false)}>Not yet</button></div>}{feedback&&<p role="status">{feedback}</p>}</>:<button className="studio-secondary" type="button" disabled={busy} onClick={onContact}>Contact support</button>}</article>}
-    <details className="bmw-help-browse" open={browse} onToggle={e=>setBrowse(e.currentTarget.open)}><summary>Browse help topics</summary>
-    <div className="bmw-help-filters" role="group" aria-label="Help topics">{HELP_CATEGORIES.map(c=><button type="button" key={c} aria-pressed={category===c} onClick={()=>{resetEvent();setCategory(c);setSubmitted(null);}}>{c}</button>)}</div>
-    <p className="bmw-help-count" aria-live="polite">{articles.length===0?copy.empty:articles.length+" help article"+(articles.length===1?"":"s")}</p>
-    <div className="bmw-help-articles">{articles.map(a=><details key={a.id}><summary>{a.title}<span>{a.category}</span></summary><p>{a.body}</p><small>Guide {a.id} · Revision {a.revision}</small></details>)}</div>
-    {!articles.length&&<button type="button" className="studio-secondary" onClick={clear}>Clear search and filters</button>}
-    </details>
-    <p className="bmw-help-footnote">Product help articles, not AI-generated answers. Support cannot confirm a payment or refund without verification.</p>
-  </section>;
+const shortcuts=[["✦","Edit my website","How can I change my layout?"],["↗","Publish my site","How can I publish my website?"],["₹","Payment & billing","How do I check payment status?"],["◉","Fix a problem","My changes were not saved"]];
+export default function CustomerHelpGuide({initialProjectId="",initialKind="",packageId=null,client=null,onContact,onHistory,busy=false}){
+ const [query,setQuery]=useState(""),[turns,setTurns]=useState([]),[asking,setAsking]=useState(false);
+ const [consent,setConsent]=useState(false),[share,setShare]=useState(false);
+ const [category,setCategory]=useState("All"),[filter,setFilter]=useState(""),[locale,setLocale]=useState("en");
+ const controller=useRef(null),sequence=useRef(0),active=useRef(false),lock=useRef(false),input=useRef(null),last=useRef(null),feedbackLock=useRef(new Set());
+ const context=helpContext(initialProjectId,initialKind),safe=knowledgeContext({packageId,entry:initialKind==="refund"?"refund":initialProjectId?"website":"general"});
+ const provider=PROVIDER_ENABLED&&client&&context!=="Billing";
+ const reset=()=>{sequence.current++;controller.current?.abort();lock.current=false;setAsking(false);setTurns([]);setQuery("");last.current=null;};
+ useEffect(()=>{active.current=true;return()=>{active.current=false;sequence.current++;controller.current?.abort();};},[]);
+ useEffect(()=>{reset();setConsent(false);setShare(false);setLocale("en");},[client,initialProjectId,initialKind,packageId]);
+ function revoke(){sequence.current++;controller.current?.abort();lock.current=false;setAsking(false);setTurns(old=>old.map(t=>t.pending?{...t,pending:false}:t));}
+ async function send(value){
+  const q=value.trim();if(!q||q.length>160||lock.current)return;
+  const turn=assistTurn(q,{context:safe,previousLocale:locale,previousArticle:last.current});
+  setLocale(turn.locale);setQuery("");lock.current=true;setAsking(true);
+  const id=++sequence.current,ctrl=new AbortController();controller.current=ctrl;
+  const useProvider=Boolean(provider&&consent&&turn.providerQuestion);
+  setTurns(old=>[...old.slice(-11),{id,question:q,answer:turn.answer,pending:useProvider}]);
+  let answer=turn.answer,event=null;
+  try{
+   if(useProvider)answer=await requestAssistedGuide({client,question:turn.providerQuestion,locale:turn.locale,context:safe,consent:true,enabled:true,signal:ctrl.signal});
+   if(!active.current||sequence.current!==id||ctrl.signal.aborted)return;
+   if(answer.kind==="verified_guidance")last.current=answer.articleId;else last.current=null;
+   setTurns(old=>old.map(t=>t.id===id?{...t,answer,pending:false,assistance:useProvider}:t));
+   if(INTELLIGENCE_ENABLED&&share&&client){const payload=topicPayload(answer,globalThis.crypto.randomUUID());const r=await client.rpc("record_support_question",payload);if(!r.error&&r.data===true)event={id:payload.p_event,topic:payload.p_topic};if(active.current&&sequence.current===id&&event)setTurns(old=>old.map(t=>t.id===id?{...t,event}:t));}
+  }catch{/* Local answer remains available. */}finally{if(active.current&&sequence.current===id){lock.current=false;setAsking(false);setTurns(old=>old.map(t=>t.id===id?{...t,pending:false}:t));}}
+ }
+ async function mark(t,solved){if(!t.event||feedbackLock.current.has(t.id)||t.feedback)return;feedbackLock.current.add(t.id);try{const r=await client.rpc("record_support_question_feedback",{p_event:t.event.id,p_solved:solved});if(active.current&&!r.error&&r.data===true)setTurns(old=>old.map(x=>x.id===t.id?{...x,feedback:solved?"Thanks for your feedback.":"Contact our team if you still need help."}:x));}finally{feedbackLock.current.delete(t.id);}}
+ const articles=searchKnowledge(filter,{category,locale,context:safe});
+ return <section className="bmw-help-guide bmw-assist" aria-labelledby="bmw-help-title">
+  <header className="bmw-assist-header"><div className="bmw-assist-brand"><span className="bmw-assist-logo" aria-hidden="true">✦</span><div><strong>BringMyWeb Assist</strong><small>Website support</small></div></div><button type="button" className="bmw-assist-link" onClick={reset}>New chat</button></header>
+  <div className="bmw-assist-body">
+   {!turns.length?<div className="bmw-assist-welcome"><span className="bmw-assist-orb" aria-hidden="true">✦</span><h2 id="bmw-help-title">How can I help you?</h2><p>Ask about your website, in English, Hindi or Hinglish.</p><div className="bmw-assist-shortcuts">{shortcuts.map(([icon,title,q])=><button key={title} type="button" disabled={asking} onClick={()=>void send(q)}><span aria-hidden="true">{icon}</span><strong>{title}</strong></button>)}</div></div>:<><h2 id="bmw-help-title" className="bmw-assist-sr">Your conversation</h2><div className="bmw-assist-transcript" aria-live="polite">{turns.map(t=><div className="bmw-assist-turn" key={t.id}><p className="bmw-assist-user">{t.question}</p><article className="bmw-assist-reply"><span className="bmw-assist-avatar" aria-hidden="true">✦</span><div><strong>{t.pending?"Finding the right guide…":t.answer.kind==="verified_guidance"?"BringMyWeb Assist":"Let’s find another way"}</strong>{!t.pending&&<><p>{t.answer.answer}</p>{t.answer.kind==="unknown"&&<button type="button" className="bmw-assist-link" disabled={busy} onClick={onContact}>Talk to our team</button>}{t.event&&t.answer.kind==="verified_guidance"&&!t.feedback&&<div className="bmw-help-feedback"><span>Helpful?</span><button type="button" onClick={()=>void mark(t,true)}>Yes</button><button type="button" onClick={()=>void mark(t,false)}>Not yet</button></div>}{t.feedback&&<small>{t.feedback}</small>}</>}</div></article></div>)}</div></>}
+   <form className="bmw-assist-composer" onSubmit={e=>{e.preventDefault();void send(query);}}>
+    <div className="bmw-assist-input"><label className="bmw-assist-sr" htmlFor="bmw-help-query">Ask about your website</label><input ref={input} id="bmw-help-query" type="search" maxLength={160} value={query} onChange={e=>setQuery(e.target.value)} placeholder="Ask about your website…"/><button type="submit" aria-label="Send question" disabled={!query.trim()||asking}>↑</button></div>
+    {provider&&<label className="bmw-assist-consent"><input type="checkbox" checked={consent} onChange={e=>{if(!e.target.checked)revoke();setConsent(e.target.checked);}}/>Use AI assistance <small>Only topic signals are sent to Google.</small></label>}
+    {INTELLIGENCE_ENABLED&&client&&<label className="bmw-assist-consent"><input type="checkbox" checked={share} onChange={e=>setShare(e.target.checked)}/>Share anonymous help-topic feedback</label>}
+    <small className="bmw-assist-note">Don't share passwords or payment details. AI cannot approve payments or refunds.</small>
+   </form>
+  </div>
+  <footer className="bmw-assist-footer"><button type="button" disabled={busy} onClick={onContact}>Contact our team</button><button type="button" onClick={onHistory}>My requests</button></footer>
+  <details className="bmw-help-browse"><summary>Browse help articles</summary><input type="search" aria-label="Search help articles" value={filter} onChange={e=>setFilter(e.target.value)} placeholder="Search guides"/><div className="bmw-help-filters">{HELP_CATEGORIES.map(c=><button type="button" key={c} aria-pressed={category===c} onClick={()=>setCategory(c)}>{c}</button>)}</div><div className="bmw-help-articles">{articles.map(a=><details key={a.id}><summary>{a.title}</summary><p>{a.body}</p></details>)}</div></details>
+ </section>;
 }
