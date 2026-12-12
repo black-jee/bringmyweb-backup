@@ -268,6 +268,7 @@ jobs:
           docker cp tests/security-postgres/perfection-combined-structured-rpc.sql "$PG_CONTAINER":/tmp/perfection-combined-structured-rpc.sql
           docker cp tests/security-postgres/perfection-combined-trial-pass-proofs.sql "$PG_CONTAINER":/tmp/perfection-combined-trial-pass-proofs.sql
           docker cp tests/security-postgres/perfection-combined-capture-refund-proofs.sql "$PG_CONTAINER":/tmp/perfection-combined-capture-refund-proofs.sql
+          docker cp tests/security-postgres/perfection-combined-financial-constraints.sql "$PG_CONTAINER":/tmp/perfection-combined-financial-constraints.sql
           docker exec "$PG_CONTAINER" psql -X -U postgres -d bringmyweb_acl_fixture -v ON_ERROR_STOP=1 -f /tmp/perfection-combined-catalog-roles.sql
           BMW_SQL_OFFLINE
 

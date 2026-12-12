@@ -766,5 +766,6 @@ do $legacy$ declare p uuid:='20000000-0000-4000-8000-000000000001';u uuid:='1000
  update private.site_test_payment_upgrade_webhook_events set processed_at=now()+interval '1 hour' where upgrade_order_id=up;
  if private.test_billing_has_verified_capture(p,u,now()) then raise exception 'Future upgrade evidence accepted';end if;
 end $legacy$;
+\ir perfection-combined-financial-constraints.sql
 rollback to savepoint capture_refund_read_replay;
 \echo ACTUAL_CAPTURE_REFUND_READ_PROOFS_PASSED

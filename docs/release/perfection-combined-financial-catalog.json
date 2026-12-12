@@ -1,0 +1,2311 @@
+{
+  "version": 1,
+  "target": "Testing001 catalog only",
+  "scope": "21 financial proof relations; no rows copied",
+  "constraints": [
+    {
+      "relation": "commercial_test_dispute_events",
+      "name": "commercial_test_dispute_events_capture_minor_check",
+      "type": "c",
+      "definition": "CHECK (capture_minor >= 1 AND capture_minor <= 10000000)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_dispute_events",
+      "name": "commercial_test_dispute_events_check",
+      "type": "c",
+      "definition": "CHECK (disputed_minor >= 1 AND disputed_minor <= capture_minor)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_dispute_events",
+      "name": "commercial_test_dispute_events_check1",
+      "type": "c",
+      "definition": "CHECK (deducted_minor >= 0 AND deducted_minor <= capture_minor)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_dispute_events",
+      "name": "commercial_test_dispute_events_check2",
+      "type": "c",
+      "definition": "CHECK (isfinite(provider_event_at) AND provider_event_at <= recorded_at)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_dispute_events",
+      "name": "commercial_test_dispute_events_check3",
+      "type": "c",
+      "definition": "CHECK (event_kind = 'created'::text AND provider_status = 'open'::text OR event_kind = 'action_required'::text AND provider_status = 'open'::text OR event_kind = 'under_review'::text AND provider_status = 'under_review'::text OR event_kind = 'won'::text AND provider_status = 'won'::text OR event_kind = 'lost'::text AND provider_status = 'lost'::text OR event_kind = 'closed'::text AND provider_status = 'closed'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_dispute_events",
+      "name": "commercial_test_dispute_events_currency_check",
+      "type": "c",
+      "definition": "CHECK (currency = 'INR'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_dispute_events",
+      "name": "commercial_test_dispute_events_dispute_id_check",
+      "type": "c",
+      "definition": "CHECK (dispute_id ~ '^disp_[A-Za-z0-9_-]{1,120}$'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_dispute_events",
+      "name": "commercial_test_dispute_events_event_id_check",
+      "type": "c",
+      "definition": "CHECK (length(event_id) >= 1 AND length(event_id) <= 200)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_dispute_events",
+      "name": "commercial_test_dispute_events_lane_check",
+      "type": "c",
+      "definition": "CHECK (lane = ANY (ARRAY['ordinary'::text, 'upgrade'::text]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_dispute_events",
+      "name": "commercial_test_dispute_events_payload_sha256_check",
+      "type": "c",
+      "definition": "CHECK (payload_sha256 ~ '^[a-f0-9]{64}$'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_dispute_events",
+      "name": "commercial_test_dispute_events_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (event_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_terms_exact_kind",
+      "type": "c",
+      "definition": "CHECK ((price_reason = ANY (ARRAY['personal'::text, 'introductory'::text, 'standard'::text])) AND flex_daily_minor IS NULL AND exception_discount_bps IS NULL AND amount_minor >= 50000 AND amount_minor <= 10000000 AND renewal_minor >= amount_minor AND (plan_id = 'commercial_test_90d'::text AND duration_days = 90 OR plan_id = 'commercial_test_365d'::text AND duration_days = 365) OR price_reason = 'flex'::text AND exception_discount_bps IS NULL AND plan_id = 'commercial_test_flex'::text AND flex_daily_minor IS NOT NULL AND flex_daily_minor >= 1000 AND flex_daily_minor <= 10000 AND duration_days >= 1 AND duration_days <= 30 AND amount_minor = (duration_days * flex_daily_minor) AND renewal_minor = amount_minor AND offer_id IS NULL OR price_reason = 'exceptional'::text AND flex_daily_minor IS NULL AND exception_discount_bps IS NOT NULL AND exception_discount_bps >= 1 AND exception_discount_bps <= 9000 AND renewal_minor >= 50000 AND renewal_minor <= 10000000 AND amount_minor::numeric = ceil(renewal_minor::numeric * (10000 - exception_discount_bps)::numeric / 10000::numeric) AND (plan_id = 'commercial_test_90d'::text AND duration_days = 90 OR plan_id = 'commercial_test_365d'::text AND duration_days = 365) OR price_reason = 'monthly'::text AND plan_id = 'commercial_test_monthly'::text AND duration_days = 30 AND flex_daily_minor IS NULL AND exception_discount_bps IS NULL AND offer_id IS NULL AND amount_minor = renewal_minor AND amount_minor >= 1000 AND amount_minor <= 10000000)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_terms_flex_catalog_fk",
+      "type": "f",
+      "definition": "FOREIGN KEY (package_id, flex_revision, flex_daily_minor) REFERENCES private.commercial_test_flex_prices(package_id, revision, daily_minor)",
+      "target": "commercial_test_flex_prices",
+      "target_schema": "private"
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_terms_monthly_catalog_fk",
+      "type": "f",
+      "definition": "FOREIGN KEY (package_id, monthly_revision, amount_minor) REFERENCES private.commercial_test_monthly_catalogue(package_id, revision, amount_minor)",
+      "target": "commercial_test_monthly_catalogue",
+      "target_schema": "private"
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_terms_offer_identity",
+      "type": "c",
+      "definition": "CHECK ((price_reason = ANY (ARRAY['personal'::text, 'exceptional'::text])) = (offer_id IS NOT NULL))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_test_order_terms_currency_check",
+      "type": "c",
+      "definition": "CHECK (currency = 'INR'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_test_order_terms_order_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (order_id) REFERENCES private.site_test_payment_orders(id) DEFERRABLE INITIALLY DEFERRED",
+      "target": "site_test_payment_orders",
+      "target_schema": "private"
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_test_order_terms_order_id_plan_id_amount_minor_c_key",
+      "type": "u",
+      "definition": "UNIQUE (order_id, plan_id, amount_minor, currency, duration_days)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_test_order_terms_payment_mode_check",
+      "type": "c",
+      "definition": "CHECK (payment_mode = 'test'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_test_order_terms_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (order_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_test_order_terms_reservation_id_key",
+      "type": "u",
+      "definition": "UNIQUE (reservation_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_refund_entitlement_release",
+      "name": "commercial_test_refund_entitlement_release_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (singleton)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_refund_entitlement_release",
+      "name": "commercial_test_refund_entitlement_release_singleton_check",
+      "type": "c",
+      "definition": "CHECK (singleton)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_settlements",
+      "name": "commercial_test_settlements_check",
+      "type": "c",
+      "definition": "CHECK (coverage_starts_at <= paid_at)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_settlements",
+      "name": "commercial_test_settlements_check1",
+      "type": "c",
+      "definition": "CHECK ((prior_provider_order_id IS NULL) = (prior_expires_at IS NULL))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_settlements",
+      "name": "commercial_test_settlements_check2",
+      "type": "c",
+      "definition": "CHECK (prior_expires_at IS NULL OR prior_provider_order_id <> provider_order_id AND prior_expires_at > paid_at AND starts_at = prior_expires_at)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_settlements",
+      "name": "commercial_test_settlements_check3",
+      "type": "c",
+      "definition": "CHECK (starts_at >= paid_at)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_settlements",
+      "name": "commercial_test_settlements_check4",
+      "type": "c",
+      "definition": "CHECK (expires_at = (starts_at + make_interval(hours => duration_days * 24)))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_settlements",
+      "name": "commercial_test_settlements_duration_days_check",
+      "type": "c",
+      "definition": "CHECK (duration_days >= 1 AND duration_days <= 30 OR (duration_days = ANY (ARRAY[90, 365])))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_settlements",
+      "name": "commercial_test_settlements_order_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (order_id) REFERENCES private.commercial_test_order_terms(order_id)",
+      "target": "commercial_test_order_terms",
+      "target_schema": "private"
+    },
+    {
+      "relation": "commercial_test_settlements",
+      "name": "commercial_test_settlements_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (order_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_settlements",
+      "name": "commercial_test_settlements_provider_order_id_key",
+      "type": "u",
+      "definition": "UNIQUE (provider_order_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_settlements",
+      "name": "commercial_test_settlements_provider_payment_id_key",
+      "type": "u",
+      "definition": "UNIQUE (provider_payment_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_activations",
+      "name": "commercial_test_upgrade_activations_clearance_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (clearance_id) REFERENCES private.commercial_test_upgrade_clearances(id)",
+      "target": "commercial_test_upgrade_clearances",
+      "target_schema": "private"
+    },
+    {
+      "relation": "commercial_test_upgrade_activations",
+      "name": "commercial_test_upgrade_activations_clearance_id_key",
+      "type": "u",
+      "definition": "UNIQUE (clearance_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_activations",
+      "name": "commercial_test_upgrade_activations_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (reservation_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_activations",
+      "name": "commercial_test_upgrade_activations_reservation_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (reservation_id) REFERENCES private.commercial_test_upgrade_settlements(reservation_id)",
+      "target": "commercial_test_upgrade_settlements",
+      "target_schema": "private"
+    },
+    {
+      "relation": "commercial_test_upgrade_activations",
+      "name": "commercial_upgrade_receipt_requires_billing",
+      "type": "t",
+      "definition": "TRIGGER DEFERRABLE INITIALLY DEFERRED",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_captures",
+      "name": "commercial_test_upgrade_captures_amount_minor_check",
+      "type": "c",
+      "definition": "CHECK (amount_minor >= 1 AND amount_minor <= 10000000)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_captures",
+      "name": "commercial_test_upgrade_captures_check",
+      "type": "c",
+      "definition": "CHECK (isfinite(provider_captured_at) AND provider_captured_at <= verified_at)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_captures",
+      "name": "commercial_test_upgrade_captures_currency_check",
+      "type": "c",
+      "definition": "CHECK (currency = 'INR'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_captures",
+      "name": "commercial_test_upgrade_captures_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (reservation_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_captures",
+      "name": "commercial_test_upgrade_captures_provider_payment_id_check",
+      "type": "c",
+      "definition": "CHECK (provider_payment_id ~ '^pay_[A-Za-z0-9_-]{1,120}$'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_captures",
+      "name": "commercial_test_upgrade_captures_provider_payment_id_key",
+      "type": "u",
+      "definition": "UNIQUE (provider_payment_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_captures",
+      "name": "commercial_test_upgrade_captures_reservation_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (reservation_id) REFERENCES private.commercial_test_upgrade_provider_orders(reservation_id)",
+      "target": "commercial_test_upgrade_provider_orders",
+      "target_schema": "private"
+    },
+    {
+      "relation": "commercial_test_upgrade_credit_consumptions",
+      "name": "commercial_test_upgrade_credit_consu_reservation_id_ordinal_key",
+      "type": "u",
+      "definition": "UNIQUE (reservation_id, ordinal)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_credit_consumptions",
+      "name": "commercial_test_upgrade_credit_consum_source_amount_minor_check",
+      "type": "c",
+      "definition": "CHECK (source_amount_minor > 0)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_credit_consumptions",
+      "name": "commercial_test_upgrade_credit_consumption_source_order_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (source_order_id) REFERENCES private.commercial_test_settlements(order_id)",
+      "target": "commercial_test_settlements",
+      "target_schema": "private"
+    },
+    {
+      "relation": "commercial_test_upgrade_credit_consumptions",
+      "name": "commercial_test_upgrade_credit_consumptions_check",
+      "type": "c",
+      "definition": "CHECK (credit_minor >= 0 AND credit_minor <= source_amount_minor)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_credit_consumptions",
+      "name": "commercial_test_upgrade_credit_consumptions_check1",
+      "type": "c",
+      "definition": "CHECK (isfinite(source_starts_at) AND isfinite(source_expires_at) AND source_expires_at > source_starts_at)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_credit_consumptions",
+      "name": "commercial_test_upgrade_credit_consumptions_ordinal_check",
+      "type": "c",
+      "definition": "CHECK (ordinal >= 1 AND ordinal <= 32)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_credit_consumptions",
+      "name": "commercial_test_upgrade_credit_consumptions_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (source_order_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_credit_consumptions",
+      "name": "commercial_test_upgrade_credit_consumptions_reservation_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (reservation_id) REFERENCES private.commercial_test_upgrade_settlements(reservation_id)",
+      "target": "commercial_test_upgrade_settlements",
+      "target_schema": "private"
+    },
+    {
+      "relation": "commercial_test_upgrade_credit_consumptions",
+      "name": "commercial_upgrade_credit_complete",
+      "type": "t",
+      "definition": "TRIGGER DEFERRABLE INITIALLY DEFERRED",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_provider_orders",
+      "name": "commercial_test_upgrade_provider_orders_amount_minor_check",
+      "type": "c",
+      "definition": "CHECK (amount_minor >= 1 AND amount_minor <= 10000000)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_provider_orders",
+      "name": "commercial_test_upgrade_provider_orders_currency_check",
+      "type": "c",
+      "definition": "CHECK (currency = 'INR'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_provider_orders",
+      "name": "commercial_test_upgrade_provider_orders_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (reservation_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_provider_orders",
+      "name": "commercial_test_upgrade_provider_orders_provider_order_id_check",
+      "type": "c",
+      "definition": "CHECK (provider_order_id ~ '^order_[A-Za-z0-9_-]{1,120}$'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_provider_orders",
+      "name": "commercial_test_upgrade_provider_orders_provider_order_id_key",
+      "type": "u",
+      "definition": "UNIQUE (provider_order_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_provider_orders",
+      "name": "commercial_test_upgrade_provider_orders_reservation_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (reservation_id) REFERENCES private.commercial_test_upgrade_submission_intents(reservation_id)",
+      "target": "commercial_test_upgrade_submission_intents",
+      "target_schema": "private"
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_test_upgrade_settl_package_id_target_days_targe_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (package_id, target_days, target_revision) REFERENCES private.commercial_price_revisions(package_id, days, revision)",
+      "target": "commercial_price_revisions",
+      "target_schema": "private"
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_test_upgrade_settlements_captured_minor_check",
+      "type": "c",
+      "definition": "CHECK (captured_minor > 0)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_test_upgrade_settlements_check",
+      "type": "c",
+      "definition": "CHECK (target_amount_minor = (consumed_credit_minor + captured_minor))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_test_upgrade_settlements_check1",
+      "type": "c",
+      "definition": "CHECK (isfinite(starts_at) AND isfinite(expires_at) AND expires_at = (starts_at + make_interval(hours => target_days * 24)))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_test_upgrade_settlements_consumed_credit_minor_check",
+      "type": "c",
+      "definition": "CHECK (consumed_credit_minor > 0)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_test_upgrade_settlements_currency_check",
+      "type": "c",
+      "definition": "CHECK (currency = 'INR'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_test_upgrade_settlements_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (reservation_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_test_upgrade_settlements_provider_order_id_key",
+      "type": "u",
+      "definition": "UNIQUE (provider_order_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_test_upgrade_settlements_provider_payment_id_key",
+      "type": "u",
+      "definition": "UNIQUE (provider_payment_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_test_upgrade_settlements_reservation_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (reservation_id) REFERENCES private.commercial_test_upgrade_captures(reservation_id)",
+      "target": "commercial_test_upgrade_captures",
+      "target_schema": "private"
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_test_upgrade_settlements_source_order_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (source_order_id) REFERENCES private.commercial_test_settlements(order_id)",
+      "target": "commercial_test_settlements",
+      "target_schema": "private"
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_test_upgrade_settlements_target_amount_minor_check",
+      "type": "c",
+      "definition": "CHECK (target_amount_minor >= 50000 AND target_amount_minor <= 10000000)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_test_upgrade_settlements_target_days_check",
+      "type": "c",
+      "definition": "CHECK (target_days = ANY (ARRAY[90, 365]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_test_upgrade_settlements_target_revision_check",
+      "type": "c",
+      "definition": "CHECK (target_revision > 0)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_upgrade_ledger_requires_activation",
+      "type": "t",
+      "definition": "TRIGGER DEFERRABLE INITIALLY DEFERRED",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_upgrade_settlement_complete",
+      "type": "t",
+      "definition": "TRIGGER DEFERRABLE INITIALLY DEFERRED",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_verified_refunds",
+      "name": "commercial_test_upgrade_verified_refunds_amount_minor_check",
+      "type": "c",
+      "definition": "CHECK (amount_minor >= 1 AND amount_minor <= 10000000)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_verified_refunds",
+      "name": "commercial_test_upgrade_verified_refunds_check",
+      "type": "c",
+      "definition": "CHECK (isfinite(provider_created_at) AND provider_created_at <= recorded_at)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_verified_refunds",
+      "name": "commercial_test_upgrade_verified_refunds_currency_check",
+      "type": "c",
+      "definition": "CHECK (currency = 'INR'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_verified_refunds",
+      "name": "commercial_test_upgrade_verified_refunds_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (refund_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_verified_refunds",
+      "name": "commercial_test_upgrade_verified_refunds_refund_id_check",
+      "type": "c",
+      "definition": "CHECK (refund_id ~ '^rfnd_[A-Za-z0-9_-]{1,120}$'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_upgrade_verified_refunds",
+      "name": "commercial_test_upgrade_verified_refunds_reservation_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (reservation_id) REFERENCES private.commercial_test_upgrade_captures(reservation_id)",
+      "target": "commercial_test_upgrade_captures",
+      "target_schema": "private"
+    },
+    {
+      "relation": "commercial_test_verified_refunds",
+      "name": "commercial_test_verified_refunds_amount_minor_check",
+      "type": "c",
+      "definition": "CHECK (amount_minor >= 1 AND amount_minor <= 10000000)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_verified_refunds",
+      "name": "commercial_test_verified_refunds_check",
+      "type": "c",
+      "definition": "CHECK (provider_created_at <= first_verified_at)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_verified_refunds",
+      "name": "commercial_test_verified_refunds_currency_check",
+      "type": "c",
+      "definition": "CHECK (currency = 'INR'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_verified_refunds",
+      "name": "commercial_test_verified_refunds_order_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (order_id) REFERENCES private.commercial_test_order_terms(order_id)",
+      "target": "commercial_test_order_terms",
+      "target_schema": "private"
+    },
+    {
+      "relation": "commercial_test_verified_refunds",
+      "name": "commercial_test_verified_refunds_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (refund_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_verified_refunds",
+      "name": "commercial_test_verified_refunds_provider_payment_id_check",
+      "type": "c",
+      "definition": "CHECK (provider_payment_id ~ '^pay_[A-Za-z0-9_-]{1,120}$'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "commercial_test_verified_refunds",
+      "name": "commercial_test_verified_refunds_refund_id_check",
+      "type": "c",
+      "definition": "CHECK (refund_id ~ '^rfnd_[A-Za-z0-9_-]{1,120}$'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_captures",
+      "name": "finance_v2_captures_amount_minor_check",
+      "type": "c",
+      "definition": "CHECK (amount_minor >= 1000 AND amount_minor <= 10000000)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_captures",
+      "name": "finance_v2_captures_currency_check",
+      "type": "c",
+      "definition": "CHECK (currency = 'INR'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_captures",
+      "name": "finance_v2_captures_evidence_sha256_check",
+      "type": "c",
+      "definition": "CHECK (evidence_sha256 ~ '^[a-f0-9]{64}$'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_captures",
+      "name": "finance_v2_captures_order_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (order_id) REFERENCES private.finance_v2_provider_orders(order_id)",
+      "target": "finance_v2_provider_orders",
+      "target_schema": "private"
+    },
+    {
+      "relation": "finance_v2_captures",
+      "name": "finance_v2_captures_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (order_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_captures",
+      "name": "finance_v2_captures_provider_order_id_key",
+      "type": "u",
+      "definition": "UNIQUE (provider_order_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_captures",
+      "name": "finance_v2_captures_provider_payment_id_check",
+      "type": "c",
+      "definition": "CHECK (provider_payment_id ~ '^pay_[A-Za-z0-9_-]{1,120}$'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_captures",
+      "name": "finance_v2_captures_provider_payment_id_key",
+      "type": "u",
+      "definition": "UNIQUE (provider_payment_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_billing_snapshot_required",
+      "type": "t",
+      "definition": "TRIGGER DEFERRABLE INITIALLY DEFERRED",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_orders_account_id_request_id_key",
+      "type": "u",
+      "definition": "UNIQUE (account_id, request_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_orders_affiliate_bps_check",
+      "type": "c",
+      "definition": "CHECK (affiliate_bps >= 0 AND affiliate_bps <= 5000)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_orders_amount_minor_check",
+      "type": "c",
+      "definition": "CHECK (amount_minor >= 1000 AND amount_minor <= 10000000)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_orders_check",
+      "type": "c",
+      "definition": "CHECK (regular_minor >= amount_minor AND regular_minor <= 10000000)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_orders_check1",
+      "type": "c",
+      "definition": "CHECK ((status = 'cancelled'::text) = (cancelled_at IS NOT NULL))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_orders_currency_check",
+      "type": "c",
+      "definition": "CHECK (currency = 'INR'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_orders_draft_revision_check",
+      "type": "c",
+      "definition": "CHECK (draft_revision > 0)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_orders_duration_days_check",
+      "type": "c",
+      "definition": "CHECK (duration_days >= 1 AND duration_days <= 3650)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_orders_package_id_check",
+      "type": "c",
+      "definition": "CHECK (package_id = ANY (ARRAY['tpl_biostudio_v1'::text, 'tpl_skillbridge_education_v1'::text]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_orders_payment_mode_check",
+      "type": "c",
+      "definition": "CHECK (payment_mode = 'test'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_orders_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_orders_plan_id_plan_revision_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (plan_id, plan_revision) REFERENCES private.finance_v2_plan_revisions(plan_id, revision)",
+      "target": "finance_v2_plan_revisions",
+      "target_schema": "private"
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_orders_price_reason_check",
+      "type": "c",
+      "definition": "CHECK (price_reason = ANY (ARRAY['regular'::text, 'first_purchase'::text, 'personal_offer'::text]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_orders_status_check",
+      "type": "c",
+      "definition": "CHECK (status = ANY (ARRAY['reserved'::text, 'cancelled'::text, 'fulfilled'::text]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_provider_orders",
+      "name": "finance_v2_provider_orders_check",
+      "type": "c",
+      "definition": "CHECK ((status = ANY (ARRAY['created'::text, 'captured'::text])) = (provider_order_id IS NOT NULL))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_provider_orders",
+      "name": "finance_v2_provider_orders_order_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (order_id) REFERENCES private.finance_v2_orders(id)",
+      "target": "finance_v2_orders",
+      "target_schema": "private"
+    },
+    {
+      "relation": "finance_v2_provider_orders",
+      "name": "finance_v2_provider_orders_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (order_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_provider_orders",
+      "name": "finance_v2_provider_orders_provider_order_id_check",
+      "type": "c",
+      "definition": "CHECK (provider_order_id ~ '^order_[A-Za-z0-9_-]{1,120}$'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_provider_orders",
+      "name": "finance_v2_provider_orders_provider_order_id_key",
+      "type": "u",
+      "definition": "UNIQUE (provider_order_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_provider_orders",
+      "name": "finance_v2_provider_orders_receipt_check",
+      "type": "c",
+      "definition": "CHECK (receipt ~ '^fv2_[0-9a-f]{32}$'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_provider_orders",
+      "name": "finance_v2_provider_orders_receipt_key",
+      "type": "u",
+      "definition": "UNIQUE (receipt)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_provider_orders",
+      "name": "finance_v2_provider_orders_status_check",
+      "type": "c",
+      "definition": "CHECK (status = ANY (ARRAY['requesting'::text, 'provider_unknown'::text, 'created'::text, 'captured'::text]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_refund_access_adjustments",
+      "name": "finance_v2_refund_access_adjustments_check",
+      "type": "c",
+      "definition": "CHECK (original_end > original_start)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_refund_access_adjustments",
+      "name": "finance_v2_refund_access_adjustments_check1",
+      "type": "c",
+      "definition": "CHECK (retained_end >= original_start AND retained_end <= original_end)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_refund_access_adjustments",
+      "name": "finance_v2_refund_access_adjustments_order_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (order_id) REFERENCES private.finance_v2_orders(id)",
+      "target": "finance_v2_orders",
+      "target_schema": "private"
+    },
+    {
+      "relation": "finance_v2_refund_access_adjustments",
+      "name": "finance_v2_refund_access_adjustments_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (order_id, revision)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_refund_access_adjustments",
+      "name": "finance_v2_refund_access_adjustments_reason_check",
+      "type": "c",
+      "definition": "CHECK (char_length(reason) >= 8 AND char_length(reason) <= 1000)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_refund_access_adjustments",
+      "name": "finance_v2_refund_access_adjustments_refunded_minor_check",
+      "type": "c",
+      "definition": "CHECK (refunded_minor > 0)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_refund_access_adjustments",
+      "name": "finance_v2_refund_access_adjustments_revision_check",
+      "type": "c",
+      "definition": "CHECK (revision > 0)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_refunds",
+      "name": "finance_v2_refunds_amount_minor_check",
+      "type": "c",
+      "definition": "CHECK (amount_minor > 0)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_refunds",
+      "name": "finance_v2_refunds_currency_check",
+      "type": "c",
+      "definition": "CHECK (currency = 'INR'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_refunds",
+      "name": "finance_v2_refunds_evidence_sha256_check",
+      "type": "c",
+      "definition": "CHECK (evidence_sha256 ~ '^[a-f0-9]{64}$'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_refunds",
+      "name": "finance_v2_refunds_order_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (order_id) REFERENCES private.finance_v2_captures(order_id)",
+      "target": "finance_v2_captures",
+      "target_schema": "private"
+    },
+    {
+      "relation": "finance_v2_refunds",
+      "name": "finance_v2_refunds_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (refund_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_refunds",
+      "name": "finance_v2_refunds_provider_created_at_check",
+      "type": "c",
+      "definition": "CHECK (isfinite(provider_created_at))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_refunds",
+      "name": "finance_v2_refunds_refund_id_check",
+      "type": "c",
+      "definition": "CHECK (refund_id ~ '^rfnd_[A-Za-z0-9_-]{1,120}$'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_settlements",
+      "name": "finance_v2_settlements_check",
+      "type": "c",
+      "definition": "CHECK (coverage_starts_at <= starts_at AND starts_at < expires_at AND fulfilled_at <= starts_at)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_settlements",
+      "name": "finance_v2_settlements_check1",
+      "type": "c",
+      "definition": "CHECK (prior_order_id IS DISTINCT FROM order_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_settlements",
+      "name": "finance_v2_settlements_order_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (order_id) REFERENCES private.finance_v2_captures(order_id)",
+      "target": "finance_v2_captures",
+      "target_schema": "private"
+    },
+    {
+      "relation": "finance_v2_settlements",
+      "name": "finance_v2_settlements_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (order_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "finance_v2_settlements",
+      "name": "finance_v2_settlements_prior_order_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (prior_order_id) REFERENCES private.finance_v2_settlements(order_id)",
+      "target": "finance_v2_settlements",
+      "target_schema": "private"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_order_exact_price_contract",
+      "type": "c",
+      "definition": "CHECK (commercial_terms_id IS NULL AND (plan_id = 'publish_1_month'::text AND amount_minor = 30000 AND duration_days = 30 OR plan_id = 'publish_3_months'::text AND amount_minor = 70000 AND duration_days = 90 OR plan_id = 'publish_6_months'::text AND amount_minor = 120000 AND duration_days = 180) OR commercial_terms_id = id AND commercial_terms_id IS NOT NULL AND (plan_id = ANY (ARRAY['commercial_test_90d'::text, 'commercial_test_365d'::text, 'commercial_test_flex'::text, 'commercial_test_monthly'::text])))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_order_frozen_terms_fk",
+      "type": "f",
+      "definition": "FOREIGN KEY (commercial_terms_id, plan_id, amount_minor, currency, duration_days) REFERENCES private.commercial_test_order_terms(order_id, plan_id, amount_minor, currency, duration_days)",
+      "target": "commercial_test_order_terms",
+      "target_schema": "private"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_order_owner_retention_fk",
+      "type": "f",
+      "definition": "FOREIGN KEY (owner_user_id) REFERENCES auth.users(id) ON DELETE SET NULL",
+      "target": "users",
+      "target_schema": "auth"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_order_project_retention_fk",
+      "type": "f",
+      "definition": "FOREIGN KEY (project_id) REFERENCES site_projects(id) ON DELETE SET NULL",
+      "target": "site_projects",
+      "target_schema": "public"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_order_terminal_detachment",
+      "type": "c",
+      "definition": "CHECK ((status = ANY (ARRAY['paid'::text, 'failed'::text])) OR owner_user_id IS NOT NULL AND project_id IS NOT NULL)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_order_version_retention_fk",
+      "type": "f",
+      "definition": "FOREIGN KEY (finalized_version_id) REFERENCES site_versions(id) ON DELETE SET NULL",
+      "target": "site_versions",
+      "target_schema": "public"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_finalized_publication_pair_check",
+      "type": "c",
+      "definition": "CHECK (finalized_version_id IS NULL AND (finalized_published_at IS NULL OR (status = ANY (ARRAY['paid'::text, 'failed'::text]))) OR finalized_version_id IS NOT NULL AND finalized_published_at IS NOT NULL)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_orders_currency_check",
+      "type": "c",
+      "definition": "CHECK (currency = 'INR'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_orders_duplicate_event_count_check",
+      "type": "c",
+      "definition": "CHECK (duplicate_event_count >= 0)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_orders_owner_user_id_project_id_client_re_key",
+      "type": "u",
+      "definition": "UNIQUE (owner_user_id, project_id, client_request_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_orders_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_orders_provider_order_id_key",
+      "type": "u",
+      "definition": "UNIQUE (provider_order_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_orders_provider_payment_id_key",
+      "type": "u",
+      "definition": "UNIQUE (provider_payment_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_orders_receipt_key",
+      "type": "u",
+      "definition": "UNIQUE (receipt)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_orders_replaced_by_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (replaced_by) REFERENCES private.site_test_payment_orders(id) ON DELETE SET NULL",
+      "target": "site_test_payment_orders",
+      "target_schema": "private"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_orders_status_check",
+      "type": "c",
+      "definition": "CHECK (status = ANY (ARRAY['pending'::text, 'requesting'::text, 'provider_unknown'::text, 'created'::text, 'paid'::text, 'failed'::text]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_orders_verification_status_check",
+      "type": "c",
+      "definition": "CHECK (verification_status = ANY (ARRAY['not_started'::text, 'pending'::text, 'verified'::text, 'failed'::text]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_orders_webhook_status_check",
+      "type": "c",
+      "definition": "CHECK (webhook_status = ANY (ARRAY['not_received'::text, 'received'::text, 'processed'::text, 'failed'::text]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_paid_evidence_check",
+      "type": "c",
+      "definition": "CHECK (status = 'paid'::text AND provider_payment_id IS NOT NULL AND paid_at IS NOT NULL AND verification_status = 'verified'::text OR status <> 'paid'::text AND paid_at IS NULL)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_provider_refs_check",
+      "type": "c",
+      "definition": "CHECK ((status = ANY (ARRAY['pending'::text, 'requesting'::text, 'provider_unknown'::text, 'failed'::text])) AND paid_at IS NULL OR (status = ANY (ARRAY['created'::text, 'paid'::text])) AND provider_order_id IS NOT NULL)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_upgrade_ord_owner_user_id_project_id_clie_key",
+      "type": "u",
+      "definition": "UNIQUE (owner_user_id, project_id, client_request_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_upgrade_orders_amount_due_minor_check",
+      "type": "c",
+      "definition": "CHECK (amount_due_minor > 0)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_upgrade_orders_owner_user_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (owner_user_id) REFERENCES auth.users(id) ON DELETE SET NULL",
+      "target": "users",
+      "target_schema": "auth"
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_upgrade_orders_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_upgrade_orders_project_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (project_id) REFERENCES site_projects(id) ON DELETE SET NULL",
+      "target": "site_projects",
+      "target_schema": "public"
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_upgrade_orders_provider_order_id_key",
+      "type": "u",
+      "definition": "UNIQUE (provider_order_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_upgrade_orders_provider_payment_id_key",
+      "type": "u",
+      "definition": "UNIQUE (provider_payment_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_upgrade_orders_published_version_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (published_version_id) REFERENCES site_versions(id) ON DELETE SET NULL",
+      "target": "site_versions",
+      "target_schema": "public"
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_upgrade_orders_receipt_key",
+      "type": "u",
+      "definition": "UNIQUE (receipt)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_upgrade_orders_source_amount_minor_check",
+      "type": "c",
+      "definition": "CHECK (source_amount_minor = ANY (ARRAY[30000, 70000, 120000]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_upgrade_orders_source_plan_id_check",
+      "type": "c",
+      "definition": "CHECK (source_plan_id = ANY (ARRAY['publish_1_month'::text, 'publish_3_months'::text, 'publish_6_months'::text]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_upgrade_orders_status_check",
+      "type": "c",
+      "definition": "CHECK (status = ANY (ARRAY['reserved'::text, 'provider_unknown'::text, 'created'::text, 'paid'::text, 'failed'::text]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_upgrade_orders_target_amount_minor_check",
+      "type": "c",
+      "definition": "CHECK (target_amount_minor = ANY (ARRAY[30000, 70000, 120000]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_upgrade_orders_target_duration_days_check",
+      "type": "c",
+      "definition": "CHECK (target_duration_days = ANY (ARRAY[30, 90, 180]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_upgrade_orders_target_plan_id_check",
+      "type": "c",
+      "definition": "CHECK (target_plan_id = ANY (ARRAY['publish_1_month'::text, 'publish_3_months'::text, 'publish_6_months'::text]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_upgrade_orders_unused_credit_minor_check",
+      "type": "c",
+      "definition": "CHECK (unused_credit_minor >= 0)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_upgrade_amounts_consistent",
+      "type": "c",
+      "definition": "CHECK (amount_due_minor = (target_amount_minor::bigint - unused_credit_minor) AND unused_credit_minor < target_amount_minor AND target_amount_minor > source_amount_minor AND (source_plan_id = 'publish_1_month'::text AND source_amount_minor = 30000 OR source_plan_id = 'publish_3_months'::text AND source_amount_minor = 70000 OR source_plan_id = 'publish_6_months'::text AND source_amount_minor = 120000) AND (target_plan_id = 'publish_1_month'::text AND target_amount_minor = 30000 AND target_duration_days = 30 OR target_plan_id = 'publish_3_months'::text AND target_amount_minor = 70000 AND target_duration_days = 90 OR target_plan_id = 'publish_6_months'::text AND target_amount_minor = 120000 AND target_duration_days = 180))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_upgrade_paid_evidence",
+      "type": "c",
+      "definition": "CHECK (status = 'paid'::text AND provider_order_id IS NOT NULL AND provider_payment_id IS NOT NULL AND paid_at IS NOT NULL OR status <> 'paid'::text AND paid_at IS NULL)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_upgrade_period_consistent",
+      "type": "c",
+      "definition": "CHECK (source_period_end > source_period_start AND quote_expires_at > quote_as_of)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_upgrade_terminal_detachment",
+      "type": "c",
+      "definition": "CHECK ((status = ANY (ARRAY['paid'::text, 'failed'::text])) OR owner_user_id IS NOT NULL AND project_id IS NOT NULL AND published_version_id IS NOT NULL)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_webhook_events",
+      "name": "site_test_payment_upgrade_webhook_eve_verification_source_check",
+      "type": "c",
+      "definition": "CHECK (verification_source = ANY (ARRAY['webhook'::text, 'checkout_api'::text, 'reconciliation_api'::text]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_webhook_events",
+      "name": "site_test_payment_upgrade_webhook_event_processing_status_check",
+      "type": "c",
+      "definition": "CHECK (processing_status = ANY (ARRAY['pending'::text, 'processed'::text, 'retryable_failure'::text]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_webhook_events",
+      "name": "site_test_payment_upgrade_webhook_events_check",
+      "type": "c",
+      "definition": "CHECK ((processing_status = 'processed'::text) = (processed_at IS NOT NULL))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_webhook_events",
+      "name": "site_test_payment_upgrade_webhook_events_delivery_count_check",
+      "type": "c",
+      "definition": "CHECK (delivery_count >= 1)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_webhook_events",
+      "name": "site_test_payment_upgrade_webhook_events_payload_sha256_check",
+      "type": "c",
+      "definition": "CHECK (payload_sha256 ~ '^[0-9a-f]{64}$'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_webhook_events",
+      "name": "site_test_payment_upgrade_webhook_events_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_webhook_events",
+      "name": "site_test_payment_upgrade_webhook_events_provider_event_id_key",
+      "type": "u",
+      "definition": "UNIQUE (provider_event_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_upgrade_webhook_events",
+      "name": "site_test_payment_upgrade_webhook_events_upgrade_order_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (upgrade_order_id) REFERENCES private.site_test_payment_upgrade_orders(id) ON DELETE RESTRICT",
+      "target": "site_test_payment_upgrade_orders",
+      "target_schema": "private"
+    },
+    {
+      "relation": "site_test_payment_webhook_events",
+      "name": "site_test_payment_webhook_events_delivery_count_check",
+      "type": "c",
+      "definition": "CHECK (delivery_count > 0)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_webhook_events",
+      "name": "site_test_payment_webhook_events_order_id_fkey",
+      "type": "f",
+      "definition": "FOREIGN KEY (order_id) REFERENCES private.site_test_payment_orders(id) ON DELETE RESTRICT",
+      "target": "site_test_payment_orders",
+      "target_schema": "private"
+    },
+    {
+      "relation": "site_test_payment_webhook_events",
+      "name": "site_test_payment_webhook_events_payload_sha256_check",
+      "type": "c",
+      "definition": "CHECK (payload_sha256 ~ '^[0-9a-f]{64}$'::text)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_webhook_events",
+      "name": "site_test_payment_webhook_events_pkey",
+      "type": "p",
+      "definition": "PRIMARY KEY (provider_event_id)",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_webhook_events",
+      "name": "site_test_payment_webhook_events_processing_status_check",
+      "type": "c",
+      "definition": "CHECK (processing_status = ANY (ARRAY['received'::text, 'processed'::text, 'failed'::text]))",
+      "target": null,
+      "target_schema": null
+    },
+    {
+      "relation": "site_test_payment_webhook_events",
+      "name": "site_test_payment_webhook_events_verification_source_check",
+      "type": "c",
+      "definition": "CHECK (verification_source = ANY (ARRAY['webhook'::text, 'checkout_api'::text, 'reconciliation_api'::text]))",
+      "target": null,
+      "target_schema": null
+    }
+  ],
+  "non_constraint_indexes": [
+    {
+      "relation": "commercial_test_dispute_events",
+      "name": "commercial_test_dispute_id_idx",
+      "definition": "CREATE INDEX commercial_test_dispute_id_idx ON private.commercial_test_dispute_events USING btree (dispute_id, provider_event_at)",
+      "is_unique": false,
+      "constraint_backed": false
+    },
+    {
+      "relation": "commercial_test_dispute_events",
+      "name": "commercial_test_dispute_payment_idx",
+      "definition": "CREATE INDEX commercial_test_dispute_payment_idx ON private.commercial_test_dispute_events USING btree (payment_id)",
+      "is_unique": false,
+      "constraint_backed": false
+    },
+    {
+      "relation": "commercial_test_upgrade_verified_refunds",
+      "name": "commercial_upgrade_verified_refunds_reservation_idx",
+      "definition": "CREATE INDEX commercial_upgrade_verified_refunds_reservation_idx ON private.commercial_test_upgrade_verified_refunds USING btree (reservation_id)",
+      "is_unique": false,
+      "constraint_backed": false
+    },
+    {
+      "relation": "commercial_test_verified_refunds",
+      "name": "commercial_test_verified_refunds_order_idx",
+      "definition": "CREATE INDEX commercial_test_verified_refunds_order_idx ON private.commercial_test_verified_refunds USING btree (order_id)",
+      "is_unique": false,
+      "constraint_backed": false
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_one_open_order_per_site",
+      "definition": "CREATE UNIQUE INDEX finance_v2_one_open_order_per_site ON private.finance_v2_orders USING btree (account_id, project_id) WHERE (status = 'reserved'::text)",
+      "is_unique": true,
+      "constraint_backed": false
+    },
+    {
+      "relation": "finance_v2_refunds",
+      "name": "finance_v2_refund_order",
+      "definition": "CREATE INDEX finance_v2_refund_order ON private.finance_v2_refunds USING btree (order_id)",
+      "is_unique": false,
+      "constraint_backed": false
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_one_open_intent_uidx",
+      "definition": "CREATE UNIQUE INDEX site_test_payment_one_open_intent_uidx ON private.site_test_payment_orders USING btree (owner_user_id, project_id) WHERE (status = ANY (ARRAY['pending'::text, 'requesting'::text, 'provider_unknown'::text, 'created'::text]))",
+      "is_unique": true,
+      "constraint_backed": false
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_orders_owner_idx",
+      "definition": "CREATE INDEX site_test_payment_orders_owner_idx ON private.site_test_payment_orders USING btree (owner_user_id, project_id, created_at DESC)",
+      "is_unique": false,
+      "constraint_backed": false
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_payment_one_open_upgrade_uidx",
+      "definition": "CREATE UNIQUE INDEX site_test_payment_one_open_upgrade_uidx ON private.site_test_payment_upgrade_orders USING btree (owner_user_id, project_id) WHERE (status = ANY (ARRAY['reserved'::text, 'provider_unknown'::text, 'created'::text]))",
+      "is_unique": true,
+      "constraint_backed": false
+    },
+    {
+      "relation": "site_test_payment_webhook_events",
+      "name": "site_test_payment_webhook_events_order_id_idx",
+      "definition": "CREATE INDEX site_test_payment_webhook_events_order_id_idx ON private.site_test_payment_webhook_events USING btree (order_id)",
+      "is_unique": false,
+      "constraint_backed": false
+    }
+  ],
+  "triggers": [
+    {
+      "relation": "commercial_test_dispute_events",
+      "name": "commercial_affiliate_dispute_lock",
+      "definition": "CREATE TRIGGER commercial_affiliate_dispute_lock BEFORE INSERT ON private.commercial_test_dispute_events FOR EACH ROW EXECUTE FUNCTION private.commercial_test_lock_affiliate_evidence()",
+      "function": "commercial_test_lock_affiliate_evidence",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_dispute_events",
+      "name": "commercial_test_dispute_immutable",
+      "definition": "CREATE TRIGGER commercial_test_dispute_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_dispute_events FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()",
+      "function": "commercial_test_immutable_evidence",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_test_freeze_affiliate",
+      "definition": "CREATE TRIGGER commercial_test_freeze_affiliate AFTER INSERT ON private.commercial_test_order_terms FOR EACH ROW EXECUTE FUNCTION private.commercial_test_freeze_affiliate()",
+      "function": "commercial_test_freeze_affiliate",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_test_guard_access_bound_terms",
+      "definition": "CREATE TRIGGER commercial_test_guard_access_bound_terms BEFORE INSERT ON private.commercial_test_order_terms FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_access_bound_terms()",
+      "function": "commercial_test_guard_access_bound_terms",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_test_guard_exception_terms",
+      "definition": "CREATE TRIGGER commercial_test_guard_exception_terms BEFORE INSERT ON private.commercial_test_order_terms FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_exception_terms()",
+      "function": "commercial_test_guard_exception_terms",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_test_guard_flex_terms",
+      "definition": "CREATE TRIGGER commercial_test_guard_flex_terms BEFORE INSERT ON private.commercial_test_order_terms FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_flex_terms()",
+      "function": "commercial_test_guard_flex_terms",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_test_guard_monthly_terms",
+      "definition": "CREATE TRIGGER commercial_test_guard_monthly_terms BEFORE INSERT ON private.commercial_test_order_terms FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_monthly_terms()",
+      "function": "commercial_test_guard_monthly_terms",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_test_hold_offer",
+      "definition": "CREATE TRIGGER commercial_test_hold_offer AFTER INSERT ON private.commercial_test_order_terms FOR EACH ROW EXECUTE FUNCTION private.commercial_test_hold_offer()",
+      "function": "commercial_test_hold_offer",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_order_terms",
+      "name": "commercial_test_terms_immutable",
+      "definition": "CREATE TRIGGER commercial_test_terms_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_order_terms FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()",
+      "function": "commercial_test_immutable_evidence",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_settlements",
+      "name": "commercial_test_settlement_immutable",
+      "definition": "CREATE TRIGGER commercial_test_settlement_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_settlements FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()",
+      "function": "commercial_test_immutable_evidence",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_activations",
+      "name": "commercial_upgrade_activation_guard",
+      "definition": "CREATE TRIGGER commercial_upgrade_activation_guard BEFORE INSERT ON private.commercial_test_upgrade_activations FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_upgrade_activation()",
+      "function": "commercial_test_guard_upgrade_activation",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_activations",
+      "name": "commercial_upgrade_activation_immutable",
+      "definition": "CREATE TRIGGER commercial_upgrade_activation_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_upgrade_activations FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()",
+      "function": "commercial_test_immutable_evidence",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_activations",
+      "name": "commercial_upgrade_financial_hold_activation",
+      "definition": "CREATE TRIGGER commercial_upgrade_financial_hold_activation BEFORE INSERT ON private.commercial_test_upgrade_activations FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_upgrade_financial_hold()",
+      "function": "commercial_test_guard_upgrade_financial_hold",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_activations",
+      "name": "commercial_upgrade_receipt_requires_billing",
+      "definition": "CREATE CONSTRAINT TRIGGER commercial_upgrade_receipt_requires_billing AFTER INSERT ON private.commercial_test_upgrade_activations DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.commercial_test_assert_upgrade_activation_complete()",
+      "function": "commercial_test_assert_upgrade_activation_complete",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_activations",
+      "name": "commercial_upgrade_refunded_activation_guard",
+      "definition": "CREATE TRIGGER commercial_upgrade_refunded_activation_guard BEFORE INSERT ON private.commercial_test_upgrade_activations FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_refunded_upgrade_activation()",
+      "function": "commercial_test_guard_refunded_upgrade_activation",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_captures",
+      "name": "commercial_upgrade_capture_guard",
+      "definition": "CREATE TRIGGER commercial_upgrade_capture_guard BEFORE INSERT ON private.commercial_test_upgrade_captures FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_upgrade_provider_evidence()",
+      "function": "commercial_test_guard_upgrade_provider_evidence",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_captures",
+      "name": "commercial_upgrade_capture_immutable",
+      "definition": "CREATE TRIGGER commercial_upgrade_capture_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_upgrade_captures FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()",
+      "function": "commercial_test_immutable_evidence",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_credit_consumptions",
+      "name": "commercial_upgrade_credit_complete",
+      "definition": "CREATE CONSTRAINT TRIGGER commercial_upgrade_credit_complete AFTER INSERT ON private.commercial_test_upgrade_credit_consumptions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.commercial_test_upgrade_ledger_constraint()",
+      "function": "commercial_test_upgrade_ledger_constraint",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_credit_consumptions",
+      "name": "commercial_upgrade_credit_immutable",
+      "definition": "CREATE TRIGGER commercial_upgrade_credit_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_upgrade_credit_consumptions FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()",
+      "function": "commercial_test_immutable_evidence",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_provider_orders",
+      "name": "commercial_upgrade_provider_order_guard",
+      "definition": "CREATE TRIGGER commercial_upgrade_provider_order_guard BEFORE INSERT ON private.commercial_test_upgrade_provider_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_upgrade_provider_evidence()",
+      "function": "commercial_test_guard_upgrade_provider_evidence",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_provider_orders",
+      "name": "commercial_upgrade_provider_order_immutable",
+      "definition": "CREATE TRIGGER commercial_upgrade_provider_order_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_upgrade_provider_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()",
+      "function": "commercial_test_immutable_evidence",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_upgrade_ledger_requires_activation",
+      "definition": "CREATE CONSTRAINT TRIGGER commercial_upgrade_ledger_requires_activation AFTER INSERT ON private.commercial_test_upgrade_settlements DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.commercial_test_assert_upgrade_activation_complete()",
+      "function": "commercial_test_assert_upgrade_activation_complete",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_upgrade_settlement_complete",
+      "definition": "CREATE CONSTRAINT TRIGGER commercial_upgrade_settlement_complete AFTER INSERT ON private.commercial_test_upgrade_settlements DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.commercial_test_upgrade_ledger_constraint()",
+      "function": "commercial_test_upgrade_ledger_constraint",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_upgrade_settlement_guard",
+      "definition": "CREATE TRIGGER commercial_upgrade_settlement_guard BEFORE INSERT ON private.commercial_test_upgrade_settlements FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_upgrade_settlement_insert()",
+      "function": "commercial_test_guard_upgrade_settlement_insert",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_settlements",
+      "name": "commercial_upgrade_settlement_immutable",
+      "definition": "CREATE TRIGGER commercial_upgrade_settlement_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_upgrade_settlements FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()",
+      "function": "commercial_test_immutable_evidence",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_verified_refunds",
+      "name": "commercial_upgrade_refund_lane",
+      "definition": "CREATE TRIGGER commercial_upgrade_refund_lane BEFORE INSERT ON private.commercial_test_upgrade_verified_refunds FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_refund_lane()",
+      "function": "commercial_test_guard_refund_lane",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_upgrade_verified_refunds",
+      "name": "commercial_upgrade_verified_refunds_immutable",
+      "definition": "CREATE TRIGGER commercial_upgrade_verified_refunds_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_upgrade_verified_refunds FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()",
+      "function": "commercial_test_immutable_evidence",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_verified_refunds",
+      "name": "commercial_affiliate_refund_lock",
+      "definition": "CREATE TRIGGER commercial_affiliate_refund_lock BEFORE INSERT ON private.commercial_test_verified_refunds FOR EACH ROW EXECUTE FUNCTION private.commercial_test_lock_affiliate_evidence()",
+      "function": "commercial_test_lock_affiliate_evidence",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_verified_refunds",
+      "name": "commercial_ordinary_refund_lane",
+      "definition": "CREATE TRIGGER commercial_ordinary_refund_lane BEFORE INSERT ON private.commercial_test_verified_refunds FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_refund_lane()",
+      "function": "commercial_test_guard_refund_lane",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "commercial_test_verified_refunds",
+      "name": "commercial_test_verified_refunds_immutable",
+      "definition": "CREATE TRIGGER commercial_test_verified_refunds_immutable BEFORE DELETE OR UPDATE ON private.commercial_test_verified_refunds FOR EACH ROW EXECUTE FUNCTION private.commercial_test_immutable_evidence()",
+      "function": "commercial_test_immutable_evidence",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_billing_snapshot_required",
+      "definition": "CREATE CONSTRAINT TRIGGER finance_v2_billing_snapshot_required AFTER INSERT ON private.finance_v2_orders DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.finance_v2_enforce_billing_snapshot()",
+      "function": "finance_v2_enforce_billing_snapshot",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "finance_v2_orders",
+      "name": "finance_v2_guard_order_refund_policy",
+      "definition": "CREATE TRIGGER finance_v2_guard_order_refund_policy BEFORE INSERT ON private.finance_v2_orders FOR EACH ROW EXECUTE FUNCTION private.finance_v2_guard_order_refund_policy()",
+      "function": "finance_v2_guard_order_refund_policy",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "finance_v2_refund_access_adjustments",
+      "name": "finance_v2_refund_access_immutable",
+      "definition": "CREATE TRIGGER finance_v2_refund_access_immutable BEFORE DELETE OR UPDATE ON private.finance_v2_refund_access_adjustments FOR EACH ROW EXECUTE FUNCTION private.finance_v2_refund_commission_immutable()",
+      "function": "finance_v2_refund_commission_immutable",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "finance_v2_refunds",
+      "name": "finance_v2_refund_immutable",
+      "definition": "CREATE TRIGGER finance_v2_refund_immutable BEFORE DELETE OR UPDATE ON private.finance_v2_refunds FOR EACH ROW EXECUTE FUNCTION private.finance_v2_refund_immutable()",
+      "function": "finance_v2_refund_immutable",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "aaa_finance_v2_legacy_order_guard",
+      "definition": "CREATE TRIGGER aaa_finance_v2_legacy_order_guard BEFORE INSERT OR UPDATE OF status ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.finance_v2_guard_legacy_initiation('order')",
+      "function": "finance_v2_guard_legacy_initiation",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "commercial_legacy_test_upgrade_collision_guard",
+      "definition": "CREATE TRIGGER commercial_legacy_test_upgrade_collision_guard BEFORE INSERT OR UPDATE OF provider_order_id, provider_payment_id ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_legacy_upgrade_collision()",
+      "function": "commercial_test_guard_legacy_upgrade_collision",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "commercial_test_first_publish",
+      "definition": "CREATE TRIGGER commercial_test_first_publish AFTER INSERT OR UPDATE OF status ON private.site_test_payment_orders FOR EACH ROW WHEN (new.status = 'paid'::text) EXECUTE FUNCTION private.commercial_record_test_acquisition('publish')",
+      "function": "commercial_record_test_acquisition",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "commercial_test_guard_checkout_release",
+      "definition": "CREATE TRIGGER commercial_test_guard_checkout_release BEFORE INSERT OR UPDATE OF status ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_checkout_release()",
+      "function": "commercial_test_guard_checkout_release",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "commercial_test_guard_exception_release",
+      "definition": "CREATE TRIGGER commercial_test_guard_exception_release BEFORE INSERT OR UPDATE OF status ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_exception_release()",
+      "function": "commercial_test_guard_exception_release",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "commercial_test_guard_flex_release",
+      "definition": "CREATE TRIGGER commercial_test_guard_flex_release BEFORE INSERT OR UPDATE OF status ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_flex_release()",
+      "function": "commercial_test_guard_flex_release",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "commercial_test_guard_monthly_release",
+      "definition": "CREATE TRIGGER commercial_test_guard_monthly_release BEFORE INSERT OR UPDATE OF status ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_monthly_release()",
+      "function": "commercial_test_guard_monthly_release",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "commercial_test_guard_new_order",
+      "definition": "CREATE TRIGGER commercial_test_guard_new_order BEFORE INSERT OR UPDATE OF status, owner_user_id, project_id ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_new_order('test')",
+      "function": "commercial_test_guard_new_order",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "commercial_test_guard_order_lifecycle",
+      "definition": "CREATE TRIGGER commercial_test_guard_order_lifecycle BEFORE DELETE OR UPDATE ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_order_lifecycle()",
+      "function": "commercial_test_guard_order_lifecycle",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "commercial_test_protect_order_terms",
+      "definition": "CREATE TRIGGER commercial_test_protect_order_terms BEFORE INSERT OR UPDATE ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_protect_order_terms()",
+      "function": "commercial_test_protect_order_terms",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "commercial_test_resolve_offer_hold",
+      "definition": "CREATE TRIGGER commercial_test_resolve_offer_hold AFTER UPDATE OF status ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_resolve_offer_hold()",
+      "function": "commercial_test_resolve_offer_hold",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_order_retention_guard",
+      "definition": "CREATE TRIGGER site_test_order_retention_guard BEFORE UPDATE ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.guard_test_financial_association_retention('owner_user_id', 'project_id', 'finalized_version_id')",
+      "function": "guard_test_financial_association_retention",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_orders",
+      "name": "site_test_payment_order_schema_readiness",
+      "definition": "CREATE TRIGGER site_test_payment_order_schema_readiness BEFORE INSERT ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.guard_site_studio_payment_order_creation()",
+      "function": "guard_site_studio_payment_order_creation",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "aaa_finance_v2_legacy_upgrade_guard",
+      "definition": "CREATE TRIGGER aaa_finance_v2_legacy_upgrade_guard BEFORE INSERT ON private.site_test_payment_upgrade_orders FOR EACH ROW EXECUTE FUNCTION private.finance_v2_guard_legacy_initiation('order')",
+      "function": "finance_v2_guard_legacy_initiation",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "commercial_legacy_upgrade_collision_guard",
+      "definition": "CREATE TRIGGER commercial_legacy_upgrade_collision_guard BEFORE INSERT OR UPDATE OF provider_order_id, provider_payment_id ON private.site_test_payment_upgrade_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_legacy_upgrade_collision()",
+      "function": "commercial_test_guard_legacy_upgrade_collision",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "commercial_test_first_upgrade",
+      "definition": "CREATE TRIGGER commercial_test_first_upgrade AFTER INSERT OR UPDATE OF status ON private.site_test_payment_upgrade_orders FOR EACH ROW WHEN (new.status = 'paid'::text) EXECUTE FUNCTION private.commercial_record_test_acquisition('upgrade')",
+      "function": "commercial_record_test_acquisition",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "commercial_test_guard_new_order",
+      "definition": "CREATE TRIGGER commercial_test_guard_new_order BEFORE INSERT OR UPDATE OF status, owner_user_id, project_id ON private.site_test_payment_upgrade_orders FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_new_order('upgrade')",
+      "function": "commercial_test_guard_new_order",
+      "schema": "private",
+      "enabled": "O"
+    },
+    {
+      "relation": "site_test_payment_upgrade_orders",
+      "name": "site_test_upgrade_retention_guard",
+      "definition": "CREATE TRIGGER site_test_upgrade_retention_guard BEFORE UPDATE ON private.site_test_payment_upgrade_orders FOR EACH ROW EXECUTE FUNCTION private.guard_test_financial_association_retention('owner_user_id', 'project_id', 'published_version_id')",
+      "function": "guard_test_financial_association_retention",
+      "schema": "private",
+      "enabled": "O"
+    }
+  ],
+  "replay": {
+    "constraints": 181,
+    "external_foreign_keys_pending": [
+      {
+        "relation": "commercial_test_order_terms",
+        "name": "commercial_terms_flex_catalog_fk",
+        "target": "private.commercial_test_flex_prices"
+      },
+      {
+        "relation": "commercial_test_order_terms",
+        "name": "commercial_terms_monthly_catalog_fk",
+        "target": "private.commercial_test_monthly_catalogue"
+      },
+      {
+        "relation": "commercial_test_upgrade_activations",
+        "name": "commercial_test_upgrade_activations_clearance_id_fkey",
+        "target": "private.commercial_test_upgrade_clearances"
+      },
+      {
+        "relation": "commercial_test_upgrade_provider_orders",
+        "name": "commercial_test_upgrade_provider_orders_reservation_id_fkey",
+        "target": "private.commercial_test_upgrade_submission_intents"
+      },
+      {
+        "relation": "commercial_test_upgrade_settlements",
+        "name": "commercial_test_upgrade_settl_package_id_target_days_targe_fkey",
+        "target": "private.commercial_price_revisions"
+      },
+      {
+        "relation": "finance_v2_orders",
+        "name": "finance_v2_orders_plan_id_plan_revision_fkey",
+        "target": "private.finance_v2_plan_revisions"
+      },
+      {
+        "relation": "site_test_payment_orders",
+        "name": "site_test_order_owner_retention_fk",
+        "target": "auth.users"
+      },
+      {
+        "relation": "site_test_payment_orders",
+        "name": "site_test_order_project_retention_fk",
+        "target": "public.site_projects"
+      },
+      {
+        "relation": "site_test_payment_orders",
+        "name": "site_test_order_version_retention_fk",
+        "target": "public.site_versions"
+      },
+      {
+        "relation": "site_test_payment_upgrade_orders",
+        "name": "site_test_payment_upgrade_orders_owner_user_id_fkey",
+        "target": "auth.users"
+      },
+      {
+        "relation": "site_test_payment_upgrade_orders",
+        "name": "site_test_payment_upgrade_orders_project_id_fkey",
+        "target": "public.site_projects"
+      },
+      {
+        "relation": "site_test_payment_upgrade_orders",
+        "name": "site_test_payment_upgrade_orders_published_version_id_fkey",
+        "target": "public.site_versions"
+      }
+    ],
+    "standalone_unique_indexes": 3,
+    "immutable_triggers": 12,
+    "other_triggers_pending": [
+      {
+        "relation": "commercial_test_dispute_events",
+        "name": "commercial_affiliate_dispute_lock",
+        "function": "private.commercial_test_lock_affiliate_evidence"
+      },
+      {
+        "relation": "commercial_test_order_terms",
+        "name": "commercial_test_freeze_affiliate",
+        "function": "private.commercial_test_freeze_affiliate"
+      },
+      {
+        "relation": "commercial_test_order_terms",
+        "name": "commercial_test_guard_access_bound_terms",
+        "function": "private.commercial_test_guard_access_bound_terms"
+      },
+      {
+        "relation": "commercial_test_order_terms",
+        "name": "commercial_test_guard_exception_terms",
+        "function": "private.commercial_test_guard_exception_terms"
+      },
+      {
+        "relation": "commercial_test_order_terms",
+        "name": "commercial_test_guard_flex_terms",
+        "function": "private.commercial_test_guard_flex_terms"
+      },
+      {
+        "relation": "commercial_test_order_terms",
+        "name": "commercial_test_guard_monthly_terms",
+        "function": "private.commercial_test_guard_monthly_terms"
+      },
+      {
+        "relation": "commercial_test_order_terms",
+        "name": "commercial_test_hold_offer",
+        "function": "private.commercial_test_hold_offer"
+      },
+      {
+        "relation": "commercial_test_upgrade_activations",
+        "name": "commercial_upgrade_activation_guard",
+        "function": "private.commercial_test_guard_upgrade_activation"
+      },
+      {
+        "relation": "commercial_test_upgrade_activations",
+        "name": "commercial_upgrade_financial_hold_activation",
+        "function": "private.commercial_test_guard_upgrade_financial_hold"
+      },
+      {
+        "relation": "commercial_test_upgrade_activations",
+        "name": "commercial_upgrade_receipt_requires_billing",
+        "function": "private.commercial_test_assert_upgrade_activation_complete"
+      },
+      {
+        "relation": "commercial_test_upgrade_activations",
+        "name": "commercial_upgrade_refunded_activation_guard",
+        "function": "private.commercial_test_guard_refunded_upgrade_activation"
+      },
+      {
+        "relation": "commercial_test_upgrade_captures",
+        "name": "commercial_upgrade_capture_guard",
+        "function": "private.commercial_test_guard_upgrade_provider_evidence"
+      },
+      {
+        "relation": "commercial_test_upgrade_credit_consumptions",
+        "name": "commercial_upgrade_credit_complete",
+        "function": "private.commercial_test_upgrade_ledger_constraint"
+      },
+      {
+        "relation": "commercial_test_upgrade_provider_orders",
+        "name": "commercial_upgrade_provider_order_guard",
+        "function": "private.commercial_test_guard_upgrade_provider_evidence"
+      },
+      {
+        "relation": "commercial_test_upgrade_settlements",
+        "name": "commercial_upgrade_ledger_requires_activation",
+        "function": "private.commercial_test_assert_upgrade_activation_complete"
+      },
+      {
+        "relation": "commercial_test_upgrade_settlements",
+        "name": "commercial_upgrade_settlement_complete",
+        "function": "private.commercial_test_upgrade_ledger_constraint"
+      },
+      {
+        "relation": "commercial_test_upgrade_settlements",
+        "name": "commercial_upgrade_settlement_guard",
+        "function": "private.commercial_test_guard_upgrade_settlement_insert"
+      },
+      {
+        "relation": "commercial_test_upgrade_verified_refunds",
+        "name": "commercial_upgrade_refund_lane",
+        "function": "private.commercial_test_guard_refund_lane"
+      },
+      {
+        "relation": "commercial_test_verified_refunds",
+        "name": "commercial_affiliate_refund_lock",
+        "function": "private.commercial_test_lock_affiliate_evidence"
+      },
+      {
+        "relation": "commercial_test_verified_refunds",
+        "name": "commercial_ordinary_refund_lane",
+        "function": "private.commercial_test_guard_refund_lane"
+      },
+      {
+        "relation": "finance_v2_orders",
+        "name": "finance_v2_billing_snapshot_required",
+        "function": "private.finance_v2_enforce_billing_snapshot"
+      },
+      {
+        "relation": "finance_v2_orders",
+        "name": "finance_v2_guard_order_refund_policy",
+        "function": "private.finance_v2_guard_order_refund_policy"
+      },
+      {
+        "relation": "site_test_payment_orders",
+        "name": "aaa_finance_v2_legacy_order_guard",
+        "function": "private.finance_v2_guard_legacy_initiation"
+      },
+      {
+        "relation": "site_test_payment_orders",
+        "name": "commercial_legacy_test_upgrade_collision_guard",
+        "function": "private.commercial_test_guard_legacy_upgrade_collision"
+      },
+      {
+        "relation": "site_test_payment_orders",
+        "name": "commercial_test_first_publish",
+        "function": "private.commercial_record_test_acquisition"
+      },
+      {
+        "relation": "site_test_payment_orders",
+        "name": "commercial_test_guard_checkout_release",
+        "function": "private.commercial_test_guard_checkout_release"
+      },
+      {
+        "relation": "site_test_payment_orders",
+        "name": "commercial_test_guard_exception_release",
+        "function": "private.commercial_test_guard_exception_release"
+      },
+      {
+        "relation": "site_test_payment_orders",
+        "name": "commercial_test_guard_flex_release",
+        "function": "private.commercial_test_guard_flex_release"
+      },
+      {
+        "relation": "site_test_payment_orders",
+        "name": "commercial_test_guard_monthly_release",
+        "function": "private.commercial_test_guard_monthly_release"
+      },
+      {
+        "relation": "site_test_payment_orders",
+        "name": "commercial_test_guard_new_order",
+        "function": "private.commercial_test_guard_new_order"
+      },
+      {
+        "relation": "site_test_payment_orders",
+        "name": "commercial_test_guard_order_lifecycle",
+        "function": "private.commercial_test_guard_order_lifecycle"
+      },
+      {
+        "relation": "site_test_payment_orders",
+        "name": "commercial_test_protect_order_terms",
+        "function": "private.commercial_test_protect_order_terms"
+      },
+      {
+        "relation": "site_test_payment_orders",
+        "name": "commercial_test_resolve_offer_hold",
+        "function": "private.commercial_test_resolve_offer_hold"
+      },
+      {
+        "relation": "site_test_payment_orders",
+        "name": "site_test_order_retention_guard",
+        "function": "private.guard_test_financial_association_retention"
+      },
+      {
+        "relation": "site_test_payment_orders",
+        "name": "site_test_payment_order_schema_readiness",
+        "function": "private.guard_site_studio_payment_order_creation"
+      },
+      {
+        "relation": "site_test_payment_upgrade_orders",
+        "name": "aaa_finance_v2_legacy_upgrade_guard",
+        "function": "private.finance_v2_guard_legacy_initiation"
+      },
+      {
+        "relation": "site_test_payment_upgrade_orders",
+        "name": "commercial_legacy_upgrade_collision_guard",
+        "function": "private.commercial_test_guard_legacy_upgrade_collision"
+      },
+      {
+        "relation": "site_test_payment_upgrade_orders",
+        "name": "commercial_test_first_upgrade",
+        "function": "private.commercial_record_test_acquisition"
+      },
+      {
+        "relation": "site_test_payment_upgrade_orders",
+        "name": "commercial_test_guard_new_order",
+        "function": "private.commercial_test_guard_new_order"
+      },
+      {
+        "relation": "site_test_payment_upgrade_orders",
+        "name": "site_test_upgrade_retention_guard",
+        "function": "private.guard_test_financial_association_retention"
+      }
+    ],
+    "status": "prepared_not_executed"
+  }
+}
