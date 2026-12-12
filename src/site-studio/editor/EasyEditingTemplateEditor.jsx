@@ -18,6 +18,7 @@ import {
 } from "./simple-editor-collections.js";
 import "./easy-editing.css";
 import {getSmartStartSteps} from "./smart-start.js";
+import {flowSectionState,moveFlowSection,changeFlowSectionVisibility} from "./flow-sections.js";
 import {brandFooterMatch,updateFlowBrand,contentShortcuts} from "./flow-content.js";
 import StackModeDirectWorkspace from "./StackModeDirectWorkspace.jsx";
 import SampleReviewNotice from "./SampleReviewNotice.jsx";
@@ -111,6 +112,8 @@ export default function EasyEditingTemplateEditor({
   const isSkill=isBio&&manifest.packageId!=="tpl_biostudio_v1";
   const flowEnabled = manifest.packageId === "tpl_biostudio_v1" || manifest.packageId === SKILL_PACKAGE;
   const [flowPreview, setFlowPreview] = useState(false);
+  const [flowSectionFilter,setFlowSectionFilter]=useState("visible");
+  const [expandedFlowSection,setExpandedFlowSection]=useState("");
   const [flowSavedLook,setFlowSavedLook]=useState(null);
   useEffect(()=>setFlowSavedLook(null),[recoveryScope,manifest.packageId]);
   const [syncBrandFooter,setSyncBrandFooter]=useState(false);
@@ -442,15 +445,24 @@ export default function EasyEditingTemplateEditor({
       {flowEnabled && panelMode === "element" && <button type="button" className="easy-editing__text-button" onClick={openFlowContent} disabled={flowBusy}>← All content</button>}
       {flowEnabled && panelMode === "stack" && <button type="button" className="easy-editing__text-button" onClick={openFlowSections} disabled={flowBusy}>← All sections</button>}
       {panelMode === "sections" && <div className="easy-editing__panel-body flow-section-list">
-        {sectionDefinitions.map(definition => {
-          const section = document.sections.find(item => item.type === definition.type);
-          if (!section) return null;
-          return <div className="flow-section-row" key={definition.type}>
-            <div><strong>{labelForSection(definition)}</strong><small>{section.enabled === false ? "Hidden" : "Visible"}</small></div>
-            <button type="button" className="easy-editing__secondary" disabled={flowBusy} onClick={() => openStackEditing(definition.type)}>Edit</button>
-            {definition.required === false && <button type="button" className="easy-editing__secondary" disabled={flowBusy} onClick={() => { if (operationRef.current) return; setDocument(current => ({...current, sections:current.sections.map(item => item.type === definition.type ? {...item, enabled:item.enabled === false} : item)})); }}>{section.enabled === false ? "Restore" : "Hide"}</button>}
+        <div className="flow-section-filter" role="group" aria-label="Section visibility">{["visible","hidden"].map(value=><button type="button" key={value} aria-pressed={flowSectionFilter===value} onClick={()=>{setFlowSectionFilter(value);setExpandedFlowSection("");}}>{value==="visible"?"Visible":"Hidden"} ({document.sections.filter(item=>sectionDefinitions.some(d=>d.type===item.type)&&(item.enabled===false)===(value==="hidden")).length})</button>)}</div>
+        {document.sections.filter(section=>(section.enabled===false)===(flowSectionFilter==="hidden")).map(section=>{
+          const definition=sectionDefinitions.find(d=>d.type===section.type);
+          if(!definition)return null;
+          const state=flowSectionState(document,manifest,section.id),expanded=expandedFlowSection===section.id;
+          const mutate=fn=>{if (operationRef.current) return;setDocument(current=>fn(current,manifest,section.id));};
+          return <div className="flow-section-row" key={section.id}>
+            <button type="button" className="flow-section-title" aria-expanded={expanded} onClick={()=>setExpandedFlowSection(expanded?"":section.id)}><span><strong>{labelForSection(definition)}</strong><small>{state.required?"Essential section":section.enabled===false?"Hidden · Content preserved":"Visible"}</small></span><span aria-hidden="true">{expanded?"−":"+"}</span></button>
+            {expanded&&<div className="flow-section-controls">
+              <button type="button" className="easy-editing__secondary" disabled={flowBusy} onClick={()=>openStackEditing(definition.type)}>Edit content</button>
+              {section.enabled!==false&&<><button type="button" className="easy-editing__secondary" disabled={flowBusy||!state.canMoveUp} onClick={()=>mutate((d,m,id)=>moveFlowSection(d,m,id,"up"))}>↑ Move up</button><button type="button" className="easy-editing__secondary" disabled={flowBusy||!state.canMoveDown} onClick={()=>mutate((d,m,id)=>moveFlowSection(d,m,id,"down"))}>↓ Move down</button></>}
+              {!state.required&&<button type="button" className="easy-editing__secondary" disabled={flowBusy||(section.enabled===false?!state.canRestore:!state.canHide)} onClick={()=>{mutate((d,m,id)=>changeFlowSectionVisibility(d,m,id,section.enabled===false));setExpandedFlowSection("");}}>{section.enabled===false?"Restore section":"Hide section"}</button>}
+              {state.links.length>0&&section.enabled!==false&&!state.required&&<p className="easy-editing__note">Other visible sections link here. Change those links before hiding this section. {Array.from(new Set(state.links.map(link=>link.type))).map(humanize).join(", ")}</p>}
+              {state.required&&<p className="easy-editing__note">This template requires this section. Its content can still be edited.</p>}
+            </div>}
           </div>;
         })}
+        {!document.sections.some(item=>sectionDefinitions.some(d=>d.type===item.type)&&(item.enabled===false)===(flowSectionFilter==="hidden"))&&<p className="easy-editing__note">{flowSectionFilter==="hidden"?"No hidden sections.":"No visible sections."}</p>}
       </div>}
       {panelMode === "element" && selectedField && selectedSection && <div className="easy-editing__panel-body">
         <div className="easy-editing__field"><label htmlFor={"easy-element-" + activeElementField?.id}>{activeElementField?.label || humanize(activeElementField?.id || selectedField.id)}</label>
@@ -492,7 +504,7 @@ export default function EasyEditingTemplateEditor({
         </nav>
         {activeStackDefinition && activeStackSection ? <div className="easy-editing__panel-body">
           <div className="easy-editing__stack-heading"><div><h3>{labelForSection(activeStackDefinition)}</h3><p>{activeStackDefinition.editor.length} editable settings</p></div>
-            {activeStackDefinition.required === false && <label className="easy-editing__visibility"><input type="checkbox" checked={activeStackSection.enabled !== false} disabled={saving} onChange={(event) => { if (saving) return; setDocument((current) => ({ ...current, sections: current.sections.map((item) => item.type === activeStackDefinition.type ? { ...item, enabled: event.target.checked }  : item) })); }}/><span>{activeStackSection.enabled === false ? "Show section" : "Visible"}</span></label>}
+            {activeStackDefinition.required === false && <label className="easy-editing__visibility"><input type="checkbox" checked={activeStackSection.enabled !== false} disabled={saving||Boolean(uploading)||(flowEnabled&&!(activeStackSection.enabled===false?flowSectionState(document,manifest,activeStackSection.id).canRestore:flowSectionState(document,manifest,activeStackSection.id).canHide))} onChange={(event) => { if (saving||operationRef.current) return; const visible=event.target.checked;setDocument((current) => flowEnabled?changeFlowSectionVisibility(current,manifest,activeStackSection.id,visible):({ ...current, sections: current.sections.map((item) => item.type === activeStackDefinition.type ? { ...item, enabled: visible }  : item) })); }}/><span>{activeStackSection.enabled === false ? "Show section" : "Visible"}</span></label>}
           </div>
           {activeStackDefinition.editor.map((field) => renderField(activeStackDefinition, field))}
           {activeStackDefinition.editor.length === 0 && <p className="easy-editing__note">This section has no editable settings declared yet. Its design is preserved.</p>}

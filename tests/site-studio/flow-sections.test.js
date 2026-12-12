@@ -1,0 +1,14 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import bio from "../../src/site-studio/packages/bio-studio/default-data.json" with {type:"json"};
+import skill from "../../src/site-studio/packages/skillbridge-education/default-data.json" with {type:"json"};
+import bm from "../../src/site-studio/packages/bio-studio/schema.json" with {type:"json"};
+import sm from "../../src/site-studio/packages/skillbridge-education/schema.json" with {type:"json"};
+import {flowSectionState,flowSectionLinks,moveFlowSection,changeFlowSectionVisibility,removeFlowSection} from "../../src/site-studio/editor/flow-sections.js";
+const clone=d=>JSON.parse(JSON.stringify(d));
+test("essential sections cannot be hidden or removed",()=>{for(const [d,m] of [[bio,bm],[skill,sm]])for(const s of d.sections.filter(s=>m.sections.find(x=>x.type===s.type)?.required)){assert.equal(changeFlowSectionVisibility(d,m,s.id,false),d);assert.equal(removeFlowSection(d,m,s.id),d);}});
+test("moving visible content preserves fixed shell, hidden positions, section IDs and props",()=>{for(const [d,m] of [[bio,bm],[skill,sm]]){const before=clone(d),id=d.sections.find(s=>s.type==="hero").id,next=moveFlowSection(d,m,id,"down");assert.notEqual(next,d);assert.equal(next.sections[0],d.sections[0]);assert.equal(next.sections.at(-1),d.sections.at(-1));for(const [i,s] of d.sections.entries())if(s.enabled===false)assert.equal(next.sections[i],s);for(const s of next.sections)assert.equal(s,d.sections.find(x=>x.id===s.id));assert.deepEqual(d,before);}});
+test("optional section hide and restore preserves full content",()=>{const d=clone(bio);const hidden=d.sections.find(s=>s.type==="about");const visible=changeFlowSectionVisibility(d,bm,hidden.id,true);assert.equal(visible.sections.find(s=>s.id===hidden.id).enabled,true);assert.deepEqual(changeFlowSectionVisibility(visible,bm,hidden.id,false),d);});
+test("incoming links prevent hiding and removal without modifying them",()=>{const d=clone(bio);d.sections.find(s=>s.type==="hero").props.primaryCtaHref="#sec_products";assert.ok(flowSectionLinks(d,"sec_products").length);assert.equal(changeFlowSectionVisibility(d,bm,"sec_products",false),d);assert.equal(removeFlowSection(d,bm,"sec_products"),d);});
+test("hidden source links do not block hiding; unrelated text and external links are ignored",()=>{const d=clone(bio);const a=d.sections.find(s=>s.type==="about");a.props.title="#sec_products";a.props.linkUrl="#sec_products";d.sections.find(s=>s.type==="hero").props.primaryCtaHref="https://example.com/#sec_products";assert.ok(!flowSectionLinks(d,"sec_products").some(l=>l.type==="about"));});
+test("unknown section and fixed shell moves are no-ops",()=>{assert.equal(moveFlowSection(bio,bm,"sec_header","down"),bio);assert.equal(moveFlowSection(bio,bm,"unknown","up"),bio);assert.equal(flowSectionState(bio,bm,"unknown").canHide,false);});

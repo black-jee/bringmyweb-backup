@@ -15,6 +15,7 @@ import { SERVICES_DESIGNS, applyServicesDesign } from "../parts-library/services
 import { applyCarouselDesignPreset } from "../parts-library/carousel-parts.js";
 import "./stack-mode-direct.css";
 import {supportsFlowDesign,captureFlowLook,restoreFlowLook,flowLookEqual,commitFlowPreview} from "./flow-design.js";
+import {flowSectionState,moveFlowSection,changeFlowSectionVisibility,removeFlowSection} from "./flow-sections.js";
 import ActualLayoutCover from "./ActualLayoutCover.jsx";
 import StackModeCarouselManager from "./StackModeCarouselManager.jsx";
 import { createNativeSection, listAddableNativeSections } from "../parts-library/native-section-library.js";
@@ -278,6 +279,7 @@ export default function StackModeDirectWorkspace({
   const formInsertLock = useRef(false);
   const filteredForms = universalForms.filter(form => [form.title, form.category, form.description].join(" ").toLowerCase().includes(formSearch.trim().toLowerCase()));
   const selectedSection = sections.find((section) => section.id === selectedId) || null;
+  const flowManage=flowDesignEnabled&&selectedSection?flowSectionState(document,manifest,selectedSection.id):null;
   const selectedUniversalForm = selectedSection?.type === "universal_form"
     ? (readUniversalFormConfig(selectedSection.props?.formConfig) || getUniversalFormLibraryDefinition(selectedSection.props?.formId, selectedSection.props?.formVersion) || UNIVERSAL_FORM_REGISTRY.get(selectedSection.props?.formId, selectedSection.props?.formVersion))
     : null;
@@ -375,7 +377,7 @@ export default function StackModeDirectWorkspace({
   };
 
   const handleSectionDragStart = (event) => {
-    if(bioBusy||flowDesignOpen){event.preventDefault();return;}
+    if(bioBusy||flowDesignOpen||flowDesignEnabled){event.preventDefault();return;}
     const node = event.target.closest?.("[data-section-id]");
     const section = sections.find((item) => item.id === node?.getAttribute("data-section-id"));
     if (!section || ["header", "footer"].includes(section.type) || !event.dataTransfer) { event.preventDefault(); return; }
@@ -395,7 +397,7 @@ export default function StackModeDirectWorkspace({
   };
 
   const handleSectionDrop = (event) => {
-    if(bioBusy||flowDesignOpen){event.preventDefault();return;}
+    if(bioBusy||flowDesignOpen||flowDesignEnabled){event.preventDefault();return;}
     const node = event.target.closest?.("[data-section-id]");
     const targetId = node?.getAttribute("data-section-id");
     const sourceId = event.dataTransfer?.getData("text/plain");
@@ -512,6 +514,7 @@ export default function StackModeDirectWorkspace({
 
   const moveSelectedSection = (direction) => {
     if (bioBusy || !selectedSection || ["header", "footer"].includes(selectedSection.type)) return;
+    if(flowDesignEnabled){setDocument(current=>moveFlowSection(current,manifest,selectedSection.id,direction<0?"up":"down"));setPreviewDesign(null);return;}
     setDocument((current) => {
       const next = [...current.sections];
       const indices = next.map((item, index) => ({ item, index })).filter(({ item }) => !["header", "footer"].includes(item.type)).map(({ index }) => index);
@@ -663,10 +666,10 @@ export default function StackModeDirectWorkspace({
       {selectedSection.type === "carousel" && carouselManagerOpen ? <StackModeCarouselManager section={selectedSection} setDocument={setDocument} assetUrls={assetUrls} onUploadImage={onUploadImage} onAssetUploaded={onAssetUploaded} onDone={() => setCarouselManagerOpen(false)} /> : null}
       {sectionTab === "manage" && <div className="ss-direct-context-tools" aria-label="Section tools">
         <p className="ss-section-manage-hint">Move this section repeatedly with the arrows. Select Done when its position is right.</p>
-        <button type="button" onClick={() => moveSelectedSection(-1)} disabled={bioBusy || ["header", "footer"].includes(selectedSection.type) || sections.filter((item) => !["header", "footer"].includes(item.type)).findIndex((item) => item.id === selectedSection.id) <= 0}>↑ Move up</button>
-        <button type="button" onClick={() => moveSelectedSection(1)} disabled={bioBusy || ["header", "footer"].includes(selectedSection.type) || sections.filter((item) => !["header", "footer"].includes(item.type)).findIndex((item) => item.id === selectedSection.id) === sections.filter((item) => !["header", "footer"].includes(item.type)).length - 1}>↓ Move down</button>
-        <button type="button" onClick={() => { setDocument((current) => ({ ...current, sections: current.sections.map((item) => item.id === selectedSection.id ? { ...item, enabled: item.enabled === false } : item) })); returnToPage(); }}>{selectedSection.enabled === false ? "Show" : "Hide"}</button>
-        <button type="button" onClick={() => { const definition = manifest?.sections?.find((item) => item.type === selectedSection.type); if (definition?.required) return; if (!window.confirm("Remove " + labelFor(selectedSection) + " from your website? You can undo this change in Easy Editing before saving.")) return; setDocument((current) => ({ ...current, sections: current.sections.filter((item) => item.id !== selectedSection.id) })); returnToPage(); }} disabled={manifest?.sections?.find((item) => item.type === selectedSection.type)?.required === true}>Remove section</button>
+        <button type="button" onClick={() => moveSelectedSection(-1)} disabled={bioBusy || (flowManage?!flowManage.canMoveUp:["header", "footer"].includes(selectedSection.type) || sections.filter((item) => !["header", "footer"].includes(item.type)).findIndex((item) => item.id === selectedSection.id) <= 0)}>↑ Move up</button>
+        <button type="button" onClick={() => moveSelectedSection(1)} disabled={bioBusy || (flowManage?!flowManage.canMoveDown:["header", "footer"].includes(selectedSection.type) || sections.filter((item) => !["header", "footer"].includes(item.type)).findIndex((item) => item.id === selectedSection.id) === sections.filter((item) => !["header", "footer"].includes(item.type)).length - 1)}>↓ Move down</button>
+        <button type="button" disabled={bioBusy||Boolean(flowManage&&!(selectedSection.enabled===false?flowManage.canRestore:flowManage.canHide))} onClick={() => { setDocument((current) => flowManage?changeFlowSectionVisibility(current,manifest,selectedSection.id,selectedSection.enabled===false):({ ...current, sections: current.sections.map((item) => item.id === selectedSection.id ? { ...item, enabled: item.enabled === false } : item) })); returnToPage(); }}>{selectedSection.enabled === false ? "Show" : "Hide"}</button>{flowManage&&!flowManage.required&&flowManage.links.length>0&&<p>Change links from other visible sections before hiding or removing this section.</p>}
+        <button type="button" onClick={() => { const definition = manifest?.sections?.find((item) => item.type === selectedSection.type); if (definition?.required) return; if (!window.confirm("Remove " + labelFor(selectedSection) + " from your website? You can undo this change in Easy Editing before saving.")) return; setDocument((current) => flowManage?removeFlowSection(current,manifest,selectedSection.id):({ ...current, sections: current.sections.filter((item) => item.id !== selectedSection.id) })); returnToPage(); }} disabled={bioBusy||(flowManage?!flowManage.canRemove:manifest?.sections?.find((item) => item.type === selectedSection.type)?.required === true)}>Remove section</button>
         <button type="button" className="ss-section-manage-done" disabled={bioBusy} onClick={returnToPage}>Done</button>
       </div>}
     </section> : bioToolOpen ? <section className="ss-direct-context-menu bio-tool-dock" aria-label={isAcademy?"SkillBridge customization tools":isSkill?"Business customization tools":"BioStudio customization tools"}><div className="ss-direct-context-head"><div className="ss-direct-context-title"><span className="ss-direct-context-kicker">CREATIVE STUDIO</span><strong>{bioPanel.startsWith("product:")?(isAcademy?"Course details":isSkill?"Service details":"Product details"):({styles:"Website styles",colours:"Colours and typography",products:isAcademy?"Your courses":isSkill?"Your services":"Your products",settings:isAcademy?"Academy settings":"Business settings"}[bioPanel]||"Customize")}</strong></div><button type="button" className="ss-direct-context-close" disabled={bioBusy} onClick={()=>{setPreviewDesign(null);bioNav.home();}} aria-label="Close tool">×</button></div>{isSkill?<SkillStackTools document={flowDesignOpen?flowCandidate:document} setDocument={flowDesignOpen?stageFlowDesign:setDocument} assetUrls={assetUrls} panel={bioPanel} navigate={bioNav.navigate} back={bioNav.back} Renderer={Renderer} manifest={manifest} {...bioTools}/>:<BioStackTools document={flowDesignOpen?flowCandidate:document} setDocument={flowDesignOpen?stageFlowDesign:setDocument} assetUrls={assetUrls} panel={bioPanel} navigate={bioNav.navigate} back={bioNav.back} Renderer={Renderer} manifest={manifest} {...bioTools}/>} {flowDesignOpen?<div className="flow-design-actions"><p role="status">{flowCompare?"Showing previously applied design":flowChanged?"Preview only · Apply to keep this look":"Current draft design"}</p><div className="flow-design-compare"><button type="button" disabled={bioBusy||!flowChanged} aria-pressed={flowCompare} onClick={()=>setFlowCompare(value=>!value)}>{flowCompare?"Show new look":"Before & after"}</button><button type="button" disabled={bioBusy||!bioTools?.onSaveLook} onClick={saveFlowLook}>{bioTools?.savedLook&&flowLookEqual(bioTools.savedLook,captureFlowLook(manifest.packageId,flowCandidate))?"Look saved":"Save this look"}</button>{bioTools?.savedLook&&<button type="button" disabled={bioBusy} onClick={restoreSavedFlowLook}>Restore saved look</button>}</div><small>Saved look is available during this editing session. Text, photos, forms and items are not copied. Leaving Design discards unapplied changes.</small><div className="flow-design-confirm"><button type="button" disabled={bioBusy||!flowChanged} onClick={cancelFlowDesign}>Cancel</button><button type="button" disabled={bioBusy||!flowChanged} onClick={applyFlowDesign}>Apply design</button></div></div>:!bioPanel.startsWith("product:")&&<div className="ss-tool-finish"><small>{bioPanel==="styles"||bioPanel==="colours"?"Design changes are applied to your draft.":"Keep your changes in the draft."}</small><button type="button" disabled={bioBusy} onClick={()=>{setPreviewDesign(null);bioNav.back();}}>Done</button></div>}</section> : isBio ? <div className="bio-ps5-home-hint">Tap any website section to change its layout</div> : <div className="ss-direct-idle-hint" aria-live="polite"><span className="ss-direct-idle-dot"/> Tap any part of your website to customize it</div>}

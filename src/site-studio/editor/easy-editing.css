@@ -178,3 +178,6 @@
 .flow-content-sync label{display:flex;align-items:center;gap:8px;min-height:40px;font-size:12px}
 .flow-content-sync input{flex:none;width:20px;height:20px;accent-color:#4169C9}
 .flow-content-sync small{color:#536580;font:500 11px/1.5 system-ui}
+
+/* Phase 06: ordered, expandable section cards. */
+.flow-section-filter{display:flex;gap:6px}.flow-section-filter button{flex:1;min-height:40px;border:1px solid #B8C8DF;border-radius:10px;background:#F8FAFF;color:#25344E;font:600 12px system-ui}.flow-section-filter button[aria-pressed=true]{background:#DCE4EF;border-color:#4169C9}.flow-section-row .flow-section-title{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:transparent;text-align:left;color:#25344E}.flow-section-title>span:first-child{display:grid;gap:3px}.flow-section-controls{flex:1 0 100%;display:flex;gap:6px;flex-wrap:wrap}.flow-section-controls p{flex-basis:100%;margin:4px 0}.flow-section-filter button:focus-visible,.flow-section-title:focus-visible{outline:2px solid #4169C9;outline-offset:2px}
