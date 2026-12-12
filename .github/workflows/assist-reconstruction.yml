@@ -62,3 +62,5 @@ jobs:
 # Validate endpoint optional diagnostic signature.
 
 # Explicit required connector dependencies prevent empty-options type inference.
+
+# Validate synchronous consent reset and refined follow-up/typography.
