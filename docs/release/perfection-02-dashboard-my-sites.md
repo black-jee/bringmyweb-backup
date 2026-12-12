@@ -27,3 +27,9 @@ Own My Sites presentation, site-card status/read lifecycle, gallery presentation
 8. Freeze validated commit and prepare handoff; no integration without approval.
 
 Current limits: source inspection only; no new runtime/browser test result or full build, no actual deletion or payment tests. No verified defect fixed yet. No CI dispatch, merge, deployment, migration, refund, activation or Production modification authorized.
+
+## Executed evidence
+- Initial audit commit c593c756695382f1bd8fffed07c44a3f5e1c209a verified on isolated remote branch. Vercel deploymentEnabled=false; branch deployment count 0. Only audit record and deployment config changed (also preserves Chat 01 exclusion).
+- Node 22.16.0 isolated local test: node --test tests/site-studio/my-sites-read-lifecycle.test.js — 3 passed, 0 failed, 0 skipped. Source blob c53a15597d0be886cc7e101985929c2d7cc234bc and test blob 346b1b4684fd729a8c4d1112b5132e6b850e9d98 independently matched with git hash-object before execution. Tests cover superseded reads, bounded concurrent enquiry reads/cancellation, and stalled preview error handling. No CI minutes consumed by this local test.
+- Historical CI 48964650002 verify job success; not validation of current branch.
+- Workspace source confirms template availability gate, owner-scoped draft lookup, stale request protection, website-bound management routes, guarded rename/unpublish/deletion and error handling. Full checkout blocked by DNS resolution of github.com from local execution environment. Full regression, authenticated actual browser acceptance, installed DB authorization and mobile/desktop interior screenshots remain unverified. No defect is declared repaired without evidence.
