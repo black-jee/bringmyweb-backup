@@ -353,7 +353,9 @@ function SiteStudioPublicPage({ slug }) {
     const {data,error}=await supabase.rpc("submit_site_form",{p_slug:slug,p_submission:payload});
     if(error||typeof data!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data))throw new Error("Your response could not be confirmed. Please retry the same response.");
   }:undefined;
-  return <div className="studio-public-site"><PublicRenderer document={publicDocument} preview={false} onSubmitEnquiry={publishedPackageId===BIO_PACKAGE?undefined:submitEnquiry} onSubmitUnifiedForm={submitUnifiedForm} assetUrls={assetUrls} /></div>;
+  // Preserve the original public document for every existing non-structured route.
+  if (!structuredReady) return <div className="studio-public-site"><PublicRenderer document={record.document} preview={false} onSubmitEnquiry={publishedPackageId===BIO_PACKAGE?undefined:submitEnquiry} assetUrls={assetUrls} /></div>;
+  return <div className="studio-public-site"><PublicRenderer document={publicDocument} preview={false} onSubmitEnquiry={submitEnquiry} onSubmitUnifiedForm={submitUnifiedForm} assetUrls={assetUrls} /></div>;
 }
 
 class AdvancedEditorErrorBoundary extends React.Component {
