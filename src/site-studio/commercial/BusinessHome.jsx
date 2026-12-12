@@ -32,7 +32,7 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
  function trySampleContact(){
   if(!formSample&&!whatsAppSample)return;
   if(formSample)setSampleReceived(true);
-  setEnquiry(v=>!v);
+  if(enquiry)setEnquiry(false);else setEnquiry(true);
  }
  const renderPhoto=(p,hero=false)=>failedPhotos[p.id]===2?<div className="bh-photo-fallback" role="img" aria-label={p.alt}>{seller?<ShoppingBag size={38}/>:<GraduationCap size={38}/>}<small>{p.alt}</small></div>:<img key={p.id} src={failedPhotos[p.id]===1?p.fallback:p.src} alt={p.alt} width={320} height={240} loading={hero?"eager":"lazy"} decoding="async" referrerPolicy="no-referrer" onError={()=>setFailedPhotos(v=>({...v,[p.id]:Math.min(2,(v[p.id]||0)+1)}))}/>;
  return <div className="bh">
