@@ -20,7 +20,7 @@ import "./easy-editing.css";
 import StackModeDirectWorkspace from "./StackModeDirectWorkspace.jsx";
 import SampleReviewNotice from "./SampleReviewNotice.jsx";
 import EditorPreviewMode from "./EditorPreviewMode.jsx";
-import {LayoutTemplate,Save,Globe,PenLine} from "lucide-react";
+import {LayoutTemplate,Save,Globe,PenLine,Layers,Eye,EyeOff} from "lucide-react";
 import { readEasyEditingPath } from "./easy-editing-paths.js";
 
 class StackModeErrorBoundary extends React.Component {
@@ -107,6 +107,8 @@ export default function EasyEditingTemplateEditor({
 }) {
   const isBio=CREATIVE_PACKAGES.includes(manifest.packageId);
   const isSkill=isBio&&manifest.packageId!=="tpl_biostudio_v1";
+  const flowEnabled = manifest.packageId === "tpl_biostudio_v1" || manifest.packageId === SKILL_PACKAGE;
+  const [flowPreview, setFlowPreview] = useState(false);
   const [recoveryWarning,setRecoveryWarning]=useState(recoveryStatus==="conflict"?"A newer saved draft exists. Older local edits were not automatically restored.":recoveryStatus==="invalid"||recoveryStatus==="unavailable"?"Local draft recovery is unavailable. Save changes before refreshing.":"");
   const { document, setDocument, isDirty, markSaved, canUndo, canRedo, undo, redo } = useSimpleEditorDocument(initialDocument,{recoveredDocument:isBio?recoveredDocument:undefined,onChange:isBio&&recoveryScope?state=>{const ok=state.isDirty?writeBioRecovery(bioTabStorage(),recoveryScope,recoveryRevision,state.document):clearBioRecovery(bioTabStorage(),recoveryScope);setRecoveryWarning(ok?"":"Local recovery is unavailable. Save changes before refreshing.");}:undefined});
   const editingContract = useMemo(() => createUniversalSimpleEditingManifest(manifest, initialDocument), [manifest, initialDocument]);
@@ -222,6 +224,7 @@ export default function EasyEditingTemplateEditor({
     // clicked control has no editable field marker.
     event.preventDefault();
     event.stopPropagation();
+    if (flowEnabled && flowPreview) return;
     const target = event.target.closest?.("[data-av-path]");
     if (!target) return;
     const sectionNode = target.closest?.("[data-av-section-root]") || target.closest?.('[id^="sec_"]');
@@ -358,17 +361,22 @@ export default function EasyEditingTemplateEditor({
     </div>
   );
 
-  return <main className="easy-editing" data-easy-editing-root data-theme="light" data-creative-device={isBio?previewDevice:undefined} data-creative-tour={tourStep||undefined}>
+  const flowBusy = saving || Boolean(uploading);
+  const openFlowDesign = () => { if (flowBusy) return; setFlowPreview(false); closePanel(); bioNav.navigate("hub"); };
+  const openFlowContent = () => { if (flowBusy) return; setFlowPreview(false); openStackEditing(); };
+  const toggleFlowPreview = () => { if (flowBusy) return; closePanel(); setFlowPreview(value => !value); };
+  return <main className="easy-editing" data-flow-edition={flowEnabled ? "true" : undefined} data-flow-preview={flowEnabled && flowPreview ? "true" : undefined} data-easy-editing-root data-theme="light" data-creative-device={isBio?previewDevice:undefined} data-creative-tour={tourStep||undefined}>
     <header className="easy-editing__bar">
       <button type="button" className="easy-editing__back" onClick={onExit} disabled={saving || Boolean(uploading)}>← Exit editor</button>
-      <div className="easy-editing__identity"><span>BRING MY WEB</span><strong>Easy Editing</strong><small>{templateName}</small></div>
+      <div className="easy-editing__identity"><span>BRING MY WEB</span><strong>{flowEnabled ? "Creative Studio" : "Easy Editing"}</strong><small>{templateName}</small></div>
       <div className="easy-editing__status" role="status" aria-live="polite">{uploading ? "Uploading image…" : saving ? "Saving…" : isDirty ? (isBio&&recoveryScope&&!recoveryWarning?"Draft protected on this tab · Save to account":"Unsaved changes") : notice || "All changes saved"}</div>
       <div className="easy-editing__actions">
         <button type="button" onClick={undo} disabled={!canUndo || saving || Boolean(uploading)}>Undo</button>
         <button type="button" onClick={redo} disabled={!canRedo || saving || Boolean(uploading)}>Redo</button>
-        <button type="button" className="ss-editor-content-action" disabled={saving||Boolean(uploading)} onClick={() => openStackEditing()}><PenLine size={15} aria-hidden="true"/>Edit content</button>
+        {!flowEnabled&&<button type="button" className="ss-editor-content-action" disabled={saving||Boolean(uploading)} onClick={() => openStackEditing()}><PenLine size={15} aria-hidden="true"/>Edit content</button>}
         {isBio&&<button type="button" aria-label="Switch preview device" onClick={()=>setPreviewDevice(d=>d==="desktop"?"mobile":"desktop")}>{previewDevice==="desktop"?"Mobile preview":"Desktop preview"}</button>}
-        <button type="button" className="ss-editor-layout-action" data-creative-tour-target="layout" onClick={() => { if(isBio){closePanel();bioNav.navigate("hub");}else setStackModeOpen(true); }} disabled={saving || Boolean(uploading)}><LayoutTemplate size={16} aria-hidden="true"/>Change layout</button>
+        {!flowEnabled&&<button type="button" className="ss-editor-layout-action" data-creative-tour-target="layout" onClick={() => { if(isBio){closePanel();bioNav.navigate("hub");}else setStackModeOpen(true); }} disabled={saving || Boolean(uploading)}><LayoutTemplate size={16} aria-hidden="true"/>Change layout</button>}
+        {flowEnabled&&<button type="button" aria-pressed={flowPreview} disabled={flowBusy} onClick={toggleFlowPreview}>{flowPreview?<EyeOff size={16} aria-hidden="true"/>:<Eye size={16} aria-hidden="true"/>}{flowPreview?"Edit website":"Preview"}</button>}
         <button type="button" className="easy-editing__save" data-dirty={isDirty} data-creative-tour-target="save" onClick={save} disabled={saving || Boolean(uploading) || issues.length > 0}><Save size={16} aria-hidden="true"/>Save changes</button>
         <button type="button" className="is-primary" onClick={publish} disabled={saving || Boolean(uploading) || issues.length > 0}><Globe size={16} aria-hidden="true"/>Publish website</button>
       </div>
@@ -378,11 +386,16 @@ export default function EasyEditingTemplateEditor({
     {introOpen&&!bioCustomizing&&<div className="creative-intro" role="region" aria-label="Getting started with editing"><strong>Make your website yours</strong><p>Start with Change layout, choose a section design, customize your content, then select Done and Save changes. Desktop preview gives you a wider canvas; mobile editing is always available.</p><div><button type="button" onClick={()=>finishIntro("desktop")}>Use desktop preview</button><button type="button" onClick={()=>finishIntro("mobile")}>Continue on mobile</button><button type="button" onClick={()=>finishIntro()}>Skip</button></div></div>}
     {error && !bioCustomizing && <p className="easy-editing__error" role="alert">{error}</p>}
     {!bioCustomizing && <section className="easy-editing__canvas" aria-label="Website preview">
-      <div className="easy-editing__canvas-hint">YOUR WEBSITE PREVIEW <span>Tap content to edit · Save your draft before leaving</span></div>
+      <div className="easy-editing__canvas-hint">{flowEnabled&&flowPreview?"WEBSITE PREVIEW":"YOUR WEBSITE PREVIEW"} <span>{flowEnabled&&flowPreview?"Read-only preview · Return to editing to make changes":"Tap content to edit · Save your draft before leaving"}</span></div>
       {supportsSampleContent(manifest.packageId) && <EditorPreviewMode sample={showSampleImages} onChange={setShowSampleImages} disabled={saving||Boolean(uploading)}/>}
-      <SampleReviewNotice packageId={manifest.packageId} document={document} displayDocument={display.document} onEditSection={openStackEditing} disabled={saving||Boolean(uploading)}/>
+      {!(flowEnabled&&flowPreview)&&<SampleReviewNotice packageId={manifest.packageId} document={document} displayDocument={display.document} onEditSection={openStackEditing} disabled={saving||Boolean(uploading)}/>}
       {Renderer ? <div className="easy-editing__render" onClickCapture={selectFromCanvas} onSubmitCapture={(event) => { event.preventDefault(); event.stopPropagation(); }} onDoubleClickCapture={(event) => { event.preventDefault(); event.stopPropagation(); }}><Renderer document={display.document} preview assetUrls={display.assetUrls}/></div> : <p className="easy-editing__note">This template renderer is unavailable.</p>}
     </section>}
+    {flowEnabled && !bioCustomizing && !flowPreview && <nav className="flow-studio-dock" aria-label="Creative Studio tools">
+      <button type="button" className="ss-editor-content-action" onClick={openFlowContent} disabled={flowBusy}><PenLine size={22} aria-hidden="true"/><strong>Content</strong><small>Words &amp; photos</small></button>
+      <button type="button" className="ss-editor-layout-action" data-creative-tour-target="layout" onClick={openFlowDesign} disabled={flowBusy}><LayoutTemplate size={22} aria-hidden="true"/><strong>Design</strong><small>Layouts &amp; colours</small></button>
+      <button type="button" onClick={openFlowContent} disabled={flowBusy}><Layers size={22} aria-hidden="true"/><strong>Sections</strong><small>Manage your site</small></button>
+    </nav>}
     {panelOpen && !bioCustomizing && <aside
       className={"easy-editing__panel" + (panelMode === "stack" ? " is-stack-mode" : "")}
       role="dialog"
