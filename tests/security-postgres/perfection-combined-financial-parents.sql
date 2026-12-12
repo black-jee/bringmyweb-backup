@@ -227,3 +227,22 @@ alter table private."site_test_payment_upgrade_orders" add constraint "site_test
 insert into private.finance_v2_plans(id,package_id,created_by) values('84000000-0000-4000-8000-000000000002','tpl_skillbridge_education_v1','10000000-0000-4000-8000-000000000002');
 insert into private.finance_v2_plan_revisions(plan_id,revision,label,days,amount_minor,first_amount_minor,affiliate_bps,enabled,reason,changed_by) values('84000000-0000-4000-8000-000000000002',1,'Synthetic plan',90,90000,null,0,true,'Synthetic plan revision','10000000-0000-4000-8000-000000000002');
 \echo FINANCIAL_EXTERNAL_FK_DEPENDENCIES_PREPARED
+
+-- Catalog-derived parent authorization must persist outside the quote test
+-- savepoint; otherwise its rollback removes the RLS/ACL preparation.
+do $financial_parent_acl$
+declare n text; role_name text; obj oid;
+begin
+ foreach n in array array['commercial_test_flex_prices','commercial_test_monthly_catalogue','commercial_test_upgrade_clearances','commercial_test_upgrade_submission_intents','commercial_price_revisions','finance_v2_plan_revisions','commercial_test_upgrade_reservations','finance_v2_plans','commercial_test_checkout_release','commercial_test_exception_checkout_release','commercial_test_flex_release','commercial_test_monthly_release','finance_v2_billing_snapshot_release','finance_v2_billing_snapshots','finance_v2_refund_release','finance_v2_refund_policy_acceptances'] loop
+  execute format('alter table private.%I enable row level security',n);
+  execute format('revoke all on table private.%I from public,anon,authenticated,service_role',n);
+  obj:=format('private.%I',n)::regclass;
+  if not exists(select 1 from pg_class c where c.oid=obj and pg_get_userbyid(c.relowner)='postgres' and c.relacl::text='{postgres=arwdDxtm/postgres}' and c.relrowsecurity and not c.relforcerowsecurity)
+    or exists(select 1 from pg_policy where polrelid=obj)
+    or exists(select 1 from pg_attribute where attrelid=obj and attnum>0 and not attisdropped and attacl is not null)
+  then raise exception 'Financial parent authorization parity mismatch: %',n;end if;
+  foreach role_name in array array['anon','authenticated','service_role'] loop
+   if has_table_privilege(role_name,obj,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN') or has_any_column_privilege(role_name,obj,'SELECT,INSERT,UPDATE,REFERENCES') then raise exception 'Financial parent direct privilege: % %',n,role_name;end if;
+  end loop;
+ end loop;
+end $financial_parent_acl$;
