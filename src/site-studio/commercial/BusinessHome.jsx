@@ -1,14 +1,16 @@
 import React, { useState } from "react";
-import { ArrowRight, ArrowUpRight, Check, Globe2, GraduationCap, ShoppingBag, MessageCircle, BookOpen, Link2, Palette, Headphones, Handshake, Monitor, Smartphone, X, LayoutDashboard, PencilLine, Users } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, Globe2, GraduationCap, ShoppingBag, MessageCircle, BookOpen, Link2, Palette, Headphones, Handshake, Monitor, Smartphone, X, LayoutDashboard, PencilLine, Users, Lock, Bell, ArrowDown, RotateCcw } from "lucide-react";
 import "./business-home.css";
 import {selectFeaturedTemplates,featuredSignupHref,templateGallerySignupHref} from "./landing-featured-templates.js";
 
 // All content below is illustrative. Never use these data to create a draft or send an enquiry.
 const photo=(id,slug,alt,fallback)=>({id,src:"https://images.pexels.com/photos/"+id+"/pexels-photo-"+id+".jpeg?auto=compress&cs=tinysrgb&w=640",credit:"https://www.pexels.com/photo/"+slug+"-"+id+"/",alt,fallback:"/sample-content/"+fallback+".svg"});
 const businesses={
- sell:{packageId:"tpl_biostudio_v1",name:"BioStudio",choice:"I sell products",detail:"Turn your products into a shareable catalogue.",brand:"Sunday Studio",heading:"Small treasures. Everyday joy.",description:"Thoughtful jewellery, carefully chosen for your everyday style.",action:"Try a WhatsApp enquiry",response:"On your published BioStudio website, this opens WhatsApp with product details. Nothing was sent in this sample.",section:"The collection",sectionNote:"A little something for every day.",about:"Thoughtfully curated accessories, made to be loved and shared.",hero:photo("20858950","close-up-of-a-necklace","Gold necklace displayed in a jewellery store","shop-service"),items:[{title:"Pearl necklace",detail:"Timeless everyday elegance",photo:photo("8100401","close-up-photo-of-an-elegant-necklace","Pearl necklace on a marble and gold stand","shop-product")},{title:"Aquamarine bracelet",detail:"Handmade beaded accessory",photo:photo("11121558","close-up-of-a-bracelet","Aquamarine beaded bracelet","shop-product")}]},
- teach:{packageId:"tpl_skillbridge_education_v1",name:"My SkillBridge",choice:"I teach or coach",detail:"Show your courses and receive student enquiries.",brand:"The Learning Room",heading:"Make your next step count.",description:"Find your learning path with focused lessons and guided practice.",action:"Try a course enquiry",response:"On your published SkillBridge website, course enquiries can appear in your website management area. Nothing was sent in this sample.",section:"Explore our courses",sectionNote:"Find the right starting point for your goals.",about:"A supportive learning space for building confidence and understanding.",hero:photo("8419196","teacher-and-students-in-classroom","Teacher guiding students in a classroom","study"),items:[{title:"Foundation course",detail:"Build strong fundamentals",photo:photo("7510780","photo-of-a-notebook-near-laptop","Notebook and laptop on a study desk","study")},{title:"Exam preparation",detail:"Guided practice and feedback",photo:photo("6325982","photo-of-teacher-teaching-his-student","Teacher helping a student","mentor")}]}
+ sell:{packageId:"tpl_biostudio_v1",name:"BioStudio",connection:"whatsapp",contentLabel:"Manage products",choice:"I sell products",detail:"Turn your products into a shareable catalogue.",brand:"Sunday Studio",heading:"Small treasures. Everyday joy.",description:"Thoughtful jewellery, carefully chosen for your everyday style.",action:"Try a WhatsApp enquiry",response:"On your published BioStudio website, this opens WhatsApp with product details. Nothing was sent in this sample.",section:"The collection",sectionNote:"A little something for every day.",about:"Thoughtfully curated accessories, made to be loved and shared.",hero:photo("20858950","close-up-of-a-necklace","Gold necklace displayed in a jewellery store","shop-service"),items:[{title:"Pearl necklace",detail:"Timeless everyday elegance",photo:photo("8100401","close-up-photo-of-an-elegant-necklace","Pearl necklace on a marble and gold stand","shop-product")},{title:"Aquamarine bracelet",detail:"Handmade beaded accessory",photo:photo("11121558","close-up-of-a-bracelet","Aquamarine beaded bracelet","shop-product")}]},
+ teach:{packageId:"tpl_skillbridge_education_v1",name:"My SkillBridge",connection:"form",contentLabel:"Manage courses",choice:"I teach or coach",detail:"Show your courses and receive student enquiries.",brand:"The Learning Room",heading:"Make your next step count.",description:"Find your learning path with focused lessons and guided practice.",action:"Try a course enquiry",response:"On your published SkillBridge website, course enquiries can appear in your website management area. Nothing was sent in this sample.",section:"Explore our courses",sectionNote:"Find the right starting point for your goals.",about:"A supportive learning space for building confidence and understanding.",hero:photo("8419196","teacher-and-students-in-classroom","Teacher guiding students in a classroom","study"),items:[{title:"Foundation course",detail:"Build strong fundamentals",photo:photo("7510780","photo-of-a-notebook-near-laptop","Notebook and laptop on a study desk","study")},{title:"Exam preparation",detail:"Guided practice and feedback",photo:photo("6325982","photo-of-teacher-teaching-his-student","Teacher helping a student","mentor")}]}
 };
+// Fictional, immutable example; never populated from a customer or an input.
+const SAMPLE_ENQUIRY=Object.freeze({name:"Priya Sharma",email:"priya@example.com",course:"Foundation course",message:"I would like to know the class timings."});
 const colours=[{name:"Champagne & Obsidian",value:"#252321",soft:"#F5F0E8",metal:"#B69B72",detail:"#E4D6C3"},{name:"Petrol & Platinum",value:"#153F46",soft:"#F0F5F5",metal:"#8AABB0",detail:"#D5E3E4"},{name:"Midnight & Silver",value:"#202C46",soft:"#F0F2F7",metal:"#9BA8BF",detail:"#D8DFEB"}];
 const helpHref="/login?next="+encodeURIComponent("/studio?page=help");
 const affiliateHref="/login?next="+encodeURIComponent("/studio?page=affiliate");
@@ -19,10 +21,19 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
  const [theme,setTheme]=useState(0);
  const [mobile,setMobile]=useState(false);
  const [enquiry,setEnquiry]=useState(false);
+ const [sampleReceived,setSampleReceived]=useState(false);
+ const [sampleDetails,setSampleDetails]=useState(false);
  const [failedPhotos,setFailedPhotos]=useState({});
  const seller=goal==="sell",business=businesses[goal],colour=colours[theme];
  const featured=selectFeaturedTemplates(undefined,undefined,featuredReleases);
- function chooseGoal(next){setGoal(next);setEnquiry(false);}
+ function resetSample(){setEnquiry(false);setSampleReceived(false);setSampleDetails(false);}
+ function chooseGoal(next){setGoal(next);resetSample();}
+ const formSample=business.connection==="form",whatsAppSample=business.connection==="whatsapp";
+ function trySampleContact(){
+  if(!formSample&&!whatsAppSample)return;
+  if(formSample)setSampleReceived(true);
+  setEnquiry(v=>!v);
+ }
  const renderPhoto=(p,hero=false)=>failedPhotos[p.id]===2?<div className="bh-photo-fallback" role="img" aria-label={p.alt}>{seller?<ShoppingBag size={38}/>:<GraduationCap size={38}/>}<small>{p.alt}</small></div>:<img key={p.id} src={failedPhotos[p.id]===1?p.fallback:p.src} alt={p.alt} width={320} height={240} loading={hero?"eager":"lazy"} decoding="async" referrerPolicy="no-referrer" onError={()=>setFailedPhotos(v=>({...v,[p.id]:Math.min(2,(v[p.id]||0)+1)}))}/>;
  return <div className="bh">
    <div className="bh-nav-wrap"><nav className="bh-nav" aria-label="Main navigation">
@@ -45,6 +56,7 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
      </div>
      <section className="bh-interactive" aria-label="Try a sample website">
        <div className="bh-demo-toolbar"><div className="bh-demo-heading" aria-live="polite"><span className="bh-demo-live"><i/> Illustrative sample</span><strong>{business.name}</strong></div><div className="bh-device-switch" role="group" aria-label="Preview size"><button type="button" aria-pressed={!mobile} onClick={()=>setMobile(false)}><Monitor size={13}/> Desktop</button><button type="button" aria-pressed={mobile} onClick={()=>setMobile(true)}><Smartphone size={13}/> Mobile</button></div></div>
+       <div className="bh-demo-view-label"><Globe2 size={15} aria-hidden="true"/> What your customers see</div>
        <div className="bh-demo-stage" style={{"--demo-accent":colour.value,"--demo-soft":colour.soft,"--demo-metal":colour.metal,"--demo-detail":colour.detail}}>
          <div className="bh-stage-orb bh-stage-orb-one"/><div className="bh-stage-orb bh-stage-orb-two"/>
          <div className={"bh-demo-site"+(mobile?" is-mobile":"")}>
@@ -54,13 +66,28 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
            <div className="bh-collection-head"><h3>{business.section}</h3><p>{business.sectionNote}</p></div>
            <div className="bh-demo-items">{business.items.map(item=><article key={item.title}><div className="bh-item-art">{renderPhoto(item.photo)}</div><strong>{item.title}</strong><small>{item.detail}</small></article>)}</div>
            <div className="bh-mini-about"><strong>{seller?"Made for everyday moments":"Learning with purpose"}</strong><p>{business.about}</p></div>
-           <button type="button" className="bh-demo-action" aria-expanded={enquiry} onClick={()=>enquiry?setEnquiry(false):setEnquiry(true)}>{seller?<MessageCircle size={16}/>:<BookOpen size={16}/>} {business.action} {enquiry?<X size={14}/>:<ArrowUpRight size={14}/>}</button>
-           {enquiry&&<p className="bh-demo-feedback" role="status">{business.response}</p>}
+           {(formSample||whatsAppSample)&&<button type="button" className="bh-demo-action" aria-expanded={enquiry} aria-controls="bh-demo-feedback" onClick={trySampleContact}>{whatsAppSample?<MessageCircle size={16} aria-hidden="true"/>:<BookOpen size={16} aria-hidden="true"/>} {business.action} {enquiry?<X size={14} aria-hidden="true"/>:<ArrowUpRight size={14} aria-hidden="true"/>}</button>}
+           <div id="bh-demo-feedback" hidden={!enquiry}>{enquiry&&<p className="bh-demo-feedback" role="status">{business.response}{formSample&&" See the fictional enquiry in the dashboard below."}</p>}</div>
            <div className="bh-mini-footer"><strong>{business.brand}</strong><small>Example website · Built with BringMyWeb</small></div>
          </div>
        </div>
        <div className="bh-demo-toolbar bh-demo-footer"><span className="bh-palette-label"><Palette size={16}/> <span>Try a colour <strong>{colour.name}</strong></span></span><div className="bh-swatches" role="group" aria-label="Sample colours">{colours.map((c,i)=><button key={c.name} type="button" aria-label={c.name} title={c.name} aria-pressed={theme===i} style={{backgroundColor:c.value,backgroundImage:"linear-gradient(135deg,"+c.value+" 0%,"+c.value+" 58%,"+c.metal+" 58%,"+c.metal+" 78%,"+c.soft+" 78%)"}} onClick={()=>setTheme(i)}>{theme===i&&<Check size={15}/>}</button>)}</div></div>
        <p className="bh-photo-credit">Sample photographs: {[business.hero,...business.items.map(x=>x.photo)].map((p,i)=><span key={p.id}>{i>0&&" · "}<a href={p.credit} target="_blank" rel="noopener noreferrer">Pexels {i+1}</a></span>)}</p>
+       <div className="bh-demo-bridge"><ArrowDown size={17} aria-hidden="true"/><span>{formSample?"Sample enquiries arrive in your dashboard":whatsAppSample?"Manage your site here; chat on WhatsApp":"Manage your website in your workspace"}</span></div>
+       <section className="bh-demo-dashboard" aria-labelledby="bh-demo-dashboard-title">
+        <div className="bh-demo-dashboard-heading"><span className="bh-demo-dashboard-icon"><LayoutDashboard size={21} aria-hidden="true"/></span><div><h3 id="bh-demo-dashboard-title">Your personal dashboard</h3><p>Private workspace · Illustrative preview</p></div><Lock size={17} aria-hidden="true"/></div>
+        <p className="bh-demo-dashboard-business">{business.brand}</p>
+        {formSample&&<div className="bh-demo-inbox">
+         <div className="bh-demo-inbox-heading"><div><h4><Bell size={16} aria-hidden="true"/> Customer enquiries</h4><p>Sample enquiries only</p></div><strong className="bh-demo-count" aria-live="polite" aria-atomic="true" aria-label={sampleReceived?"1 sample enquiry":"0 sample enquiries"}>{sampleReceived?1:0}</strong></div>
+         {!sampleReceived?<p className="bh-demo-empty">No sample enquiries yet. Try a course enquiry on the website above.</p>:<div className="bh-demo-enquiry"><div className="bh-demo-person"><span aria-hidden="true">PS</span><div><strong>{SAMPLE_ENQUIRY.name}</strong><p>{SAMPLE_ENQUIRY.course}</p></div><small>New sample</small></div>
+          <button type="button" className="bh-demo-detail-button" aria-expanded={sampleDetails} aria-controls="bh-demo-customer-details" onClick={()=>setSampleDetails(v=>!v)}>{sampleDetails?"Hide customer details":"View customer details"} <ArrowRight size={14} aria-hidden="true"/></button>
+          <div id="bh-demo-customer-details" hidden={!sampleDetails}>{sampleDetails&&<dl className="bh-demo-detail-list"><dt>Name</dt><dd>{SAMPLE_ENQUIRY.name}</dd><dt>Email</dt><dd>{SAMPLE_ENQUIRY.email}</dd><dt>Interested in</dt><dd>{SAMPLE_ENQUIRY.course}</dd><dt>Message</dt><dd>{SAMPLE_ENQUIRY.message}</dd></dl>}</div>
+         </div>}
+        </div>}
+        {whatsAppSample&&<div className="bh-demo-whatsapp"><h4><MessageCircle size={17} aria-hidden="true"/> Direct WhatsApp contact</h4><p>Customers contact you on WhatsApp. Conversations stay there, outside this dashboard.</p>{enquiry&&<div className="bh-demo-message"><strong>Example message · Not sent</strong><p>Hi! I am interested in the pearl necklace.</p></div>}</div>}
+        <ul className="bh-demo-management" aria-label="Illustrative management tools"><li><PencilLine size={16} aria-hidden="true"/> Edit website</li>{business.contentLabel&&<li><BookOpen size={16} aria-hidden="true"/> {business.contentLabel}</li>}<li><Globe2 size={16} aria-hidden="true"/> Manage publishing</li></ul>
+        <div className="bh-demo-disclaimer"><small>Fictional data only. No messages sent or customer information collected.</small>{(enquiry||sampleReceived)&&<button type="button" className="bh-demo-reset" onClick={resetSample}><RotateCcw size={14} aria-hidden="true"/> Reset demonstration</button>}</div>
+       </section>
      </section>
     </header>
     <section className="bh-value" aria-labelledby="bh-value-title">

@@ -193,3 +193,40 @@ test("featured links retain release identity, order and capability distinction i
  }
  assert.ok(!nodes(harness(false,false,false,rows.map(r=>({...r,package_version:"wrong"})))()).some(n=>n.props.className==="bh-featured"));
 });
+
+test("SkillBridge sample receives one fictional enquiry, reveals details and resets without duplicating",()=>{
+ const render=harness(),find=(tree,cls)=>nodes(tree).find(n=>n.props.className===cls);
+ let tree=click(render,"I teach or coach");
+ assert.equal(find(tree,"bh-demo-count").children[0],0);
+ assert.ok(!find(tree,"bh-demo-enquiry"));
+ tree=click(render,"Try a course enquiry");assert.equal(find(tree,"bh-demo-count").children[0],1);
+ assert.match(words(find(tree,"bh-demo-enquiry")),/Priya Sharma/);
+ assert.ok(!find(tree,"bh-demo-detail-list"));
+ tree=click(render,"View customer details");assert.match(words(find(tree,"bh-demo-detail-list")),/priya@example.com/);
+ assert.match(words(find(tree,"bh-demo-detail-list")),/I would like to know the class timings/);
+ tree=click(render,"Hide customer details");assert.ok(!find(tree,"bh-demo-detail-list"));
+ tree=click(render,"Try a course enquiry");assert.ok(!status(tree));assert.equal(find(tree,"bh-demo-count").children[0],1);
+ tree=click(render,"Try a course enquiry");assert.equal(find(tree,"bh-demo-count").children[0],1);
+ tree=click(render,"Reset demonstration");assert.equal(find(tree,"bh-demo-count").children[0],0);assert.ok(!find(tree,"bh-demo-enquiry"));assert.ok(!status(tree));
+});
+test("BioStudio sample never creates a dashboard inbox and template switching clears all fictional details",()=>{
+ const render=harness(),find=(tree,cls)=>nodes(tree).find(n=>n.props.className===cls);
+ let tree=render();assert.ok(find(tree,"bh-demo-whatsapp"));assert.ok(!find(tree,"bh-demo-inbox"));assert.ok(!find(tree,"bh-demo-count"));
+ tree=click(render,"Try a WhatsApp enquiry");assert.match(words(find(tree,"bh-demo-message")),/Not sent/);assert.ok(!find(tree,"bh-demo-enquiry"));
+ tree=click(render,"I teach or coach");assert.ok(!find(tree,"bh-demo-whatsapp"));assert.ok(!find(tree,"bh-demo-message"));
+ click(render,"Try a course enquiry");click(render,"View customer details");
+ tree=click(render,"I sell products");assert.ok(!find(tree,"bh-demo-inbox"));assert.doesNotMatch(words(find(tree,"bh-demo-dashboard")),/Priya Sharma|priya@example.com/);
+ tree=click(render,"I teach or coach");assert.equal(find(tree,"bh-demo-count").children[0],0);assert.ok(!find(tree,"bh-demo-detail-list"));
+});
+test("sample dashboard remains local, labelled and independent of device, colour and release changes",()=>{
+ const rows=featuredModel.FEATURED_TEMPLATE_CATALOGUE.map(c=>({package_id:c.packageId,package_version:c.packageVersion,schema_version:c.schemaVersion,is_active:true}));
+ const render=harness(false,false,false,rows);click(render,"I teach or coach");click(render,"Try a course enquiry");
+ for(const tree of [click(render,"Mobile"),click(render,"Petrol & Platinum"),click(render,"Desktop")]){
+  const section=nodes(tree).find(n=>n.props.className==="bh-demo-dashboard");
+  assert.match(words(section),/Fictional data only/);
+  assert.equal(nodes(section).find(n=>n.props.className==="bh-demo-count").children[0],1);
+  assert.ok(!nodes(section).some(n=>["input","textarea","form","a"].includes(n.type)||n.props.onSubmit));
+  assert.ok(nodes(section).filter(n=>n.type==="button").every(n=>n.props.type==="button"));
+  assert.ok(nodes(tree).some(n=>n.props.className==="bh-featured"));
+ }
+});
