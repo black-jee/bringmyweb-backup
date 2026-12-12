@@ -162,3 +162,21 @@
 @media(max-height:440px) and (max-width:1023px) {
  .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-topbar {position:relative!important;top:auto!important}
 }
+
+/* Visual inspection at 320px: avoid inherited thick button shadows and clipped search text. */
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-topbar :is(.bmw-nav-toggle,.studio-reference-avatar,.studio-reference-icon-button,.studio-reference-search,.studio-reference-search button),
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-reference-list-tools :is(.studio-reference-sort,.studio-reference-sort select,.studio-reference-refresh,.bmw-library-view button) {box-shadow:none!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-topbar :is(.studio-reference-avatar,.studio-reference-icon-button) {border:1px solid #E2E8F0!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .studio-reference-list-tools .studio-reference-sort select {border:0!important;background:transparent!important}
+.studio-my-sites-shell.studio-everyday-flow-shell .studio-my-sites-page .effortless-library-summary {text-align:left;justify-self:start}
+@media(max-width:380px) {
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-topbar {display:grid!important;grid-template-columns:44px minmax(0,1fr);gap:6px 8px!important}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-header-tools {display:contents!important}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .bmw-nav-toggle {grid-column:1;grid-row:1}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-actions-slot {grid-column:2;grid-row:1;justify-self:end;max-width:none}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-refresh-search-slot {grid-column:1/-1;grid-row:2;width:100%;max-width:none}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-reference-search>svg {display:block}
+ .studio-my-sites-shell.studio-everyday-flow-shell .studio-refresh-main .studio-reference-search button {width:44px;flex-basis:44px}
+ .studio-my-sites-shell .effortless-overview-bar {gap:0}
+ .studio-my-sites-shell .effortless-filters {gap:0 8px}
+}

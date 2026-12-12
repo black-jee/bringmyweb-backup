@@ -12,6 +12,12 @@ async function capture(page,name,fullPage=false){
  const jpeg=await page.screenshot({type:"jpeg",quality:42,fullPage:false,animations:"disabled"});
  const s=jpeg.toString("base64");for(let i=0;i<s.length;i+=8000)console.log("VISUAL "+name+" "+(i/8000)+" "+s.slice(i,i+8000));
 }
+async function captureCard(page,name){
+ const card=page.locator(".effortless-site-card").first();
+ await card.screenshot({path:dir+"/"+name+".png",animations:"disabled"});
+ const jpeg=await card.screenshot({type:"jpeg",quality:42,animations:"disabled"});
+ const s=jpeg.toString("base64");for(let i=0;i<s.length;i+=8000)console.log("VISUAL "+name+" "+(i/8000)+" "+s.slice(i,i+8000));
+}
 async function noOverflow(page,label){
  const m=await page.evaluate(()=>({width:innerWidth,doc:document.documentElement.scrollWidth,body:document.body.scrollWidth,cards:[...document.querySelectorAll(".effortless-site-card")].map(n=>({w:n.getBoundingClientRect().width,x:n.getBoundingClientRect().x,right:n.getBoundingClientRect().right}))}));
  assert.ok(m.doc<=m.width+2&&m.body<=m.width+2,label+" horizontal overflow "+JSON.stringify(m));
@@ -19,7 +25,7 @@ async function noOverflow(page,label){
 }
 try{
  for(const [width,height] of sizes){
- const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,serviceWorkers:"block",reducedMotion:"reduce"});
+ const context=await browser.newContext({viewport:{width,height},deviceScaleFactor:1,reducedMotion:"reduce"});
  const page=await context.newPage(),errors=[],external=[];
  page.on("pageerror",e=>errors.push(e.message));
  await context.route("**/*",r=>{const q=r.request();if(new URL(q.url()).origin!==base||!["GET","HEAD","OPTIONS"].includes(q.method())){external.push(q.url());return r.abort();}return r.continue();});
@@ -30,6 +36,7 @@ try{
  assert.equal(await page.locator(".effortless-site-card").count(),3);
  await noOverflow(page,label+" grid");
  await capture(page,label+"-grid",true);
+ await captureCard(page,label+"-card");
  const first=page.locator('[data-site-id="a"]'),second=page.locator('[data-site-id="b"]');
  assert.equal(await first.getByRole("button",{name:/View enquiries/}).count(),0);
  assert.equal(await second.getByRole("button",{name:/View enquiries/}).count(),1);
@@ -49,7 +56,7 @@ try{
  await page.getByRole("button",{name:"Published 1",exact:true}).click();assert.equal(await page.locator(".effortless-site-card").count(),1);
  await page.getByRole("button",{name:"All websites 3",exact:true}).click();await page.getByLabel("Sort websites").selectOption("name");assert.equal(await page.locator(".effortless-site-card").first().getAttribute("data-site-id"),"c");
  if(width<1024){await page.getByRole("button",{name:"Open navigation"}).click();await page.getByRole("dialog",{name:"Site Studio navigation"}).waitFor();await page.keyboard.press("Escape");assert.equal(await page.getByRole("button",{name:"Open navigation"}).getAttribute("aria-expanded"),"false");}
- assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+ assert.deepEqual(errors,[]);assert.deepEqual(external,[]);assert.equal(context.serviceWorkers().length,0,"fixture must not register service workers");
  result.push({width,height,grid:true,list:true,actions:true});console.log("PASS",label,"grid, list, search, sort, filter, menu, copy, navigation, website context");
  }finally{await context.close();}
  }
