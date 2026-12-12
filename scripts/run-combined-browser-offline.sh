@@ -36,4 +36,12 @@ for key in VERCEL VERCEL_ENV VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT VITE_SUPABA
  if [[ -v "$key" ]]; then envs+=("$key=${!key}"); fi
 done
 cd "$GITHUB_WORKSPACE"
-sudo ip netns exec "$ns" runuser -u "$(id -un)" -- env -i "${envs[@]}" bash "$body"
+# Prevent the known host Docker socket from bypassing the network namespace.
+sudo ip netns exec "$ns" unshare --mount --propagation private bash -c '
+  set -euo pipefail
+  for socket in /run/docker.sock /var/run/docker.sock; do
+    if [ -S "$socket" ]; then mount --bind /dev/null "$socket"; fi
+    test ! -S "$socket"
+  done
+  exec runuser -u "$1" -- setpriv --no-new-privs env -i "${@:2}"
+' bmw-browser "$(id -un)" "${envs[@]}" bash "$body"
