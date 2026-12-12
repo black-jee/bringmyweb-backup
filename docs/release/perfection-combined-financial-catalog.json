@@ -2412,6 +2412,17 @@
       "standalone_unique_indexes": 1,
       "state": "prepared_not_executed",
       "limitation": "Personal offer mismatch, held and unstarted failure release; paid redemption/exception offer concurrency not executed."
+    },
+    "schema_ledger_extension": {
+      "triggers": 4,
+      "trigger_functions": 3,
+      "helper_functions": 3,
+      "dependency_tables": [
+        "site_studio_schema_installation_state"
+      ],
+      "dependency_constraints": 3,
+      "state": "prepared_not_executed",
+      "limitation": "Partial deferred ledger pair, no full activation/settlement authorization or commit."
     }
   }
 }

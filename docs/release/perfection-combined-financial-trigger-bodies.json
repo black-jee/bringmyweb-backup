@@ -292,7 +292,11 @@
     "commercial_affiliate_dispute_lock",
     "commercial_affiliate_refund_lock",
     "commercial_test_hold_offer",
-    "commercial_test_resolve_offer_hold"
+    "commercial_test_resolve_offer_hold",
+    "commercial_upgrade_financial_hold_activation",
+    "commercial_upgrade_credit_complete",
+    "commercial_upgrade_settlement_complete",
+    "site_test_payment_order_schema_readiness"
   ],
   "unattached": [
     {
@@ -304,21 +308,6 @@
       "name": "commercial_upgrade_activation_guard",
       "relation": "commercial_test_upgrade_activations",
       "function": "commercial_test_guard_upgrade_activation"
-    },
-    {
-      "name": "commercial_upgrade_financial_hold_activation",
-      "relation": "commercial_test_upgrade_activations",
-      "function": "commercial_test_guard_upgrade_financial_hold"
-    },
-    {
-      "name": "commercial_upgrade_credit_complete",
-      "relation": "commercial_test_upgrade_credit_consumptions",
-      "function": "commercial_test_upgrade_ledger_constraint"
-    },
-    {
-      "name": "commercial_upgrade_settlement_complete",
-      "relation": "commercial_test_upgrade_settlements",
-      "function": "commercial_test_upgrade_ledger_constraint"
     },
     {
       "name": "commercial_upgrade_settlement_guard",
@@ -336,11 +325,6 @@
       "function": "commercial_test_guard_new_order"
     },
     {
-      "name": "site_test_payment_order_schema_readiness",
-      "relation": "site_test_payment_orders",
-      "function": "guard_site_studio_payment_order_creation"
-    },
-    {
       "name": "commercial_test_first_upgrade",
       "relation": "site_test_payment_upgrade_orders",
       "function": "commercial_record_test_acquisition"
@@ -349,6 +333,26 @@
       "name": "commercial_test_guard_new_order",
       "relation": "site_test_payment_upgrade_orders",
       "function": "commercial_test_guard_new_order"
+    }
+  ],
+  "helper_functions": [
+    {
+      "name": "commercial_test_assert_upgrade_financial_hold_clear",
+      "args": "p_account uuid, p_project uuid, p_source uuid, p_review jsonb, p_reservation uuid",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_test_assert_upgrade_financial_hold_clear(p_account uuid, p_project uuid, p_source uuid, p_review jsonb, p_reservation uuid)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare source_id uuid; segment jsonb;\nbegin\n if current_setting('transaction_isolation')<>'read committed' then raise exception 'commercial_requires_read_committed';end if;\n if p_account is null or p_project is null or p_source is null or p_review is null\n or jsonb_typeof(p_review->'credit_segments') is distinct from 'array'\n then raise exception 'commercial_upgrade_credit_identity_invalid';end if;\n if jsonb_array_length(p_review->'credit_segments')=0 then raise exception 'commercial_upgrade_credit_identity_invalid';end if;\n perform pg_advisory_xact_lock(hashtextextended(p_account::text,0));\n perform pg_advisory_xact_lock(hashtextextended('site-test-payment:'||p_project::text,0));\n -- Validate every funding segment, not only the most recent order.\n for source_id in select p_source union select (x->>'order_id')::uuid from jsonb_array_elements(p_review->'credit_segments') x\n loop\n  if source_id is null or not exists(\n   select 1 from private.site_test_payment_orders o\n   join private.commercial_test_order_terms t on t.order_id=o.id\n   join private.commercial_test_settlements s on s.order_id=o.id\n   where o.id=source_id and o.owner_user_id=p_account and o.project_id=p_project\n   and o.commercial_terms_id=o.id and o.status='paid' and o.verification_status='verified'\n   and t.payment_mode='test' and t.amount_minor=o.amount_minor and t.currency=o.currency\n   and s.provider_payment_id=o.provider_payment_id and s.provider_order_id=o.provider_order_id and s.paid_at=o.paid_at)\n  then raise exception 'commercial_upgrade_credit_identity_invalid';end if;\n  if exists(select 1 from private.commercial_test_verified_refunds f where f.order_id=source_id)\n  or exists(select 1 from private.commercial_test_dispute_events e where e.lane='ordinary' and e.purchase_id=source_id)\n  then raise exception 'commercial_upgrade_source_financial_review_required';end if;\n end loop;\n if p_reservation is not null and (\n exists(select 1 from private.commercial_test_upgrade_verified_refunds f where f.reservation_id=p_reservation)\n or exists(select 1 from private.commercial_test_dispute_events e where e.lane='upgrade' and e.purchase_id=p_reservation))\n then raise exception 'commercial_upgrade_capture_financial_review_required';end if;\nend $function$\n",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "name": "commercial_test_assert_upgrade_ledger_complete",
+      "args": "p_reservation uuid",
+      "definition": "CREATE OR REPLACE FUNCTION private.commercial_test_assert_upgrade_ledger_complete(p_reservation uuid)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO ''\nAS $function$\ndeclare s private.commercial_test_upgrade_settlements%rowtype;\n r private.commercial_test_upgrade_reservations%rowtype; segments jsonb; total bigint; n integer; first_source uuid;\nbegin\n select * into strict s from private.commercial_test_upgrade_settlements where reservation_id=p_reservation;\n select * into strict r from private.commercial_test_upgrade_reservations where id=p_reservation;\n select coalesce(jsonb_agg(jsonb_build_object('order_id',c.source_order_id,'amount_minor',c.source_amount_minor,\n 'starts_at',c.source_starts_at,'expires_at',c.source_expires_at,'unused_credit_minor',c.credit_minor) order by c.ordinal),'[]'::jsonb),\n coalesce(sum(c.credit_minor),0),count(*)::integer into segments,total,n\n from private.commercial_test_upgrade_credit_consumptions c where c.reservation_id=p_reservation;\n select source_order_id into first_source from private.commercial_test_upgrade_credit_consumptions where reservation_id=p_reservation and ordinal=1;\n if n not between 1 and 32 or total<>s.consumed_credit_minor or total<>r.credit_minor\n or first_source is distinct from s.source_order_id or segments is distinct from r.review->'credit_segments'\n or exists(select 1 from generate_series(1,n) k where not exists(select 1 from private.commercial_test_upgrade_credit_consumptions c where c.reservation_id=p_reservation and c.ordinal=k))\n then raise exception 'commercial_upgrade_ledger_incomplete' using errcode='23514';end if;\nend $function$\n",
+      "acl": "{postgres=X/postgres}"
+    },
+    {
+      "name": "site_studio_schema_installation_ready",
+      "args": "",
+      "definition": "CREATE OR REPLACE FUNCTION private.site_studio_schema_installation_ready()\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select coalesce((\n    select s.ready and s.verified_at is not null\n      from private.site_studio_schema_installation_state s\n     where s.singleton = true\n  ), false);\n$function$\n",
+      "acl": "{postgres=X/postgres}"
     }
   ]
 }

@@ -935,3 +935,197 @@ begin
  if (select count(*) from private.commercial_test_verified_refunds where refund_id='rfnd_fixture_aff_lock')<>1 or (select count(*) from private.commercial_test_dispute_events where event_id='fixture-aff-dispute')<>1 then raise exception 'Evidence lock test rows absent';end if;
 end $affiliate_locks$;
 \echo AFFILIATE_EVIDENCE_LOCK_GUARDS_PREPARED
+
+-- Scoped exact schema readiness and deferred credit ledger replay. Attach
+-- the actual functions, but rollback the synthetic test rows after the checks.
+create table private.site_studio_schema_installation_state (
+"singleton" boolean default true not null,
+"ready" boolean default false not null,
+"verified_at" timestamp with time zone,
+"verification_reference" text,
+"updated_at" timestamp with time zone default now() not null
+);
+alter table private.site_studio_schema_installation_state add constraint "site_studio_schema_installation_state_consistency" CHECK (ready = false AND verified_at IS NULL OR ready = true AND verified_at IS NOT NULL);
+alter table private.site_studio_schema_installation_state add constraint "site_studio_schema_installation_state_pkey" PRIMARY KEY (singleton);
+alter table private.site_studio_schema_installation_state add constraint "site_studio_schema_installation_state_singleton_check" CHECK (singleton IS TRUE);
+alter table private.site_studio_schema_installation_state enable row level security;
+revoke all on private.site_studio_schema_installation_state from public,anon,authenticated,service_role;
+CREATE OR REPLACE FUNCTION private.commercial_test_assert_upgrade_financial_hold_clear(p_account uuid, p_project uuid, p_source uuid, p_review jsonb, p_reservation uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare source_id uuid; segment jsonb;
+begin
+ if current_setting('transaction_isolation')<>'read committed' then raise exception 'commercial_requires_read_committed';end if;
+ if p_account is null or p_project is null or p_source is null or p_review is null
+ or jsonb_typeof(p_review->'credit_segments') is distinct from 'array'
+ then raise exception 'commercial_upgrade_credit_identity_invalid';end if;
+ if jsonb_array_length(p_review->'credit_segments')=0 then raise exception 'commercial_upgrade_credit_identity_invalid';end if;
+ perform pg_advisory_xact_lock(hashtextextended(p_account::text,0));
+ perform pg_advisory_xact_lock(hashtextextended('site-test-payment:'||p_project::text,0));
+ -- Validate every funding segment, not only the most recent order.
+ for source_id in select p_source union select (x->>'order_id')::uuid from jsonb_array_elements(p_review->'credit_segments') x
+ loop
+  if source_id is null or not exists(
+   select 1 from private.site_test_payment_orders o
+   join private.commercial_test_order_terms t on t.order_id=o.id
+   join private.commercial_test_settlements s on s.order_id=o.id
+   where o.id=source_id and o.owner_user_id=p_account and o.project_id=p_project
+   and o.commercial_terms_id=o.id and o.status='paid' and o.verification_status='verified'
+   and t.payment_mode='test' and t.amount_minor=o.amount_minor and t.currency=o.currency
+   and s.provider_payment_id=o.provider_payment_id and s.provider_order_id=o.provider_order_id and s.paid_at=o.paid_at)
+  then raise exception 'commercial_upgrade_credit_identity_invalid';end if;
+  if exists(select 1 from private.commercial_test_verified_refunds f where f.order_id=source_id)
+  or exists(select 1 from private.commercial_test_dispute_events e where e.lane='ordinary' and e.purchase_id=source_id)
+  then raise exception 'commercial_upgrade_source_financial_review_required';end if;
+ end loop;
+ if p_reservation is not null and (
+ exists(select 1 from private.commercial_test_upgrade_verified_refunds f where f.reservation_id=p_reservation)
+ or exists(select 1 from private.commercial_test_dispute_events e where e.lane='upgrade' and e.purchase_id=p_reservation))
+ then raise exception 'commercial_upgrade_capture_financial_review_required';end if;
+end $function$;
+revoke all on function private.commercial_test_assert_upgrade_financial_hold_clear(p_account uuid, p_project uuid, p_source uuid, p_review jsonb, p_reservation uuid) from public,anon,authenticated,service_role;
+CREATE OR REPLACE FUNCTION private.commercial_test_assert_upgrade_ledger_complete(p_reservation uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare s private.commercial_test_upgrade_settlements%rowtype;
+ r private.commercial_test_upgrade_reservations%rowtype; segments jsonb; total bigint; n integer; first_source uuid;
+begin
+ select * into strict s from private.commercial_test_upgrade_settlements where reservation_id=p_reservation;
+ select * into strict r from private.commercial_test_upgrade_reservations where id=p_reservation;
+ select coalesce(jsonb_agg(jsonb_build_object('order_id',c.source_order_id,'amount_minor',c.source_amount_minor,
+ 'starts_at',c.source_starts_at,'expires_at',c.source_expires_at,'unused_credit_minor',c.credit_minor) order by c.ordinal),'[]'::jsonb),
+ coalesce(sum(c.credit_minor),0),count(*)::integer into segments,total,n
+ from private.commercial_test_upgrade_credit_consumptions c where c.reservation_id=p_reservation;
+ select source_order_id into first_source from private.commercial_test_upgrade_credit_consumptions where reservation_id=p_reservation and ordinal=1;
+ if n not between 1 and 32 or total<>s.consumed_credit_minor or total<>r.credit_minor
+ or first_source is distinct from s.source_order_id or segments is distinct from r.review->'credit_segments'
+ or exists(select 1 from generate_series(1,n) k where not exists(select 1 from private.commercial_test_upgrade_credit_consumptions c where c.reservation_id=p_reservation and c.ordinal=k))
+ then raise exception 'commercial_upgrade_ledger_incomplete' using errcode='23514';end if;
+end $function$;
+revoke all on function private.commercial_test_assert_upgrade_ledger_complete(p_reservation uuid) from public,anon,authenticated,service_role;
+CREATE OR REPLACE FUNCTION private.site_studio_schema_installation_ready()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+  select coalesce((
+    select s.ready and s.verified_at is not null
+      from private.site_studio_schema_installation_state s
+     where s.singleton = true
+  ), false);
+$function$;
+revoke all on function private.site_studio_schema_installation_ready() from public,anon,authenticated,service_role;
+CREATE OR REPLACE FUNCTION private.commercial_test_guard_upgrade_financial_hold()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare r private.commercial_test_upgrade_reservations%rowtype;
+begin
+ if tg_table_name='commercial_test_upgrade_reservations' then
+  perform private.commercial_test_assert_upgrade_financial_hold_clear(new.account_id,new.project_id,new.source_order_id,new.review,null);
+ else
+  select * into strict r from private.commercial_test_upgrade_reservations where id=new.reservation_id;
+  perform private.commercial_test_assert_upgrade_financial_hold_clear(r.account_id,r.project_id,r.source_order_id,r.review,r.id);
+ end if;
+ return new;
+end $function$;
+revoke all on function private.commercial_test_guard_upgrade_financial_hold() from public,anon,authenticated,service_role;
+CREATE OR REPLACE FUNCTION private.commercial_test_upgrade_ledger_constraint()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+ perform private.commercial_test_assert_upgrade_ledger_complete(new.reservation_id);
+ return null;
+end $function$;
+revoke all on function private.commercial_test_upgrade_ledger_constraint() from public,anon,authenticated,service_role;
+CREATE OR REPLACE FUNCTION private.guard_site_studio_payment_order_creation()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  if not coalesce((select private.site_studio_schema_installation_ready()), false) then
+    raise exception 'site_studio_schema_not_ready'
+      using errcode = '55000';
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function private.guard_site_studio_payment_order_creation() from public,anon,authenticated,service_role;
+CREATE TRIGGER commercial_upgrade_financial_hold_activation BEFORE INSERT ON private.commercial_test_upgrade_activations FOR EACH ROW EXECUTE FUNCTION private.commercial_test_guard_upgrade_financial_hold();
+CREATE CONSTRAINT TRIGGER commercial_upgrade_credit_complete AFTER INSERT ON private.commercial_test_upgrade_credit_consumptions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.commercial_test_upgrade_ledger_constraint();
+CREATE CONSTRAINT TRIGGER commercial_upgrade_settlement_complete AFTER INSERT ON private.commercial_test_upgrade_settlements DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.commercial_test_upgrade_ledger_constraint();
+CREATE TRIGGER site_test_payment_order_schema_readiness BEFORE INSERT ON private.site_test_payment_orders FOR EACH ROW EXECUTE FUNCTION private.guard_site_studio_payment_order_creation();
+savepoint schema_ledger_guard_cases;
+do $schema_guard$ declare u uuid:='10000000-0000-4000-8000-000000000003';p uuid:='20000000-0000-4000-8000-000000000002';o uuid:=gen_random_uuid();begin
+ if private.site_studio_schema_installation_ready() then raise exception 'Missing schema readiness row accepted';end if;
+ begin
+  insert into private.site_test_payment_orders(id,project_id,owner_user_id,client_request_id,plan_id,amount_minor,duration_days,receipt) values(o,p,u,gen_random_uuid(),'publish_1_month',30000,30,'fixture-schema-ready');
+  raise exception 'Order accepted without schema readiness';
+ exception when object_not_in_prerequisite_state then if sqlerrm<>'site_studio_schema_not_ready' then raise;end if;end;
+ insert into private.site_studio_schema_installation_state(singleton,ready) values(true,false);
+ begin
+  insert into private.site_test_payment_orders(id,project_id,owner_user_id,client_request_id,plan_id,amount_minor,duration_days,receipt) values(o,p,u,gen_random_uuid(),'publish_1_month',30000,30,'fixture-schema-ready');
+  raise exception 'Order accepted with false readiness';
+ exception when object_not_in_prerequisite_state then if sqlerrm<>'site_studio_schema_not_ready' then raise;end if;end;
+ update private.site_studio_schema_installation_state set ready=true,verified_at=now(),verification_reference='disposable fixture only' where singleton;
+ if not private.site_studio_schema_installation_ready() then raise exception 'Verified synthetic schema readiness not recognized';end if;
+ insert into private.site_test_payment_orders(id,project_id,owner_user_id,client_request_id,plan_id,amount_minor,duration_days,receipt) values(o,p,u,gen_random_uuid(),'publish_1_month',30000,30,'fixture-schema-ready');
+ if not exists(select 1 from private.site_test_payment_orders where id=o and status='pending' and provider_order_id is null) then raise exception 'Ready schema order absent';end if;
+end $schema_guard$;
+do $ledger_guard$ declare
+ o uuid:='84000000-0000-4000-8000-000000000020';r uuid:='84000000-0000-4000-8000-000000000021';cl uuid:='84000000-0000-4000-8000-000000000022';
+ u uuid:='10000000-0000-4000-8000-000000000002';p uuid:='20000000-0000-4000-8000-000000000001';v uuid:='30000000-0000-4000-8000-000000000001';pkg text:='tpl_skillbridge_education_v1';
+ start_at timestamptz:=now()-interval '60 days';end_at timestamptz:=start_at+interval '2160 hours';capture_at timestamptz;
+begin
+ -- A missing review must be rejected by the actual activation trigger even
+ -- before downstream activation FK/billing checks are reached.
+ begin
+  insert into private.commercial_test_upgrade_activations(reservation_id,clearance_id,activated_at) values(r,cl,now());
+  raise exception 'Activation without credit review accepted';
+ exception when raise_exception then if sqlerrm<>'commercial_upgrade_credit_identity_invalid' then raise;end if;end;
+ select provider_captured_at into strict capture_at from private.commercial_test_upgrade_captures where reservation_id=r;
+ insert into private.commercial_test_settlements(order_id,provider_order_id,provider_payment_id,version_id,duration_days,starts_at,expires_at,paid_at,coverage_starts_at)
+ values(o,'order_fixture_guard_source','pay_fixture_ledger_source',v,90,start_at,end_at,start_at,start_at);
+ update private.commercial_test_upgrade_reservations set review=jsonb_build_object('credit_segments',jsonb_build_array(jsonb_build_object('order_id',o,'amount_minor',90000,'starts_at',start_at,'expires_at',end_at,'unused_credit_minor',30000))) where id=r;
+ -- The source is not paid; the actual helper must not treat a settlement
+ -- alone as authoritative financial proof.
+ begin
+  perform private.commercial_test_assert_upgrade_financial_hold_clear(u,p,o,(select review from private.commercial_test_upgrade_reservations where id=r),r);
+  raise exception 'Unpaid credit source accepted';
+ exception when raise_exception then if sqlerrm<>'commercial_upgrade_credit_identity_invalid' then raise;end if;end;
+ -- Test the deferred settlement constraint independently from activation.
+ begin
+  insert into private.commercial_test_upgrade_settlements(reservation_id,account_id,project_id,package_id,source_order_id,target_days,target_revision,target_amount_minor,consumed_credit_minor,captured_minor,provider_order_id,provider_payment_id,currency,starts_at,expires_at)
+  values(r,u,p,pkg,o,365,1,120000,30000,90000,'order_fixture_guard_upgrade','pay_fixture_guard_upgrade','INR',capture_at,capture_at+interval '8760 hours');
+  set constraints private.commercial_upgrade_settlement_complete immediate;
+  raise exception 'Settlement without ledger accepted';
+ exception when check_violation then if sqlerrm<>'commercial_upgrade_ledger_incomplete' then raise;end if;end;
+ insert into private.commercial_test_upgrade_settlements(reservation_id,account_id,project_id,package_id,source_order_id,target_days,target_revision,target_amount_minor,consumed_credit_minor,captured_minor,provider_order_id,provider_payment_id,currency,starts_at,expires_at)
+ values(r,u,p,pkg,o,365,1,120000,30000,90000,'order_fixture_guard_upgrade','pay_fixture_guard_upgrade','INR',capture_at,capture_at+interval '8760 hours');
+ begin
+  insert into private.commercial_test_upgrade_credit_consumptions(source_order_id,reservation_id,ordinal,source_amount_minor,source_starts_at,source_expires_at,credit_minor) values(o,r,1,90000,start_at,end_at,29999);
+  set constraints private.commercial_upgrade_credit_complete immediate;
+  raise exception 'Mismatched credit ledger accepted';
+ exception when check_violation then if sqlerrm<>'commercial_upgrade_ledger_incomplete' then raise;end if;end;
+ insert into private.commercial_test_upgrade_credit_consumptions(source_order_id,reservation_id,ordinal,source_amount_minor,source_starts_at,source_expires_at,credit_minor) values(o,r,1,90000,start_at,end_at,30000);
+ set constraints private.commercial_upgrade_credit_complete,private.commercial_upgrade_settlement_complete immediate;
+ if not exists(select 1 from private.commercial_test_upgrade_credit_consumptions where source_order_id=o and reservation_id=r and credit_minor=30000) then raise exception 'Exact credit ledger absent';end if;
+ -- Do not force the separate activation/billing constraint here: the outer
+ -- savepoint rolls back this deliberately partial evidence chain.
+end $ledger_guard$;
+rollback to savepoint schema_ledger_guard_cases;
+\echo SCOPED_SCHEMA_READINESS_AND_DEFERRED_LEDGER_GUARDS_PREPARED
