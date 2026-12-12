@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Eye, EyeOff, LockKeyhole, Mail, ShieldCheck, Sparkles } from "lucide-react";
 import { supabase } from "../../services/supabase/client.js";
-import { AUTH_RETURN_TO_KEY, getSiteStudioReturnToFromSearch } from "./auth-routing.js";
+import { AUTH_RETURN_TO_KEY, getSiteStudioAuthReturnTo } from "./auth-routing.js";
 import { useAuthTurnstile } from "./use-auth-turnstile.js";
 import "./site-studio-auth.css";
 
@@ -53,7 +53,7 @@ export default function SiteStudioAuthExperience({ mode = "signin", notice = "",
   const [ownerCode, setOwnerCode] = useState("");
   const ownerMfaStartRef = useRef(null);
   const returnTo = useMemo(
-    () => getSiteStudioReturnToFromSearch(window.location.search, window.location.origin),
+    () => getSiteStudioAuthReturnTo(window.location),
     []
   );
 

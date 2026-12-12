@@ -5,6 +5,7 @@ import {
   getSafeSiteStudioReturnTo,
   getSiteStudioAuthMode,
   getSiteStudioReturnToFromSearch,
+  getSiteStudioAuthReturnTo,
   isPasswordRecoveryCallback,
 } from "../../src/site-studio/auth/auth-routing.js";
 
@@ -64,4 +65,19 @@ test("recovery detection does not confuse ordinary OAuth code callbacks with pas
   assert.equal(isPasswordRecoveryCallback({ search: "?code=oauth-code", hash: "" }), false);
   assert.equal(isPasswordRecoveryCallback({ search: "?type=signup", hash: "" }), false);
   assert.equal(isPasswordRecoveryCallback({ search: "", hash: "#type=recovery" }), true);
+});
+
+test("direct protected links retain their destination through in-place authentication", () => {
+  assert.equal(getSiteStudioAuthReturnTo({ pathname: "/studio", search: "?page=template-preview&template=tpl_biostudio_v1", origin }), "/studio?page=template-preview&template=tpl_biostudio_v1");
+  assert.equal(getSiteStudioAuthReturnTo({ pathname: "/studio/sites/example", search: "?tab=design", hash: "#content", origin }), "/studio/sites/example?tab=design#content");
+  assert.equal(getSiteStudioAuthReturnTo({ pathname: "/login", origin }), "/studio");
+  assert.equal(getSiteStudioAuthReturnTo({ pathname: "/signup", search: "?next=%2Fstudio%3Fpage%3Dtemplates", origin }), "/studio?page=templates");
+});
+test("auth return targets cannot retain callback credentials or escape the workspace", () => {
+  for (const search of ["?code=oauth-code", "?error=access_denied", "?type=recovery", "?access_token=fixture"]) {
+    assert.equal(getSiteStudioAuthReturnTo({ pathname: "/studio", search, origin }), "/studio");
+  }
+  assert.equal(getSiteStudioAuthReturnTo({ pathname: "/studio", hash: "#access_token=fixture&refresh_token=fixture", origin }), "/studio");
+  assert.equal(getSiteStudioAuthReturnTo({ pathname: "/studio", search: "?next=%2F%2Fevil.example", origin }), "/studio");
+  assert.equal(getSiteStudioAuthReturnTo({ pathname: "/outside", origin }), "/studio");
 });

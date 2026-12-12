@@ -49,3 +49,16 @@ export function isPasswordRecoveryCallback(locationLike) {
   const hash = new URLSearchParams(String(locationLike?.hash || "").replace(/^#/, ""));
   return search.get("type") === "recovery" || hash.get("type") === "recovery";
 }
+
+// Preserve protected Studio deep links when the auth form is rendered in place.
+// Callback credentials and provider error parameters are not return destinations.
+export function getSiteStudioAuthReturnTo(locationLike) {
+  const { pathname = "", search = "", hash = "", origin } = locationLike || {};
+  const params = new URLSearchParams(search);
+  const fragment = new URLSearchParams(hash.replace(/^#/, ""));
+  const callbackKeys = ["code", "access_token", "refresh_token", "provider_token", "provider_refresh_token", "token_type", "expires_in", "expires_at", "error", "error_code", "error_description"];
+  if (callbackKeys.some(key => params.has(key) || fragment.has(key)) ||
+      isPasswordRecoveryCallback(locationLike)) return SITE_STUDIO_AUTH_PATHS.workspace;
+  if (params.has("next")) return getSafeSiteStudioReturnTo(params.get("next"), origin);
+  return getSafeSiteStudioReturnTo(pathname + search + hash, origin);
+}
