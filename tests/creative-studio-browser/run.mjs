@@ -113,12 +113,61 @@ try{
   await page.locator(".flow-item-add-form").getByRole("button",{name:"Continue",exact:true}).click();
   await page.locator(".flow-item-live").waitFor();
   await capture("item",page.locator(".ss-direct-context-menu"));
-  await page.locator(".bio-tool-card label").filter({hasText:template==="bio"?"Price · Optional":"Fee or course details"}).locator("input").fill("On request");
+  const itemPanel=page.locator(".bio-tool-dock"),priceField=page.locator(".bio-tool-card label").filter({hasText:template==="bio"?"Price · Optional":"Fee or course details"}).locator("input");
+  const checkScroll=async()=>{
+    const geometry=await itemPanel.evaluate(async el=>{
+      el.scrollTop=el.scrollHeight;
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const r=el.getBoundingClientRect(),h=el.querySelector(".ss-direct-context-head").getBoundingClientRect();
+      return {top:r.top,bottom:r.bottom,headerTop:h.top,headerBottom:h.bottom,scroll:el.scrollTop,overflow:el.scrollHeight-el.clientHeight};
+    });
+    assert.ok(geometry.overflow>0&&geometry.scroll>0,"item panel actually scrolls");
+    assert.ok(geometry.headerTop>=geometry.top-1&&geometry.headerBottom<=geometry.bottom+1,"sticky header stays inside scrolled panel");
+    await itemPanel.getByRole("button",{name:"Close tool",exact:true}).click({trial:true,timeout:5000});
+    await itemPanel.getByRole("button",{name:"Save "+noun,exact:true}).click({trial:true,timeout:5000});
+    await itemPanel.evaluate(el=>{el.scrollTop=0;});
+  };
+  await checkScroll();
+  if(viewport.width===390){
+    await page.setViewportSize({width:844,height:390});
+    await checkScroll();
+    await page.screenshot({path:"artifacts/guided/"+template+"-844-landscape-item.png",fullPage:false});
+    await page.setViewportSize(viewport);
+  }
+  await priceField.fill("On request");
+  // Real same-document Back: keep the unsaved item and its edits.
+  await page.evaluate(()=>history.back());
+  await page.locator(".flow-item-grid").waitFor();
+  await page.locator(".flow-item-grid button").filter({hasText:"Synthetic "+noun}).click();
+  await priceField.waitFor();
+  assert.equal(await priceField.inputValue(),"On request","Back preserves unsaved item edits");
   const png=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=64;c.height=64;const g=c.getContext("2d");g.fillStyle="#456789";g.fillRect(0,0,64,64);return c.toDataURL("image/png").split(",")[1];});
   await page.locator('.flow-items input[type="file"]').setInputFiles({name:"fixture.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
   const crop=page.getByRole("dialog",{name:"Adjust photo"});
   await crop.waitFor();
+  const uploadsBefore=await page.evaluate(()=>window.flowFixture.uploads);
+  await page.evaluate(()=>history.back());
+  await crop.waitFor({state:"hidden"});
+  await page.locator(".flow-item-live").waitFor();
+  assert.equal(await priceField.inputValue(),"On request");
+  assert.equal(await page.evaluate(()=>window.flowFixture.uploads),uploadsBefore,"Back from crop never uploads");
+  const fileInput=page.locator('.flow-items input[type="file"]');
+  await page.waitForFunction(()=>!document.querySelector('.flow-items input[type="file"]')?.disabled);
+  await fileInput.setInputFiles({name:"fixture.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
+  await crop.waitFor();
+  await crop.getByRole("button",{name:"Fill frame"}).click();
+  await crop.getByRole("slider",{name:"Zoom"}).fill("1.5");
+  await crop.getByRole("button",{name:"Rotate 90°"}).click();
+  await crop.getByRole("button",{name:"Reset",exact:true}).click();
+  assert.equal(await crop.getByRole("slider",{name:"Zoom"}).inputValue(),"1");
   await crop.getByRole("button",{name:"Fit whole photo"}).click();
+  assert.equal(await crop.getByRole("slider",{name:"Zoom"}).isDisabled(),true);
+  if(viewport.width===390){
+    await page.setViewportSize({width:844,height:390});
+    await crop.getByRole("button",{name:"Apply photo"}).click({trial:true,timeout:5000});
+    await page.screenshot({path:"artifacts/guided/"+template+"-844-landscape-photo.png",fullPage:false});
+    await page.setViewportSize(viewport);
+  }
   await capture("photo",crop.locator(".bio-crop-sheet"));
   await crop.getByRole("button",{name:"Apply photo"}).click();
   await page.getByText(/Synthetic upload failure/).first().waitFor();
@@ -135,6 +184,16 @@ try{
    await capture("form",page.locator(".easy-editing__panel"));
    const fields=page.locator(".flow-form-field input[type=checkbox]");
    await fields.nth(2).uncheck();assert.equal(await fields.nth(1).isDisabled(),true);await fields.nth(2).check();
+   const formEditor=page.locator(".flow-form-editor");
+   await formEditor.getByRole("button",{name:"Settings",exact:true}).click();
+   const successMessage=formEditor.getByLabel("Success message");
+   const originalSuccess=await successMessage.inputValue();
+   await successMessage.fill("Synthetic acceptance message");
+   assert.equal(await successMessage.inputValue(),"Synthetic acceptance message");
+   await successMessage.fill(originalSuccess);
+   await formEditor.getByRole("button",{name:"Design",exact:true}).click();
+   await formEditor.getByLabel("Layout").waitFor();
+   await formEditor.getByRole("button",{name:"Fields",exact:true}).click();
    await page.getByRole("button",{name:"Close editing panel"}).click();
   }
   // Offline guard retains dirty data; reconnect and acknowledge only the saved snapshot.
@@ -149,7 +208,7 @@ try{
   await page.getByRole("button",{name:"Save changes",exact:true}).click();
   await page.waitForFunction(()=>window.flowFixture.document?.sections.find(s=>s.type==="header")?.props.brandName==="Offline preserved name");
   assert.deepEqual(errors,[]);assert.equal(external.filter(url=>/supabase\.co|razorpay\.com|wa\.me/.test(url)).length,0);
-  console.log("PASS integrated editor",template,viewport.width,"setup, content sync, undo/redo, staged design, section restore, collection and failed crop upload, offline recovery",Math.round(performance.now()-start)+"ms");
+  console.log("PASS integrated editor",template,viewport.width,"setup, content sync, undo/redo, staged design, section restore, collection and failed crop upload, offline recovery; sticky scroll, Back retention, crop controls and form tabs",Math.round(performance.now()-start)+"ms");
   await context.close();
  }
  const recoveryContext=await browser.newContext({acceptDownloads:true});
