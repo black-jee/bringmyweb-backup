@@ -707,6 +707,28 @@ create table private."commercial_test_offer_holds" (
 "held_at" timestamp with time zone not null,
 "resolved_at" timestamp with time zone
 );
+CREATE OR REPLACE FUNCTION private.commercial_test_exception_price(p_standard integer, p_discount_bps integer)
+ RETURNS integer
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO ''
+AS $function$
+begin
+ if p_standard is null or p_standard<50000 or p_standard>10000000
+ or p_discount_bps is null or p_discount_bps<1 or p_discount_bps>9000 then
+   raise exception 'exception_discount_out_of_range' using errcode='22023';
+ end if;
+ -- Round final amount UP to a whole paise: never exceed the requested discount.
+ return ceil(p_standard::numeric*(10000-p_discount_bps)/10000)::integer;
+end $function$;
+revoke all on function private.commercial_test_exception_price(p_standard integer, p_discount_bps integer) from public,anon,authenticated,service_role;
+do $exception_price_dependency$ begin
+ if private.commercial_test_exception_price(50001,1) is distinct from 49996 or private.commercial_test_exception_price(50000,9000) is distinct from 5000 then raise exception 'Exact exception price rounding mismatch';end if;
+ begin perform private.commercial_test_exception_price(49999,1);raise exception 'Below minimum standard accepted';exception when invalid_parameter_value then if sqlerrm<>'exception_discount_out_of_range' then raise;end if;end;
+ begin perform private.commercial_test_exception_price(50000,9001);raise exception 'Above maximum discount accepted';exception when invalid_parameter_value then if sqlerrm<>'exception_discount_out_of_range' then raise;end if;end;
+ if not exists(select 1 from pg_proc p where p.oid='private.commercial_test_exception_price(integer,integer)'::regprocedure and pg_get_userbyid(p.proowner)='postgres' and p.proacl::text='{postgres=X/postgres}') then raise exception 'Exception price helper ACL mismatch';end if;
+ if has_function_privilege('anon','private.commercial_test_exception_price(integer,integer)','EXECUTE') or has_function_privilege('authenticated','private.commercial_test_exception_price(integer,integer)','EXECUTE') or has_function_privilege('service_role','private.commercial_test_exception_price(integer,integer)','EXECUTE') then raise exception 'Exception price helper role privilege';end if;
+end $exception_price_dependency$;
 alter table private."commercial_test_exception_offers" add constraint "commercial_test_exception_offers_check" CHECK (final_minor >= 5000 AND final_minor < standard_minor);
 alter table private."commercial_test_exception_offers" add constraint "commercial_test_exception_offers_check1" CHECK (expires_at IS NULL OR isfinite(expires_at) AND expires_at > created_at);
 alter table private."commercial_test_exception_offers" add constraint "commercial_test_exception_offers_check2" CHECK (final_minor = private.commercial_test_exception_price(standard_minor, discount_bps));
