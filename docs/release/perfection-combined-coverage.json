@@ -163,12 +163,49 @@
     }
   },
   "infrastructure_qualification": {
-    "state": "prepared_not_approved",
+    "state": "completed_passed_no_retry_authorized",
     "baseline": "3e3245d2653f50a6c4b1d4c8552e5604b2a827b2",
     "mode": "infrastructure",
     "timeout_minutes": 18,
     "workflow_blob": "e2c539e7fb0b194aaf0c596966b944faf0442532",
     "scope": "Synthetic runner dependency/isolation probes only; no combined acceptance or gate transitions.",
-    "approval": "Separate exact-SHA execution approval required."
+    "approval": "Separate exact-SHA execution approval required.",
+    "execution": {
+      "repository": "black-jee/bringmyweb-backup",
+      "source_sha": "fc0f7d0ea734ccee44df2a594809d85b9e81cf48",
+      "workflow_id": 435020170,
+      "run_id": 49025799264,
+      "job_id": 150797873767,
+      "attempt": 1,
+      "conclusion": "success",
+      "elapsed_seconds": 81,
+      "primary_steps": "8/8",
+      "combined_jobs": "6/6 skipped",
+      "evidence_checkpoint": "7832baff48ec11f294fba7c330016cb43949254a",
+      "url": "https://github.com/black-jee/bringmyweb-backup/actions/runs/49025799264",
+      "scope": "Actual tested Ubuntu24.04/PG17.12 frozen wrapper qualification only, not combined acceptance."
+    },
+    "duplicate_route": {
+      "repository": "black-jee/bringmyweb-runtime-qualification",
+      "control_sha": "e1de781e5a8d80528bab47919ddd299738a67074",
+      "workflow_id": 451504929,
+      "observed_runs_at_control_and_source": 0,
+      "disposition": "Stand down; no second qualification authorized or required; no settings or private repository changes."
+    }
+  },
+  "master_readiness_review": {
+    "state": "owner_phase_clarification_required",
+    "source_handoffs": {
+      "chat8": "c995e8aaeaf7bfca299dfad5b9a6d934e521ec54",
+      "chat9": "9be727f7887cfc5220b8a3954bf5fb7dce704b10",
+      "freeze": "3e3245d2653f50a6c4b1d4c8552e5604b2a827b2"
+    },
+    "scope": "Freeze all specialist work; accept prior source evidence and real qualification. Do not rerun or mark application acceptance passed.",
+    "gate_proposal": {
+      "pre_dispatch": "Independently reviewed executable coverage and prerequisites for each existing gate, exact hashes and registered mode, actual qualification scope plus explicit per-job isolation prerequisites; no missing required coverage assumed passed.",
+      "post_execution": "Preserve each original AUTH-SDK, PUBLIC-FORM, COMBINED-ROLE and MATRIX requirement as mandatory actual acceptance before release. Retain separate hosted gates and all security/financial constraints.",
+      "known_scope_limits": "All nine combined runners cover ten viewport configurations; all enumerated renderer variants and detailed form/inbox journeys are currently concentrated at 390/1440. Full rendered cross-viewport visual and actual target-schema parity remain unproved; missing coverage must be implemented or explicitly assigned to an additional mandatory approved acceptance gate, never omitted. PG17.11 and postgres:17 service images and full-suite timing not qualified.",
+      "approval": "Request explicit owner confirmation of phase distinction before changing any readiness state or gate semantics; full combined run requires separate exact-SHA approval."
+    }
   }
 }
