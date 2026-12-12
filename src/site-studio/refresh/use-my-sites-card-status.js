@@ -6,11 +6,11 @@ import {mySitesPaymentAttention} from "./my-sites-card-presentation.js";
 // to the current account, website set, release flags and refresh revision.
 export function useMySitesCardStatus({client,ownerId,sites,revision,enabled,readAccess,readPayments,validateHistory}){
  const ids=JSON.stringify([...new Set(sites.map(s=>s.id))].sort());
- const scope=enabled&&(readAccess||readPayments)?JSON.stringify([ownerId,ids,revision,readAccess,readPayments]):"";
+ const scope=enabled&&ownerId&&ids!=="[]"&&(readAccess||readPayments)?JSON.stringify([ownerId,ids,revision,readAccess,readPayments]):"";
  const [result,setResult]=useState({scope:"",access:{},payments:{}});
  useEffect(()=>{
   let live=true;
-  setResult({scope,access:{},payments:{}});
+  setResult(previous=>previous.scope===scope&&!scope?previous:{scope,access:{},payments:{}});
   if(!scope)return;
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),20000);
   const pending=JSON.parse(ids);let cursor=0;

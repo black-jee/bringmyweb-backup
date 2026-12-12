@@ -207,3 +207,23 @@
 @media(max-width:380px){
  .studio-my-sites-shell .studio-my-sites-page .studio-reference-list-tools .studio-reference-refresh>span {display:none}
 }
+
+/* Keep keyboard focus below the sticky My Sites header; improve preview controls
+   without changing the isolated customer iframe or its rendered website. */
+.studio-my-sites-shell .effortless-site-card :is(button,a,summary) {scroll-margin-top:128px;scroll-margin-bottom:20px}
+.studio-my-sites-shell .effortless-site-card .effortless-preview-retry {min-height:28px;padding:3px 10px;border:1px solid #CBD5E1;border-radius:8px;background:#fff;color:#4338CA;font-size:12px}
+.studio-my-sites-shell .effortless-site-card .effortless-preview-fallback {gap:4px;padding:6px;overflow:auto}
+.studio-my-sites-shell .effortless-site-card .effortless-preview-frame :is(.studio-smart-showcase-autoplay,.studio-smart-showcase-arrow) {min-width:28px;min-height:28px;flex-basis:28px}
+.studio-my-sites-shell .effortless-site-card .effortless-preview-frame .studio-smart-showcase-pagination {overflow-x:auto;scrollbar-width:none;justify-content:flex-start;min-width:0}
+.studio-my-sites-shell .effortless-site-card .effortless-preview-frame .studio-smart-showcase-dot {position:relative;width:24px;height:24px;flex:0 0 24px;background:transparent}
+.studio-my-sites-shell .effortless-site-card .effortless-preview-frame .studio-smart-showcase-dot::after {content:"";position:absolute;inset:8px;border-radius:99px;background:#94A3B8}
+.studio-my-sites-shell .effortless-site-card .effortless-preview-frame .studio-smart-showcase-dot.is-active::after {inset:8px 4px;background:#4338CA}
+.studio-my-sites-shell .effortless-site-card .effortless-preview-frame button:focus-visible {outline:2px solid #4338CA!important;outline-offset:-2px}
+.studio-my-sites-shell .effortless-filter span {color:#475569}
+@media(max-width:380px){
+ .studio-my-sites-shell .effortless-filters {grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1.25fr)}
+ .studio-my-sites-shell .effortless-filter {font-size:11px;gap:3px}
+}
+@media(prefers-reduced-motion:reduce){
+ .studio-my-sites-shell .effortless-site-card,.studio-my-sites-shell .effortless-site-card button {transition:none!important;animation:none!important}
+}

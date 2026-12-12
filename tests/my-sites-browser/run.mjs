@@ -74,4 +74,28 @@ try{
   await noOverflow(page,scenario);await capture(page,"390-"+scenario,true);await page.close();
  }
  await writeFile(dir+"/results.json",JSON.stringify(result,null,2));console.log("My Sites responsive synthetic browser matrix passed",result.length);
+ const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:"reduce"});
+ const page=await context.newPage(),errors=[],blocked=[];
+ page.on("pageerror",e=>errors.push(e.message));
+ await context.route("**/*",r=>{const q=r.request();if(new URL(q.url()).origin!==base||!["GET","HEAD","OPTIONS"].includes(q.method())){blocked.push(q.url());return r.abort();}return r.continue();});
+ try{
+  const cdp=await context.newCDPSession(page);await cdp.send("Emulation.setCPUThrottlingRate",{rate:4});
+  const start=Date.now();await page.goto(base+"/tests/my-sites-browser/index.html?scenario=perf",{waitUntil:"domcontentloaded"});
+  const edit=page.locator('[data-site-id="a"]').getByRole("button",{name:"Edit website"});await edit.waitFor();const shellMs=Date.now()-start;
+  await page.locator('[data-site-id="b"]').getByRole("button",{name:"Check payment status"}).waitFor();const statusMs=Date.now()-start;
+  await page.waitForFunction(()=>window.mySitesFixture.active===0);
+  const initial=await page.evaluate(()=>{const s=window.mySitesFixture;return {reads:s.reads,max:s.max,completed:s.completed};});
+  assert.equal(initial.reads,4);assert.equal(initial.completed,4);assert.ok(initial.max<=5);
+  const search=page.getByRole("searchbox");const searchStart=Date.now();await search.fill("learning");await page.waitForFunction(()=>document.querySelectorAll(".effortless-site-card").length===1);const searchMs=Date.now()-searchStart;
+  await page.getByRole("button",{name:"Clear site search"}).click();assert.equal(await page.evaluate(()=>window.mySitesFixture.reads),initial.reads);
+  await page.evaluate(()=>window.mySitesFixture.refresh());await page.waitForFunction(()=>window.mySitesFixture.active>0);await page.evaluate(()=>window.mySitesFixture.switchOwner());
+  await page.waitForFunction(()=>window.mySitesFixture.cancelled>0&&window.mySitesFixture.active===0);const cancelled=await page.evaluate(()=>window.mySitesFixture.cancelled);
+  const first=page.locator('[data-site-id="a"]'),copy=first.getByRole("button",{name:"Copy website link"});
+  await copy.evaluate(el=>{el.click();el.click();});await first.getByText("Website link copied.",{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.mySitesFixture.calls.filter(c=>c[0]==="copy").length),1);
+  const menu=first.locator("summary");await menu.focus();await page.keyboard.press("Enter");await first.getByRole("button",{name:"Rename",exact:true}).waitFor();await page.keyboard.press("Escape");assert.equal(await menu.evaluate(el=>el===document.activeElement&&!el.parentElement.open),true);
+  const targets=await first.locator(".effortless-preview-frame .studio-smart-showcase-controls button").evaluateAll(nodes=>nodes.map(n=>({w:n.getBoundingClientRect().width,h:n.getBoundingClientRect().height})));assert.ok(targets.length>0&&targets.every(t=>t.w>=24&&t.h>=24),JSON.stringify(targets));
+  assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);assert.equal(context.serviceWorkers().length,0);
+  const metrics={cpuThrottle:4,syntheticRpcLatencyMs:350,shellMs,statusMs,searchMs,initialReads:initial.reads,maxConcurrent:initial.max,cancelled,previewTargets:targets.length};
+  await writeFile(dir+"/performance.json",JSON.stringify(metrics,null,2));console.log("PERFORMANCE "+JSON.stringify(metrics));
+ }finally{await context.close();}
 }finally{await browser.close();}

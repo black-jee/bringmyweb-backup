@@ -4,6 +4,7 @@ import { CommercialBillingHistory } from "./commercial/CommercialBillingHistory.
 import FinancePublish from "./finance-v2/FinancePublish.jsx";
 import FinanceHistory,{LegacyHistoryArchive,validateFinanceHistory} from "./finance-v2/FinanceHistory.jsx";
 import {useMySitesCardStatus} from "./refresh/use-my-sites-card-status.js";
+import {createLatestSiteRead,mapSiteReads,withSitePreviewDeadline} from "./refresh/my-sites-read-lifecycle.js";
 import FinanceWebsiteAccess from "./finance-v2/FinanceWebsiteAccess.jsx";
 import CustomerIdentityPanel,{customerIdentityPreview} from "./finance-v2/CustomerIdentityPanel.jsx";
 import {CustomerDiscovery} from "./finance-v2/CustomerDiscovery.jsx";
@@ -418,6 +419,7 @@ function SiteCardLivePreview({ site, loadPreview, previewRevision }) {
   const [shouldMount, setShouldMount] = useState(false);
   const [preview, setPreview] = useState(null);
   const [status, setStatus] = useState("loading");
+  const [retry,setRetry]=useState(0);
 
   useEffect(() => {
     const node = viewportRef.current;
@@ -476,11 +478,11 @@ function SiteCardLivePreview({ site, loadPreview, previewRevision }) {
       if (active) setStatus("unavailable");
     });
     return () => { active = false; scope.close(); subscription?.unsubscribe(); };
-  }, [shouldMount, site.id, site.updated_at, loadPreview, previewRevision]);
+  }, [shouldMount, site.id, site.updated_at, loadPreview, previewRevision,retry]);
 
   return <div ref={viewportRef} className="studio-site-thumbnail-preview" role="group" aria-label={"Saved website section showcase for " + site.name}>
     {(!shouldMount || status === "loading") && <div className="studio-site-thumbnail-skeleton" aria-hidden="true"><i/><i/><i/></div>}
-    {shouldMount && status === "unavailable" && <div className="studio-site-thumbnail-placeholder effortless-preview-fallback" role="status"><Globe2 size={28} aria-hidden="true"/><strong>Website preview unavailable</strong><span>You can still try opening the editor or preview.</span></div>}
+    {shouldMount && status === "unavailable" && <div className="studio-site-thumbnail-placeholder effortless-preview-fallback" role="status"><Globe2 size={28} aria-hidden="true"/><strong>Website preview unavailable</strong><span>You can still try opening the editor or preview.</span><button type="button" className="effortless-preview-retry" onClick={()=>setRetry(n=>n+1)}>Retry preview</button></div>}
     {shouldMount && status === "ready" && preview && <TemplateShowcaseCarousel
       templatePackage={preview.templatePackage}
       document={preview.document}
@@ -739,6 +741,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const [upgradePendingOrder, setUpgradePendingOrder] = useState(null);
   const [siteDraftIndex, setSiteDraftIndex] = useState({});
   const thumbnailPreviewCacheRef = React.useRef(new Map());
+  const siteListRead=useMemo(()=>createLatestSiteRead(),[user.id]);
   const [enquiryCounts, setEnquiryCounts] = useState({});
   const [previewRevision, setPreviewRevision] = useState(0);
   const [siteSearch, setSiteSearch] = useState("");
@@ -866,6 +869,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       if (event === "SIGNED_OUT" || (session?.user?.id && session.user.id !== user.id)) {
         if (workspaceLoadScope.close()) { setBusy(false); setRouteRestoring(false); }
         activeImageLeaseRef.current = null;
+        siteListRead.close();
         thumbnailPreviewCacheRef.current.clear();
         setAssetUrls({});
       }
@@ -873,9 +877,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     return () => {
       data?.subscription?.unsubscribe();
       workspaceLoadScope.close();
+      siteListRead.close();
       thumbnailPreviewCacheRef.current.clear();
     };
-  }, [workspaceLoadScope, user.id]);
+  }, [workspaceLoadScope, user.id,siteListRead]);
   const loadActiveSiteAssetUrls = async (document, projectId, request) => {
     if (!request.isCurrent()) throw new Error("Website selection has changed.");
     const lease = request.lease;
@@ -944,7 +949,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     return ()=>{current=false;controller.abort();};
   },[screen,activeDraft?.projectId,entitlementRefresh]);
   const draftSiteCount = sites.length - publishedSiteCount;
-  const totalEnquiryCount = sites.length === 0 ? 0 : sites.every((site) => Number.isInteger(enquiryCounts[site.id])) ? sites.reduce((sum, site) => sum + enquiryCounts[site.id], 0) : null;
+  const totalEnquiryCount = loading ? null : sites.length === 0 ? (error?null:0) : sites.every((site) => Number.isSafeInteger(enquiryCounts[site.id])&&enquiryCounts[site.id]>=0) ? sites.reduce((sum, site) => sum + enquiryCounts[site.id], 0) : null;
   const filteredSites = useMemo(() => {
     const query = siteSearch.trim().toLowerCase();
     return sites.filter((site) => {
@@ -962,8 +967,10 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   }), [filteredSites, siteSort]);
 
   const loadSites = useCallback(async () => {
+    const request=siteListRead.begin();
+    const controller=request.controller;
+    const assertCurrent=()=>{if(!request.isCurrent()||controller.signal.aborted)throw new Error("Website list request expired.");};
     setLoading(true); setError("");
-    const controller = new AbortController();
     const requestTimeout = window.setTimeout(() => controller.abort(), 12000);
     try {
       // Load projects independently from drafts. This avoids depending on a
@@ -975,6 +982,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         .order("updated_at", { ascending: false })
         .abortSignal(controller.signal);
       if (queryError) throw queryError;
+      assertCurrent();
       const ownedSites = data || [];
       setSites(LEGAL_ACCEPTANCE_PREVIEW?ownedSites.map(site=>({...site,legalPublicationStatus:site.status==="published"?"unknown":"private"})):ownedSites);
       const legalStatuses=LEGAL_ACCEPTANCE_PREVIEW?readPublicationStatuses(supabase,ownedSites,controller.signal):Promise.resolve(ownedSites);
@@ -983,7 +991,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         siteIds.length
           ? supabase.from("site_drafts").select("id,project_id,updated_at,package_id,document").in("project_id", siteIds).eq("owner_user_id", user.id).order("updated_at", { ascending: false }).abortSignal(controller.signal)
           : Promise.resolve({ data: [], error: null }),
-        Promise.all(ownedSites.map(async (site) => {
+        mapSiteReads(ownedSites,4,controller.signal,async (site) => {
         const [{ count: legacyCount, error: legacyError }, { count: structuredCount, error: structuredError }] = await Promise.all([
           supabase.from("site_enquiries")
             .select("id", { count: "exact", head: true })
@@ -997,32 +1005,34 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         ]);
         const failed = legacyError || structuredError;
         return [site.id, failed || !Number.isSafeInteger(legacyCount) || !Number.isSafeInteger(structuredCount) ? null : legacyCount + structuredCount];
-        }))
+        })
       ]);
+      assertCurrent();
       if (draftIndexError) throw draftIndexError;
       const latestDraftBySite = {};
       for (const draft of draftRows || []) {
         if (draft?.project_id && !latestDraftBySite[draft.project_id]) latestDraftBySite[draft.project_id] = {id:draft.id,project_id:draft.project_id,updated_at:draft.updated_at,package_id:draft.package_id,hasEnquiries:canOpenSiteEnquiries(draft.package_id,draft.document)};
       }
-      const currentCacheKeys = new Set(Object.values(latestDraftBySite).map((draft) => draft.id + ":" + String(draft.updated_at || "")));
+      const currentCacheKeys = new Set(Object.values(latestDraftBySite).map((draft) => user.id + ":" + draft.id + ":" + String(draft.updated_at || "")));
       for (const cacheKey of thumbnailPreviewCacheRef.current.keys()) {
         if (!currentCacheKeys.has(cacheKey)) thumbnailPreviewCacheRef.current.delete(cacheKey);
       }
       const checkedSites=await legalStatuses;
-      if(!controller.signal.aborted)setSites(checkedSites);
+      assertCurrent();
+      setSites(checkedSites);
       setSiteDraftIndex(latestDraftBySite);
       setEnquiryCounts(Object.fromEntries(countResults));
       // Refresh saved-site covers after any My Sites reload so the latest draft revision is shown.
       setPreviewRevision((revision) => revision + 1);
     } catch (reason) {
-      setError(reason?.name === "AbortError"
+      if(request.isCurrent())setError(controller.signal.aborted||reason?.name === "AbortError"
         ? "Loading your websites took too long. Check your connection and try again."
         : reason.message || "Could not load your websites.");
     } finally {
       window.clearTimeout(requestTimeout);
-      setLoading(false);
+      if(request.finish())setLoading(false);
     }
-  }, [user.id]);
+  }, [user.id,siteListRead]);
 
   const loadBillingStatuses = useCallback(async () => {
     if (IS_PRODUCTION_DEPLOYMENT) setProductionBillingChecked(false);
@@ -1260,7 +1270,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   const loadSiteThumbnail = useCallback(async (site) => {
     const draft = siteDraftIndex[site.id];
     if (!draft?.id) throw new Error("No saved website draft is available.");
-    const cacheKey = draft.id + ":" + String(draft.updated_at || site.updated_at || "");
+    const cacheKey = user.id + ":" + draft.id + ":" + String(draft.updated_at || site.updated_at || "");
     const cached = thumbnailPreviewCacheRef.current.get(cacheKey);
     if (cached) {
       // Refresh recency without issuing another owner-scoped draft request.
@@ -1268,20 +1278,20 @@ function SiteStudioWorkspace({ user, onSignOut }) {
       thumbnailPreviewCacheRef.current.set(cacheKey, cached);
       return cached;
     }
-    const pending = (async () => {
+    const pending = withSitePreviewDeadline(async () => {
       const loaded = await loadRegisteredTemplateDraft(adapter, draft.id);
       if (!loaded) throw new Error("The saved website draft could not be loaded.");
       const templatePackage = getSiteStudioTemplate(loaded.packageId);
       if (!templatePackage) throw new Error("The saved website template is not installed.");
       return { ownerId: user.id, templatePackage, document: loaded.document, assetUrls: await resolveSiteAssetUrls(loaded.document, site.id) };
-    })();
+    });
     thumbnailPreviewCacheRef.current.set(cacheKey, pending);
     try {
       const result = await pending;
       // Bound retained preview documents after requests settle. Eviction never
       // changes a mounted preview or bypasses the existing draft revision key.
       const cache = thumbnailPreviewCacheRef.current;
-      while (cache.size > 24) cache.delete(cache.keys().next().value);
+      if(cache.get(cacheKey)===pending)while (cache.size > 24) cache.delete(cache.keys().next().value);
       return result;
     } catch (reason) {
       if (thumbnailPreviewCacheRef.current.get(cacheKey) === pending) thumbnailPreviewCacheRef.current.delete(cacheKey);
