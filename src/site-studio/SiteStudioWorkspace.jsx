@@ -2817,7 +2817,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           </div>
           <div className="bmw-billing-activity" id="billing-payment-activity">
             {refundUpdatesPreview&&CUSTOMER_SUPPORT_ENABLED&&<div className="fv2-card fv2-refund-shortcut"><div><h2>Refund requests &amp; updates</h2><p>Request a refund for a verified payment or check an existing request.</p></div><button type="button" className="studio-secondary" disabled={busy} onClick={()=>{setSupportProjectId("");setSupportInitialKind("refund");setScreen("help");}}>Open refund requests</button></div>}
-            <FinanceHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")}/>
+            <FinanceHistory key={user.id+":all"} billingView client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")}/>
           </div>
         </div>
         {customerIdentityPreview&&<CustomerIdentityPanel key={user.id+":billing-identity"} client={supabase} disabled={busy}/> }

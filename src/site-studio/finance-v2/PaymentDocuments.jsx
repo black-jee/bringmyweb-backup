@@ -1,7 +1,16 @@
 import React,{useEffect,useRef,useState} from "react";
 import {validatePaymentDocuments,printablePaymentDocument} from "./payment-document-model.js";
 const money=n=>(n/100).toLocaleString("en-IN",{style:"currency",currency:"INR"});
-export default function PaymentDocuments({client,order,disabled=false}){
+function BillingReceiptReference({reference,disabled}){
+ const [message,setMessage]=useState("");
+ async function copy(){
+  if(disabled)return;
+  try{await navigator.clipboard.writeText(reference);setMessage("Receipt reference copied.");}
+  catch{setMessage("Copy unavailable. Select the receipt reference above to copy it manually.");}
+ }
+ return <div className="bmw-billing-receipt-ref"><small>Receipt reference</small><code>{reference}</code><button type="button" className="studio-secondary" disabled={disabled} onClick={copy}>Copy receipt reference</button>{message&&<p role="status">{message}</p>}</div>;
+}
+export default function PaymentDocuments({client,order,disabled=false,billingView=false}){
  const [open,setOpen]=useState(false),[result,setResult]=useState(null),[error,setError]=useState(false),[revision,setRevision]=useState(0);
  const urls=useRef(new Set());
  useEffect(()=>{return()=>{for(const url of urls.current)URL.revokeObjectURL(url);urls.current.clear();};},[]);
@@ -20,6 +29,7 @@ export default function PaymentDocuments({client,order,disabled=false}){
  <p className="fv2-document-note">Test Mode documents only. Not tax invoices or credit notes.</p>
  {!data.billing&&<p>Earlier payment: billing details were not recorded at purchase.</p>}
  <div className="fv2-document-summary"><span>Verified amount paid</span><strong>{money(data.paid_minor)}</strong>{data.refunded_minor>0&&<><span>Verified refunds</span><strong>{money(data.refunded_minor)}</strong><span>Net recorded payment</span><strong>{money(data.net_paid_minor)}</strong></>}</div>
+ {billingView&&<BillingReceiptReference key={data.reference} reference={data.reference} disabled={disabled}/>}
  <button type="button" className="studio-primary" disabled={disabled} onClick={()=>download()}>Download payment receipt</button>
  {data.refunds.map(r=><div className="fv2-document-refund" key={r.reference}><span>Verified refund · {money(r.amount_minor)}</span><button type="button" className="studio-secondary" disabled={disabled} onClick={()=>download(r.reference)}>Download refund acknowledgement</button></div>)}
  <p className="fv2-footnote">Open the downloaded document to print or save as PDF. Bank credit and current website access are separate.</p>

@@ -73,3 +73,18 @@
 .bmw-billing-v2 .bmw-billing-recovery-hint a { color:var(--bmw-primary-hover,#6750a4); text-decoration:underline; text-underline-offset:3px; }
 .bmw-billing-v2 .bmw-billing-recovery-hint a:focus-visible { outline:3px solid var(--bmw-primary-hover,#6750a4); outline-offset:3px; }
 .bmw-billing-v2 .bmw-billing-activity { scroll-margin-top:90px; }
+
+/* Phase 04: Billing-only transaction views and progressive disclosure. */
+.bmw-billing-v2 .bmw-billing-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:4px; border-radius:12px; background:#f0ecf7; }
+.bmw-billing-v2 .bmw-billing-tabs button { min-height:44px; padding:8px 10px; border:1px solid transparent; border-radius:9px; background:transparent; color:#61566f; font:inherit; font-size:.87rem; font-weight:650; cursor:pointer; }
+.bmw-billing-v2 .bmw-billing-tabs button[aria-pressed="true"] { background:#fff; border-color:#e2dbea; color:#513b70; }
+.bmw-billing-v2 .bmw-billing-disclosure { border:1px solid #e5dfed; border-radius:10px; min-width:0; }
+.bmw-billing-v2 .bmw-billing-disclosure>summary { min-height:44px; box-sizing:border-box; padding:12px; cursor:pointer; color:var(--bmw-text,#302442); font-weight:650; font-size:.84rem; line-height:1.4; }
+.bmw-billing-v2 .bmw-billing-disclosure-body { display:grid; gap:10px; min-width:0; padding:0 12px 12px; }
+.bmw-billing-v2 .bmw-billing-disclosure-body .fv2-billing-controls { border:0; padding:0; background:transparent; }
+.bmw-billing-v2 .bmw-billing-transaction-details { display:grid; gap:5px; overflow-wrap:anywhere; }
+.bmw-billing-v2 .bmw-billing-refund-intro { display:grid; gap:8px; }
+.bmw-billing-v2 .bmw-billing-refund-intro p { margin:0; font-size:.83rem; line-height:1.5; overflow-wrap:anywhere; }
+.bmw-billing-v2 .bmw-billing-receipt-ref { display:grid; gap:6px; min-width:0; }
+.bmw-billing-v2 .bmw-billing-receipt-ref code { overflow-wrap:anywhere; font-size:.75rem; user-select:all; }
+.bmw-billing-v2 .fv2-billing-group-heading h3 { font-size:.88rem; }
