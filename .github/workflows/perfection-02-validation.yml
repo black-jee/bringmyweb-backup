@@ -1,4 +1,5 @@
 name: Chat 02 isolated final validation (no deployment)
+run-name: Chat 02 final validation / route contract correction
 on:
   push:
     branches: ["work/perfection-02-dashboard-my-sites-20261212"]
