@@ -4,10 +4,13 @@ import {supabase} from "../../src/services/supabase/client.js";
 import BhavishyaDashboardApp from "../../src/site-studio/BhavishyaOwnerPreview.jsx";
 const owner={id:"00000000-0000-4000-8000-000000000010",email:"bhavishya@auth.bhavishyacodz.invalid"};
 const ticket={ticket_id:"00000000-0000-4000-8000-000000000020",subject:"Synthetic private ticket",customer_email:"private-fixture@example.invalid",project_name:"Fixture website",category:"general_feedback",status:"new",message:"Synthetic private message",created_at:"2026-12-12T00:00:00Z",updated_at:"2026-12-12T00:00:00Z"};
-let level="aal1",session={user:owner,access_token:"fixture-aal1"},notes=[],pendingDetail=null;
+let level="aal1",session={user:owner,access_token:"fixture-aal1"},notes=[],pendingDetail=null,pendingRetention=null;
 const listeners=new Set(),stats=window.ownerSupportFixture={calls:[],denied:0,unexpected:[],holdDetail:false,detailPending:false};
 const reviewRows=[1,2].map(n=>({review_id:"review-"+n,author_name:"Synthetic reviewer "+n,author_email:"review"+n+"@example.invalid",project_name:"Fixture website",site_slug:"fixture",rating:5,review_text:"Synthetic review "+n,status:"pending",created_at:"2026-12-12T00:00:00Z"}));
 const consultations=[{id:"consultation-1",name:"Synthetic consultation",email:"consultation@example.invalid",phone:null,contact_preference:"email",project_type:"education",request_kind:"template-on-demand",requirements:"Synthetic template requirement",preferred_days:["any-day"],preferred_time_windows:["all-time"],timezone:"Asia/Kolkata",consultation_duration_minutes:30,confirmed_call_at:null,status:"new",created_at:"2026-12-12T00:00:00Z",updated_at:"2026-12-12T00:00:00Z"}];
+stats.retentionReads=[];stats.holdRetention=false;stats.retentionPending=false;stats.retentionReleased=0;
+const retentionSummary=(n=6)=>({version:1,mode:"test",billing_required:false,disposal_enabled:false,counts:{total_orders:n,no_snapshot:n-5,preserve_review_evidence:1,preserve_financial:1,preserve_provider_evidence:1,unstarted_cancelled_review_candidate:1,preserve_open_or_unclassified:1}});
+stats.releaseRetention=()=>{if(pendingRetention){pendingRetention({data:retentionSummary(97),error:null});pendingRetention=null;stats.retentionPending=false;stats.retentionReleased++;}};
 stats.reviewMutations=[];stats.consultationMutations=[];stats.failReview=true;stats.failConsultation=true;
 const emit=event=>{for(const fn of [...listeners])fn(event,session);};
 stats.downgrade=()=>{level="aal1";session={user:owner,access_token:"fixture-aal1-next"};emit("TOKEN_REFRESHED");};
@@ -40,6 +43,12 @@ supabase.rpc=(name,args={})=>{
   if(!row||row.status!=="pending"||!["approved","rejected"].includes(args.p_status))throw Error("Invalid review mutation");
   if(stats.failReview){stats.failReview=false;return Promise.resolve({data:null,error:{code:"42501"}});}
   row.status=args.p_status;return reply(true);
+ }
+ if(name==="finance_v2_owner_billing_retention_summary"){
+  stats.retentionReads.push({level,actor:session?.user?.id||null});
+  if(level!=="aal2"||session?.user?.id!==owner.id){stats.unexpected.push("retention read without verified owner");return reply(null);}
+  if(stats.holdRetention){stats.holdRetention=false;stats.retentionPending=true;const promise=new Promise(resolve=>{pendingRetention=resolve;});promise.abortSignal=()=>promise;return promise;}
+  return reply(retentionSummary());
  }
  if(name==="finance_v2_owner_refund_attention")return reply({version:1,mode:"test",awaiting_review:0,awaiting_completion:0,evidence_mismatch:0});
  if(name==="owner_workspace_queue_count"&&args.p_queue!=="support")return reply({version:1,queue:args.p_queue,outstanding:0});
