@@ -24,6 +24,7 @@ const client={rpc(name,args){stats.calls.push(name);
  case "finance_v2_my_refund_notifications":return reply([{request_id:id,order_id:id,event:"requested",amount_minor:null,occurred_at:now}]);
  case "list_platform_problem_reports":return reply([report]);
  case "get_platform_problem_report":return reply([{...report,description:"Synthetic form report",contact_email:null}]);
+ case "update_platform_problem_report_status":if(args.p_report_id!==id||args.p_status!=="reviewing"){stats.unexpected++;throw Error("Unexpected status mutation");}report.status=args.p_status;return reply([{report_id:id,status:report.status,updated_at:now}]);
  default:stats.unexpected++;throw Error("Unexpected RPC");
  }},functions:{invoke(){stats.unexpected++;throw Error("No provider mutations");}}};
 function Owner(){const [revision,setRevision]=useState(0),attention=useOwnerRefundAttention(client,"owner",revision);
