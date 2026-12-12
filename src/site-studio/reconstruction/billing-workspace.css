@@ -218,7 +218,7 @@
 
 /* Phase 08 visual acceptance corrections: independently styled controls, readable
    cover scaling and consistent spacing even before the shared theme loads. */
-.studio-billing-page .bmw-billing-v2.bmw-publishing-pass { gap:20px; padding-block:16px 28px; }
+.bmw-billing-v2.bmw-publishing-pass { gap:20px; padding-block:16px 28px; }
 .bmw-billing-v2.bmw-publishing-pass .bmw-billing-heading { display:grid; gap:5px; padding:0; margin:0 0 2px; }
 .bmw-billing-v2.bmw-publishing-pass .bmw-billing-heading h1 { font-size:clamp(26px,3vw,34px); line-height:1.2; color:#193d35; margin:0; }
 .bmw-billing-v2.bmw-publishing-pass .bmw-billing-heading p { font-size:14px; line-height:1.5; color:#496e63; margin:0; }
@@ -242,7 +242,7 @@
 .bmw-billing-v2.bmw-publishing-pass .bmw-pass-recovery-note { font-size:12px; color:#496e63; line-height:1.5; }
 .bmw-billing-v2.bmw-publishing-pass :is(.bmw-billing-activity,#billing-profile-panel,#billing-legacy-panel) { scroll-margin-top:90px; min-width:0; }
 @media(max-width:540px){
- .studio-billing-page .bmw-billing-v2.bmw-publishing-pass { gap:16px; padding-inline:10px; }
+ .bmw-billing-v2.bmw-publishing-pass { gap:16px; padding-inline:10px; }
  .bmw-billing-v2.bmw-publishing-pass .bmw-pass-main { gap:10px; }
  .bmw-billing-v2.bmw-publishing-pass .bmw-pass-heading { gap:5px; }
  .bmw-billing-v2.bmw-publishing-pass .bmw-pass-expiry time { text-align:right; }
