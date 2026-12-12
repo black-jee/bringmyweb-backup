@@ -152,3 +152,31 @@ test("Effortless overrides are loaded last and scoped to My Sites without stylin
   assert.doesNotMatch(css,/\.studio-customer-site-renderer|\.studio-public-site|\.studio-site-thumbnail-preview/);
   for(const line of css.split("\n").filter(l=>l.trim().startsWith("."))) assert.ok(line.trim().startsWith(".studio-my-sites-shell"),line);
 });
+
+
+test("Effortless card places owner identity before the real saved preview and keeps every management action", async () => {
+  const [card,workspace]=await Promise.all([readFile(cardPath,"utf8"),readFile(workspacePath,"utf8")]);
+  assert.ok(card.indexOf('className="effortless-card-heading"')<card.indexOf('className="bmw-library-art"'));
+  assert.match(card,/<h2 title=\{site.name\}>\{site.name\}<\/h2>/);
+  assert.match(card,/\{templateName&&<p className="effortless-card-template">\{templateName\}<\/p>\}/);
+  assert.match(workspace,/templateName=\{getSiteStudioTemplate\(siteDraftIndex\[site.id\]\?\.package_id\)\?\.metadata.name\}/);
+  assert.match(card,/<MoreHorizontal size=\{18\}\/><span>More<\/span>/);
+  assert.match(card,/<div className="effortless-preview-frame"><Preview site=\{site\} loadPreview=\{loadPreview\} previewRevision=\{previewRevision\}\/><\/div>/);
+  assert.match(card,/effortless-card-status[^>]*><span className=\{"bmw-site-state"\+\(published\?" is-live":""\)\}>\{presentation.label\}/);
+  for(const action of ["onEdit(site)","onPreview(site)","onRename(site)","onUnpublish(site)","onDelete(site)","onReport(site)","onBilling(site)","onOpenEnquiries(site)","onCopyLink(site.slug)"]) assert.ok(card.includes(action),action);
+  assert.match(card,/onDelete&&<button/);
+  assert.match(card,/onReport&&<button/);
+  assert.match(card,/site.status==="published"&&site.slug&&/);
+  assert.match(workspace,/status === "unavailable" && <div className="studio-site-thumbnail-placeholder effortless-preview-fallback" role="status">/);
+  assert.match(workspace,/shouldMount && status === "ready" && preview && <TemplateShowcaseCarousel/);
+});
+
+test("Effortless card layout supports long names, isolated real preview frames, accessible actions and narrow list view",async()=>{
+  const css=await readFile(new URL("../../src/site-studio/refresh/effortless-my-sites.css",import.meta.url),"utf8");
+  assert.match(css,/\.effortless-card-heading h2 \{[^}]*white-space:normal;overflow-wrap:anywhere/);
+  assert.match(css,/\.effortless-preview-frame \{[^}]*position:relative;[^}]*overflow:hidden/);
+  assert.match(css,/\.effortless-site-card \{[^}]*overflow:visible/);
+  assert.match(css,/\.effortless-card-heading \.bmw-library-menu \{[^}]*top:calc\(100% \+ 6px\);bottom:auto/);
+  assert.match(css,/\.effortless-site-card \.bmw-library-actions>button \{[^}]*min-height:48px/);
+  assert.match(css,/@media\(max-width:600px\) \{\s*\.studio-my-sites-shell \.studio-my-sites-page \.bmw-library-list \.effortless-site-card \{grid-template-columns:minmax\(0,1fr\)/);
+});

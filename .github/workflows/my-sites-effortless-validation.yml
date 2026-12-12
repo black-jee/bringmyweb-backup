@@ -5,6 +5,7 @@ on:
     paths:
       - "src/site-studio/SiteStudioWorkspace.jsx"
       - "src/site-studio/refresh/StudioSitesOverview.jsx"
+      - "src/site-studio/refresh/StudioSiteCard.jsx"
       - "src/site-studio/refresh/effortless-my-sites.css"
       - "tests/site-studio/my-sites-dashboard.test.js"
       - "tests/site-studio/workspace-interactions.test.js"
