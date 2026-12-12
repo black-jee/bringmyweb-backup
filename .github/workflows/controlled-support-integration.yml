@@ -200,3 +200,5 @@ jobs:
           retention-days: 7
       - name: Verify provider types
         run: npx --yes deno@2.9.6 check --node-modules-dir=auto supabase/functions/finance-v2-provider/index.ts
+
+# Revalidate the integrated provider checkpoint with the existing full regression matrix.
