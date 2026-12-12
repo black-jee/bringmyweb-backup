@@ -9,8 +9,12 @@ assert.equal(process.env.GITHUB_EVENT_NAME,"workflow_dispatch","Only an explicit
 assert.equal(process.env.GITHUB_REF_NAME,m.branch);
 assert.match(process.env.EXPECTED_SHA||"",/^[0-9a-f]{40}$/);
 assert.equal(git("rev-parse","HEAD"),process.env.EXPECTED_SHA);
+assert.equal(process.env.GITHUB_SHA,process.env.EXPECTED_SHA,"Dispatch event SHA differs from approved candidate");
+assert.equal(process.env.GITHUB_REF,"refs/heads/"+m.branch,"Dispatch must use the exact isolated branch");
 assert.equal(m.files.length,53);assert.equal(m.files.filter(x=>x.status==="scoped-validated").length,42);
 assert.equal(m.review_only.length,4);
+assert.equal(m.files.filter(x=>x.status==="provisional").length,11);
+assert.equal(new Set([...m.files,...m.review_only].map(f=>f.path)).size,57,"Duplicate protected paths");
 for(const f of m.files)assert.equal(git("rev-parse","HEAD:"+f.path),f.blob,f.path);
 for(const f of m.review_only){assert.equal(f.install,false);assert.equal(git("rev-parse","HEAD:"+f.path),f.candidate_blob,f.path);}
 const cfg=json("vercel.json").git.deploymentEnabled;
@@ -20,6 +24,8 @@ const allowed=new Set(["tests/security-postgres/perfection-combined-financial-in
 for(const path of git("diff","--name-only",m.base,"HEAD").split("\n"))assert.ok(allowed.has(path),"Unexpected path "+path);
 const coverage=json("docs/release/perfection-combined-coverage.json");
 assert.equal(coverage.status,"ready_for_dispatch","Coverage not ready; do not consume CI minutes");
+assert.ok(Array.isArray(coverage.required_before_dispatch),"Required gate list missing");
+assert.deepEqual(coverage.required_before_dispatch.map(x=>x.id).sort(),["AUTH-SDK","COMBINED-ROLE","MATRIX","PUBLIC-FORM"],"Missing, duplicate or unexpected mandatory gates");
 assert.ok(coverage.required_before_dispatch.every(x=>x.state==="reviewed_ready"),"Open required coverage gates");
 assert.equal(coverage.network_isolation?.state,"reviewed_ready","Network isolation review incomplete");
 const dispatch=coverage.dispatch_registration;
