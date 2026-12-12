@@ -6,6 +6,7 @@ on:
       - "src/site-studio/commercial/BusinessHome.jsx"
       - "src/site-studio/commercial/business-home.css"
       - "tests/site-studio/business-home-interactions.test.js"
+      - "tests/landing-browser/**"
       - "tests/site-studio/landing-featured-templates.test.js"
       - "tests/site-studio/public-homepage-entry.test.js"
       - "tests/site-studio/workspace-interactions.test.js"
@@ -41,3 +42,29 @@ jobs:
         run: npm run test:release
       - name: Existing full JavaScript regression suite
         run: npm run test:site-studio
+      - name: Compile full application bundle (isolated, no deployment)
+        env:
+          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: synthetic-public-test-key-not-a-real-credential
+        run: |
+          ./node_modules/.bin/vite build --base /
+          node scripts/prepare-render-static-routes.mjs
+          test -s dist/index.html
+          test -s dist/serene-studio-preview.html
+      - name: Install pinned Chromium test runner
+        run: |
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Built landing browser validation (all external traffic mocked)
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite preview --base / --host 127.0.0.1 --port 4178 --strictPort > /tmp/landing-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4178/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:4178/ >/dev/null
+          node tests/landing-browser/run.mjs || { cat /tmp/landing-vite.log; exit 1; }

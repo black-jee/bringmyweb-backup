@@ -34,7 +34,7 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
   if(formSample)setSampleReceived(true);
   if(enquiry)setEnquiry(false);else setEnquiry(true);
  }
- const renderPhoto=(p,hero=false)=>failedPhotos[p.id]===2?<div className="bh-photo-fallback" role="img" aria-label={p.alt}>{seller?<ShoppingBag size={38}/>:<GraduationCap size={38}/>}<small>{p.alt}</small></div>:<img key={p.id} src={failedPhotos[p.id]===1?p.fallback:p.src} alt={p.alt} width={320} height={240} loading={hero?"eager":"lazy"} decoding="async" referrerPolicy="no-referrer" onError={()=>setFailedPhotos(v=>({...v,[p.id]:Math.min(2,(v[p.id]||0)+1)}))}/>;
+ const renderPhoto=(p,hero=false)=>failedPhotos[p.id]===2?<div className="bh-photo-fallback" role="img" aria-label={p.alt}>{seller?<ShoppingBag size={38}/>:<GraduationCap size={38}/>}<small>{p.alt}</small></div>:<img key={p.id} src={failedPhotos[p.id]===1?p.fallback:p.src} alt={p.alt} width={320} height={240} loading={hero?"eager":"lazy"} fetchPriority={hero&&failedPhotos[p.id]!==1?"high":"auto"} decoding="async" referrerPolicy="no-referrer" onError={()=>setFailedPhotos(v=>({...v,[p.id]:Math.min(2,(v[p.id]||0)+1)}))}/>;
  return <div className="bh">
    <div className="bh-nav-wrap"><nav className="bh-nav" aria-label="Main navigation">
      <a className="bh-brand" href="/"><span className="bh-brand-symbol" aria-hidden="true"><Globe2 size={20}/></span><span>BringMyWeb<span className="bh-brand-dot">.</span></span></a>
@@ -51,13 +51,14 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
          {Object.entries(businesses).map(([key,item])=>{const Icon=key==="sell"?ShoppingBag:GraduationCap;return <button key={key} type="button" aria-pressed={goal===key} onClick={()=>chooseGoal(key)}><span className="bh-goal-top"><span className="bh-goal-icon"><Icon size={20}/></span><span className="bh-goal-check" aria-hidden="true"><Check size={14}/></span></span><span className="bh-goal-copy"><strong>{item.choice}</strong><small>{item.detail}</small></span></button>;})}
        </div></div>
        <div className="bh-cta-stack"><a className="bh-primary bh-main-cta" href={startHref(goal)}>Create my website — free <ArrowRight size={20}/></a>
-       <p className="bh-start-context">Start with <strong>{business.name}</strong> after creating your account. You can explore other designs in your workspace.</p>
+       <p className="bh-start-context">Start with <strong>{business.name}</strong> after creating your account. Explore other designs in your workspace.</p>
        <div className="bh-trust"><span><Check size={15}/> No coding</span><span><Check size={15}/> No card to start</span><span><Check size={15}/> Free editing</span></div></div>
        <p className="bh-fineprint">Create, edit and save privately for free. Eligible accounts get a 24-hour free publishing trial; continued public hosting requires a paid plan. <a href="#free-access">How free access works</a></p>
      </div>
      <section className="bh-interactive" aria-label="Try a sample website">
        <div className="bh-demo-toolbar"><div className="bh-demo-heading" aria-live="polite"><span className="bh-demo-live"><i/> Illustrative sample</span><strong>{business.name}</strong></div><div className="bh-device-switch" role="group" aria-label="Preview size"><button type="button" aria-pressed={!mobile} onClick={()=>setMobile(false)}><Monitor size={13}/> Desktop</button><button type="button" aria-pressed={mobile} onClick={()=>setMobile(true)}><Smartphone size={13}/> Mobile</button></div></div>
-       <div className="bh-demo-view-label"><Globe2 size={15} aria-hidden="true"/> What your customers see</div>
+       <div className="bh-demo-toolbar bh-demo-footer"><span className="bh-palette-label"><Palette size={16}/> <span>Try a colour <strong>{colour.name}</strong></span></span><div className="bh-swatches" role="group" aria-label="Sample colours">{colours.map((c,i)=><button key={c.name} type="button" aria-label={c.name} title={c.name} aria-pressed={theme===i} style={{backgroundColor:c.value,backgroundImage:"linear-gradient(135deg,"+c.value+" 0%,"+c.value+" 58%,"+c.metal+" 58%,"+c.metal+" 78%,"+c.soft+" 78%)"}} onClick={()=>setTheme(i)}>{theme===i&&<Check size={15}/>}</button>)}</div></div>
+       <div className="bh-demo-view-label"><Globe2 size={15} aria-hidden="true"/> <span>What your customers see</span><span className="bh-demo-view-hint">Public website</span></div>
        <div className="bh-demo-stage" style={{"--demo-accent":colour.value,"--demo-soft":colour.soft,"--demo-metal":colour.metal,"--demo-detail":colour.detail}}>
          <div className="bh-stage-orb bh-stage-orb-one"/><div className="bh-stage-orb bh-stage-orb-two"/>
          <div className={"bh-demo-site"+(mobile?" is-mobile":"")}>
@@ -68,12 +69,10 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
            <div className="bh-demo-items">{business.items.map(item=><article key={item.title}><div className="bh-item-art">{renderPhoto(item.photo)}</div><strong>{item.title}</strong><small>{item.detail}</small></article>)}</div>
            <div className="bh-mini-about"><strong>{seller?"Made for everyday moments":"Learning with purpose"}</strong><p>{business.about}</p></div>
            {(formSample||whatsAppSample)&&<button type="button" className="bh-demo-action" aria-expanded={enquiry} aria-controls="bh-demo-feedback" onClick={trySampleContact}>{whatsAppSample?<MessageCircle size={16} aria-hidden="true"/>:<BookOpen size={16} aria-hidden="true"/>} {business.action} {enquiry?<X size={14} aria-hidden="true"/>:<ArrowUpRight size={14} aria-hidden="true"/>}</button>}
-           <div id="bh-demo-feedback" hidden={!enquiry}>{enquiry&&<p className="bh-demo-feedback" role="status">{business.response}{formSample&&" See the fictional enquiry in the dashboard below."}</p>}</div>
+           <div id="bh-demo-feedback" hidden={!enquiry}>{enquiry&&<p className="bh-demo-feedback" role="status">{business.response}{formSample&&" See the fictional enquiry in the dashboard immediately below."}</p>}</div>
            <div className="bh-mini-footer"><strong>{business.brand}</strong><small>Example website · Built with BringMyWeb</small></div>
          </div>
        </div>
-       <div className="bh-demo-toolbar bh-demo-footer"><span className="bh-palette-label"><Palette size={16}/> <span>Try a colour <strong>{colour.name}</strong></span></span><div className="bh-swatches" role="group" aria-label="Sample colours">{colours.map((c,i)=><button key={c.name} type="button" aria-label={c.name} title={c.name} aria-pressed={theme===i} style={{backgroundColor:c.value,backgroundImage:"linear-gradient(135deg,"+c.value+" 0%,"+c.value+" 58%,"+c.metal+" 58%,"+c.metal+" 78%,"+c.soft+" 78%)"}} onClick={()=>setTheme(i)}>{theme===i&&<Check size={15}/>}</button>)}</div></div>
-       <p className="bh-photo-credit">Sample photographs: {[business.hero,...business.items.map(x=>x.photo)].map((p,i)=><span key={p.id}>{i>0&&" · "}<a href={p.credit} target="_blank" rel="noopener noreferrer">Pexels {i+1}</a></span>)}</p>
        <div className="bh-demo-bridge"><ArrowDown size={17} aria-hidden="true"/><span>{formSample?"Sample enquiries arrive in your dashboard":whatsAppSample?"Manage your site here; chat on WhatsApp":"Manage your website in your workspace"}</span></div>
        <section className="bh-demo-dashboard" aria-labelledby="bh-demo-dashboard-title">
         <div className="bh-demo-dashboard-heading"><span className="bh-demo-dashboard-icon"><LayoutDashboard size={21} aria-hidden="true"/></span><div><h3 id="bh-demo-dashboard-title">Your personal dashboard</h3><p>Private workspace · Illustrative preview</p></div><Lock size={17} aria-hidden="true"/></div>
@@ -89,6 +88,7 @@ export default function BusinessHome({legalPreview=false,affiliateEnabled=false,
         <ul className="bh-demo-management" aria-label="Illustrative management tools"><li><PencilLine size={16} aria-hidden="true"/> Edit website</li>{business.contentLabel&&<li><BookOpen size={16} aria-hidden="true"/> {business.contentLabel}</li>}<li><Globe2 size={16} aria-hidden="true"/> Manage publishing</li></ul>
         <div className="bh-demo-disclaimer"><small>Fictional data only. No messages sent or customer information collected.</small>{(enquiry||sampleReceived)&&<button type="button" className="bh-demo-reset" onClick={resetSample}><RotateCcw size={14} aria-hidden="true"/> Reset demonstration</button>}</div>
        </section>
+       <p className="bh-photo-credit">Sample photographs: {[business.hero,...business.items.map(x=>x.photo)].map((p,i)=><span key={p.id}>{i>0&&" · "}<a href={p.credit} target="_blank" rel="noopener noreferrer">Pexels {i+1}</a></span>)}</p>
      </section>
     </header>
     <section className="bh-value" aria-labelledby="bh-value-title">

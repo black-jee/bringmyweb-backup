@@ -281,3 +281,22 @@ test("trust copy is factual and support and legal draft links stay feature gated
   if(support)assert.ok(help.some(n=>words(n).includes("Help & support")));
  }
 });
+
+test("premium demo places controls before the public sample and the dashboard before photograph credits",()=>{
+ const tree=harness()(),all=nodes(tree),i=cls=>all.findIndex(n=>n.props.className===cls);
+ assert.ok(i("bh-demo-toolbar bh-demo-footer")<i("bh-demo-view-label"));
+ assert.ok(i("bh-demo-view-label")<i("bh-demo-stage"));
+ assert.ok(i("bh-demo-stage")<i("bh-demo-dashboard"));
+ assert.ok(i("bh-demo-dashboard")<i("bh-photo-credit"));
+ const photos=all.filter(n=>n.type==="img");
+ assert.equal(photos[0].props.fetchPriority,"high");assert.equal(photos[0].props.loading,"eager");
+ for(const p of photos.slice(1)){assert.equal(p.props.fetchPriority,"auto");assert.equal(p.props.loading,"lazy");}
+});
+test("premium layout keeps the desktop hero top-aligned, mobile choices compact and original contrast explicit",()=>{
+ const css=readFileSync(new URL("../../src/site-studio/commercial/business-home.css",import.meta.url),"utf8");
+ assert.match(css,/\.bh-hero\{[^}]*align-items:start/);
+ assert.match(css,/\.bh \.bh-goals\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+ assert.match(css,/\.bh \.bh-demo-banner h2\{color:white;-webkit-text-fill-color:white\}/);
+ assert.match(css,/\.bh \.bh-nav-links a\{min-height:44px\}/);
+ assert.match(css,/\.bh \.bh-free summary\{min-height:44px/);
+});

@@ -21,11 +21,11 @@ body:has(.bh){margin:0;background:#f8fafc;background-image:radial-gradient(at 88
 .bh .bh-primary{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;padding:11px 20px;border-radius:12px;background:linear-gradient(135deg,var(--accent),var(--accent-2));color:white;font-weight:700;font-size:.92rem;box-shadow:0 10px 22px -6px #4338ca6b,inset 0 1px 0 #ffffff38;transition:transform .18s ease,box-shadow .18s ease,filter .18s ease;text-align:center}
 .bh .bh-primary:hover{transform:translateY(-1px);box-shadow:0 14px 28px -6px #4338ca80;filter:brightness(1.03)}
 .bh .bh-primary:active{transform:translateY(0)}
-.bh-hero{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1.08fr);align-items:center;gap:clamp(32px,5vw,68px);padding:clamp(40px,6vw,76px) 0 56px}
+.bh-hero{display:grid;grid-template-columns:minmax(0,1.02fr) minmax(0,1.08fr);align-items:start;gap:clamp(28px,4vw,56px);padding:clamp(28px,4vw,56px) 0 48px}
 .bh-hero-copy{min-width:0;display:grid;gap:16px}
 .bh-kicker{display:inline-flex;align-items:center;gap:7px;width:fit-content;max-width:100%;padding:6px 12px;border-radius:999px;background:#ffffffd9;border:1px solid #6366f138;color:var(--accent);font-size:.72rem;font-weight:700;letter-spacing:.08em;box-shadow:var(--shadow-sm)}
 .bh .bh-hero-eyebrow{color:var(--accent);font-size:.78rem;font-weight:700;letter-spacing:.035em}
-.bh .bh-hero-copy h1{font-size:clamp(2.45rem,4.7vw,4.25rem);font-weight:800;line-height:1.08;letter-spacing:-.045em;color:var(--ink);-webkit-text-fill-color:var(--ink);overflow-wrap:normal}
+.bh .bh-hero-copy h1{font-size:clamp(2.4rem,4.4vw,4rem);font-weight:800;line-height:1.08;letter-spacing:-.045em;color:var(--ink);-webkit-text-fill-color:var(--ink);overflow-wrap:normal}
 .bh .bh-hero-copy h1 em{font-style:normal;color:var(--accent);background:none;-webkit-text-fill-color:var(--accent)}
 .bh .bh-section-heading h2,.bh .bh-free h2,.bh .bh-steps h3{color:var(--ink);-webkit-text-fill-color:var(--ink)}
 .bh-lead{font-size:clamp(1.02rem,1.45vw,1.16rem);max-width:44ch;color:var(--ink-soft);line-height:1.65}
@@ -250,7 +250,7 @@ body:has(.bh){margin:0;background:#f8fafc;background-image:radial-gradient(at 88
 .bh-sample-nav{color:var(--demo-accent);background:var(--demo-soft)}
 .bh-sample-mark{box-shadow:0 0 0 1px var(--demo-metal)}
 .bh-sample-share{background:var(--demo-detail)}
-.bh-demo-banner::after{background:linear-gradient(90deg,color-mix(in srgb,var(--demo-accent) 92%,#000) 0%,color-mix(in srgb,var(--demo-accent) 65%,transparent) 57%,transparent 100%)}
+.bh-demo-banner::after{background:linear-gradient(90deg,color-mix(in srgb,var(--demo-accent) 92%,#000) 0%,color-mix(in srgb,var(--demo-accent) 82%,transparent) 68%,color-mix(in srgb,var(--demo-accent) 42%,transparent) 100%)}
 .bh-sample-caption{border-left:2px solid var(--demo-metal);padding-left:8px}
 .bh-collection-head h3,.bh-demo-items strong,.bh-mini-footer strong{color:var(--demo-accent)}
 .bh-demo-items article{background:#fff;border-color:var(--demo-detail)}
@@ -260,3 +260,50 @@ body:has(.bh){margin:0;background:#f8fafc;background-image:radial-gradient(at 88
 .bh .bh-palette-label strong{color:var(--ink);font-size:.77rem;font-weight:700}
 .bh-swatches button{position:relative}
 .bh-swatches button svg{background:#0f172a99;border-radius:50%;padding:2px;width:21px;height:21px}
+
+/* Premium refinement: preserve the original brand and sample palettes. */
+.bh .bh-hero-copy{padding-top:clamp(0px,1vw,10px)}
+.bh .bh-goals button{min-width:0;min-height:44px}
+.bh .bh-goal-copy{min-width:0}
+.bh .bh-goal-copy strong,.bh .bh-goal-copy small{overflow-wrap:break-word}
+.bh .bh-cta-stack{gap:9px}
+.bh .bh-trust{gap:6px 14px}
+.bh .bh-trust svg{color:var(--accent)}
+.bh .bh-demo-live{background:var(--accent-soft);color:var(--accent)}
+.bh .bh-demo-live i{background:var(--accent);box-shadow:none}
+.bh .bh-demo-footer{border-top:0;border-bottom:1px solid var(--line);padding-block:9px}
+.bh .bh-demo-view-label{gap:8px;padding-block:10px}
+.bh .bh-demo-view-hint{margin-left:auto;font-size:.72rem;color:var(--muted);font-weight:600}
+.bh .bh-demo-banner-copy{max-width:100%;width:100%;background:linear-gradient(90deg,color-mix(in srgb,var(--demo-accent) 84%,transparent),color-mix(in srgb,var(--demo-accent) 78%,transparent))}
+.bh .bh-demo-banner h2{color:white;-webkit-text-fill-color:white}
+.bh .bh-demo-dashboard{border-bottom:1px solid var(--line)}
+.bh .bh-photo-credit{padding:10px 16px 12px;line-height:1.6}
+.bh .bh-demo-dashboard-heading h3{font-size:1.1rem}
+.bh .bh-demo-empty,.bh .bh-demo-whatsapp p,.bh .bh-demo-detail-list,.bh .bh-demo-management li{font-size:.85rem}
+.bh .bh-free summary{min-height:44px;align-content:center}
+.bh .bh-free-action{flex:0 1 300px}
+.bh .bh-free-action .bh-primary{width:100%}
+.bh .bh-free>div:first-child{flex:1 1 auto}
+.bh .bh-steps article{gap:12px;padding:clamp(16px,2vw,24px)}
+.bh .bh-section-heading{margin-bottom:20px}
+@media(max-width:920px){.bh .bh-hero-copy{padding-top:0}.bh .bh-free-action{flex:auto}.bh .bh-free>div{max-width:none}}
+@media(max-width:620px){
+ .bh .bh-hero{gap:24px;padding-top:22px}
+ .bh .bh-nav-links{gap:2px 12px}
+ .bh .bh-nav-links a{min-height:44px}
+ .bh .bh-hero-copy{gap:12px}
+ .bh .bh-lead{font-size:1rem;line-height:1.55}
+ .bh .bh-goals{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ .bh .bh-goals button{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:10px}
+ .bh .bh-goal-icon{width:32px;height:32px}
+ .bh .bh-goal-check{width:20px;height:20px}
+ .bh .bh-goal-copy strong{font-size:.86rem}
+ .bh .bh-goal-copy small{font-size:.73rem}
+ .bh .bh-demo-toolbar{gap:8px;padding-inline:12px}
+ .bh .bh-demo-view-label{padding-inline:12px}
+ .bh .bh-demo-dashboard-heading h3{font-size:1.04rem}
+ .bh .bh-demo-stage{padding:12px 9px}
+ .bh .bh-free{padding:18px;gap:16px}
+ .bh .bh-simple{padding:32px 0}
+}
+@media(max-width:360px){.bh .bh-goals button{padding:8px}.bh .bh-goal-copy small{font-size:.72rem}.bh .bh-demo-view-hint{font-size:.68rem}.bh .bh-demo-view-label{flex-wrap:wrap}.bh .bh-nav-actions{gap:4px}}
