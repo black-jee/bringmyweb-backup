@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "workstream": "09",
+  "status": "scoped_review_freeze_not_release_certified",
+  "master_base": "3e6059e63875dc0ab1d23fb10f7f433bfe805b1b",
+  "frozen_source": "79b7b6c75619d15a4de881cdd2acc70c29b48ea3",
+  "application_allowlist": [
+    {
+      "path": "src/site-studio/intelligent-support/customer-help.css",
+      "expected_base_blob": "6071578196cb85013821ba8ede1317f7cbeada81",
+      "candidate_blob": "dd65c1d411244bebe21f723f906f3e593fbf539e",
+      "role": "application"
+    },
+    {
+      "path": "tests/support-browser/perfection-09-header.py",
+      "expected_base_blob": null,
+      "candidate_blob": "5380196b8b5ee60bb2e6f1de253a928a9947c33d",
+      "role": "validation-only"
+    }
+  ],
+  "security_review_only_allowlist": [
+    {
+      "path": "supabase/proposals/perfection-09-targeted-security-hardening.sql",
+      "expected_base_blob": null,
+      "candidate_blob": "3ae264e216460cfed1a4bfd2138281455999cd1f"
+    },
+    {
+      "path": "tests/security-postgres/perfection-09-security-candidate.sql",
+      "expected_base_blob": null,
+      "candidate_blob": "3ae264e216460cfed1a4bfd2138281455999cd1f"
+    },
+    {
+      "path": "tests/security-postgres/perfection-09-exact-boundaries.sql",
+      "expected_base_blob": null,
+      "candidate_blob": "b360589a78c3f69a05b08188ed49e626982d779f"
+    },
+    {
+      "path": "tests/security-postgres/perfection-09-truncate-fixture.sql",
+      "expected_base_blob": null,
+      "candidate_blob": "049343fffae5fda3b74b8be5ffb290b6070c561a"
+    }
+  ],
+  "exclude_from_application_integration": [
+    ".github/workflows/perfection-09-postgres-validation.yml",
+    "vercel.json",
+    "audit-only documentation"
+  ],
+  "security_ci": {
+    "commit": "164412d10d808696cc5f796534e8603adc77cd0e",
+    "run_id": 48988573058,
+    "job_id": 150677637737,
+    "conclusion": "success",
+    "evidence": "representative synthetic PostgreSQL 17.12, two rollbacks"
+  },
+  "visual_baseline": {
+    "commit": "3e6059e63875dc0ab1d23fb10f7f433bfe805b1b",
+    "run_id": 48978146081,
+    "artifact_id": 16618550729,
+    "scope": "historical matching baseline, before CSS change"
+  },
+  "coordination": {
+    "chat06": "65cbc3c7718e0666eb90d90fb08b3d3b18e31e88",
+    "chat08": "8928a3a147ce81d0eb94f67fa89d083a478b8e00",
+    "chat10": "f8ceaef13691d3c4a663795057a91b7343fe9786"
+  },
+  "required_before_install": [
+    "Support-specific owner MFA step-up and session-scoped clearing, jointly tested with SQL; Chat 08/10",
+    "exact target schema and role/session replay; reverify ACLs and function bodies",
+    "explicit separate installation approval"
+  ],
+  "remaining_release_gates": [
+    "full combined React browser and build/regression",
+    "authenticated free-only Gemini verification and consent",
+    "live storage acceptance if authorized; preserve disabled switches",
+    "external retention scheduling reconciliation",
+    "wider legacy owner authorization and finance/storage semantics",
+    "actual performance measurements"
+  ],
+  "restrictions": [
+    "no wholesale merge",
+    "no installation or migration registration",
+    "no deployment or hosted mutation",
+    "no paid AI or service activation",
+    "no specialist workflow import",
+    "union deployment exclusions by master"
+  ]
+}
