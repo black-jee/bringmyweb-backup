@@ -55,11 +55,23 @@ export function historyPresentation(row){
  return {status:labels[row.payment_status],term:(row.order_kind==="upgrade"?"Upgrade · ":row.price_reason==="flex"?"Flex Publish · ":row.price_reason==="monthly"?"Monthly · ":"")+row.duration_days+(row.duration_days===1?" day":" days"),showPeriod:row.period_source!=="unavailable",recovery,mode:row.source_lane==="legacy_publishing"?"Legacy publishing record · provider mode not established":"Razorpay Test Mode",paidLabel:row.recorded_paid_amount_minor!==null?(row.source_lane==="legacy_publishing"?"Historically recorded amount":"Recorded paid amount"):null,refundLabel:row.refund_review_status==="open"?"Review open — no refund confirmation":row.refund_review_status==="closed"?"Review closed — not proof of refund":row.payment_status==="refund_review"?"Refund status needs review":null};
 }
 
-export async function fetchHistoryPage(client,projectId,cursor=null,limit=25){
+// Bound the read even when a transport does not honor cancellation. Never retry
+// automatically or reinterpret a timed-out history read as an empty ledger.
+async function readHistory(client,args,timeoutMs){
+ const controller=new AbortController();let timer;
+ try{
+  const query=client.rpc("get_my_commercial_test_billing_history",args);
+  const request=typeof query?.abortSignal==="function"?query.abortSignal(controller.signal):query;
+  return await Promise.race([Promise.resolve(request),new Promise((_,reject)=>{
+   timer=setTimeout(()=>{reject(Error("history_unavailable"));controller.abort();},timeoutMs);
+  })]);
+ }finally{clearTimeout(timer);}
+}
+export async function fetchHistoryPage(client,projectId,cursor=null,limit=25,timeoutMs=12000){
  if(projectId!==null&&!isUuid(projectId))throw Error("history_project_invalid");
  if(!Number.isInteger(limit)||limit<1||limit>100)throw Error("history_page_size_invalid");
  if(cursor!==null&&(!isDate(cursor.p_before_created_at)||!isUuid(cursor.p_before_order_id)||!["test_base","test_upgrade","legacy_publishing","commercial_upgrade"].includes(cursor.p_before_lane)))throw Error("history_cursor_invalid");
- const {data,error}=await client.rpc("get_my_commercial_test_billing_history",{p_project_id:projectId,p_limit:limit,...(cursor?{p_before_created_at:cursor.p_before_created_at,p_before_order_id:cursor.p_before_order_id,p_before_lane:cursor.p_before_lane}:{})});
+ const {data,error}=await readHistory(client,{p_project_id:projectId,p_limit:limit,...(cursor?{p_before_created_at:cursor.p_before_created_at,p_before_order_id:cursor.p_before_order_id,p_before_lane:cursor.p_before_lane}:{})},timeoutMs);
  if(error)throw Error("history_unavailable");
  const rows=validateHistoryPage(data,projectId,limit);
  if(cursor&&rows.some(r=>r.order_id===cursor.p_before_order_id&&r.source_lane===cursor.p_before_lane))throw Error("history_cursor_repeated");
