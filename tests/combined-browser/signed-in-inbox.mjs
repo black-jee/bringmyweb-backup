@@ -23,7 +23,7 @@ const browser=await chromium.launch({headless:true});await mkdir("artifacts/comb
 try{
 for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],[1024,600],[1280,800],[1440,900],[1920,1080],[844,390]]){
  const primary=width===390||width===1440,ctx=await browser.newContext({viewport:{width,height},serviceWorkers:"block",reducedMotion:"reduce"});
- const legacy=[],responses=[],requests=[],loadedDrafts=[],unexpected=[],errors=[],names={[a]:"Owner A",[b]:"Owner B"};let published=doc,createdProject=null,createdDraft=null,createAttempts=0,expectedCreation=null,saveAttempts=0,savePayload=null;
+ const legacy=[],responses=[],requests=[],loadedDrafts=[],unexpected=[],errors=[],names={[a]:"Owner A",[b]:"Owner B"};let published=doc,createdProject=null,createdDraft=null,createAttempts=0,expectedCreation=null,saveAttempts=0,savePayload=null,structuredAttempts=[];
  try{
  await ctx.route("**/*",async route=>{
   const q=route.request(),u=new URL(q.url()),method=q.method(),path=u.pathname;
@@ -39,14 +39,22 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
   if(path==="/auth/v1/token"&&method==="POST"&&query.get("grant_type")==="password")return body.email===A.user.email?reply(200,A):body.email===B.user.email?reply(200,B):deny();
   if(path==="/auth/v1/user"&&actor&&["GET","PUT"].includes(method)){if(method==="PUT"){assert.equal(actor,a);assert.deepEqual(body,{password:"FixtureNewPassword123!"});}return reply(200,actor===a?A.user:B.user);}
   if(path==="/auth/v1/logout"&&actor&&method==="POST")return reply(204,null);
-  if(path==="/rest/v1/rpc/get_published_site"&&method==="POST")return reply(200,body.p_slug===slug?[{project_id:p,document:published,privacy_configs:published===structured?privacy:{}}]:[]);
+  if(path==="/rest/v1/rpc/get_public_site_availability"&&method==="POST"){assert.deepEqual(Object.keys(body),["p_slug"]);assert.ok(body.p_slug===slug||body.p_slug===createdProject?.slug);return reply(200,body.p_slug===slug?"available":"unavailable");}
+  if(path==="/rest/v1/rpc/get_published_site"&&method==="POST"){assert.deepEqual(Object.keys(body),["p_slug"]);assert.ok(body.p_slug===slug||body.p_slug===createdProject?.slug);return reply(200,body.p_slug===slug?[{project_id:p,document:published,privacy_configs:published===structured?{[form.formId+"@"+form.formVersion]:privacy}:{}}]:[]);}
   if(path==="/rest/v1/rpc/submit_site_enquiry"&&method==="POST"){
    if(body.p_slug!==slug||published!==doc)return deny();
    legacy.push({id:"40000000-0000-4000-8000-000000000001",project_id:p,owner_user_id:a,sender_name:body.p_sender_name,sender_email:body.p_sender_email,sender_phone:body.p_sender_phone,message:body.p_message,created_at:stamp});return reply(200,legacy.at(-1).id);
   }
   if(path==="/rest/v1/rpc/submit_site_form"&&method==="POST"){
    const s=body.p_submission;if(body.p_slug!==slug||published!==structured||s?.privacyChoices?.respond_to_enquiry!==true)return deny();
-   responses.push({id:"50000000-0000-4000-8000-000000000001",project_id:p,owner_user_id:a,form_id:s.formId,form_version:s.formVersion,form_title_snapshot:s.formTitleSnapshot,answers_snapshot:s.answers,summary_snapshot:s.summary,status:"unread",submitted_at:stamp,expires_at:null,retention_anchor_pending:true});return reply(200,responses.at(-1).id);
+   assert.equal(s.formId,form.formId);assert.equal(s.formVersion,form.formVersion);assert.equal(s.noticeVersion,privacy.noticeVersion);assert.equal(actor,null);
+   structuredAttempts.push(structuredClone(s));
+   if(structuredAttempts.length===1){
+    // Simulate accepted storage with a lost confirmation, not a second row.
+    responses.push({id:"50000000-0000-4000-8000-000000000001",project_id:p,owner_user_id:a,form_id:s.formId,form_version:s.formVersion,form_title_snapshot:s.formTitleSnapshot,answers_snapshot:s.answers,summary_snapshot:s.summary,status:"unread",submitted_at:stamp,expires_at:null,retention_anchor_pending:true});
+    return reply(503,{code:"P0001",message:"Synthetic confirmation lost"});
+   }
+   assert.equal(structuredAttempts.length,2);assert.deepEqual(s,structuredAttempts[0]);return reply(200,responses[0].id);
   }
   if(!actor){unexpected.push(method+" unauthenticated "+path);return deny();}
   const filter=(xs,key)=>{const v=query.get(key);if(!v)return xs;if(v.startsWith("eq."))return xs.filter(x=>String(x[key])===v.slice(3));if(v.startsWith("in.("))return xs.filter(x=>v.slice(4,-1).split(",").includes(String(x[key])));throw Error("Unexpected filter "+key);};
@@ -122,8 +130,11 @@ for(const [width,height] of [[320,700],[360,800],[390,844],[412,915],[768,1024],
   const values={full_name:"Synthetic structured visitor",email:"structured@example.test",phone:"",subject:"Structured subject",message:"Structured answer to exact owner"};
   for(const field of form.fields){assert.ok(Object.hasOwn(values,field.fieldId));if(values[field.fieldId])await uf.locator('[name="'+field.fieldId+'"]').fill(values[field.fieldId]);}
   await uf.locator('button[type="submit"]').click();assert.equal(responses.length,0);
+  assert.equal(structuredAttempts.length,0);
   await uf.locator('[name="privacy_consent_respond_to_enquiry"]').check();await uf.locator('button[type="submit"]').click();
-  await uf.getByRole("status").filter({hasText:form.successMessage?.headline||"Your response has been received."}).waitFor();assert.equal(responses.length,1);
+  await uf.getByRole("alert").filter({hasText:"Your response could not be confirmed"}).waitFor();assert.equal(responses.length,1);assert.equal(structuredAttempts.length,1);
+  await uf.locator('button[type="submit"]').click();
+  await uf.getByRole("status").filter({hasText:form.successMessage?.headline||"Your response has been received."}).waitFor();assert.equal(responses.length,1);assert.equal(structuredAttempts.length,2);assert.deepEqual(structuredAttempts[0],structuredAttempts[1]);
   await login(A,"/studio?page=inbox&project="+p,true);
   const card=page.locator(".dimw-unified-response-card").filter({hasText:"Synthetic structured visitor"});await card.waitFor();
   assert.match(await card.innerText(),/Structured answer to exact owner/);
