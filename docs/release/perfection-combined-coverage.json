@@ -93,7 +93,8 @@
       "Chat 10: 52/52 captured trigger definitions (no missing/duplicate), 188/188 exact table constraints, 12/12 scoped external FKs, 41/41 captured trigger/helper definitions matched in source, eight include edges and nine SQL staging paths. Mandatory source inventory check exact blob 2158b1fc39ff4aaee59c4d9f4bc26a6f241d0912 passed 8/8 controlled outcomes including seven missing/duplicated source/edge cases denied. Not SQL execution; no registration or network gate advanced. Nine combined runner bodies parsed and workflow invocations verified once each; actual draft adapter signature checked. Source completeness cannot substitute for isolated runtime evidence.",
       "Chat 10 reconciled simultaneous catalog verification and offline route-inspection hardening. Reviewed protected support/commercial/publishing fixture psql command shapes against local adapter and loopback requirements. Actual local capability probes: psql/postgres/docker/deno absent, unshare -n true denied, GitHub DNS no result, no full checkout. Original main registration rechecked: 404. Unavoidable execution/registration blocker; all gates retained.",
       "Chat 8 reviewed all nine combined browser sources for deny-by-default routing and service-worker block, all nine JavaScript bodies parsed (imports removed); rechecked combined SQL include tree, new qualified-name dependency scan and source inventory. No integrated execution.",
-      "Chat 9: Independent workflow path audit at 807f6de374fa296fc081d8369e0615f5cebb3248: complete recursive tree, all 81 explicit source paths plus four enumerated dynamic commercial financial fixture paths exist (85/85). Three distinct GitHub Actions pinned to full commit hashes; no secrets-context expression; trigger only workflow_dispatch with mandatory exact expected_sha. Six job timeout ceilings total 73 runner-minutes before billing/rounding/retries, not measured usage. Reviewed actual psql callers for support, publishing and commercial refund concurrency, and actual build/support browser environment references; no missing reviewed adapter flags/paths in those callers. All nine new browser runners have service-worker blocking and request interception in source; no actual browser execution. This is not exhaustive runtime or dependency/cache proof."
+      "Chat 9: Independent workflow path audit at 807f6de374fa296fc081d8369e0615f5cebb3248: complete recursive tree, all 81 explicit source paths plus four enumerated dynamic commercial financial fixture paths exist (85/85). Three distinct GitHub Actions pinned to full commit hashes; no secrets-context expression; trigger only workflow_dispatch with mandatory exact expected_sha. Six job timeout ceilings total 73 runner-minutes before billing/rounding/retries, not measured usage. Reviewed actual psql callers for support, publishing and commercial refund concurrency, and actual build/support browser environment references; no missing reviewed adapter flags/paths in those callers. All nine new browser runners have service-worker blocking and request interception in source; no actual browser execution. This is not exhaustive runtime or dependency/cache proof.",
+      "Chat 10 independently verified active manual registration, two actual historical nondefault manual runs, exact canonical and registered bytes and 20/20 current preflight controlled decisions. Source review completed, live input and runtime proof pending; current real candidate rejected. Original main unchanged and no CI dispatch. No repository creation or settings change."
     ]
   },
   "network_isolation": {
@@ -144,6 +145,19 @@
     "repository": "black-jee/bringmyweb-backup",
     "workflow_id": 435020170,
     "source_workflow_path": ".github/workflows/perfection-combined-validation.yml",
-    "workflow_blob": "33c83f6b26bda0fc04d88ee809dbd9c761a1c571"
+    "workflow_blob": "33c83f6b26bda0fc04d88ee809dbd9c761a1c571",
+    "independent_review": {
+      "state": "source_review_completed_runtime_pending",
+      "checkpoint": "c995e8aaeaf7bfca299dfad5b9a6d934e521ec54",
+      "workflow_blob": "33c83f6b26bda0fc04d88ee809dbd9c761a1c571",
+      "preflight_blob": "92225e3366ce485ba71d890ea63184ebf7a72dd0",
+      "evidence": [
+        "GitHub GET workflow 435020170: active, exact registered manual-validation.yml path.",
+        "GitHub GET runs 47062836536 and 47031178725: same workflow ID/path, workflow_dispatch, two distinct nondefault branches, success. Both historical jobs succeeded; neither proves new input acceptance.",
+        "Canonical and registered workflow contents identical; only workflow_dispatch with required expected_sha input, contents read, checkout persist-credentials false. Main remains 5260ec5859a0e7506566bebe7976b759129c8cbd.",
+        "Exact current preflight executed as controlled JavaScript body with retrieved files and injected mock Git/environment/event; 20/20 expected decisions (one synthetic ready acceptance and 19 rejections including current real blocked coverage, wrong repo/workflow/ref/SHA, wrong or missing input, changed bytes/blobs, open network/registration, missing gate, protected/unapproved paths and deployment enabled)."
+      ],
+      "limitations": "Actual server input handling for new expected_sha, namespace/mount/cache and full acceptance unexecuted. Local git DNS unavailable, Docker/PostgreSQL/Deno unavailable, unshare denied. No dispatch capability in connector; no trial dispatch. Keep mandatory gates closed and do not treat historical runs or synthetic checks as final approval."
+    }
   }
 }
