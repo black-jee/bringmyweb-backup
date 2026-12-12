@@ -267,4 +267,64 @@ try{
   console.log("PASS approved guided experience",template,viewport.width,"live answers, palette, existing draft save");
   await ctx.close();
  }
+
+ // Dedicated success fixture: existing interiors and persistence; no backend calls.
+ for(const template of ["bio","skill"])for(const viewport of [{width:390,height:844},{width:1280,height:900}]){
+  const context=await browser.newContext({viewport}),page=await context.newPage(),errors=[],external=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await context.route("**/*",route=>{const url=route.request().url();if(url.startsWith("http://127.0.0.1:4178/"))return route.continue();external.push(url);return route.abort();});
+  const capture=async name=>{const panel=page.locator(".ss-direct-context-menu");await panel.waitFor();const r=await panel.boundingBox();assert.ok(r&&r.width>0&&r.height>0&&r.x>=-1&&r.x+r.width<=viewport.width+1);await page.screenshot({path:"artifacts/guided/"+template+"-"+viewport.width+"-assurance-"+name+".png"});};
+  const ready=async()=>{await page.locator(".guided-question, .ss-editor-content-action").first().waitFor();if(await page.locator(".guided-question").count())await page.getByRole("button",{name:"Skip setup",exact:true}).click();};
+  const type=template==="bio"?"products":"services",noun=template==="bio"?"product":"course";
+  await page.goto("http://127.0.0.1:4178/tests/creative-studio-browser/index.html?template="+template+"&assurance=1");
+  await ready();
+  await page.locator(".ss-editor-layout-action").click();
+  await page.locator('.bio-ps5-dock [data-tool="colours"]').click();
+  await capture("colours");
+  const palette=page.locator('.bio-palette-card[aria-pressed="false"]').first();
+  await palette.click();
+  await page.getByRole("button",{name:"Apply design",exact:true}).click();
+  await page.getByRole("button",{name:"Close tool",exact:true}).click();
+  await page.locator('.ss-direct-canvas [data-section-type="hero"]').first().click();
+  const layout=page.locator('.ss-direct-rail button[data-design-id][aria-pressed="false"]').first();
+  await layout.click();
+  await capture("layout");
+  await page.getByRole("button",{name:"Cancel preview",exact:true}).click();
+  assert.equal(await page.getByRole("button",{name:"Apply layout",exact:true}).isDisabled(),true);
+  await layout.click();
+  await page.getByRole("button",{name:"Apply layout",exact:true}).click();
+  await page.locator('.bio-ps5-dock [data-tool="settings"]').click();
+  await capture("settings");
+  const phone=page.locator(".bio-tool-dock").getByLabel("Phone",{exact:true});
+  await phone.fill("+91 98765 43210");
+  await page.locator('.bio-ps5-dock [data-tool="products"]').click();
+  await page.locator(".flow-items-heading").getByRole("button",{name:"Add "+noun}).click();
+  await page.locator(".flow-item-add-form input").fill("Persistent fixture "+noun);
+  await page.locator(".flow-item-add-form").getByRole("button",{name:"Continue",exact:true}).click();
+  await page.locator(".flow-item-live").waitFor();
+  const png=await page.evaluate(()=>{const c=document.createElement("canvas");c.width=64;c.height=64;c.getContext("2d").fillRect(0,0,64,64);return c.toDataURL("image/png").split(",")[1];});
+  await page.locator('.flow-items input[type="file"]').setInputFiles({name:"fixture.png",mimeType:"image/png",buffer:Buffer.from(png,"base64")});
+  await page.getByRole("dialog",{name:"Adjust photo"}).getByRole("button",{name:"Apply photo"}).click();
+  await page.locator(".flow-item-photo img").waitFor();
+  assert.equal(await page.evaluate(()=>window.flowFixture.uploads),1);
+  await capture("successful-photo");
+  await page.locator(".bio-product-complete").getByRole("button",{name:"Save "+noun,exact:true}).click();
+  await page.locator(".flow-item-grid").waitFor();
+  const saved=await page.evaluate(()=>window.flowFixture.document);
+  assert.equal(saved.sections.find(s=>s.type==="contact_info").props.phone,"+91 98765 43210");
+  assert.equal(saved.sections.find(s=>s.type===type).props.items.find(i=>i.title==="Persistent fixture "+noun).assetId,"ast_fixture_photo");
+  await page.locator(".bio-ps5-done").click();
+  await page.reload();await ready();
+  await page.locator(".ss-editor-content-action").click();
+  await page.locator(".flow-content-list button").filter({hasText:template==="bio"?"Your products":"Your courses"}).click();
+  await page.locator(".flow-item-grid button").filter({hasText:"Persistent fixture "+noun}).click();
+  await page.locator(".flow-item-photo img").waitFor();
+  assert.ok(await page.locator(".flow-item-photo img").evaluate(img=>img.complete&&img.naturalWidth>0));
+  await capture("reopened-photo");
+  assert.deepEqual(errors,[]);
+  assert.equal(external.filter(url=>/supabase\.co|razorpay\.com|wa\.me/.test(url)).length,0);
+  assert.equal(await page.evaluate(()=>window.flowFixture.publications),0);
+  console.log("PASS assurance",template,viewport.width,"colours, layout, settings, simulated successful crop upload and reopened draft");
+  await context.close();
+ }
 }finally{await browser.close();}
