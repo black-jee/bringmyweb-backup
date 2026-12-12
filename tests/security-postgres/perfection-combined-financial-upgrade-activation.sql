@@ -492,5 +492,52 @@ begin
  set constraints private.commercial_upgrade_credit_complete,private.commercial_upgrade_settlement_complete,private.commercial_upgrade_receipt_requires_billing,private.commercial_upgrade_ledger_requires_activation immediate;
  if not exists(select 1 from public.site_billing_accounts b where b.project_id=p and private.commercial_test_billing_matches_upgrade(b)) or not exists(select 1 from private.commercial_test_upgrade_activations where reservation_id=r and clearance_id=cl) then raise exception 'Exact upgraded entitlement not established in fixture';end if;
 end $full_upgrade_activation$;
+-- Independently verified exact Testing001 authorization metadata.
+do $upgrade_parent_acl$
+declare n text; role_name text; obj oid; matches integer; expected_policies integer; priv text;
+begin
+ foreach n in array array['commercial_test_upgrade_activation_release','commercial_test_upgrade_review_archives','commercial_test_upgrade_review_jobs','site_legal_acceptance_settings','site_legal_acceptances','site_legal_policy_bundles','site_legal_policy_texts','site_customer_support_tickets'] loop
+  select c.oid into strict obj from pg_class c join pg_namespace s on s.oid=c.relnamespace where s.nspname='private' and c.relname=n and c.relkind='r';
+  expected_policies:=case when n='site_customer_support_tickets' then 1 else 0 end;
+  if not exists(select 1 from pg_class c where c.oid=obj and pg_get_userbyid(c.relowner)='postgres' and c.relacl::text='{postgres=arwdDxtm/postgres}' and c.relrowsecurity and not c.relforcerowsecurity)
+    or (select count(*) from pg_policy where polrelid=obj)<>expected_policies
+    or exists(select 1 from pg_attribute where attrelid=obj and attnum>0 and not attisdropped and attacl is not null)
+  then raise exception 'Upgrade private parent authorization mismatch: %',n;end if;
+  foreach role_name in array array['anon','authenticated','service_role'] loop
+   if has_table_privilege(role_name,obj,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN') or has_any_column_privilege(role_name,obj,'SELECT,INSERT,UPDATE,REFERENCES')
+   then raise exception 'Upgrade private parent role privilege: % %',n,role_name;end if;
+  end loop;
+ end loop;
+ obj:='public.site_drafts'::regclass;
+ if not exists(select 1 from pg_class c where c.oid=obj and pg_get_userbyid(c.relowner)='postgres' and c.relacl::text='{postgres=arwdDxtm/postgres,service_role=arwdDxtm/postgres,authenticated=r/postgres}' and c.relrowsecurity and not c.relforcerowsecurity)
+    or (select count(*) from pg_policy where polrelid=obj)<>3
+    or exists(select 1 from pg_attribute where attrelid=obj and attnum>0 and not attisdropped and attacl is not null)
+ then raise exception 'Draft parent authorization mismatch';end if;
+ foreach priv in array array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN'] loop
+  if has_table_privilege('anon',obj,priv)
+     or has_table_privilege('authenticated',obj,priv) is distinct from (priv='SELECT')
+     or not has_table_privilege('service_role',obj,priv)
+  then raise exception 'Draft table role privilege mismatch: %',priv;end if;
+ end loop;
+ if exists(
+  select 1 from (values
+   ('private','site_customer_support_tickets','site_customer_support_tickets_deny_direct_access','{public}','ALL','false','false'),
+   ('public','site_drafts','owners create their site drafts','{authenticated}','INSERT',null,'(( SELECT private.is_active_account_for_write() AS is_active_account_for_write) AND (( SELECT auth.uid() AS uid) = owner_user_id))'),
+   ('public','site_drafts','owners read their site drafts','{authenticated}','SELECT','(( SELECT private.is_active_account() AS is_active_account) AND (( SELECT auth.uid() AS uid) = owner_user_id))',null),
+   ('public','site_drafts','owners update their site drafts','{authenticated}','UPDATE','(( SELECT private.is_active_account_for_write() AS is_active_account_for_write) AND (( SELECT auth.uid() AS uid) = owner_user_id))','(( SELECT private.is_active_account_for_write() AS is_active_account_for_write) AND (( SELECT auth.uid() AS uid) = owner_user_id))')
+  ) e(s,t,p,r,c,q,w)
+  where not exists(select 1 from pg_policies x where x.schemaname=e.s and x.tablename=e.t and x.policyname=e.p and x.roles::text=e.r and x.cmd=e.c and x.permissive='PERMISSIVE' and x.qual is not distinct from e.q and x.with_check is not distinct from e.w)
+ ) then raise exception 'Exact draft/support policy parity mismatch';end if;
+ foreach n in array array['commercial_test_require_archived_upgrade_review','commercial_test_require_upgrade_clearance','commercial_test_upgrade_segment_credit','site_legal_action_allowed','commercial_test_validate_upgrade_capture','commercial_test_guard_upgrade_activation','commercial_test_guard_upgrade_settlement_insert'] loop
+  select count(*) into matches from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='private' and p.proname=n;
+  if matches<>1 then raise exception 'Missing or ambiguous upgrade function: %',n;end if;
+  select p.oid into strict obj from pg_proc p join pg_namespace s on s.oid=p.pronamespace where s.nspname='private' and p.proname=n;
+  if not exists(select 1 from pg_proc p where p.oid=obj and pg_get_userbyid(p.proowner)='postgres' and p.proacl::text='{postgres=X/postgres}')
+  then raise exception 'Upgrade function ACL mismatch: %',n;end if;
+  foreach role_name in array array['anon','authenticated','service_role'] loop
+   if has_function_privilege(role_name,obj,'EXECUTE') then raise exception 'Upgrade function role privilege: % %',n,role_name;end if;
+  end loop;
+ end loop;
+end $upgrade_parent_acl$;
 rollback to savepoint full_upgrade_activation_guard_replay;
 \echo EXACT_UPGRADE_ACTIVATION_AND_SETTLEMENT_GUARDS_PREPARED
