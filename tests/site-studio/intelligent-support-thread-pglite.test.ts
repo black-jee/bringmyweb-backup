@@ -26,7 +26,7 @@ Deno.test("two-way support: gates, ownership, AAL2, replay, reopening, refunds a
  await db.exec("reset role; update private.site_customer_support_settings set threads_enabled=true");
  assert.equal(await get("select has_table_privilege('authenticated','private.site_support_thread_messages','SELECT') v"),false);
  assert.equal(await get("select has_function_privilege('anon','public.read_support_thread(uuid,boolean,bigint)','EXECUTE') v"),false);
- await who(b);await assert.rejects(read(ticket),/support_thread_unavailable/);
+ await who(b);await assert.rejects(get("select public.list_support_thread_activity() v"),/Owner access required/);await assert.rejects(read(ticket),/support_thread_unavailable/);
  await assert.rejects(send(ticket,false,k(1),"intrusion"),/support_thread_unavailable/);
  await assert.rejects(read(ticket,true),/Owner access required/);
  await who(o);await assert.rejects(read(ticket,true),/Owner access required/);
@@ -40,9 +40,18 @@ Deno.test("two-way support: gates, ownership, AAL2, replay, reopening, refunds a
  await assert.rejects(send(ticket,true,k(4),"closed owner reply"),/support_thread_status_changed/);
  await who(a);const thread=await read(ticket);assert.equal(thread.messages.length,2);assert.ok(!JSON.stringify(thread).includes("private secret"));
  await assert.rejects(send(ticket,false,k(5),"still broken"),/support_thread_reopen_required/);
- assert.equal((await send(ticket,false,k(5),"still broken",true)).status,"in_progress");
+ const reopened=await send(ticket,false,k(5),"still broken",true);assert.equal(reopened.status,"in_progress");assert.equal((await send(ticket,false,k(5),"still broken",true)).message_id,reopened.message_id);
  await db.exec("reset role");
  assert.equal(await get("select count(*)::int v from private.site_customer_support_ticket_events where ticket_id=$1 and new_status='in_progress'",[ticket]),1);
+ await db.query("update private.site_support_thread_limits set request_count=20 where actor_user_id=$1",[a]);
+ await who(a);assert.equal((await send(ticket,false,k(5),"still broken",true)).message_id,reopened.message_id);
+ await assert.rejects(send(ticket,false,k(20),"too many"),/support_thread_rate_limited/);
+ await db.exec("reset role");
+ await db.query("insert into private.site_support_thread_messages(ticket_id,actor_user_id,sender,request_key,body) select $1,$2,'owner',gen_random_uuid(),'synthetic page' from generate_series(1,51)",[ticket,o]);
+ await who(a);const recent=await read(ticket);assert.equal(recent.messages.length,50);assert.ok(recent.next_before);
+ const older=await read(ticket,false,recent.next_before);assert.equal(older.messages.length,4);assert.equal(older.next_before,null);
+ assert.equal(new Set([...recent.messages,...older.messages].map((m:any)=>m.id)).size,54);
+ await db.exec("reset role");
  await db.query("update private.site_customer_support_tickets set test_refund_payment_id='synthetic-refund' where id=$1",[ticket]);
  await who(a);await assert.rejects(read(ticket),/support_thread_unavailable/);
  await who(o,"aal2");await assert.rejects(send(ticket,true,k(6),"financial ticket"),/support_thread_unavailable/);

@@ -1,3 +1,4 @@
+import {supportRequestKey,clearSupportRequestKey} from "../support-request-key.js";
 const states=new Set(["new","in_progress","resolved","closed"]);
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const id=/^[1-9][0-9]*$/;
@@ -26,4 +27,21 @@ export function mergeThreadMessages(older,current){
 export function validateActivity(data){
  if(!Array.isArray(data)||data.length>30||data.some(x=>!x||!uuid.test(x.ticket_id)||typeof x.subject!=="string"||!states.has(x.status)||!["customer","owner"].includes(x.last_sender)||typeof x.last_message_at!=="string"))throw Error("invalid_support_activity");
  return data;
+}
+
+export async function prepareReplyRequest(accountId,ticketId,owner,intent,cryptoApi,storage){
+ const request=await supportRequestKey(accountId,{p_project_id:ticketId,p_category:owner?"thread_owner":"thread_customer",p_subject:"reply",p_message:intent.body},cryptoApi,storage);
+ const slot=request.slot+":intent";
+ const raw=storage.getItem(slot);
+ let prior=null;
+ if(raw!==null){try{prior=JSON.parse(raw);}catch{throw Error("support_reply_retry_unavailable");}}
+ if(prior?.key===request.key&&typeof prior.reopen!=="boolean")throw Error("support_reply_retry_unavailable");
+ const reopen=prior?.key===request.key?prior.reopen:intent.reopen;
+ storage.setItem(slot,JSON.stringify({key:request.key,reopen}));
+ return {...request,reopen,intentSlot:slot};
+}
+export function clearReplyRequest(storage,request){
+ clearSupportRequestKey(storage,request);
+ const prior=JSON.parse(storage.getItem(request.intentSlot)||"null");
+ if(prior?.key===request.key)storage.removeItem(request.intentSlot);
 }

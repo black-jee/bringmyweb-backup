@@ -735,7 +735,7 @@ export default function BhavishyaDashboardApp() {
             <button type="button" className="bhavishya-secondary" disabled={supportBusy} onClick={() => void loadSupportTickets()}>Refresh inbox</button>
           </div>
           {supportError ? <p className="bhavishya-error" role="alert">{supportError}</p> : null}
-          {SUPPORT_THREADS_ENABLED&&verifiedOwnerId&&<SupportActivity key={verifiedOwnerId} client={supabase} accountId={verifiedOwnerId} onOpen={openSupportTicket}/>}
+          {SUPPORT_THREADS_ENABLED&&verifiedOwnerId&&<SupportActivity key={verifiedOwnerId} client={supabase} accountId={verifiedOwnerId} disabled={supportBusy} onOpen={openSupportTicket}/>}
           <div className="bhavishya-support-layout">
             <section className="bhavishya-support-list" aria-label="Support tickets">
               {supportBusy && !supportTickets.length ? <p>Loading private inbox…</p> : supportTickets.length ? supportTickets.map((ticket) => <button type="button" key={ticket.ticket_id} className={supportTicket?.ticket_id === ticket.ticket_id ? "is-selected" : ""} onClick={() => void openSupportTicket(ticket.ticket_id)}><strong>{ticket.subject}</strong><span>{ticket.customer_email}</span><small>{ticket.project_name || "General question"} · {ticket.status.replaceAll("_", " ")}</small></button>) : <p>No tickets in this view.</p>}

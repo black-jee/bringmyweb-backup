@@ -1,6 +1,5 @@
 import React,{useEffect,useId,useRef,useState} from "react";
-import {supportRequestKey,clearSupportRequestKey} from "../support-request-key.js";
-import {isClosed,validateThread,validateReply,replyIntent,mergeThreadMessages,validateActivity} from "./support-thread-model.js";
+import {isClosed,validateThread,validateReply,replyIntent,mergeThreadMessages,validateActivity,prepareReplyRequest,clearReplyRequest} from "./support-thread-model.js";
 import "./support-thread.css";
 export function SupportThread({client,ticketId,accountId,owner=false,statusHint,onConfirmed}){
  const field=useId();
@@ -21,11 +20,11 @@ export function SupportThread({client,ticketId,accountId,owner=false,statusHint,
   locked.current=true;setSending(true);setNotice("");setSendError("");
   let confirmed=false;
   try{
-   const request=await supportRequestKey(accountId,{p_project_id:ticketId,p_category:owner?"thread_owner":"thread_customer",p_subject:intent.reopen?"reopen":"reply",p_message:intent.body},globalThis.crypto,window.sessionStorage);
-   const r=await client.rpc("send_support_thread_message",{p_ticket:ticketId,p_as_owner:owner,p_request_key:request.key,p_body:intent.body,p_reopen:intent.reopen});
+   const request=await prepareReplyRequest(accountId,ticketId,owner,intent,globalThis.crypto,window.sessionStorage);
+   const r=await client.rpc("send_support_thread_message",{p_ticket:ticketId,p_as_owner:owner,p_request_key:request.key,p_body:intent.body,p_reopen:request.reopen});
    if(r.error)throw r.error;
    const result=validateReply(r.data,ticketId);confirmed=true;
-   try{clearSupportRequestKey(window.sessionStorage,request);}catch{}
+   try{clearReplyRequest(window.sessionStorage,request);}catch{}
    if(active.current){setDraft("");setNotice("Reply sent.");setPage(p=>p?{...p,status:result.status}:p);onConfirmed?.(result);await read();}
   }catch(e){if(active.current&&!confirmed){const msg=String(e?.message||"");setSendError(msg.includes("support_thread_rate_limited")?"Reply limit reached. Please try again later.":msg.includes("support_thread_status_changed")||msg.includes("support_thread_reopen_required")?"Ticket status changed. Refresh the conversation before continuing.":"Reply could not be confirmed. Refresh or retry the same message; do not send a duplicate.");} }
   finally{locked.current=false;if(active.current)setSending(false);}
@@ -48,10 +47,10 @@ export function SupportThread({client,ticketId,accountId,owner=false,statusHint,
   {sendError&&<p role="alert">{sendError}</p>}{notice&&<p role="status">{notice}</p>}
  </section>;
 }
-export function SupportActivity({client,accountId,onOpen}){
+export function SupportActivity({client,accountId,onOpen,disabled=false}){
  const [rows,setRows]=useState(null),[error,setError]=useState(""),[refresh,setRefresh]=useState(0),[loading,setLoading]=useState(true);
  useEffect(()=>{let active=true,inFlight=false;async function load(){if(inFlight)return;inFlight=true;setLoading(true);try{const r=await client.rpc("list_support_thread_activity");if(r.error)throw r.error;const data=validateActivity(r.data);if(active){setRows(data);setError("");}}catch{if(active){setRows(null);setError("Conversation activity is temporarily unavailable.");}}finally{inFlight=false;if(active)setLoading(false);}}void load();const timer=setInterval(load,30000);return()=>{active=false;clearInterval(timer);};},[client,accountId,refresh]);
  return <section className="bmw-support-thread" aria-label="Recent conversation activity"><header><div><h3>Recent conversation activity</h3><p>Up to 30 recently active requests. This is not an unread count.</p></div><button type="button" disabled={loading} onClick={()=>setRefresh(v=>v+1)}>Refresh</button></header>
  {loading&&<p role="status">Checking replies…</p>}{error&&<p role="alert">{error}</p>}{rows?.length===0&&!loading&&<p>No replies yet.</p>}
- {rows?.map(r=><button key={r.ticket_id} type="button" className="bmw-thread-activity" onClick={()=>onOpen(r.ticket_id)}><strong>{r.subject}</strong><span>{r.last_sender==="customer"?"Latest reply from customer":"Latest reply from team"} · {r.status.replaceAll("_"," ")}</span><small>{new Date(r.last_message_at).toLocaleString()}</small></button>)}</section>;
+ {rows?.map(r=><button key={r.ticket_id} type="button" className="bmw-thread-activity" disabled={disabled} onClick={()=>onOpen(r.ticket_id)}><strong>{r.subject}</strong><span>{r.last_sender==="customer"?"Latest reply from customer":"Latest reply from team"} · {r.status.replaceAll("_"," ")}</span><small>{new Date(r.last_message_at).toLocaleString()}</small></button>)}</section>;
 }

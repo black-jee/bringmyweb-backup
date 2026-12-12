@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
-import {SUPPORT_THREADS_ENABLED,replyIntent,validateReply,validateThread,mergeThreadMessages,validateActivity} from "../../src/site-studio/intelligent-support/support-thread-model.js";
+import {SUPPORT_THREADS_ENABLED,replyIntent,validateReply,validateThread,mergeThreadMessages,validateActivity,prepareReplyRequest,clearReplyRequest} from "../../src/site-studio/intelligent-support/support-thread-model.js";
 const ticket="10000000-0000-4000-8000-000000000001";
 const row=(id,sender="customer")=>({id,sender,body:"test",created_at:"2026-12-12T00:00:00Z"});
 const page={ticket_id:ticket,subject:"Help",original:"Original",original_at:"2026-12-12T00:00:00Z",status:"new",messages:[row("1")],next_before:null};
@@ -15,3 +15,13 @@ test("confirmed response must match ticket and positive message identity",()=>{a
 test("older pages merge without duplicate or numeric precision loss",()=>assert.deepEqual(mergeThreadMessages([row("9007199254740992"),row("2")],[row("9007199254740993"),row("2")]).map(r=>r.id),["2","9007199254740992","9007199254740993"]));
 test("activity invalid data is not an empty inbox",()=>{assert.throws(()=>validateActivity(null));assert.deepEqual(validateActivity([]),[]);assert.throws(()=>validateActivity([{ticket_id:ticket,last_sender:"internal"}]));});
 test("integration preserves refund and internal notes and gates threads",async()=>{const read=p=>readFile(new URL("../../"+p,import.meta.url),"utf8");const [customer,owner,sql]=await Promise.all([read("src/site-studio/SiteStudioWorkspace.jsx"),read("src/site-studio/BhavishyaDashboardApp.jsx"),read("supabase/proposals/intelligent-support-threads.sql")]);assert.match(customer,/SUPPORT_THREADS_ENABLED&&/);assert.match(customer,/create_my_support_ticket_idempotent/);assert.match(customer,/<FinanceHistory client=\{supabase\} sites=\{sites\} refundOnly\/>/);assert.match(owner,/SUPPORT_THREADS_ENABLED&&/);assert.match(owner,/Internal notes \(BHAVISHYA only\)/);assert.match(sql,/threads_enabled boolean not null default false/);assert.match(sql,/test_refund_payment_id/);assert.doesNotMatch(sql,/finance_v2_|razorpay/);});
+test("uncertain reopen retry retains original UUID and reopen intent across status changes",async()=>{
+ const map=new Map();const storage={getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};
+ const account="10000000-0000-4000-8000-000000000002";
+ const first=await prepareReplyRequest(account,ticket,false,{body:"Same message",reopen:true},globalThis.crypto,storage);
+ const retry=await prepareReplyRequest(account,ticket,false,{body:"Same message",reopen:false},globalThis.crypto,storage);
+ assert.equal(retry.key,first.key);assert.equal(retry.reopen,true);assert.ok(!JSON.stringify([...map]).includes("Same message"));
+ clearReplyRequest(storage,retry);assert.equal(map.size,0);
+ const next=await prepareReplyRequest(account,ticket,false,{body:"Same message",reopen:false},globalThis.crypto,storage);
+ assert.notEqual(next.key,first.key);assert.equal(next.reopen,false);
+});
