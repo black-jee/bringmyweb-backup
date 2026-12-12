@@ -9,7 +9,7 @@ permissions:
 jobs:
   focused:
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 12
     services:
       postgres:
         image: postgres:17.11
@@ -53,3 +53,27 @@ jobs:
       - name: Actual Edge endpoint runtime and access gates
         if: always()
         run: npx --yes deno@2.9.6 test --node-modules-dir=auto supabase/functions/support-provider/index_test.ts
+      - name: Install locked frontend and synthetic browser runner
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --package-lock=false playwright@1.57.0
+          npx playwright install --with-deps chromium
+      - name: Mounted provider mobile and desktop gates
+        env:
+          VITE_SITE_STUDIO_DEPLOYMENT_ENVIRONMENT: preview
+          VITE_SUPABASE_URL: https://vctyqqzedytovfsayqae.supabase.co
+        run: |
+          set -euo pipefail
+          for enabled in false true; do
+            VITE_SITE_SUPPORT_PROVIDER_ENABLED="$enabled" ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4179 --strictPort >/tmp/provider-vite.log 2>&1 &
+            server=$!
+            trap 'kill "$server" 2>/dev/null || true' EXIT
+            for i in $(seq 1 30); do
+              if curl --fail --silent http://127.0.0.1:4179/tests/support-browser/provider.html >/dev/null; then break; fi
+              sleep 1
+            done
+            PROVIDER_TEST_ENABLED="$enabled" node tests/support-browser/provider-run.mjs || { cat /tmp/provider-vite.log; exit 1; }
+            kill "$server"
+            wait "$server" || true
+            trap - EXIT
+          done
