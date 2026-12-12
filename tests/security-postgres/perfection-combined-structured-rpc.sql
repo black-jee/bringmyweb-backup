@@ -509,7 +509,24 @@ AS $function$
   select private.submit_site_form_internal(p_slug, p_submission)
 $function$;
 -- Exact public wrapper is invoker and internal definer; anonymous submission is intended.
+-- Reproduce observed function ACLs, including default-PUBLIC revocation.
+revoke all on function private.site_active_submission_form_document(jsonb),private.site_form_definition(jsonb,text,text),private.validate_site_form_privacy_config(jsonb,jsonb),private.submit_site_form_internal(text,jsonb),public.submit_site_form(text,jsonb) from public,anon,authenticated,service_role;
 grant execute on function public.submit_site_form(text,jsonb),private.submit_site_form_internal(text,jsonb) to anon,authenticated;
+grant execute on function public.submit_site_form(text,jsonb) to service_role;
+-- Reproduce observed snapshot and rate-table privileges/policies. Parent
+-- publication relation and its ACL/RLS are still synthetic in this replay.
+alter table public.site_privacy_config_versions enable row level security;
+revoke all on public.site_privacy_config_versions from public,anon,authenticated,service_role;
+grant select on public.site_privacy_config_versions to anon,authenticated;
+create policy "owners read published privacy snapshots" on public.site_privacy_config_versions for select to authenticated using(owner_user_id=(select auth.uid()));
+create policy "public reads only active publication privacy snapshots" on public.site_privacy_config_versions for select to anon,authenticated using(exists(select 1 from public.site_publications publication where publication.project_id=site_privacy_config_versions.project_id and publication.version_id=site_privacy_config_versions.site_version_id and publication.is_published=true and public.site_project_has_public_entitlement(publication.project_id)));
+alter table private.site_form_rate_limits enable row level security;
+revoke all on private.site_form_rate_limits from public,anon,authenticated,service_role;
+do $acl$ begin
+ if not has_function_privilege('anon','public.submit_site_form(text,jsonb)','EXECUTE') or not has_function_privilege('authenticated','private.submit_site_form_internal(text,jsonb)','EXECUTE') or not has_function_privilege('service_role','public.submit_site_form(text,jsonb)','EXECUTE') or has_function_privilege('service_role','private.submit_site_form_internal(text,jsonb)','EXECUTE') then raise exception 'Structured RPC ACL mismatch';end if;
+ if has_function_privilege('anon','private.site_form_definition(jsonb,text,text)','EXECUTE') or has_function_privilege('authenticated','private.validate_site_form_privacy_config(jsonb,jsonb)','EXECUTE') or has_function_privilege('service_role','private.site_active_submission_form_document(jsonb)','EXECUTE') then raise exception 'Private helper ACL mismatch';end if;
+ if has_table_privilege('anon','private.site_form_rate_limits','SELECT') or has_table_privilege('authenticated','private.site_form_rate_limits','SELECT') or has_table_privilege('service_role','private.site_form_rate_limits','SELECT') then raise exception 'Rate table exposed';end if;
+end $acl$;
 update public.site_versions set document='{"metadata":{"templatePackageId":"tpl_skillbridge_education_v1"},"sections":[{"id":"fixture-form","type":"universal_form","enabled":true,"props":{"formConfig":{"contractVersion":"1.0.0","formId":"contact-form","formVersion":"1.0.0","title":"Get in Touch","description":"Have a question or want to work together? Send us a message and we will get back to you soon.","category":"general","disclosureNotice":null,"visualTheme":{"surface":"#FAF8F5","cardSurface":"#FFFFFF","accentPrimary":"#6366F1","accentSoft":"#EDE9FE","borderRadius":"16px"},"fields":[{"fieldId":"full_name","type":"text","label":"Full Name","placeholder":"e.g. Aarav Sharma","helperText":null,"required":true,"validation":{"minLength":2,"maxLength":100},"display":{"width":"full","order":1,"autocomplete":"name"},"editing":{"canEditLabel":true,"canEditPlaceholder":true,"canToggleRequired":false,"canRemove":false,"canEditOptions":false}},{"fieldId":"email","type":"email","label":"Email Address","placeholder":"you@example.com","helperText":null,"required":true,"validation":{"format":"email","maxLength":254},"display":{"width":"half","order":2,"autocomplete":"email"},"editing":{"canEditLabel":true,"canEditPlaceholder":true,"canToggleRequired":true,"canRemove":true,"canEditOptions":false}},{"fieldId":"phone","type":"phone","label":"Phone Number","placeholder":"+91 98765 43210","helperText":"Optional — helpful if you prefer a quick call.","required":false,"validation":{"format":"e164_or_local_phone","minLength":7,"maxLength":22},"display":{"width":"half","order":3,"autocomplete":"tel"},"editing":{"canEditLabel":true,"canEditPlaceholder":true,"canToggleRequired":true,"canRemove":true,"canEditOptions":false}},{"fieldId":"subject","type":"text","label":"Subject","placeholder":"What is this regarding?","helperText":null,"required":false,"validation":{"minLength":2,"maxLength":140},"display":{"width":"full","order":4,"autocomplete":null},"editing":{"canEditLabel":true,"canEditPlaceholder":true,"canToggleRequired":true,"canRemove":true,"canEditOptions":false}},{"fieldId":"message","type":"textarea","label":"Message","placeholder":"Write your message here...","helperText":null,"required":true,"validation":{"minLength":5,"maxLength":2000},"display":{"width":"full","order":5,"rows":4,"autocomplete":null},"editing":{"canEditLabel":true,"canEditPlaceholder":true,"canToggleRequired":false,"canRemove":false,"canEditOptions":false}}],"approvedFieldPool":[{"fieldId":"full_name","type":"text","label":"Full Name","placeholder":"e.g. Aarav Sharma","helperText":null,"required":true,"validation":{"minLength":2,"maxLength":100},"display":{"width":"full","order":1,"autocomplete":"name"},"editing":{"canEditLabel":true,"canEditPlaceholder":true,"canToggleRequired":false,"canRemove":false,"canEditOptions":false}},{"fieldId":"email","type":"email","label":"Email Address","placeholder":"you@example.com","helperText":null,"required":true,"validation":{"format":"email","maxLength":254},"display":{"width":"half","order":2,"autocomplete":"email"},"editing":{"canEditLabel":true,"canEditPlaceholder":true,"canToggleRequired":true,"canRemove":true,"canEditOptions":false}},{"fieldId":"phone","type":"phone","label":"Phone Number","placeholder":"+91 98765 43210","helperText":"Optional — helpful if you prefer a quick call.","required":false,"validation":{"format":"e164_or_local_phone","minLength":7,"maxLength":22},"display":{"width":"half","order":3,"autocomplete":"tel"},"editing":{"canEditLabel":true,"canEditPlaceholder":true,"canToggleRequired":true,"canRemove":true,"canEditOptions":false}},{"fieldId":"subject","type":"text","label":"Subject","placeholder":"What is this regarding?","helperText":null,"required":false,"validation":{"minLength":2,"maxLength":140},"display":{"width":"full","order":4,"autocomplete":null},"editing":{"canEditLabel":true,"canEditPlaceholder":true,"canToggleRequired":true,"canRemove":true,"canEditOptions":false}},{"fieldId":"message","type":"textarea","label":"Message","placeholder":"Write your message here...","helperText":null,"required":true,"validation":{"minLength":5,"maxLength":2000},"display":{"width":"full","order":5,"rows":4,"autocomplete":null},"editing":{"canEditLabel":true,"canEditPlaceholder":true,"canToggleRequired":false,"canRemove":false,"canEditOptions":false}},{"fieldId":"company_name","type":"text","label":"Company / Organization","placeholder":"Your business name (optional)","helperText":null,"required":false,"validation":{"minLength":1,"maxLength":120},"display":{"width":"full","order":6,"autocomplete":"organization"},"editing":{"canEditLabel":true,"canEditPlaceholder":true,"canToggleRequired":true,"canRemove":true,"canEditOptions":false}}],"editingPolicy":{"allowTitleEdit":true,"allowDescriptionEdit":true,"allowSubmitLabelEdit":true,"allowFieldReorder":true,"allowAddFromPool":true,"allowRemoveFields":true,"minimumActiveFields":3,"lockedFieldIds":["full_name","message"],"conditionalContactRequirement":{"atLeastOneOf":["email","phone"],"errorMessage":"Keep at least Email Address or Phone Number enabled so visitors can be reached."}},"submitButtonLabel":"Send Message","submissionAdapter":{"adapterId":"dimw.unified.submission","adapterVersion":"1.0.0","inboxRouting":{"primarySubjectFieldId":"subject","senderNameFieldId":"full_name","senderEmailFieldId":"email","senderPhoneFieldId":"phone"},"legacyFallbackMode":"dual_write_compatible"},"successMessage":{"headline":"Message received","body":"Thank you for reaching out. We have received your message and will reply soon."}}}}]}'::jsonb where id='30000000-0000-4000-8000-000000000001';
 select set_config('fixture.structured_envelope','{"adapterId":"dimw.unified.submission","adapterVersion":"1.0.0","submissionId":"structured-fixture-001","formId":"contact-form","formVersion":"1.0.0","privacyNoticeVersion":"1.0.0","privacyChoices":{"respond_to_enquiry":true},"answers":[{"fieldId":"full_name","fieldType":"text","value":" Fixture visitor "},{"fieldId":"email","fieldType":"email","value":"VISITOR+FIXTURE@example.test"},{"fieldId":"phone","fieldType":"phone","value":""},{"fieldId":"subject","fieldType":"text","value":"Fixture subject"},{"fieldId":"message","fieldType":"textarea","value":"Fixture structured message"}]}'::jsonb::text,true);
 set local role anon;
@@ -549,3 +566,49 @@ end$$;
 reset role;
 do $$begin if (select coalesce(sum(request_count),0) from private.site_form_rate_limits)<>2 or (select count(*) from public.site_form_submissions where submission_key like 'structured-fixture-%')<>2 then raise exception 'Denied submission changed rows or rate budget';end if;end$$;
 \echo STRUCTURED_RPC_CONSENT_AND_RETENTION_PASSED
+
+-- Preserve the earlier expiry/retention assertions. Restore only synthetic
+-- entitlement and account state to exercise the newly submitted inbox row.
+update public.site_billing_accounts set billing_period_end=now()+interval '1 day' where project_id='20000000-0000-4000-8000-000000000001';
+select set_config('fixture.structured_document',(select document::text from public.site_versions where id='30000000-0000-4000-8000-000000000001'),true);
+update public.site_versions set document=jsonb_set(document,'{sections,0,enabled}','false') where id='30000000-0000-4000-8000-000000000001';
+set local role anon;
+do $disabled$ begin
+ begin perform public.submit_site_form('fixture-learning',jsonb_set(current_setting('fixture.structured_envelope')::jsonb,'{submissionId}','"structured-disabled-003"'));raise exception 'Disabled structured form accepted';exception when invalid_parameter_value then if sqlerrm<>'site_form_not_available' then raise;end if;end;
+end $disabled$;
+reset role;
+update public.site_versions set document=jsonb_set(current_setting('fixture.structured_document')::jsonb,'{metadata,templatePackageId}','"tpl_biostudio_v1"'),package_id='tpl_biostudio_v1' where id='30000000-0000-4000-8000-000000000001';
+set local role anon;
+do $bio$ begin
+ begin perform public.submit_site_form('fixture-learning',jsonb_set(current_setting('fixture.structured_envelope')::jsonb,'{submissionId}','"structured-bio-004"'));raise exception 'BioStudio structured form accepted';exception when invalid_parameter_value then if sqlerrm<>'site_form_not_available' then raise;end if;end;
+end $bio$;
+reset role;
+update public.site_versions set document=current_setting('fixture.structured_document')::jsonb,package_id='tpl_skillbridge_education_v1' where id='30000000-0000-4000-8000-000000000001';
+-- The original scoped fixture already checked synthetic deletion-pending denial.
+-- Temporarily restore that synthetic actor, then repeat against actual RPC rows.
+delete from private.account_deletion_jobs where user_id='10000000-0000-4000-8000-000000000002';
+set local role authenticated;
+select set_config('fixture.actor','10000000-0000-4000-8000-000000000003',true);
+do $foreign$ declare n int;begin
+ if exists(select 1 from public.site_form_submissions where submission_key='structured-fixture-001') then raise exception 'Actual RPC row leaked cross-owner';end if;
+ update public.site_form_submissions set status='archived' where submission_key='structured-fixture-001';get diagnostics n=row_count;if n<>0 then raise exception 'Foreign RPC row mutation accepted';end if;
+end $foreign$;
+select set_config('fixture.actor','10000000-0000-4000-8000-000000000002',true);
+do $owner$ declare n int;begin
+ if not exists(select 1 from public.site_form_submissions where submission_key='structured-fixture-001' and status='unread') then raise exception 'Actual owner inbox row absent';end if;
+ update public.site_form_submissions set status='read' where submission_key='structured-fixture-001';get diagnostics n=row_count;if n<>1 then raise exception 'Owner RPC row status update failed';end if;
+ begin update public.site_form_submissions set summary_snapshot='{}' where submission_key='structured-fixture-001';raise exception 'Owner answer rewrite accepted';exception when insufficient_privilege then null;end;
+end $owner$;
+reset role;
+insert into private.account_deletion_jobs values('10000000-0000-4000-8000-000000000002');
+set local role authenticated;
+do $inactive$ begin
+ if exists(select 1 from public.site_form_submissions where submission_key='structured-fixture-001') then raise exception 'Deletion-pending RPC row visible';end if;
+ update public.site_form_submissions set status='archived' where submission_key='structured-fixture-001';if found then raise exception 'Deletion-pending RPC row mutable';end if;
+end $inactive$;
+reset role;
+do $unchanged$ begin
+ if (select coalesce(sum(request_count),0) from private.site_form_rate_limits)<>2 or (select count(*) from public.site_form_submissions where submission_key like 'structured-fixture-%')<>2 then raise exception 'Disabled/BioStudio attempt changed rows or rate budget';end if;
+ if (select status from public.site_form_submissions where submission_key='structured-fixture-001')<>'read' then raise exception 'Actual inbox status isolation failed';end if;
+end $unchanged$;
+\echo STRUCTURED_RPC_VISIBILITY_OWNER_AND_ACL_PASSED
