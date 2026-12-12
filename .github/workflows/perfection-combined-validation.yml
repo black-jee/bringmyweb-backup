@@ -77,9 +77,15 @@ jobs:
           npm install --no-save --package-lock=false playwright@1.57.0
           npx playwright install --with-deps chromium
           python -m pip install playwright==1.57.0
+      - name: Support header geometry in offline browser namespace
+        run: |
+          bash scripts/run-combined-browser-offline.sh <<'BMW_OFFLINE'
+          set -euo pipefail
           python tests/support-browser/perfection-09-header.py
+          BMW_OFFLINE
       - name: Actual built landing with intercepted catalogue reads
         run: |
+          bash scripts/run-combined-browser-offline.sh <<'BMW_OFFLINE'
           set -euo pipefail
           ./node_modules/.bin/vite preview --base / --host 127.0.0.1 --port 4178 --strictPort > /tmp/combined-vite-4178.log 2>&1 &
           server=$!
@@ -87,11 +93,13 @@ jobs:
           for i in $(seq 1 30); do curl --fail --silent http://127.0.0.1:4178/ >/dev/null && break; sleep 1; done
           curl --fail --silent http://127.0.0.1:4178/ >/dev/null
           node tests/landing-browser/run.mjs || { cat /tmp/combined-vite-4178.log; exit 1; }
+          BMW_OFFLINE
       - name: My Sites, Studio, settled colours, owner and billing browser fixtures
         env:
           VITE_FINANCE_V2_REFUNDS_ENABLED: "true"
           VITE_SITE_CUSTOMER_SUPPORT_ENABLED: "true"
         run: |
+          bash scripts/run-combined-browser-offline.sh <<'BMW_OFFLINE'
           set -euo pipefail
           ./node_modules/.bin/vite  --base / --host 127.0.0.1 --port 4178 --strictPort > /tmp/combined-vite-4178.log 2>&1 &
           server=$!
@@ -113,12 +121,14 @@ jobs:
           node tests/finance-v2-browser/run-billing-interior.mjs || { cat /tmp/combined-vite-4178.log; exit 1; }
           node tests/finance-v2-browser/run-discovery.mjs || { cat /tmp/combined-vite-4178.log; exit 1; }
           node tests/finance-v2-browser/run-visibility.mjs || { cat /tmp/combined-vite-4178.log; exit 1; }
+          BMW_OFFLINE
       - name: Affiliate synthetic customer and owner fixture
         env:
           VITE_SITE_AFFILIATE_ENROLLMENT_PREVIEW: "true"
           VITE_SITE_AFFILIATE_TEST_ENABLED: "true"
           VITE_FINANCE_V2_REFUNDS_ENABLED: "false"
         run: |
+          bash scripts/run-combined-browser-offline.sh <<'BMW_OFFLINE'
           set -euo pipefail
           ./node_modules/.bin/vite  --base / --host 127.0.0.1 --port 4178 --strictPort > /tmp/combined-vite-4178.log 2>&1 &
           server=$!
@@ -126,11 +136,13 @@ jobs:
           for i in $(seq 1 30); do curl --fail --silent http://127.0.0.1:4178/tests/affiliate-v2-browser/index.html >/dev/null && break; sleep 1; done
           curl --fail --silent http://127.0.0.1:4178/tests/affiliate-v2-browser/index.html >/dev/null
           node tests/affiliate-v2-browser/run.mjs || { cat /tmp/combined-vite-4178.log; exit 1; }
+          BMW_OFFLINE
       - name: Assist mock provider enabled and disabled (no provider calls)
         env:
           VITE_SITE_SUPPORT_INTELLIGENCE_ENABLED: "true"
           VITE_SITE_SUPPORT_THREADS_ENABLED: "true"
         run: |
+          bash scripts/run-combined-browser-offline.sh <<'BMW_OFFLINE'
           set -euo pipefail
           for enabled in false true; do
             VITE_SITE_SUPPORT_PROVIDER_ENABLED="$enabled" ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4179 --strictPort >/tmp/combined-assist.log 2>&1 &
@@ -144,6 +156,7 @@ jobs:
             wait "$server" || true
             trap - EXIT
           done
+          BMW_OFFLINE
       - name: Actual app authentication and published renderer cases (synthetic network only)
         env:
           VITE_SITE_PUBLIC_ENQUIRIES_ENABLED: "true"
@@ -152,6 +165,7 @@ jobs:
           VITE_SITE_AFFILIATE_ENABLED: "true"
           VITE_FINANCE_V2_REFUNDS_ENABLED: "false"
         run: |
+          bash scripts/run-combined-browser-offline.sh <<'BMW_OFFLINE'
           set -euo pipefail
           ./node_modules/.bin/vite --base / --host 127.0.0.1 --port 4178 --strictPort >/tmp/combined-auth-public.log 2>&1 &
           server=$!
@@ -168,6 +182,7 @@ jobs:
           for i in $(seq 1 30); do curl --fail --silent http://127.0.0.1:4178/tests/combined-browser/owner-nested.html >/dev/null && break; sleep 1; done
           curl --fail --silent http://127.0.0.1:4178/tests/combined-browser/owner-nested.html >/dev/null
           node tests/combined-browser/owner-nested.mjs
+          BMW_OFFLINE
       # Full signed-in workspace, form-to-inbox and exact target-schema cases
       # still require reviewed runners; preflight remains blocked.
       - name: Retain synthetic evidence only

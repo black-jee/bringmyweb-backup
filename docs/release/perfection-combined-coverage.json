@@ -64,5 +64,10 @@
       "Expanded auth and public viewport matrix to all ten specified sizes, stale marker seeded with distinct user, exact deep link, no auth request body retention.",
       "Public optional legacy sections and all five form styles, invalid email even with valid phone, valid plus email and rejected submission recovery."
     ]
+  },
+  "network_isolation": {
+    "state": "prepared_review_pending",
+    "browser": "Six browser steps invoke disposable Linux network namespace with loopback only, explicit nonsecret environment and no fallback; dependency installs remain outside. Not executed.",
+    "remaining": "Audit/isolate prebuild/native/Deno runtime network permissions and dependency cache before offline execution. Verify namespace creation and route assertions in CI."
   }
 }
