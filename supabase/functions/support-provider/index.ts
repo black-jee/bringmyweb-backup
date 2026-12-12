@@ -17,7 +17,7 @@ export function createEndpoint({env,makeClient=createClient,transport=fetch}:{en
  const options={auth:{persistSession:false,autoRefreshToken:false}};
  const authClient=makeClient(url,anon,options),serviceClient=makeClient(url,service,options);
  const readConfig=()=>({deployment:env("SUPPORT_PROVIDER_ENVIRONMENT"),supabaseUrl:url,enabled:env("SUPPORT_PROVIDER_ENABLED")==="true",mode:"free_provider",eligibilityReviewed:env("SUPPORT_PROVIDER_ELIGIBILITY_REVIEWED")==="true",privacyReviewed:env("SUPPORT_PROVIDER_PRIVACY_REVIEWED")==="true",freeProjectVerified:env("SUPPORT_PROVIDER_FREE_PROJECT_VERIFIED")==="true",paidAuthorized:env("SUPPORT_PROVIDER_PAID_AUTHORIZED")!=="false",model:env("SUPPORT_PROVIDER_MODEL")});
- const handler=composeSupportProvider({authClient,serviceClient,accountActive:async(id:string)=>{const r=await serviceClient.rpc("is_account_active_for_user",{p_user_id:id});return !r.error&&r.data===true;},readConfig,readSecret:env,transport,diagnostic:(code:string)=>console.info("support-provider outcome",code)});
+ const handler=composeSupportProvider({authClient,serviceClient,accountActive:async(id:string)=>{const r=await serviceClient.rpc("is_account_active_for_user",{p_user_id:id});return !r.error&&r.data===true;},readConfig,readSecret:env,transport,diagnostic:(code="unknown")=>console.info("support-provider outcome",code)});
  const response=await handler(request);
  const merged=new Headers(response.headers);for(const [key,value] of Object.entries(headers))merged.set(key,value);
  return new Response(response.body,{status:response.status,headers:merged});
