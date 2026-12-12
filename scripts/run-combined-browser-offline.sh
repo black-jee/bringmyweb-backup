@@ -25,8 +25,12 @@ sudo ip netns add "$ns"
 created=1
 sudo ip -n "$ns" link set lo up
 test "$(sudo ip -n "$ns" -o link show | wc -l)" -eq 1
-test -z "$(sudo ip -n "$ns" -4 route show default)"
-test -z "$(sudo ip -n "$ns" -6 route show default)"
+sudo ip -n "$ns" -o link show lo | grep -q 'UP'
+# A failed inspection must not be mistaken for an empty route table.
+routes4=$(sudo ip -n "$ns" -4 route show default)
+routes6=$(sudo ip -n "$ns" -6 route show default)
+test -z "$routes4"
+test -z "$routes6"
 if sudo ip -n "$ns" -4 route get 192.0.2.1 >/dev/null 2>&1; then echo 'External route unexpectedly exists'; exit 1; fi
 if sudo ip -n "$ns" -6 route get 2001:db8::1 >/dev/null 2>&1; then echo 'External IPv6 route unexpectedly exists'; exit 1; fi
 # Explicitly pass only non-secret build/test flags. No GitHub token, provider
