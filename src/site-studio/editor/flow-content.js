@@ -12,7 +12,7 @@ export function brandFooterMatch(packageId,doc) {
   if(copy==="© "+name)return {prefix:"© ",suffix:""};
   const year=/^© (\d{4}) /.exec(copy);
   if(year&&copy===year[0]+name)return {prefix:year[0],suffix:""};
-  if(packageId==="tpl_skillbridge_education_v1"&&name==="SkillBridge Academy"&&copy==="© 2026 SkillBridge Academy. Replace demo details before publishing.")return {prefix:"© 2026 ",suffix:". Replace demo details before publishing."};
+  if(packageId==="tpl_skillbridge_education_v1"&&copy==="© 2026 "+name+". Replace demo details before publishing.")return {prefix:"© 2026 ",suffix:". Replace demo details before publishing."};
   return null;
 }
 export function updateFlowBrand(packageId,doc,value,sync=false) {
