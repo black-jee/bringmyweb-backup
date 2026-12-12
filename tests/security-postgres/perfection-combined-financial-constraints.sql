@@ -1,5 +1,7 @@
 -- DISPOSABLE PG17 only, invoked after the capture/refund read proof.
 -- Exact catalog checks, unique/PK and internal financial FKs, and immutable
+-- Constraint triggers are created by exact CREATE CONSTRAINT TRIGGER DDL,
+-- never the pg_constraint display text TRIGGER DEFERRABLE.
 -- evidence triggers. External parent FKs and a scoped write-guard phase are included separately.
 -- Remaining trigger trees and exact auth schema are not fully replayed.
 do $$begin if current_database()<>'bringmyweb_acl_fixture' or current_setting('server_version_num')::int not between 170000 and 179999 or to_regclass('private.finance_v2_refunds') is null then raise exception 'Disposable financial parent required';end if;end$$;
@@ -36,7 +38,6 @@ alter table private."commercial_test_settlements" add constraint "commercial_tes
 alter table private."commercial_test_settlements" add constraint "commercial_test_settlements_provider_payment_id_key" UNIQUE (provider_payment_id);
 alter table private."commercial_test_upgrade_activations" add constraint "commercial_test_upgrade_activations_clearance_id_key" UNIQUE (clearance_id);
 alter table private."commercial_test_upgrade_activations" add constraint "commercial_test_upgrade_activations_pkey" PRIMARY KEY (reservation_id);
-alter table private."commercial_test_upgrade_activations" add constraint "commercial_upgrade_receipt_requires_billing" TRIGGER DEFERRABLE INITIALLY DEFERRED;
 alter table private."commercial_test_upgrade_captures" add constraint "commercial_test_upgrade_captures_amount_minor_check" CHECK (amount_minor >= 1 AND amount_minor <= 10000000);
 alter table private."commercial_test_upgrade_captures" add constraint "commercial_test_upgrade_captures_check" CHECK (isfinite(provider_captured_at) AND provider_captured_at <= verified_at);
 alter table private."commercial_test_upgrade_captures" add constraint "commercial_test_upgrade_captures_currency_check" CHECK (currency = 'INR'::text);
@@ -49,7 +50,6 @@ alter table private."commercial_test_upgrade_credit_consumptions" add constraint
 alter table private."commercial_test_upgrade_credit_consumptions" add constraint "commercial_test_upgrade_credit_consumptions_check1" CHECK (isfinite(source_starts_at) AND isfinite(source_expires_at) AND source_expires_at > source_starts_at);
 alter table private."commercial_test_upgrade_credit_consumptions" add constraint "commercial_test_upgrade_credit_consumptions_ordinal_check" CHECK (ordinal >= 1 AND ordinal <= 32);
 alter table private."commercial_test_upgrade_credit_consumptions" add constraint "commercial_test_upgrade_credit_consumptions_pkey" PRIMARY KEY (source_order_id);
-alter table private."commercial_test_upgrade_credit_consumptions" add constraint "commercial_upgrade_credit_complete" TRIGGER DEFERRABLE INITIALLY DEFERRED;
 alter table private."commercial_test_upgrade_provider_orders" add constraint "commercial_test_upgrade_provider_orders_amount_minor_check" CHECK (amount_minor >= 1 AND amount_minor <= 10000000);
 alter table private."commercial_test_upgrade_provider_orders" add constraint "commercial_test_upgrade_provider_orders_currency_check" CHECK (currency = 'INR'::text);
 alter table private."commercial_test_upgrade_provider_orders" add constraint "commercial_test_upgrade_provider_orders_pkey" PRIMARY KEY (reservation_id);
@@ -66,8 +66,6 @@ alter table private."commercial_test_upgrade_settlements" add constraint "commer
 alter table private."commercial_test_upgrade_settlements" add constraint "commercial_test_upgrade_settlements_target_amount_minor_check" CHECK (target_amount_minor >= 50000 AND target_amount_minor <= 10000000);
 alter table private."commercial_test_upgrade_settlements" add constraint "commercial_test_upgrade_settlements_target_days_check" CHECK (target_days = ANY (ARRAY[90, 365]));
 alter table private."commercial_test_upgrade_settlements" add constraint "commercial_test_upgrade_settlements_target_revision_check" CHECK (target_revision > 0);
-alter table private."commercial_test_upgrade_settlements" add constraint "commercial_upgrade_ledger_requires_activation" TRIGGER DEFERRABLE INITIALLY DEFERRED;
-alter table private."commercial_test_upgrade_settlements" add constraint "commercial_upgrade_settlement_complete" TRIGGER DEFERRABLE INITIALLY DEFERRED;
 alter table private."commercial_test_upgrade_verified_refunds" add constraint "commercial_test_upgrade_verified_refunds_amount_minor_check" CHECK (amount_minor >= 1 AND amount_minor <= 10000000);
 alter table private."commercial_test_upgrade_verified_refunds" add constraint "commercial_test_upgrade_verified_refunds_check" CHECK (isfinite(provider_created_at) AND provider_created_at <= recorded_at);
 alter table private."commercial_test_upgrade_verified_refunds" add constraint "commercial_test_upgrade_verified_refunds_currency_check" CHECK (currency = 'INR'::text);
@@ -86,7 +84,6 @@ alter table private."finance_v2_captures" add constraint "finance_v2_captures_pk
 alter table private."finance_v2_captures" add constraint "finance_v2_captures_provider_order_id_key" UNIQUE (provider_order_id);
 alter table private."finance_v2_captures" add constraint "finance_v2_captures_provider_payment_id_check" CHECK (provider_payment_id ~ '^pay_[A-Za-z0-9_-]{1,120}$'::text);
 alter table private."finance_v2_captures" add constraint "finance_v2_captures_provider_payment_id_key" UNIQUE (provider_payment_id);
-alter table private."finance_v2_orders" add constraint "finance_v2_billing_snapshot_required" TRIGGER DEFERRABLE INITIALLY DEFERRED;
 alter table private."finance_v2_orders" add constraint "finance_v2_orders_account_id_request_id_key" UNIQUE (account_id, request_id);
 alter table private."finance_v2_orders" add constraint "finance_v2_orders_affiliate_bps_check" CHECK (affiliate_bps >= 0 AND affiliate_bps <= 5000);
 alter table private."finance_v2_orders" add constraint "finance_v2_orders_amount_minor_check" CHECK (amount_minor >= 1000 AND amount_minor <= 10000000);

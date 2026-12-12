@@ -2039,7 +2039,7 @@
     }
   ],
   "replay": {
-    "constraints": 181,
+    "constraints": 176,
     "external_foreign_keys_pending": [
       {
         "relation": "commercial_test_order_terms",
@@ -2423,6 +2423,43 @@
       "dependency_constraints": 3,
       "state": "prepared_not_executed",
       "limitation": "Partial deferred ledger pair, no full activation/settlement authorization or commit."
+    },
+    "constraint_trigger_accounting": {
+      "catalog_total": 193,
+      "table_constraints": 188,
+      "constraint_triggers": [
+        {
+          "name": "commercial_upgrade_receipt_requires_billing",
+          "relation": "commercial_test_upgrade_activations",
+          "definition": "CREATE CONSTRAINT TRIGGER commercial_upgrade_receipt_requires_billing AFTER INSERT ON private.commercial_test_upgrade_activations DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.commercial_test_assert_upgrade_activation_complete()",
+          "attachment_prepared": true
+        },
+        {
+          "name": "commercial_upgrade_credit_complete",
+          "relation": "commercial_test_upgrade_credit_consumptions",
+          "definition": "CREATE CONSTRAINT TRIGGER commercial_upgrade_credit_complete AFTER INSERT ON private.commercial_test_upgrade_credit_consumptions DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.commercial_test_upgrade_ledger_constraint()",
+          "attachment_prepared": true
+        },
+        {
+          "name": "commercial_upgrade_ledger_requires_activation",
+          "relation": "commercial_test_upgrade_settlements",
+          "definition": "CREATE CONSTRAINT TRIGGER commercial_upgrade_ledger_requires_activation AFTER INSERT ON private.commercial_test_upgrade_settlements DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.commercial_test_assert_upgrade_activation_complete()",
+          "attachment_prepared": true
+        },
+        {
+          "name": "commercial_upgrade_settlement_complete",
+          "relation": "commercial_test_upgrade_settlements",
+          "definition": "CREATE CONSTRAINT TRIGGER commercial_upgrade_settlement_complete AFTER INSERT ON private.commercial_test_upgrade_settlements DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.commercial_test_upgrade_ledger_constraint()",
+          "attachment_prepared": true
+        },
+        {
+          "name": "finance_v2_billing_snapshot_required",
+          "relation": "finance_v2_orders",
+          "definition": "CREATE CONSTRAINT TRIGGER finance_v2_billing_snapshot_required AFTER INSERT ON private.finance_v2_orders DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION private.finance_v2_enforce_billing_snapshot()",
+          "attachment_prepared": true
+        }
+      ],
+      "status": "corrected_invalid_duplicate_ddl_not_executed"
     }
   }
 }
