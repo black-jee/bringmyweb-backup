@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "status": "blocked_pending_runner_review",
+  "required_before_dispatch": [
+    {
+      "id": "AUTH-SDK",
+      "state": "open",
+      "requirement": "Actual pinned Supabase SDK on real React routes: delayed callback and hash removal, marker-only and mismatched sessions, signup/login/forgot/reset/expired/error/onboarding/profile, signout/account switch, return/affiliate preservation at mobile/desktop/landscape. Existing static and landing runners do not prove this."
+    },
+    {
+      "id": "PUBLIC-FORM",
+      "state": "open",
+      "requirement": "Actual public renderer for every supported BioStudio/SkillBridge layout and palette, valid/invalid/hidden/optional form fields, one mocked eligible submission linked to exact owner/project inbox, wrong owner/expired/held/no-entitlement negative cases, BioStudio WhatsApp/no form and preview zero writes."
+    },
+    {
+      "id": "COMBINED-ROLE",
+      "state": "open",
+      "requirement": "Paired exact target-schema disposable role replay plus React owner MFA, legacy finance/storage semantics, support-disabled and session clearing. Current ACL replay representative synthetic only."
+    },
+    {
+      "id": "MATRIX",
+      "state": "open",
+      "requirement": "Review actual integrated full-shell and nested journeys across all specified widths/landscape; missing coverage must be implemented or expressly classified as separate approved gate, never assumed passed."
+    }
+  ],
+  "existing_runners": "workflow includes already reviewed isolated suites, settled-colours and owner-settled evidence-only scripts, and representative disposable concurrency. No execution yet.",
+  "separate_hosted_gates": [
+    "genuine Google/email and owner MFA with approved test identities",
+    "actual free-only Gemini consent and response",
+    "authorized storage, real provider reconciliation and performance",
+    "explicit SQL installation and release approval"
+  ]
+}

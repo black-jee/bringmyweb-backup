@@ -1,0 +1,23 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {execFileSync} from "node:child_process";
+const json=p=>JSON.parse(readFileSync(p,"utf8"));
+const git=(...args)=>execFileSync("git",args,{encoding:"utf8"}).trim();
+const m=json("docs/release/perfection-combined-candidate.json");
+assert.equal(process.env.GITHUB_ACTIONS,"true");
+assert.equal(process.env.GITHUB_REF_NAME,m.branch);
+assert.match(process.env.EXPECTED_SHA||"",/^[0-9a-f]{40}$/);
+assert.equal(git("rev-parse","HEAD"),process.env.EXPECTED_SHA);
+assert.equal(m.files.length,53);assert.equal(m.files.filter(x=>x.status==="scoped-validated").length,42);
+assert.equal(m.review_only.length,4);
+for(const f of m.files)assert.equal(git("rev-parse","HEAD:"+f.path),f.blob,f.path);
+for(const f of m.review_only){assert.equal(f.install,false);assert.equal(git("rev-parse","HEAD:"+f.path),f.candidate_blob,f.path);}
+const cfg=json("vercel.json").git.deploymentEnabled;
+assert.equal(cfg[m.branch],false);
+assert.equal(Object.entries(cfg).filter(([k,v])=>k.startsWith("work/perfection-")&&v===false).length,11);
+const allowed=new Set([...m.files.map(x=>x.path),...m.review_only.map(x=>x.path),"vercel.json","docs/release/perfection-combined-candidate.json","docs/release/perfection-combined-coverage.json","docs/release/perfection-combined-validation-plan.md","scripts/check-perfection-combined-candidate.mjs",".github/workflows/perfection-combined-validation.yml","tests/creative-studio-browser/settled-colours.mjs","tests/owner-perfection-browser/run-settled-acceptance.mjs"]);
+for(const path of git("diff","--name-only",m.base,"HEAD").split("\n"))assert.ok(allowed.has(path),"Unexpected path "+path);
+const coverage=json("docs/release/perfection-combined-coverage.json");
+assert.equal(coverage.status,"ready_for_dispatch","Coverage not ready; do not consume CI minutes");
+assert.ok(coverage.required_before_dispatch.every(x=>x.state==="reviewed_ready"),"Open required coverage gates");
+console.log("Exact candidate preflight passed; no deployment.");
