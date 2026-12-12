@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {mkdir} from "node:fs/promises";
 import {chromium} from "playwright";
 const origin="http://127.0.0.1:4178",browser=await chromium.launch({headless:true});await mkdir("artifacts/combined-affiliate-manual",{recursive:true});
-try{for(const [width,height] of [[390,844],[1440,900],[320,700],[844,390]]){
+try{for(const [width,height] of [[390,844],[1440,900],[320,700],[844,390],[360,800],[412,915],[768,1024],[1024,600],[1280,800],[1920,1080]]){
  const ctx=await browser.newContext({viewport:{width,height},timezoneId:"UTC",serviceWorkers:"block",reducedMotion:"reduce"}),blocked=[],errors=[];
  await ctx.route("**/*",route=>{const q=route.request();if(new URL(q.url()).origin===origin&&["GET","HEAD"].includes(q.method()))return route.continue();blocked.push(q.method()+" "+new URL(q.url()).pathname);return route.abort();});
  try{const p=await ctx.newPage();p.on("pageerror",e=>errors.push(e.message));await p.goto(origin+"/tests/combined-browser/affiliate-manual-owner.html");

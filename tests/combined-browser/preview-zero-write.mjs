@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {chromium} from "playwright";
 import {mkdir} from "node:fs/promises";
 const origin="http://127.0.0.1:4178",browser=await chromium.launch({headless:true});await mkdir("artifacts/combined-preview",{recursive:true});
-try{for(const [width,height] of [[390,844],[1440,900],[320,700],[844,390]]){
+try{for(const [width,height] of [[390,844],[1440,900],[320,700],[844,390],[360,800],[412,915],[768,1024],[1024,600],[1280,800],[1920,1080]]){
  const ctx=await browser.newContext({viewport:{width,height},serviceWorkers:"block",reducedMotion:"reduce"}),writes=[],errors=[],blocked=[];
  await ctx.route("**/*",route=>{const q=route.request();if(!["GET","HEAD"].includes(q.method())){writes.push(q.method());return route.abort();}if(new URL(q.url()).origin===origin)return route.continue();if(!["image","font","stylesheet"].includes(q.resourceType()))blocked.push(q.resourceType());return route.abort();});
  try{const p=await ctx.newPage();p.on("pageerror",e=>errors.push(e.message));await p.goto(origin+"/tests/combined-browser/preview-zero-write.html");

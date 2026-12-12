@@ -4,7 +4,7 @@ import {mkdir} from "node:fs/promises";
 import {chromium} from "playwright";
 const base="http://127.0.0.1:4178",browser=await chromium.launch({headless:true});
 await mkdir("artifacts/combined-owner-nested",{recursive:true});
-try{for(const [w,h] of [[390,844],[1440,900],[320,700],[844,390]]){
+try{for(const [w,h] of [[390,844],[1440,900],[320,700],[844,390],[360,800],[412,915],[768,1024],[1024,600],[1280,800],[1920,1080]]){
  const ctx=await browser.newContext({viewport:{width:w,height:h},serviceWorkers:"block",reducedMotion:"reduce"}),blocked=[],errors=[];
  await ctx.route("**/*",route=>{const q=route.request();if(new URL(q.url()).origin===base&&["GET","HEAD","OPTIONS"].includes(q.method()))return route.continue();blocked.push(q.method());return route.abort();});
  try{const p=await ctx.newPage();p.on("pageerror",e=>errors.push(e.message));const nav=p.locator(".bhavishya-nav");
