@@ -43,6 +43,9 @@ on:
       - "src/site-studio/BhavishyaDashboardApp.jsx"
       - "src/site-studio/bhavishya-dashboard.css"
       - "src/site-studio/OwnerProblemReports.jsx"
+      - "src/site-studio/PublicWebsiteReport.jsx"
+      - "src/site-studio/public-report-intake.js"
+      - "tests/site-studio/public-report-intake.test.js"
       - "src/site-studio/finance-v2/OwnerRefundWorkspace.jsx"
       - "src/site-studio/finance-v2/useOwnerRefundAttention.js"
       - "src/site-studio/finance-v2/refund-attention-model.js"
@@ -82,7 +85,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
       - name: Focused refund and customer billing contracts
-        run: node --test tests/site-studio/support-request-key.test.js tests/site-studio/owner-queue-counts.test.js tests/site-studio/bhavishya-support-inbox.test.js tests/site-studio/owner-affiliate-attention.test.js tests/site-studio/owner-refund-attention.test.js tests/site-studio/customer-refund-discoverability.test.js tests/site-studio/site-response-discoverability.test.js tests/site-studio/customer-billing-deletion-notice.test.js tests/site-studio/billing-retention-model.test.js tests/site-studio/legal-draft-release.test.js tests/site-studio/customer-identity-model.test.js tests/site-studio/payment-document-model.test.js tests/site-studio/customer-discovery-model.test.js tests/site-studio/finance-v2-publish-route.test.js tests/site-studio/finance-v2-refund-*.test.js tests/site-studio/finance-v2-simple-refund-orchestration.test.mjs
+        run: node --test tests/site-studio/public-report-intake.test.js tests/site-studio/support-request-key.test.js tests/site-studio/owner-queue-counts.test.js tests/site-studio/bhavishya-support-inbox.test.js tests/site-studio/owner-affiliate-attention.test.js tests/site-studio/owner-refund-attention.test.js tests/site-studio/customer-refund-discoverability.test.js tests/site-studio/site-response-discoverability.test.js tests/site-studio/customer-billing-deletion-notice.test.js tests/site-studio/billing-retention-model.test.js tests/site-studio/legal-draft-release.test.js tests/site-studio/customer-identity-model.test.js tests/site-studio/payment-document-model.test.js tests/site-studio/customer-discovery-model.test.js tests/site-studio/finance-v2-publish-route.test.js tests/site-studio/finance-v2-refund-*.test.js tests/site-studio/finance-v2-simple-refund-orchestration.test.mjs
       - name: Build with existing complete prebuild suite
         run: npm run build
       - name: Install pinned browser test runner

@@ -196,18 +196,20 @@ test("My Sites follows the reconstructed shared workspace design", () => {
   assert.match(workspace, /<StudioSitesOverview/);
   assert.match(workspace, /<StudioRefreshShell/);
   assert.match(overview, /bmw-dashboard-overview/);
-  assert.match(overview, /bmw-showcase-strip/);
-  assert.match(overview, /bmw-start-tile/);
-  assert.match(overview, /bmw-metrics/);
+  assert.match(overview, /effortless-heading/);
+  assert.match(overview, /effortless-create/);
+  assert.match(overview, /effortless-filters/);
   assert.match(overview, /totalEnquiries/);
-  assert.match(overview, /Continue Building/);
+  assert.match(overview, /<h1>My Sites<\/h1>/);
+  assert.doesNotMatch(overview, /bmw-showcase-strip|bmw-start-tile/);
   assert.match(siteCard, /bmw-library-card/);
   assert.match(siteCard, /bmw-library-art/);
   assert.match(refreshShell, /bmw-reconstructed-shell/);
   const tokens = read("../../src/site-studio/reconstruction/design-tokens.css");
   for (const token of ["#FAF9F6", "#6366F1", "#4F46E5", "#F3F0FF", "#ECEAF3"]) assert.ok(tokens.includes(token));
   assert.doesNotMatch(workspace, /space-command-theme\.css/);
-  assert.match(overview, /Preview && selected\?\.id===site\.id/);
+  assert.match(siteCard, /<Preview site=\{site\} loadPreview=\{loadPreview\} previewRevision=\{previewRevision\}\/>/);
+  assert.match(workspace, /sortedSites\.map\(site=><StudioSiteCard/);
 });
 
 test("My Sites keeps real account identity and live workspace status in the shared account menu", () => {

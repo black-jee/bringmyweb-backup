@@ -45,10 +45,13 @@ import { StudioTemplateGalleryControls } from "./refresh/StudioTemplateGalleryCo
 import { StudioWorkspaceAccountMenu } from "./refresh/StudioWorkspaceAccountMenu.jsx";
 import {refundUpdatesPreview,useCustomerRefundUpdates} from "./finance-v2/useCustomerRefundUpdates.js";
 import {supportRequestKey,clearSupportRequestKey} from "./support-request-key.js";
+import PublicWebsiteReport from "./PublicWebsiteReport.jsx";
+import {reportIntakeReady} from "./public-report-intake.js";
 import EasyEditingTemplateEditor from "./editor/EasyEditingTemplateEditor.jsx";
 import SitePrivacySettings from "./forms/SitePrivacySettings.jsx";
 import "./forms/unified-responses-inbox.css";
 import "./reconstruction/customer-pages.css";
+import "./reconstruction/billing-workspace.css";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Bell, CheckCircle2, ChevronRight, CreditCard, ExternalLink, Globe2, LayoutDashboard, LayoutGrid, List, LogOut, Plus, RefreshCw, Search, Settings, ShieldCheck, Sparkles, X } from "lucide-react";
 import { supabase } from "../services/supabase/client.js";
 import { SUPABASE_URL } from "../services/supabase/config.js";
@@ -63,6 +66,7 @@ import "./refresh/studio-refresh-theme.css";
 import "./familiar-flow-system.css";
 import "./refresh/everyday-flow-theme.css";
 import "./reconstruction/private-preview.css";
+import "./refresh/effortless-my-sites.css";
 
 const LazyAffiliatePanel = lazy(() => import("./affiliate/AffiliatePanel.jsx"));
 const AFFILIATE_ENABLED = import.meta.env.VITE_SITE_AFFILIATE_ENABLED === "true";
@@ -353,9 +357,10 @@ function SiteStudioPublicPage({ slug }) {
     const {data,error}=await supabase.rpc("submit_site_form",{p_slug:slug,p_submission:payload});
     if(error||typeof data!=="string"||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(data))throw new Error("Your response could not be confirmed. Please retry the same response.");
   }:undefined;
+  const reportControl=reportIntakeReady({enabled:import.meta.env.VITE_SITE_REPORT_INTAKE_ENABLED,environment:SITE_STUDIO_DEPLOYMENT_ENVIRONMENT,supabaseUrl:SUPABASE_URL,siteKey:import.meta.env.VITE_SITE_REPORT_TURNSTILE_SITE_KEY,allowedOrigin:import.meta.env.VITE_SITE_REPORT_ALLOWED_ORIGIN,origin:window.location.origin})?<PublicWebsiteReport key={slug} slug={slug} siteKey={import.meta.env.VITE_SITE_REPORT_TURNSTILE_SITE_KEY} client={supabase}/>:null;
   // Preserve the original public document for every existing non-structured route.
-  if (!structuredReady) return <div className="studio-public-site"><PublicRenderer document={record.document} preview={false} onSubmitEnquiry={publishedPackageId===BIO_PACKAGE?undefined:submitEnquiry} assetUrls={assetUrls} /></div>;
-  return <div className="studio-public-site"><PublicRenderer document={publicDocument} preview={false} onSubmitEnquiry={submitEnquiry} onSubmitUnifiedForm={submitUnifiedForm} assetUrls={assetUrls} /></div>;
+  if (!structuredReady) return <div className="studio-public-site"><PublicRenderer document={record.document} preview={false} onSubmitEnquiry={publishedPackageId===BIO_PACKAGE?undefined:submitEnquiry} assetUrls={assetUrls} />{reportControl}</div>;
+  return <div className="studio-public-site"><PublicRenderer document={publicDocument} preview={false} onSubmitEnquiry={submitEnquiry} onSubmitUnifiedForm={submitUnifiedForm} assetUrls={assetUrls} />{reportControl}</div>;
 }
 
 class AdvancedEditorErrorBoundary extends React.Component {
@@ -474,7 +479,7 @@ function SiteCardLivePreview({ site, loadPreview, previewRevision }) {
 
   return <div ref={viewportRef} className="studio-site-thumbnail-preview" role="group" aria-label={"Saved website section showcase for " + site.name}>
     {(!shouldMount || status === "loading") && <div className="studio-site-thumbnail-skeleton" aria-hidden="true"><i/><i/><i/></div>}
-    {shouldMount && status === "unavailable" && <span className="studio-site-thumbnail-placeholder" role="status">Website preview unavailable</span>}
+    {shouldMount && status === "unavailable" && <div className="studio-site-thumbnail-placeholder effortless-preview-fallback" role="status"><Globe2 size={28} aria-hidden="true"/><strong>Website preview unavailable</strong><span>You can still try opening the editor or preview.</span></div>}
     {shouldMount && status === "ready" && preview && <TemplateShowcaseCarousel
       templatePackage={preview.templatePackage}
       document={preview.document}
@@ -2806,13 +2811,22 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   </StudioRefreshShell>;
 
   if (screen === "billing" && COMMERCIAL_PRICING_PREVIEW) return <StudioRefreshShell className="studio-billing-page" activeScreen="billing" breadcrumb={financeRecoveryRequested?"Payment recovery":"Billing"} onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} {...accountRefundProps} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
-    <section className="studio-dashboard bmw-billing-layout">
-      <div className="bmw-page-heading"><span className="studio-kicker">BILLING</span><h1>{financeRecoveryRequested?"Payment recovery":"Billing & publishing"}</h1><p>{financeRecoveryRequested?"Check the original payment before starting another checkout.":"Manage your websites and review your payments in one place."}</p></div>
+    <section className="studio-dashboard bmw-billing-layout bmw-billing-v2">
+      <div className="bmw-page-heading bmw-billing-heading"><h1>{financeRecoveryRequested?"Payment recovery":"Billing"}</h1><p>{financeRecoveryRequested?"Check the original payment before starting another checkout.":"Your websites, payments and refunds."}</p></div>
+      {error&&<div className="studio-alert bmw-billing-page-error" role="alert">{error}</div>}
       {financeRecoveryRequested?<button type="button" className="studio-secondary" disabled={Boolean(reconcilingTransactionId)} onClick={()=>setFinanceRecoveryRequested(false)}>Back to billing overview</button>:<>
-        {refundUpdatesPreview&&CUSTOMER_SUPPORT_ENABLED&&<div className="fv2-card fv2-refund-shortcut"><div><h2>Refund requests &amp; updates</h2><p>Request a refund for a verified payment or check an existing request.</p></div><button type="button" className="studio-secondary" disabled={busy} onClick={()=>{setSupportProjectId("");setSupportInitialKind("refund");setScreen("help");}}>Open refund requests</button></div>}
-        <FinanceHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")}/>
-        <FinanceWebsiteAccess key={user.id} client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")} onCreate={()=>setScreen("templates")}/>
+        <div className="bmw-billing-columns">
+          <div className="bmw-billing-sites">
+            <FinanceWebsiteAccess key={user.id} billingView client={supabase} sites={sites} sitesLoading={loading} sitesUnconfirmed={Boolean(error)&&sites.length===0} onReloadSites={()=>void loadSites()} disabled={busy} onManage={site=>void openSite(site,"publish-plans")} onCreate={()=>setScreen("templates")}/>
+            {sites.length>0&&<p className="bmw-billing-recovery-hint">Already tried paying? <a href="#billing-payment-activity" onClick={event=>{const target=document.getElementById("billing-payment-activity");if(target){event.preventDefault();target.focus({preventScroll:true});target.scrollIntoView({block:"start"});}}}>Check payment history</a> before paying again.</p>}
+          </div>
+          <div className="bmw-billing-activity" id="billing-payment-activity" tabIndex={-1} role="region" aria-label="Transactions and payment recovery">
+            <FinanceHistory key={user.id+":all"} billingView client={supabase} sites={sites} disabled={busy} onManage={site=>void openSite(site,"publish-plans")}/>
+            {refundUpdatesPreview&&CUSTOMER_SUPPORT_ENABLED&&<div className="fv2-card fv2-refund-shortcut"><div><h2>Refund help</h2><p>Open the existing refund support screen.</p></div><button type="button" className="studio-secondary" disabled={busy} onClick={()=>{setSupportProjectId("");setSupportInitialKind("refund");setScreen("help");}}>Open refund requests</button></div>}
+          </div>
+        </div>
         {customerIdentityPreview&&<CustomerIdentityPanel key={user.id+":billing-identity"} client={supabase} disabled={busy}/> }
+        {CUSTOMER_SUPPORT_ENABLED&&<section className="fv2-card bmw-billing-support" aria-label="Payment support"><div className="fv2-section-heading"><h2>Payment support</h2><p>Need help with a charge, receipt or earlier payment?</p></div><button className="studio-secondary" type="button" disabled={busy} onClick={()=>{setSupportProjectId("");setSupportInitialKind("message");setScreen("help");}}>Contact support</button></section>}
       </>}
       <LegacyHistoryArchive archive needsRecovery={financeRecoveryRequested}><CommercialBillingHistory key={user.id+":all"} client={supabase} sites={sites} disabled={busy||Boolean(reconcilingTransactionId)} onManage={site=>void openSite(site,"publish-plans")} onReconcile={reconcileTestPaymentTransaction} onRefreshAccess={()=>void loadBillingStatuses()}/></LegacyHistoryArchive>
       <p className="bmw-billing-footnote">Test Mode only. Test payments never activate Production access.</p>
@@ -3337,7 +3351,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
     {error && <div className="studio-toast studio-toast--error bmw-editor-toast" role="alert">{error}</div>}
   </div>;
 
-  return <StudioRefreshShell className="studio-my-sites-shell studio-everyday-flow-shell" activeScreen="sites" breadcrumb="My workspace" onNavigate={setScreen} onSignOut={onSignOut}  search={<div className="studio-workspace-search studio-reference-search"><Search size={17}/><input aria-label="Search your sites by name or link" type="search" placeholder="Search websites…" value={siteSearch} onChange={(event)=>setSiteSearch(event.target.value)}/>{siteSearch && <button type="button" aria-label="Clear site search" onClick={()=>setSiteSearch("")}><X size={15}/></button>}</div>} primaryAction={<button className="studio-workspace-create" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={16}/><span>Create website</span></button>} actions={<StudioWorkspaceAccountMenu email={user.email} {...accountRefundProps} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>} >
+  return <StudioRefreshShell className="studio-my-sites-shell studio-everyday-flow-shell" activeScreen="sites" breadcrumb="My workspace" onNavigate={setScreen} onSignOut={onSignOut}  search={<div className="studio-workspace-search studio-reference-search"><Search size={17}/><input aria-label="Search your sites by name or link" type="search" placeholder="Search websites…" value={siteSearch} onChange={(event)=>setSiteSearch(event.target.value)}/>{siteSearch && <button type="button" aria-label="Clear site search" onClick={()=>setSiteSearch("")}><X size={15}/></button>}</div>} actions={<StudioWorkspaceAccountMenu email={user.email} {...accountRefundProps} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>} >
     
     
       
@@ -3347,14 +3361,14 @@ function SiteStudioWorkspace({ user, onSignOut }) {
         <section className="studio-dashboard studio-dashboard-v2 studio-reference-dashboard studio-my-sites-page">
           {loading && sites.length === 0 ? <div className="studio-dashboard-loading" role="status" aria-live="polite" aria-label="Loading your websites"><StudioLoadingSkeleton variant="dashboard" count={3}/></div> : <>
           <SiteTrialReminderPanel onUpgrade={() => setScreen("billing")}/>
-          <StudioSitesOverview sites={sites} onEdit={openSite} onPreview={openPreview} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} formatUpdatedAt={formatSiteUpdatedAt} totalSites={sites.length} publishedSites={publishedSiteCount} draftSites={draftSiteCount} totalEnquiries={totalEnquiryCount} canOpenEnquiries={site=>showSiteResponseInbox(siteDraftIndex[site.id],enquiryCounts[site.id])} onOpenEnquiries={openEnquiries} templateCount={availableTemplatePackages.length} featuredTemplate={availableTemplatePackages[0] || null} TemplatePreview={TemplateGalleryLivePreview} siteFilter={siteFilter} onFilterChange={setSiteFilter} onBrowseTemplates={()=>setScreen("templates")} busy={busy}/>
+          <StudioSitesOverview sites={sites} totalSites={sites.length} publishedSites={publishedSiteCount} draftSites={draftSiteCount} totalEnquiries={totalEnquiryCount} siteFilter={siteFilter} onFilterChange={setSiteFilter} onBrowseTemplates={()=>setScreen("templates")} busy={busy}/>
 
 
           {customerIdentityPreview&&publishedSiteCount>0&&<CustomerDiscovery key={user.id+":discovery"} client={supabase} disabled={busy}/>}
           {publishedUrl && (!LEGAL_ACCEPTANCE_PREVIEW || sites.some(site=>publicationPresentation(site).live&&publishedUrl===window.location.origin+"/site/"+site.slug)) && <section className="studio-published-link studio-reference-published-link" aria-label="Your published website link"><div><span className="studio-kicker">YOUR PUBLIC WEBSITE LINK</span><a href={publishedUrl} target="_blank" rel="noreferrer">{publishedUrl}</a></div><div className="studio-published-actions"><button className="studio-secondary" type="button" onClick={()=>copyPublicLink(publishedUrl.split("/site/").pop())}>Copy link</button><a className="studio-primary" href={publishedUrl} target="_blank" rel="noreferrer">Open website <ExternalLink size={16}/></a></div></section>}
 
           <div className="studio-reference-list-heading studio-my-sites-library-heading">
-            <div><span className="studio-reference-eyebrow">YOUR PROJECTS</span><h2>Your websites</h2><p>{sortedSites.length} of {sites.length} websites shown{siteFilter !== "all" ? " · " + (siteFilter === "published" ? "Published" : "Not public") : ""}</p></div>
+            <div className="effortless-library-summary"><p role="status">{sortedSites.length} of {sites.length} websites shown{siteFilter !== "all" ? " · " + (siteFilter === "published" ? "Published" : "Not confirmed live") : ""}</p></div>
             <div className="studio-workspace-list-tools studio-reference-list-tools">
               <div className="bmw-library-view" role="group" aria-label="Website layout"><button type="button" aria-label="Grid view" aria-pressed={siteView==="grid"} onClick={()=>setSiteView("grid")}><LayoutGrid size={17}/></button><button type="button" aria-label="List view" aria-pressed={siteView==="list"} onClick={()=>setSiteView("list")}><List size={17}/></button></div>
               <label className="studio-workspace-sort studio-reference-sort"><span>Sort</span><select aria-label="Sort websites" value={siteSort} onChange={(event)=>setSiteSort(event.target.value)}><option value="recent">Recently updated</option><option value="oldest">Oldest updated</option><option value="name">Name A–Z</option></select></label>
@@ -3363,8 +3377,8 @@ function SiteStudioWorkspace({ user, onSignOut }) {
           </div>
           {error && <div className="studio-alert studio-reference-alert" role="alert">{error} <button className="studio-secondary" type="button" onClick={()=>void loadSites()} disabled={loading}>Try again</button></div>}
           {sites.length ? sortedSites.length ? <div className={"studio-site-grid studio-site-grid-v2 studio-reference-site-grid"+(siteView==="list"?" bmw-library-list":"")}>
-            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} showEnquiries={showSiteResponseInbox(siteDraftIndex[site.id],enquiryCounts[site.id])} onUnpublish={unpublish} onRename={renameSite} onDelete={LEGAL_ACCEPTANCE_PREVIEW?requestSiteDeletion:undefined} onBilling={() => setScreen("billing")} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setSupportInitialKind("message"); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
-          </div> : <div className="studio-empty studio-workspace-no-results studio-reference-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching websites</h2><p>Try another name or change the selected status.</p><button className="studio-secondary" type="button" onClick={()=>{setSiteSearch("");setSiteFilter("all");}}>Clear search and filters</button></div> : <div className="studio-empty studio-reference-empty"><div className="studio-empty-icon"><LayoutDashboard size={24}/></div><h2>Your first website is waiting.</h2><p>Choose any available template, then customize your content in its editor.</p><button className="studio-primary" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={18}/> Browse templates</button></div>}
+            {sortedSites.map(site=><StudioSiteCard key={site.id} site={site} templateName={getSiteStudioTemplate(siteDraftIndex[site.id]?.package_id)?.metadata.name} Preview={SiteCardLivePreview} loadPreview={loadSiteThumbnail} previewRevision={previewRevision} busy={busy} enquiryCount={enquiryCounts[site.id]} onEdit={openSite} onPreview={openPreview} onCopyLink={copyPublicLink} onOpenEnquiries={openEnquiries} showEnquiries={showSiteResponseInbox(siteDraftIndex[site.id],enquiryCounts[site.id])} onUnpublish={unpublish} onRename={renameSite} onDelete={LEGAL_ACCEPTANCE_PREVIEW?requestSiteDeletion:undefined} onBilling={() => setScreen("billing")} onReport={CUSTOMER_SUPPORT_ENABLED ? (selectedSite) => { setSupportProjectId(selectedSite.id); setSupportInitialKind("message"); setScreen("help"); } : undefined} formatUpdatedAt={formatSiteUpdatedAt}/>)} 
+          </div> : <div className="studio-empty studio-workspace-no-results studio-reference-empty"><div className="studio-empty-icon"><Search size={23}/></div><h2>No matching websites</h2><p>Try another name or change the selected status.</p><button className="studio-secondary" type="button" onClick={()=>{setSiteSearch("");setSiteFilter("all");}}>Clear search and filters</button></div> : <div className="studio-empty studio-reference-empty"><div className="studio-empty-icon"><LayoutDashboard size={24}/></div><h2>Create your first website</h2><p>Choose a design, make it yours and go online when you’re ready.</p><button className="studio-primary effortless-create" type="button" onClick={()=>setScreen("templates")} disabled={busy}><Plus size={18}/> Create website</button></div>}
           </>}
         </section>
     </StudioRefreshShell>;
