@@ -17,3 +17,9 @@
 .bmw-help-guide .bmw-help-count,.bmw-help-guide .bmw-help-footnote{font-size:.82rem;color:#514963}
 .bmw-help-guide :is(button,input,summary):focus-visible{outline:3px solid #6750a4;outline-offset:3px}
 @media(max-width:540px){.bmw-help-guide .bmw-help-actions{width:100%}.bmw-help-guide .bmw-help-actions button{flex:1;min-width:0}.bmw-help-guide .bmw-help-context{align-items:flex-start}}
+
+.bmw-help-guide .bmw-help-language{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;font-size:.9rem}
+.bmw-help-guide select{min-height:40px;border:1px solid #b7b0cc;border-radius:9px;background:#fff;color:#29243d;padding:.4rem;font:inherit}
+.bmw-help-guide .bmw-help-question{display:grid;gap:.6rem;min-width:0}
+.bmw-help-guide .bmw-help-answer{display:grid;gap:.65rem;padding:1rem;border:1px solid #d9d5e9;border-radius:12px;background:#fff;overflow-wrap:anywhere}
+.bmw-help-guide details small,.bmw-help-guide .bmw-help-answer small{color:#514963;font-size:.75rem}

@@ -25,8 +25,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
-      - name: Phase 02 and 03 unit and integration contracts
-        run: node --test tests/site-studio/intelligent-support-help.test.js tests/site-studio/intelligent-support-thread.test.js tests/site-studio/support-request-key.test.js tests/site-studio/customer-support-ui.test.js tests/site-studio/customer-support-production-gate.test.js tests/site-studio/bhavishya-support-inbox.test.js
+      - name: Phase 02–04 unit and integration contracts
+        run: node --test tests/site-studio/intelligent-support-help.test.js tests/site-studio/intelligent-support-thread.test.js tests/site-studio/intelligent-support-knowledge.test.js tests/site-studio/support-request-key.test.js tests/site-studio/customer-support-ui.test.js tests/site-studio/customer-support-production-gate.test.js tests/site-studio/bhavishya-support-inbox.test.js
       - name: Disposable PostgreSQL support contracts
         if: always()
         run: npx --yes deno@2.9.6 test --node-modules-dir=auto --allow-read tests/site-studio/intelligent-support-thread-pglite.test.ts tests/site-studio/customer-support-pglite.test.ts

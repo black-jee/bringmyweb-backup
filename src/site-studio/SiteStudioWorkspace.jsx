@@ -495,7 +495,7 @@ function SiteCardLivePreview({ site, loadPreview, previewRevision }) {
 }
 
 
-function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialProjectId = "", initialKind = "review", actions }) {
+function SiteCustomerSupportPage({ user, sites, onNavigate, onSignOut, initialProjectId = "", initialKind = "review", supportPackageId = null, actions }) {
   const [submissionKind, setSubmissionKind] = useState(initialKind==="refund"&&refundUpdatesPreview?"refund":initialKind==="message"||initialProjectId?"message":"review");
   const [rating, setRating] = useState(5);
   const [category, setCategory] = useState(initialProjectId?"technical_issue":"general_feedback");
@@ -613,7 +613,7 @@ ${message.trim()}` : message.trim();
       <span className="studio-kicker">WE'RE HERE TO HELP</span>
       <h1>Help &amp; Feedback</h1>
       <p className="studio-support-intro">Tell us what you need help with or share an idea to improve Bring My Web.</p>
-      <CustomerHelpGuide initialProjectId={initialProjectId} initialKind={initialKind} busy={busy} onContact={()=>{if(!busy&&submissionKind!=="refund"&&!message.trim())setSubmissionKind("message");document.getElementById("studio-support-kind")?.focus();}} onHistory={()=>document.getElementById("studio-support-history-title")?.focus()}/>
+      <CustomerHelpGuide packageId={supportPackageId} initialProjectId={initialProjectId} initialKind={initialKind} busy={busy} onContact={()=>{if(!busy&&submissionKind!=="refund"&&!message.trim())setSubmissionKind("message");document.getElementById("studio-support-kind")?.focus();}} onHistory={()=>document.getElementById("studio-support-history-title")?.focus()}/>
       <>
         <div className="bmw-support-grid">
           <form className="bmw-support-card" onSubmit={submitTicket}>
@@ -3064,7 +3064,7 @@ function SiteStudioWorkspace({ user, onSignOut }) {
   </main>;
 
   if (screen === "help") return CUSTOMER_SUPPORT_ENABLED
-    ? <SiteCustomerSupportPage user={user} sites={sites} initialProjectId={supportProjectId} initialKind={supportInitialKind} onNavigate={next=>{setSupportInitialKind("review");setSupportProjectId("");setScreen(next);}} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} {...accountRefundProps} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen(v=>!v);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen(v=>!v);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setSupportInitialKind("review");setScreen("profile");}} onSignOut={onSignOut}/>}/>
+    ? <SiteCustomerSupportPage user={user} sites={sites} initialProjectId={supportProjectId} initialKind={supportInitialKind} supportPackageId={sites.some(s=>s.id===supportProjectId)?siteDraftIndex[supportProjectId]?.package_id:null} onNavigate={next=>{setSupportInitialKind("review");setSupportProjectId("");setScreen(next);}} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} {...accountRefundProps} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen(v=>!v);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen(v=>!v);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setSupportInitialKind("review");setScreen("profile");}} onSignOut={onSignOut}/>}/>
     : <StudioRefreshShell className="studio-help-disabled" activeScreen="sites" breadcrumb="My workspace" onNavigate={setScreen} onSignOut={onSignOut}><section className="studio-empty" role="status"><h1>Help &amp; Feedback is not activated</h1><p>Customer support remains unavailable until its Production release gates are approved.</p></section></StudioRefreshShell>;
 
   if (screen === "profile") return <StudioRefreshShell className="studio-profile-page" activeScreen="profile" breadcrumb="Profile & security" onNavigate={setScreen} onSignOut={onSignOut} actions={<StudioWorkspaceAccountMenu email={user.email} {...accountRefundProps} error={error} notice={notice} updatesOpen={workspaceUpdatesOpen} profileOpen={workspaceProfileOpen} onToggleUpdates={()=>{setWorkspaceUpdatesOpen((value)=>!value);setWorkspaceProfileOpen(false);}} onToggleProfile={()=>{setWorkspaceProfileOpen((value)=>!value);setWorkspaceUpdatesOpen(false);}} onOpenProfile={()=>{setWorkspaceProfileOpen(false);setScreen("profile");}} onSignOut={onSignOut}/>}>
